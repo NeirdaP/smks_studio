@@ -28,6 +28,9 @@ from smks_studio.flow.common.task import UpdateFromProdTracker, STATUS_DONE
 from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, BlenderProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaAlembicBaked
 from smks_studio.flow.burrow.project.casting import Casting, CastingItem
+from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
+
+from smks_kabaret.flow import indexed_relation
 
 from .shot_task import ShotProductTask, WhichToSend, BurninOptions
 from smks_studio.flow.burrow.project.shot.anim.camera import CameraTask, CameraMayaProduct, CameraBaked
@@ -461,8 +464,8 @@ class Shot(TasksGroupTask):
 
     # Matching dict to synchro kitsu tasks name with kabaret tasks type
     TASK_TYPES = {
-        "Layout": LayoutTask,
-        "Confo_Layout": ConfoLayoutTask,
+        # "Layout": LayoutTask, Didn't work for shot now
+        # "Confo_Layout": ConfoLayoutTask, Also the same for this one
         "Camera": CameraTask,
         "Animation": AnimTask,
         "Confo_Anim": ConfoAnimTask,
@@ -491,7 +494,6 @@ class Shot(TasksGroupTask):
     _shots = flow.Parent()
     _sequence = flow.Parent(2)
     _film = flow.Parent(4)
-    status = flow.Child(ShotStatus)
 
     montage = flow.Child(Montage)
     casting = flow.Child(ShotCasting).ui(show_filter=True)
@@ -543,6 +545,9 @@ class Shot(TasksGroupTask):
 
     def get_shots(self):
         return self._shots
+
+    def get_film(self):
+        return self._film
 
     def get_casting_info(self, base_casting=None):
         '''
@@ -757,18 +762,42 @@ class Shot(TasksGroupTask):
         self.status.set(self.get_task("Shot_Status").status.get())
         self.reset_tasks_types()
 
+    def find_casting_camera(self):
+        """
+        find a camera within the shot casting
+        :rtype: CastingItem|None
+        """
+        from smks_studio.flow.burrow.project.asset import CameraAsset
+
+        for casting_item in self.casting.mapped_items():
+            asset = casting_item.asset.get()
+            if isinstance(asset, CameraAsset):
+                return casting_item
+        return None
+
     def get_cameras(self):
+        """
+        get a list of maya pattern which help to find the shot camera(s)
+        """
+        if not self._film.settings.global_settings.use_one_cam_per_sequence.get():
+            cameras = ["*{}*:CM*".format(self.name()),
+                       "*{}*:*:CM*".format(self.name()),
+                       "*{}*:supa_cam*".format(self.name())
+                       ]
+        else:
+            cameras = ["CM_{}:camShape".format(self._sequence.name()),  # for Maya
+                       "CM_{}:cam".format(self._sequence.name())]  # for Blender
+        casting_camera = self.find_casting_camera()
+        if casting_camera:
+            cameras.append("{}:*Shape".format(casting_camera.namespace.get()))
         camera_task = self.get_task_of_type(CameraTask)
-        registered_cams = camera_task.scene_cameras.get()
-        cameras = [
-            "*%s*:CM*" % self.name(),
-            "*%s*:*:CM*" % self.name(),
-            "*%s*:supa_cam*" % self.name(),
-        ] + [
-            "*%s*:%s" % (self.name(), camera.split(':')[-1]) for camera in registered_cams  # maya cam
-        ] + [
-            "%s" % (camera.split(':')[-1]) for camera in registered_cams  # blender cam
-        ]
+        if camera_task:
+            registered_cams = camera_task.scene_cameras.get()
+            cameras += [
+                "*%s*:%s" % (self.name(), camera.split(':')[-1]) for camera in registered_cams  # maya cam
+            ] + [
+                "%s" % (camera.split(':')[-1]) for camera in registered_cams  # blender cam
+            ]
         return cameras
 
     def reset_tasks_types(self):
@@ -954,6 +983,8 @@ class Shot(TasksGroupTask):
         :return: Shot of the keyshot or itself if it has no keyshot
         :rtype: `Shot`
         """
+        from smks_studio.flow.common.prod_trackers import InvalidIDError
+
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         logger = logging.getLogger("kabaret.smks_studio.kitsu")
@@ -965,7 +996,11 @@ class Shot(TasksGroupTask):
                                       episode_name=self._film.name())
             self._prod_tracker_id.set(prod_id)
 
-        keyshot_name = prod_tracker.find_shot_keyshot(prod_id)
+        try:
+            keyshot_name = prod_tracker.find_shot_keyshot(prod_id)
+        except InvalidIDError:
+            keyshot_name = None
+
         if keyshot_name is None:  # If no information has been found or the shot is a Keyshot
             return self
 
@@ -1988,17 +2023,19 @@ class AddShot(AddTask):
     ICON = 'add'
     _shots = flow.Parent()
 
-    CANCEL, OK, OK_GO_TO = "Cancel", "Add shot", "Add shot and Open it"
+    CANCEL, OK, OK_N_KEEP_GOING = "Cancel", "Add shot", "Add shot and keep going"
 
     task_type = flow.Param("", TaskTypes).ui(hidden=True)  # Override to hide the param because it's useless here
     task_name = flow.Param("").ui(label="Shot Name")   # Override to change the label
+    connect_to_prod_tracker = indexed_relation(flow.Param(True, SendToProdTrackerValue), 10).ui(
+        tooltip="Creates the shot in production tracker if it does not already exist")
 
     def get_buttons(self):
         """ Override of AddTask function : set the message suitable for shot
         :return: list of button name
         """
         self.message.set("<div style='text-align: center' > Please enter the shot name  <br/> Separate with spaces to add several shots </div> ")
-        return [self.CANCEL, self.OK, self.OK_GO_TO]
+        return [self.CANCEL, self.OK, self.OK_N_KEEP_GOING]
 
     def get_shots(self):
         """
@@ -2021,12 +2058,18 @@ class AddShot(AddTask):
                 self.set_warning_message("%s already exists" % shot_name)
                 return self.get_result(close=False)
             else:
-                shot = shots.add(shot_name)
+                shots.add(shot_name)
             shots.touch()
 
-        if button is self.OK_GO_TO:
-            return self.get_result(close=True, goto=shot.oid())  # Will enter in the last shot
-        else:
+            # Connect to prod tracker
+            if self.connect_to_prod_tracker.get() and self.root().project().admin.production_tracker.is_enabled():
+                prod_tracker = self.root().project().production_tracker_client()
+                sequence = self._shots.get_sequence()
+                film = sequence.get_film()
+
+                prod_tracker.ensure_shot_exists(film.name(), sequence.name(), shot_name)
+
+        if button is self.OK_N_KEEP_GOING:
             return self.get_result(close=False)
 
 
@@ -2149,7 +2192,7 @@ class Shots(Tasks):
         'User',
         "Camera", "Lens",
     ]
-
+    _sequence = flow.Parent()
     settings = flow.Child(ShotsSettings)
     edit_settings = flow.Child(GoToSettings)
     sync_from_prod_tracker = flow.Child(SyncShotsFromProdTracker).ui(label="Synchronize Shots From Prod Tracker")
@@ -2914,3 +2957,6 @@ class Shots(Tasks):
             if prod_tracker and seq_id:
                 prod_tracker.update_shot_metadata(seq_id, **{"2-shot-count": shot_count})
             self.touch()
+
+    def get_sequence(self):
+        return self._sequence
