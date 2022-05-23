@@ -165,6 +165,9 @@ def offset_animation_range(start, end, time_offset, messager=None):
     for node in (cmds.ls(type="AlembicNode") + cmds.ls(type="audio")):
         offset_value = cmds.getAttr('{0}.offset'.format(node))
         camera_offset = offset_value + time_offset
+        print("NODE")
+        print(node)
+        print(camera_offset)
         cmds.setAttr('{0}.offset'.format(node), camera_offset)
 
     to_offset = []
@@ -244,7 +247,9 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                 messager("Error when loading %r: %r\n%s\n" % (namespace, e, traceback.format_exc()))
 
     if shots_start_frame:
+        print(shots_start_frame)
         offset_value = shots_start_frame - first
+        print(offset_value)
         start_frame_to_keep = int(original_first - duration + offset_value)
         end_frame_to_keep = int(original_last + duration - offset_value)
         offset_animation_range(start_frame_to_keep, end_frame_to_keep, offset_value, messager)
@@ -264,11 +269,6 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                 except Exception as e:
                     messager("Cannot remove %s: %s" % (object, e))
         utils.save_copy(anim_scene, messager)
-
-    try:
-        cmds.undo()
-    except RuntimeError:  # There are no more commands to undo.
-        messager("Cannot undo ! is this undo obsolete ?")
 
     if offset_value:
         offset_animation_range(start_frame_to_keep - duration, end_frame_to_keep + duration, -offset_value, messager)
