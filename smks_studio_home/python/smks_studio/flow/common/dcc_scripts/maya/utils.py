@@ -101,7 +101,10 @@ def remove_all_incoming_connections(obj_attr):
     """
     connections = list_connections(obj_attr, source=True)
     for destination, sources in connections.items():
+        cmds.setAttr(destination, lock=False)
         for s in sources:
+            print("Disconnecting {} - {}".format(s, destination))
+            disconnected = True
             try:
                 cmds.disconnectAttr(s, destination)
             except RuntimeError as e:
@@ -110,6 +113,9 @@ def remove_all_incoming_connections(obj_attr):
                     cmds.disconnectAttr(destination, s)
                 except RuntimeError as e:
                     print(e)
+                    disconnected = False
+            if disconnected:
+                print("Disconnect {} - {}".format(s, destination))
 
 
 def unlock_transforms(object, remove_connections=False, recursive=True):
@@ -219,17 +225,40 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
     return scale, objects
 
 
-def apply_transforms(objects):
+def apply_transforms(objects, skip_errors=False):
     for object in objects:
         for child in (cmds.listRelatives(object, allDescendents=True, fullPath=True) or []):
             unlock_transforms(child)
         unlock_transforms(object)
 
-        cmds.makeIdentity(
-            object, apply=True,
-            translate=True, rotate=True, scale=True,
-            normal=True, preserveNormals=True
-        )
+        if not skip_errors:
+            cmds.makeIdentity(
+                object, apply=True,
+                translate=True, rotate=True, scale=True,
+                normal=True, preserveNormals=True
+            )
+        else:
+            try:
+                cmds.makeIdentity(
+                    object, apply=True, translate=True,
+                    normal=True, preserveNormals=True
+                )
+            except RuntimeError as e:
+                print(e)
+            try:
+                cmds.makeIdentity(
+                    object, apply=True, rotate=True,
+                    normal=True, preserveNormals=True
+                )
+            except RuntimeError as e:
+                print(e)
+            try:
+                cmds.makeIdentity(
+                    object, apply=True, scale=True,
+                    normal=True, preserveNormals=True
+                )
+            except RuntimeError as e:
+                print(e)
 
 
 def clear_transforms(objects):
@@ -1276,13 +1305,19 @@ def get_reference_of(objects=None):
 
 
 def roots_of(objects, reference=True):
-    objects = cmds.ls(objects, transforms=True)
-    roots = []
-    for node in objects:
-        parent = cmds.listRelatives(node, p=True, fullPath=True)
-        if not parent or (reference and not cmds.referenceQuery(parent, isNodeReferenced=True)):
-            roots.append(node)
-    return roots
+    roots = set()
+
+    if not reference:
+        for node in objects:
+            roots.add("|" + cmds.ls(node, l=True)[0].split("|", 2)[1])
+    else:
+        for node in objects:
+            parent = cmds.listRelatives(node, p=True, fullPath=True)
+            if not parent or not cmds.referenceQuery(parent, isNodeReferenced=True):
+                roots.add(node)
+            else:
+                roots.update(roots_of(parent, reference=True))
+    return list(roots)
 
 
 def reference_roots(ref):
@@ -1923,6 +1958,25 @@ def delete_history(asset_list, remove_connections=False, **kwargs):
                 unlock_transforms(asset, remove_connections=True)
 
 
+def remove_connections(asset_list):
+    for asset in asset_list:
+        for attr in cmds.listAttr(asset, connectable=True, settable=True):
+            # Maya is a dumb and can return an attribute which does not exist
+            if not cmds.attributeQuery(attr, node=asset, exists=True):
+                continue
+            obj_attr = "{}.{}".format(asset, attr)
+            connections = list_connections(obj_attr, source=True)
+            for destination, sources in connections.items():
+                for s in sources:
+                    try:
+                        cmds.disconnectAttr(s, destination)
+                    except RuntimeError:
+                        try:
+                            cmds.disconnectAttr(destination, s)
+                        except RuntimeError as e:
+                            print(e)
+
+
 def get_all_actors_by_type(actor_type):
 
     ref_paths = [path for path in cmds.file(query=True, reference=True) if actor_type in path]
@@ -2084,6 +2138,8 @@ def import_mcx_cache(geo, cache_file):
     :rtype cacheFile: str
     '''
     import os
+    from .rigging_anim import remove_keys_of_objects
+
 
     # Check geo
     if not cmds.objExists(geo):
@@ -2095,6 +2151,8 @@ def import_mcx_cache(geo, cache_file):
 
     # Load cache
     mel_cmd = 'doImportCacheFile "%s" "" {"%s"} {};' % (cache_file, geo)
+    remove_keys_of_objects([geo])
+    remove_connections([geo])
     try:
         mel.eval(mel_cmd)
     except Exception as e:
