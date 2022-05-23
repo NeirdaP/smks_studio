@@ -225,20 +225,40 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
     return scale, objects
 
 
-def apply_transforms(objects):
-    """
-    Apply transform matrix of objects and return to identity
-    Unlock transforms if needed
-    """
+def apply_transforms(objects, skip_errors=False):
     for object in objects:
         for child in (cmds.listRelatives(object, allDescendents=True, fullPath=True) or []):
             unlock_transforms(child)
         unlock_transforms(object)
 
-        cmds.makeIdentity(
-            object, apply=True, translate=True, rotate=True, scale=True,
-            normal=True, preserveNormals=True
-        )
+        if not skip_errors:
+            cmds.makeIdentity(
+                object, apply=True,
+                translate=True, rotate=True, scale=True,
+                normal=True, preserveNormals=True
+            )
+        else:
+            try:
+                cmds.makeIdentity(
+                    object, apply=True, translate=True,
+                    normal=True, preserveNormals=True
+                )
+            except RuntimeError as e:
+                print(e)
+            try:
+                cmds.makeIdentity(
+                    object, apply=True, rotate=True,
+                    normal=True, preserveNormals=True
+                )
+            except RuntimeError as e:
+                print(e)
+            try:
+                cmds.makeIdentity(
+                    object, apply=True, scale=True,
+                    normal=True, preserveNormals=True
+                )
+            except RuntimeError as e:
+                print(e)
 
 
 def clear_transforms(objects):
@@ -594,11 +614,6 @@ def reap_reference(namespace, rmv_namespace=True):
 
 
 def reap_references(rmv_namespace=True, messager=None):
-    """
-    Import all references recursively
-    :param rmv_namespace: if True merge namespaces into root
-    :param messager: function taking a string parameter and log it
-    """
     messager = messager or print_message
     messager('Reaping scene references')
 
@@ -609,23 +624,21 @@ def reap_references(rmv_namespace=True, messager=None):
             visited.add(path)
             try:
                 node = cmds.referenceQuery(path, referenceNode=True)
+                cmds.referenceQuery(path, namespace=True)
             except RuntimeError as e:
-                messager("Cannot import {}: {}".format(path, e))
-                continue
-
-            if cmds.referenceQuery(node, isLoaded=True):
-                messager("Import file %s" % path)
-                cmds.file(path, importReference=True)
-                try:
-                    namespace = cmds.referenceQuery(path, namespace=True) or ""
-                except RuntimeError as e:
-                    messager("Cannot find namespace for {}: {}".format(path, e))
-                    namespace = ""
-                if rmv_namespace and len(namespace) > 1:  # if namespace is not root ':'
-                    namespace = namespace[1:]  # remove root ':'
-                    cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
-            else:  # if not loaded, consider it is not used
-                remove_reference(node)
+                messager(str(e))
+            else:
+                if cmds.referenceQuery(node, isLoaded=True):
+                    namespace = cmds.referenceQuery(path, namespace=True)
+                    messager("Import file %s" % path)
+                    cmds.file(path, importReference=True)
+                    if namespace:
+                        namespace = namespace[1:]
+                        if rmv_namespace:
+                            if namespace:
+                                cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
+                else:
+                    remove_reference(node)
 
         paths = cmds.file(query=True, reference=True) or list()
         ref_paths = [path for path in paths if path not in visited]
@@ -1441,8 +1454,7 @@ def bake_constrained_ctrls(*args, **kwargs):
 
     if ctrls:
         messager("Baking {} controllers".format(len(ctrls)))
-        # Bake simulation as its more SOLIIIID
-        cmds.bakeResults(ctrls, simulation=True, t=(start, end), *args, **kwargs)
+        cmds.bakeResults(ctrls, t=(start, end), *args, **kwargs)
         cmds.delete(constraints)
 
     return ctrls
