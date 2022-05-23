@@ -42,6 +42,19 @@ def remove_keys(first, last, messager):
     cmds.cutKey(time=(first, last), option='keys')
 
 
+def remove_keys_of_objects(objects, first=-1, last=-1, messager=None):
+    if not messager:
+        messager = utils.print_message
+    messager('Remove keys from {} to {} of {} objects'.format(
+        first, last, len(objects))
+    )
+
+    time = ()
+    if first > 0 and last > 0:
+        time = (first, last)
+    cmds.cutKey(objects, time=time, option='keys')
+
+
 def animated_attributes(first, last):
     attributes = set()
     for object in cmds.ls(["*", "*::*"], transforms=True):
