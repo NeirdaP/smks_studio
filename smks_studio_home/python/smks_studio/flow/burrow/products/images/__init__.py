@@ -528,6 +528,7 @@ class SendToProdTracker(ProdTrackerAction):
         :return:
         """
         from kabaret.app import resources
+        from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
         # Replace "\\" by "/" and ":" by "\:" for FFMPEG syntax
         font_bold = resources.get("font", "Montserrat-Bold.ttf").replace("\\", "/").replace(":", "\\:")
         font_extrabold = resources.get("font", "Montserrat-ExtraBold.ttf").replace("\\", "/").replace(":", "\\:")
