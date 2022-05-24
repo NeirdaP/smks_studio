@@ -762,7 +762,23 @@ class Shot(TasksGroupTask):
         self.status.set(self.get_task("Shot_Status").status.get())
         self.reset_tasks_types()
 
+    def find_casting_camera(self):
+        """
+        find a camera within the shot casting
+        :rtype: CastingItem|None
+        """
+        from smks_studio.flow.burrow.project.asset import CameraAsset
+
+        for casting_item in self.casting.mapped_items():
+            asset = casting_item.asset.get()
+            if isinstance(asset, CameraAsset):
+                return casting_item
+        return None
+
     def get_cameras(self):
+        """
+        get a list of maya pattern which help to find the shot camera(s)
+        """
         if not self._film.settings.global_settings.use_one_cam_per_sequence.get():
             cameras = ["*{}*:CM*".format(self.name()),
                        "*{}*:*:CM*".format(self.name()),
@@ -771,13 +787,17 @@ class Shot(TasksGroupTask):
         else:
             cameras = ["CM_{}:camShape".format(self._sequence.name()),  # for Maya
                        "CM_{}:cam".format(self._sequence.name())]  # for Blender
+        casting_camera = self.find_casting_camera()
+        if casting_camera:
+            cameras.append("{}:*Shape".format(casting_camera.namespace.get()))
         camera_task = self.get_task_of_type(CameraTask)
-        registered_cams = camera_task.scene_cameras.get()
-        cameras += [
-            "*%s*:%s" % (self.name(), camera.split(':')[-1]) for camera in registered_cams  # maya cam
-        ] + [
-            "%s" % (camera.split(':')[-1]) for camera in registered_cams  # blender cam
-        ]
+        if camera_task:
+            registered_cams = camera_task.scene_cameras.get()
+            cameras += [
+                "*%s*:%s" % (self.name(), camera.split(':')[-1]) for camera in registered_cams  # maya cam
+            ] + [
+                "%s" % (camera.split(':')[-1]) for camera in registered_cams  # blender cam
+            ]
         return cameras
 
     def reset_tasks_types(self):
