@@ -28,7 +28,10 @@ class SendAnimBlastToProdTracker(SendToProdTracker):
     _task = flow.Parent(3)
     _blast = flow.Parent()
     anim_type = SmksRelative()
-    burn_in = flow.BoolParam(True)
+
+    # We need to remove this option permanently because the new supa burnin will be use
+    # everywhere and anytime without the Artists consent.
+    burn_in = flow.BoolParam(False).ui(hidden=True)
 
     def get_child_relative_oid(self, relation):
         if relation is SendAnimBlastToProdTracker.anim_type:
