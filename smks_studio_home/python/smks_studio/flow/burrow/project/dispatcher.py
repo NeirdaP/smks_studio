@@ -71,16 +71,17 @@ class DispatcherTaskMixin(object):
         warning_count = chunks_statuses.count(warning_int)
         error_count = chunks_statuses.count(error_int)
 
+        message += "<ul>"
         if completed_count:
-            message += "- {} chunks <font style='color:{}'> <b> Successful </b> </font> <br/>".format(completed_count,
+            message += "<li>- {} chunks <font style='color:{}'> <b> Successful </b> </font> <br/></li>".format(completed_count,
                                                                                               color.VALID_COLOR)
         if warning_count:
-            message += "- {} chunks <font style='color:{}'> <b> Completed with warnings </b> <font/> <br/>".format(
+            message += "<li>- {} chunks <font style='color:{}'> <b> Completed with warnings </b> <font/> <br/></li>".format(
                 warning_count, color.WARNING_COLOR)
         if error_count:
-            message += "- {} chunks <font style='color:{}'> <b> Completed with errors </b> <font/> <br/>".format(error_count,
+            message += "<li>- {} chunks <font style='color:{}'> <b> Completed with errors </b> <font/> <br/></li>".format(error_count,
                                                                                                          color.ERROR_COLOR)
-
+        message += "</ul>"
         # Check for missing and empty frames
         frame_ranges = job.GetFrameRanges()
         total_frames = 0
