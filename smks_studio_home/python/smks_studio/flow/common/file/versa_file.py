@@ -153,7 +153,7 @@ class VersaSystem(VersioningSystem):
 
         ready = select.select([sock], [], [], timeout)
         data = []
-        while ready[0]:
+        if ready[0]:
             data.append(sock.recv(1024))
             ready = select.select([sock], [], [], 0.001)
 
