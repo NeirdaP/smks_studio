@@ -902,7 +902,7 @@ class SendShotToProdTracker(SendToProdTracker):
         :return:
         """
         from kabaret.app import resources
-
+        from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
         sequence_name = self._sequence.name()
         shot_name = self._shot.name()
         project_name = self._film.name()
