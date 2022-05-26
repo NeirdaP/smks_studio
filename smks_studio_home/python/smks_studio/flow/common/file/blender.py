@@ -103,6 +103,9 @@ class BlenderCommonResource(BlenderScene):
     init_resource = flow.Child(InitializeCommonResourceAction).ui(label='Initialize from base')
 
 
+class BlenderRenderSet(BlenderCommonResource):
+    pass
+
 class BlenderBAB(BlenderScene):
 
     blender_edit = flow.Child(BABBlenderEdit).ui(label='Open in Blender').ui(hidden=True)

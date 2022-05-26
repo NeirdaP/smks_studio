@@ -1073,7 +1073,10 @@ def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=N
         for root in reference_roots(namespace):
             try:
                 new_root = cmds.parent(root, parent)
-                parented += new_root + cmds.listRelatives(new_root, allDescendents=True)
+                parented += new_root
+                descendents = cmds.listRelatives(new_root, allDescendents=True)
+                if descendents:
+                    parented += descendents
             except RuntimeError:
                 pass  #
         return parented + ls(new_nodes, transforms=False)

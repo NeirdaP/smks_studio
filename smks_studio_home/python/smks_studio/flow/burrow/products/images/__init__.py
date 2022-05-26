@@ -492,8 +492,45 @@ class SendToProdTracker(ProdTrackerAction):
         prod_tracker.add_preview(prod_tracker_task_id, movie_path,
                                  task_status=task_status, comment=comment)
 
-    def generate_supa_burnin_command(self, version, date, user, fps, start_frame, end_frame):
-        raise NotImplementedError
+    @classmethod
+    def generate_supa_burnin_command(cls,
+                                     date,
+                                     version,
+                                     user,
+                                     project_name,
+                                     sequence_name,
+                                     shot_name,
+                                     task_name,
+                                     fps,
+                                     start_frame,
+                                     end_frame,
+                                     camera_name=None,
+                                     camera_lens=None,
+                                     timecode=False
+                                     ):
+        """
+        WARNING: you need to define the output manually at the end of the command
+        :param timecode:
+        :param camera_lens:
+        :param work_name:
+        :param date:
+        :param version:
+        :param user:
+        :param project_name:
+        :param sequence_name:
+        :param shot_name:
+        :param task_name:
+        :param camera_name:
+        :param fps:
+        :param start_frame:
+        :param end_frame:
+        :return:
+        """
+        from kabaret.app import resources
+        from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
+        # Replace "\\" by "/" and ":" by "\:" for FFMPEG syntax
+        font_bold = resources.get("font", "Montserrat-Bold.ttf").replace("\\", "/").replace(":", "\\:")
+        font_extrabold = resources.get("font", "Montserrat-ExtraBold.ttf").replace("\\", "/").replace(":", "\\:")
 
     def create_preview_movie(self, preset, fps, supa_burnin=False):
         """
@@ -511,10 +548,9 @@ class SendToProdTracker(ProdTrackerAction):
         from time import strftime
         from time import gmtime
 
-        source_path = self._product.get_direct_read_path()
+        source_path, start, duration = self.get_product_images_info()
         directory = os.path.dirname(source_path)
 
-        source_path, start, duration = self.get_product_images_info()
         meta_files = glob.glob1(directory, "*.meta")
         meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
 
@@ -608,19 +644,32 @@ class SendToProdTracker(ProdTrackerAction):
             current_frame = frame
 
     def get_product_images_info(self):
+
         """
         :return: tuple (sequence directory, start frame, duration)
         """
+        import shutil
+        import tempfile
+        from smks_studio.utils.file import is_image, get_sequence_pattern, get_frame_id
         from smks_studio.utils.file import is_image, get_sequence_pattern, get_frame_id_and_padding
+        from smks_studio.utils.file import copy_file, copy_folder
         folder = self._product.folder
-
         product = folder.default_product(force_update=True)
         if not product:
             product = folder.products(True, True)
             if not product:
                 raise RuntimeError("Cannot find images !")
             product = product[0]
-        source_path = get_sequence_pattern(product[1])
+
+        # Copy images to a temp folder to not create placeholders in the render folder
+        # in case there are missing frames
+        tmp_folder_path = tempfile.mkdtemp()
+        tmp_folder_path = copy_folder(self._product.get_direct_read_path(), tmp_folder_path)
+
+        product_basename = os.path.basename(product[1])
+        tmp_product_path = "{}/{}".format(tmp_folder_path, product_basename)
+        source_path = get_sequence_pattern(tmp_product_path)
+
         start = product[2]
         duration = product[3] - product[2] + 1
         self._fill_missing_frames(product)
