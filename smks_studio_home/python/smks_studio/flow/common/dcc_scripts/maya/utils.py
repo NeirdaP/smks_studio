@@ -1426,7 +1426,8 @@ def bake_constrained_ctrls(*args, **kwargs):
 
     if ctrls:
         messager("Baking {} controllers".format(len(ctrls)))
-        cmds.bakeResults(ctrls, t=(start, end), *args, **kwargs)
+        # Bake simulation as its more SOLIIIID
+        cmds.bakeResults(ctrls, simulation=True, t=(start, end), *args, **kwargs)
         cmds.delete(constraints)
 
     return ctrls
