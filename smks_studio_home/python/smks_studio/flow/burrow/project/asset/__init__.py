@@ -236,6 +236,7 @@ class Asset(TasksGroupTask):
             task = self.get_task_of_type(task_type=LookdevTask)
 
         if not task:
+            # Beware to return Super if there are get_child_relative_oid in a parent
             return None
         relative = None
         try:
