@@ -7,6 +7,7 @@ import csv
 import contextlib
 
 from kabaret import flow
+from smks_kabaret import flow as smks_flow
 
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.common.file import copy_folder
@@ -200,6 +201,11 @@ class Asset(TasksGroupTask):
     casting = flow.Child(Casting).ui(show_filter=True)
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
 
+    open_mod = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Mod")
+    open_surfacing = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Surfacing")
+    open_lookdev = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Lookdev")
+    open_setup = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Setup")
+
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenAssetProdTracker)
         _sync_from_prod_tracker = flow.Child(UpdateFromProdTracker)
@@ -217,6 +223,30 @@ class Asset(TasksGroupTask):
             self.tasks.remove("Product_Creation")
         if not self.tasks.has_mapped_name(ActorizationTask.TYPENAME):
             self.get_task_of_type(ActorizationTask, create=True)
+
+    def get_child_relative_oid(self, relation):
+        task = ""
+        if relation is Asset.open_mod:
+            task = self.get_task_of_type(task_type=ModTask)
+        elif relation is Asset.open_surfacing:
+            task = self.get_task_of_type(task_type=SurfacingTask)
+        elif relation is Asset.open_setup:
+            task = self.get_task_of_type(task_type=SetupTask)
+        elif relation is Asset.open_lookdev:
+            task = self.get_task_of_type(task_type=LookdevTask)
+
+        if not task:
+            return None
+        relative = None
+        try:
+            if task.default_work():
+                relative = task.default_work().edit
+            else:
+                pass
+                # Todo :Add work
+        except AttributeError:
+            pass
+        return relative.oid() if relative else None
 
     def get_task_order(self, task):
         return self.TASKS_ORDER.get(task.__class__, 50)
