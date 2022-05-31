@@ -1508,18 +1508,24 @@ class BlenderLightingWork(BlenderWork):
                 bpy.ops.object.vertex_parent_set()  # Parent the selection to the selected vertices of the active object
                 bpy.ops.object.mode_set(mode='OBJECT')
 
-    def build(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-        import bpy
-
-        self._task.inputs.update_from_casting()
-
+    def configure_keyshot(self):
         if type(self) is BlenderLightingWork:
             # Add Keyshot to the inputs
             keyshot_product = self._shot.get_keyshot_task_product(self._task)
             if keyshot_product:
                 self._task.inputs.add_input_from_product(keyshot_product)
                 self._task.inputs.touch()
+
+    def update_task_inputs(self):
+        self._task.inputs.update_from_casting()
+        self._task.inputs.add_anim_inputs.add_anim_inputs()
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        import bpy
+
+        self.update_task_inputs()
+        self.configure_keyshot()
 
         is_update = job.update.get()
         self.file.add_to_versioning()
@@ -1535,7 +1541,6 @@ class BlenderLightingWork(BlenderWork):
         if not is_update:
             self.configure_scene(job, worker, source_path)
 
-        # ingest inputs
         worker.set_progress(0, 100, "Initialize")
 
         if not is_update or not os.path.isfile(work_path):
@@ -1548,6 +1553,7 @@ class BlenderLightingWork(BlenderWork):
 
         blender_utils.create_collection(self.default_collection_name(), suffix=False)
 
+        # Ingest inputs
         max_inputs = len(self._task.inputs)
         for i, ipt in enumerate(self._task.inputs.mapped_items()):
             worker.set_progress((i / max_inputs) * 75, 100, "Handle input {} {}/{}".format(
@@ -1557,7 +1563,7 @@ class BlenderLightingWork(BlenderWork):
             except Exception as e:
                 import traceback
                 traceback.print_exc()
-                raise RuntimeError("Input %s is not valid: %s" % (ipt.name(), e))
+                raise RuntimeError("Input {} is not valid: {}".format(ipt.name(), e))
 
         self.post_configure_scene(job, worker)
 
@@ -1594,17 +1600,11 @@ class BlenderLightingWork(BlenderWork):
             if main_source:
                 source_path = main_source.file_path()
 
-            self._task.inputs.update_from_casting()
-
-            if type(self) is BlenderLightingWork:
-                # Add Keyshot to the inputs
-                keyshot_product = self._shot.get_keyshot_task_product(self._task)
-                if keyshot_product:
-                    self._task.inputs.add_input_from_product(keyshot_product)
-                    self._task.inputs.touch()
+            self.update_task_inputs()
+            self.configure_keyshot()
 
             missing_assets = []
-            to_update = []
+            to_ingest = []
             asset_col_lists = set()
             if kwargs.get("selected_assets"):
                 for obj in utils.selected_objects():
@@ -1615,13 +1615,9 @@ class BlenderLightingWork(BlenderWork):
                     missing_assets.append(asset_col.get("reference_id"))
                     utils.remove_all_in_collection(asset_col)
 
-            bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
-
             errors = []
             for obj_input in self._task.inputs.mapped_items():
-
                 namespace = obj_input.namespace.get()
-
                 # Get Product
                 if isinstance(obj_input, AssetActorInput):
                     product = obj_input.actor.get_actor()
@@ -1632,11 +1628,11 @@ class BlenderLightingWork(BlenderWork):
 
                 if (kwargs.get("extra_attributes") and isinstance(product, (ActorsAttributesJsonProduct,
                                                                             BlenderActorsAttributesJsonProduct))):
-                    to_update.append(obj_input)
+                    to_ingest.append(obj_input)
                 elif kwargs.get("scene_description") and isinstance(product, SceneDescriptionJson):
-                    to_update.append(obj_input)
+                    to_ingest.append(obj_input)
                 elif kwargs.get("camera") and isinstance(product, (CameraBaked, CameraAttributesJsonProduct)):
-                    to_update.append(obj_input)
+                    to_ingest.append(obj_input)
 
                 if kwargs.get("only_missing"):
                     if isinstance(product, BlenderActor) and not utils.get_root_from_reference(namespace, get_type="object"):
@@ -1647,10 +1643,13 @@ class BlenderLightingWork(BlenderWork):
                 if missing_assets:
                     if "," in namespace and \
                             any(sub_namespace in list(namespace.split(", ")) for sub_namespace in missing_assets):
-                        to_update.append(obj_input)
+                        to_ingest.append(obj_input)
                     elif namespace in missing_assets:
-                        to_update.append(obj_input)
-            for obj_input in to_update:
+                        to_ingest.append(obj_input)
+
+            bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
+            # Ingest inputs
+            for obj_input in to_ingest:
                 try:
                     self._ingest_input(FakeBlenderWorker(), source_path, obj_input, True)
                 except Exception as e:
@@ -1704,7 +1703,6 @@ class BlenderLightingWork(BlenderWork):
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender import fx as blender_fx
 
         if not input.enabled.get():
