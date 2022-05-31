@@ -126,7 +126,7 @@ def export_animated_alembic(alembic_filepath, objects_list, start=0, end=0, scal
         cmds.setAttr("%s.scaleX" % locator, scale)
         cmds.setAttr("%s.scaleY" % locator, scale)
         cmds.setAttr("%s.scaleZ" % locator, scale)
-        utils.apply_transforms([locator], skip_errors=True)
+        utils.apply_transforms([locator])
         cmd += " -root {}".format(locator)
     else:
         cmd += " -selection"
@@ -319,7 +319,7 @@ def double_alembic_export_by_geocache(objects_list, roots, alembic_path, start=1
         messager("Deleting History of {}".format(root))
         # utils.delete_history([root], remove_connections=True, constraints=True, icn=True)
         utils.unlock_transforms(root, remove_connections=True, recursive=True)
-        utils.apply_transforms([root], skip_errors=True)
+        utils.apply_transforms([root])
         utils.remove_transforms([root])
 
     objects_list = cmds.ls(cmds.listRelatives(roots, allDescendents=True, f=True),
