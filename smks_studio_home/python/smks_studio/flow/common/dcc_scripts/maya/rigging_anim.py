@@ -42,7 +42,10 @@ def remove_keys(first, last, messager):
     cmds.cutKey(time=(first, last), option='keys')
 
 
-def remove_keys_of_objects(objects, first=-1, last=-1, messager=None):
+def remove_objects_animation_keys(objects, first=-1, last=-1, messager=None):
+    """
+    Remove all keyframes of the given objects
+    """
     if not messager:
         messager = utils.print_message
     messager('Remove keys from {} to {} of {} objects'.format(

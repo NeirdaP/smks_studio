@@ -95,29 +95,6 @@ def list_connections(object, **kwargs):
     return result
 
 
-def remove_all_incoming_connections(obj_attr):
-    """
-    :param obj_attr: maya attribute ("obj.attr_name")
-    """
-    connections = list_connections(obj_attr, source=True)
-    for destination, sources in connections.items():
-        cmds.setAttr(destination, lock=False)
-        for s in sources:
-            print("Disconnecting {} - {}".format(s, destination))
-            disconnected = True
-            try:
-                cmds.disconnectAttr(s, destination)
-            except RuntimeError as e:
-                print(obj_attr, s, destination, "\n", e)
-                try:
-                    cmds.disconnectAttr(destination, s)
-                except RuntimeError as e:
-                    print(e)
-                    disconnected = False
-            if disconnected:
-                print("Disconnect {} - {}".format(s, destination))
-
-
 def unlock_transforms(object, remove_connections=False, recursive=True):
     for attr in AXES_TRANSFORM_ATTRS:
         if not cmds.attributeQuery(attr, node=object, exists=True):
@@ -125,7 +102,7 @@ def unlock_transforms(object, remove_connections=False, recursive=True):
         obj_attr = "%s.%s" % (object, attr)
         cmds.setAttr(obj_attr, lock=False)
         if remove_connections:
-            remove_all_incoming_connections(obj_attr)
+            remove_attribute_incoming_connections(obj_attr)
 
     for attr in TRANSFORM_ATTRS:
         if not cmds.attributeQuery(attr, node=object, exists=True):
@@ -1298,6 +1275,10 @@ def get_reference_of(objects=None):
 
 
 def roots_of(objects, reference=True):
+    """
+    Gets transform roots
+    :param reference: if True get the reference roots
+    """
     roots = set()
 
     if not reference:
@@ -1950,8 +1931,29 @@ def delete_history(asset_list, remove_connections=False, **kwargs):
                 unlock_transforms(asset, remove_connections=True)
 
 
-def remove_connections(asset_list):
-    for asset in asset_list:
+def remove_attribute_incoming_connections(attribute):
+    """
+    Remove all incoming connections (such as constraints)
+    for the given attribute
+    """
+    connections = list_connections(attribute, source=True)
+    for destination, sources in connections.items():
+        cmds.setAttr(destination, lock=False)
+        for s in sources:
+            try:
+                cmds.disconnectAttr(s, destination)
+            except RuntimeError as e:
+                try:
+                    cmds.disconnectAttr(destination, s)
+                except RuntimeError as e:
+                    print(e)
+
+
+def remove_objects_incoming_connections(objects):
+    """
+    Remove all incoming connections (such as constraints)for the given objects
+    """
+    for asset in objects:
         for attr in cmds.listAttr(asset, connectable=True, settable=True):
             # Maya is a dumb and can return an attribute which does not exist
             if not cmds.attributeQuery(attr, node=asset, exists=True):
@@ -2130,7 +2132,7 @@ def import_mcx_cache(geo, cache_file):
     :rtype cacheFile: str
     '''
     import os
-    from .rigging_anim import remove_keys_of_objects
+    from .rigging_anim import remove_objects_animation_keys
 
 
     # Check geo
@@ -2143,8 +2145,10 @@ def import_mcx_cache(geo, cache_file):
 
     # Load cache
     mel_cmd = 'doImportCacheFile "%s" "" {"%s"} {};' % (cache_file, geo)
-    remove_keys_of_objects([geo])
-    remove_connections([geo])
+    # remove animations and constraint to use only geo cache as source of
+    # animation
+    remove_objects_animation_keys([geo])
+    remove_objects_incoming_connections([geo])
     try:
         mel.eval(mel_cmd)
     except Exception as e:
