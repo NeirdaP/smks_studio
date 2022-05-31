@@ -225,40 +225,20 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
     return scale, objects
 
 
-def apply_transforms(objects, skip_errors=False):
+def apply_transforms(objects):
+    """
+    Apply transform matrix of objects and return to identity
+    Unlock transforms if needed
+    """
     for object in objects:
         for child in (cmds.listRelatives(object, allDescendents=True, fullPath=True) or []):
             unlock_transforms(child)
         unlock_transforms(object)
 
-        if not skip_errors:
-            cmds.makeIdentity(
-                object, apply=True,
-                translate=True, rotate=True, scale=True,
-                normal=True, preserveNormals=True
-            )
-        else:
-            try:
-                cmds.makeIdentity(
-                    object, apply=True, translate=True,
-                    normal=True, preserveNormals=True
-                )
-            except RuntimeError as e:
-                print(e)
-            try:
-                cmds.makeIdentity(
-                    object, apply=True, rotate=True,
-                    normal=True, preserveNormals=True
-                )
-            except RuntimeError as e:
-                print(e)
-            try:
-                cmds.makeIdentity(
-                    object, apply=True, scale=True,
-                    normal=True, preserveNormals=True
-                )
-            except RuntimeError as e:
-                print(e)
+        cmds.makeIdentity(
+            object, apply=True, translate=True, rotate=True, scale=True,
+            normal=True, preserveNormals=True
+        )
 
 
 def clear_transforms(objects):
