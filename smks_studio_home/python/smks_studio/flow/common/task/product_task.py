@@ -297,7 +297,6 @@ class ProductTask(Task):
         return self.TYPENAME
 
     def get_child_relative_oid(self, relation):
-
         if relation is ProductTask.open_work:
             relative = None
             try:

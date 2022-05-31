@@ -450,7 +450,7 @@ class NukeWork(Work):
     def get_child_relative_oid(self, relation):
         if relation is NukeWork.muster_submit:
             return self.muster.submit.oid()
-        return None
+        return super(NukeWork, self).get_child_relative_oid(relation)
 
     def __init__(self, parent, name):
         super(NukeWork, self).__init__(parent, name)

@@ -651,14 +651,14 @@ class TasksGroupTask(Task):
         """
         return self.tasks.get_mapped(task_name)
 
-    def get_task_of_type(self, type, create=False, strict=False):
+    def get_task_of_type(self, task_type, create=False, strict=False):
         """
         :param type task_type:
         :param bool create: create a task of this type if not exists
         :param bool strict: if True, find exactly this type and not a subclass
         :rtype: smks_studio.flow.common.task.product_task.ProductTask
         """
-        return self.tasks.get_task_of_type(type, create=create, strict=strict)
+        return self.tasks.get_task_of_type(task_type, create=create, strict=strict)
 
     def add_task(self, task_name, task_type=None):
         """
