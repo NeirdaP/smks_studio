@@ -306,6 +306,12 @@ def double_alembic_export(objects_list, alembic_path, start=None, end=None, scal
 
 def double_alembic_export_by_geocache(objects_list, roots, alembic_path, start=1, end=1,
                                       scale=1, messager=None):
+    """
+    Exports maya objects into an alembic file using geo caches
+    It export first the objects into maya geo caches (mcx) then it
+    reimport it and remove all animations and constraints to bake them.
+    It allows to scale and apply transforms before baking.
+    """
     messager = messager if messager else utils.print_message
 
     if not objects_list:
