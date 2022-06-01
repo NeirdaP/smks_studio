@@ -86,14 +86,14 @@ def export_animated_alembic(alembic_filepath, roots, start=0, end=0, scale=1.0,
     """
     Export an alembic
     :param alembic_filepath: alembic output filepath
-    :param roots: all objects to export
+    :param roots: all objects roots to export
     :param start: first frame
     :param end: last frame
     :param scale: scale to apply before to export
     :param messager: visitor function to handle messages of this export
     """
     from smks_studio.flow.common.dcc_scripts.maya.utils import (
-        ensure_alembic_loaded, get_shapes, get_shapes_transforms
+        ensure_alembic_loaded, get_shapes
     )
 
     messager = messager if messager else utils.print_message
