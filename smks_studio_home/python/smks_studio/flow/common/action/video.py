@@ -565,7 +565,7 @@ class ConvertVideo(object):
         import subprocess
         from smks_studio.utils.time import frames_to_timecode, str_timecode
 
-        args = [cls.executable(), '-hide_banner', '-loglevel', 'verbose']
+        args = [cls.executable(), '-hide_banner', '-loglevel']
         if os.path.isdir(source_path):
             args += ['-f', 'image2']
             if frame_rate:
@@ -699,7 +699,7 @@ class ConvertVideo(object):
             sounds = []
 
         maps = []
-        args = [cls.executable(), '-hide_banner', '-loglevel', 'verbose']
+        args = [cls.executable(), '-hide_banner', '-loglevel']
 
         if pattern.endswith('.exr'):  # Convert linear to RGB
             args += ["-apply_trc", "iec61966_2_1"]
@@ -842,7 +842,7 @@ class ConvertVideo(object):
                                                       double_audio=False, sounds=None, layer=None, gamma=None):
         from smks_studio.utils.time import frames_to_timecode, str_timecode
         maps = []
-        args = [cls.executable(), '-hide_banner', '-loglevel', 'verbose']
+        args = [cls.executable(), '-hide_banner', '-loglevel']
 
 
         if not sounds:
