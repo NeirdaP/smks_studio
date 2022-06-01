@@ -5,6 +5,7 @@ import os
 import shutil
 import threading
 import logging
+import fnmatch
 
 from kabaret import flow
 
@@ -491,8 +492,11 @@ class SendToProdTracker(ProdTrackerAction):
         prod_tracker.add_preview(prod_tracker_task_id, movie_path,
                                  task_status=task_status, comment=comment)
 
-    def generate_supa_burnin_command(self, version, date, user, fps, start_frame, end_frame):
-        raise NotImplementedError
+    @classmethod
+    def generate_supa_burnin_command(self, date, version, user, fps,
+                                     start_frame, end_frame, camera_name=None,
+                                     camera_lens=None, timecode=False):
+        raise NotImplementedError()
 
     def create_preview_movie(self, preset, fps, supa_burnin=False):
         """
@@ -510,10 +514,9 @@ class SendToProdTracker(ProdTrackerAction):
         from time import strftime
         from time import gmtime
 
-        source_path = self._product.get_direct_read_path()
+        source_path, start, duration = self.get_product_images_info()
         directory = os.path.dirname(source_path)
 
-        source_path, start, duration = self.get_product_images_info()
         meta_files = glob.glob1(directory, "*.meta")
         meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
 
@@ -569,42 +572,73 @@ class SendToProdTracker(ProdTrackerAction):
 
         return movie_path
 
+    def _fill_missing_frames(self, product):
+        from smks_studio.utils.file import get_frame_id_and_padding, get_sequence_glob_pattern
+
+        source_path = product[1]
+        current_frame = product[2]
+        directory = os.path.dirname(source_path)
+        frame_pattern = os.path.basename(get_sequence_glob_pattern(source_path))
+        files = os.listdir(directory)
+
+        frame_ext = os.path.splitext(source_path)[-1]
+        supa_logo = os.path.splitext(SUPA_LOGO)[0] + frame_ext
+
+        if not os.path.isfile(supa_logo):
+            raise RuntimeError("Cannot fill with placeholder frames\n"
+                               "Placeholder {} does not exist".format(supa_logo))
+
+        for file in sorted(files):
+            if not fnmatch.fnmatch(file, frame_pattern):
+                continue
+
+            try:
+                frame, padding = get_frame_id_and_padding(file)
+            except ValueError:
+                continue
+
+            while current_frame + 1 < frame:
+                basename = file.split('.')[0]
+
+                frame_format = "{{:0{}d}}".format(padding)
+                frame_string = frame_format.format(current_frame + 1)
+                frame_basename = "{}.{}{}".format(basename, frame_string, frame_ext)
+
+                shutil.copyfile(supa_logo, os.path.join(directory, frame_basename))
+
+                current_frame += 1
+            current_frame = frame
+
     def get_product_images_info(self):
+
         """
         :return: tuple (sequence directory, start frame, duration)
         """
         import shutil
+        import tempfile
         from smks_studio.utils.file import is_image, get_sequence_pattern, get_frame_id
+        from smks_studio.utils.file import is_image, get_sequence_pattern, get_frame_id_and_padding
+        from smks_studio.utils.file import copy_file, copy_folder
         folder = self._product.folder
-
         product = folder.default_product(force_update=True)
-        if not product: 
+        if not product:
             product = folder.products(True, True)
             if not product:
                 raise RuntimeError("Cannot find images !")
             product = product[0]
-        source_path = get_sequence_pattern(product[1])
+
+        # Copy images to a temp folder to not create placeholders in the render folder
+        # in case there are missing frames
+        tmp_folder_path = tempfile.mkdtemp()
+        tmp_folder_path = copy_folder(self._product.get_direct_read_path(), tmp_folder_path)
+
+        product_basename = os.path.basename(product[1])
+        tmp_product_path = "{}/{}".format(tmp_folder_path, product_basename)
+        source_path = get_sequence_pattern(tmp_product_path)
+
         start = product[2]
         duration = product[3] - product[2] + 1
-        current_frame = start
-        directory = os.path.dirname(source_path)
-        for file in sorted(os.listdir(directory)):
-            try:
-                frame = get_frame_id(file)
-            except ValueError:
-                pass
-            else:
-                if is_image(file):  # Avoid audio pattern that can match inside get_frame_id
-                    ext = os.path.splitext(file)[-1]
-                    supa_logo = os.path.splitext(SUPA_LOGO)[0]+ext
-                    if supa_logo:
-                        while frame > current_frame + 1:
-                            basename = file.split('.')[0]
-                            shutil.copyfile(supa_logo, os.path.join(directory, "%s.%s%s" %
-                                                         (basename, current_frame+1, ext))
-                                            )
-                            current_frame += 1
-                    current_frame = frame
+        self._fill_missing_frames(product)
         return source_path, start, duration
 
     def get_sounds(self):
@@ -638,7 +672,7 @@ class SendToProdTracker(ProdTrackerAction):
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         prod_tracker = self.root().project().production_tracker_client()
         try:
-            asset = prod_tracker.get_task_of_asset_by_name(task_name, asset_name)
+            asset = prod_tracker.get_asset_task_by_name(task_name, asset_name)
 
         except InvalidIDError as e:
             logger.debug(e)
