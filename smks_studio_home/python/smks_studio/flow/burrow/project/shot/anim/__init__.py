@@ -857,7 +857,7 @@ class AnimPublishAction(PublishAll):
                                                                                     create=True).send_to_prod_tracker
             send_blast_action.task_status.set(self.status.get())
             send_blast_action.anim_type.set(self.task.get())
-            send_blast_action.burn_in.set(True)
+            send_blast_action.burn_in.set(False)  # Todo: Remove it permanently
             send_blast_action.conversion_preset.set("H264_1920_1080")
             send_blast_action.publish_message.set(self.publish_message.get())
 
