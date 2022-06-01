@@ -863,7 +863,6 @@ def set_smks_attribute(nodes, ref_namespace, messager=None):
 
 
 def check_smks_attribute(object, value):
-    print(object, get_smks_attribute(object), value)
     return get_smks_attribute(object) == value
 
 
@@ -1889,14 +1888,12 @@ def get_all_audios(start, end):
     audios = sorted(audios, key=lambda x: x[2])
     keys = [audio[2] for audio in audios]
 
-    print(keys, start)
     audio_i = bisect.bisect_left(keys, start)
     sounds = []
     if audio_i >= 0:
         while audio_i < len(audios) and audios[audio_i][1] < end:
             sounds.append(audios[audio_i][0])
             audio_i += 1
-    print(sounds)
     return sounds
 
 
@@ -1963,8 +1960,8 @@ def get_all_actors_by_type(actor_type):
         root = "%s:GEO" % namespace
 
         if not cmds.objExists(root):
-            continue
             print("%s not found" % root)
+            continue
 
         all_actors.append(cmds.ls(root, l=True)[0])
 

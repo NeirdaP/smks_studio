@@ -74,8 +74,6 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
         cmds.select(objects_list, replace=True)
         cmd += " -selection"
 
-
-
     messager("Execute {}".format(cmd))
     cmds.AbcExport(j=cmd)
     messager("Copy to file {}".format(alembic_filepath))
@@ -83,21 +81,24 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
     os.remove(tmp_path)
 
 
-def export_animated_alembic(alembic_filepath, objects_list, start=0, end=0, scale=1.0,
+def export_animated_alembic(alembic_filepath, roots, start=0, end=0, scale=1.0,
                             messager=None):
     """
     Export an alembic
     :param alembic_filepath: alembic output filepath
-    :param objects_list: all objects to export
+    :param roots: all objects to export
     :param start: first frame
     :param end: last frame
     :param scale: scale to apply before to export
     :param messager: visitor function to handle messages of this export
     """
-    from smks_studio.flow.common.dcc_scripts.maya.utils import ensure_alembic_loaded
+    from smks_studio.flow.common.dcc_scripts.maya.utils import (
+        ensure_alembic_loaded, get_shapes, get_shapes_transforms
+    )
 
     messager = messager if messager else utils.print_message
 
+    objects_list = get_shapes(roots)
     utils.set_export_extra_attributes(objects_list)
 
     ensure_alembic_loaded(messager)
@@ -116,12 +117,10 @@ def export_animated_alembic(alembic_filepath, objects_list, start=0, end=0, scal
 
     if int(scale) != 1:
         locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
-        roots = utils.roots_of(objects_list, reference=False)
 
         new_objects = []
         for ob in roots:
             new_objects += cmds.parent(ob, locator)
-            print(new_objects)
 
         cmds.setAttr("%s.scaleX" % locator, scale)
         cmds.setAttr("%s.scaleY" % locator, scale)
@@ -332,7 +331,7 @@ def double_alembic_export_by_geocache(objects_list, roots, alembic_path, start=1
                            shapes=True, l=True)
 
     utils.import_mcx_cacheList(objects_list, temp_file)
-    export_animated_alembic(alembic_path, objects_list=objects_list,
+    export_animated_alembic(alembic_path, roots=roots,
                             start=start, end=end, scale=scale, messager=messager)
 
 
