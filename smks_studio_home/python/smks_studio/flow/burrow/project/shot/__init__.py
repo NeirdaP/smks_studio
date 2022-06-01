@@ -1482,7 +1482,7 @@ class MakeUbiDelivery(CopyAssetsAction):
         import logging
         import os
         import json
-        from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderRenderProduct
+        from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderLightingRenderProduct
 
         logger = logging.getLogger("kabaret.smks_studio")
         dst_folder = self.destination_folder.get()
@@ -1544,7 +1544,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                     except flow.MappedNameError:
                         pass
                     else:
-                        types = (RenderProduct, BlenderRenderProduct)
+                        types = (RenderProduct, BlenderLightingRenderProduct)
                         self._add_valid_objects_from_task(to_copy, tuple(types), fx)
 
 

@@ -1,19 +1,19 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import os
 from kabaret import flow
 
 from smks_studio.flow.burrow.products.blender import BlenderProduct
 
 from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
-from smks_studio.flow.burrow.products.images.render import RenderProduct
+from smks_studio.flow.burrow.products.images.render import BlenderLookdevRenderProduct
 from smks_studio.flow.burrow.products.blender.attributes_json import BlenderAttributesJsonProduct
 from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
 from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
 from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
 from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-
-from .asset_task import AssetProductTask
+from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
 
 
 class LookdevBlenderProduct(BlenderProduct):
@@ -62,7 +62,7 @@ class LookdevBlenderProduct(BlenderProduct):
             self.file.do_publish(message, job.do_validate.get())
 
 
-class LookdevTask(AssetProductTask):
+class LookdevTask(AssetDispatcherTask):
     ICON = "lookdev"
 
     _asset = flow.Parent(2)
@@ -123,13 +123,12 @@ class LookdevTask(AssetProductTask):
             return LookdevBlenderProduct
 
     def available_product_types(self):
-        return [BlenderFBXforSubstance, BlenderModellingFBX, RenderProduct,
+        return [BlenderFBXforSubstance, BlenderModellingFBX, BlenderLookdevRenderProduct,
                 LookdevBlenderProduct, BlenderSceneDescription, BlenderAttributesJsonProduct]
 
     def _create_lookdev_outputs(self, from_work):
         self.ensure_product_from_work(from_work, LookdevBlenderProduct, wait_timeout=7)
         self.ensure_product_from_work(from_work, BlenderModellingFBX, wait_timeout=8)
-
 
     def on_validate(self, validated):
         import threading
@@ -170,3 +169,9 @@ class LookdevTask(AssetProductTask):
                 actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
             """
         self.works.touch()
+
+    def get_output_basename(self, job):
+
+        output_file = job.attributeGetString("BLENDEROUTPUTFILE")
+        basename = os.path.splitext(output_file)[0]
+        return basename
