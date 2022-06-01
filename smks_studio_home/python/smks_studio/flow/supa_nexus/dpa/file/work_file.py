@@ -15,6 +15,8 @@ except ImportError:
 from smks_kabaret.flow import (
     SmksAction, SmksConnection, indexed_relation, SmksObject, SmksMap, SmksRelative
 )
+from smks_kabaret import flow as smks_flow
+
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.file.file import File
@@ -303,12 +305,21 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     publish = flow.Child(PublishAll)
     initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
 
+    with flow.group("Versioning"):
+        validate_last_version = smks_flow.SmksRelative(default_type=flow.Action)
+        steal_work = smks_flow.SmksRelative(default_type=flow.Action)
+        open_history = smks_flow.SmksRelative(default_type=flow.Action)
+        trash_work = smks_flow.SmksRelative(default_type=flow.Action)
+
+    with flow.group("File"):
+        explore = smks_flow.SmksRelative(default_type=flow.Action)
+        inject_file = smks_flow.SmksRelative(default_type=flow.Action)
+        copy_write_path = flow.Child(CopyWritePath)
+
     with flow.group("More Actions"):
-        open_history = SmksRelative(default_type=flow.Action)
         update_action = flow.Child(UpdateWorkAction).ui(label="Update...")
         reset_main_source = flow.Child(ResetMainSourceAction)
         sanity_checks = flow.Child(SanityCheckerAction).ui(hidden=True)
-        copy_write_path = flow.Child(CopyWritePath)
         change_work_type = flow.Child(ChangeWorkTypeAction)
         remove = flow.Child(RemoveWorkAction)
 
@@ -336,8 +347,19 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         return self._task
 
     def get_child_relative_oid(self, relation):
-        if relation is BaseWork.open_history:
+        if relation is BaseWork.validate_last_version:
+            return self.file.validate_last_version.oid()
+        elif relation is BaseWork.steal_work:
+            return self.file.steal_work.oid()
+        elif relation is BaseWork.open_history:
             return self.file.open_history.oid()
+        elif relation is BaseWork.trash_work:
+            return self.file.trash_work.oid()
+        elif relation is BaseWork.explore:
+            return self.file.explore.oid()
+        elif relation is BaseWork.inject_file:
+            return self.file.inject_file.oid()
+
 
     def get_direct_read_path(self):
         return self.file.get_direct_read_path()
