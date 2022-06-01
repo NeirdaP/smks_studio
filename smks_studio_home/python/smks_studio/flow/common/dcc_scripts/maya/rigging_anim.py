@@ -42,9 +42,13 @@ def remove_keys(first, last, messager):
     cmds.cutKey(time=(first, last), option='keys')
 
 
-def remove_objects_animation_keys(objects, first=-1, last=-1, messager=None):
+def remove_objects_animation_keys(objects, first=None, last=None, messager=None):
     """
-    Remove all keyframes of the given objects
+    Remove all keyframes of the given objects in the given range. To remove
+    all keyframes, set first and last to None (default behavior)
+    :param list[str] objects: list of objects of which keyframes must be removed
+    :param first: first frame to take
+    :param last: last frame to take
     """
     if not messager:
         messager = utils.print_message
@@ -53,7 +57,7 @@ def remove_objects_animation_keys(objects, first=-1, last=-1, messager=None):
     )
 
     time = ()
-    if first > 0 and last > 0:
+    if first is not None and last is not None:
         time = (first, last)
     cmds.cutKey(objects, time=time, option='keys')
 
