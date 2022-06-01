@@ -67,7 +67,6 @@ class AddAnimInputs(SmksAction):
         self._task.inputs.touch()
 
     def run(self, button):
-
         self.add_anim_inputs()
 
 class BaseLightingInputs(ShotInputs):
