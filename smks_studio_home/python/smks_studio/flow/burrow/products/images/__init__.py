@@ -493,44 +493,10 @@ class SendToProdTracker(ProdTrackerAction):
                                  task_status=task_status, comment=comment)
 
     @classmethod
-    def generate_supa_burnin_command(cls,
-                                     date,
-                                     version,
-                                     user,
-                                     project_name,
-                                     sequence_name,
-                                     shot_name,
-                                     task_name,
-                                     fps,
-                                     start_frame,
-                                     end_frame,
-                                     camera_name=None,
-                                     camera_lens=None,
-                                     timecode=False
-                                     ):
-        """
-        WARNING: you need to define the output manually at the end of the command
-        :param timecode:
-        :param camera_lens:
-        :param work_name:
-        :param date:
-        :param version:
-        :param user:
-        :param project_name:
-        :param sequence_name:
-        :param shot_name:
-        :param task_name:
-        :param camera_name:
-        :param fps:
-        :param start_frame:
-        :param end_frame:
-        :return:
-        """
-        from kabaret.app import resources
-        from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
-        # Replace "\\" by "/" and ":" by "\:" for FFMPEG syntax
-        font_bold = resources.get("font", "Montserrat-Bold.ttf").replace("\\", "/").replace(":", "\\:")
-        font_extrabold = resources.get("font", "Montserrat-ExtraBold.ttf").replace("\\", "/").replace(":", "\\:")
+    def generate_supa_burnin_command(self, date, version, user, fps,
+                                     start_frame, end_frame, camera_name=None,
+                                     camera_lens=None, timecode=False):
+        raise NotImplementedError()
 
     def create_preview_movie(self, preset, fps, supa_burnin=False):
         """
