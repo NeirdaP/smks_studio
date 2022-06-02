@@ -314,9 +314,7 @@ def import_alembic(alembic_path, namespace="", if_exists_behavior=UPDATE_IF_EXIS
 
     if namespace:
         collection = create_collection(namespace)
-    else:
-        collection = bpy.context.collection
-    set_active_collection(collection.name)
+        set_active_collection(collection.name)
 
     if not cache_file:
         cache_file = create_cache_file(alembic_path)

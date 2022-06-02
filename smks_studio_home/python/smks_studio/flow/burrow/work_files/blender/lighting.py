@@ -1944,9 +1944,15 @@ class BlenderLightingWork(BlenderWork):
         root_col = create_collection(self.default_collection_name(), suffix=False)
         cam_col = create_collection("CM", suffix=False, parent=root_col)
         set_active_collection(cam_col.name)
-        imported = import_alembic(product_path, "", SKIP_IF_EXISTS, set_frame_range=False)
-        blender_utils.apply_pipeline_scale([bpy.context.object], ext, product.export_origin.get(),
+        imported = import_alembic(alembic_path=product_path,
+                                  namespace="",
+                                  if_exists_behavior=SKIP_IF_EXISTS,
+                                  set_frame_range=False)
+        blender_utils.apply_pipeline_scale(imported, ext, product.export_origin.get(),
                                            product.scale_info.get(), apply_transform=False)
+        for obj in imported:
+            if obj.type != "CAMERA":
+                blender_utils.remove(obj)
 
         camera_json = next(ipt for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
                        and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
