@@ -1968,7 +1968,7 @@ def get_all_actors_by_type(actor_type):
     return all_actors
 
 
-def export_mcx_cache(geo, cache_file='', start_frame=1, end_frame=100, use_timeline=False,
+def export_mcx_cache(objects, cache_file='', start_frame=1, end_frame=100, use_timeline=False,
                      file_per_frame=False, cache_per_geo=False, force_export=True, is_temp=True,
                      messager=None):
     '''
@@ -1994,7 +1994,9 @@ def export_mcx_cache(geo, cache_file='', start_frame=1, end_frame=100, use_timel
 
     messager = messager if messager is not None else print_message
 
-    geo = cmds.ls(geo, type="mesh")
+    geo = cmds.ls(objects, type="mesh", l=True)
+    if not geo and objects:
+        geo = cmds.listRelatives(objects, parent=True, fullPath=True)
 
     if is_temp:
         temp_filepath = os.path.join(tempfile.gettempdir(),
