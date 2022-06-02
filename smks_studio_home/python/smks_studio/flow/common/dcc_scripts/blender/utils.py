@@ -1214,8 +1214,13 @@ def reset_normals(objects):
 
 
 def get_camera(names):
+    """
+    Return the first camera found in the scene that match with names list or name
+    :param names: Names of the camera to found in the scene
+    :type names: (list/str)
+    :return: Blender camera object
+    """
     import fnmatch
-
     if not isinstance(names, list):
         names = [names]
 
