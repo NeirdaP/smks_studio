@@ -221,7 +221,6 @@ class AssetAnimBakedJob(MayaLocalJob):
                                           scale=scale)
             except Exception as error:
                 worker.message("%s : cannot export normal abc because %s" % (namespace, error))
-                maya_utils.reference_roots(namespace)
                 maya_utils.reap_reference(namespace, False)
                 try:
                     abc.double_alembic_export_by_geocache(meshes, roots, filepath, start=range[0],

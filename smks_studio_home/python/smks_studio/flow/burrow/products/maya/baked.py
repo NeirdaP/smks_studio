@@ -196,10 +196,11 @@ class MayaActorAnimBaked(MayaAnimBaked):
                                       scale=scale)
         except Exception as error:
             worker.message("%s : cannot export normal abc because %s" % (namespace, error))
-            maya_utils.reference_roots(namespace)
+            roots = maya_utils.reference_roots(namespace)
             maya_utils.reap_reference(namespace, False)
             try:
-                abc.double_alembic_export_by_geocache(meshes, filepath, start=range[0], end=range[1],
+                abc.double_alembic_export_by_geocache(meshes, roots=roots,
+                                                      alembic_path=filepath, start=range[0], end=range[1],
                                                       scale=scale)
             except Exception as error:
                 import traceback
