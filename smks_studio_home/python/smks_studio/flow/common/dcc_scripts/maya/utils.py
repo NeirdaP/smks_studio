@@ -388,13 +388,13 @@ def open_scene(scene_filename, maya_settings=None, messager=None, **kwargs):
     """
     messager = messager or print_message
 
-    messager('Opening Scene %r' % scene_filename)
+    messager('Opening Scene {}'.format(scene_filename))
     try:
         if os.path.realpath(cmds.file(sn=True, q=True)) != os.path.realpath(scene_filename):
             cmds.file(scene_filename, open=True, force=True, **kwargs)
-            messager('Current Scene: %r' % cmds.file(sn=True, q=True))
+            messager('Current Scene: {}'.format(cmds.file(sn=True, q=True)))
         else:
-            messager('Current Scene is already %r' % scene_filename)
+            messager('Current Scene is already {}'.format(scene_filename))
     except Exception as e:
         import traceback
         message = str(e)
