@@ -109,7 +109,10 @@ class DispatcherTaskMixin(object):
             status = task_statuses.to_check.get()
         else:
             status = task_statuses.error.get()
-
+        """
+        # Temporary disabling sending a preview when render ends, until we find a way to not make supa-muster 
+        # crash from all the conversions  
+        
         # Send to production tracker
         smks_folder = self.get_smks_output_folder(job)
         send_render_action = smks_folder.send_to_prod_tracker
@@ -119,6 +122,10 @@ class DispatcherTaskMixin(object):
         send_render_action.send_to_prod_tracker(prod_tracker_task_id=prod_tracker_task_id,
                                                 status=status,
                                                 comment=message)
+        """
+        prod_tracker = self.root().project().production_tracker_client()
+        prod_tracker_task_id = self.get_prod_tracker_task_id()
+        prod_tracker.set_task_status(prod_tracker_task_id, status.lower(), message)
 
     def get_output_basename(self, job):
         """
