@@ -6,9 +6,10 @@ import shutil
 
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
-
+from smks_kabaret.utils import copy_child
 # Work file
 from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
+from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 
 # Product
 from smks_studio.flow.burrow.products.blender import BlenderProduct
@@ -44,7 +45,39 @@ class GetKeyLights(SmksAction):
         return True
 
 
+class AddAnimInputs(SmksAction):
+    """
+    Add all inputs from task Anim and also the camera baked/attributes json from the task Camera (it also updates the input)
+    """
+    _shot = flow.Parent(4)
+    _task = flow.Parent(2)
+
+    def add_anim_inputs(self):
+        from smks_studio.flow.burrow.project.shot.anim import AnimTask
+        from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
+
+        anim_task = self._shot.get_task_of_type(AnimTask)
+        cam_task = self._shot.get_task_of_type(CameraTask)
+        for product in anim_task.products.mapped_items():
+            self._task.send_product_to_task(product, task_types=[type(self._task)])
+        for product in cam_task.products.mapped_items():
+            if isinstance(product, (CameraBaked, AttributesJsonProduct)):
+                self._task.send_product_to_task(product, task_types=[type(self._task)])
+        self._task.inputs.touch()
+
+    def run(self, button):
+
+        self.add_anim_inputs()
+
+
+class BaseLightingInputs(ShotInputs):
+
+    add_anim_inputs = flow.Child(AddAnimInputs)
+
+
 class BaseLightingTask(ShotDispatcherTask):
+
+    inputs = copy_child(ShotProductTask.inputs, BaseLightingInputs).ui(show_filter=True)
 
     @classmethod
     def enabled_casting_actor_types(cls):
@@ -226,36 +259,6 @@ class ConfoAnimTask(BaseLightingTask):
                 work = next_task.get_default_work(create=True)
                 if not os.path.isfile(work.file_path()):
                     work.initialize(force=True, do_publish=True, do_validate=False)
-
-
-class AddAnimInputs(SmksAction):
-    """
-    Add all inputs from task Anim and also the camera baked/attributes json from the task Camera (it also updates the input)
-    """
-    _shot = flow.Parent(4)
-    _task = flow.Parent(2)
-
-    def add_anim_inputs(self):
-        from smks_studio.flow.burrow.project.shot.anim import AnimTask
-        from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
-
-        anim_task = self._shot.get_task_of_type(AnimTask)
-        cam_task = self._shot.get_task_of_type(CameraTask)
-        for product in anim_task.products.mapped_items():
-            self._task.send_product_to_task(product, task_types=[type(self._task)])
-        for product in cam_task.products.mapped_items():
-            if isinstance(product, (CameraBaked, AttributesJsonProduct)):
-                self._task.send_product_to_task(product, task_types=[type(self._task)])
-        self._task.inputs.touch()
-
-    def run(self, button):
-
-        self.add_anim_inputs()
-
-
-class BaseLightingInputs(ShotInputs):
-
-    add_anim_inputs = flow.Child(AddAnimInputs)
 
 
 class ReinitRenderProductsAction(SmksAction):
