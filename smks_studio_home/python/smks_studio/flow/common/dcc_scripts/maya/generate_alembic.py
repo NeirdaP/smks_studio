@@ -74,8 +74,6 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
         cmds.select(objects_list, replace=True)
         cmd += " -selection"
 
-
-
     messager("Execute {}".format(cmd))
     cmds.AbcExport(j=cmd)
     messager("Copy to file {}".format(alembic_filepath))
@@ -83,21 +81,24 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
     os.remove(tmp_path)
 
 
-def export_animated_alembic(alembic_filepath, objects_list, start=0, end=0, scale=1.0,
+def export_animated_alembic(alembic_filepath, roots, start=0, end=0, scale=1.0,
                             messager=None):
     """
     Export an alembic
     :param alembic_filepath: alembic output filepath
-    :param objects_list: all objects to export
+    :param roots: all objects roots to export
     :param start: first frame
     :param end: last frame
     :param scale: scale to apply before to export
     :param messager: visitor function to handle messages of this export
     """
-    from smks_studio.flow.common.dcc_scripts.maya.utils import ensure_alembic_loaded
+    from smks_studio.flow.common.dcc_scripts.maya.utils import (
+        ensure_alembic_loaded, get_shapes
+    )
 
     messager = messager if messager else utils.print_message
 
+    objects_list = get_shapes(roots)
     utils.set_export_extra_attributes(objects_list)
 
     ensure_alembic_loaded(messager)
@@ -108,26 +109,26 @@ def export_animated_alembic(alembic_filepath, objects_list, start=0, end=0, scal
     if not start or not end:
         start = cmds.playbackOptions(min=True, q=True)
         end = cmds.playbackOptions(max=True, q=True)
+    cmds.select(objects_list, replace=True)
+
+    cmd = "-file {} -frameRange {} {} -uvWrite " \
+          "-worldSpace -writeVisibility".format(alembic_filepath, start, end)
+    cmd += ' -attrPrefix smks_'
 
     if int(scale) != 1:
         locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
-        roots = utils.get_shapes_transforms(objects_list)
 
         new_objects = []
         for ob in roots:
             new_objects += cmds.parent(ob, locator)
-        objects_list = utils.get_shapes(new_objects)
 
         cmds.setAttr("%s.scaleX" % locator, scale)
         cmds.setAttr("%s.scaleY" % locator, scale)
         cmds.setAttr("%s.scaleZ" % locator, scale)
         utils.apply_transforms([locator])
-
-    cmds.select(objects_list, replace=True)
-    cmd = "-file %s -frameRange %s %s -uvWrite " \
-          "-worldSpace -writeVisibility  -selection" % (alembic_filepath, start, end)
-
-    cmd += ' -attrPrefix smks_'
+        cmd += " -root {}".format(locator)
+    else:
+        cmd += " -selection"
 
     messager("Bake of {} objects from {} to {}".format(len(cmds.ls(sl=True)), start, end))
     messager("Execute {}".format(cmd))
@@ -181,6 +182,7 @@ def export_static_alembic(alembic_filepath, objects_list, scale=1.0, messager=No
 
     messager("Execute {}".format(cmd))
     cmds.AbcExport(j=cmd)
+
 
 def export_transforms(parents, alembic_path, scale=1.0, messager=None):
     """
@@ -301,8 +303,14 @@ def double_alembic_export(objects_list, alembic_path, start=None, end=None, scal
     cmds.delete()
 
 
-def double_alembic_export_by_geocache(objects_list, alembic_path, start=1, end=1,
+def double_alembic_export_by_geocache(objects_list, roots, alembic_path, start=1, end=1,
                                       scale=1, messager=None):
+    """
+    Exports maya objects into an alembic file using geo caches
+    It export first the objects into maya geo caches (mcx) then it
+    reimport it and remove all animations and constraints to bake them.
+    It allows to scale and apply transforms before baking.
+    """
     messager = messager if messager else utils.print_message
 
     if not objects_list:
@@ -311,8 +319,6 @@ def double_alembic_export_by_geocache(objects_list, alembic_path, start=1, end=1
     messager("Exporting Geo caches of {} meshes".format(len(objects_list)))
     temp_file = utils.export_mcx_cache(objects_list, start_frame=start, end_frame=end)
     messager("Exported to {}".format(temp_file))
-
-    roots = utils.get_shapes_transforms(objects_list)
 
     for root in roots:
         messager("Deleting History of {}".format(root))
@@ -325,8 +331,8 @@ def double_alembic_export_by_geocache(objects_list, alembic_path, start=1, end=1
                            shapes=True, l=True)
 
     utils.import_mcx_cacheList(objects_list, temp_file)
-    export_animated_alembic(alembic_path, objects_list=cmds.ls(objects_list),
-                   start=start, end=end, scale=scale, messager=messager)
+    export_animated_alembic(alembic_path, roots=roots,
+                            start=start, end=end, scale=scale, messager=messager)
 
 
 def error_warning(message='', raiseError=False):

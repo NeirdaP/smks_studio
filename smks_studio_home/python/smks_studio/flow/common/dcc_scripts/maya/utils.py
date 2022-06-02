@@ -95,23 +95,6 @@ def list_connections(object, **kwargs):
     return result
 
 
-def remove_all_incoming_connections(obj_attr):
-    """
-    :param obj_attr: maya attribute ("obj.attr_name")
-    """
-    connections = list_connections(obj_attr, source=True)
-    for destination, sources in connections.items():
-        for s in sources:
-            try:
-                cmds.disconnectAttr(s, destination)
-            except RuntimeError as e:
-                print(obj_attr, s, destination, "\n", e)
-                try:
-                    cmds.disconnectAttr(destination, s)
-                except RuntimeError as e:
-                    print(e)
-
-
 def unlock_transforms(object, remove_connections=False, recursive=True):
     for attr in AXES_TRANSFORM_ATTRS:
         if not cmds.attributeQuery(attr, node=object, exists=True):
@@ -119,7 +102,7 @@ def unlock_transforms(object, remove_connections=False, recursive=True):
         obj_attr = "%s.%s" % (object, attr)
         cmds.setAttr(obj_attr, lock=False)
         if remove_connections:
-            remove_all_incoming_connections(obj_attr)
+            remove_attribute_incoming_connections(obj_attr)
 
     for attr in TRANSFORM_ATTRS:
         if not cmds.attributeQuery(attr, node=object, exists=True):
@@ -220,14 +203,17 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
 
 
 def apply_transforms(objects):
+    """
+    Apply transform matrix of objects and return to identity
+    Unlock transforms if needed
+    """
     for object in objects:
         for child in (cmds.listRelatives(object, allDescendents=True, fullPath=True) or []):
             unlock_transforms(child)
         unlock_transforms(object)
 
         cmds.makeIdentity(
-            object, apply=True,
-            translate=True, rotate=True, scale=True,
+            object, apply=True, translate=True, rotate=True, scale=True,
             normal=True, preserveNormals=True
         )
 
@@ -877,7 +863,6 @@ def set_smks_attribute(nodes, ref_namespace, messager=None):
 
 
 def check_smks_attribute(object, value):
-    print(object, get_smks_attribute(object), value)
     return get_smks_attribute(object) == value
 
 
@@ -1269,13 +1254,23 @@ def get_reference_of(objects=None):
 
 
 def roots_of(objects, reference=True):
-    objects = cmds.ls(objects, transforms=True)
-    roots = []
-    for node in objects:
-        parent = cmds.listRelatives(node, p=True, fullPath=True)
-        if not parent or (reference and not cmds.referenceQuery(parent, isNodeReferenced=True)):
-            roots.append(node)
-    return roots
+    """
+    Gets transform roots
+    :param reference: if True get the reference roots
+    """
+    roots = set()
+
+    if not reference:
+        for node in objects:
+            roots.add("|" + cmds.ls(node, l=True)[0].split("|", 2)[1])
+    else:
+        for node in objects:
+            parent = cmds.listRelatives(node, p=True, fullPath=True)
+            if not parent or not cmds.referenceQuery(parent, isNodeReferenced=True):
+                roots.add(node)
+            else:
+                roots.update(roots_of(parent, reference=True))
+    return list(roots)
 
 
 def reference_roots(ref):
@@ -1894,14 +1889,12 @@ def get_all_audios(start, end):
     audios = sorted(audios, key=lambda x: x[2])
     keys = [audio[2] for audio in audios]
 
-    print(keys, start)
     audio_i = bisect.bisect_left(keys, start)
     sounds = []
     if audio_i >= 0:
         while audio_i < len(audios) and audios[audio_i][1] < end:
             sounds.append(audios[audio_i][0])
             audio_i += 1
-    print(sounds)
     return sounds
 
 
@@ -1916,6 +1909,46 @@ def delete_history(asset_list, remove_connections=False, **kwargs):
                 unlock_transforms(asset, remove_connections=True)
 
 
+def remove_attribute_incoming_connections(attribute):
+    """
+    Remove all incoming connections (such as constraints)
+    for the given attribute
+    """
+    connections = list_connections(attribute, source=True)
+    for destination, sources in connections.items():
+        cmds.setAttr(destination, lock=False)
+        for s in sources:
+            try:
+                cmds.disconnectAttr(s, destination)
+            except RuntimeError as e:
+                try:
+                    cmds.disconnectAttr(destination, s)
+                except RuntimeError as e:
+                    print(e)
+
+
+def remove_objects_incoming_connections(objects):
+    """
+    Remove all incoming connections (such as constraints)for the given objects
+    """
+    for asset in objects:
+        for attr in cmds.listAttr(asset, connectable=True, settable=True):
+            # Maya is a dumb and can return an attribute which does not exist
+            if not cmds.attributeQuery(attr, node=asset, exists=True):
+                continue
+            obj_attr = "{}.{}".format(asset, attr)
+            connections = list_connections(obj_attr, source=True)
+            for destination, sources in connections.items():
+                for s in sources:
+                    try:
+                        cmds.disconnectAttr(s, destination)
+                    except RuntimeError:
+                        try:
+                            cmds.disconnectAttr(destination, s)
+                        except RuntimeError as e:
+                            print(e)
+
+
 def get_all_actors_by_type(actor_type):
 
     ref_paths = [path for path in cmds.file(query=True, reference=True) if actor_type in path]
@@ -1928,15 +1961,15 @@ def get_all_actors_by_type(actor_type):
         root = "%s:GEO" % namespace
 
         if not cmds.objExists(root):
-            continue
             print("%s not found" % root)
+            continue
 
         all_actors.append(cmds.ls(root, l=True)[0])
 
     return all_actors
 
 
-def export_mcx_cache(geo, cache_file='', start_frame=1, end_frame=100, use_timeline=False,
+def export_mcx_cache(objects, cache_file='', start_frame=1, end_frame=100, use_timeline=False,
                      file_per_frame=False, cache_per_geo=False, force_export=True, is_temp=True,
                      messager=None):
     '''
@@ -1962,7 +1995,9 @@ def export_mcx_cache(geo, cache_file='', start_frame=1, end_frame=100, use_timel
 
     messager = messager if messager is not None else print_message
 
-    geo = cmds.ls(geo, type="mesh")
+    geo = cmds.ls(objects, type="mesh", l=True)
+    if not geo and objects:
+        geo = cmds.listRelatives(objects, parent=True, fullPath=True)
 
     if is_temp:
         temp_filepath = os.path.join(tempfile.gettempdir(),
@@ -2077,6 +2112,8 @@ def import_mcx_cache(geo, cache_file):
     :rtype cacheFile: str
     '''
     import os
+    from .rigging_anim import remove_objects_animation_keys
+
 
     # Check geo
     if not cmds.objExists(geo):
@@ -2088,6 +2125,10 @@ def import_mcx_cache(geo, cache_file):
 
     # Load cache
     mel_cmd = 'doImportCacheFile "%s" "" {"%s"} {};' % (cache_file, geo)
+    # remove animations and constraint to use only geo cache as source of
+    # animation
+    remove_objects_animation_keys([geo])
+    remove_objects_incoming_connections([geo])
     try:
         mel.eval(mel_cmd)
     except Exception as e:

@@ -1176,51 +1176,6 @@ class LightingContext(BlenderContext):
         self.file = self._work.file
         self._fx_changed_list = dict()
 
-    def print_render_config(self, scene):
-        import bpy
-        cprefs = bpy.context.preferences.addons['cycles'].preferences
-        print("RENDER CONFIG\n\tEngine", scene.render.engine,
-              "\n\tDevice", scene.cycles.device,
-              "\n\tGPU", cprefs.compute_device_type,
-              [device for device in cprefs.devices if device.use])
-
-    def render_handler(self, scene):
-        import sys
-        import bpy
-
-        print("\n" * 4, "RENDER INIT {}".format(scene))
-        if os.environ.get("SMKS_BLENDER_USE_SCENE_SETTINGS", "True") == "True":
-            self._work.configure_compo_outputs(scene)
-        else:
-            self._work.configure_blender_render_from_project(scene)
-        self.print_render_config(scene)
-        metadata = os.environ.get('SMKS_BLENDER_RENDER_METADATA')
-        if metadata:
-            scene.render.use_stamp_note = True
-            bpy.context.scene.render.stamp_note_text = metadata
-
-        print("\n" * 4)
-        sys.stdout.flush()
-
-    def load(self):
-        import bpy
-        from bpy.app.handlers import persistent
-        super(LightingContext, self).load()
-
-        if not bpy.app.background:
-            self.render_handler(bpy.context.scene)
-        else:
-            @persistent
-            def render_handler(scene):
-                self.render_handler(scene)
-
-            bpy.app.handlers.render_init.append(render_handler)
-
-        if not bpy.app.background:
-            session = self.root().session()
-            session.create_view(bl_space_type="VIEW_3D")
-            session.create_view(bl_space_type="NODE_EDITOR")
-
 
 class ConfoAnimLocalBlastAction(SmksAction):
 
@@ -2179,9 +2134,9 @@ class BlenderConfoAnimWork(BlenderLightingWork):
 
     def render_blast(self, job, worker):
         import bpy
-        from smks_studio.flow.burrow.products.images.render import BlenderRenderProduct
+        from smks_studio.flow.burrow.products.images.render import BlenderLightingRenderProduct
 
-        render_product = self._task.get_product_of_type(BlenderRenderProduct, create=True)
+        render_product = self._task.get_product_of_type(BlenderLightingRenderProduct, create=True)
         bpy.context.scene.render.filepath = render_product.folder.path() + ".####"
 
         bpy.ops.render.render(animation=True)

@@ -75,17 +75,56 @@ class BlenderContext(SmksObject):
 
     _task = flow.Parent(4)
     _blender_edit = flow.Parent()
+    _work = flow.Parent()
 
     supa_save = flow.Child(SupaSaveAction)
+
+    def print_render_config(self, scene):
+        import bpy
+        cprefs = bpy.context.preferences.addons['cycles'].preferences
+        print("RENDER CONFIG\n\tEngine", scene.render.engine,
+              "\n\tDevice", scene.cycles.device,
+              "\n\tGPU", cprefs.compute_device_type,
+              [device for device in cprefs.devices if device.use])
+
+    def render_handler(self, scene):
+        import sys
+        import bpy
+
+        print("\n" * 4, "RENDER INIT {}".format(scene))
+        if os.environ.get("SMKS_BLENDER_USE_SCENE_SETTINGS", "True") == "True":
+            self._work.configure_compo_outputs(scene)
+        else:
+            self._work.configure_blender_render_from_project(scene)
+        self.print_render_config(scene)
+        metadata = os.environ.get('SMKS_BLENDER_RENDER_METADATA')
+        if metadata:
+            scene.render.use_stamp_note = True
+            bpy.context.scene.render.stamp_note_text = metadata
+        print("\n" * 4)
+        sys.stdout.flush()
 
     def load(self):
         """
         Function called when blender is kabaret session is loaded
         """
         import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        from bpy.app.handlers import persistent
         if not bpy.app.background:
             self.configure_scene()
+            session = self.root().session()
+            session.create_view(bl_space_type="VIEW_3D")
+            session.create_view(bl_space_type="NODE_EDITOR")
+            self.render_handler(bpy.context.scene)
             self.load_addons()
+        else:
+            @persistent
+            def render_handler(scene):
+                self.render_handler(scene)
+
+            bpy.app.handlers.render_init.append(render_handler)
+
 
     def load_addons(self):
         """

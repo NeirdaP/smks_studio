@@ -540,12 +540,11 @@ class KitsuClient(ProdTrackerClient):
     def add_preview(self, task, preview_file, is_main_preview=False, task_status=None,
                     comment=""):
         """
-        :param task: task kitsu id
-        :param preview_file: path of the file to upload to kitsu
+        :param task: Task kitsu id
+        :param preview_file: Path of the file to upload to kitsu
         :param is_main_preview:
         :param task_status: Task status short name
-        :param (str) sequence_image_folder: Optional string to send to add the folder info
-        :param (bool) comment_path: Optional boolean that will add a comment with the file path
+        :param str comment: Comment to add when adding the preview
         :return: return the preview_file
         """
 
@@ -680,28 +679,44 @@ class KitsuClient(ProdTrackerClient):
                                  format(sequence_name, episode_dict['name']))
         return sequence
 
-    def get_task_of_asset_by_name(self, task_name, asset_name):
+    def get_asset_task_by_name(self, task_name, asset_name, name_comparator=None):
         """
         Get a task of a given asset.
-        :param (str) task_name: Name of the task
-        :param (str) asset_name: Name of the asset
+        :param str task_name: Name of the task
+        :param str asset_name: Name of the asset
+        :param func name_comparator: (str, str) -> bool name_comparator: if given, this parameter must be a function
+        which is used to compare the given task name with the tasks names of the server
         :return: Task dict
         :rtype: dict
         """
-        try:
-            asset = gazu.asset.get_asset_by_name(self.project, asset_name)
-        except ValueError:
-            raise InvalidIDError("Cannot find {} in {}".format(asset_name, self.project['name']))
+        if not name_comparator:
+            name_comparator = self.default_name_comparator
 
-        task_type = gazu.task.get_task_type_by_name(task_name)
-        if not asset:
-            raise InvalidIDError("Cannot find asset {} in Kitsu".format(asset_name))
-        if not task_type:
-            raise InvalidIDError("Cannot find task {} in Kitsu".format(task_name))
-        task = gazu.task.get_task_by_name(asset, task_type)
-        if not task:
-            raise InvalidIDError("Cannot find task {} of {} in Kitsu".format(task_name, asset_name))
-        return task
+        assets = gazu.asset.all_assets_for_project(self.project)
+        asset_dict = dict()
+        for asset in assets:
+            if name_comparator(asset_name, asset.get("name")):
+                asset_dict = asset
+                break
+
+        if not asset_dict:
+            raise InvalidIDError("Cannot find asset {} in Kitsu project {}".format(asset_name,
+                                 self.project.get("name")))
+
+        tasks = gazu.task.all_tasks_for_asset(asset_dict)
+        task_dict = dict()
+        for task in tasks:
+            task_type_id = task.get("task_type_id")
+            task_type = gazu.task.get_task_type(task_type_id)
+
+            if name_comparator(task_name, task_type.get("name")):
+                task_dict = task
+                break
+
+        if not task_dict:
+            raise InvalidIDError("Cannot find task {} for asset {} in Kitsu".format(task_name, asset_name))
+
+        return task_dict
 
     def get_task_by_episode_sequence_shot_name(self,
                                                task_name,
@@ -850,10 +865,57 @@ class KitsuClient(ProdTrackerClient):
             for task in tasks:
                 task_type = gazu.task.get_task_type_by_name(task)
                 if not task_type:
-                    self.logger.debug("Cannot found \"%s\" task type" % task)
+                    self.logger.debug("Cannot find \"%s\" task type" % task)
                 else:
                     gazu.task.new_task(shot, task_type)
         return shot["id"]
+
+    def ensure_asset_exists(self,
+                            asset_name,
+                            asset_type_name,
+                            tasks=None):
+        """
+        Ensure asset exists in prod tracker, if not, creates it
+        :param str asset_name: name of the asset
+        :param str asset_type_name: type name of the asset, e.g : Prop
+        :param list(str) tasks: name of tasks to create
+        :return: Shot Id
+        :rtype: str
+        """
+        asset = gazu.asset.get_asset_by_name(self.project, asset_name)
+
+        if asset:
+            return asset["id"]
+        asset_type = gazu.asset.get_asset_type_by_name(asset_type_name)
+        if not asset_type:
+            self.logger.debug("Cannot find asset type '{}' in kitsu".format(asset_type_name))
+            asset_types = gazu.asset.all_asset_types()
+            asset_type = asset_types[0]
+            self.logger.debug("Using asset type '{}' instead for asset '{}'".format(asset_type, asset_name))
+
+        asset = gazu.asset.new_asset(self.project, asset_type, asset_name)
+
+        if tasks is None:
+            tasks_ids = gazu.project.get_project(self.project["id"])["task_types"]
+            if not tasks_ids:
+                tasks_ids = [task_type["id"] for task_type in gazu.task.all_task_types()]
+            for task_id in tasks_ids:
+                try:
+                    task_type = gazu.task.get_task_type(task_id)
+                except gazu.exception.RouteNotFoundException:
+                    continue
+                if not task_type.get("for_shots"):
+                    gazu.task.new_task(asset, task_type)
+
+        else:
+            for task in tasks:
+                task_type = gazu.task.get_task_type_by_name(task)
+                if not task_type:
+                    self.logger.debug("Cannot find '{}' task type".format(task))
+                else:
+                    gazu.task.new_task(task, task_type)
+
+        return asset["id"]
 
     def update_shot_range(self, shot, frame_in, frame_out):
         if not shot.get('nb_frames'):

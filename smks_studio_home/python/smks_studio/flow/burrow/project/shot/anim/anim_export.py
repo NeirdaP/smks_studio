@@ -214,17 +214,17 @@ class AssetAnimBakedJob(MayaLocalJob):
 
             meshes = maya_utils.list_set_content("{}:{}".format(namespace, bake.get_bksn_name(asset_name)))
             meshes = maya_utils.get_shapes(meshes, worker.message)
+            roots = maya_utils.roots_of(meshes)
 
             try:
                 abc.double_alembic_export(meshes, filepath, start=range[0], end=range[1],
                                           scale=scale)
             except Exception as error:
                 worker.message("%s : cannot export normal abc because %s" % (namespace, error))
-                maya_utils.reference_roots(namespace)
                 maya_utils.reap_reference(namespace, False)
                 try:
-                    abc.double_alembic_export_by_geocache(meshes, filepath, start=range[0], end=range[1],
-                                                          scale=scale)
+                    abc.double_alembic_export_by_geocache(meshes, roots, filepath, start=range[0],
+                                                          end=range[1], scale=scale)
                 except Exception as error:
                     import traceback
                     traceback.print_exc()

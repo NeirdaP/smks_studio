@@ -21,6 +21,7 @@ from smks_studio.flow.common.file.path import FileMixin, FolderMixin
 from smks_studio.flow.common.task.product_task import ProductTask
 
 from ..casting.asset_actor_input import AssetActorInput
+from ..dispatcher import DispatcherTaskMixin
 
 
 class AddAssetAsInputConnectAction(flow.ConnectAction):
@@ -686,4 +687,31 @@ class ShotProductTask(ProductTask):
                 return
 
 
+class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
 
+    """
+    Subclass this on shot tasks designed to be rendered on dispatcher
+    This provides methods that will be triggered by dispatcher,
+    for example sending infos to prod tracker off the rendered images
+    """
+
+    def get_prod_tracker_task_id(self):
+        project = self.root().project()
+        prod_tracker = project.production_tracker_client()
+        task_name = self.get_prod_tracker_render_task_name()
+        shot = self.get_shot()
+        sequence = shot.get_sequence()
+        film = sequence.get_film()
+        prod_tracker_task_id = prod_tracker.get_task_by_episode_sequence_shot_name(task_name,
+                                                                                   film.name(),
+                                                                                   sequence.name(),
+                                                                                   shot.name())
+        return prod_tracker_task_id
+
+    def get_prod_tracker_render_task_name(self):
+        """
+        Implement this by returning the name of the prod tracker task you want to send the infos to
+        :return: prod tracker's render task name
+        :rtype: str
+        """
+        raise NotImplementedError()
