@@ -227,10 +227,11 @@ def export_transforms(parents, alembic_path, scale=1.0, messager=None):
     cmds.delete(locators)
 
 
-def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0, messager=None):
+def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0, root_name="ROOT", messager=None):
     """
     Export an alembic with just transforms animation
-
+    :param root_name: Locator name that will parent the export
+    :param messager: Messager function
     :param camera: camera transform you want to export
     :param alembic_filepath: alembic output filepath
     :param start: first frame
@@ -247,7 +248,8 @@ def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0, m
         cam_shape = cmds.listRelatives(camera, children=True)[0]
 
     # if camera don't have key, or is not abc and parent is not a root cam
-    if (not cmds.keyframe(camera, q=True) or not any(map(lambda nd: cmds.nodeType(nd) == "AlembicNode", cmds.listConnections(camera) or []))) \
+    if (not cmds.keyframe(camera, q=True) or
+        not any(map(lambda nd: cmds.nodeType(nd) == "AlembicNode", cmds.listConnections(camera) or []))) \
             and not any(map(lambda nd: nd == "CM", cmds.listRelatives(camera, parent=True) or [])):
         messager("Unlock camera {}".format(camera))
         parent = cmds.listRelatives(camera, parent=True)
@@ -258,19 +260,21 @@ def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0, m
             cmds.parentConstraint(parent, camera)
             cmds.scaleConstraint(parent, camera)
 
-    try:
-        cmds.parent(camera, world=True)
-    except:
-        pass
+    cmds.parent(camera, world=True)
 
     messager("Export camera {}".format(camera))
-    double_alembic_export([cam_shape], alembic_filepath, start=start, end=end, scale=scale,
+    double_alembic_export([cam_shape],
+                          alembic_filepath,
+                          start=start, end=end,
+                          scale=scale,
+                          root_name=root_name,
                           messager=messager)
 
 
-def double_alembic_export(objects_list, alembic_path, start=None, end=None, scale=1.0, messager=None):
+def double_alembic_export(objects_list, alembic_path, start=None, end=None, scale=1.0, root_name="ROOT", messager=None):
     """
     Export an alembic and remove all hierarchy transforms
+    :param root_name: Locator name that will be the parent of the alembic
     :param asset: the namespace of the asset to export
     :param alembic_path: alembic output filepath
     :param start: first frame
@@ -282,18 +286,17 @@ def double_alembic_export(objects_list, alembic_path, start=None, end=None, scal
     messager = messager if messager else utils.print_message
 
     ensure_alembic_loaded(messager)
-
     if not start or not end:
         start = cmds.playbackOptions(min=True, q=True)
         end = cmds.playbackOptions(max=True, q=True)
 
     # export temp abc
-    temp_filepath = os.path.join(tempfile.gettempdir(), "RR", "abc", "smks_from_maya_.abc")
+    temp_filepath = os.path.join(tempfile.gettempdir(), "abc_", "smks_from_maya_.abc")
     messager("Temporary bake export into {}".format(temp_filepath))
     export_alembic(temp_filepath, objects_list=objects_list, start=start, end=end, messager=messager)
 
     # import temp abc and rescale it
-    root_loc = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
+    root_loc = cmds.spaceLocator(name=root_name, absolute=True, position=[0, 0, 0])[0]
     cmds.AbcImport(temp_filepath, m="import", reparent=root_loc)
     export_alembic(alembic_path, root=root_loc, start=start, end=end, scale=scale, messager=messager)
 
