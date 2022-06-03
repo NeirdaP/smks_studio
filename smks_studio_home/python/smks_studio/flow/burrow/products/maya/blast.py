@@ -21,9 +21,10 @@ from ..images import SendToProdTracker
 from . import MakeMayaProductJob, MayaProduct
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.common.action.video import ConvertVideo
+from smks_studio.flow.burrow.products.images import SendShotToProdTracker
 
 
-class SendAnimBlastToProdTracker(SendToProdTracker):
+class SendAnimBlastToProdTracker(SendShotToProdTracker):
 
     _task = flow.Parent(3)
     _blast = flow.Parent()
@@ -106,7 +107,7 @@ class SendAnimBlastToProdTracker(SendToProdTracker):
         return self._task
 
 
-class SendLayoutBlastToProdTracker(SendToProdTracker):
+class SendLayoutBlastToProdTracker(SendShotToProdTracker):
     """
     Sends layout blast to prod tracker
     TODO: Split sequence's blast to related shots in prod tracker

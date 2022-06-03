@@ -10,10 +10,10 @@ from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask, ShotDispatcherTask
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.common.task.status import SmksTaskStatusChoice
-from smks_studio.flow.burrow.products.images import SendToProdTracker
+from smks_studio.flow.burrow.products.images import SendShotToProdTracker
 
 
-class SendCompToProdTracker(SendToProdTracker):
+class SendCompToProdTracker(SendShotToProdTracker):
     _task = flow.Parent(3)
     _shot = flow.Parent(5)
 
