@@ -74,7 +74,10 @@ def muster_install_python_environment(job=None):
 
     # install smks_studio path, if the job attribute SMKS_PYTHON_PATH is activated, then use it for
     # the installation --> useful for debugging
-    smks_path = r"C:\smks_studio\smks_studio_home\python"
+    smks_path = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
+    if not os.path.isdir(smks_path):
+        smks_path = r"C:\smks_studio\smks_studio_home\python"
+
     if job and job.attributeIsEnabled("SMKS_PYTHON_PATH"):
         if os.path.isdir(job.attributeGetString("SMKS_PYTHON_PATH")):
             smks_path = job.attributeGetString("SMKS_PYTHON_PATH")
