@@ -29,10 +29,6 @@ class SendAnimBlastToProdTracker(SendToProdTracker):
     _blast = flow.Parent()
     anim_type = SmksRelative()
 
-    # We need to remove this option permanently because the new supa burnin will be use
-    # everywhere and anytime without the Artists consent.
-    burn_in = flow.BoolParam(False).ui(hidden=True)
-
     def get_child_relative_oid(self, relation):
         if relation is SendAnimBlastToProdTracker.anim_type:
             return self._task.get_default_work().publish.task.oid()
@@ -111,11 +107,11 @@ class SendAnimBlastToProdTracker(SendToProdTracker):
 
 
 class SendLayoutBlastToProdTracker(SendToProdTracker):
-
     """
     Sends layout blast to prod tracker
     TODO: Split sequence's blast to related shots in prod tracker
     """
+
     def get_prod_tracker_task_id(self):
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
