@@ -168,12 +168,12 @@ class Run_Action(Cmd):
     ]
     e.g.:
     {
-        "OpenEmptyMaya": {
+        "OpenEmptyMaya": { usages: {
             125486325: ["/Quick/open_maya", "max", "button",
                 "No error", "python.exe"],
             125486781: ["/BurrowTest/open_maya", "firegreen", "button",
                 "Error ('yolo' is not defined)", "python.exe"]
-        }
+        }, count: 0 }  /* count is not used anymore */
     }
     """
 
