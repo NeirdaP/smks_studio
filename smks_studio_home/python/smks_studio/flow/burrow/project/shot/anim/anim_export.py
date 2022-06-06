@@ -23,7 +23,7 @@ from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.products.maya import MayaProduct
-
+from smks_studio.flow.burrow.project.asset import CameraAsset
 
 class ActorAnimChoices(SmksMultiChoice):
 
@@ -204,6 +204,10 @@ class AssetAnimBakedJob(MayaLocalJob):
                 worker.warning("%s : cannot find asset from" % namespace)
                 continue
 
+            # Don't bake camera as it is done in Camera Task
+            if type(product.asset_from.get()) is CameraAsset:
+                self._task.outputs.remove(product_name)
+                continue
             asset_name = product.asset_from.get().name()
             maya_name = "%s:%s" % (namespace, asset_name)
             filepath = product.file.path().replace("\\", "/")
