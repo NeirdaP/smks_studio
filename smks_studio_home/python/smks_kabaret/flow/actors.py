@@ -156,11 +156,30 @@ class Run_Action(Cmd):
     Flow command to invoke action behavior, it takes two arguments: action oid and selected button
     session.cmds.Flow.run_action(action_oid, button)
     Update: This action store analytics to give information about how much an action is used and in which context
+    ANALYTICS_DATA will store for each Action type a dict of usage indexed by their call time in
+    seconds
+    The information stored for each usage are the following:
+    [
+        the action oid,
+        the user who ran it,
+        'button' or 'script',
+        error type if happened,
+        the executable which ran it (python, maya, blender...)
+    ]
+    e.g.:
+    {
+        "OpenEmptyMaya": { usages: {
+            125486325: ["/Quick/open_maya", "max", "button",
+                "No error", "python.exe"],
+            125486781: ["/BurrowTest/open_maya", "firegreen", "button",
+                "Error ('yolo' is not defined)", "python.exe"]
+        }, count: 0 }  /* count is not used anymore */
+    }
     """
 
-    ANALYTICS_DATA = None
+    ANALYTICS_DATA = None  # type: dict[str, dict[str, int|dict]]
     ANALYTICS_DATA_FILE = None
-    ANALYTICS_FOLDER = r"P:\SYSTEM\K_Analytics"
+    ANALYTICS_FOLDER = r"P:\SYSTEM\NEW_K_Analytics"
 
     @classmethod
     def init_analytics(cls):
@@ -171,20 +190,33 @@ class Run_Action(Cmd):
 
         now = datetime.now()
         cls.ANALYTICS_DATA_FILE = os.path.join(cls.ANALYTICS_FOLDER, now.strftime("%Y-%m-%d.json"))
-        if os.path.isfile(cls.ANALYTICS_DATA_FILE):
-            with open(cls.ANALYTICS_DATA_FILE, 'r') as fp:
-                cls.ANALYTICS_DATA = json.load(fp)
-        else:
-            cls.ANALYTICS_DATA = dict()
+        cls.ANALYTICS_DATA = dict()
 
     @classmethod
     def save_analytics(cls):
         """
         save analytics data to store the data collect
         """
+        if not os.path.isdir(cls.ANALYTICS_FOLDER):
+            os.makedirs(cls.ANALYTICS_FOLDER)
         if cls.ANALYTICS_DATA_FILE:
+            data = dict()
+            if os.path.isfile(cls.ANALYTICS_DATA_FILE):
+                with open(cls.ANALYTICS_DATA_FILE, 'r') as fp:
+                    try:
+                        data = json.load(fp)  # type: dict
+                    except json.JSONDecoder:
+                        data = dict()
+            if data:
+                for action in cls.ANALYTICS_DATA:
+                    if action in data and isinstance(data[action]["usages"], dict):
+                        data[action]["usages"].update(cls.ANALYTICS_DATA[action]["usages"])
+                    else:
+                        data[action] = cls.ANALYTICS_DATA[action]
+            else:
+                data = cls.ANALYTICS_DATA
             with open(cls.ANALYTICS_DATA_FILE, 'w') as fp:
-                json.dump(cls.ANALYTICS_DATA, fp=fp)
+                json.dump(data, fp=fp)
 
     def _decode(self, oid, button):
         self.oid = oid
@@ -193,35 +225,49 @@ class Run_Action(Cmd):
         if not self.ANALYTICS_DATA:
             self.init_analytics()
 
+    def handle_error(self, exception):
+        """
+        function called when the action failed
+        :param Exception exception: exception thrown by the action execution
+        """
+        import traceback
+        import logging
+        import sys
+
+        exc_type, exc_value, exc_traceback = sys.exc_info()
+        d = {'traceback': ''.join(traceback.format_exception(exc_type, exc_value, exc_traceback))}
+        exception_content = [str(arg) for arg in exception.args]
+        logging.getLogger('kabaret.smks_studio').error("Error when running {}:\n{} - {}".format(
+            self.oid, exception.__class__.__name__, unicode(' '.join(exception_content))
+        ), extra=d)
+        traceback.print_exc()
+
     def _execute(self):
         import getpass
+        import sys
         import traceback
+        import time
+
         o = self.actor().get_object(self.oid)
-        is_button = 'on_button' in '\n'.join(traceback.format_stack()[-4:-2])
+        is_button = "on_button" in "\n".join(traceback.format_stack()[-4:-2])
+        action_name = o.__class__.__name__
 
-        if o.__class__.__name__ not in self.ANALYTICS_DATA:
-            self.ANALYTICS_DATA[o.__class__.__name__] = dict(count=0, usages=[])
+        if action_name not in self.ANALYTICS_DATA:
+            # count should not be used anymore
+            self.ANALYTICS_DATA[action_name] = dict(usages=dict(), count=0)
 
-        self.ANALYTICS_DATA[o.__class__.__name__]["count"] += 1
-        self.ANALYTICS_DATA[o.__class__.__name__]["usages"].append(
-            [o.oid(), getpass.getuser(), 'button' if is_button else 'script', 'No error']
-        )
+        current_time = int(time.time()*10)
+        if isinstance(self.ANALYTICS_DATA[action_name]["usages"], dict):  # retro compatibility
+            self.ANALYTICS_DATA[action_name]["usages"][current_time] = [
+                o.oid(), getpass.getuser(), "button" if is_button else "script",
+                "No error", os.path.basename(sys.executable)
+            ]
 
         try:
             return o.run(self.button)
         except Exception as e:
-            import logging
-            import sys
-
-            exc_type, exc_value, exc_traceback = sys.exc_info()
-            d = {'traceback': ''.join(traceback.format_exception(exc_type, exc_value, exc_traceback))}
-            exception_content = [str(arg) for arg in e.args]
-            logging.getLogger('kabaret.smks_studio').error("Error when running %s:\n%s - %s" %
-                                                           (self.oid, e.__class__.__name__,
-                                                            unicode(' '.join(exception_content))),
-                                                            extra=d)
-            traceback.print_exc()
-            self.ANALYTICS_DATA[o.__class__.__name__]["usages"][-1][-1] = "ERROR (%s)" % e.__class__.__name__
+            self.handle_error(e)
+            self.ANALYTICS_DATA[action_name]["usages"][current_time][-2] = "ERROR ({})".format(e)
 
 
 @SmksFlowCmds.cmd
