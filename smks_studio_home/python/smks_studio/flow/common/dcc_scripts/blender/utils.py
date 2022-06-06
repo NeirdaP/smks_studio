@@ -459,6 +459,10 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True,
 
     imported = []
     for col in external_cols:
+        # Don't import the collection if it's inside another collection
+        # (as it will already be imported with the parent collection)
+        if get_collection_parent(col):
+            continue
         if not id:
             id = col.name
         int_id = get_id(id)
