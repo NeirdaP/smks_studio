@@ -264,9 +264,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                 messager("Error when loading %r: %r\n%s\n" % (namespace, e, traceback.format_exc()))
 
     if shots_start_frame:
-        print(shots_start_frame)
         offset_value = shots_start_frame - first
-        print(offset_value)
         start_frame_to_keep = int(original_first - duration + offset_value)
         end_frame_to_keep = int(original_last + duration - offset_value)
         offset_animation_range(start_frame_to_keep, end_frame_to_keep, offset_value, messager)
