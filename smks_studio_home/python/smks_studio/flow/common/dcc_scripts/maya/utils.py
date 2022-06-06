@@ -12,12 +12,14 @@ from math import floor
 try:
     import maya.cmds as cmds
     import maya.mel as mel
+    import maya.OpenMaya as OpenMaya
 except ImportError as e:
     logging.getLogger("kabaret.smks_studio.maya").error(
         "Cannot import cmds ! You should use this module in Maya", exc_info=1,
     )
     cmds = None
     mel = None
+    OpenMaya = None
 
 
 logger = None

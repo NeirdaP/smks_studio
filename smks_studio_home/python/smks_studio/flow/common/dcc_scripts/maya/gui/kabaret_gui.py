@@ -30,7 +30,6 @@ class MayaWindowManager(SmksWindowManager):
     def find_main_window(self):
         from maya import OpenMayaUI as omui
         from qtpy import QtWidgets
-
         main_window_ptr = omui.MQtUtil.mainWindow()
         main_window = wrapInstance(long(main_window_ptr), QtWidgets.QMainWindow)
         return main_window
@@ -39,6 +38,8 @@ class MayaWindowManager(SmksWindowManager):
         view.about_to_delete()
         self._docks.remove(dock)
         dock.deleteLater()
+        if not self._docks:
+            self.session.close()
 
     def create_docked_view_dock(self, view, hidden=False, area=None):
         dock = MayaDock(self.dock_closed, view, self.main_window)
@@ -61,10 +62,6 @@ class MayaDock(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         self.setWidget(view)
         self.workspace_control = ""
         self._delete_callback = dock_closed_callback
-
-    def __del__(self):
-        self.save_ui()
-
     def setWidget(self, widget):
         child = self.layout().takeAt(0)
         while child:
@@ -118,8 +115,12 @@ class MayaDock(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         self.save_ui()
 
     def dockCloseEventTriggered(self):
-        self.save_ui()
         self.delete_instances()
+
+    def closeEvent(self, event):
+        super(MayaDock, self).closeEvent(event)
+        self.save_ui()
+        self._delete_callback(self, self.view)
 
     def delete_instances(self):
         import maya.cmds as cmds
@@ -128,7 +129,6 @@ class MayaDock(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             if self.workspace_control:
                 cmds.deleteUI(self.workspace_control, control=True)
         self.setParent(None)
-        self._delete_callback(self, self.view)
 
 
 class MayaActionField(SmksActionField):

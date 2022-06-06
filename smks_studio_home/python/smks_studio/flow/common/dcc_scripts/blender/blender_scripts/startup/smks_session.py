@@ -198,6 +198,10 @@ def install_kabaret_client():
             kabaret.session = self
             print("Kabaret session registered with Context %s" % self.home_oid)
 
+        def __del__(self):
+            from smks_kabaret.flow.actors import Run_Action
+            Run_Action.save_analytics()
+
         def register_view_types(self):
             super(BlenderEmbeddedSession, self).register_view_types()
 

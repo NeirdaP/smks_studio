@@ -724,6 +724,7 @@ class MayaEnvironment(Environment):
         PYTHONPATH = [
             os.path.abspath(path) for path in sys.path
             if python_dir not in os.path.realpath(path)
+               and "maya" not in path.lower()  # carry maya autocompletion pseudo-lib
         ]
 
         # This will let maya exec the userSetup.py in smks_sutdio\organ\maya\startup\
