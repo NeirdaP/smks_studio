@@ -17,10 +17,11 @@ from smks_studio.flow.common.file.versioning import Versionable
 from smks_studio.flow.common.file.video import Video
 
 from ..images import SendToProdTracker
+from smks_studio.flow.burrow.products.images import SendShotToProdTracker
 from . import MakeBlenderProductJob, BlenderProduct
 
 
-class SendBlastToProdTracker(SendToProdTracker):
+class SendBlastToProdTracker(SendShotToProdTracker):
 
     _blast = flow.Parent()
 
