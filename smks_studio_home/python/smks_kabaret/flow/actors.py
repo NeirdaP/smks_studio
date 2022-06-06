@@ -156,9 +156,28 @@ class Run_Action(Cmd):
     Flow command to invoke action behavior, it takes two arguments: action oid and selected button
     session.cmds.Flow.run_action(action_oid, button)
     Update: This action store analytics to give information about how much an action is used and in which context
+    ANALYTICS_DATA will store for each Action type a dict of usage indexed by their call time in
+    seconds
+    The information stored for each usage are the following:
+    [
+        the action oid,
+        the user who ran it,
+        'button' or 'script',
+        error type if happened,
+        the executable which ran it (python, maya, blender...)
+    ]
+    e.g.:
+    {
+        "OpenEmptyMaya": {
+            125486325: ["/Quick/open_maya", "max", "button",
+                "No error", "python.exe"],
+            125486781: ["/BurrowTest/open_maya", "firegreen", "button",
+                "Error ('yolo' is not defined)", "python.exe"]
+        }
+    }
     """
 
-    ANALYTICS_DATA = None
+    ANALYTICS_DATA = None  # type: dict[str, dict[str, int|dict]]
     ANALYTICS_DATA_FILE = None
     ANALYTICS_FOLDER = r"P:\SYSTEM\NEW_K_Analytics"
 
@@ -230,7 +249,7 @@ class Run_Action(Cmd):
         import time
 
         o = self.actor().get_object(self.oid)
-        is_button = 'on_button' in '\n'.join(traceback.format_stack()[-4:-2])
+        is_button = "on_button" in "\n".join(traceback.format_stack()[-4:-2])
         action_name = o.__class__.__name__
 
         if action_name not in self.ANALYTICS_DATA:
@@ -240,8 +259,8 @@ class Run_Action(Cmd):
         current_time = int(time.time()*10)
         if isinstance(self.ANALYTICS_DATA[action_name]["usages"], dict):  # retro compatibility
             self.ANALYTICS_DATA[action_name]["usages"][current_time] = [
-                o.oid(), getpass.getuser(), 'button' if is_button else 'script',
-                'No error', os.path.basename(sys.executable)
+                o.oid(), getpass.getuser(), "button" if is_button else "script",
+                "No error", os.path.basename(sys.executable)
             ]
 
         try:
