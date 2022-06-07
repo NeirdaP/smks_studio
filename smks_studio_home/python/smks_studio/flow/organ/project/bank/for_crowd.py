@@ -138,7 +138,7 @@ class ForCrowd(AssetTask):
     build_golaem_files_jobs = flow.Child(InitForCrowdSceneJobs).ui(hidden=True)
     tools = flow.Child(ForCrowdContext).ui(hidden=True)
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return "Crowd"
 
     @classmethod

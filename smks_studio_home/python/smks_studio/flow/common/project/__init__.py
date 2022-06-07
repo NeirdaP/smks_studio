@@ -84,7 +84,9 @@ class ProjectTeam(ReferencedUsers):
         super(ProjectTeam, self).__init__(parent, name)
         try:
             current_user = self.root().session().cmds.Flow.current_user()
-            self.root().session().cmds.Flow.assign_user_project(current_user['name'], self._project.name())
+            self.root().session().cmds.Flow.assign_user_project(
+                current_user['name'], self._project.name()
+            )
         except AttributeError:
             pass
 
@@ -176,13 +178,15 @@ class SmksProject(SmksObject, FolderMixin):
             pass
         else:
             return store_path
+
         try:
             default_path = os.environ["USERPROFILE"]
         except KeyError:
             default_path = os.path.expanduser('~')
-        logging.getLogger('kabaret.smks_studio.organ') \
+        logging.getLogger('kabaret.smks_studio') \
             .error("Cannot find %r ! %r will be used instead" % (store_path, default_path))
-        return default_path
+
+        return store_path
 
     def path(self):
         return self.get_work_path()

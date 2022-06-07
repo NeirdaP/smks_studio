@@ -19,7 +19,7 @@ class ProxyToLocal(Util):
         return report
 
     def localize(self, cook_context, network_value, hashpath=None):
-        from smks_core.utils.file import get_user_disk
+        from smks_studio.utils.file import get_user_disk
 
         # Check computer name to define directory
         # C: for Omar and E: for the others
@@ -78,7 +78,7 @@ class ProxyToLocal(Util):
         return local_value
 
     def cook(self, cook_context):
-        from smks_core.utils.file import get_user_disk
+        from smks_studio.utils.file import get_user_disk
 
         # Check computer name to define directory
         # C: for Omar and E: for the others

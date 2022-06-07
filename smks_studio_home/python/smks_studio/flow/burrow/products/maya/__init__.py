@@ -59,6 +59,8 @@ class MakeMayaProductJob(MayaLocalJob):
 
         self._product.build(self, worker)
 
+    def title(self):
+        return "Make {} Job".format(self._product.type_name())
 
 class SynchroCastingJob(MayaLocalJob):
     _product = flow.Parent(2)
@@ -108,20 +110,23 @@ class MayaProduct(Product):
         synchro_casting = flow.Child(SynchroCastingAction)
 
     def pre_make_product(self):
+        super(MayaProduct, self).pre_make_product()
         self.file.trash_local()
 
     def _injection_provider(self, slot_name, default_type):
         return MayaScene
 
-    def get_make_product_job_type(self):
+    def get_make_product_job_type(self, for_source):
         return MakeMayaProductJob
 
     def _process_scene(self, job, worker):
         pass
 
-    def _apply_hooks(self, job, worker):
-        for hook in self.root().project().common_resources.hook_scripts.get_hooks(self):
-            hook.apply(self)
+    def save_and_publish(self, worker, job, default_message=None):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        maya_utils.save_scene(str(self.file_path()), worker.message)
+        self._publish_from_job(worker, job, default_message)
+
 
     def force_switch_actor(self, input, actor_type, condition,  messager=None):
         from maya import cmds
@@ -149,10 +154,6 @@ class MayaProduct(Product):
 
             if namespace.split("_id")[0] in ("Mars_Day", "Nebulous_Cloudy", "Island_dusk", "Space"):
                 return True
-            # elif cmds.objExists(namespace+"RN"):
-            #     all_edits = cmds.referenceQuery(namespace+"RN", editNodes=True, failedEdits=True)
-            #     if any(edit.endswith("%s:c_rigAdd" % namespace) for edit in all_edits):
-            #         return True
             return False
 
         max_inputs = len(self._task.inputs)
@@ -170,6 +171,13 @@ class MayaProduct(Product):
                     worker.warning(r)
 
     def build(self, job, worker):
+        """
+        One of the main methods, it is used in the initialisation process/job to build the file.
+        Use worker to notify the progression of your build
+        It's run in a mayapy process so you can use maya.cmds
+        :param LocalJob job: the Job object describing and running the initialisation process
+        :param worker.WorkerSession worker: Kabaret session which host the job
+        """
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
         
         super(MayaProduct, self).build(job, worker)
@@ -185,12 +193,11 @@ class MayaProduct(Product):
         else:
             maya_assets_module.open_new_scene(product_file, self.get_maya_settings(), worker.message)
 
-        worker.set_progress(1, STEPS, 'Apply Hooks.')
-        self._apply_hooks(job, worker)
-
         worker.set_progress(2, STEPS, 'Processing Scene.')
         self._process_scene(job, worker)
 
+        worker.set_progress(1, STEPS, 'Apply Hooks.')
+        self._apply_hooks(job, worker)
         worker.set_progress(3, STEPS, 'Publishing Scene.')
         maya_assets_module.save_scene(product_file, worker.message)
         if job.do_publish.get():

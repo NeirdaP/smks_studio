@@ -79,6 +79,9 @@ class MayaDock(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         self.show(dockable=True, area='left', floating=False, width=250)
 
         if int(cmds.about(version=True)) > 2015:
+            # TODO: optimize this function to reduce the cmds.workspaceControl calls, maybe we can find directly
+            # the good workspace
+
             self.workspace_control = self.objectName() + "WorkspaceControl"
             workspaces = cmds.lsUI(type='workspaceControl')
             sibling_workspace = ''
@@ -97,10 +100,10 @@ class MayaDock(MayaQWidgetDockableMixin, QtWidgets.QWidget):
                     cmds.workspaceControl(self.workspace_control, e=True,
                                           tabToControl=[sibling_workspace, -1])
 
-        settings = QtCore.QSettings()
-        showRepr = str(settings.value("kabaret/%s/showRepr" % self.workspace_control, ''))
-        if showRepr and 'left' not in showRepr:
-            exec_instruction('self.' + showRepr, {'self': self})
+        # settings = QtCore.QSettings()
+        # showRepr = str(settings.value("kabaret/%s/showRepr" % self.workspace_control, ''))
+        # if showRepr and 'left' not in showRepr:
+        #     exec_instruction('self.' + showRepr, {'self': self})
         return self
 
     def moveEvent(self, event):

@@ -25,7 +25,6 @@ class SmksStyle(Style):
 
     def apply(self, widget=None):
         widget = widget or QtWidgets.QApplication.instance()
-
         settings = QtCore.QSettings()
 
         QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'cooper-hewitt'))
@@ -66,6 +65,27 @@ class SmksStyle(Style):
             self.apply_css(widget, self.get_css())
 
         self.targets.add(widget)
+
+    def apply_temporary_palette(self, palette):
+        for target in self.targets:
+            settings = QtCore.QSettings()
+
+            QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'cooper-hewitt'))
+            QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'exo-2-0'))
+            QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'neris'))
+            id = QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'lexend'))
+            QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'ropa-sans'))
+            font = QtGui.QFont(QtGui.QFontDatabase.applicationFontFamilies(id)[0], 9)
+            font = settings.value('font', font)
+            target.setFont(font)
+
+            if settings.value('style', ''):
+                QtWidgets.QApplication.setStyle(QtWidgets.QStyleFactory.create(settings.value('style')))
+
+            target.setPalette(palette)
+
+            if target is QtWidgets.QApplication.instance():
+                self.apply_css(target, self.get_css())
 
     def apply_palette(self, palette):
         settings = QtCore.QSettings()

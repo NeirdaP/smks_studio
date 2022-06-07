@@ -23,6 +23,9 @@ class MakeBlenderProductJob(BlenderJob):
         worker.set_log_filename(self.get_log_filename())
         self._product.build(self, worker)
 
+    def title(self):
+        return "Make {} Job".format(self._product.type_name())
+
 
 class BlenderProduct(Product):
 
@@ -31,8 +34,18 @@ class BlenderProduct(Product):
     def _injection_provider(self, slot_name, default_type):
         return BlenderScene
 
-    def get_make_product_job_type(self):
+    def get_make_product_job_type(self, for_source):
         return MakeBlenderProductJob
+
+    def default_namespace(self):
+        """
+        Prefix to use for blender object, e.g. CH_Yolo:left_arm, it allow to
+        get unique name when more than one asset are referenced/imported
+        """
+        try:
+            return "%s_%s:" % (self._asset.ASSET_SHORT_TYPE, self._asset.name())
+        except AttributeError:
+            return "%s:" % self._asset.name()
 
     def build(self, job, worker):
         import bpy
@@ -45,10 +58,8 @@ class BlenderProduct(Product):
 
         if main_source:
             bpy.ops.wm.open_mainfile(filepath=main_source.get_direct_read_path())
-
         # TODO : use inheritance instead for this
         self.freeze_actors_version(worker)
-
         utils.save_scene(filepath=self.file.working_path())
 
         try:

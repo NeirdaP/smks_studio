@@ -96,9 +96,7 @@ def select_visible_assets(maya, frame, layout, shot):
         camera = maya.cmds.modelPanel(model_panel, q=True, camera=True)
 
     objects = visible_assets_in_cameras(shot, maya, camera, frame)
-    maya.cmds.select(objects, replace=True)
-
-    # add_assets_to_shot(layout, shot, objects)
+    maya.cmds.select(maya.cmds.listRelatives(objects, c=True, type="mesh", fullPath=True), replace=True)
 
 
 def add_assets_to_shot(layout, shot, objects):
@@ -257,8 +255,8 @@ class Shot(object):
         self.casting = shot_infos.get('casting')
         
         self.shot_name = self.shot_infos.get('name')
-        self.first = self.shot_infos.get('first')
-        self.last = self.shot_infos.get('last')
+        self.first = int(self.shot_infos.get('first'))
+        self.last = int(self.shot_infos.get('last'))
         cameras = self.shot_infos.get('cameras')
         if cameras and self._maya:
             print(cameras, self._maya.cmds.ls(cameras, cameras=True))

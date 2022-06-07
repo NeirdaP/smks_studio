@@ -14,7 +14,7 @@ from smks_kabaret.utils import find_attr_in_parents
 from smks_studio.flow.common.user import UserType, AssignedUser
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
-
+from .status import SmksTaskStatusChoice
 
 from ..file.path import FolderMixin
 
@@ -123,6 +123,9 @@ class TaskStatusValue(flow.values.ChoiceValue):
 
 
 class Planning(SmksObject):
+    """
+    Planning tools restricted to Prod users
+    """
     USER_RESTRICTION = UserType.PROD
 
     start_date = flow.Param(0).ui(editor='date').watched()
@@ -134,6 +137,10 @@ class Planning(SmksObject):
         self._updating = True
         self.duration.set(int((self.end_date.get() - self.start_date.get()) / 86400))
         self._updating = False
+
+    def _fill_ui(self, ui):
+        # Here we hide planning because it's not used anymore maybe later
+        ui['hidden'] = True
 
     def child_value_changed(self, child_value):
         if self._updating:
@@ -176,11 +183,7 @@ class OpenProdTracker(ProdTrackerAction):
     _task = flow.Parent()
     
     def allow_context(self, context):
-        try:
-            self.root().project().production_tracker_client().ICON
-        except:
-            return bool(self._task._prod_tracker_id.get())
-        return super(OpenProdTracker, self).allow_context(context)
+        return bool(self._task._prod_tracker_id.get())
 
     def run(self, button):
         id = self._task._prod_tracker_id.get()
@@ -251,6 +254,43 @@ class ExploreTaskAction(ExploreEditAction):
         return self._task.path()
 
 
+class AvailableProductTask(flow.values.ChoiceValue):
+
+    _task = flow.Parent(2)
+    _tasks = flow.Parent(3)
+
+    def __init__(self, parent, value):
+        super(AvailableProductTask, self).__init__(parent, value)
+        self._types = dict()
+
+    def choices(self):
+        if not self._types:
+            self._types = self._tasks.available_task_types()
+        return ['-- Task Type --'] + list(self._types.keys())
+
+    def get_type(self):
+        try:
+            return self._types[self.get()]
+        except KeyError:
+            return next(iter(self._types.values()))
+
+
+class ChangeTaskTypeAction(SmksAction):
+
+    _tasks = flow.Parent(2)
+    _task = flow.Parent()
+
+    type = flow.Param('', AvailableProductTask)
+
+    USER_RESTRICTION = UserType.TECH
+    DEFAULT_MESSAGE = "Change type to:"
+
+    def run(self, button):
+        tasks = self._tasks
+        self._tasks.change_type(self._task.name(), self.type.get_type())
+        return self.get_result(goto=tasks.oid())
+
+
 class Task(SmksObject, FolderMixin):
 
     DEFAULT_ORDER = 100
@@ -261,15 +301,14 @@ class Task(SmksObject, FolderMixin):
 
     status = flow.Param(TaskStatusValue.default(), TaskStatusValue).ui(hidden=True)
     explore = flow.Child(ExploreTaskAction).ui(hidden=True)
-    head = flow.Computed().ui(editor='label', label="")
-    assigned = flow.Child(AssignedUser)
+    assigned = flow.Child(AssignedUser).ui(hidden=True)
 
     _order = flow.Param(0)
     _comment = flow.Param("").ui(editor="textarea")
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenProdTracker).ui(hidden=True)  # Hidden by default
-        sync_with_prod_tracker = flow.Child(UpdateFromProdTracker).ui(hidden=True)  # Hidden by default
+        _sync_with_prod_tracker = flow.Child(UpdateFromProdTracker).ui(hidden=True)  # Hidden by default
 
     with flow.group("production"):
         planning = flow.Child(Planning)
@@ -278,33 +317,19 @@ class Task(SmksObject, FolderMixin):
     with flow.group("Actions"):
         remove_task = flow.Child(RemoveTask).ui(hidden=True)
 
+    with flow.group("Tech"):
+        change_type = flow.Child(ChangeTaskTypeAction)
+
     def update_from_prod_tracker(self):
-        self.status.update_from_prod_tracker()
-        self.assigned.update_from_prod_tracker()
+        """
+        Disable until we remade UX Kabaret
+        :return:
+        """
+        # self.status.update_from_prod_tracker()
+        # self.assigned.update_from_prod_tracker()
+        pass
 
-    def compute_child_value(self, child_value):
-        if child_value is self.head:
-            head = ["<table cellspacing=10><tr>"]
-            thumb = self.get_thumbnail_path()
-            if os.path.isfile(thumb):
-                head.append("<td valign=middle><img src=\"%s\" height=100></img></td>" % thumb)
-            head.append("<td valign=middle>"
-                        "<font style=\"font-size:16px\">%s</font><br/>"
-                        "<font style=\"font-size:14px; margin-left:50px\" color='%s'>%s</font>"
-                        "</td>" %
-                        (self.title(), self.status.get_status_color(), self.status.get()))
-            if self._comment.get():
-                head.append("<br/><font style=\"font-size:12px\">%s</font>" %
-                            (self._comment.get()))
-            head.append("<br/><font style=\"font-size:12px\">%s</font>" %
-                        (self.path()))
-            head.append("</tr></table>")
-            self.head.set('\n'.join(head))
-            return
-        else:
-            return super(Task, self).compute_child_value(child_value)
-
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return 'Default'
 
     def available_users(self):
@@ -369,7 +394,13 @@ class Task(SmksObject, FolderMixin):
         get_settings = find_attr_in_parents(self, "get_settings")
         if get_settings:
             return get_settings()
-        return dict()
+        raise RuntimeError("Cannot find settings! no \"get_settings\" defined !")
+
+    def get_settings_dict(self):
+        get_settings_dict = find_attr_in_parents(self, "get_settings_dict")
+        if get_settings_dict:
+            return get_settings_dict()
+        raise RuntimeError("Cannot find settings! no \"get_settings_dict\" defined !")
 
     def get_outputs(self):
         """

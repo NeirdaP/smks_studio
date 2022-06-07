@@ -9,14 +9,7 @@ from .._base_entities import Settings, Gizmo, Geom, Light, Shader, Util, Param, 
 from .._base_entities import Render as _Render, EntityWithTargets
 
 from .factory import VRAKRenderFactory
-
-
-def get_user_disk():
-    try:
-        user_path = os.environ["USERPROFILE"]
-    except KeyError:
-        user_path = os.path.expanduser('~')
-    return os.path.splitdrive(user_path)[0]
+from smks_studio.utils.file import get_user_disk
 
 
 @VRAKRenderFactory.register

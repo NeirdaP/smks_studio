@@ -4,30 +4,160 @@ import os
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksAction
 
 from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
+
+
+class SupaSaveAction(SmksAction):
+    """
+    Action that save the blender scene and publish the scene (and validate if the param is True)
+    """
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+    publish_message = flow.Param('')
+    validate = flow.Param(True).ui(editor='bool')
+    supervisor_review = flow.BoolParam(False).ui("Sets Status to SUP REV")
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return ['Publish', 'Cancel']
+
+    def get_work_file(self):
+        """
+        Try to get the working file with Burrow's nomenclature
+        :return: The working file
+        """
+        try:
+            work_file = self._work.file
+        except AttributeError:
+            logger = logging.getLogger('kabaret.smks_studio.blender')
+            logger.info("No work file has been founded in {}, are you out of the pipeline ?", self._work)
+        else:
+            return work_file
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+
+        if button == "Cancel":
+            return
+        
+        if self.publish_message.get() == '':
+            logger = logging.getLogger('kabaret.smks_studio.blender')
+            logger.info("You need to write a publish message to publish")
+            return
+
+        work_file = self.get_work_file()
+        try:
+            work_file_path = work_file.working_path()
+        except AttributeError:
+            logger = logging.getLogger('kabaret.smks_studio.blender')
+            logger.info("No working path has been founded")
+        else:
+            utils.save_scene(filepath=work_file_path)
+            work_file.do_publish(publish_message=self.publish_message.get(), also_validate=self.validate.get())
+
+            self._work.touch()
+
+        smks_task_statuses = self.root().project().admin.task_statuses
+        task_tracker = self._work.get_task().status
+        status = smks_task_statuses.work_in_progress.get().upper()
+        if self.supervisor_review.get():
+            status = smks_task_statuses.supervisor_review.get().upper()
+
+        task_tracker.publish_status(status, self.publish_message.get())
 
 
 class BlenderContext(SmksObject):
 
     _task = flow.Parent(4)
     _blender_edit = flow.Parent()
+    _work = flow.Parent()
+
+    supa_save = flow.Child(SupaSaveAction)
+
+    def print_render_config(self, scene):
+        import bpy
+        cprefs = bpy.context.preferences.addons['cycles'].preferences
+        print("RENDER CONFIG\n\tEngine", scene.render.engine,
+              "\n\tDevice", scene.cycles.device,
+              "\n\tGPU", cprefs.compute_device_type,
+              [device for device in cprefs.devices if device.use])
+
+    def render_handler(self, scene):
+        import sys
+        import bpy
+
+        print("\n" * 4, "RENDER INIT {}".format(scene))
+        if os.environ.get("SMKS_BLENDER_USE_SCENE_SETTINGS", "True") == "True":
+            self._work.configure_compo_outputs(scene)
+        else:
+            self._work.configure_blender_render_from_project(scene)
+        self.print_render_config(scene)
+        metadata = os.environ.get('SMKS_BLENDER_RENDER_METADATA')
+        if metadata:
+            scene.render.use_stamp_note = True
+            bpy.context.scene.render.stamp_note_text = metadata
+        print("\n" * 4)
+        sys.stdout.flush()
 
     def load(self):
         """
-        function called when blender is kabaret session is loaded
+        Function called when blender is kabaret session is loaded
         """
-        pass
-        # if not self._blender_edit.is_batch_mode(''):
-        #     session = self.root().session()
-        #     session.create_view(bl_space_type="SEQUENCE_EDITOR")
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        from bpy.app.handlers import persistent
+        if not bpy.app.background:
+            self.configure_scene()
+            session = self.root().session()
+            session.create_view(bl_space_type="VIEW_3D")
+            session.create_view(bl_space_type="NODE_EDITOR")
+            self.render_handler(bpy.context.scene)
+            self.load_addons()
+        else:
+            @persistent
+            def render_handler(scene):
+                self.render_handler(scene)
+
+            bpy.app.handlers.render_init.append(render_handler)
+
+
+    def load_addons(self):
+        """
+        Load add ons inside the Blender Add On Folder
+        """
+        import bpy
+        # Todo: Get the folder in an other way if we wants other Blender env
+        addon_folder = self.root().project().get_environment("Blender").addon_folder.get()
+        for file in os.scandir(addon_folder):  # type: os.DirEntry
+            # Need the option overwrite set to True to not have operator error
+            bpy.ops.preferences.addon_install(overwrite=True, filepath=os.path.normpath(file.path))
+            module_name = os.path.basename(file.path).split(".")[0]
+            bpy.ops.preferences.addon_enable(module=module_name)
+
+    def configure_scene(self):
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        import bpy
+        logger = logging.getLogger('kabaret.smks_studio.blender')
+        # We set the viewports to wireframe to optimize the opening of Blender
+        logger.info("Set viewports to Solid")
+        current_shading_types = utils.get_viewports_shading_type()
+        utils.set_viewports_shading_type(len(current_shading_types) * ['SOLID'])
+
+        logger.info("Make background not transparent")
+        bpy.context.scene.render.film_transparent = False
+
 
 class DefaultBlenderContext(BlenderContext):
 
-    def load(self):
+    def configure_blender(self):
         import os
         import bpy
+
         logger = logging.getLogger('kabaret.smks_studio.blender')
 
         try:
@@ -87,8 +217,12 @@ class DefaultBlenderContext(BlenderContext):
             scene.cycles.samples = settings.get("render_samples", 1024)
             scene.cycles.preview_samples = 32
 
-            scene.render.tile_x = settings.get("render_tiles_size", 32)
-            scene.render.tile_y = settings.get("render_tiles_size", 32)
+            try:
+                scene.render.tile_x = settings.get("render_tiles_size", 32)
+                scene.render.tile_y = settings.get("render_tiles_size", 32)
+            except AttributeError:  # Blender 3.0 does not use tiles anymore
+                pass
+
             scene.cycles.caustics_refractive = False
             scene.cycles.caustics_reflective = False
             scene.cycles.volume_bounces = 0
@@ -105,6 +239,10 @@ class DefaultBlenderContext(BlenderContext):
             except Exception as e:
                 print(e)
             scene.cycles.use_preview_denoising = True
+
+    def load(self):
+        super(DefaultBlenderContext, self).load()
+        self.configure_blender()
 
 
 class BlenderEdit(EditAction):
@@ -157,8 +295,10 @@ class BlenderEdit(EditAction):
         env = super(BlenderEdit, self).get_environment_dict(button, for_rendering)
         python_dir = os.path.realpath(os.path.dirname(os.path.dirname(socket.__file__))).lower()
 
+        python_path = set(sys.path + env.get("PYTHONPATH", "").split(';'))
+
         PYTHONPATH = [
-            os.path.abspath(path) for path in sys.path
+            os.path.abspath(path) for path in python_path
             if python_dir not in os.path.realpath(path).lower()
         ]
         env["PYTHONPATH"] = ';'.join(PYTHONPATH)
@@ -192,7 +332,6 @@ class BlenderEdit(EditAction):
 
         if self.root().session().debug_mode:
             args += ["--debug-python", "--start-console", "--log-level", "-1", "--debug"]
-
 
         edited_path = self._get_edited_path(button)
         if edited_path:

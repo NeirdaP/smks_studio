@@ -32,7 +32,7 @@ from .versioning import (
 )
 
 from ..action.edit_action import ExploreEditAction, EditAction
-from ..jobs.local_job import RunJobAction, SingleRunningJobs, OrganLocalJob
+from ..jobs.local_job import RunJobAction, SingleRunningJobs, PythonLocalJob
 from ..browsing.browser import BrowserItem
 
 
@@ -665,7 +665,7 @@ class PackageAction(RunJobAction):
         return super(PackageAction, self).run(button)
 
 
-class PackageJob(OrganLocalJob):
+class PackageJob(PythonLocalJob):
     _dependencies = flow.Parent(2)
     _file = flow.Parent(3)
 
@@ -960,7 +960,7 @@ class PushAction(RunJobAction):
         return self.get_result(goto=self._file.oid())
 
 
-class PullJob(OrganLocalJob):
+class PullJob(PythonLocalJob):
     _file = flow.Parent(2)
     _jobs = flow.Parent()
 
@@ -1000,7 +1000,7 @@ class PullJobs(SingleRunningJobs):
         return PullJob
 
 
-class PushJob(OrganLocalJob):
+class PushJob(PythonLocalJob):
     _file = flow.Parent(2)
     _jobs = flow.Parent()
 
@@ -1077,7 +1077,7 @@ class InjectFileAction(SmksAction):
     _file = flow.Parent()
 
     source_file = flow.Param('').ui(editor='path', mode='r')
-    publish = flow.SessionParam(False).ui(editor='bool')
+    validate = flow.SessionParam(False).ui(editor='bool')
 
     OK = 'Inject !'
 
@@ -1096,20 +1096,15 @@ class InjectFileAction(SmksAction):
         return True
 
     def run(self, button):
-        import shutil
+
         if button == self.CANCEL:
             return
         src = self.source_file.get()
         if not os.path.isfile(src):
             self.message.set("<font color='#AA5555'>%r is not a valid path</font>" % src)
             return self.get_result(close=False)
-        if not self._file.is_versioned():
-            self._file.add_to_versioning()
-        shutil.copyfile(src, self._file.path())
-        if self.publish.get():
-            self._file.do_publish("Copy from %s" % os.path.basename(src), True)
-        self._file.touch()
-        self._file._mng.parent.touch()
+
+        self._file.inject(src, self.validate.get())
 
 
 class LocalModeValue(flow.values.ChoiceValue):
@@ -1179,7 +1174,6 @@ class File(Versionable, FileMixin):
         
     def touch(self):
         self.sum_up.touch()
-
         return super(File, self).touch()
 
     def compute_child_value(self, child_value):
@@ -1200,7 +1194,7 @@ class File(Versionable, FileMixin):
 
     def get_environment_namespace(self):
         try:
-            return self._parent.env_namespace()
+            return self._parent.get_environment_namespace()
         except AttributeError:
             return None
 
@@ -1253,6 +1247,15 @@ class File(Versionable, FileMixin):
             if isinstance(attribute, EditAction):
                 return attribute
         return None
+
+    def inject(self, path, validate=False):
+        import shutil
+        if not self.is_versioned():
+            self.add_to_versioning()
+        shutil.copyfile(path, self.path())
+        self.do_publish("Copy from %s" % os.path.basename(path), validate)
+        self.touch()
+        self._mng.parent.touch()
 
     def list_dependencies(self):
         """
@@ -1706,7 +1709,10 @@ class File(Versionable, FileMixin):
         self.filename.touch()
 
 
-class CreateFolderAction(flow.Action):
+class CreateFolderAction(SmksAction):
+    """
+    Create new folder and add it to versioning
+    """
 
     SHOW_IN_PARENT_INLINE = False
 
@@ -1716,21 +1722,13 @@ class CreateFolderAction(flow.Action):
     def allow_context(self, context):
         return not os.path.exists(self._folder.path())
     
-    def get_buttons(self):
-        if os.path.exists(self._folder.path()):
-            self.message.set('Folder already exists!')
-            return ['Close']
-        self.message.set('Folder does not exists.')
-        return [self._CREATE_BUTTON]
-    
     def run(self, button):
-        if button != self._CREATE_BUTTON:
-            return self.get_result(close=True)
-        
         self.message.set('Creating Path %r' % (self._folder.path()))
         self._folder.path_ensure_exists()
-        self.message.set('Path created')
+        self._folder.add_to_versioning()
+        self.message.set('Path created and added to versioning')
         self._folder.touch()
+
         return self.get_result(close=True)
 
 
@@ -1744,6 +1742,9 @@ class ExploreFolderEditAction(ExploreEditAction):
 
 
 class CreateNewVersionAction(SmksAction):
+    """
+    Create a new version of the folder and also add it to versioning if it's not already done
+    """
 
     _task = flow.Parent(2)
     _folder = flow.Parent()
@@ -1751,9 +1752,11 @@ class CreateNewVersionAction(SmksAction):
     OK = 'Create'
     DEFAULT_MESSAGE = "Create a new version"
 
+    def allow_context(self, context):
+        return bool(self._folder.is_versioned())
+
     def run(self, button):
         version = self._folder.compute_new_version()
-        self._folder.add_to_versioning()
         self._folder.create_new_version(version, False)
 
 
@@ -1808,12 +1811,11 @@ class Folder(Versionable, FolderMixin):
         return super(Folder, self).add_to_versioning()
 
     @classmethod
-    def ensure_folder_usable(cls, path):
+    def ensure_folder_usable(cls, path, max_time=5.0):
         import time
         import datetime
 
         sleep_time = 0
-        max_time = 5
         error = None
 
         check_file = os.path.join(path, '.' + os.path.basename(path))
@@ -1869,11 +1871,13 @@ class Folder(Versionable, FolderMixin):
 
         versioned_path = ''
         for version in versions:
-            if work_rev:
-                vs_system.add_version_to_revision(self, version, work_rev)
-            elif head_rev:
+            if head_rev:
                 vs_system.add_version_to_revision(self, version, head_rev)
+            elif work_rev:
+                vs_system.add_version_to_revision(self, version, work_rev)
+
             versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
+
             self.ensure_folder_usable(versioned_path)
 
         return versioned_path
@@ -1882,13 +1886,14 @@ class Folder(Versionable, FolderMixin):
         if not version:
             version = self.compute_new_version()
 
-        return self.create_new_versions([version], also_validate, in_repo, inherit_previous_version=inherit_previous_version, message=message)
+        return self.create_new_versions([version], also_validate, in_repo,
+                                        inherit_previous_version=inherit_previous_version, message=message)
 
     def ensure_version_exists(self, version, in_repo=False, inherit_previous_version=False):
         vs_system = self.root().project().versioning_system()
         try:
             versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
-            self.ensure_folder_usable(versioned_path)
+            self.ensure_folder_usable(versioned_path, max_time=0.75)
         except:
             return self.create_new_version(version, False, in_repo, inherit_previous_version=inherit_previous_version)
         else:

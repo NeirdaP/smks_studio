@@ -371,7 +371,7 @@ class ForAnim(AssetTask):
         log = flow.Child(EventLog).ui(hidden=True)
         last_job = flow.Child(GoToLastUpdateJobAction).ui(hidden=True)
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return "Anim"
 
     def make_for_anim(self, worker, scene, after_reap_script):

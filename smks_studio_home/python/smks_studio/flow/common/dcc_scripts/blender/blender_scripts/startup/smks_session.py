@@ -32,9 +32,20 @@ class SMKS_OT_Report(bpy.types.Operator):
     message: bpy.props.StringProperty()
     icon: bpy.props.StringProperty()
 
+    LEVEL_TO_ICON = {
+        "NONE": "NONE",
+        "DEBUG": "DEBUG",
+        "INFO": "INFO",
+        "HELP": "WARNING",
+        "ERROR": "ERROR",
+    }
+
     def execute(self, context):
         print(self.message)
-        self.report({self.icon}, self.message)
+        try:
+            self.report({self.LEVEL_TO_ICON.get(self.icon, "INFO")}, self.message)
+        except ValueError:
+            self.report({"INFO"}, self.message)
         return {"FINISHED"}
 
     def invoke(self, context, event):
@@ -47,7 +58,7 @@ class BlenderMessageBoxLogger(logging.Handler):
         logging.NOTSET: "NONE",
         logging.DEBUG: "DEBUG",
         logging.INFO: "INFO",
-        logging.WARN: "QUESTION",
+        logging.WARN: "HELP",
         logging.ERROR: "ERROR",
         logging.CRITICAL: "ERROR",
     }
@@ -66,7 +77,11 @@ class BlenderMessageBoxLogger(logging.Handler):
             self.layout.label(text=message)
 
         print(info_level, cls.LEVEL_TO_ICON[info_level], message)
-        context = bpy.context.copy()
+        try:
+            context = bpy.context.copy()
+        except AttributeError:  # GUI is not available
+            # RestrictContext has no attribute copy
+            return
         try:
             window = bpy.context.window_manager.windows[0]
         except:
@@ -74,8 +89,16 @@ class BlenderMessageBoxLogger(logging.Handler):
         else:
             context['window'] = window
             context['screen'] = window.screen
-        bpy.ops.smks.report(context, icon=cls.LEVEL_TO_ICON[info_level], message=message)
-        bpy.context.window_manager.popup_menu(draw, title=title, icon=cls.LEVEL_TO_ICON[info_level])
+
+        try:
+            bpy.ops.smks.report(context, icon=cls.LEVEL_TO_ICON[info_level], message=message)
+        except ValueError:
+            bpy.ops.smks.report(context, icon="INFO", message=message)
+        try:
+            bpy.context.window_manager.popup_menu(draw, title=title, icon=cls.LEVEL_TO_ICON[info_level])
+        except ValueError:
+            bpy.context.window_manager.popup_menu(draw, title=title, icon="INFO")
+
 
     def emit(self, record):
         """
@@ -104,6 +127,7 @@ def install_kabaret_client():
     import sys
 
     third_party.activate_kabaret_blender_session()
+    third_party.install_smks_core()
 
     from blender_session.session import BlenderEmbeddedSession
     from blender_session.session.flow_view import FlowView, KABARET_PT_flow_page
@@ -124,8 +148,11 @@ def install_kabaret_client():
 
         def show(self, bl_space_type="VIEW_3D", **kwargs):
             base_panel_class = KABARET_PT_flow_page.__name__
-            panel_class_name = "%s%s" % (base_panel_class, self.view_id().replace(' ', '').replace('-', ''))
-            exec("class %s(%s): pass" % (panel_class_name, base_panel_class), globals(), locals())
+            panel_class_name = "{}{}{}".format(base_panel_class,
+                                               bl_space_type,
+                                               self.view_id().replace(' ', '').replace('-', ''))
+            exec("class {}({}): pass".format(panel_class_name, base_panel_class),
+                 globals(), locals())
 
             panel_class = eval(panel_class_name)
             panel_class.VIEW = self
@@ -177,7 +204,6 @@ def install_kabaret_client():
                 bpy.utils.unregister_class(panel)
             super(SmksFlowView, self).delete_view()
 
-
     class SmksBlenderSession(BlenderEmbeddedSession):
 
         @classmethod
@@ -216,6 +242,8 @@ def install_kabaret_client():
                 try:
                     self.cmds.Flow.call(context_oid, "load", [], dict())
                 except Exception as e:
+                    import traceback
+                    traceback.print_exc()
                     logger.info("Context %r loading failed:\n%s" % (context_oid, e))
                 else:
                     logger.info("Context %r loaded" % context_oid)
@@ -234,11 +262,19 @@ def install_kabaret_client():
             view.show(**kwargs)
 
         def _on_cluster_connected(self):
+            """
+            Connection to redis and the network and init of the kabaret context oid
+            :return:
+            """
             super(SmksBlenderSession, self)._on_cluster_connected()
             self.dispatch_event(
                 'cluster_connection',
                 cluter_name=self._cluster_actor.get_cluster_name()
             )
+
+            context_oid = os.environ.get('KABARET_CONTEXT_OID')
+            if context_oid:
+                self.kabaret_context = self.get_actor('Flow').get_object(context_oid)
 
         def log(self, context, *words):
             if 'cluster' in context.lower():

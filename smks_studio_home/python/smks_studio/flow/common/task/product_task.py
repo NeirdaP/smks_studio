@@ -8,14 +8,19 @@ import logging
 
 from kabaret import flow
 
+from smks_kabaret.flow import SmksAction, SmksRelative
+from smks_kabaret import flow as smks_flow
+
 
 from smks_studio.flow.supa_nexus.dpa.file.product import Products
 from smks_studio.flow.supa_nexus.dpa.file.input import Inputs
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Works
 
 from smks_studio.flow.common.file.path import FileMixin, FolderMixin
-
+from smks_studio.flow.common.user import UserType, AssignedUser
+from smks_studio.flow.common.task.status import SmksTaskStatusChoice
 from . import Task
+from smks_kabaret.flow import indexed_relation
 
 
 class Reference(flow.ThumbnailInfo, FileMixin):
@@ -124,7 +129,7 @@ class References(flow.Map, FolderMixin):
     _task = flow.Parent()
 
     add_reference = flow.Child(AddReferenceAction)
-    sync_from_prod_tracker = flow.Child(SyncWithProdTracker).ui(label="Synchronize from Prod Tracker")
+    _sync_from_prod_tracker = flow.Child(SyncWithProdTracker).ui(label="Synchronize from Prod Tracker")
     _prod_tracker_refs = flow.Param({})
 
     def __init__(self, parent, name):
@@ -266,16 +271,21 @@ class ProductTask(Task):
 
     _tasks = flow.Parent()
     _group = flow.Parent(2)
-    references = flow.Child(References).ui(inline_view=True, expanded=True)
+    _references = flow.Child(References).ui(inline_view=True, expanded=True)  # Maybe useless so we hide it for now
 
-    inputs = flow.Child(Inputs).ui(expanded=False)
+    status = indexed_relation(flow.Param("", SmksTaskStatusChoice).ui(hidden=True), 1)
     works = flow.Child(Works).ui(expanded=True)
+    inputs = flow.Child(Inputs).ui(expanded=False)
     outputs = flow.Child(Products).ui(expanded=False)
+
+    open_work = smks_flow.SmksRelative(default_type=flow.Action)
 
     def __init__(self, parent, name):
         super(ProductTask, self).__init__(parent, name)
         self.products = self.outputs
-        self.head.set("<h2>%s %s</h2>" % (self.__class__.TYPENAME, self.title()))
+        if isinstance(self.status, SmksTaskStatusChoice):
+            if self.status.is_task_connected():
+                self.status.set_task_status_from_prod_tracker()
 
     @classmethod
     def register_work_file_class(cls, work_file_class):
@@ -284,6 +294,23 @@ class ProductTask(Task):
     @classmethod
     def register_product_file_class(cls, product_file_class):
         cls.AVAILABLE_PRODUCT_TYPES.add(product_file_class)
+
+    def get_environment_namespace(self):
+        return self.TYPENAME
+
+    def get_child_relative_oid(self, relation):
+        if relation is ProductTask.open_work:
+            relative = None
+            try:
+                if self.default_work():
+                    relative = self.default_work().edit
+                else:
+                    pass
+                    # Todo :Add work
+            except AttributeError:
+                pass
+            return relative.oid() if relative else None
+        return None
 
     def default_product(self):
         default_product_type = self.get_default_product_type()
@@ -376,10 +403,10 @@ class ProductTask(Task):
             return self._group.name()
 
     def get_thumbnail_path(self):
-        names = self.references.mapped_names()
+        names = self._references.mapped_names()
         if not len(names):
             return ""
-        return self.references.get_mapped(names[0]).get_path()
+        return self._references.get_mapped(names[0]).get_path()
 
     def get_inputs(self):
         return self.inputs.mapped_items()
@@ -391,16 +418,69 @@ class ProductTask(Task):
         return self.outputs.mapped_items()
 
     def on_validate(self, product):
-        try:
-            file = product.file
-        except AttributeError:
-            return
-        vs_system = self.root().project().versioning_system()
-        rev_id = vs_system.get_version_revision(file, version_id="VALID")
-        message = vs_system.get_revision_entry(file, rev_id)[3]
-        if "status:" in message:
-            message, status = message.split('status:')
-        else:
-            status = None
-        # self.add_comment("%s has been validated with message:\n\n%s" %
-        #                  (os.path.basename(product.file_path()), message), status)
+        """
+        Callback called when a product or a work has been validated
+        """
+        pass
+
+    def ensure_product_from_work(self, work, product_type, wait_timeout=0, force_source=False):
+        """
+        Ensure that the first product of the given task is created and generate it (and publish valid).
+        :param work: Origin work use as main source
+        :param product_type: Type of the product
+        :param wait_timeout: if different to 0, wait for the job for the given time in seconds,
+        if wait_timeout is negative, it will wait until the job end
+        :param force_source:
+        :return: None or a Job if it's generate a new product
+        """
+        if not work:
+            work = self.default_work()
+        new_product = self.products.get_product_of_type(product_type, create=True)
+
+        if not new_product.main_source.get():
+            new_product.main_source.set(work)
+        elif new_product.main_source.get() != work and force_source:
+            new_product.main_source.set(work)
+
+        if new_product.main_source.get():
+            job = new_product.generate(force=True, do_publish=True, do_validate=True)
+            if wait_timeout != 0:
+                job.wait(wait_timeout)
+            return job
+        return None
+
+    def get_prod_tracker_task(self):
+        """
+        Override this by returning the prod tracker dict you want to associate with this task
+        Returning an empty dict will make the task disconnected from prod tracker
+        :return: prod tracker's task dict
+        :rtype: dict
+        """
+
+        return dict()
+
+    @classmethod
+    def conform_name_for_prod_tracker(cls, smks_task_name, prod_tracker_task_name):
+        """
+        Function that will be given to some functions of prod tracker client
+        This allows us some flexibility when looking for existing tasks in prod tracker
+        For example we can ignore the case, or remove undersocres etc...
+        So that a task named 'Confo_Anim' in smks_studio, but named 'confo anim' in prod tracker,
+        will still be connected to prod tracker.
+        :param str smks_task_name: smks task name
+        :param str prod_tracker_task_name: prod tracker task name
+        :return: True if the two names should be connected, else False
+        :rtype: bool
+        """
+        return smks_task_name.lower().replace("_", " ") == prod_tracker_task_name.lower().replace("_", " ")
+
+    def get_prod_tracker_id(self):
+        return self._prod_tracker_id.get()
+
+    def set_prod_tracker_id(self, prod_tracker_id):
+        self._prod_tracker_id.set(prod_tracker_id)
+
+
+
+
+

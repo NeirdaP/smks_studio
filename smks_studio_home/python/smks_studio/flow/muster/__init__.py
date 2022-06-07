@@ -16,6 +16,9 @@ from smks_kabaret.flow import SmksObject
 from smks_studio.flow.common.event_log import EventLog
 
 
+EQ_TOKEN = '__MUSTERENV_EQUAL__'  # Muster interpret '=', so we replace it to keep an actual '='
+
+
 def clean_path(path):
     return os.path.abspath(os.path.normpath(path).replace('\\', '/'))
 
@@ -129,15 +132,20 @@ class MusterConfig(flow.Object):
         return os.path.join(self.install_path.get(), 'Console.exe')
 
     def compute_child_value(self, child_value):
-
+        if os.path.isdir(r"C:\Program Files\Virtual Vertex\Muster 9"):
+            install_path = r"C:\Program Files\Virtual Vertex\Muster 9"
+        elif os.path.isdir(r"C:\software\muster\9.0.12"):
+            install_path = r"C:\software\muster\9.0.12"
+        else:
+            install_path = r'I:\bin\MUSTER9\Muster9.0.12'
         if child_value is self.install_path:
-            self.install_path.set(r'I:\bin\MUSTER9\Muster9.0.12')
+            self.install_path.set(install_path)
         elif child_value is self.sdk_path:
             if sys.version_info[0] < 3:
                 python_folder = "python27"
             else:
                 python_folder = "python33"
-            self.sdk_path.set(os.path.join(r"I:\bin\MUSTER9\Muster9.0.12\sdk\libs\win64", python_folder))
+            self.sdk_path.set(os.path.join(install_path, r"sdk\libs\win64", python_folder))
         else:
             super(MusterConfig, self).compute_child_value(child_value)
 
@@ -206,7 +214,7 @@ class Muster(SmksObject):
     MAX_JOBS = 2
 
     open_console = flow.Child(OpenMusterConsoleAction)
-    config = flow.Child(MusterConfig)
+    config = flow.Child(MusterConfig)  # type: MusterConfig
     log = flow.Child(Log)
 
     _pools = flow.Param(['SUPA_ALL', 'SUPAFARM', 'NUKE'])
@@ -221,6 +229,29 @@ class Muster(SmksObject):
 
     def _log(self, event_name, details):
         self.log.add_entry(event_name, details)
+        
+    def install_muster_api(self):
+        import sys
+        sys.path.append(self.config.sdk_path.get())
+        os.environ["PATH"] += ";" + self.config.install_path.get()
+        import MClientAPI
+        err = MClientAPI.InitializeLibrary("")
+        if err.getErrorCode() != 0:
+            raise RuntimeError(err.getDescription())
+        session = MClientAPI.InitializeSession()
+
+        address = str(self.config.server_address.get())
+        port = int(self.config.server_port.get())
+
+        err = MClientAPI.Connect(session, address, port)
+        if err.getErrorCode() != 0:
+            raise RuntimeError(err.getDescription())
+
+        username, password = "trobin", "supamonk09,"
+        err = MClientAPI.Authenticate(session, username, password)
+        if err.getErrorCode() != 0:
+            raise RuntimeError(err.getDescription())
+        return MClientAPI, session
 
     def fetch_pools(self, update=False):
         from smks_studio.flow.muster.worker import fetch_pools
@@ -262,9 +293,17 @@ class Muster(SmksObject):
         return '%s %s (%s) %s' % (
             project_name,
             scene_name,
-            version,
+            "Render " + version,
             render_name
         )
+
+    def get_jobs_paths(self, ids):
+        """
+        returns the path of given jobs ids (/BurrowTest/Lighting/P001/loul.blend (V001) FX)
+        :param ids: jobs ids
+        """
+        from smks_studio.flow.muster.worker import jobs_paths
+        return self.run_mpython(jobs_paths.__file__.replace('.pyc', '.py'), ids)
 
     def job_folder_path(self, dept, file_object):
         project_name = str(self.root().project().name())
@@ -615,39 +654,53 @@ class Muster(SmksObject):
         job_env = dict()
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
-        job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME'] = image_extension
+        job_env['SMKS_RENDER_OUT_CONFIG_NAME'] = image_extension
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
+
         i = 0
         max = len(render_node_names)
-        job = dict()
 
+        render_images = dict()
         for render_node_name in render_node_names:
             messager("Configure Job for %r\nprogress:%r" % (render_node_name, 20 + i * 50 / max))
-            if not all_in_one:
-                job = dict()
             img_basename = script_basename + '-Render_' + render_node_name
             output_folder = render_folders.get_folder(img_basename, True)
             destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
             image_name = os.path.join(destination_folder, img_basename) + '.%04d'
             if image_extension:
                 image_name += '.' + out_config.get_config_extension(image_extension)
+            render_images[render_node_name] = image_name
+            i += 1
 
-            job['job_name'] = self.get_job_name(project_name, script_basename, version, '', render_node_name)
-            job['job_file'] = script_path
-            job['job_output_folder'] = os.path.dirname(image_name)
-            if all_in_one:
-                job_env['SMKS_RENDER_OUT_PATH_%s' % render_node_name] = image_name.replace('=', '__MUSTERENV_EQUAL__')
-            else:
-                job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE'] = image_name.replace('=', '__MUSTERENV_EQUAL__')
-            job['env'] = job_env.copy()
+        messager("Configure Jobs\nprogress:80")
+        if all_in_one:
+            job = dict(job_file=script_path, env=job_env.copy())
+            job['job_name'] = self.get_job_name(project_name, script_basename, version, '', 'ALL-IN-ONE')
+            job['job_output_folder'] = render_folders.path()
 
-            if not all_in_one:
+            for render_node_name, image_name in render_images.items():
+                job['env']['SMKS_RENDER_OUT_PATH_{}'.format(render_node_name)] = image_name.replace('=', EQ_TOKEN)
+            jobs.append(job)
+        else:
+            for render_node_name, image_name in render_images.items():
+                job = dict(job_file=script_path, env=job_env.copy())
+                job['job_name'] = self.get_job_name(project_name, script_basename, version, '', render_node_name)
+                job['job_output_folder'] = os.path.dirname(image_name)
+                job['env']['SMKS_RENDER_OUT_PATH_{}'.format(render_node_name)] = image_name.replace('=', EQ_TOKEN)
                 job['extra'] = '-X ' + render_node_name
                 jobs.append(job)
+                img_basename = script_basename + '-Render_' + render_node_name
+                output_folder = render_folders.get_folder(img_basename, True)
+                folder_oid = "/".join(str(output_folder.oid()).split("/")[:-1])
+                job["specific_params"] = {"SMKS_FOLDER_OID": ("string", folder_oid)}
 
-        if all_in_one:
-            jobs.append(job)
-        specific_params = template_params
+        basename = str(script_basename + "-Render")
+
+        specific_params = {
+            "NUKE_OUTPUT_BASENAME": ("string", basename)
+        }
+
+        specific_params.update(template_params)
 
         jobs_id = []
         i = 0
@@ -722,12 +775,13 @@ class Muster(SmksObject):
     def submit_blender_render_job(
             self, template_id, dept, asset_name,
             scene_object, render_folders, render_basename, version, engine, cam_name,
-            frames, fps, image_width, image_height, format, use_scene_settings,
-            environment, template_params, pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
-            job_folder_path=[],
+            frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
+            environment, template_params, layers=None, pools='SUPA_ALL', priority=1,
+            packet_size=5, paused=True, job_folder_path=[], job_name_suffix=''
     ):
         from . import maya_render_vrak_hooker
         from .worker import submit_job
+        import json
 
         logger = logging.getLogger('kabaret.smks_studio.muster')
         messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
@@ -746,14 +800,22 @@ class Muster(SmksObject):
 
         # Set the version on the files we render:
         messager("Getting scene\nprogress:10")
-        valid_version = scene_object.get_valid_versions()[-1]
+        try:
+            valid_version = scene_object.get_valid_versions()[1]  # first is HEAD
+        except IndexError:
+            logger.error("Cannot send this scene in Muster, there is no VALID versions !")
+            return
+
         scene_path = str(scene_object.get_version_path(version=valid_version, in_repo=True))
-        vs_system.add_version_to_version(scene_object, version, vs_system.get_valid_version())
+
+        vs_system.add_version_to_version(scene_object, "RENDER_" + version, vs_system.get_valid_version())
 
         scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0].split('=', 1)[-1]
         if not job_folder_path:
             job_folder_path = self.job_folder_path_task_by_department(dept, asset_name)
 
+        # Blender render options are limited so we defined env variables which will be handled
+        # by smks_studio.flow.burrow.work_files.blender.lighting.LightingContext
         jobs = []
         job_env = environment.get_env(scene_object.get_context_node(), for_rendering=True)
         job_env['SMKS_BLENDER_RENDER_FORMAT'] = str(format)
@@ -762,23 +824,32 @@ class Muster(SmksObject):
         job_env['SMKS_BLENDER_RENDER_FPS'] = str(fps)
         job_env['SMKS_BLENDER_RENDER_ENGINE'] = engine
         job_env['SMKS_BLENDER_RENDER_CAM'] = cam_name
+        job_env['SMKS_BLENDER_RENDER_SETTINGS_OVERRIDE'] = json.dumps(settings_override)
         job_env['SMKS_BLENDER_USE_SCENE_SETTINGS'] = str(use_scene_settings)
+        job_env['SMKS_BLENDER_RENDER_METADATA'] = "Version : {}".format(valid_version)
 
-        messager("Configure Job for %r\nprogress:%r" % (cam_name, 20))
-        target = dict()
+        if not layers:
+            layers = ['']
 
-        destination_folder = render_folders.ensure_version_exists(version, in_repo=True)
-        target['job_name'] = self.get_job_name(project_name, scene_path, version, '', cam_name)
-        target['job_file'] = scene_path
-        target['frames'] = frames
-        target['job_output_folder'] = destination_folder
-        target['env'] = job_env.copy()
+        for layer in layers:
+            target = dict()
+            render_name = layer
+            messager("Configure Job for %s %s\nprogress:%r" % (cam_name, layer, 20))
 
-        jobs.append(target)
+            destination_folder = render_folders.ensure_version_exists(version, in_repo=True)
+            target['job_name'] = self.get_job_name('', scene_path, version, '', render_name) + \
+                                 job_name_suffix
+            target['job_file'] = scene_path
+            target['frames'] = frames
+            target['job_output_folder'] = destination_folder
+            target['env'] = job_env.copy()
+            target['env']['SMKS_BLENDER_RENDER_LAYER'] = str(layer)
+
+            jobs.append(target)
 
         specific_params = {
             'MAYADIGITS': ('int', 1),
-            'BLENDEROUTPUTFILE': ('string', render_basename)
+            'BLENDEROUTPUTFILE': ('string', str(render_basename))
         }
         specific_params.update(template_params)
 

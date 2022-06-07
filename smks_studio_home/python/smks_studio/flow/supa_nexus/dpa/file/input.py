@@ -8,8 +8,9 @@ from smks_studio.flow.common.file.path import FolderMixin, FileMixin
 from smks_studio.flow.common.file.versioning import Versionable
 from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
-from smks_studio.flow.common.jobs.local_job import OrganLocalJob, LocalJob, SingleRunningJobs
+from smks_studio.flow.common.jobs.local_job import PythonLocalJob, LocalJob, SingleRunningJobs
 
+import logging
 
 class SetPriorityAction(SmksAction):
     _input = flow.Parent()
@@ -82,8 +83,18 @@ class BaseInput(SmksObject):
     def path(self):
         raise NotImplementedError()
 
+    def get_file(self):
+        return None
+
     def get_direct_read_path(self):
         return self.path()
+
+    def is_ref_valid(self):
+        """
+        Check if the reference is valid. e.g : For a ProductInput it will check if the product is not None
+        :return: True or False
+        """
+        raise NotImplementedError()
 
     def file_path(self):
         return self.path()
@@ -116,6 +127,12 @@ class DiskInput(BaseInput):
         super(DiskInput, self)._fill_ui(ui)
         ui['activate_oid'] = self.explore_edit.oid()
 
+    def is_ref_valid(self):
+        if self.file.get():
+            return True
+        else:
+            return False
+
 
 class ProductRefInput(BaseInput):
 
@@ -132,6 +149,18 @@ class ProductRefInput(BaseInput):
         if actor:
             return actor.file.pull_to_local(pull_dependencies, progress_visitor)
         return ""
+
+    def is_ref_valid(self):
+        if self.product.get():
+            return True
+        else:
+            return False
+
+    def get_file(self):
+        product = self.product.get()
+        if product:
+            return product.file
+        return None
 
     def path(self):
         product = self.product.get()
@@ -158,7 +187,8 @@ class ProductRefInput(BaseInput):
             ui['icon'] = product.ICON
             product.file._fill_ui(ui)
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
+        import logging
         session = self.root().session()
         to_remove = []
         refs = self._mng.refs() + self.product._mng.refs()
@@ -172,10 +202,12 @@ class ProductRefInput(BaseInput):
                 try:
                     session.cmds.Flow.call(parent_oid, "update_from_source", [self], dict())
                 except Exception as e:
+                    import traceback
+                    logging.getLogger("kabaret.smks_studio.burrow").debug(traceback.format_exc())
                     print("Cannot update ", oid, e)
 
 
-class InitInputJob(OrganLocalJob):
+class InitInputJob(PythonLocalJob):
 
     _input = flow.Parent(2)
 
@@ -227,9 +259,22 @@ class InitializeAction(SmksAction):
         self._input.initialize(do_publish=self.publish.get(), do_validate=self.validate.get())
 
 
+class CopyPathAction(SmksAction):
+
+    _input = flow.Parent()
+
+    def run(self, button):
+        try:
+            from qtpy import QtWidgets
+        except ImportError:
+            raise RuntimeError("Copy/Paste is not available without GUI")
+        QtWidgets.QApplication.clipboard().setText(self._input.get_direct_read_path())
+
+
 class VersionableInput(BaseInput, flow.InjectionProvider, FolderMixin):
     basename = flow.Param("").ui(hidden=True).watched()
     initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
+    copy_path = flow.Child(CopyPathAction)
 
     with flow.group("Files"):
         file = flow.Child(File).injectable(True).ui(expanded=True)
@@ -248,11 +293,20 @@ class VersionableInput(BaseInput, flow.InjectionProvider, FolderMixin):
         if child_value is self.basename:
             self.file._basename.set(self.basename.get())
 
+    def is_ref_valid(self):
+        if self.file.get():
+            return True
+        else:
+            return False
+
     def path(self):
         return self._inputs.path()
 
     def file_path(self):
         return self.file.path()
+
+    def get_file(self):
+        return self.file
 
     def get_direct_read_path(self):
         path = self.file.get_direct_read_path()
@@ -312,6 +366,12 @@ class VersionableRefInput(BaseInput):
             return file.path()
         return ''
 
+    def is_ref_valid(self):
+        if self.file.get():
+            return True
+        else:
+            return False
+
     def _fill_ui(self, ui):
         file = self.file.get()
         if file:
@@ -323,7 +383,7 @@ class ImportProductsAction(SmksAction):
     pass
 
 
-class AddFileAsInputsAction(SmksAction):
+class AddExternalFileAsInputsAction(SmksAction):
 
     _inputs = flow.Parent()
 
@@ -332,6 +392,14 @@ class AddFileAsInputsAction(SmksAction):
 
     DEFAULT_MESSAGE = 'Add new inputs'
     CANCEL, OK = 'Cancel', 'Add'
+
+    def allow_context(self, context):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return False
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.SUP)
 
     def run(self, button):
         if button is self.CANCEL:
@@ -458,28 +526,85 @@ class AddTaskConnectAction(flow.ConnectAction):
                 logging.getLogger("kabaret.smks_studio").error("Cannot use %s as Input" % task.name())
         self._inputs.touch()
 
+class CleanDirtyInputs(SmksAction):
+
+    _inputs = flow.Parent()
+
+    DEFAULT_MESSAGE = "You are about to remove none and duplicates inputs"
+
+    CLEAR_NONE_DUPLICATES = "Do it"
+
+    def _fill_ui(self, ui):
+        self.message.set(self.DEFAULT_MESSAGE)
+
+    def get_buttons(self):
+        return [self.CLEAR_NONE_DUPLICATES, self.CANCEL]
+
+    @classmethod
+    def clear_none_inputs(cls, inputs):
+        """
+        Clear the invalid inputs of a given inputs map
+        :param inputs: flow map of inputs
+        """
+        for input in inputs.mapped_items():  # Clear None ref
+            if not input.is_ref_valid():
+                inputs.remove(input.name())
+
+    @classmethod
+    def clear_duplicate_inputs(cls, inputs):
+        """
+        Clear the duplicate ProductRedInput inputs
+        :param inputs: flow map of inputs
+        """
+        remove_inputs = []
+        existing_inputs = set()
+        for input in inputs.mapped_items():
+            if isinstance(input, ProductRefInput):
+                if input.product.get().name() in existing_inputs:
+                    remove_inputs.append(input)
+                else:
+                    existing_inputs.add(input.product.get().name())
+        for input in remove_inputs:
+            inputs.remove(input.name())
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        if button is self.CLEAR_NONE_DUPLICATES:
+            self.clear_none_inputs(self._inputs)
+            self.clear_duplicate_inputs(self._inputs)
+            self._inputs.touch()
 
 class ClearInputs(SmksAction):
 
     _inputs = flow.Parent()
 
-    DEFAULT_MESSAGE = "Are you sure to clear all inputs"
-    OK = "Clear"
+    DEFAULT_MESSAGE = "Are you sure to clear all inputs ? You can remove only None and inputs that are duplicates"
+    CLEAR_ALL = "Clear all"
+
+    def _fill_ui(self, ui):
+        self.message.set(self.DEFAULT_MESSAGE)
+
+    def get_buttons(self):
+        return [self.CANCEL, self.CLEAR_ALL]
 
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._inputs.clear()
-        self._inputs.touch()
+        if button is self.CLEAR_ALL:
+            self._inputs.clear()
+            self._inputs.touch()
 
 
 class Inputs(SmksMap, FolderMixin):
+    _task = flow.Parent()
 
     ICON = "input"
 
-    add_files_as_input = flow.Child(AddFileAsInputsAction)
+    add_external_file_as_input = flow.Child(AddExternalFileAsInputsAction)
     import_directory = flow.Child(ImportDirectory)
     clear_inputs = flow.Child(ClearInputs)
+    clean_dirty_inputs = flow.Child(CleanDirtyInputs)
     # import_products = flow.Child(ImportProductsAction)
 
     _add_file_connect_action = flow.Child(AddFileConnectAction)
@@ -491,14 +616,40 @@ class Inputs(SmksMap, FolderMixin):
         return BaseInput
 
     def columns(self):
-        return ["Input", "Path"]
+        return ['Input', 'Path', 'Date']
 
     def _fill_row_cells(self, row, item):
+        import os
+        from smks_studio.utils.file import file_modification_date
+        import datetime
+        project_path = self.root().project().path()
+        asset_path = self._task.path()
         row['Input'] = item.summary()
-        try:
-            row['Path'] = item.file_path()
-        except NotImplementedError:
-            pass
+        file = item.get_file()
+
+        date = 0
+        if file:
+            path = item.get_file().path_dirname()
+            date = file.last_modification.get()
+        else:
+            path = os.path.dirname(item.file_path())
+            date = file_modification_date(item.path())
+
+        if path:
+            path_from_project = os.path.relpath(path, project_path)
+            path_from_asset = os.path.relpath(path, asset_path)
+
+            if len(path_from_asset) > len(path_from_project):
+                row["Path"] = path_from_project
+            else:
+                row["Path"] = path_from_asset
+        else:
+            row["Path"] = "?"
+
+        if date:
+            row['Date'] = datetime.datetime.fromtimestamp(date).strftime('%Y/%m/%d %Hh%M')
+        else:
+            row['Date'] = "?"
 
     def _fill_row_style(self, style, item, row):
         item._fill_ui(style)
@@ -560,11 +711,36 @@ class Inputs(SmksMap, FolderMixin):
             input.priority.set(priority)
         return input
 
+    def find_product(self, input_name, product):
+        """
+        find an input from a given product and the formatted input_name
+        :param input_name: formatted input name, it is used to optimize the search, we may use an other function
+        if only product parameter is available
+        :param product: product to search among inputs
+        :return: the corresponding product
+        """
+        for existing_name in self.mapped_names():
+            if input_name in existing_name:
+                existing_input = self.get_mapped(existing_name)
+                if isinstance(existing_input, ProductRefInput):
+                    existing_product = existing_input.product.get()
+                    if existing_product and existing_product.oid() == product.oid():
+                        return existing_input
+        return None
+
     def add_input_from_product(self, product):
-        for input in self.mapped_items():
-            if isinstance(input, ProductRefInput) and input.product.get() == product:
-                return input
+        """
+        Create a ProductRefInput with the given product and add it to this map
+        It create a input with a formatted name. If a similar input exists, it does not create
+        a new input and returns directly the existing one
+        :param BaseProduct product:
+        :return: the created input or the existing input
+        """
         input_name = os.path.basename(product.basename.get()).replace('-', '_').replace(' ', '_').split('.', 1)[0]
+
+        existing_input = self.find_product(input_name, product)
+        if existing_input:
+            return existing_input
 
         n = 1
         input = None
@@ -583,3 +759,20 @@ class Inputs(SmksMap, FolderMixin):
         if input:
             input.product.set(product)
         return input
+
+    def add_input_from_input(self, ipt):
+        """
+        Creates an exact copy of the given input
+        :param ipt: input to copy
+        :return: created input
+        :rtype: type(ipt)
+        """
+
+        duplicated_input = self.add(ipt.name(), type(ipt))
+        for relation in ipt._mng.relations():
+            attribute = getattr(ipt, relation.name)
+            if isinstance(attribute, flow.values.Value):
+                duplicated_attribute = getattr(duplicated_input, relation.name)
+                duplicated_attribute.set(attribute.get())
+
+        return duplicated_input

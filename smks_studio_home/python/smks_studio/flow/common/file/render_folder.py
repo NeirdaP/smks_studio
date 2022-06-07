@@ -258,13 +258,24 @@ class OpenRenderWith(SmksAction):
         if self.player.get() == PlayerProgramChoice.MR_VIEWER:
             return self._mr_viewer.run('')
 
+
 class ValidateLastVersionNoDialogAction(ValidateLastVersionAction):
     """
-    Overide of the ValidateLastVersionAction to permit to select multiple layers and validate them in one action
+    Override of the ValidateLastVersionAction to permit to select multiple layers and validate them in one action
     """
+
+    _folder = flow.Parent()
 
     def needs_dialog(self):
         return False
+
+    def run(self, button):
+        if self._folder.can_publish()[0]:
+            self._folder.do_publish("Publish from Validate", True)
+        else:
+            self._folder.do_validate_last_version()
+        self._folder.touch()
+
 
 class RenderFolder(ReviewableFolder):
     render = flow.Parent(2)
@@ -333,4 +344,3 @@ class RenderFolder(ReviewableFolder):
 
     def get_extension(self):
         return self.render.render.settings.sequence_settings.extension.resolved()
-

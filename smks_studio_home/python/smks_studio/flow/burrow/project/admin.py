@@ -15,32 +15,32 @@ from smks_kabaret.flow import SmksObject
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from smks_studio.flow.common.file.file import File
-from smks_studio.flow.common.action.video import ConversionParameters
 
 from smks_studio.flow.common.file.reversion_file import ReversionSystem
 from smks_studio.flow.common.file.versa_file import VersaSystem
 
 from smks_studio.flow.common.prod_trackers.aquarium import AquariumClient
 from smks_studio.flow.common.prod_trackers.kitsu import KitsuClient
+from smks_studio.flow.common.task.status import SmksTaskStatuses
 
 
 class ProjectMonkeyPatch(File):
-    
+
     _admin = flow.Parent()
 
     edit = flow.Child(TextEditorsAction)
-    
+
     def path_extension(self):
         return 'py'
-    
+
     def path_dirname(self):
         return self._admin.project.get_tools_path()
-    
+
     def apply(self):
         script_filename = self.filename.get()
         if not os.path.isfile(script_filename):
             return
-        
+
         namespace = dict(
             __file__=script_filename,
             project=self._admin.project
@@ -155,6 +155,18 @@ class SessionProjectStatusChoiceValue(ProjectStatusChoiceValue):
         return self._value
 
 
+class SendToProdTrackerValue(flow.values.BoolValue):
+    """
+    This will be hidden if prod tracker is not enabled
+    """
+    def _fill_ui(self, ui):
+        prod_tracker_enabled = self.root().project().admin.production_tracker.is_enabled()
+        ui["hidden"] = not prod_tracker_enabled
+        if prod_tracker_enabled:
+            prod_tracker = self.root().project().production_tracker_client()
+            ui["icon"] = prod_tracker.ICON
+
+
 class HomeSettings(SmksObject):
     color = flow.SessionParam('').watched()
     thumbnail = flow.Param('', ThumbnailValue).watched()
@@ -202,8 +214,8 @@ class VersioningSettings(SmksObject):
 
 
 class ProdTrackerClientChoice(flow.values.ChoiceValue):
-    AQUARIUM, KITSU = 'Aquarium', 'Kitsu'
-    CHOICES = [AQUARIUM, KITSU]
+    NONE, AQUARIUM, KITSU = "None", "Aquarium", "Kitsu"
+    CHOICES = [KITSU, AQUARIUM, NONE]
     DEFAULT = KITSU
 
 
@@ -212,6 +224,49 @@ class ProdTrackerSettings(SmksObject):
     system = flow.Param(VersioningSystemChoice.DEFAULT, ProdTrackerClientChoice)
     aquarium = flow.Child(AquariumClient)
     kitsu = flow.Child(KitsuClient)
+
+    auto_send_blender_blast_to_prod_tracker = flow.BoolParam(True).ui(tooltip="This option permit to automaticaly send "
+                                                                              "Blender blast to the production tracker"
+                                                                              "during its validation ")
+    sequence_name = flow.Param("_SEQ")
+    layout_task_name = flow.Param("Layout")
+    anim_task_name = flow.Param("Animation")
+    lighting_task_name = flow.Param("Lighting")
+    lighting_render_task_name = flow.Param("Render Lighting")
+    anim_blocking_task_name = flow.Param("Blocking")
+    anim_spline_task_name = flow.Param("Spline")
+    anim_polish_task_name = flow.Param("Polish anim")
+    anim_clean_task_name = flow.Param("Clean anim")
+    compositing_task_name = flow.Param("Compositing")
+    compositing_render_task_name = flow.Param("Render Compositing")
+    confo_anim_task_name = flow.Param("Confo anim")
+    lookdev_task_name = flow.Param("Lookdev")
+    confo_layout_task_name = flow.Param("Layout")
+
+    def is_enabled(self):
+        return self.system.get() != self.system.NONE
+
+
+class ServerSettings(SmksObject):
+
+    write_server_path = flow.Param("//Servervdb/VBS")
+    read_server_path = flow.Param("//windfs.supamonks.local/Racine-DFS/Dossier-VDB")
+
+    def get_write_server_path(self):
+        return os.path.normpath(self.write_server_path.get())
+
+    def get_read_server_path(self):
+        return os.path.normpath(self.read_server_path.get())
+
+
+class AssetTypes(SmksObject):
+
+    camera = flow.Param("Camera")
+    character = flow.Param("Characters")
+    library = flow.Param("Library")
+    matte_painting = flow.Param("Matte Painting")
+    prop = flow.Param("Props_set")
+    set = flow.Param("Set")
 
 
 class Admin(SmksObject):
@@ -223,7 +278,10 @@ class Admin(SmksObject):
     home_settings = flow.Child(HomeSettings)
     initialize_project = flow.Child(InitializeProject)
     versioning_system = flow.Child(VersioningSettings)
+    server_settings = flow.Child(ServerSettings)
     production_tracker = flow.Child(ProdTrackerSettings)
+    task_statuses = flow.Child(SmksTaskStatuses)
+    asset_types = flow.Child(AssetTypes)
 
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType

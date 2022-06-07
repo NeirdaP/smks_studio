@@ -21,6 +21,7 @@ from smks_studio.flow.common.file.path import FileMixin, FolderMixin
 from smks_studio.flow.common.task.product_task import ProductTask
 
 from ..casting.asset_actor_input import AssetActorInput
+from ..dispatcher import DispatcherTaskMixin
 
 
 class AddAssetAsInputConnectAction(flow.ConnectAction):
@@ -339,8 +340,7 @@ class BABGroup(Video):
         return path
 
     def _fill_ui(self, ui):
-        if not self._task.allow_bab() or self._sequence.shot.get():
-            ui['hidden'] = True
+        ui['hidden'] = not self._sequence.is_sequence()
 
     def build(self, burn_in_options=None, size_font=15, logo_ratio=0.05, conversion_preset=None, max_threads=5):
         import threading
@@ -555,7 +555,7 @@ class BABGroup(Video):
 
         task_status = "Supervisor review" if change_status else None
         prod_tracker.add_preview(id, bab.path(), task_status=task_status)
-        logging.getLogger("kabaret.smks_studio.maya").info("BAB has been sended to prod tracker !")
+        logging.getLogger("kabaret.smks_studio.maya").info("BAB has been sent to prod tracker !")
 
 
 class ShotProductTask(ProductTask):
@@ -565,7 +565,7 @@ class ShotProductTask(ProductTask):
     outputs = copy_child(ProductTask.outputs).ui(show_filter=True)
 
     bab = flow.Child(BABGroup)
-    
+
     def __init__(self, parent, name):
         super(ShotProductTask, self).__init__(parent, name)
         if not self.works.mapped_names():
@@ -577,15 +577,33 @@ class ShotProductTask(ProductTask):
             if product_type:
                 self.outputs.add('', product_type)
 
+    def get_maya_settings(self):
+        settings = self.get_settings().maya.as_dict()
+        first, last = self._shot.get_montage().get_scene_range()
+        settings["start"] = first
+        settings["end"] = last
+        return settings
+
     @classmethod
     def enabled_casting_actor_types(cls):
         return []
 
+    def copy_actor_inputs_from_task(self, other_task):
+        """
+        copy compatible actor inputs from an other task to self.inputs
+        :param ShotProductTask other_task:
+        """
+        enabled_actors = self.enabled_casting_actor_types()
+
+        for input in other_task.inputs.mapped_items():
+            if isinstance(input, AssetActorInput) \
+                    and input.actor.get_actor_type() in enabled_actors:
+                new_input = self.inputs.add_input_from_asset(input.asset.get(), input.cast_id.get())
+                new_input.actor.set(input.actor.get())
+                new_input.version.set(input.version.get())
+
     def allow_bab(self):
         return False
-
-    def env_namespace(self):
-        return 'Default'
 
     def get_default_work_type(self, for_basename=''):
         from smks_studio.flow.burrow.work_files.maya import MayaWork, MayaBinaryWork
@@ -599,7 +617,14 @@ class ShotProductTask(ProductTask):
         return "%s %s" % (self.get_shot().name().title(), self.name().title())
 
     def get_shot(self):
+        """
+        :return: Get the parent shot
+        :rtype: smks_studio.flow.burrow.project.shot.Shot
+        """
         return self._shot
+
+    def get_settings(self):
+        return self.get_shot().get_settings()
 
     def get_casting_info(self, base_casting=None):
         return self.get_shot().get_casting_info()
@@ -615,3 +640,95 @@ class ShotProductTask(ProductTask):
 
     def get_casting(self):
         return self.get_shot().get_casting()
+
+    def get_prod_tracker_task(self):
+        """
+        Gets the task infos from prod tracker, if it can't find anything, returns None
+        :return: prod tracker's task dict, if nothing was found in prod tracker, returns None
+        :rtype: dict or None
+        """
+        from smks_studio.flow.common.prod_trackers import InvalidIDError
+
+        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
+
+        prod_tracker = self.root().project().production_tracker_client()
+
+        shot = self.get_shot()
+        if shot.is_sequence():
+            sequence = shot
+            film = sequence.get_film()
+            try:
+                task_dict = prod_tracker.get_task_by_episode_sequence_shot_name(
+                    task_name=self.name(),
+                    episode_name=film.name(),
+                    sequence_name=sequence.name(),
+                    shot_name=self.root().project().admin.production_tracker.sequence_name.get(),
+                    name_comparator=self.conform_name_for_prod_tracker
+                )
+                return task_dict
+            except InvalidIDError as e:
+                logger.debug(e)
+                return
+
+        else:
+            film = shot.get_film()
+            sequence = shot.get_sequence()
+            try:
+                task_dict = prod_tracker.get_task_by_episode_sequence_shot_name(
+                    task_name=self.name(),
+                    episode_name=film.name(),
+                    sequence_name=sequence.name(),
+                    shot_name=shot.name(),
+                    name_comparator=self.conform_name_for_prod_tracker
+                )
+                return task_dict
+            except InvalidIDError as e:
+                logger.debug(e)
+                return
+
+    def send_product_to_task(self, product, task_types=None):
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked
+
+        for task_type in task_types:
+            task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
+            task.inputs.update_from_casting()
+
+            # Add as inputs
+            input = task.inputs.add_input_from_product(product)
+
+            # write inputs attribute from product
+            if isinstance(product, MayaActorAnimBaked):
+                input.namespace.set(product.namespace.get())
+            elif isinstance(product, MayaActorLayoutBaked):
+                input.namespace.set(product.assets_linked.get())
+
+
+class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
+
+    """
+    Subclass this on shot tasks designed to be rendered on dispatcher
+    This provides methods that will be triggered by dispatcher,
+    for example sending infos to prod tracker off the rendered images
+    """
+
+    def get_prod_tracker_task_id(self):
+        project = self.root().project()
+        prod_tracker = project.production_tracker_client()
+        task_name = self.get_prod_tracker_render_task_name()
+        shot = self.get_shot()
+        sequence = shot.get_sequence()
+        film = sequence.get_film()
+        prod_tracker_task_id = prod_tracker.get_task_by_episode_sequence_shot_name(task_name,
+                                                                                   film.name(),
+                                                                                   sequence.name(),
+                                                                                   shot.name())
+        return prod_tracker_task_id
+
+    def get_prod_tracker_render_task_name(self):
+        """
+        Implement this by returning the name of the prod tracker task you want to send the infos to
+        :return: prod tracker's render task name
+        :rtype: str
+        """
+        raise NotImplementedError()

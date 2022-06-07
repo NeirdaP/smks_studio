@@ -71,7 +71,7 @@ def get(folder_name, file_name):
     except KeyError:
         raise ResourcesError("Unknown resource folder "+repr(folder_name)+". (Did you install it first?)")
     
-    files = glob.glob(os.path.join(path,file_name+('.' not in file_name and ".*" or "")))
+    files = glob.glob(os.path.join(path, file_name+('.' not in file_name and ".*" or "")))
     if not files:
         raise NotFoundError("Resource not found: %s" % repr(cache_key))
     if len(files) > 1:

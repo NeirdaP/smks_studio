@@ -73,13 +73,14 @@ class Montage(SmksObject):
             last = self.last.get()
         else:
             last = first + self.nb_frames.get() - 1
-        return first, last
+        return int(first), int(last)
 
     def get_range_with_preroll(self):
         first, last = self.get_scene_range()
         preroll = self.simulation_preroll.get()
         if not preroll:
             preroll = self._shot.get_settings().global_settings.simulation_preroll.get()
+        print(first-preroll, last)
         return first-preroll, last
 
     def set_scene_range(self, first, last):
@@ -371,7 +372,7 @@ class CrowdShot(SmksObject, FolderMixin):
                            })
         return caches
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return "Crowd"
 
     def get_settings(self):
@@ -403,8 +404,6 @@ class Shot(GenericShot):
     src = flow.Child(ImageSourceFolder).ui(label='Sources Images')
     grab_from_shot = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
-
-
 
     def _sync_with_disk(self, logger, recursive=False):
         self.casting._sync_with_disk(logger, self.anim.scene.path())
