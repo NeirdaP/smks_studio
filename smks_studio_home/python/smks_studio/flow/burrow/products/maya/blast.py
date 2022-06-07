@@ -268,7 +268,7 @@ class MayaAnimBlastProduct(MayaProduct):
         except AttributeError:
             pass
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
         return
 
     def _blast(self, job, worker, camera, sounds, blast_path, scene_path, start, end, width, height):

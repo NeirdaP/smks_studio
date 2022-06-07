@@ -108,7 +108,14 @@ class BlenderAttributesJsonProduct(BlenderProduct):
 class BlenderActorsAttributesJsonProduct(BlenderAttributesJsonProduct):
     FAMILY = 'ActorsAttributes'
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
+        """
+        :param source: can be a BaseProduct or work_file.BaseWork, it will be used as
+        the main source of this product
+        :param wait_timeout: if different to 0, wait for the job for the given time in seconds,
+        if wait_timeout is negative, it will wait until the job end
+        :return:
+        """
         pass
 
     def export(self, product_file, worker):
@@ -116,6 +123,12 @@ class BlenderActorsAttributesJsonProduct(BlenderAttributesJsonProduct):
         export_blender_attributes(product_file)
 
     def read_and_apply(self, messager=None):
+        """
+        Read the json product and apply the stored attributes in corresponding assets
+
+        TODO: Should be a classmethod, this method should be used according to the DCC in which we are. e.g
+        MayaActorsAttributesJson.read_and_apply(product_generated_by_blender)
+        """
         from smks_studio.flow.common.dcc_scripts.blender.utils import print_message
 
         messager = messager or print_message

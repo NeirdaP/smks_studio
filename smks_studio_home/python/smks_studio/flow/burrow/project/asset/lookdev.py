@@ -133,7 +133,6 @@ class LookdevTask(AssetDispatcherTask):
     def on_validate(self, validated):
         import threading
         from . import SetTask
-        super(LookdevTask, self).on_validate(product)
         from .actors import (
             ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaGPUActor,
             MayaAnimActor,
@@ -145,6 +144,7 @@ class LookdevTask(AssetDispatcherTask):
             , SceneDescriptionActor
         )
 
+        super(LookdevTask, self).on_validate(validated)
         if isinstance(self._asset, SetTask):
             if isinstance(validated, BlenderLookdevWork):
                 self.ensure_product_from_work(validated, BlenderSceneDescription, wait_timeout=2)
@@ -155,7 +155,7 @@ class LookdevTask(AssetDispatcherTask):
             if isinstance(validated, BlenderLookdevWork):
                 thread = threading.Thread(target=self._create_lookdev_outputs, args=[validated])
                 thread.start()
-            elif isinstance(product, LookdevBlenderProduct):
+            elif isinstance(validated, LookdevBlenderProduct):
                 self.ensure_product_from_work(validated, BlenderAssetDescription)
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
                 actor_task.add_actors([BlenderActorRenderHI,

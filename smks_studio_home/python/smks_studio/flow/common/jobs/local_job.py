@@ -107,7 +107,7 @@ class StopJobAction(flow.Action):
 
 class LocalJob(SmksObject):
     '''
-    Subclass this and implement the get_log_filename() and _build_script() methods.
+    Subclass this and implement the get_log_filename() and run_job() methods.
     (and _get_worker_client_executable too)
     '''
 
@@ -696,7 +696,8 @@ class MayaLocalJob(LocalJob):
     def get_environment_namespace(self):
         try:
             return "Maya", self._task.get_environment_namespace()
-        except:
+        except Exception as e:
+            logging.getLogger("kabaret.smks_studio.job").debug(str(e))
             return "Maya"
 
     def submit(self):

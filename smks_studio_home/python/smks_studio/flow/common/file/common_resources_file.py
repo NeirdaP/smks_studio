@@ -32,10 +32,10 @@ class InitializeCommonResourceAction(flow.Action):
         path = scene.path()
         file_name = os.path.basename(path)
 
-        if not os.path.exists(path):
+        if not os.path.exists(os.path.dirname(path)):
             os.makedirs(os.path.dirname(path))
 
-        if os.path.exists(r"L:\BASE_RESOURCES\{0}".format(file_name)):
+        if not os.path.exists(r"L:\BASE_RESOURCES\{0}".format(file_name)):
             raise RuntimeError(
                 "BASE RESOURCE file do not exists : {0}".format(r"L:\BASE_RESOURCES\{0}".format(file_name))
             )
