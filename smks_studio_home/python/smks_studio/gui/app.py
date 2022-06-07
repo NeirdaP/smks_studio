@@ -29,7 +29,11 @@ from smks_kabaret.flow.actors import SmksFlow
 from .style import SmksStyle
 from .toolbar import SmksSessionToolBar
 from .smks_news_feed import SmksNewsFeed
-from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
+try:
+    from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
+except ImportError:
+    JobStatusSoundPlayer = None
+
 
 from smks_studio.resources import gui as _  # Import resources, Do not remove
 from smks_studio.resources import flow as _
@@ -253,7 +257,7 @@ class MessageHandlerActor(Actor):
             log = logger.warning
 
         # Sound
-        if not self.get_is_sound_muted():
+        if JobStatusSoundPlayer and not self.get_is_sound_muted():
             if data.get('user') == current_user.get('name'):
                 media = JobStatusSoundPlayer(parent=QCoreApplication.instance(), toolbar=self.session().tool_bar)
                 if data.get('type', 'info').lower() == 'error':
@@ -436,8 +440,9 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         # Initialize QMediaPlayer when kabaret starts, to avoid lag when first sound is played
 
-        startup_sound = JobStatusSoundPlayer(parent=app, toolbar=self.tool_bar)
-        startup_sound.initialize_sound()
+        if JobStatusSoundPlayer:
+            startup_sound = JobStatusSoundPlayer(parent=app, toolbar=self.tool_bar)
+            startup_sound.initialize_sound()
 
         pr = None
         if self.debug_mode:
