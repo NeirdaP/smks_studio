@@ -6,7 +6,6 @@ import os
 import logging
 import getpass
 
-
 _MWW = None
 _SESSION = None
 
@@ -168,6 +167,8 @@ def install_kabaret_ui_client():
             self.last_reminder_time = time.time()
             self.kabaret_context = None
             self._message_box_handler = None
+            self._session_timer = None
+            self._end_callback_id = None
 
         def save_reminder(self, delay, message, next_reminder):
             import maya.cmds as cmds
@@ -284,6 +285,7 @@ def install_kabaret_ui_client():
 
         def start(self):
             from qtpy import QtCore
+            from smks_studio.flow.common.dcc_scripts.maya.utils import OpenMaya
             clean_maya_covid()
 
             if not self.main_window_manager:
@@ -300,13 +302,27 @@ def install_kabaret_ui_client():
                 except (AttributeError, NotImplementedError):
                     print(" -- No custom loading")
                 print("-----------------------------------------------")
-            timer = QtCore.QTimer(view)
-            timer.timeout.connect(self.tick)
-            timer.start(self.tick_every_ms)
+            self._session_timer = QtCore.QTimer(view)
+            self._session_timer.timeout.connect(self.tick)
+            self._session_timer.start(self.tick_every_ms)
+
+            self._end_callback_id = OpenMaya.MEventMessage.addEventCallback("quitApplication", self.maya_quit_callback)
 
             current_user = getpass.getuser()
             if current_user not in self.REMINDER_BLACK_LIST:
                 self.call_save_reminder(0)
+
+        def maya_quit_callback(self, *args):
+            from smks_kabaret.flow.actors import Run_Action
+            Run_Action.save_analytics()
+
+        def close(self):
+            from smks_kabaret.flow.actors import Run_Action
+            from smks_studio.flow.common.dcc_scripts.maya.utils import OpenMaya
+
+            OpenMaya.MEventMessage.removeCallback(self._end_callback_id)
+            self._session_timer.stop()
+            Run_Action.save_analytics()
 
         def tick(self):
             super(SmksMayaSession, self).tick()
