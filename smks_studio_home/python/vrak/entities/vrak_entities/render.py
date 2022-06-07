@@ -231,7 +231,6 @@ class Render(_Render):
             self._collect_upstream_plugins(vray, connected_plugin, collection)
 
 
-
 @VRAKRenderFactory.register
 class VRSceneInspect(_Render):
 
