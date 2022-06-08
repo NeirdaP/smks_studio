@@ -16,12 +16,14 @@ from smks_studio.utils.file import (
 try:
     import maya.cmds as cmds
     import maya.mel as mel
-except ImportError:
+    import maya.OpenMaya as OpenMaya
+except ImportError as e:
     logging.getLogger("kabaret.smks_studio.maya").error(
         "Cannot import cmds ! You should use this module in Maya", exc_info=True
     )
     cmds = None
     mel = None
+    OpenMaya = None
 
 
 logger = None

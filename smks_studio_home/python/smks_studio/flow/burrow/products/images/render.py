@@ -267,8 +267,6 @@ class SendLightingToProdTracker(SendShotToProdTracker):
     """
     _shot = flow.Parent(5)
 
-    burn_in = flow.BoolParam(False).ui(hidden=True)
-
     def get_sounds(self):
         return [dict(path=sound) for sound in self._shot.get_sounds()]
 
@@ -288,7 +286,6 @@ class BlenderLightingRenderProduct(RenderProduct):
 
     def __init__(self, parent, name):
         super(BlenderLightingRenderProduct, self).__init__(parent, name)
-        self.send_to_prod_tracker.burn_in.set(False)
 
     def get_main_exr_layer(self):
         return "rgba"

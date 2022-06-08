@@ -24,31 +24,8 @@ from . import MakeBlenderProductJob, BlenderProduct
 class SendBlastToProdTracker(SendShotToProdTracker):
 
     _blast = flow.Parent()
-    burn_in = flow.BoolParam(True)
 
-    def get_product_images_info(self):
-        from smks_studio.utils.image import burn_text_blender_rendered, is_image
-
-        source_path, start, duration = super(SendBlastToProdTracker, self).get_product_images_info()
-        source_dir, source_pattern = os.path.split(source_path)
-        if not self.burn_in.get() or not os.path.isdir(source_dir):
-            return source_path, start, duration
-
-        extra = dict()
-        version = self._blast.folder.get_valid_version_entry()
-        extra["rendered by"] = version[2]
-        extra["rendered at"] = datetime.datetime.fromtimestamp(version[1]).strftime('%Y/%m/%d %Hh%M')
-                    
-        burned_path = tempfile.mkdtemp(suffix="BURNED")
-        logger = logging.getLogger("kabaret.smks_studio.images")
-        logger.info("Burning metadata\nprogress:0")
-        max = len(os.listdir(source_dir))
-        burn_text_blender_rendered(source_dir, burned_path, extra=extra)
-        logger.info("Burning metadata\nprogress:100")
-
-        return os.path.join(burned_path, source_pattern), start, duration
-
-
+    
 class BlastVideo(Video):
 
     _product = flow.Parent()
@@ -91,7 +68,6 @@ class BlenderBlastProduct(BlenderProduct):
     def __init__(self, parent, name):
         super(BlenderBlastProduct, self).__init__(parent, name)
         self.folder = self.file
-        self.send_to_prod_tracker.burn_in.set(False)
 
     def get_main_exr_layer(self):
         return ""
