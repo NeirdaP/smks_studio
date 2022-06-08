@@ -54,7 +54,7 @@ class SendAnimBlastToProdTracker(SendShotToProdTracker):
 
         source_path, start, duration = super(SendAnimBlastToProdTracker, self).get_product_images_info()
         source_dir, source_pattern = os.path.split(source_path)
-        if not self.burn_in.get() or not os.path.isdir(source_dir):
+        if not os.path.isdir(source_dir):
             return source_path, start, duration
 
         meta_files = glob.glob1(source_dir, "*.meta")
