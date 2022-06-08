@@ -800,7 +800,7 @@ class Asset(SmksObject, FolderMixin):
     remove_asset = flow.Child(RemoveAssetAction).ui(hidden=True)
 
     def get_bksn_set_name(self):
-        return asset_config.get_bksn_set_name()
+        return self.asset_config.get_bksn_set_name()
 
     def compute_child_value(self, child_value):
         if child_value == self.thumbnail:

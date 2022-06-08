@@ -405,8 +405,6 @@ class Shot(GenericShot):
     grab_from_shot = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
 
-
-
     def _sync_with_disk(self, logger, recursive=False):
         self.casting._sync_with_disk(logger, self.anim.scene.path())
         self.lighting._sync_with_disk(logger, recursive)

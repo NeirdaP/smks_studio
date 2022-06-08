@@ -14,7 +14,10 @@ from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 # Product
 from smks_studio.flow.burrow.products.blender import BlenderProduct
 from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderLightingRenderProduct
-from smks_studio.flow.burrow.project.shot.shot_task import ShotDispatcherTask
+from smks_studio.flow.burrow.products.maya.baked import CameraBaked
+from smks_studio.flow.burrow.project.shot import CameraTask
+from smks_studio.flow.burrow.project.shot.shot_task import ShotDispatcherTask, ShotInputs
+
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
     BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor, BlenderActorRenderMDLO, BlenderActorRenderMDHI
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
@@ -143,6 +146,24 @@ class BaseLightingTask(ShotDispatcherTask):
 
             if fx_cache:
                 self.copy_fx_cache(fx_cache, product, new_product)
+
+    def send_product_to_task(self, product, task_types=None):
+
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked
+
+        for task_type in task_types:
+            task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
+            task.inputs.update_from_casting()
+
+            # Add as inputs
+            input = task.inputs.add_input_from_product(product)
+
+            # write inputs attribute from product
+            if isinstance(product, MayaActorAnimBaked):
+                input.namespace.set(product.namespace.get())
+            elif isinstance(product, MayaActorLayoutBaked):
+                input.namespace.set(product.assets_linked.get())
 
 
 class ConfoAnimTask(BaseLightingTask):

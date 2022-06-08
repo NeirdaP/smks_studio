@@ -12,14 +12,6 @@ from .factory import VRAKRenderFactory
 from smks_studio.utils.file import get_user_disk
 
 
-def get_user_disk():
-    try:
-        user_path = os.environ["USERPROFILE"]
-    except KeyError:
-        user_path = os.path.expanduser('~')
-    return os.path.splitdrive(user_path)[0]
-
-
 @VRAKRenderFactory.register
 class Render(_Render):
     

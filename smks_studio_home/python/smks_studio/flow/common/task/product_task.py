@@ -8,8 +8,10 @@ import logging
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_kabaret import flow as smks_flow
+
+
 from smks_studio.flow.supa_nexus.dpa.file.product import Products
 from smks_studio.flow.supa_nexus.dpa.file.input import Inputs
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Works
@@ -442,78 +444,10 @@ class ProductTask(Task):
 
         if new_product.main_source.get():
             job = new_product.generate(force=True, do_publish=True, do_validate=True)
-            if wait:
-                job.wait()
-
-    def get_prod_tracker_task(self):
-        """
-        Override this by returning the prod tracker dict you want to associate with this task
-        Returning an empty dict will make the task disconnected from prod tracker
-        :return: prod tracker's task dict
-        :rtype: dict
-        """
-
-        return dict()
-
-    @classmethod
-    def conform_name_for_prod_tracker(cls, smks_task_name, prod_tracker_task_name):
-        """
-        Function that will be given to some functions of prod tracker client
-        This allows us some flexibility when looking for existing tasks in prod tracker
-        For example we can ignore the case, or remove undersocres etc...
-        So that a task named 'Confo_Anim' in smks_studio, but named 'confo anim' in prod tracker,
-        will still be connected to prod tracker.
-        :param str smks_task_name: smks task name
-        :param str prod_tracker_task_name: prod tracker task name
-        :return: True if the two names should be connected, else False
-        :rtype: bool
-        """
-        return smks_task_name.lower().replace("_", " ") == prod_tracker_task_name.lower().replace("_", " ")
-
-    def get_prod_tracker_id(self):
-        return self._prod_tracker_id.get()
-
-    def set_prod_tracker_id(self, prod_tracker_id):
-        self._prod_tracker_id.set(prod_tracker_id)
-
-
-
-
-
-    def get_prod_tracker_task(self):
-        """
-        Override this by returning the prod tracker dict you want to associate with this task
-        Returning an empty dict will make the task disconnected from prod tracker
-        :return: prod tracker's task dict
-        :rtype: dict
-        """
-
-        return dict()
-
-    @classmethod
-    def conform_name_for_prod_tracker(cls, smks_task_name, prod_tracker_task_name):
-        """
-        Function that will be given to some functions of prod tracker client
-        This allows us some flexibility when looking for existing tasks in prod tracker
-        For example we can ignore the case, or remove undersocres etc...
-        So that a task named 'Confo_Anim' in smks_studio, but named 'confo anim' in prod tracker,
-        will still be connected to prod tracker.
-        :param str smks_task_name: smks task name
-        :param str prod_tracker_task_name: prod tracker task name
-        :return: True if the two names should be connected, else False
-        :rtype: bool
-        """
-        return smks_task_name.lower().replace("_", " ") == prod_tracker_task_name.lower().replace("_", " ")
-
-    def get_prod_tracker_id(self):
-        return self._prod_tracker_id.get()
-
-    def set_prod_tracker_id(self, prod_tracker_id):
-        self._prod_tracker_id.set(prod_tracker_id)
-
-
-
-
+            if wait_timeout != 0:
+                job.wait(wait_timeout)
+            return job
+        return None
 
     def get_prod_tracker_task(self):
         """

@@ -955,6 +955,7 @@ class MayaContext(flow.Object):
     def get_work(self):
         return self._work
 
+
 class AddToBKSNAction(flow.Action):
     ICON = 'selection_set_add'
     _scene = flow.Parent(2)

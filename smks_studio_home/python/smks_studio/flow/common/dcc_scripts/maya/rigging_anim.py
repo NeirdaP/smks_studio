@@ -185,9 +185,6 @@ def offset_animation_range(start, end, time_offset, messager=None):
     for node in (cmds.ls(type="AlembicNode") + cmds.ls(type="audio")):
         offset_value = cmds.getAttr('{0}.offset'.format(node))
         camera_offset = offset_value + time_offset
-        print("NODE")
-        print(node)
-        print(camera_offset)
         cmds.setAttr('{0}.offset'.format(node), camera_offset)
 
     to_offset = []
