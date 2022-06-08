@@ -1261,7 +1261,7 @@ def roots_of(objects, reference=True):
     :param reference: if True get the reference roots
     """
     roots = set()
-
+    objects = cmds.ls(objects, transforms=True)
     if not reference:
         for node in objects:
             roots.add("|" + cmds.ls(node, l=True)[0].split("|", 2)[1])
@@ -1269,7 +1269,7 @@ def roots_of(objects, reference=True):
         for node in objects:
             parent = cmds.listRelatives(node, p=True, fullPath=True)
             if not parent or not cmds.referenceQuery(parent, isNodeReferenced=True):
-                roots.add(node)
+                roots.add(cmds.ls(node, l=True)[0])
             else:
                 roots.update(roots_of(parent, reference=True))
     return list(roots)
@@ -1280,6 +1280,7 @@ def reference_roots(ref):
     if not ref_node.endswith('RN'):
         ref_node += 'RN'
 
+    print(ref_node)
     try:
         return roots_of(cmds.referenceQuery(ref_node, nodes=True, dagPath=True))
     except RuntimeError:
