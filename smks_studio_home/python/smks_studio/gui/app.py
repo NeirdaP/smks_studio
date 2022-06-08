@@ -355,7 +355,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             handler.setFormatter(formatter)
             k_logger.addHandler(handler)
             handler = MailLogger(("smtp.gmail.com", 465), 'supa.bugs@gmail.com', ['tickets@supamonks.com'],
-                                 'Error Occurred !', credentials=('supa.bugs@gmail.com', 'supamonk09,'))
+                                 'Error Occurred !', credentials=('supa.bugs@gmail.com', 'Supamonk09,'))
             handler.setLevel(logging.ERROR)
             handler.setFormatter(formatter)
             k_logger.addHandler(handler)
