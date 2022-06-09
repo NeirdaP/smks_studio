@@ -10,6 +10,9 @@ from collections import OrderedDict
 
 from six import string_types as basestring
 
+import smks_kabaret.flow.action
+import smks_kabaret.flow.object
+import smks_kabaret.flow.relation
 from kabaret import flow
 from kabaret.app import resources
 
@@ -51,7 +54,7 @@ class TestFiles(flow.Map, FolderMixin):
         return os.path.join(self.root().project().path(), '.unit_test')
 
 
-class VersioningUnitTest(smks_flow.SmksAction):
+class VersioningUnitTest(smks_kabaret.flow.action.SmksAction):
     _vs_system = flow.Parent()
     _test_files = flow.Child(TestFiles)
 
@@ -213,7 +216,7 @@ class VersioningUnitTest(smks_flow.SmksAction):
         )
 
 
-class VersioningSystem(smks_flow.SmksObject):
+class VersioningSystem(smks_kabaret.flow.object.SmksObject):
     unit_test = flow.Child(VersioningUnitTest)
 
     def is_versioned(self, file):
@@ -544,7 +547,7 @@ class VersionExploreAction(ExploreEditAction):
         return self._entry.get_filename()
 
 
-class ValidateAction(smks_flow.SmksAction):
+class ValidateAction(smks_kabaret.flow.action.SmksAction):
 
     ICON = 'validate'
 
@@ -576,7 +579,7 @@ class ValidateAction(smks_flow.SmksAction):
         return self._history._file.trigger_on_validate()
 
 
-class UseThisVersionAsWorkAction(smks_flow.SmksAction):
+class UseThisVersionAsWorkAction(smks_kabaret.flow.action.SmksAction):
     ICON = 'reset'
 
     _entry = flow.Parent()
@@ -622,7 +625,7 @@ class UseThisVersionAsWorkAction(smks_flow.SmksAction):
         return self.get_result(goto=file.oid())
 
 
-class AddVersionAction(smks_flow.SmksAction):
+class AddVersionAction(smks_kabaret.flow.action.SmksAction):
     ICON = 'add'
 
     _entry = flow.Parent()
@@ -644,7 +647,7 @@ class AddVersionAction(smks_flow.SmksAction):
         self._history.touch()
 
 
-class RemoveVersionAction(smks_flow.SmksAction):
+class RemoveVersionAction(smks_kabaret.flow.action.SmksAction):
     ICON = 'delete'
 
     _entry = flow.Parent()
@@ -859,7 +862,7 @@ class HistoryGroup(flow.Object):
         return self.versions.mapped_items()
 
 
-class VersioningAction(smks_flow.SmksAction):
+class VersioningAction(smks_kabaret.flow.action.SmksAction):
 
     def allow_context(self, context):
         try:
@@ -1044,7 +1047,7 @@ class PublishWorkAction(VersioningAction):
 
     publish_message = flow.Param('')
     validate = flow.Param(True).ui(editor='bool')
-    on_validate_options = smks_flow.SmksRelative(cached=True).ui(hidden=True)
+    on_validate_options = smks_kabaret.flow.relation.SmksRelative(cached=True).ui(hidden=True)
 
     _PUBLISH_BUTTON = 'Publish'
     _CANCEL_BUTTON = 'Cancel'
@@ -1155,7 +1158,7 @@ class ValidateLastVersionAction(VersioningAction):
 
 class PublishFilesAction(flow.Action):
     publish_message = flow.Param('__ Publish All __')
-    on_validate_options = smks_flow.SmksRelative(cached=True).ui(hidden=True)
+    on_validate_options = smks_kabaret.flow.relation.SmksRelative(cached=True).ui(hidden=True)
 
     CANCEL, OK = "Cancel", "Publish"
 
@@ -1219,14 +1222,14 @@ class PublishFilesAction(flow.Action):
         return self.get_result()
 
 
-class PublishAll(smks_flow.SmksAction):
+class PublishAll(smks_kabaret.flow.action.SmksAction):
     ICON = 'rvs_publish'
 
     _parent = flow.Parent()
 
     publish_message = flow.Param("First version")
     validate = flow.BoolParam(False)
-    on_validate_options = smks_flow.SmksRelative("")
+    on_validate_options = smks_kabaret.flow.relation.SmksRelative("")
 
     _PUBLISH_BUTTON = 'Publish'
     _CANCEL_BUTTON = 'Cancel'
@@ -1314,7 +1317,7 @@ class PublishAll(smks_flow.SmksAction):
         return result
 
 
-class Versionable(smks_flow.SmksObject):
+class Versionable(smks_kabaret.flow.object.SmksObject):
 
     sum_up = flow.Computed(cached=False).ui(editor='label', label='')
 

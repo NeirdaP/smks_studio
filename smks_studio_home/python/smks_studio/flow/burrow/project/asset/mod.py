@@ -7,7 +7,7 @@ import os
 from kabaret import flow
 
 from smks_kabaret.utils import copy_child
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.action import SmksAction
 
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product

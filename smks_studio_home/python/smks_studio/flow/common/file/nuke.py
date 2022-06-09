@@ -11,7 +11,7 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksMap
 from smks_studio.flow.common.action.nuke import NukeEdit
 from smks_studio.flow.common.file.file import File
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.action import SmksAction
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.jobs.local_job import RunJobAction, NukeLocalJob, SingleRunningJobs
 

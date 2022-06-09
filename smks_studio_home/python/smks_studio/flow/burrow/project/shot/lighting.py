@@ -6,7 +6,7 @@ import os
 import shutil
 
 from kabaret import flow
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.action import SmksAction
 
 # Work file
 from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork

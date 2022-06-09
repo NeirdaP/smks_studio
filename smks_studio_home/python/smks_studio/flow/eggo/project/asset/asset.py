@@ -6,7 +6,9 @@ from collections import OrderedDict
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksAction, SmksDynamicMap
+from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow.action import SmksAction
+from smks_kabaret.flow.map import SmksDynamicMap
 
 # smks_studio.flow imports
 from smks_studio.flow.common.file.versioning import PublishFilesAction

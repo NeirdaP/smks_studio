@@ -1,4 +1,3 @@
-from qtpy import QtWidgets, QtCore
 from six import string_types as basestring
 
 from kabaret.app.ui.gui.widgets.editors.interface import Editor_Interface
@@ -11,6 +10,7 @@ class TagsEditor(TagBar, Editor_Interface):
     Editor Type Names:
         tag, tags
     Options:
+        presets: list of predefined values
     """
 
     @classmethod
@@ -25,7 +25,8 @@ class TagsEditor(TagBar, Editor_Interface):
         self.tags_changed.connect(self.apply)
 
     def apply_options(self, options):
-        pass
+        if 'presets' in options:
+            self.autocompletables = options["presets"]
 
     def set_editable(self, b):
         '''

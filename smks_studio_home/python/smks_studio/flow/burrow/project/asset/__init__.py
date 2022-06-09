@@ -11,7 +11,9 @@ from kabaret import flow
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.common.file import copy_folder
 from smks_kabaret.values.choices import SmksMultiChoice
-from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, SmksConnection
+from smks_kabaret.flow import SmksObject, SmksMap
+from smks_kabaret.flow.relation import SmksConnection
+from smks_kabaret.flow.action import SmksAction
 
 from smks_studio.utils.flow_utils import ActionMirror
 

@@ -6,8 +6,8 @@ import logging
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
-
+from smks_kabaret.flow import SmksObject, SmksMap
+from smks_kabaret.flow.action import SmksAction
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.file.file import File

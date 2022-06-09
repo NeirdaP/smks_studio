@@ -1,6 +1,6 @@
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.action import SmksAction
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
 from smks_studio.flow.common.file.blast import PlayBlastGroup
 
@@ -41,6 +41,7 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
         else:
             ui["hidden"] = True
 
+
 class RenderFolderOption(flow.values.ChoiceValue):
     """
     Get all the render folder that are available
@@ -71,6 +72,7 @@ class RenderFolderOption(flow.values.ChoiceValue):
             ui["hidden"] = False
         else:
             ui["hidden"] = True
+
 
 class SendToProdTrackerAction(SmksAction):
     """

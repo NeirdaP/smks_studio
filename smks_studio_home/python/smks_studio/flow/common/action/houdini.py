@@ -1,7 +1,7 @@
 import os
 import logging
 from kabaret import flow
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.action import SmksAction
 from smks_studio.flow.common.action.edit_action import EditAction
 
 

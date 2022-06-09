@@ -6,7 +6,7 @@ import os
 import contextlib
 
 from kabaret import flow
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.action import SmksAction
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.muster import submit as muster_submit

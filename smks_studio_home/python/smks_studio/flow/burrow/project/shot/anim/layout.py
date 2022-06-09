@@ -7,7 +7,7 @@ import logging
 
 from kabaret import flow
 # smks_studio.flow.organ imports
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.action import SmksAction
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.attributes_json import (
     AttributesJsonProduct

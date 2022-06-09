@@ -13,8 +13,10 @@ except ImportError:
     RunQATestsAction = flow.Action
 
 from smks_kabaret.flow import (
-    SmksAction, SmksConnection, indexed_relation, SmksObject, SmksMap, SmksRelative
+    indexed_relation, SmksObject, SmksMap
 )
+from smks_kabaret.flow.relation import SmksConnection, SmksRelative
+from smks_kabaret.flow.action import SmksAction
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.file.file import File
@@ -559,7 +561,7 @@ class Works(SmksMap, FolderMixin):
 
     _task = flow.Parent()
 
-    copy_inputs_into_works = flow.Child(CopyInputsIntoWorks)
+    # copy_inputs_into_works = flow.Child(CopyInputsIntoWorks)
     add_work_file = flow.Child(AddWorkAction)
 
     @classmethod

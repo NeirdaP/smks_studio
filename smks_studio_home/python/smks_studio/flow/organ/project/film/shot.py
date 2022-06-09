@@ -33,7 +33,8 @@ from .polish import Polish
 
 from .shot_summaries import Summaries
 
-from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
+from smks_kabaret.flow import SmksObject, SmksMap
+from smks_kabaret.flow.action import SmksAction
 
 from smks_studio.utils.flow_utils import SyncWithDiskAction, ActionMirror
 

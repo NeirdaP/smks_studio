@@ -10,7 +10,8 @@ import os
 import logging
 
 from kabaret import flow
-from smks_kabaret.flow import SmksAction, SmksObject
+from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow.action import SmksAction
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.muster import submit as muster_submit
 from smks_studio.flow.burrow.products.maya.baked import (

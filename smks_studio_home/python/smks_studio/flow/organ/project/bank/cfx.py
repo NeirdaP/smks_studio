@@ -7,7 +7,7 @@ import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
 
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.action import SmksAction
 from .asset_task import AssetTask, MayaTaskScene
 from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.action.maya_client_actions import MayaContext

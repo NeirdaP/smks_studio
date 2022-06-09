@@ -8,7 +8,8 @@ import random
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow.action import SmksAction
 from smks_kabaret.values import SmksValue
 from smks_kabaret.utils import find_attr_in_parents
 
@@ -292,6 +293,16 @@ class ChangeTaskTypeAction(SmksAction):
         return self.get_result(goto=tasks.oid())
 
 
+class TagsValue(SmksValue):
+
+    _task = flow.Parent()
+    _tasks = flow.Parent(2)  # Tasks
+
+    def _fill_ui(self, ui):
+        super(TagsValue, self)._fill_ui(ui)
+        ui["presets"] = self._tasks.available_tags()
+
+
 class Task(SmksObject, FolderMixin):
     """
     Task base class. A task represent something to do by a user and has a status to
@@ -329,7 +340,7 @@ class Task(SmksObject, FolderMixin):
         remove_task = flow.Child(RemoveTask).ui(hidden=True)
 
     with flow.group("Properties"):
-        tags = flow.Param([], SmksValue).watched().ui(editor='tags')
+        tags = flow.Param([], TagsValue).watched().ui(editor='tags')
 
     def update_from_prod_tracker(self):
         """

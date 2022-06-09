@@ -5,7 +5,9 @@ from six import string_types as basestring
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap, SmksObject
+from smks_kabaret.flow import SmksMap, SmksObject
+from smks_kabaret.flow.relation import SmksConnection
+from smks_kabaret.flow.action import SmksAction
 
 from smks_studio.utils.flow_utils import ActionMirror
 

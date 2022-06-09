@@ -24,8 +24,13 @@ class SmksStyle(Style):
         self.set_property('alternate_child_color', True)
 
     def apply(self, widget=None):
-        widget = widget or QtWidgets.QApplication.instance()
+        widget = widget or QtWidgets.QApplication
         settings = QtCore.QSettings()
+
+        style = settings.value('style', "Windows")
+        if style:
+            style = QtWidgets.QStyleFactory.create(settings.value('style', "Windows"))
+            QtWidgets.QApplication.setStyle(style)
 
         QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'cooper-hewitt'))
         QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'exo-2-0'))
@@ -36,20 +41,20 @@ class SmksStyle(Style):
         font = settings.value('font', font)
         widget.setFont(font)
 
-        if settings.value('style', ''):
-            QtWidgets.QApplication.setStyle(QtWidgets.QStyleFactory.create(settings.value('style')))
-
         settings.beginGroup('colors')
 
         # setup the palette
-        palette = QtWidgets.QApplication.palette()
+        palette = widget.palette()
         # A color to indicate a selected item or the current item. By default, the highlight color is Qt.darkBlue.
-        palette.setColor(QtGui.QPalette.Highlight, settings.value('highlight', QtGui.QColor("#ad4e5c")))
+        palette.setColor(
+            QtGui.QPalette.Highlight, settings.value('highlight', QtGui.QColor("#ad4e5c"))
+        )
         palette.setColor(QtGui.QPalette.HighlightedText, settings.value('highlighted_text', QtGui.QColor("#42314a")))
         palette.setColor(QtGui.QPalette.WindowText, settings.value('window_text', QtGui.QColor("#b9c2c8")))
         palette.setColor(QtGui.QPalette.Window, settings.value('window', QtGui.QColor("#3e4041")))
         palette.setColor(QtGui.QPalette.Text, settings.value('text', QtGui.QColor("#a7b0b4")))
         palette.setColor(QtGui.QPalette.Base, settings.value('base', QtGui.QColor("#2b2b2b")))
+        palette.setColor(QtGui.QPalette.AlternateBase, settings.value('base', QtGui.QColor("#2b2b2b")).lighter(120))
         palette.setColor(QtGui.QPalette.Dark, settings.value('dark', QtGui.QColor("#22222b")))
         palette.setColor(QtGui.QPalette.Light, settings.value('light', QtGui.QColor("#ffe6ee")))
         palette.setColor(QtGui.QPalette.Midlight, settings.value('midlight', QtGui.QColor("#911f36")))
@@ -61,8 +66,8 @@ class SmksStyle(Style):
 
         widget.setPalette(palette)
 
-        if widget is QtWidgets.QApplication.instance():
-            self.apply_css(widget, self.get_css())
+        if widget is QtWidgets.QApplication:
+            self.apply_css(QtWidgets.QApplication.instance(), self.get_css())
 
         self.targets.add(widget)
 
@@ -79,8 +84,10 @@ class SmksStyle(Style):
             font = settings.value('font', font)
             target.setFont(font)
 
-            if settings.value('style', ''):
-                QtWidgets.QApplication.setStyle(QtWidgets.QStyleFactory.create(settings.value('style')))
+            style = settings.value('style', "Windows")
+            if style:
+                style = QtWidgets.QStyleFactory.create(settings.value('style', "Windows"))
+                QtWidgets.QApplication.setStyle(style)
 
             target.setPalette(palette)
 
@@ -112,6 +119,8 @@ class SmksStyle(Style):
         settings.setValue('text', color)
         color = palette.color(QtGui.QPalette.Base)
         settings.setValue('base', color)
+        color = palette.color(QtGui.QPalette.AlternateBase)
+        settings.setValue('alternate_base', color)
         color = palette.color(QtGui.QPalette.WindowText)
         settings.setValue('window_text', color)
         settings.endGroup()

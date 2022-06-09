@@ -6,7 +6,9 @@ import logging
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksObject, SmksAction, SmksDynamicMap
+from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow.action import SmksAction
+from smks_kabaret.flow.map import SmksDynamicMap
 from smks_kabaret.values.user_value import UserValue
 from smks_kabaret.values.choices import SmksMultiChoice
 

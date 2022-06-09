@@ -1,5 +1,5 @@
 import six
-from ..flow import SmksObjectType, SmksDocumented
+from ..flow.object import SmksObjectType, SmksDocumented
 from kabaret.flow.values import Value
 
 

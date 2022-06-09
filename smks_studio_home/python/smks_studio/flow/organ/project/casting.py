@@ -2,7 +2,8 @@ import os
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
+from smks_kabaret.flow import SmksObject, SmksMap
+from smks_kabaret.flow.action import SmksAction
 from smks_kabaret.values.overridable import OverridableComputed
 
 # smks_studio.flow.organ imports

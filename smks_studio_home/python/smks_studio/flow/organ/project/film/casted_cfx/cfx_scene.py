@@ -2,7 +2,8 @@
 
 import os
 
-from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow.action import SmksAction
 
 import kabaret.flow as flow
 from ..casted_task import CastedTaskMayaScene

@@ -13,7 +13,8 @@ import shutil
 from kabaret import flow
 
 from smks_kabaret.utils import copy_child
-from smks_kabaret.flow import SmksMap, SmksObject, SmksAction
+from smks_kabaret.flow import SmksMap, SmksObject
+from smks_kabaret.flow.action import SmksAction
 
 from smks_studio.flow.muster import Muster
 

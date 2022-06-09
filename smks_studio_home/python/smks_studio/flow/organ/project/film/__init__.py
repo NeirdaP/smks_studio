@@ -6,7 +6,8 @@ The Film Module list all steps of a shot which are mainly Animation, Lighting an
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
+from smks_kabaret.flow import SmksObject, SmksMap
+from smks_kabaret.flow.action import SmksAction
 from smks_studio.utils.flow_utils import SyncWithDiskAction
 
 # smks_studio.flow.organ imports

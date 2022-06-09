@@ -3,7 +3,7 @@ import os
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.action import SmksAction
 
 
 class GotoCaseAction(SmksAction):

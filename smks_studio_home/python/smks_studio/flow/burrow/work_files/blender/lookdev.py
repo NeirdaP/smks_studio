@@ -5,7 +5,7 @@ import os
 import re
 import logging
 
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.action import SmksAction
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 
 try:

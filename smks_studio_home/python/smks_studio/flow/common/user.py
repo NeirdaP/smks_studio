@@ -8,7 +8,8 @@ from six import string_types as basestring
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, SmksMap, SmksDynamicMap
+from smks_kabaret.flow.action import SmksAction
+from smks_kabaret.flow.map import SmksDynamicMap, SmksMap
 
 from smks_studio.utils.flow_utils import ActionMirror
 

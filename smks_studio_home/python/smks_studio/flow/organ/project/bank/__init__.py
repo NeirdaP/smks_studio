@@ -6,7 +6,9 @@ The Bank Module
 import kabaret.flow as flow
 
 from smks_kabaret.values.user_value import CustomizableParam, CustomizableValue
-from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, SmksConnection
+from smks_kabaret.flow import SmksObject, SmksMap
+from smks_kabaret.flow.relation import SmksConnection
+from smks_kabaret.flow.action import SmksAction
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.user import UserDepartments

@@ -4,7 +4,7 @@ import logging
 from kabaret import flow
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 from smks_studio.flow.common.file.houdini import HoudiniScene
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.action import SmksAction
 from smks_studio.flow.common.file.file import Folder
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.utils.flow_utils import ActionMirror

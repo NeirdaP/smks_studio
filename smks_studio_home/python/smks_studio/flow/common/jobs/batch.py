@@ -15,7 +15,9 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksObject, SmksMap, SmksConnection, SmksAction
+from smks_kabaret.flow import SmksObject, SmksMap
+from smks_kabaret.flow.relation import SmksConnection
+from smks_kabaret.flow.action import SmksAction
 
 from smks_studio.flow.common.file.file import FolderMixin
 from smks_studio.flow.common.user import UserType

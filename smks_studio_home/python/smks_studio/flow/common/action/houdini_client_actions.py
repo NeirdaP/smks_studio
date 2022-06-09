@@ -1,3 +1,4 @@
+import smks_kabaret.flow.relation
 from kabaret import flow
 from smks_kabaret import flow as smks_flow
 
@@ -13,7 +14,7 @@ class SupaSaveClientAction(flow.Action):
     validate = flow.Param(True).ui(editor='bool')
 
     # TODO: use SmksRelative to use directly Publish action of the corresponding task
-    on_validate_options = smks_flow.SmksRelative(cached=True)
+    on_validate_options = smks_kabaret.flow.relation.SmksRelative(cached=True)
 
     CANCEL, OK = 'Cancel', 'Publish'
 

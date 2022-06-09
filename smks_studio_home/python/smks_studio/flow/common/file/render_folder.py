@@ -7,7 +7,7 @@ import logging
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.action import SmksAction
 from smks_kabaret.utils import find_attr_in_parents
 
 # smks_studio.flow.organ imports

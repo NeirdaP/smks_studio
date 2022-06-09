@@ -7,7 +7,8 @@ import logging
 
 from kabaret import flow
 from kabaret.flow import MappedNameError
-from smks_kabaret.flow import SmksAction, SmksRelative
+from smks_kabaret.flow.relation import SmksRelative
+from smks_kabaret.flow.action import SmksAction
 
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput

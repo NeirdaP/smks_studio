@@ -2,7 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 from kabaret import flow
-from smks_kabaret.flow import SmksConnection
+from smks_kabaret.flow.relation import SmksConnection
 
 from smks_studio.flow.common.file.alembic import AlembicArchive
 from smks_studio.flow.burrow.products.maya import MayaProduct

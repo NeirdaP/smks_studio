@@ -8,7 +8,8 @@ import logging
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow.action import SmksAction
 from smks_studio.utils.html import error_message
 
 # smks_studio.flow.organ imports

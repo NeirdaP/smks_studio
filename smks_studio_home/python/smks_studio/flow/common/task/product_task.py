@@ -6,9 +6,11 @@ import os
 import shutil
 import logging
 
+import smks_kabaret.flow.relation
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, SmksRelative
+from smks_kabaret.flow.relation import SmksRelative
+from smks_kabaret.flow.action import SmksAction
 from smks_kabaret import flow as smks_flow
 
 
@@ -276,7 +278,7 @@ class ProductTask(Task):
     inputs = flow.Child(Inputs).ui(expanded=False)
     outputs = flow.Child(Products).ui(expanded=False)
 
-    open_work = smks_flow.SmksRelative(default_type=flow.Action)
+    open_work = smks_kabaret.flow.relation.SmksRelative(default_type=flow.Action)
 
     def __init__(self, parent, name):
         super(ProductTask, self).__init__(parent, name)

@@ -4,13 +4,14 @@ Crowd anim module
 import os
 
 from kabaret import flow
-from smks_kabaret.flow import SmksMap, SmksAction
+from smks_kabaret.flow import SmksMap
+from smks_kabaret.flow.action import SmksAction
 from smks_studio.flow.organ.project.bank.asset_task import AssetTask, MayaTaskScene
 from smks_studio.flow.common.jobs.local_job import RunJobAction, SingleRunningJobs, MayaLocalJob
 from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.common.file.golaem import GolaemMotion
 from smks_studio.flow.common.file.path import FolderMixin
-from smks_kabaret.flow import SmksDynamicMap
+from smks_kabaret.flow.map import SmksDynamicMap
 from smks_studio.flow.organ.project.shared.crowd import CrowdContext, OpenGolaemCharAction, SaveGlmCharAction
 
 

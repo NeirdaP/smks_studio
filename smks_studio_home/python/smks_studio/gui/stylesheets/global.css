@@ -151,7 +151,6 @@ QComboBox::down-arrow:on
 /**********  Map  ***************/
 
 QAbstractViewItem, QAbstractScrollArea {
-    background-color: palette(base);
     border: 0;
     border-radius: 2px;
 }
@@ -314,10 +313,6 @@ FlowPage NavigationBar QToolButton {
 }
 
 /************* Scrolling ***************/
-
-QScrollBar{
-    background:palette(base);
-}
 
 QScrollBar::add-page, QScrollBar::sub-page {
     background: none;

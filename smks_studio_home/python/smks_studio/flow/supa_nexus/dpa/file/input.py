@@ -2,7 +2,9 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap, SmksObject
+from smks_kabaret.flow import SmksMap, SmksObject
+from smks_kabaret.flow.relation import SmksConnection
+from smks_kabaret.flow.action import SmksAction
 
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
 from smks_studio.flow.common.file.versioning import Versionable

@@ -7,7 +7,7 @@ import os
 import re
 
 from kabaret import flow
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.action import SmksAction
 # smks_studio.flow.organ imports
 from smks_studio.flow.burrow.products.maya import local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.attributes_json import (
@@ -692,7 +692,9 @@ class MayaAnimWork(MayaWork):
 
         if not self._shot.is_sequence():  # If Anim Shot
             self.load_shot_sounds()
-            self.load_shot_camera(self._shot, camera_parent, worker.message)
+            sequence_cam = self._shot.get_settings().global_settings.use_one_cam_per_sequence.get()
+            if not sequence_cam:
+                self.load_shot_camera(self._shot, camera_parent, worker.message)
 
     def update_is_available(self):
         return True
@@ -822,5 +824,3 @@ class AnimTask(BaseAnimTask):
                 input.namespace.set(product.namespace.get())
             elif isinstance(product, MayaActorLayoutBaked):
                 input.namespace.set(product.assets_linked.get())
-
-

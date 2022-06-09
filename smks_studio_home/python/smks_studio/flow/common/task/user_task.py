@@ -10,7 +10,7 @@ import time
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.action import SmksAction
 
 from smks_studio.flow.common.user import UserType
 

@@ -6,7 +6,8 @@ import contextlib
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, SmksRelative
+from smks_kabaret.flow.relation import SmksRelative
+from smks_kabaret.flow.action import SmksAction
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_kabaret.utils import copy_child
 

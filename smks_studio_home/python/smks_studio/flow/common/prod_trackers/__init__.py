@@ -2,7 +2,8 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 from kabaret import flow
-from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow.action import SmksAction
 
 from smks_studio.flow.common.action.video import ConversionPreset, ConvertVideo
 

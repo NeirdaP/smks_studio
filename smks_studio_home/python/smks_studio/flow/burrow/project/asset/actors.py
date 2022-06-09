@@ -8,7 +8,8 @@ from kabaret import flow
 
 
 from smks_kabaret.utils import copy_child
-from smks_kabaret.flow import SmksAction, indexed_relation
+from smks_kabaret.flow import indexed_relation
+from smks_kabaret.flow.action import SmksAction
 
 from smks_studio.flow.common.jobs.local_job import (
     PythonLocalJob, RunJobAction, SingleRunningJobs, ShowWarning, ShowFormattedLog

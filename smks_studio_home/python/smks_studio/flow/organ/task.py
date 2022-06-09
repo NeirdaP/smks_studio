@@ -14,7 +14,7 @@ import os
 import shutil
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.action import SmksAction
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.action.maya_client_actions import MayaContext

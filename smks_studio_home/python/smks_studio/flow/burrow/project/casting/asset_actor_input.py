@@ -4,7 +4,7 @@
 import logging
 import os
 from kabaret import flow
-from smks_kabaret.flow import SmksConnection
+from smks_kabaret.flow.relation import SmksConnection
 from smks_studio.flow.supa_nexus.dpa.file.input import BaseInput
 
 

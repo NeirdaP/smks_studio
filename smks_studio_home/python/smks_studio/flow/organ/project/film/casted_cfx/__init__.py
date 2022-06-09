@@ -2,7 +2,8 @@ import os
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow.action import SmksAction
 from smks_kabaret.values.overridable import OverridableComputed
 
 from .cfx_export import ExportCFXGroup, CFXExportCache

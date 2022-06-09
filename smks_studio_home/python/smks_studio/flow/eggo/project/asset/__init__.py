@@ -6,7 +6,8 @@ import os
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksMap, SmksAction
+from smks_kabaret.flow import SmksMap
+from smks_kabaret.flow.action import SmksAction
 from smks_kabaret.values.choices import SmksMultiChoice
 # kabaret.flow.objects imports
 

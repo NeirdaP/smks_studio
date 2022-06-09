@@ -92,6 +92,7 @@ class SmksMapFieldTree(MapFieldTree):
         self._items = set()
         self._delegate = HtmlMapItemDelegate()
         self.setItemDelegate(self._delegate)
+        self.setAlternatingRowColors(True)
 
     def setSizeHint(self, *args):
         if isinstance(args[0], QtCore.QSize):
@@ -467,11 +468,11 @@ class SmksMapField(MapField):
             self._filter_edit = SmksFilterEdit(top_widget, self)
             self._filter_edit._editor.setPlaceholderText("Filter...")
             try:
-                self._filter_presets = self.session.cmds.Flow.call(self.oid, "filter_presets", [], dict())
+                self._filter_presets = self.session.cmds.Flow.call(self.oid, "available_tags", [], dict())
             except AttributeError:
                 pass
             else:
-                self._filter_edit.autocompletables = sum(self._filter_presets.values(), start=[])
+                self._filter_edit.autocompletables = self._filter_presets
 
             top_layout.addWidget(self._filter_edit, 50)
 
@@ -490,15 +491,6 @@ class SmksMapField(MapField):
                 self._build_timer.start(5)
 
     def apply_filter(self, filter):
-        filter_list = filter.split(' ')
-        # formatted_filter = ""
-        # for f in filter_list:
-        #     formatted_f = f
-        #     for attribute, presets in self._filter_presets.items():
-        #         if f in presets:
-        #             formatted_f = "{}|{}:{}".format(f, attribute, f)
-        #             break
-        #     formatted_filter += formatted_f
         self._filter = filter  # formatted_filter
         self.update_content()
 

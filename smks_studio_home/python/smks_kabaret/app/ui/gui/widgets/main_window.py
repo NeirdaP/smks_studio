@@ -33,6 +33,13 @@ class SmksMainWindow(MainWindow):
         self.setStatusBar(self._status_bar)
         # self._middle_space.setVisible(False)
 
+    def showEvent(self, event):
+        from smks_studio.gui.style import SmksStyle
+        super(SmksMainWindow, self).showEvent(event)
+
+        style = StylesManager.get().get_style(SmksStyle.STYLE_NAME)
+        style.apply(self)
+
     def resizeEvent(self, event):
         super(MainWindow, self).resizeEvent(event)
 

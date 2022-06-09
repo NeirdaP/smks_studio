@@ -9,7 +9,8 @@ import logging
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, indexed_relation
+from smks_kabaret.flow import SmksObject, SmksMap, indexed_relation
+from smks_kabaret.flow.action import SmksAction
 from smks_studio.flow.common.file.file import File
 
 from smks_studio.flow.common.user import UserType

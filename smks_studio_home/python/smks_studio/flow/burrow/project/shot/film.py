@@ -6,7 +6,8 @@ import os
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
+from smks_kabaret.flow import SmksObject, SmksMap
+from smks_kabaret.flow.action import SmksAction
 
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction

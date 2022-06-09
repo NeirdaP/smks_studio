@@ -4,7 +4,8 @@ import logging
 from kabaret import flow
 
 from smks_kabaret.values.user_value import CustomizableParam
-from smks_kabaret.flow import VirtualChild, SmksAction
+from smks_kabaret.flow.relation import VirtualChild
+from smks_kabaret.flow.action import SmksAction
 
 
 class CreateEnvAction(SmksAction):

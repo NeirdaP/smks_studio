@@ -23,7 +23,8 @@ import kabaret.flow as flow
 from kabaret.app import resources
 
 from smks_kabaret.values import UserValue
-from smks_kabaret.flow import SmksAction, SmksConnection
+from smks_kabaret.flow.relation import SmksConnection
+from smks_kabaret.flow.action import SmksAction
 
 from . import _void_progress_visitor
 from .path import FileMixin, FolderMixin

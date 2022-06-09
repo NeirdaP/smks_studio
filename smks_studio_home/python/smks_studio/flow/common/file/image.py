@@ -3,7 +3,7 @@ import logging
 import subprocess
 
 from kabaret import flow
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.action import SmksAction
 from smks_studio.utils.file import IMG_EXTS
 
 

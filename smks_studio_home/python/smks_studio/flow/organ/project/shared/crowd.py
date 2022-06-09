@@ -4,7 +4,8 @@ Shared crowd module
 import logging
 import os
 from kabaret import flow, flow as flow
-from smks_kabaret.flow import SmksAction, SmksObject
+from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow.action import SmksAction
 
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.common.file.golaem_cache import ExportCrowdCacheAction, ImportCrowdCacheAction

@@ -61,7 +61,8 @@ import datetime
 import kabaret.flow as flow
 
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
-from smks_kabaret.flow import SmksAction, SmksObject
+from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow.action import SmksAction
 from smks_studio.utils.color import WARNING_COLOR
 
 
@@ -347,7 +348,7 @@ class LocalJob(SmksObject):
         if not self.is_running():
             return
         self.status.set(self.ERROR_STATUS)
-        self.message.set('Error: %s' % (message,))
+        self.message.set('Error: {}'.format(message))
 
     def finish(self):
 

@@ -2,7 +2,8 @@ import logging
 import os
 
 from kabaret import flow
-from smks_kabaret.flow import SmksAction, SmksMap, SmksObject
+from smks_kabaret.flow import SmksMap, SmksObject
+from smks_kabaret.flow.action import SmksAction
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.versioning import PublishAll
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction

@@ -5,9 +5,9 @@ import getpass
 
 from kabaret import flow
 from six import string_types as basestring
-from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection
-
-from smks_kabaret.flow import SmksMap
+from smks_kabaret.flow import SmksObject, SmksMap
+from smks_kabaret.flow.relation import SmksConnection
+from smks_kabaret.flow.action import SmksAction
 
 
 class DuplicateCastingItemAction(SmksAction):

@@ -5,6 +5,7 @@ import os
 # lib imports
 
 import kabaret.flow as flow
+import smks_kabaret.flow.relation
 from smks_kabaret import flow as smks_flow
 
 from .video import VLC, QuickTime
@@ -798,7 +799,7 @@ class SupaSaveClientAction(flow.Action):
     validate = flow.Param(True).ui(editor='bool')
 
     # TODO: use SmksRelative to use directly Publish action of the corresponding task
-    on_validate_options = smks_flow.SmksRelative(cached=True)
+    on_validate_options = smks_kabaret.flow.relation.SmksRelative(cached=True)
 
     CANCEL, OK = 'Cancel', 'Publish'
 

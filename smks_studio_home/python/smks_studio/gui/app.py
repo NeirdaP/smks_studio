@@ -435,6 +435,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         palette.setColor(QtGui.QPalette.Midlight, head_q_color)
         palette.setColor(QtGui.QPalette.Highlight, head_q_color.lighter())
         palette.setColor(QtGui.QPalette.HighlightedText,  color.reverse_QColor(head_q_color))
+        palette.setColor(QtGui.QPalette.AlternateBase, palette.color(QtGui.QPalette.Base).lighter())
 
         self.main_window_manager.install()
         mw.setWindowTitle("Smks Studio [{}]".format(self.session_name()))

@@ -8,7 +8,7 @@ import logging
 from kabaret import flow
 
 from smks_kabaret.utils import copy_child
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.action import SmksAction
 
 from smks_studio.flow.common.file.versioning import Versionable
 from smks_studio.flow.common.file.reviewable import ReviewableFolder

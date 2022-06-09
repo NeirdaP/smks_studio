@@ -5,7 +5,8 @@ Was needed to separate it from crowd_asset_sim.py to avoid circular imports
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksMap, SmksAction
+from smks_kabaret.flow import SmksMap
+from smks_kabaret.flow.action import SmksAction
 from smks_studio.flow.common.file.path import FolderMixin
 
 

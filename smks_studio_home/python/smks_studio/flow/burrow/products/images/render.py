@@ -7,7 +7,8 @@ import logging
 from kabaret import flow
 
 from smks_kabaret.utils import copy_child
-from smks_kabaret.flow import SmksAction, SmksRelative
+from smks_kabaret.flow.relation import SmksRelative
+from smks_kabaret.flow.action import SmksAction
 
 from smks_studio.flow.common.file.file import Versionable, File, Folder
 from smks_studio.flow.common.file.render_folder import RenderFolder as _RenderFolder, PlayerProgramChoice

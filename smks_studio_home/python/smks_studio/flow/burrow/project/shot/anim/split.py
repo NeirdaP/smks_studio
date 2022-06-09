@@ -5,7 +5,8 @@
 import os
 
 from kabaret import flow
-from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow.action import SmksAction
 
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction

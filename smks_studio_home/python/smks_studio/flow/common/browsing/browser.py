@@ -8,6 +8,7 @@ import logging
 import kabaret.flow as flow
 
 import smks_kabaret.flow as smks_flow
+import smks_kabaret.flow.map
 
 from .entry import Entry
 from smks_studio.flow.common.file import url_to_path
@@ -171,7 +172,7 @@ class BrowserMakeTXUIAction(MakeTXUIAction):
         return os.path.isdir(path)
 
 
-class Browser(smks_flow.SmksDynamicMap):
+class Browser(smks_kabaret.flow.map.SmksDynamicMap):
 
     ICON = 'folder'
 

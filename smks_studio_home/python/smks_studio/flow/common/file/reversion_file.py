@@ -15,7 +15,7 @@ from six import string_types as basestring
 import kabaret.flow as flow
 
 import reversion3.client
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.action import SmksAction
 
 # smks_studio.flow.organ imports
 from .versioning import VersioningSystem
