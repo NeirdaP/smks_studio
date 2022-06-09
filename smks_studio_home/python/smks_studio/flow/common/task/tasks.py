@@ -533,17 +533,19 @@ class Tasks(SmksMap, FolderMixin):
         return item
 
     def columns(self):
-        columns = ['Title', 'Type', 'Status']
+        columns = ['Title', 'Type', 'Status', 'Tag']
         if self._show_assigned:
             columns.append("Assigned")
         return columns
 
     def _fill_row_cells(self, row, task):
         from smks_studio.utils.python.string import titlelized
+        tags = ", ".join(task.tags.get())
         row.update(dict(
             Title=task.name(),
             Type=task.TYPENAME,
             Status=task.status.get(),
+            Tag=tags
         ))
         if self._show_assigned:
             row["Assigned"] = task.assigned.summary()
