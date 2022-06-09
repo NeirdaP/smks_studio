@@ -233,6 +233,8 @@ class RenderProduct(FolderProduct):
     def get_child_relative_oid(self, relation):
         if relation is RenderProduct.publish:
             return self.file.publish.oid()
+        else:
+            return super(RenderProduct, self).get_child_relative_oid(relation)
 
     def on_validate(self, file):
         import threading
