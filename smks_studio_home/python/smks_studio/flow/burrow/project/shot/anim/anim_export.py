@@ -205,9 +205,11 @@ class AssetAnimBakedJob(MayaLocalJob):
                 continue
 
             # Don't bake camera as it is done in Camera Task
-            if type(product.asset_from.get()) is CameraAsset:
+            if isinstance(product.asset_from.get(), CameraAsset):
+                product_name = self._task.outputs.get_product_name(product_name, type(product))
                 self._task.outputs.remove(product_name)
                 continue
+
             asset_name = product.asset_from.get().name()
             maya_name = "%s:%s" % (namespace, asset_name)
             filepath = product.file.path().replace("\\", "/")
