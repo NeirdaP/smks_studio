@@ -1280,7 +1280,6 @@ def reference_roots(ref):
     if not ref_node.endswith('RN'):
         ref_node += 'RN'
 
-    print(ref_node)
     try:
         return roots_of(cmds.referenceQuery(ref_node, nodes=True, dagPath=True))
     except RuntimeError:
