@@ -717,36 +717,44 @@ class ConvertVideo(object):
 
         args += ['-i', os.path.relpath(pattern, directory)]
 
-        output_name = "[vid]"
+        video_output_name = "[vid]"
 
-        maps += ['-map', output_name]
-
+        input_id = 1
         if supa_burnin:
             if not burnin_logo:
                 burnin_logo = resources.get("icons.gui",
                                             "SUPAMONKS-LOGO_small.png")
             args += ['-i', burnin_logo]
+            input_id += 1
 
         if input_decode_mode:
             args += ['-crf', '28']
             args += ['-tune', input_decode_mode]
-        input_id = 1
+
         if sound_file:
             args += ['-ss', str(start)]
 
             args += ['-i', sound_file]
+
             if double_audio:
                 args += ["-map", "%s:a:0" % input_id, "-map", "%s:a:0" % input_id]
             else:
                 args += ["-map", "%s:a" % input_id]
             args += ['-metadata:s:a', 'language=fra']
+
             input_id += 1
 
         filter_complex = ''
+        audio_output_name = ''
         if sounds:
             nb_sounds = len(sounds)
-            mixout = ''.join('[a%d]' % (input_id+id) for id in range(nb_sounds)) + \
-                     "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds, nb_sounds+1)
+            audio_input_names = ''.join('[a{}]'.format(input_id+id) for id in range(nb_sounds))
+            audio_output_name = '[audio]'
+            mixout = "{input}amix=inputs={nb_sounds}:duration=longest{output}," \
+                     "{output}volume={volume}{output}".format(input=audio_input_names,
+                                                              output=audio_output_name,
+                                                              nb_sounds=nb_sounds,
+                                                              volume=nb_sounds+1)
             for sound in sounds:
                 if "offset" in sound:
                     offset = int(1000 * sound["offset"] / frame_rate)
@@ -771,9 +779,7 @@ class ConvertVideo(object):
                 if sum(end_timecode) > 1:
                     args += ["-t", str_timecode(end_timecode)]
 
-                filter_complex += "[%d]adelay=%d|%d[a%d];" % \
-                                  (input_id, offset, offset, input_id)
-                input_id += 1
+                filter_complex += "[{}:a]adelay={}|{}[a{}],".format(input_id, offset, offset, input_id)
 
             filter_complex += mixout
             maps += ['-metadata:s:a', 'language=fra']
@@ -781,13 +787,17 @@ class ConvertVideo(object):
         if supa_burnin:
             # We need to add the output name at the end of the Supa_burnin
             if filter_complex:
-                filter_complex += "," + supa_burnin + output_name
+                filter_complex += "," + supa_burnin + video_output_name
             else:
-                filter_complex = supa_burnin + output_name
+                filter_complex = supa_burnin + video_output_name
 
         maps += ['-filter_complex', filter_complex]
 
         args += maps
+        if audio_output_name:
+            args += ['-map', audio_output_name]
+        args += ['-map', video_output_name]
+
         args += ['-f', output_video_format]
         args += ['-r', str(frame_rate)]
 
@@ -901,8 +911,11 @@ class ConvertVideo(object):
         if sounds:
             filter = ''
             nb_sounds = len(sounds)
-            mixout = ''.join('[a%d]' % (input_id + id) for id in range(nb_sounds)) + \
-                     "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds, nb_sounds + 1)
+            audio_output_names = ''.join('[a{}]'.format(input_id + id) for id in range(nb_sounds))
+            mixout = audio_output_names + \
+                     "amix=inputs={}:duration=longest".format(nb_sounds) + \
+                     audio_output_names + ";" + \
+                     audio_output_names + "volume={}[]".format(nb_sounds + 1, nb_sounds + 1)
             for sound in sounds:
                 if "source_start" in sound:
                     source_start = frames_to_timecode(sound["source_start"], frame_rate)
@@ -925,7 +938,6 @@ class ConvertVideo(object):
 
             filter += mixout
             maps += ['-filter_complex', filter]
-            # maps += ['-map', '[mixout]']
             maps += ['-metadata:s:a', 'language=fra']
 
         args += maps
