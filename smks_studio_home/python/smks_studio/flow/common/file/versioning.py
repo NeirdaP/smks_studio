@@ -652,9 +652,12 @@ class RemoveVersionAction(smks_flow.SmksAction):
 
     def get_buttons(self):
         versions = self._entry.versions.get()
+        if not isinstance(versions, list):
+            versions = versions.split(', ')
+
         if versions:
             self.message.set('Click the Version to remove')
-            return [self.CANCEL] + versions.split(', ')
+            return [self.CANCEL] + versions
         else:
             self.message.set('No version to remove here.')
             return [self.CANCEL]
