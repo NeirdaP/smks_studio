@@ -386,10 +386,10 @@ class Task(SmksObject, FolderMixin):
             new_value = set(kwargs.get("new_value") or args[1])
             obsolete_tags = old_value - new_value
             new_tags = new_value - old_value
-            if hasattr(self._parent, "unregister_task_tags") and obsolete_tags:
-                self._parent.unregister_task_tags(self, list(obsolete_tags))
-            if hasattr(self._parent, "register_task_tags") and new_tags:
-                self._parent.register_task_tags(self, list(new_tags))
+            if hasattr(self._parent, "unregister_item_tags") and obsolete_tags:
+                self._parent.unregister_item_tags(self, list(obsolete_tags))
+            if hasattr(self._parent, "register_item_tags") and new_tags:
+                self._parent.register_item_tags(self, list(new_tags))
         else:
             return super(Task, self).child_value_changed(child_value)
 

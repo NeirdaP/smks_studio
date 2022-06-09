@@ -170,7 +170,6 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
             page_size = None
 
         i = 0
-
         if page_size:
             while count < page_size:
                 if page_num * page_size > map_length:
