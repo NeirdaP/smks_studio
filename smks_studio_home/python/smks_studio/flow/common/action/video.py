@@ -717,7 +717,7 @@ class ConvertVideo(object):
 
         args += ['-i', os.path.relpath(pattern, directory)]
 
-        output_name = "[vid]"
+        video_output_name = "[vid]"
 
         input_id = 1
         if supa_burnin:
@@ -745,13 +745,14 @@ class ConvertVideo(object):
             input_id += 1
 
         filter_complex = ''
-        audio_output_names = ''
+        audio_output_name = ''
         if sounds:
             nb_sounds = len(sounds)
-            audio_output_names = ''.join('[a{}]'.format(input_id+id) for id in range(nb_sounds))
-
-            mixout = "{output}amix=inputs={nb_sounds}:duration=longest{output}," \
-                     "{output}volume={volume}{output}".format(output=audio_output_names,
+            audio_input_names = ''.join('[a{}]'.format(input_id+id) for id in range(nb_sounds))
+            audio_output_name = '[audio]'
+            mixout = "{input}amix=inputs={nb_sounds}:duration=longest{output}," \
+                     "{output}volume={volume}{output}".format(input=audio_input_names,
+                                                              output=audio_output_name,
                                                               nb_sounds=nb_sounds,
                                                               volume=nb_sounds+1)
             for sound in sounds:
@@ -786,15 +787,16 @@ class ConvertVideo(object):
         if supa_burnin:
             # We need to add the output name at the end of the Supa_burnin
             if filter_complex:
-                filter_complex += "," + supa_burnin #+ output_name
+                filter_complex += "," + supa_burnin + video_output_name
             else:
-                filter_complex = supa_burnin #+ output_name
+                filter_complex = supa_burnin + video_output_name
 
         maps += ['-filter_complex', filter_complex]
 
         args += maps
-        if audio_output_names:
-            args += ['-map', audio_output_names]
+        if audio_output_name:
+            args += ['-map', audio_output_name]
+            args += ['-map', video_output_name]
         args += ['-f', output_video_format]
         args += ['-r', str(frame_rate)]
 
