@@ -787,15 +787,17 @@ class ConvertVideo(object):
         if supa_burnin:
             # We need to add the output name at the end of the Supa_burnin
             if filter_complex:
-                filter_complex += "," + supa_burnin
+                filter_complex += "," + supa_burnin + video_output_name
             else:
-                filter_complex = supa_burnin
+                filter_complex = supa_burnin + video_output_name
 
         maps += ['-filter_complex', filter_complex]
 
         args += maps
         if audio_output_name:
             args += ['-map', audio_output_name]
+        args += ['-map', video_output_name]
+
         args += ['-f', output_video_format]
         args += ['-r', str(frame_rate)]
 

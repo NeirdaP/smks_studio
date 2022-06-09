@@ -662,6 +662,7 @@ class BaseMayaAnimWork(MayaWork):
                 worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
                 worker.message(traceback.format_exc())
                 maya_utils.ensure_reference(missing_asset_path.path(), namespace=namespace, messager=worker.message)
+                handled = True
         if reference:
             try:
                 self.file.dependencies.list.add_item_from(input_path, input.file)
