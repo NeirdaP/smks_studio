@@ -510,6 +510,9 @@ class NukeWork(Work):
         return x, y
 
     def on_nuke_load(self):
+        """
+        Call by NukeContextTools
+        """
         pass
 
     def get_image_settings(self):
