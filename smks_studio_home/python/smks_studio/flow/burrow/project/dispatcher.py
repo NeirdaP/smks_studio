@@ -1,12 +1,16 @@
 
 import os
+import sys
 
 
 class DispatcherTaskMixin(object):
     """
     Subclass this for tasks that will be rendered on dispatcher
-    Provides methods that will be triggered by dispatcher,
-    for example sending infos to prod tracker off the rendered images
+    Provides methods that will be triggered by dispatcher.
+    Default behavior:
+    - Change prod tracker status to RND when job starts
+    - Send infos of rendered frames when job ends to prod tracker
+    - Create a job to convert rendered images to a video format, and then send it to prod tracker
     Designed to be mixed with a ProductTask (burrow task) or one of it's inheritance
     """
 
@@ -109,6 +113,18 @@ class DispatcherTaskMixin(object):
             status = task_statuses.to_check.get()
         else:
             status = task_statuses.error.get()
+
+        # Make a job to convert video on muster
+        conversion_job = MClientAPI.MJob()
+        conversion_job.setName("Prout")
+        conversion_job.setTemplateID(73)
+        conversion_job.setPriority(1000)
+        conversion_job.setParentId(72202)
+        conversion_job.attributeSetString("SCRIPTFILE", "{}/convert_video".format(self.get_task().oid()))
+        err = MClientAPI.ActionSendJob(session, conversion_job)
+
+        if err.getErrorCode() != 0:
+            self.dispatcher_abort(session, err)
         """
         # Temporary disabling sending a preview when render ends, until we find a way to not make supa-muster 
         # crash from all the conversions  
@@ -155,3 +171,15 @@ class DispatcherTaskMixin(object):
         :rtype: str
         """
         raise NotImplementedError()
+
+    def dispatcher_abort(self, session, err):
+        """
+        Function called when Muster met an error when doing some actions
+        :param session: Muster session
+        :param err: Muster error
+        """
+        import MClientAPI
+        print("Program aborted:", err.getDescription())
+        MClientAPI.Disconnect(session)
+        sys.exit()
+
