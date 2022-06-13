@@ -294,6 +294,12 @@ class Sequence(TasksGroupTask):
     def is_sequence(self):
         return True
 
+    def is_master_shot(self):
+        return True
+
+    def get_keyshot(self):
+        return self
+
     def get_montage(self):
         return self.montage
 
