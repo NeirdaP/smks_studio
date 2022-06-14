@@ -120,7 +120,7 @@ class DispatcherTaskMixin(object):
         conversion_job.setTemplateID(73)
         conversion_job.setPriority(1000)
         conversion_job.setParentId(72202)
-        conversion_job.attributeSetString("SCRIPTFILE", "{}/convert_video".format(self.get_task().oid()))
+        conversion_job.attributeSetString("SCRIPTFILE", "{}/convert_video".format(self.oid()))
         err = MClientAPI.ActionSendJob(session, conversion_job)
 
         if err.getErrorCode() != 0:
