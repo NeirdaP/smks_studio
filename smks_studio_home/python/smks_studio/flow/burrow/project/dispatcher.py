@@ -32,7 +32,7 @@ class DispatcherTaskMixin(object):
         from smks_studio.utils import color
         muster = self.root().project().muster
         MClientAPI, session = muster.install_muster_api()
-
+        import MTemplateAPI
         # Get the job's dispatcher
         job = MClientAPI.MJob()
         # Here the 'job' parameter will be filled by the GetJob function
@@ -120,7 +120,10 @@ class DispatcherTaskMixin(object):
         conversion_job.setTemplateID(73)
         conversion_job.setPriority(1000)
         conversion_job.setParentId(72202)
-        conversion_job.attributeSetString("SCRIPTFILE", "{}/convert_video".format(self.oid()))
+        manager = MTemplateAPI.MManager.getUniqueClass()
+        conversion_job.attributeGetString(manager.resolveMappingToJob(self.getID(), "SCRIPTFILE"),
+                                          "{}/convert_video".format(self.oid()))
+
         err = MClientAPI.ActionSendJob(session, conversion_job)
 
         if err.getErrorCode() != 0:
