@@ -121,7 +121,7 @@ class DispatcherTaskMixin(object):
         conversion_job.setPriority(1000)
         conversion_job.setParentId(72202)
         manager = MTemplateAPI.MManager.getUniqueClass()
-        conversion_job.attributeGetString(manager.resolveMappingToJob(73, "SCRIPTFILE"),
+        conversion_job.attributeSetString(manager.resolveMappingToJob(73, "SCRIPTFILE"),
                                           "{}/convert_video".format(self.oid()))
 
         err = MClientAPI.ActionSendJob(session, conversion_job)
