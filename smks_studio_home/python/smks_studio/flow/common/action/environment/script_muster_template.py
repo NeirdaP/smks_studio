@@ -47,9 +47,9 @@ class PythonTemplate(MTemplateAPI.MTemplate):
 
         applicationPath = MTemplateAPI.MTemplateItemFile("PYTHONCMD", "Python interpreter executable",
                                                          "Specifies the windows Python executable",
-                                                         "C:\\Program files\\Python2.7\\python.exe", 0, 0, 1, "*.*")
+                                                         "I:/bin/Python3KBR/python.exe", 0, 0, 1, "*.*")
         self.platformWindows.addClientConfigurationItem(applicationPath)
-
+        """
         ''' OSX support '''
         self.platformOSX.setPlatformEnabled(True)
         self.platformOSX.setEnableErrorCheck(True)
@@ -71,7 +71,7 @@ class PythonTemplate(MTemplateAPI.MTemplate):
                                                          "Specifies the Linux Python executable",
                                                          "/usr/local/bin/python27", 0, 0, 1, "*")
         self.platformLinux.addClientConfigurationItem(applicationPath)
-
+        """
     ''' virtual functions overrides '''
 
     def onBuildCommandLine(self, platform, job, chunk, clientTemplatePreferences, instanceNum):
