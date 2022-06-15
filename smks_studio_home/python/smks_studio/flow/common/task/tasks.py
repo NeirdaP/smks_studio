@@ -243,9 +243,6 @@ class CopyAssetsAction(SmksAction):
 
     _assets = flow.Parent()
 
-    # TODO: Appeler Steeve
-    #_jobs = flow.Map()
-
     destination_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\anima\From_Supa\RRSpecial") \
         .ui(editor="path", mode="d")
     package_name = flow.Param("SmksDelivery")
@@ -541,7 +538,6 @@ class Tasks(SmksMap, FolderMixin):
         return columns
 
     def _fill_row_cells(self, row, task):
-        from smks_studio.utils.python.string import titlelized
         tags = ", ".join(task.tags.get())
         row.update(dict(
             Title=task.name(),

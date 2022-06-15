@@ -1522,8 +1522,8 @@ class Assets(Tasks):
     _prod_tracker_id = flow.Param()
 
     with flow.group("Delivery"):
-        make_delivery = flow.Child(MakeAnimaDelivery)
-        make_ubi_delivery = flow.Child(MakeUbiDelivery)
+        make_delivery = flow.Child(MakeAnimaDelivery).ui(hidden=True)
+        make_ubi_delivery = flow.Child(MakeUbiDelivery).ui(hidden=True)
 
     def mapped_type(cls):
         return Asset
