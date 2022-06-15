@@ -8,3 +8,6 @@
 [submodule "smks_studio_home/python/third_party/nuke_tools"]
 	path = smks_studio_home/python/third_party/nuke_tools
 	url = https://supamonks:supamonk09,@gitlab.com/smks/nuke_tools.git
+[submodule "smks_studio_home/python/third_party/smks_core_home/smks_core"]
+	path = smks_studio_home/python/third_party/smks_core_home/smks_core
+	url = https://supamonks:supamonk09,@gitlab.com/smks/smks_core.git
