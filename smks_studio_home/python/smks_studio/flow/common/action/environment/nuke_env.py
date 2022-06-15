@@ -166,9 +166,12 @@ class NukeEnvironment(Environment):
         self._env['NUKE_NUM_THREAD'] = "%NUMBER_OF_PROCESSORS%"
 
         import smks_studio.flow.common.dcc_scripts.nuke
+        import third_party.nuke_tools.nuke
+
         td_tools_script_path = self.td_tools_script_path.get()
         NUKE_PATH = [os.path.dirname(smks_studio.flow.common.dcc_scripts.nuke.__file__),
-                     td_tools_script_path]
+                     td_tools_script_path,
+                     os.path.dirname(third_party.nuke_tools.nuke.__file__)]
         if self.project_tools_path.get():
             NUKE_PATH += [str(self.project_tools_path.get())]
 
