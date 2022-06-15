@@ -351,7 +351,6 @@ class LocalJob(SmksObject):
         self.message.set('Error: {}'.format(message))
 
     def finish(self):
-
         '''
         This will be called by the worker if the job script ran w/o error.
         '''
@@ -395,14 +394,14 @@ class LocalJob(SmksObject):
         )))
 
         message = self.message.get().split('\nInternal', 1)
-        message[0] = '<b>%s</b>' % message[0]
+        message[0] = "<b>{}</b>".format(message[0])
         message = ('\nInternal'.join(message)).replace('\n', '<br/>')
         date = datetime.datetime.fromtimestamp(self.timestamp.get()).strftime('%Hh%M')
         content = ''
 
         if self.status.get() == self.ERROR_STATUS:
             type = 'error'
-            status = '<b><font color="#F05656">ERROR</font></b>'
+            status = "<b><font color='#F05656'>ERROR</font></b>"
         elif self.warnings.get():
             type = 'warning'
             status = '<b><font color="{}">DONE</font></b>'.format(WARNING_COLOR)

@@ -84,6 +84,7 @@ class MayaAlembicBaked(MayaProduct):
 class MayaAnimBaked(MayaAlembicBaked):
     FAMILY = 'AnimBaked'
     _shot = flow.Parent(4)
+    _task = flow.Parent(2)
 
     def update_from_source(self, source, wait_timeout=0):
         pass
@@ -92,6 +93,9 @@ class MayaAnimBaked(MayaAlembicBaked):
 class CameraBaked(MayaAnimBaked):
     INGEST_PRIORITY = 100
     FAMILY = 'CameraBaked'
+    LOCATOR_ROOT_NAME = "ROOT"
+
+    scale_info = flow.Param(1).ui(editable=False)
 
     def update_from_source(self, source, wait_timeout=0):
         pass  # temporary tweak to avoid double generation
@@ -104,7 +108,8 @@ class CameraBaked(MayaAnimBaked):
         with open(self.file.path(), 'w'):
             pass
 
-        source = self.main_source.get()
+        source = self._task.default_work()
+        self.main_source.set(source)  # Force the MayaAnimCamWork as main source
         product_file = self.file.path()
 
         worker.set_progress(0.5, 2, 'Opening Scene.')
@@ -115,12 +120,10 @@ class CameraBaked(MayaAnimBaked):
             camera = maya_utils.get_camera(self._shot.get_cameras())
         except IndexError:
             camera = maya_utils.get_user_cameras()[0]
-
         self._task.scene_cameras.set([camera]+maya_utils.cmds.listRelatives(camera, parent=True))
 
-        worker.set_progress(1, 2, 'Baking Camera %s' % camera)
-        export_alembic_camera(camera, product_file, start=range[0], end=range[1],
-                              scale=0.1)
+        worker.set_progress(1, 2, 'Baking Camera {}'.format(camera))
+        export_alembic_camera(camera, product_file, start=range[0], end=range[1], root_name=self.LOCATOR_ROOT_NAME)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         self._publish_from_job(worker, job)
@@ -196,10 +199,11 @@ class MayaActorAnimBaked(MayaAnimBaked):
                                       scale=scale)
         except Exception as error:
             worker.message("%s : cannot export normal abc because %s" % (namespace, error))
-            maya_utils.reference_roots(namespace)
+            roots = maya_utils.reference_roots(namespace)
             maya_utils.reap_reference(namespace, False)
             try:
-                abc.double_alembic_export_by_geocache(meshes, filepath, start=range[0], end=range[1],
+                abc.double_alembic_export_by_geocache(meshes, roots=roots,
+                                                      alembic_path=filepath, start=range[0], end=range[1],
                                                       scale=scale)
             except Exception as error:
                 import traceback

@@ -19,12 +19,12 @@ from smks_studio.flow.burrow.products.maya.baked import (
 )
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, PythonLocalJob
 
-from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
+from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 
 from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.products.maya import MayaProduct
-
+from smks_studio.flow.burrow.project.asset import CameraAsset
 
 class ActorAnimChoices(SmksMultiChoice):
 
@@ -94,7 +94,6 @@ class ExportAnimData(SmksAction):
         from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask
 
         for product in self._task.products.mapped_items():
-
             self._task.send_product_to_task(product, task_types=[ConfoAnimTask])
 
         confo_task = self._task.get_shot().get_task_of_type(ConfoAnimTask, create=True, strict=True)
@@ -175,7 +174,7 @@ class AssetAnimBakedJob(MayaLocalJob):
 
         worker.set_log_filename(self.get_log_filename())
 
-        source = self._task.get_product_of_type(MayaPreBakeProduct)
+        source = self._task.get_product_of_type(MayaPreBakeProduct, create=True)
 
         max = 1 + len(self.anim_actor.get())
 
@@ -206,6 +205,12 @@ class AssetAnimBakedJob(MayaLocalJob):
                 worker.warning("%s : cannot find asset from" % namespace)
                 continue
 
+            # Don't bake camera as it is done in Camera Task
+            if isinstance(product.asset_from.get(), CameraAsset):
+                product_name = self._task.outputs.get_product_name(product_name, type(product))
+                self._task.outputs.remove(product_name)
+                continue
+
             asset_name = product.asset_from.get().name()
             maya_name = "%s:%s" % (namespace, asset_name)
             filepath = product.file.path().replace("\\", "/")
@@ -216,17 +221,17 @@ class AssetAnimBakedJob(MayaLocalJob):
 
             meshes = maya_utils.list_set_content("{}:{}".format(namespace, bake.get_bksn_name(asset_name)))
             meshes = maya_utils.get_shapes(meshes, worker.message)
+            roots = maya_utils.roots_of(meshes)
 
             try:
                 abc.double_alembic_export(meshes, filepath, start=range[0], end=range[1],
                                           scale=scale)
             except Exception as error:
                 worker.message("%s : cannot export normal abc because %s" % (namespace, error))
-                maya_utils.reference_roots(namespace)
                 maya_utils.reap_reference(namespace, False)
                 try:
-                    abc.double_alembic_export_by_geocache(meshes, filepath, start=range[0], end=range[1],
-                                                          scale=scale)
+                    abc.double_alembic_export_by_geocache(meshes, roots, filepath, start=range[0],
+                                                          end=range[1], scale=scale)
                 except Exception as error:
                     import traceback
                     traceback.print_exc()
@@ -436,7 +441,7 @@ class ExportAnimDataJob(PythonLocalJob):
         from smks_studio.flow.burrow.project.shot.fx import FXTask
 
         for product in self._task.products.mapped_items():
-            if isinstance(product, MayaBlastProduct) or isinstance(product, MayaAnimProduct) \
+            if isinstance(product, MayaAnimBlastProduct) or isinstance(product, MayaAnimProduct) \
                     or type(product) not in self._task.available_product_types():
                 continue
 
@@ -565,7 +570,7 @@ class MayaPreBakeProduct(MayaAnimProduct):
                                 messager=worker.message)
         maya_utils.export_scene(cam_product.file_path(), objects=[camera], keep_reference=False,
                                 messager=worker.message)
-        export_alembic_camera(camera, cam_bake.file_path(), scale=0.1, messager=worker.message)
+        export_alembic_camera(camera, cam_bake.file_path(), messager=worker.message)
         cam_attributes.export(cam_attributes.file_path(), worker)
         cam_task.scene_cameras.set([camera] + maya_utils.cmds.listRelatives(camera, parent=True))
         return cam_work, cam_product, cam_bake, cam_attributes
@@ -590,7 +595,7 @@ class MayaPreBakeProduct(MayaAnimProduct):
         else:
             maya_utils.switch_eval_mode("dg")
 
-        # maya_utils.bake_constrained_ctrls()
+        maya_utils.bake_constrained_ctrls()
         # created into anim scene, but maybe too dangerous or not accurate anymore
         # let's see if someone is complaining
 

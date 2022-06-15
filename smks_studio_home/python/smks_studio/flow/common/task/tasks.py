@@ -13,6 +13,7 @@ from smks_kabaret.flow.action import SmksAction
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.task import STATUS_DONE, STATUS_CANCELLED
 
+
 from . import Task
 
 
@@ -66,7 +67,7 @@ class AddTask(SmksAction):
     ICON = 'add'
     _tasks = flow.Parent()
 
-    CANCEL, OK, OK_N_CONTINUE = "Cancel", "Add and Open It", "Add and Keep Going"
+    CANCEL, OK, OK_N_CONTINUE = "Cancel", "Add", "Add and Keep Going"
 
     task_type = flow.Param("", TaskTypes)
     task_name = flow.Param("", TaskName)
@@ -100,9 +101,11 @@ class AddTask(SmksAction):
             tasks.touch()
 
         if button is self.OK:
-            return self.get_result(close=True, goto=task.oid())
+            return self.get_result(close=True)
         else:
             return self.get_result(close=False)
+
+
 
 
 class ToggleShowDoneAction(flow.Action):
@@ -462,7 +465,6 @@ class Tasks(SmksMap, FolderMixin):
 
     with flow.group("filter"):
         toggle_show_done = flow.Child(ToggleShowDoneAction)
-        toggle_show_assigned = flow.Child(ToggleShowAssignedAction)
         toggle_show_omit = flow.Child(ToggleShowOmitAction)
 
     with flow.group("Files"):
@@ -470,9 +472,9 @@ class Tasks(SmksMap, FolderMixin):
 
     def __init__(self, parent, name):
         super(Tasks, self).__init__(parent, name)
-        self._show_done = False
-        self._show_assigned = False
-        self._show_omit = False
+        self._show_done = True
+        self._show_assigned = True
+        self._show_omit = True
 
     @classmethod
     def mapped_type(cls):
@@ -638,6 +640,7 @@ class TasksGroupTask(Task):
 
     TYPENAME = "Group"
 
+    status = flow.Param("").ui(hidden=True)
     tasks = flow.Child(Tasks).ui(expanded=True,
                                  columns_width=(20, 20, 10, 20),
                                  default_height=400, auto_fit=False)
@@ -651,14 +654,14 @@ class TasksGroupTask(Task):
         """
         return self.tasks.get_mapped(task_name)
 
-    def get_task_of_type(self, type, create=False, strict=False):
+    def get_task_of_type(self, task_type, create=False, strict=False):
         """
         :param type task_type:
         :param bool create: create a task of this type if not exists
         :param bool strict: if True, find exactly this type and not a subclass
         :rtype: smks_studio.flow.common.task.product_task.ProductTask
         """
-        return self.tasks.get_task_of_type(type, create=create, strict=strict)
+        return self.tasks.get_task_of_type(task_type, create=create, strict=strict)
 
     def add_task(self, task_name, task_type=None):
         """

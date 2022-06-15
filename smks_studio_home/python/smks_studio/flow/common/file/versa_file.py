@@ -140,31 +140,38 @@ class VersaSystem(VersioningSystem):
         self.clean_backup_dir()
 
     def send_command(self, message, timeout=5):
+        logger = logging.getLogger('kabaret.smks_studio.file')
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
         try:
             sock.connect(self.server_address)
         except ConnectionError:
-            logging.getLogger('kabaret.smks_studio.file').debug("Versioning server is not available")
+            logger.debug("Versioning server is not available")
             return None
 
         sock.sendall(message.encode())
 
         ready = select.select([sock], [], [], timeout)
         data = []
+        count = 0
         while ready[0]:
+            count += 1
             data.append(sock.recv(1024))
             ready = select.select([sock], [], [], 0.001)
+            if count >= 10:
+                break
 
         sock.close()
         if data:
             data = (b''.join(data)).decode('utf-8')
+
             if data.startswith('error:'):
                 raise RuntimeError("Versa ERROR: {}".format(data.split('error:', 1)[-1]))
             try:
                 return json.loads(data)
             except ValueError:
                 raise RuntimeError("Cannot interpret Versa result: {}".format(data))
+        logger.warning("The command {} receive no response from Versa".format(message))
         return None
 
     def is_versioned(self, file):

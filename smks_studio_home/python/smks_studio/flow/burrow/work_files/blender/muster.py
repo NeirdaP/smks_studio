@@ -282,11 +282,10 @@ class JobSettingsGroup(muster_submit.JobSettingsGroup):
 
     def __init__(self, parent, name):
         super(JobSettingsGroup, self).__init__(parent, name)
-        inputs_map = self._submit._work._task.inputs
+        inputs_map = self._submit.get_work().get_task().inputs
         # Check the number of input
         if len(inputs_map) > self.root().project().settings.rendering.render_ranch_threshold.get():
             self.pool.set_default_value(["GPU"])
-        pass
 
     def parameters(self):
         return dict([
@@ -386,9 +385,14 @@ class SubmitBlenderRender(muster_submit.SubmitAction):
 
     @contextlib.contextmanager
     def configure_draft(self):
+        """
+        Context which override render settings for configuring a draft render
+        for instance, it configure steps to render only 1/10 frames
+        The context should restore the configuration before quitting
+        """
         current_job = self.job_settings.values()
         current_seq = self.sequence_settings.values()
-        self.sequence_settings.step.set(int(self.sequence_settings.duration() * 0.1))
+        self.sequence_settings.step.set(max(int(self.sequence_settings.duration() * 0.1), 1))
         self.job_settings.packet_size.set(1)
         error = None
         try:
@@ -401,6 +405,8 @@ class SubmitBlenderRender(muster_submit.SubmitAction):
         if error:
             raise error
 
+    def get_work(self):
+        return self._work
 
 class GoToRenderSettingsAction(flow.Action):
     render = flow.Parent()
@@ -465,6 +471,12 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
 
     def get_project_path(self):
         return ''
+
+    def get_on_render_start_callback_oid(self):
+        return "{}/on_render_start".format(self._task.oid())
+
+    def get_on_render_end_callback_oid(self):
+        return "{}/on_render_end".format(self._task.oid())
 
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
@@ -540,6 +552,9 @@ class LookdevLastFrameValue(muster_submit.MontageValue):
     def get_montage(self):
         return None
 
+    def get_unset_value(self):
+        return None
+
     def get_montage_value(self, montage):
         from smks_studio.flow.burrow.project.asset import CharTask
         if isinstance(self._work._asset, CharTask):
@@ -553,6 +568,9 @@ class LookdevFirstFrameValue(muster_submit.MontageValue):
     def get_montage(self):
         return None
 
+    def get_unset_value(self):
+        return None
+
     def get_montage_value(self, montage):
         return 1
 
@@ -562,8 +580,19 @@ class LookdevSequenceSettingsGroup(SequenceSettingsGroup):
     last = flow.Param(None, LookdevLastFrameValue)
 
 
-class LookdevMusterGroup(BlenderMusterGroup):
+class SubmitLoodevRender(SubmitBlenderRender):
     sequence_settings = flow.Child(LookdevSequenceSettingsGroup)
+
+
+class LookdevMusterGroup(BlenderMusterGroup):
+    """
+    TODO: you did shit man, why did you do this ! little scumbag.
+    Stop to be a dev
+    """
+    submit = flow.Child(SubmitLoodevRender)
+    
+    def get_settings(self):
+        return super(LookdevMusterGroup, self).get_settings()
 
     def get_dept(self):
         return 'Lookdev'

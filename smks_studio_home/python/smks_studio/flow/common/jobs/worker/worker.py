@@ -134,6 +134,7 @@ class WorkerSession(KabaretSession):
         import sys
         import time
         import getpass
+        import codecs
         from smks_studio.utils.python import profiling
 
         logger = logging.getLogger('kabaret')
@@ -184,7 +185,7 @@ class WorkerSession(KabaretSession):
             print('-------------------------------------------------')
             print('logging error in client action: %s' % error_msg)
 
-            self.job.on_error(error_msg.encode('ascii', 'replace'))
+            self.job.on_error(codecs.decode(error_msg.encode('ascii', 'replace')))
             for i in range(10):
                 sys.stderr.write('.')
                 time.sleep(1)

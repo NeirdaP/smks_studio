@@ -10,7 +10,7 @@ from smks_kabaret.flow.action import SmksAction
 
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
-from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
+from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 
 from smks_studio.utils.flow_utils import ActionMirror
 
@@ -60,7 +60,7 @@ class SplitJob(MayaLocalJob):
         if not shot_layout:
             shot_layout = shot.add_task("Layout", LayoutTask)
 
-        shot_blast = shot_layout.get_product_of_type(MayaBlastProduct, create=True)
+        shot_blast = shot_layout.get_product_of_type(MayaAnimBlastProduct, create=True)
         worker.message("Split blast to %s" % shot_blast.folder.path())
         original_first, original_last = self._layout.get_shot().montage.get_scene_range()
         first, last = shot.montage.get_range()
@@ -100,7 +100,7 @@ class SplitJob(MayaLocalJob):
         layout_scene = product.get_direct_read_path()
         sequence = self._layout.get_shot()
         layout_casting = sequence.casting
-        sequence_blast = self._layout.get_product_of_type(MayaBlastProduct)
+        sequence_blast = self._layout.get_product_of_type(MayaAnimBlastProduct)
         blast_jobs = []
 
         shots = dict((shot.name(), shot) for shot in self._layout.get_sequence_shots())
@@ -113,7 +113,7 @@ class SplitJob(MayaLocalJob):
         worker.set_progress(1, nb_steps, 'Split Layout.')
         shots_start_frame = self._layout.get_settings().global_settings.shots_start_frame.get()
         original_first, original_last = sequence.montage.get_scene_range()
-        sequence_name = sequence.name().lower()
+        sequence_name = sequence.name()
 
         utils.open_scene(layout_scene)
 
@@ -141,7 +141,10 @@ class SplitJob(MayaLocalJob):
             work = destination_task.default_work()
             destination_task.inputs.add_input_from_product(product)
             first, last = shot.montage.get_range()
-            first, last = first + original_first, last + original_first
+
+            # we start frames from 1 so we have to substract 1 to the actual range in layout
+            # e.g. shot range = 1 -> 52, this shot in the layout is at range [1001 + 1 - 1, 1001 + 52 - 1]
+            first, last = first + original_first - 1, last + original_first - 1
 
             shot_name = shot.name()
             shot_casting = dict((item.namespace.get(), item) for item in shot.casting.mapped_items())
@@ -181,7 +184,7 @@ class SplitJob(MayaLocalJob):
                 blast_jobs[-1].wait(sleep_time)
 
             if not self.skip_confo_blasts.get():
-                shot_blast = destination_task.get_product_of_type(MayaBlastProduct, create=True)
+                shot_blast = destination_task.get_product_of_type(MayaAnimBlastProduct, create=True)
                 worker.set_progress((i*2) + 2, nb_steps, 'Blast %s' % shot_blast.folder.path())
                 job = shot_blast.generate(force=True,
                                           do_publish=True,

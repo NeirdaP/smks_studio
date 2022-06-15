@@ -30,13 +30,15 @@ class GlobalSettings(SmksObject):
     ICON = "settings"
 
     use_one_cam_per_sequence = flow.BoolParam(True).ui(tooltip="When this param is activated, the layout will"
-                                                                "be initialized with one camera. ")
+                                                               " be initialized with one camera. ")
     shots_start_frame = flow.Param(None)
     bake_start_frame = flow.Param(None)
     bake_samples = flow.Param(1)
     simulation_preroll = flow.Param(101)
 
     auto_validate_bake = flow.BoolParam(True)
+    init_filmic_colorspace = flow.BoolParam(True).ui(tooltip="When this param is activated, the compositing will"
+                                                             " be initialized with filmic colorspace")
 
     def reset(self):
         self.shots_start_frame.set(None)
@@ -58,7 +60,6 @@ class GlobalSettings(SmksObject):
         self.bake_start_frame.set(settings.bake_start_frame.get())
         self.simulation_preroll.set(settings.simulation_preroll.get())
         self.bake_samples.set(settings.bake_samples.get())
-
 
 
 class SyncFilmsFromProdTracker(ProdTrackerAction):

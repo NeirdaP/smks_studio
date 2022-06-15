@@ -243,6 +243,7 @@ class BlenderEnvironment(Environment):
     smks_core_path = CustomizableParam(None)
     muster_template = flow.Param("Blender", MusterTemplate)
     additionnal_python_path = CustomizableParam("")
+    addon_folder = flow.Param(r"T:\TOOLZ\SCRIPT\Blender\Addon")
     blender_project_path = flow.Computed()
     user_away_path = flow.Computed()
 

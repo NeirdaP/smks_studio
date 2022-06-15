@@ -13,7 +13,7 @@ from smks_kabaret.flow.action import SmksAction
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 
-from smks_studio.flow.burrow.work_files.blender import BlenderWork
+from smks_studio.flow.burrow.work_files.blender import BlenderWork, InitSettingsAction
 from smks_studio.flow.common.action.blender import BlenderContext
 from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRenderMirror, ConfoAnimContextMusterGroup, \
     ConfoAnimMusterGroup, LightingContextMusterGroup, LightingMusterGroup
@@ -74,7 +74,7 @@ class UpdateInputsAction(SmksAction):
         self._work.update(only_missing=True,
                           extra_attributes=True,
                           camera=True,
-                          scene_description=False,
+                          scene_description=True,
                           selected_assets=False,
                           alembic=False)
 
@@ -846,8 +846,7 @@ class AddDisplacement(flow.Action):
 
 class RenderSettingJsonExport(flow.Action):
 
-    EXPORT_JSON_RENDER_SETTINGS, IMPORT_JSON_RENDER_SETTINGS, CANCEL = "Copy", "Import", "Cancel"
-    i = []
+    IMPORT_JSON_RENDER_SETTINGS, CANCEL = "Import", "Cancel"
 
     path_destination = flow.Param(r"C:\my_render_settings.json")
 
@@ -855,32 +854,8 @@ class RenderSettingJsonExport(flow.Action):
         return True
 
     def get_buttons(self):
-        button = [self.EXPORT_JSON_RENDER_SETTINGS, self.IMPORT_JSON_RENDER_SETTINGS, self.CANCEL]
+        button = [self.IMPORT_JSON_RENDER_SETTINGS, self.CANCEL]
         return button
-
-    def export_render_setting(self):
-        import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-
-        scene = bpy.context.scene
-        scn_render = bpy.context.scene.render
-        settings_render = inspect.getmembers(scn_render, lambda option_render: not (inspect.isroutine(option_render))) # get the current scene for RENDER settings
-        native_types = {int, str, float, bool}
-
-        settings = dict(
-            scene=dict(),
-            render=dict(),
-            layers=dict()
-        )
-
-
-
-        # Writing Json File
-        setting = dict()
-        setting["output"] = new_setting_output
-        setting["render"] = new_setting_render
-        with open(self.path_destination.get(), 'w', encoding='utf-8') as f:
-            json.dump(setting, f, ensure_ascii=False, indent=4)
 
     def import_render_setting(self):
         import json
@@ -895,9 +870,7 @@ class RenderSettingJsonExport(flow.Action):
             setattr(bpy.context.scene.render, section, value)
 
     def run(self, button):
-        if button == self.EXPORT_JSON_RENDER_SETTINGS:
-            self.export_render_setting()
-        elif button == self.IMPORT_JSON_RENDER_SETTINGS:
+        if button == self.IMPORT_JSON_RENDER_SETTINGS:
             self.import_render_setting()
         elif button == self.CANCEL:
             return
@@ -946,16 +919,6 @@ class RenderLayersIOAction(SmksAction):
             return self.export_layers()
         else:
             return self.import_layers()
-
-
-class InitSettingsAction(SmksAction):
-
-    _work = flow.Parent(2)
-
-    def run(self, button):
-        import logging
-        self._work.configure_blender()
-        logging.getLogger("kabaret.smks_studio.blender").info("Settings applied !")
 
 
 class ImportLightingKeyshot(SmksAction):
@@ -1148,15 +1111,12 @@ class UseFxLocallyAction(SmksAction):
             original_vdb_path = vdb.filepath
 
             try:
-                is_local = self._context._fx_changed_list[vdb.name][3]
+                fx_infos = self._context._fx_changed_list[vdb.name]
             except KeyError:
                 vdb.filepath = original_vdb_path.replace(fx_read_server_path, fx_destination_path)
                 self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
             else:
-                if is_local:
-                    continue
-                vdb.filepath = original_vdb_path.replace(fx_read_server_path, fx_destination_path)
-                self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
+                vdb.filepath = fx_infos[2]
 
         for obj in fx_col.all_objects:
             try:
@@ -1168,15 +1128,12 @@ class UseFxLocallyAction(SmksAction):
                 destination_abc_path = original_abc_path.replace(fx_read_server_path, fx_destination_path)
 
                 try:
-                    is_local = self._context._fx_changed_list[obj.name][3]
+                    fx_infos = self._context._fx_changed_list[obj.name]
                 except KeyError:
                     fx_cache.filepath = destination_abc_path
                     self._context._fx_changed_list[obj.name] = [fx_cache, original_abc_path, destination_abc_path, True]
                 else:
-                    if is_local:
-                        continue
-                    fx_cache.filepath = destination_abc_path
-                    self._context._fx_changed_list[obj.name] = [fx_cache, original_abc_path, destination_abc_path, True]
+                    fx_cache.filepath = fx_infos[2]
 
         # For switch to server path before saving
         if self.changed_fx_to_server_path not in bpy.app.handlers.save_pre:
@@ -1219,43 +1176,6 @@ class LightingContext(BlenderContext):
         super(LightingContext, self).__init__(parent, name)
         self.file = self._work.file
         self._fx_changed_list = dict()
-
-    def print_render_config(self, scene):
-        import bpy
-        cprefs = bpy.context.preferences.addons['cycles'].preferences
-        print("RENDER CONFIG\n\tEngine", scene.render.engine,
-              "\n\tDevice", scene.cycles.device,
-              "\n\tGPU", cprefs.compute_device_type,
-              [device for device in cprefs.devices if device.use])
-
-    def render_handler(self, scene):
-        import sys
-        print("\n" * 4, "RENDER INIT {}".format(scene))
-        if os.environ.get("SMKS_BLENDER_USE_SCENE_SETTINGS", "True") == "True":
-            self._work.configure_compo_outputs(scene)
-        else:
-            self._work.configure_blender_render_from_project(scene)
-        self.print_render_config(scene)
-        print("\n" * 4)
-        sys.stdout.flush()
-
-    def load(self):
-        import bpy
-        from bpy.app.handlers import persistent
-        super(LightingContext, self).load()
-
-        if not bpy.app.background:
-            self.render_handler(bpy.context.scene)
-        else:
-            @persistent
-            def render_handler(scene):
-                self.render_handler(scene)
-
-            bpy.app.handlers.render_init.append(render_handler)
-
-        if not bpy.app.background:
-            session = self.root().session()
-            session.create_view(bl_space_type="VIEW_3D")
 
 
 class ConfoAnimLocalBlastAction(SmksAction):
@@ -1466,7 +1386,7 @@ class BlenderLightingWork(BlenderWork):
     def get_child_relative_oid(self, relation):
         if relation is BlenderLightingWork.muster_submit:
             return self.muster.submit.oid()
-        return None
+        return super(BlenderLightingWork, self).get_child_relative_oid(relation)
 
     def on_validate(self, file):
         super(BlenderLightingWork, self).on_validate(file)
@@ -1544,18 +1464,24 @@ class BlenderLightingWork(BlenderWork):
                 bpy.ops.object.vertex_parent_set()  # Parent the selection to the selected vertices of the active object
                 bpy.ops.object.mode_set(mode='OBJECT')
 
-    def build(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-        import bpy
-
-        self._task.inputs.update_from_casting()
-
+    def configure_keyshot(self):
         if type(self) is BlenderLightingWork:
             # Add Keyshot to the inputs
             keyshot_product = self._shot.get_keyshot_task_product(self._task)
             if keyshot_product:
                 self._task.inputs.add_input_from_product(keyshot_product)
                 self._task.inputs.touch()
+
+    def update_task_inputs(self):
+        self._task.inputs.update_from_casting()
+        self._task.inputs.add_anim_inputs.add_anim_inputs()
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        import bpy
+
+        self.update_task_inputs()
+        self.configure_keyshot()
 
         is_update = job.update.get()
         self.file.add_to_versioning()
@@ -1571,7 +1497,6 @@ class BlenderLightingWork(BlenderWork):
         if not is_update:
             self.configure_scene(job, worker, source_path)
 
-        # ingest inputs
         worker.set_progress(0, 100, "Initialize")
 
         if not is_update or not os.path.isfile(work_path):
@@ -1584,6 +1509,7 @@ class BlenderLightingWork(BlenderWork):
 
         blender_utils.create_collection(self.default_collection_name(), suffix=False)
 
+        # Ingest inputs
         max_inputs = len(self._task.inputs)
         for i, ipt in enumerate(self._task.inputs.mapped_items()):
             worker.set_progress((i / max_inputs) * 75, 100, "Handle input {} {}/{}".format(
@@ -1593,7 +1519,7 @@ class BlenderLightingWork(BlenderWork):
             except Exception as e:
                 import traceback
                 traceback.print_exc()
-                raise RuntimeError("Input %s is not valid: %s" % (ipt.name(), e))
+                raise RuntimeError("Input {} is not valid: {}".format(ipt.name(), e))
 
         self.post_configure_scene(job, worker)
 
@@ -1630,17 +1556,11 @@ class BlenderLightingWork(BlenderWork):
             if main_source:
                 source_path = main_source.file_path()
 
-            self._task.inputs.update_from_casting()
-
-            if type(self) is BlenderLightingWork:
-                # Add Keyshot to the inputs
-                keyshot_product = self._shot.get_keyshot_task_product(self._task)
-                if keyshot_product:
-                    self._task.inputs.add_input_from_product(keyshot_product)
-                    self._task.inputs.touch()
+            self.update_task_inputs()
+            self.configure_keyshot()
 
             missing_assets = []
-            to_update = []
+            to_ingest = []
             asset_col_lists = set()
             if kwargs.get("selected_assets"):
                 for obj in utils.selected_objects():
@@ -1651,13 +1571,9 @@ class BlenderLightingWork(BlenderWork):
                     missing_assets.append(asset_col.get("reference_id"))
                     utils.remove_all_in_collection(asset_col)
 
-            bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
-
             errors = []
             for obj_input in self._task.inputs.mapped_items():
-
                 namespace = obj_input.namespace.get()
-
                 # Get Product
                 if isinstance(obj_input, AssetActorInput):
                     product = obj_input.actor.get_actor()
@@ -1668,11 +1584,11 @@ class BlenderLightingWork(BlenderWork):
 
                 if (kwargs.get("extra_attributes") and isinstance(product, (ActorsAttributesJsonProduct,
                                                                             BlenderActorsAttributesJsonProduct))):
-                    to_update.append(obj_input)
+                    to_ingest.append(obj_input)
                 elif kwargs.get("scene_description") and isinstance(product, SceneDescriptionJson):
-                    to_update.append(obj_input)
+                    to_ingest.append(obj_input)
                 elif kwargs.get("camera") and isinstance(product, (CameraBaked, CameraAttributesJsonProduct)):
-                    to_update.append(obj_input)
+                    to_ingest.append(obj_input)
 
                 if kwargs.get("only_missing"):
                     if isinstance(product, BlenderActor) and not utils.get_root_from_reference(namespace, get_type="object"):
@@ -1683,10 +1599,13 @@ class BlenderLightingWork(BlenderWork):
                 if missing_assets:
                     if "," in namespace and \
                             any(sub_namespace in list(namespace.split(", ")) for sub_namespace in missing_assets):
-                        to_update.append(obj_input)
+                        to_ingest.append(obj_input)
                     elif namespace in missing_assets:
-                        to_update.append(obj_input)
-            for obj_input in to_update:
+                        to_ingest.append(obj_input)
+
+            bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
+            # Ingest inputs
+            for obj_input in to_ingest:
                 try:
                     self._ingest_input(FakeBlenderWorker(), source_path, obj_input, True)
                 except Exception as e:
@@ -1740,10 +1659,7 @@ class BlenderLightingWork(BlenderWork):
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender import fx as blender_fx
-
-        print("\n")
 
         if not input.enabled.get():
             return
@@ -1764,14 +1680,18 @@ class BlenderLightingWork(BlenderWork):
             self._task.inputs.remove(input.name())
 
         elif isinstance(product, BlenderActor):
-            if not isinstance(product, BlenderSceneDescription):
-                self.ingest_actor_render(input, worker)
+            self.ingest_actor_render(input, worker)
 
         elif isinstance(product, SceneDescriptionJson):
+            if isinstance(input, AssetActorInput):  # For asset of type Set
+                asset = input.asset.get()
+            else:
+                asset = None
             product.read_and_apply(BlenderSceneDescription,
-                                 sd_version=input.version.get(),
-                                 asset_visitor=None,
-                                 id_matching=self._shot.scene_description_id_matching())
+                                   sd_version=input.version.get(),
+                                   asset_visitor=None,
+                                   id_matching=self._shot.scene_description_id_matching(asset),
+                                   messager=worker.message)
 
         elif isinstance(product, MayaActorAnimBaked):
             self.ingest_anim_baked(input, worker)
@@ -1800,21 +1720,10 @@ class BlenderLightingWork(BlenderWork):
                         blender_fx.set_attributes_on_particles(ctrl[0], objects=emitters)
                         blender_fx.bake_particles(emitters)
 
+        # Very weak condition but allow to drag and drop blend file into the input as Keyshot
         elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend"\
                 and not self._shot.name() in product.get_direct_read_path():
             self.ingest_keyshot(worker, input=input)
-
-        """
-        elif isinstance(product, CameraDistanceJsonProduct) and not is_update:
-            actors = [act for act in self._task.inputs.mapped_items() if isinstance(act, AssetActorInput)]
-            camera_json = next(ipt.product.get() for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
-                              and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
-
-            focal_animation = camera_json.get_value("focalLength")
-            max_focal = max(focal_animation.values())
-
-            #product.read_and_apply(worker, actors, focal=max_focal, blender=True)
-        """
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         pass
@@ -1824,30 +1733,12 @@ class BlenderLightingWork(BlenderWork):
         super(BlenderLightingWork, self).configure_scene(worker, source_path)
         self.create_view_layers()  # Maybe wrong name for this function
 
-    def post_configure_scene(self, job, worker):
-        import json
-        from smks_studio.flow.common.dcc_scripts.blender.utils import set_file_outputs_from_dict
-        render_layers = self.root().project().common_resources.render_layers
-        render_layers_path = render_layers.get_direct_read_path()
-
-        if not render_layers_path or not os.path.isfile(render_layers_path):
-            worker.warning("Cannot apply file outputs, cannot find Render Layers JSON")
-            return
-        worker.message("Apply file outputs from {}".format(render_layers.path()))
-        with open(render_layers_path, 'r') as layers_file:
-            file_outputs = json.load(layers_file)
-
-        set_file_outputs_from_dict(file_outputs)
-
     def configure_blender(self, scene=None):
         """
         configure render settings from the project render settings within CommonResource
         :param bpy.types.Scene scene: blender scene to configure
         """
         import bpy
-
-        from smks_studio.flow.common.dcc_scripts.blender.lighting \
-            import apply_render_settings_from_json_file
         super(BlenderLightingWork, self).configure_blender()
 
         first, last = self._shot.montage.get_scene_range()
@@ -1860,10 +1751,6 @@ class BlenderLightingWork(BlenderWork):
         scene.frame_end = last
 
         scene.frame_set(first)
-
-        project = self.root().project()
-        json_file = self._task.inputs.add_input_from_file(project.common_resources.render_settings)
-        apply_render_settings_from_json_file(json_file.path(), create_comp_tree=False)
 
     def is_actor_anim(self, namespace):
         """
@@ -2040,41 +1927,51 @@ class BlenderLightingWork(BlenderWork):
             set_active_collection, get_user_cameras
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         import bpy
+        old_cam = None
 
         if is_update:
             try:
                 old_cam = blender_utils.get_camera(self._shot.get_cameras())
             except ValueError as error:
-                worker.info(error)
+                worker.message(error)
             else:
                 old_cam.name = "old_cam"
                 bpy.ops.outliner.orphans_purge()  # Delete camera cache file
 
         product = input.product.get()
+        product_path = product.get_direct_read_path()
+        ext = os.path.splitext(product_path)[-1]
 
         root_col = create_collection(self.default_collection_name(), suffix=False)
         cam_col = create_collection("CM", suffix=False, parent=root_col)
         set_active_collection(cam_col.name)
-        import_alembic(product.get_direct_read_path(), "", SKIP_IF_EXISTS,
-                       set_frame_range=False)
+        imported = import_alembic(alembic_path=product_path,
+                                  namespace="",
+                                  if_exists_behavior=SKIP_IF_EXISTS,
+                                  set_frame_range=False)
+        blender_utils.apply_pipeline_scale(imported, ext, product.export_origin.get(),
+                                           product.scale_info.get(), apply_transform=False)
+        for obj in imported:
+            if obj.type != "CAMERA":
+                blender_utils.remove(obj)
 
         camera_json = next(ipt for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
                        and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
 
+        try:
+            camera = get_camera(self._shot.get_cameras())
+        except ValueError:
+            camera = get_user_cameras()[0]
+
         if camera_json:
             product = camera_json.product.get()
-            try:
-                camera = get_camera(self._shot.get_cameras())
-            except ValueError:
-                camera = get_user_cameras()[0]
             product.read_and_apply(camera)
 
-        if is_update:
-            cam = bpy.context.object
-            cam.data = old_cam.data
+        if is_update and old_cam:
+            camera.data = old_cam.data
             bpy.data.objects.remove(old_cam)
 
-            return cam
+        return camera
 
     def ingest_keyshot(self, worker, input=None):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
@@ -2244,9 +2141,9 @@ class BlenderConfoAnimWork(BlenderLightingWork):
 
     def render_blast(self, job, worker):
         import bpy
-        from smks_studio.flow.burrow.products.images.render import BlenderRenderProduct
+        from smks_studio.flow.burrow.products.images.render import BlenderLightingRenderProduct
 
-        render_product = self._task.get_product_of_type(BlenderRenderProduct, create=True)
+        render_product = self._task.get_product_of_type(BlenderLightingRenderProduct, create=True)
         bpy.context.scene.render.filepath = render_product.folder.path() + ".####"
 
         bpy.ops.render.render(animation=True)

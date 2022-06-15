@@ -19,7 +19,7 @@ logger = logging.getLogger('kabaret.smks_studio.blender')
 def print_message(text, *args):
     logger.debug(text, *args)
 
-
+ADDON_FOLDER = 'T:\TOOLZ\SCRIPT\Blender\Addon'
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
 blender_id_suffix_regex = re.compile(r"\.(\d{3})$")
 
@@ -82,7 +82,6 @@ def set_render_settings(gpu=True, cpu=False, tile_size=256):
     """
     https://blender.stackexchange.com/questions/187962/blender-2-82-does-not-appear-to-be-using-gpu
     """
-
 
     preferences = bpy.context.preferences
     cycles_preferences = preferences.addons["cycles"].preferences
@@ -353,7 +352,7 @@ def get_id(id):
     try:
         int_id = int(re.findall(r"\d+$", id)[0])
     except Exception as e:
-        print("Cannot find id number in %s: %s" % (id, e))
+        print("Cannot find id number in {}: {}".format(id, e))
 
     return int_id
 
@@ -421,7 +420,7 @@ def clone_collection(collection):
 
 
 def import_external_scene(filepath, collection_pattern, id=None, link=True,
-                          instanciate=True, destination=None):
+                          instanciate=True, destination=None, with_worlds=False):
     """
         Import external collection
 
@@ -432,7 +431,7 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True,
             instanciate (bool): to import a collection instance (Default is Trye)
             id (str): the id of the collection, usefull to numerotate (Default is None)
             destination (blender scene or collection): the scene to link the collection (Default is None)
-
+            with_worlds (bool): Also imports blender's worlds objects
         Returns:
             list: all collections or collection instances imported
         """
@@ -446,15 +445,24 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True,
         if not link:
             external_cols = [clone_collection(col) for col in external_cols]
 
+    external_worlds = None
+
     #  External cols can be empty because orphan_purge can clean things inside the unused library but keeping it
     if not current_lib or not external_cols:
         with bpy.data.libraries.load(filepath=filepath, link=link) as (data_src, data_dst):
             data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
+            data_dst.worlds = data_src.worlds
+
         current_lib = get_library(filepath)
+        external_worlds = data_dst.worlds
         external_cols = data_dst.collections
 
     imported = []
     for col in external_cols:
+        # Don't import the collection if it's inside another collection
+        # (as it will already be imported with the parent collection)
+        if get_collection_parent(col):
+            continue
         if not id:
             id = col.name
         int_id = get_id(id)
@@ -490,9 +498,11 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True,
             for obj in col.all_objects:
                 obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
 
+    if with_worlds:
+        bpy.context.scene.world = external_worlds[0]
+
     # Remove_corresponding lib if not used
     if current_lib and not current_lib.users_id:
-        print("WARNING: {} is not used".format(current_lib))
         bpy.data.libraries.remove(current_lib)
     return imported
 
@@ -569,8 +579,6 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
             messager("Collection {} already exists".format(collection_name))
             continue
 
-        col.name = collection_name
-
         if instanciate:
             print("Search for %s" % collection_name)
             try:
@@ -591,13 +599,13 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
             else:
                 print("FOUND {}".format(instance))
 
-            print("INSTANTIATE {}".format(collection_name))
+            print("INSTANTIATE {} with {}".format(collection_name, col.name))
             if not instance or instance.instance_type != "COLLECTION":
                 instance = bpy.data.objects.new(collection_name, None)
                 instance.instance_type = "COLLECTION"
 
             try:
-                existing_collection = bpy.data.collections[col.name]
+                existing_collection = bpy.data.collections[collection_name]
             except KeyError:
                 pass
             else:
@@ -619,11 +627,11 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
             cols.add(instance)
 
         else:
+            col.name = collection_name
             print("LINK Collection {}".format(col))
             destination.children.link(col)
 
             col.make_local()
-            col.name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
 
             for child in col.children:
                 child.make_local()
@@ -1078,10 +1086,11 @@ def export_alembic(destination_file, objects_to_export, start=-1, end=-1, export
                               end=end, selected=True)
 
 
-def apply_pipeline_scale(objects, ext, export_origin, scale_info):
+def apply_pipeline_scale(objects, ext, export_origin, scale_info, apply_transform=True):
     """
     Apply the proper scale considering the export origin and the scale that has already been applied.
     Also see : https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
+    :param apply_transform: Apply transforms (freeze transform for Maya guys)
     :param list objects: Objects imported which the scale will be apply
     :param str ext: Extension of the import (can be .abc, .fbx)
     :param str export_origin: Origin of the export (can be "Maya", "Blender", "Houdini"
@@ -1100,7 +1109,7 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
         else:
             scale = 1 / scale_info
 
-    apply_scale(object_list=objects, scale=(scale, scale, scale), apply_transform=True)
+    apply_scale(object_list=objects, scale=(scale, scale, scale), apply_transform=apply_transform)
     return scale, objects
 
 
@@ -1209,8 +1218,13 @@ def reset_normals(objects):
 
 
 def get_camera(names):
+    """
+    Return the first camera found in the scene that match with names list or name
+    :param names: Names of the camera to found in the scene
+    :type names: (list/str)
+    :return: Blender camera object
+    """
     import fnmatch
-
     if not isinstance(names, list):
         names = [names]
 

@@ -32,7 +32,6 @@ class ProdTrackerAction(SmksAction):
             ui['icon'] = prod_tracker.ICON
 
 
-
 class ProdTrackerClient(flow.Object):
 
     def __init__(self, parent, name):

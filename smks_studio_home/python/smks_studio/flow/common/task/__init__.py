@@ -16,7 +16,7 @@ from smks_kabaret.utils import find_attr_in_parents
 from smks_studio.flow.common.user import UserType, AssignedUser
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
-
+from .status import SmksTaskStatusChoice
 
 from ..file.path import FolderMixin
 
@@ -323,7 +323,6 @@ class Task(SmksObject, FolderMixin):
 
     status = flow.Param(TaskStatusValue.default(), TaskStatusValue).ui(hidden=True)
     explore = flow.Child(ExploreTaskAction).ui(hidden=True)
-    head = flow.Computed().ui(editor='label', label="")
     assigned = flow.Child(AssignedUser).ui(hidden=True)
 
     _order = flow.Param(0)

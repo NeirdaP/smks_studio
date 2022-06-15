@@ -50,6 +50,9 @@ class ResetCamAction(SmksAction):
 
 class MayaCamWork(MayaAnimWork):
 
+    def get_valid_versions(self):
+        return self.file.get_valid_versions()
+
     def pre_build_work(self):
         pass
 
@@ -113,6 +116,12 @@ class CameraTask(BaseAnimTask):
         super(CameraTask, self).__init__(parent, name)
         # if not len(self.inputs):
         #     self.reset_camera()
+
+    def available_work_types(self):
+        return [MayaAnimCamWork]
+
+    def get_default_work_type(self, for_basename=''):
+        return MayaAnimCamWork
 
     def reset_camera(self, wait=False):
         import time

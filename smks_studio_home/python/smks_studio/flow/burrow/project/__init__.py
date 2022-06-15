@@ -28,7 +28,7 @@ from smks_studio.flow.common.jobs.batch import Batches
 
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.file.blender import BlenderScene
-from smks_studio.flow.common.file.blender import BlenderCommonResource
+from smks_studio.flow.common.file.blender import BlenderCommonResource, BlenderRenderSet
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.file import Folder, File
 from smks_studio.flow.common.action.video import ConversionPresets
@@ -265,8 +265,8 @@ class CommonResources(SmksObject, FolderMixin):
     ICON = 'bank'
 
     with flow.group("Lookdev"):
-        lookdev_render_set = flow.Child(BlenderCommonResource)
-        lookdev_render_set_character = flow.Child(BlenderCommonResource)
+        lookdev_render_set = flow.Child(BlenderRenderSet)
+        lookdev_render_set_character = flow.Child(BlenderRenderSet)
         surfacing_base_file = flow.Child(SubstanceCommonProject)
 
     with flow.group("Lighting"):
@@ -538,13 +538,19 @@ class BurrowProject(SmksProject):
         else:
             client = self.admin.production_tracker.kitsu
 
-
-        if self._prod_tracker_attempt < 2 and auto_connect and not client.is_connected():
+        if self._prod_tracker_attempt < 1 and auto_connect and not client.is_connected():
             try:
                 client.connect()
             except Exception:
                 self._prod_tracker_attempt += 1
                 logging.getLogger('kabaret.smks_studio').error("Cannot connect Prod Tracker Client")
+            else:
+                statuses = self.admin.task_statuses
+                relations = statuses._mng.relations()
+                for param in relations:
+                    if isinstance(param, flow.Param):
+                        value = getattr(statuses, param.name)
+                        client.ensure_status_exists(value.get())
         return client
     
     def update_current_user_tasks(self):

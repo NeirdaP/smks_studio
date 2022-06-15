@@ -191,15 +191,15 @@ class ForSetupInput(VersionableInput):
             nodes = maya_utils.import_file(input_path, preserve_references=False)
 
             # If it is an FBX we need to freeze transform the rotation and scale
-            maya_utils.clean_transforms(maya_utils.ls("|*"))
+            maya_utils.apply_transforms(maya_utils.ls("|*"))
             maya_utils.remove_transforms(maya_utils.ls("*"))
-            maya_utils.clean_transforms(maya_utils.ls("*"))
+            maya_utils.apply_transforms(maya_utils.ls("*"))
 
             maya_utils.apply_pipeline_scale(maya_utils.ls("*"), ext,
                                             source.export_origin.get(),
                                             source.scale_info.get())
 
-            maya_utils.clean_transforms(maya_utils.ls("*"))
+            maya_utils.apply_transforms(maya_utils.ls("*"))
 
         maya_utils.conform_objects_names(messager=worker.message)
 

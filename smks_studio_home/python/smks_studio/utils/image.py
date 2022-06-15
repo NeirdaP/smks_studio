@@ -9,79 +9,62 @@ def default_progress_visitor(message, progress):
     print(message, "%s%%" % (progress*100))
 
 
-def resize_images_from_folder(source_path, destination_path, new_resolution, progress_vistor=None):
+def resize_images_from_folder(source_folder_path, destination_folder_path, new_resolution, progress_vistor=None):
     """
-    :param source_path: folder which contains images to resize
-    :param destination_path: destination folder
+    Resize all images from a given folder into a destination with the given resolution by using
+    OpenImageIO.
+    :param source_folder_path: folder which contains images to resize
+    :param destination_folder_path: destination folder
     :param new_resolution: destination resolution
-    :type new_resolution: int
-    """
-    from PIL import Image, ImageDraw, ImageFont
-
-    if not progress_vistor:
-        progress_vistor = default_progress_visitor
-
-    # Creation des dossiers destinations
-    if not os.path.exists(destination_path):
-        try:
-            os.makedirs(destination_path)
-        except Exception as e:  # get Exception or OSError
-            raise
-
-    # -------------------------------------------------------------------------------------------------------------------------------------#
-    elements = os.listdir(source_path)
-    files_count = float(len(elements))
-    for i, src_file in enumerate(elements):
-        full_path = os.path.join(source_path, src_file)
-        if is_image(full_path):
-            img = Image.open(full_path)
-            dst_file = os.path.join(destination_path, src_file)
-            img.resize((new_resolution, new_resolution)).save(dst_file)
-            progress_vistor("Resize %s into %sx%s -> %s" % (src_file, new_resolution, new_resolution, dst_file),
-                            float(i)/files_count)
-
-
-def reduce_images_from_folder(source_path, destination_path, new_resolution, progress_vistor=None):
-    """get_product_images_info
-    :param source_path: folder which contains images to resize
-    :param destination_path: destination folder
-    :param new_resolution: destination resolution
+    :param progress_vistor: visitor function
     :type new_resolution: int
     """
     import shutil
-    from qtpy import QtCore, QtGui
+    import OpenImageIO as oiio
 
     if not progress_vistor:
         progress_vistor = default_progress_visitor
 
-    # Creation des dossiers destinations
-    if not os.path.exists(destination_path):
+    # Creation of destination folder
+    if not os.path.exists(destination_folder_path):
         try:
-            os.makedirs(destination_path)
+            os.makedirs(destination_folder_path)
         except FileExistsError as e:  # get Exception or OSError
             raise
 
-    # -------------------------------------------------------------------------------------------------------------------------------------#
-    elements = os.listdir(source_path)
+    elements = os.listdir(source_folder_path)
     files_count = float(len(elements))
     for i, src_file in enumerate(elements):
-        full_path = os.path.join(source_path, src_file)
-        if os.path.isfile(full_path) and is_image(full_path):
-            img = QtGui.QImage(full_path)
-            dst_file = os.path.join(destination_path, src_file)
-            if new_resolution < img.width():
-                img = img.scaled(new_resolution, new_resolution, QtCore.Qt.KeepAspectRatio)
-                progress_vistor("Resize %s into %sx%s -> %s" % (src_file, new_resolution, new_resolution, dst_file),
+        full_image_path = os.path.join(source_folder_path, src_file)
+        if os.path.isfile(full_image_path) and is_image(full_image_path):
+            destination_image_path = os.path.join(destination_folder_path, src_file)
+
+            image_input = oiio.ImageInput.open(full_image_path)  # Needed to get channels info
+            image_buf = oiio.ImageBuf(full_image_path)  # Needed to use ImageBufAlgo function
+
+            image_info = image_input.spec()
+            if new_resolution < image_info.width:
+                # Specify all channels info into the new image spec info object
+                resized_spec_info = oiio.ImageSpec(new_resolution, new_resolution, image_info.nchannels, oiio.UNKNOWN)
+                resized_spec_info.channelformats = image_info.channelformats
+                resized_spec_info.format = image_info.format
+                resized_spec_info.channelnames = image_info.channelnames
+                resized_image_buf = oiio.ImageBuf(resized_spec_info)
+
+                oiio.ImageBufAlgo.resize(resized_image_buf, image_buf)
+                oiio.ImageInput.close(image_input)
+                progress_vistor("Resize %s into %sx%s -> %s" % (src_file, new_resolution, new_resolution,
+                                                                destination_image_path),
                                 float(i) / files_count)
+
+                if not resized_image_buf.write(destination_image_path):
+                    progress_vistor("Cannot save {}".format(destination_image_path),
+                                    float(i) / files_count)
+                    shutil.copyfile(full_image_path, destination_image_path)
             else:
+                shutil.copyfile(full_image_path, destination_image_path)
                 progress_vistor("%s is smaller than %sx%s, save as it" % (src_file, new_resolution, new_resolution),
                                 float(i) / files_count)
-            try:
-                img.save(dst_file)
-            except Exception as e:
-                progress_vistor("Cannot save %s due to %s" % (dst_file, e),
-                                float(i) / files_count)
-                shutil.copyfile(full_path, dst_file)
 
 
 def burn_text_blender_rendered(path, dest, alignX="right", alignY="top", sizeFont=12, logo_size=(0.1, 0.1),

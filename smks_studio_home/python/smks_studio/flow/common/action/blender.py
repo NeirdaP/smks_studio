@@ -9,6 +9,7 @@ from smks_kabaret.flow.action import SmksAction
 
 from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
 
+
 class SupaSaveAction(SmksAction):
     """
     Action that save the blender scene and publish the scene (and validate if the param is True)
@@ -18,6 +19,7 @@ class SupaSaveAction(SmksAction):
 
     publish_message = flow.Param('')
     validate = flow.Param(True).ui(editor='bool')
+    supervisor_review = flow.BoolParam(False).ui("Sets Status to SUP REV")
 
     def needs_dialog(self):
         return True
@@ -37,7 +39,6 @@ class SupaSaveAction(SmksAction):
             logger.info("No work file has been founded in {}, are you out of the pipeline ?", self._work)
         else:
             return work_file
-
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.blender import utils
@@ -62,31 +63,94 @@ class SupaSaveAction(SmksAction):
 
             self._work.touch()
 
+        smks_task_statuses = self.root().project().admin.task_statuses
+        task_tracker = self._work.get_task().status
+        status = smks_task_statuses.work_in_progress.get().upper()
+        if self.supervisor_review.get():
+            status = smks_task_statuses.supervisor_review.get().upper()
+
+        task_tracker.publish_status(status, self.publish_message.get())
+
 
 class BlenderContext(SmksObject):
 
     _task = flow.Parent(4)
     _blender_edit = flow.Parent()
+    _work = flow.Parent()
 
     supa_save = flow.Child(SupaSaveAction)
 
+    def print_render_config(self, scene):
+        import bpy
+        cprefs = bpy.context.preferences.addons['cycles'].preferences
+        print("RENDER CONFIG\n\tEngine", scene.render.engine,
+              "\n\tDevice", scene.cycles.device,
+              "\n\tGPU", cprefs.compute_device_type,
+              [device for device in cprefs.devices if device.use])
+
+    def render_handler(self, scene):
+        import sys
+        import bpy
+
+        print("\n" * 4, "RENDER INIT {}".format(scene))
+        if os.environ.get("SMKS_BLENDER_USE_SCENE_SETTINGS", "True") == "True":
+            self._work.configure_compo_outputs(scene)
+        else:
+            self._work.configure_blender_render_from_project(scene)
+        self.print_render_config(scene)
+        metadata = os.environ.get('SMKS_BLENDER_RENDER_METADATA')
+        if metadata:
+            scene.render.use_stamp_note = True
+            bpy.context.scene.render.stamp_note_text = metadata
+        print("\n" * 4)
+        sys.stdout.flush()
+
     def load(self):
         """
-        function called when blender is kabaret session is loaded
+        Function called when blender is kabaret session is loaded
         """
         import bpy
-        # if not self._blender_edit.is_batch_mode(''):
-        #     session = self.root().session()
-        #     session.create_view(bl_space_type="SEQUENCE_EDITOR")
         from smks_studio.flow.common.dcc_scripts.blender import utils
-
+        from bpy.app.handlers import persistent
         if not bpy.app.background:
-            logger = logging.getLogger('kabaret.smks_studio.blender')
+            self.configure_scene()
+            session = self.root().session()
+            session.create_view(bl_space_type="VIEW_3D")
+            session.create_view(bl_space_type="NODE_EDITOR")
+            self.render_handler(bpy.context.scene)
+            self.load_addons()
+        else:
+            @persistent
+            def render_handler(scene):
+                self.render_handler(scene)
 
-            # We set the viewports to wireframe to optimize the opening of Blender
-            logger.info("Set viewports to Solid")
-            current_shading_types = utils.get_viewports_shading_type()
-            utils.set_viewports_shading_type(len(current_shading_types) * ['SOLID'])
+            bpy.app.handlers.render_init.append(render_handler)
+
+
+    def load_addons(self):
+        """
+        Load add ons inside the Blender Add On Folder
+        """
+        import bpy
+        # Todo: Get the folder in an other way if we wants other Blender env
+        addon_folder = self.root().project().get_environment("Blender").addon_folder.get()
+        for file in os.scandir(addon_folder):  # type: os.DirEntry
+            # Need the option overwrite set to True to not have operator error
+            bpy.ops.preferences.addon_install(overwrite=True, filepath=os.path.normpath(file.path))
+            module_name = os.path.basename(file.path).split(".")[0]
+            bpy.ops.preferences.addon_enable(module=module_name)
+
+    def configure_scene(self):
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        import bpy
+        logger = logging.getLogger('kabaret.smks_studio.blender')
+        # We set the viewports to wireframe to optimize the opening of Blender
+        logger.info("Set viewports to Solid")
+        current_shading_types = utils.get_viewports_shading_type()
+        utils.set_viewports_shading_type(len(current_shading_types) * ['SOLID'])
+
+        logger.info("Make background not transparent")
+        bpy.context.scene.render.film_transparent = False
 
 
 class DefaultBlenderContext(BlenderContext):

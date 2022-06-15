@@ -80,17 +80,6 @@ class OpenEmptyRumbaAction(RumbaEdit):
         return None
 
 
-class OpenEmptyMaxAction(MaxEdit):
-
-    def _get_edited_path(self, button):
-        return None
-
-    def _get_command_args(self, button):
-        '''Overridden to not use any filename'''
-        executable = self._get_executable(button)
-        return [executable]
-
-
 class EmptyNukeContext(NukeContextTools):
     message = flow.Label('<h4><font color="orange">Empty Nuke disconnected from any Assets or Shots</font></h4>')
 

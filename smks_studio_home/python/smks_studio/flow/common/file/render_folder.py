@@ -344,4 +344,3 @@ class RenderFolder(ReviewableFolder):
 
     def get_extension(self):
         return self.render.render.settings.sequence_settings.extension.resolved()
-

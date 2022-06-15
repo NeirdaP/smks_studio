@@ -30,10 +30,10 @@ class SubstanceWorkContext(SubstanceContext):
         textures_path = textures_product.get_direct_write_path()
         if not os.path.isdir(textures_path):
             textures_product.file.add_to_versioning()
-        self.install_plugin(os.path.join(os.path.dirname(__file__), "supa_maps_export"), dict(
+        self.install_plugin(env, os.path.join(os.path.dirname(__file__), "supa_maps_export"), dict(
             export_path=textures_path,
-            project=project.name())
-                            )
+            project=project.name()
+        ))
 
 
 class SubstanceWork(Work):

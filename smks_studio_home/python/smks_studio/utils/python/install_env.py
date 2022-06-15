@@ -10,9 +10,11 @@ def install_python_environment():
     import os
     import sys
 
-    system_python_dir = os.getenv("PYTHON3DIR")
+    python3 = sys.version[0] == '3'
+
+    system_python_dir = os.getenv("PYTHON3DIR" if python3 else "PYTHON2DIR")
     if not system_python_dir or not os.path.isdir(system_python_dir):
-        system_python_dir = DEFAULT_PYTHON3_DIR
+        system_python_dir = DEFAULT_PYTHON3_DIR if python3 else DEFAULT_PYTHON_DIR
     virtual_env_path = os.path.join(system_python_dir, "smks_env", "Scripts")
     if not os.path.isdir(virtual_env_path):
         print("=" * 20 +
@@ -20,6 +22,7 @@ def install_python_environment():
               + "=" * 20)
         return
     activate_this = os.path.join(virtual_env_path, "activate_this.py")
+    print("\tPython3: %r\n" % python3)
     print("=" * 20 + "\n\n\tINFO: Installation of Python environment: %r\n\n" % activate_this + "=" * 20)
     exec(open(activate_this).read(), {'__file__': activate_this})
     try:

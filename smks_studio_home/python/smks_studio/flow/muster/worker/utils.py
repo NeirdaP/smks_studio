@@ -211,7 +211,10 @@ def submit_job(session, template_id, project_name, env, parent_id,
             newJob.attributeSetString('frames_range', frames_range)
 
         for key, value in specific_params.items():
-            getattr(newJob, "attributeSet%s" % value[0].title())(key, value[1])
+            try:
+                getattr(newJob, "attributeSet{}".format(value[0].title()))(key, value[1])
+            except ValueError as e:
+                sys.stderr.write("Cannot set attribute {} {}\n".format(key, e))
 
         # newJob.attributeSetString('SMKS_STUDIO_HOME', os.path.dirname(os.path.dirname(smks_studio.__file__)))
 

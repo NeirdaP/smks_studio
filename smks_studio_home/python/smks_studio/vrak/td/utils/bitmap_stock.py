@@ -11,12 +11,10 @@ import glob
 
 from vrak.entities._base_entities import Geom, Light, Shader, Util
 from vrak.entities._base_entities import Param, ChoiceParam, BoolParam
-
-
-
+from smks_studio.utils.file import get_user_disk
 
 class BitmapStock(Geom):
-    path = Param('E:/')
+    path = Param(get_user_disk())
 
     def get_report(self, app):
         report = super(BitmapStock, self).get_report(app)
@@ -33,10 +31,10 @@ class BitmapStock(Geom):
 
         bitmap_buffers = cook_context.get_vray().utils.findByType('BitmapBuffer')
         if len(bitmap_buffers) > 0:
-            with cook_context.log_section('Copying %s bitmaps...'%(len(bitmap_buffers))):
+            with cook_context.log_section('Copying %s bitmaps...' % (len(bitmap_buffers))):
                 inc = 1
                 for bitmap in bitmap_buffers:
-                    cook_context.log('Copying bitmap %s/%s...'%(inc, len(bitmap_buffers),))
+                    cook_context.log('Copying bitmap %s/%s...' % (inc, len(bitmap_buffers),))
                     bitmap_file = bitmap.get('file')
                     if os.path.exists(bitmap_file):
                         bitmap_map = os.path.split(bitmap_file)

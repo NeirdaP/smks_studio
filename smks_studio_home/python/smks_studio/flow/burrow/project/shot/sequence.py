@@ -15,7 +15,9 @@ from smks_studio.flow.burrow.project.shot import Montage
 from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.task.tasks import TasksGroupTask
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
+from smks_kabaret.flow import indexed_relation
 from smks_studio.utils.flow_utils import ActionMirror
+from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
 from smks_studio.flow.burrow.project.asset import CameraAsset
 
 
@@ -294,6 +296,12 @@ class Sequence(TasksGroupTask):
     def is_sequence(self):
         return True
 
+    def is_master_shot(self):
+        return True
+
+    def get_keyshot(self):
+        return self
+
     def get_montage(self):
         return self.montage
 
@@ -350,7 +358,6 @@ class Sequence(TasksGroupTask):
                     'first': shot.montage.first.get(),
                     'last': shot.montage.last.get(),
                     'casting': shot.get_casting_info(base_casting),
-                    'cameras': shot.get_cameras(),
                     'anim_scene': shot.path(),
                 }
             )
@@ -411,6 +418,8 @@ class Sequence(TasksGroupTask):
         return ["*%s*:CM*" % self.name(), "*%s*:*:CM*" % self.name(), "*%s*:supa_cam*" % self.name(),
                 "*%s*:camera*" % self.name()]
 
+    def get_film(self):
+        return self.film
     def scene_description_id_matching(self, for_asset_parent=None):
         """
         :return: a dict of (item_child_namespace -> item_real_namespace) for each casting item
@@ -433,7 +442,9 @@ class CreateSequenceAction(SmksAction):
     _sequences = flow.Parent()
 
     sequence_name = flow.Param('SEQ0001')
-
+    connect_to_prod_tracker = indexed_relation(flow.Param(True, SendToProdTrackerValue), 10).ui(
+        tooltip="Creates the sequence in production tracker if it does not already exist"
+    )
     OK = 'Create'
     DEFAULT_MESSAGE = "Create a new sequence:"
 
@@ -454,7 +465,18 @@ class CreateSequenceAction(SmksAction):
         new_seq = self._sequences.add(seq_name)
         project = self.root().project()
 
+        # Connect to prod tracker
+        # We add a shot in the corresponding prod tracker's sequence with the name
+        # contained in self.root().project().admin.production_tracker.sequence_name
+
+        if self.connect_to_prod_tracker.get() and self.root().project().admin.production_tracker.is_enabled():
+            prod_tracker = self.root().project().production_tracker_client()
+            shot_name = self.root().project().admin.production_tracker.sequence_name.get()
+            film = self._sequences.get_film()
+            prod_tracker.ensure_shot_exists(film.name(), seq_name, shot_name)
+
         self.message.set('Sequence %r created.' % (seq_name,))
+
         self._sequences.touch()
 
 
@@ -492,4 +514,5 @@ class Sequences(SmksMap, FolderMixin):
     def path_basename(self):
         return super(Sequences, self).path_basename().upper()
 
-
+    def get_film(self):
+        return self.film

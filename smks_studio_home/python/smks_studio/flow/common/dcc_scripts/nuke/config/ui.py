@@ -8,6 +8,7 @@
 '''
 
 import os, logging
+import sys
 
 from qtpy import QtCore, QtWidgets
 
@@ -312,7 +313,9 @@ def install_kabaret():
         import traceback
         logging.getLogger('kabaret.context.nuke').error(traceback.format_exc())
         raise
-
+    sys.stdin.flush()
+    sys.stdout.flush()
+    sys.stderr.flush()
 
 def generic_init():
     install_kabaret()

@@ -133,7 +133,6 @@ class CleanSubCastingAction(SmksAction):
         self._casting_item.clean_sub_casting()
 
 
-
 class ToggleCastingItemAction(SmksAction):
 
     _casted = flow.Parent()
@@ -375,6 +374,43 @@ class AddSetAndContentToCasting(flow.ConnectAction):
         self._casting.touch()
 
 
+class UpdateSetContentInCasting(flow.ConnectAction):
+
+    _casting = flow.Parent()
+
+    def get_existing_sets(self, objects):
+        from ..asset import SetTask
+        sets = [o for o in objects if isinstance(o, SetTask)]
+        dropable_objects = []
+        mapped_names = self._casting.mapped_names()
+
+        for set in sets:
+            if not set.oid().startswith(self._casting.oid()):
+                if any(item for item in mapped_names if item.startswith(set.name())):
+                    dropable_objects.append(set)
+        return dropable_objects
+
+    def accept_label(self, objects, urls):
+        dropable_objects = self.get_existing_sets(objects)
+        if not dropable_objects:
+            return None
+        labels = [
+            o.name().rsplit('_', 1)[0] if isinstance(o, CastingItem) else o.name()
+            for o in dropable_objects
+        ]
+        return 'Update {} content(s)'.format(', '.join(labels))
+
+    def run(self, objects, urls):
+        dropable_objects = self.get_existing_sets(objects)
+        mapped_names = self._casting.mapped_names()
+
+        for o in dropable_objects:
+            for item in mapped_names:
+                if item.startswith(o.name()):
+                    self._casting.get_mapped(item).import_sub_casting()
+        self._casting.touch()
+
+
 class AddAssetToCasting(flow.ConnectAction):
 
     _casting = flow.Parent()
@@ -480,14 +516,7 @@ class CastingChoice(flow.values.MultiChoiceValue):
         self._choices = {}
 
     def choices(self):
-        try:
-            self._choices = {i.namespace.get(): i.name() for i in self._casting.mapped_items()}
-        except:
-            return ['Error in choice list !']
-        return self._choices.keys()
-
-    def get_items_names(self):
-        return [self._choices[namespace] for namespace in self.get()]
+        return self._casting.mapped_names()
 
 
 class RemoveAssetsAction(flow.Action):
@@ -517,7 +546,7 @@ class RemoveAssetsAction(flow.Action):
             if not self.confirm_param.get():
                 self.message.set("<font color='orange'>Please confirm the removing.</font>")
                 return self.get_result(close=False)
-            self._casting.remove_assets(self.assets_to_delete.get_items_names())
+            self._casting.remove_assets(self.assets_to_delete.get())
             return self.get_result()
 
 
@@ -579,6 +608,7 @@ class Casting(SmksMap):
     _group = flow.Parent()
 
     _add_set_and_content = flow.Child(AddSetAndContentToCasting)
+    _update_set_content = flow.Child(UpdateSetContentInCasting)
     _add_asset = flow.Child(AddAssetToCasting)
     _remove_asset = flow.Child(RemoveAssetFromCasting)
     _add_missing = flow.Child(AddMissingAssetToCasting)

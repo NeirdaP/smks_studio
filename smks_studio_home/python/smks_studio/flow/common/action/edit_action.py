@@ -69,6 +69,9 @@ class EditAction(SmksAction):
         return namespace
 
     def get_environment(self):
+        """
+        :rtype: smks_studio.flow.common.action.environment.Environment
+        """
         namespace = self.get_env_namespace()
         return self.root().project().get_environment(namespace)
 
