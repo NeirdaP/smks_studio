@@ -174,6 +174,16 @@ class PythonTemplate(MTemplateAPI.MTemplate):
         clientTemplatePreferences["PYTHONCMD"] = os.path.join(basePath, baseModule)
         return 1
 
+    def onBuildEnvironment(self, job, chunk, clientTemplatePreferences, existingEnvironment):
+
+        environment = existingEnvironment
+
+        python_path = "P:/DEV/dev/smks_studio_muster_test/smks_studio_home/python"
+
+        environment.setValue('PYTHONPATH', python_path)
+
+        return environment
+
 
 ''' Create an instance of the template class and install it into the template manager context '''
 template = PythonTemplate()

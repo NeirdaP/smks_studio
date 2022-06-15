@@ -120,10 +120,20 @@ class DispatcherTaskMixin(object):
         conversion_job.setTemplateID(73)
         conversion_job.setPriority(1000)
         conversion_job.setParentId(72202)
+
+        # Set Script attribute
         script = "P:/DEV/dev/smks_studio_muster_test/smks_studio_home/python/smks_studio/bash/execute_flow_method.py"
-
         conversion_job.attributeSetString("job_file", script)
+        """
+        # Set flags attribute
+        smks_folder = self.get_smks_output_folder(job)
+        send_render_action = smks_folder.send_to_prod_tracker
+        prod_tracker_task_id = self.get_prod_tracker_task_id()
 
+        smks_folder.do_validate_last_version()
+        conversion_job.attributeSetString("SCRIPTFLAGS", send_render_action.oid())
+        conversion_job.attributeSetString("")
+        """
         err = MClientAPI.ActionSendJob(session, conversion_job)
 
         if err.getErrorCode() != 0:

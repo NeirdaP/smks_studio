@@ -12,10 +12,7 @@ if __name__ == '__main__':
     args = json.loads(sys.argv[2])
     kwargs = dict()
 
-    try:
-        import kabaret
-    except ImportError:
-        install_python_environment()
+    install_python_environment()
 
     from kabaret.app.session import KabaretSession
     from qtpy import QtCore
