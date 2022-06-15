@@ -82,8 +82,9 @@ class MessageBoxLogger(logging.Handler):
         else:
             progress = None
 
-        msg = "%s:<br/>%s" % (datetime.datetime.now().strftime('%b %d %Hh%M'), msg)
-        self.window_parent.message_box(msg.replace('\n', '<br/>'), None, progress, info_level, id=namespace)
+        msg = "<div>{}</div>".format(msg)
+        self.window_parent.message_box(msg.replace('\n', '<br/>'), None, progress, info_level,
+                                       id=namespace)
 
     def emit(self, record):
         import threading
@@ -333,7 +334,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         import getpass
         import sys
 
-        if not debug:
+        if not debug and getpass.getuser() not in ("firegreen", "abouchafra", "rbandet", "zdurand"):
             sys.stdout = StreamRedirection(sys.stdout)
             sys.stderr = StreamRedirection(sys.stderr)
 
@@ -400,7 +401,12 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
     def create_window_manager(self):
         return SmksWindowManager.create_window(self)
 
-    def start(self, window_width_ratio=0.7, window_height_ratio=0.75):
+    def start(self, window_width_ratio=0.4, window_height_ratio=0.75, head_color=None):
+        import hashlib
+        import logging
+
+        from qtpy import QtGui
+        from smks_studio.utils import color
         from smks_kabaret.flow.actors import Run_Action
         import logging
 
@@ -439,12 +445,13 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         palette.setColor(QtGui.QPalette.AlternateBase, palette.color(QtGui.QPalette.Base).lighter())
 
         self.main_window_manager.install()
-        mw.setWindowTitle("Smks Studio")
+        mw.setWindowTitle("Smks Studio [{}]".format(self.session_name()))
+        style.apply_temporary_palette(palette)
 
         desktop_geometry = app.desktop().availableGeometry()
 
         # Main window size
-        mw.resize(desktop_geometry.width()*window_width_ratio*0.612, desktop_geometry.height()*window_height_ratio)
+        mw.resize(desktop_geometry.width()*window_width_ratio, desktop_geometry.height()*window_height_ratio)
         mw.setGeometry(
             QtWidgets.QStyle.alignedRect(
                 QtCore.Qt.LeftToRight,
@@ -649,10 +656,10 @@ def configuration_from_preset(preset_name):
 
 
 def run_session(session_name, host, port, cluster_name, db, password, debug,
-                window_width_ratio=0.7, window_height_ratio=0.75):
+                window_width_ratio=0.4270838, window_height_ratio=0.75, head_color=None):
     session = SmksGuiSession(session_name=session_name, debug=debug)
     session.cmds.Cluster.connect(host, port, cluster_name, db, password)
-    session.start(window_width_ratio, window_height_ratio)
+    session.start(window_width_ratio, window_height_ratio, head_color=head_color)
 
 
 if __name__ == '__main__':
