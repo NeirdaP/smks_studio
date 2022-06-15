@@ -123,7 +123,7 @@ class DispatcherTaskMixin(object):
         manager = MTemplateAPI.MManager.getUniqueClass()
         script = "P:/DEV/dev/smks_studio_muster_test/smks_studio/bash/execute_flow_method.py"
 
-        conversion_job.attributeSetString(manager.resolveMappingToJob(73, "SCRIPTFILE"),
+        conversion_job.attributeSetString("job_file",
                                           script)
 
         err = MClientAPI.ActionSendJob(session, conversion_job)
