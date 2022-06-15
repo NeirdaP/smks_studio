@@ -120,11 +120,9 @@ class DispatcherTaskMixin(object):
         conversion_job.setTemplateID(73)
         conversion_job.setPriority(1000)
         conversion_job.setParentId(72202)
-        manager = MTemplateAPI.MManager.getUniqueClass()
-        script = "P:/DEV/dev/smks_studio_muster_test/smks_studio/bash/execute_flow_method.py"
+        script = "P:/DEV/dev/smks_studio_muster_test/smks_studio_home/python/smks_studio/bash/execute_flow_method.py"
 
-        conversion_job.attributeSetString("job_file",
-                                          script)
+        conversion_job.attributeSetString("job_file", script)
 
         err = MClientAPI.ActionSendJob(session, conversion_job)
 
