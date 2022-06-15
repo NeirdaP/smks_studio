@@ -1,7 +1,3 @@
-[submodule "smks_studio_home/python/third_party/smks_core"]
-    path = smks_studio_home/python/third_party/smks_core
-    url = https://supamonks:supamonk09,@gitlab.com/smks/smks_core.git
-    branch = master
 [submodule "smks_studio_home/python/third_party/guibedos"]
 	path = smks_studio_home/python/third_party/guibedos
 	url = https://github.com/firegreen/guibedos.git
