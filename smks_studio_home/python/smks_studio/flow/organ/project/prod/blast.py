@@ -537,7 +537,8 @@ class SendToProdTrackerAction(SmksAction):
                                                                         (self._task.name(),
                                                                          image_folder))
                 except Exception as e:
-
+                    import traceback
+                    traceback.print_exc()
                     logging.getLogger("kabaret.smks_studio.image").error(str(e))
 
         else:
