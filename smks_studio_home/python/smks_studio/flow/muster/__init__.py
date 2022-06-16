@@ -421,6 +421,8 @@ class Muster(SmksObject):
         ]
         logging.getLogger("kabaret.smks_studio.muster").debug("Running Muster Python: %s" %
                                                               ' '.join(args))
+
+        print("Running Muster Python: %s" % ' '.join(args))
         process = subprocess.Popen(args, env=muster_env,
                                    stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, shell=True)
