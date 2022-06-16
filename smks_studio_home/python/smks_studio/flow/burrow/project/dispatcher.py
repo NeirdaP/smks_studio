@@ -127,7 +127,7 @@ class DispatcherTaskMixin(object):
         # Set file to execute
         job["job_file"] = execute_flow_method.__file__.replace(".pyc", ".py")
 
-        job["output_folder_path"] = ""
+        job["job_output_folder"] = ""
 
         # Set flags attribute
         specific_params = dict()
@@ -145,7 +145,7 @@ class DispatcherTaskMixin(object):
                 script_path=submit_job.__file__.replace('.pyc', '.py'),
                 template_id=template_id, project_name=project_name,
                 env=job_env, jobs=[job],
-                job_folder_path="VideoConversion", project_path='', frames=(0, 0, 0),
+                job_folder_path=["VideoConversion"], project_path='', frames=(0, 0, 0),
                 priority=1000, packet_size=1, pools="SUPA_ALL",
                 dept=0, paused=False,
                 specific_params=specific_params,
