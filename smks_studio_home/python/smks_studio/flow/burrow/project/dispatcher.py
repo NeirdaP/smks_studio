@@ -136,7 +136,7 @@ class DispatcherTaskMixin(object):
         prod_tracker_task_id = self.get_prod_tracker_task_id()
         # Validate rendered images to send it to prod tracker TODO: make it possible to send not validated images
         smks_folder.do_validate_last_version()
-        specific_params["SCRIPTFLAGS"] = send_render_action.oid()
+        specific_params["SCRIPTFLAGS"] = ("string", send_render_action.oid())
         additional_flags = "{{\"prod_tracker_task_id\": \"{}\", \"status\": \"{}\", \"comment\": \"{}\"}}".format(prod_tracker_task_id, status, message)
 
         muster = self.root().project().muster
@@ -146,7 +146,7 @@ class DispatcherTaskMixin(object):
                 env=job_env, jobs=[job],
                 job_folder_path=["VideoConversion"], project_path="", frames=(0, 0, 0),
                 priority=1000, packet_size=1, pools="SUPA_ALL",
-                dept="", paused=False,
+                dept="", paused=False, specific_params=specific_params,
                 extra=additional_flags,
         )
 
