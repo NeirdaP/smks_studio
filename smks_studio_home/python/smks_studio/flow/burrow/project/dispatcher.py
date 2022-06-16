@@ -138,7 +138,7 @@ class DispatcherTaskMixin(object):
         smks_folder.do_validate_last_version()
         specific_params["SCRIPTFLAGS"] = ("string", send_render_action.oid())
         additional_flags = "{{\"prod_tracker_task_id\": \"{}\", \"status\": \"{}\", \"comment\": \"{}\"}}".format(prod_tracker_task_id, status, message)
-
+        job["env"] = job_env
         muster = self.root().project().muster
         muster.run_mpython(
                 script_path=submit_job.__file__.replace(".pyc", ".py"),
