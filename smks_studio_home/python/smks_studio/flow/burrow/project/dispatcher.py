@@ -1,6 +1,9 @@
 
 import os
 import sys
+from smks_studio.flow.muster.worker import submit_job
+from smks_studio_home.python.smks_studio.bash import execute_flow_method
+from smks_studio.flow.muster import Muster
 
 
 class DispatcherTaskMixin(object):
@@ -115,29 +118,39 @@ class DispatcherTaskMixin(object):
             status = task_statuses.error.get()
 
         # Make a job to convert video on muster
-        conversion_job = MClientAPI.MJob()
-        conversion_job.setName("Prout")
-        conversion_job.setTemplateID(73)
-        conversion_job.setPriority(1000)
-        conversion_job.setParentId(72202)
+        template_id = 73
+        project_name = self.root().project().name()
+        job_env = self.get_kabaret_environment()
+        job = dict()
+        # Set job name
+        job["job_name"] = "{}_Video_Convert".format(self.name())
 
-        # Set Script attribute
-        script = "P:/DEV/dev/smks_studio_muster_test/smks_studio_home/python/smks_studio/bash/execute_flow_method.py"
-        conversion_job.attributeSetString("job_file", script)
-        """
+        # Set file to execute
+        job["job_file"] = execute_flow_method.__file__.replace(".pyc", ".py")
+
         # Set flags attribute
+        specific_params = dict()
         smks_folder = self.get_smks_output_folder(job)
         send_render_action = smks_folder.send_to_prod_tracker
         prod_tracker_task_id = self.get_prod_tracker_task_id()
-
+        # Validate rendered images to send it to prod tracker TODO: make it possible to send not validated images
         smks_folder.do_validate_last_version()
-        conversion_job.attributeSetString("SCRIPTFLAGS", send_render_action.oid())
-        conversion_job.attributeSetString("")
-        """
-        err = MClientAPI.ActionSendJob(session, conversion_job)
+        specific_params["SCRIPTFLAGS"] = send_render_action.oid()
+        additionnal_flags = "{\"prod_tracker_task_id\": \"{}\", \"status\": \"{}\", \"comment\": \"{}\"}".format(
+            prod_tracker_task_id, status, message)
 
-        if err.getErrorCode() != 0:
-            self.dispatcher_abort(session, err)
+        specific_params["ADD_FLAGS"] = additionnal_flags
+        muster = self.root().project().muster
+        muster.run_mpython(
+                script_path=submit_job.__file__.replace('.pyc', '.py'),
+                template_id=template_id, project_name=project_name,
+                env=job_env, jobs=[job],
+                job_folder_path="VideoConversion", project_path='', frames=(0, 0, 0),
+                priority=1000, packet_size=1, pools="SUPA_ALL",
+                dept=0, paused=False,
+                specific_params=specific_params,
+        )
+
         """
         # Temporary disabling sending a preview when render ends, until we find a way to not make supa-muster 
         # crash from all the conversions  
@@ -195,4 +208,14 @@ class DispatcherTaskMixin(object):
         print("Program aborted:", err.getDescription())
         MClientAPI.Disconnect(session)
         sys.exit()
+
+    def get_kabaret_environment(self):
+        env = dict()
+        for key, value in os.environ.items():
+            if 'kabaret' in key.lower():
+                if os.path.exists(value):
+                    value = os.path.abspath(value)
+                env[key] = value
+
+        return env
 
