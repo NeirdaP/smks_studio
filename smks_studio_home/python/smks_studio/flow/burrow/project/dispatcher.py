@@ -127,6 +127,8 @@ class DispatcherTaskMixin(object):
         # Set file to execute
         job["job_file"] = execute_flow_method.__file__.replace(".pyc", ".py")
 
+        job["output_folder_path"] = ""
+
         # Set flags attribute
         specific_params = dict()
         smks_folder = self.get_smks_output_folder(job)
