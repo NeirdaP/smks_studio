@@ -147,7 +147,7 @@ class DispatcherTaskMixin(object):
                 env=job_env, jobs=[job],
                 job_folder_path=["VideoConversion"], project_path='', frames=(0, 0, 0),
                 priority=1000, packet_size=1, pools="SUPA_ALL",
-                dept=0, paused=False,
+                dept="", paused=False,
                 specific_params=specific_params,
         )
 
