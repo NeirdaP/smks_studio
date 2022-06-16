@@ -2,8 +2,7 @@
 import os
 import sys
 from smks_studio.flow.muster.worker import submit_job
-from smks_studio_home.python.smks_studio.bash import execute_flow_method
-from smks_studio.flow.muster import Muster
+from smks_studio.bash import execute_flow_method
 
 
 class DispatcherTaskMixin(object):
