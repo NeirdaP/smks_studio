@@ -133,12 +133,13 @@ class DispatcherTaskMixin(object):
         specific_params = dict()
         smks_folder = self.get_smks_output_folder(job)
         send_render_action = smks_folder.send_to_prod_tracker
-        prod_tracker_task_id = self.get_prod_tracker_task_id()
+        prod_tracker_task_id = self.get_prod_tracker_task_id().get("id")
         # Validate rendered images to send it to prod tracker TODO: make it possible to send not validated images
         smks_folder.do_validate_last_version()
         specific_params["SCRIPTFLAGS"] = ("string", send_render_action.oid())
         additional_flags = "{{\"prod_tracker_task_id\": \"{}\", \"status\": \"{}\", \"comment\": \"{}\"}}".format(prod_tracker_task_id, status, message)
         job["env"] = job_env
+        job["specific_params"] = specific_params
         muster = self.root().project().muster
         muster.run_mpython(
                 script_path=submit_job.__file__.replace(".pyc", ".py"),
