@@ -11,6 +11,9 @@ if __name__ == '__main__':
     oid = sys.argv[1]
     args = json.loads(sys.argv[2])
     kwargs = dict()
+    if type(args) is dict:
+        kwargs = args
+        args = list()
 
     install_python_environment()
 

@@ -62,7 +62,7 @@ class DispatcherTaskMixin(object):
             message += "{:02d}h".format(hours)
         if minutes:
             message += "{:02d}m".format(minutes)
-        message += "{:02d}s\n".format(seconds)
+        message += "{:02d}s<br/>".format(seconds)
 
         # Get the chunks statuses and add them to message
         for chunk in chunk_list:
@@ -122,22 +122,25 @@ class DispatcherTaskMixin(object):
         job_env = self.get_kabaret_environment()
         job = dict()
         # Set job name
-        job["job_name"] = "{}_Video_Convert".format(self.name())
+        smks_folder = self.get_smks_output_folder(job)
+        job["job_name"] = "{}_Video_Convert".format(smks_folder.name())
 
         # Set file to execute
-        job["job_file"] = execute_flow_method.__file__.replace(".pyc", ".py")
-
+        job_file = execute_flow_method.__file__.replace(".pyc", ".py").replace("\\", "/")
+        job["job_file"] = job_file
         job["job_output_folder"] = ""
 
         # Set flags attribute
         specific_params = dict()
-        smks_folder = self.get_smks_output_folder(job)
+
         send_render_action = smks_folder.send_to_prod_tracker
         prod_tracker_task_id = self.get_prod_tracker_task_id().get("id")
         # Validate rendered images to send it to prod tracker TODO: make it possible to send not validated images
         smks_folder.do_validate_last_version()
-        specific_params["SCRIPTFLAGS"] = ("string", send_render_action.oid())
-        additional_flags = "{{\"prod_tracker_task_id\": \"{}\", \"status\": \"{}\", \"comment\": \"{}\"}}".format(prod_tracker_task_id, status, message)
+        specific_params["SCRIPTFLAGS"] = ("string", "{}/send_to_prod_tracker".format(send_render_action.oid()))
+        # as we need the arguments to be decoded with json, we need double quotes everywhere
+        # since single quotes are not json compatible (justification of why additional_flags is so messy)
+        additional_flags = "\"{{\\\"prod_tracker_task_id\\\": \\\"{}\\\", \\\"status\\\": \\\"{}\\\", \\\"comment\\\": \\\"{}\\\"}}\"".format(prod_tracker_task_id, status, message)
         job["env"] = job_env
         job["specific_params"] = specific_params
         muster = self.root().project().muster
