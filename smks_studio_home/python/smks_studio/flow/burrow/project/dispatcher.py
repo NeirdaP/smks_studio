@@ -123,7 +123,7 @@ class DispatcherTaskMixin(object):
         job = dict()
         # Set job name
         smks_folder = self.get_smks_output_folder(job)
-        job["job_name"] = "{}_Convert_Video".format(self.full_name())
+        job["job_name"] = "{}_Video_Conversion".format(self.full_name())
 
         # Set file to execute
         job_file = execute_flow_method.__file__.replace(".pyc", ".py").replace("\\", "/")
@@ -153,24 +153,6 @@ class DispatcherTaskMixin(object):
                 dept="", paused=False, specific_params=specific_params,
                 extra=additional_flags,
         )
-
-        """
-        # Temporary disabling sending a preview when render ends, until we find a way to not make supa-muster 
-        # crash from all the conversions  
-        
-        # Send to production tracker
-        smks_folder = self.get_smks_output_folder(job)
-        send_render_action = smks_folder.send_to_prod_tracker
-        prod_tracker_task_id = self.get_prod_tracker_task_id()
-
-        smks_folder.do_validate_last_version()
-        send_render_action.send_to_prod_tracker(prod_tracker_task_id=prod_tracker_task_id,
-                                                status=status,
-                                                comment=message)
-        """
-        prod_tracker = self.root().project().production_tracker_client()
-        prod_tracker_task_id = self.get_prod_tracker_task_id()
-        prod_tracker.set_task_status(prod_tracker_task_id, status.lower(), message)
 
     def get_output_basename(self, job):
         """
