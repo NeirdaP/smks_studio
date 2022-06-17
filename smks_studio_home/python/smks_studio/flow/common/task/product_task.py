@@ -480,6 +480,13 @@ class ProductTask(Task):
     def set_prod_tracker_id(self, prod_tracker_id):
         self._prod_tracker_id.set(prod_tracker_id)
 
+    def full_name(self):
+        """
+        Implement this by returning the conformed name of the entire path of the task
+        Can be used for scene names for example
+        """
+        raise NotImplementedError()
+
 
 
 

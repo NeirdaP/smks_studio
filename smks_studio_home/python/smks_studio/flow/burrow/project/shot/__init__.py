@@ -1017,6 +1017,8 @@ class Shot(TasksGroupTask):
             else:
                 return keyshot
 
+    def full_name(self):
+        return "{}_{}".format(self.get_sequence().full_name(), self.name())
 
 
 class GoToSettings(flow.Action):

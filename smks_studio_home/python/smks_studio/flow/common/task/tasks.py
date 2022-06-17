@@ -734,3 +734,10 @@ class TasksGroupTask(Task):
                     if result:
                         return result
         return None
+
+    def full_name(self):
+        """
+        Implement this by returning the conformed name of the entire path of the task
+        Can be used for scene names for example
+        """
+        raise NotImplementedError()

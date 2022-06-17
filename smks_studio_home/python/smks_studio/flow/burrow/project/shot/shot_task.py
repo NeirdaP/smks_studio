@@ -703,6 +703,9 @@ class ShotProductTask(ProductTask):
             elif isinstance(product, MayaActorLayoutBaked):
                 input.namespace.set(product.assets_linked.get())
 
+    def full_name(self):
+        return "{}_{}".format(self.get_shot().full_name(), self.name())
+
 
 class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
 

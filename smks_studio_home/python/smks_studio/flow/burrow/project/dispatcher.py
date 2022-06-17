@@ -123,7 +123,7 @@ class DispatcherTaskMixin(object):
         job = dict()
         # Set job name
         smks_folder = self.get_smks_output_folder(job)
-        job["job_name"] = "{}_Video_Convert".format(smks_folder.name())
+        job["job_name"] = "{}_Convert_Video".format(self.full_name())
 
         # Set file to execute
         job_file = execute_flow_method.__file__.replace(".pyc", ".py").replace("\\", "/")
