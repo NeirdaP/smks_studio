@@ -553,8 +553,12 @@ class SendToProdTracker(ProdTrackerAction):
         sounds = self.get_sounds()
 
         if supa_burnin:
+            try:
+                version = self._product.get_valid_versions()[1]
+            except IndexError:
+                version = self._product.get_valid_versions()[0]
             parameters["supa_burnin"] = self.generate_supa_burnin_command(date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
-                                                                          version=self._product.get_valid_versions()[1],
+                                                                          version=version,
                                                                           user=self.root().session().cmds.Flow.current_user()['full_name'],
                                                                           fps=fps,
                                                                           start_frame=start,
