@@ -119,12 +119,8 @@ class DispatcherTaskMixin(object):
         # Make a job to convert video on muster
         project_name = self.root().project().name()
         job_env = self.get_kabaret_environment()
-        # Set job name
         smks_folder = self.get_smks_output_folder(job)
         job_name_prefix = self.full_name()
-
-        # Set flags attribute
-        specific_params = dict()
 
         muster = self.root().project().muster
         muster.submit_video_conversion_job(

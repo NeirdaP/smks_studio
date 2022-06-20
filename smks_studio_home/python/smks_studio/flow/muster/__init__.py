@@ -369,8 +369,8 @@ class Muster(SmksObject):
                 time.sleep(1)
                 line = process.stdout.readline()
                 while line:
-                    sys.stdout.write(line)
                     line = line.decode("latin1")
+                    sys.stdout.write(line)
                     if 'FATAL' in str(line.upper()):
                         raise RuntimeError(line)
 
