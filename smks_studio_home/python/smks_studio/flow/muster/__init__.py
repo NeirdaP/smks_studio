@@ -870,3 +870,47 @@ class Muster(SmksObject):
         self._log('Submitted', '%i Blender Job(s) for %s' % (len(jobs_id), scene_oid))
         messager("Submitted\nprogress:100")
         return jobs_id
+
+    def submit_video_conversion_job(self,
+                                    job_name_prefix, version, environment, smks_folder, status, message="",
+                                    pools="SUPA_ALL", priority=1000, packet_size=1, paused=False,
+                                    job_folder_path=[], job_name_suffix="Video_Conversion"):
+        from smks_studio.bash import execute_flow_method
+        from smks_studio.flow.muster.worker import submit_job
+        # Make a job to convert video on muster
+        template_id = 73
+        project_name = self.root().project().name()
+        job_env = environment
+        job = dict()
+        # Set job name
+        job["job_name"] = "{}_{}_V{}".format(job_name_prefix, job_name_suffix, version)
+
+        # Set file to execute
+        job_file = execute_flow_method.__file__.replace(".pyc", ".py").replace("\\", "/")
+        job["job_file"] = job_file
+        job["job_output_folder"] = ""
+
+        # Set flags attribute
+        specific_params = dict()
+
+        send_render_action = smks_folder.send_to_prod_tracker
+        prod_tracker_task_id = self.get_prod_tracker_task_id().get("id")
+        # Validate rendered images to send it to prod tracker TODO: make it possible to send not validated images
+        smks_folder.do_validate_last_version()
+        specific_params["SCRIPTFLAGS"] = ("string", "{}/send_to_prod_tracker".format(send_render_action.oid()))
+        # as we need the arguments to be decoded with json, we need double quotes everywhere
+        # since single quotes are not json compatible (justification of why additional_flags is so messy)
+        additional_flags = "\"{{\\\"prod_tracker_task_id\\\": \\\"{}\\\", \\\"status\\\": \\\"{}\\\", \\\"comment\\\": \\\"{}\\\"}}\"".format(
+            prod_tracker_task_id, status, message)
+        job["env"] = job_env
+        job["specific_params"] = specific_params
+        muster = self.root().project().muster
+        muster.run_mpython(
+            script_path=submit_job.__file__.replace(".pyc", ".py"),
+            template_id=template_id, project_name=project_name,
+            env=job_env, jobs=[job],
+            job_folder_path=job_folder_path, project_path="", frames=(0, 0, 0),
+            priority=priority, packet_size=packet_size, pools=pools,
+            dept="", paused=paused, specific_params=specific_params,
+            extra=additional_flags,
+        )
