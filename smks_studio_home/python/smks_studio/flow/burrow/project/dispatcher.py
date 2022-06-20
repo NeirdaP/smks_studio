@@ -136,8 +136,7 @@ class DispatcherTaskMixin(object):
             status=status,
             message=message,
             job_folder_path=["VideoConversion"],
-            priority=1000, packet_size=1, pools="SUPA_ALL",
-            dept="", paused=False, specific_params=specific_params,
+            priority=1000, packet_size=1, pools="SUPA_ALL"
         )
 
     def get_output_basename(self, job):
