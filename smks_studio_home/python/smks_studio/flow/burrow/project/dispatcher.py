@@ -129,12 +129,12 @@ class DispatcherTaskMixin(object):
         muster = self.root().project().muster
         muster.submit_video_conversion_job(
             job_name_prefix=job_name_prefix,
+            project_name=project_name,
             version="001",
             environment=job_env,
             smks_folder=smks_folder,
             status=status,
             message=message,
-            project_name=project_name,
             job_folder_path=["VideoConversion"],
             priority=1000, packet_size=1, pools="SUPA_ALL",
             dept="", paused=False, specific_params=specific_params,

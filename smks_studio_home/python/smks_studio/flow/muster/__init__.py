@@ -872,14 +872,13 @@ class Muster(SmksObject):
         return jobs_id
 
     def submit_video_conversion_job(self,
-                                    job_name_prefix, version, environment, smks_folder, status, message="",
+                                    job_name_prefix, project_name, version, environment, smks_folder, status, message="",
                                     pools="SUPA_ALL", priority=1000, packet_size=1, paused=False,
                                     job_folder_path=[], job_name_suffix="Video_Conversion"):
         from smks_studio.bash import execute_flow_method
         from smks_studio.flow.muster.worker import submit_job
         # Make a job to convert video on muster
         template_id = 73
-        project_name = self.root().project().name()
         job_env = environment
         job = dict()
         # Set job name
