@@ -872,7 +872,8 @@ class Muster(SmksObject):
         return jobs_id
 
     def submit_video_conversion_job(self,
-                                    job_name_prefix, project_name, version, environment, smks_folder, status, message="",
+                                    job_name_prefix, project_name, version, environment, smks_folder, status,
+                                    prod_tracker_task_id="", message="",
                                     pools="SUPA_ALL", priority=1000, packet_size=1, paused=False,
                                     job_folder_path=[], job_name_suffix="Video_Conversion"):
         from smks_studio.bash import execute_flow_method
@@ -893,7 +894,6 @@ class Muster(SmksObject):
         specific_params = dict()
 
         send_render_action = smks_folder.send_to_prod_tracker
-        prod_tracker_task_id = self.get_prod_tracker_task_id().get("id")
         # Validate rendered images to send it to prod tracker TODO: make it possible to send not validated images
         smks_folder.do_validate_last_version()
         specific_params["SCRIPTFLAGS"] = ("string", "{}/send_to_prod_tracker".format(send_render_action.oid()))
