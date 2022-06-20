@@ -131,6 +131,7 @@ class DispatcherTaskMixin(object):
             job_name_prefix=job_name_prefix,
             project_name=project_name,
             version="001",
+            prod_tracker_task_id=self.get_prod_tracker_task_id().get("id"),
             environment=job_env,
             smks_folder=smks_folder,
             status=status,
