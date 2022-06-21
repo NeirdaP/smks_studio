@@ -3,10 +3,10 @@
 # """
 from kabaret import flow
 
-from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct, SendBlastToProdTracker
+from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct, SendAnimBlastToProdTracker
 
 
-class SendAnimaBlastToProdTracker(SendBlastToProdTracker):
+class SendAnimaAnimBlastToProdTracker(SendAnimBlastToProdTracker):
     _shot = flow.Parent(5)
 
     def _get_prod_tracker_id(self):
@@ -19,10 +19,10 @@ class SendAnimaBlastToProdTracker(SendBlastToProdTracker):
             return anima_deliver._prod_tracker_id.get()
 
 
-class AnimaBlastProduct(MayaBlastProduct):
+class AnimaAnimBlastProduct(MayaAnimBlastProduct):
     """
     Send blast to Anima_Delivery
     """
     FAMILY = "AnimaBlast"
 
-    send_to_prod_tracker = flow.Child(SendAnimaBlastToProdTracker)
+    send_to_prod_tracker = flow.Child(SendAnimaAnimBlastToProdTracker)

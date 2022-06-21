@@ -8,6 +8,7 @@ from . crowd_polish import CrowdPolishScene
 
 
 class InitCrowdForLightingSceneAction(RunJobAction):
+
     ICON = 'init-file'
     scene = flow.Parent().ui(hidden=True)
 

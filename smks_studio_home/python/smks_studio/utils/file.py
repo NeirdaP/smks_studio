@@ -1,7 +1,7 @@
 import fnmatch
 import os
 
-IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png', '.tx']
+IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png', '.tx', '.ico']
 VID_EXTS = ['.mp4', '.avi', '.mov', '.mkv', '.webm']
 AUD_EXTS = ['.mp3', '.wav', '.flac', '.aac']
 
@@ -14,6 +14,12 @@ ENV_VAR_MATCHER = None
 
 
 def is_image(file):
+    """
+    Check if the given file is an image by checking the extension
+    :param (str) file: File name with its extension
+    :return: True if the file is an image
+    :rtype: bool
+    """
     return any(file[-6:].lower().endswith(ext) for ext in IMG_EXTS)
 
 
@@ -210,8 +216,7 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
         do_it = False
         if if_exists_behavior != REPLACE_IF_EXISTS and os.path.exists(new_root):
             if if_exists_behavior == UPDATE_IF_EXISTS:
-                if abs(file_modification_date(source) - file_modification_date(destination_folder)) > 50:
-                    do_it = True
+                do_it = True
             elif if_exists_behavior == RENAME_IF_EXISTS:
                 new_root_name = relative_dir + "_%d" if relative_dir else "%d"
                 i = 2
@@ -397,6 +402,14 @@ def get_frame_id(frame_path):
     raise ValueError("Cannot find frame id")
 
 
+def get_frame_id_and_padding(frame_path):
+    matcher = seq_matcher()
+    match = matcher.search(frame_path)
+    if match:
+        return int(match.group(2)), len(match.group(2))
+    raise ValueError("Cannot find frame id")
+
+
 def get_app_data_folder(subfolder=''):
     import platform
 
@@ -541,3 +554,11 @@ def get_user_folder(folder=""):
     except KeyError:
         user_path = os.path.expanduser('~')
     return os.path.join(user_path, folder)
+
+
+def get_user_disk():
+    try:
+        user_path = os.environ["USERPROFILE"]
+    except KeyError:
+        user_path = os.path.expanduser('~')
+    return os.path.splitdrive(user_path)[0]

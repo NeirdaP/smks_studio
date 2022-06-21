@@ -292,7 +292,8 @@ class NukeLibraryView(LibraryView):
 
 
 class NukeContextTools(flow.Object):
-    _parent = flow.Parent()
+    _work = flow.Parent()
+    _task = flow.Parent(4)
 
     library = flow.Child(NukeLibraryView).ui(hidden=True)
     open_library = flow.Child(OpenLibraryBrowserAction)
@@ -301,8 +302,15 @@ class NukeContextTools(flow.Object):
     def get_library(self):
         return self.library
 
+
     def on_nuke_load(self):
+        """
+        Run on_nuke_load from Works and add Blender Colorspace settings if it is set in the Film Settings
+        """
+        from smks_studio.flow.common.dcc_scripts.nuke.utils import set_blender_filmic_colorspace, add_on_script_load
+        if self._task.get_settings().global_settings.init_filmic_colorspace.get():
+            add_on_script_load(set_blender_filmic_colorspace)
         try:
-            self._parent.on_nuke_load()
+            self._work.on_nuke_load()
         except AttributeError as e:
             print(e)

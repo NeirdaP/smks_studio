@@ -21,6 +21,7 @@ from smks_studio.flow.common.file.path import FileMixin, FolderMixin
 from smks_studio.flow.common.task.product_task import ProductTask
 
 from ..casting.asset_actor_input import AssetActorInput
+from ..dispatcher import DispatcherTaskMixin
 
 
 class AddAssetAsInputConnectAction(flow.ConnectAction):
@@ -661,7 +662,8 @@ class ShotProductTask(ProductTask):
                     task_name=self.name(),
                     episode_name=film.name(),
                     sequence_name=sequence.name(),
-                    shot_name=self.root().project().admin.production_tracker.sequence_name.get()
+                    shot_name=self.root().project().admin.production_tracker.sequence_name.get(),
+                    name_comparator=self.conform_name_for_prod_tracker
                 )
                 return task_dict
             except InvalidIDError as e:
@@ -676,10 +678,57 @@ class ShotProductTask(ProductTask):
                     task_name=self.name(),
                     episode_name=film.name(),
                     sequence_name=sequence.name(),
-                    shot_name=shot.name()
+                    shot_name=shot.name(),
+                    name_comparator=self.conform_name_for_prod_tracker
                 )
                 return task_dict
             except InvalidIDError as e:
                 logger.debug(e)
                 return
 
+    def send_product_to_task(self, product, task_types=None):
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked
+
+        for task_type in task_types:
+            task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
+            task.inputs.update_from_casting()
+
+            # Add as inputs
+            input = task.inputs.add_input_from_product(product)
+
+            # write inputs attribute from product
+            if isinstance(product, MayaActorAnimBaked):
+                input.namespace.set(product.namespace.get())
+            elif isinstance(product, MayaActorLayoutBaked):
+                input.namespace.set(product.assets_linked.get())
+
+
+class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
+
+    """
+    Subclass this on shot tasks designed to be rendered on dispatcher
+    This provides methods that will be triggered by dispatcher,
+    for example sending infos to prod tracker off the rendered images
+    """
+
+    def get_prod_tracker_task_id(self):
+        project = self.root().project()
+        prod_tracker = project.production_tracker_client()
+        task_name = self.get_prod_tracker_render_task_name()
+        shot = self.get_shot()
+        sequence = shot.get_sequence()
+        film = sequence.get_film()
+        prod_tracker_task_id = prod_tracker.get_task_by_episode_sequence_shot_name(task_name,
+                                                                                   film.name(),
+                                                                                   sequence.name(),
+                                                                                   shot.name())
+        return prod_tracker_task_id
+
+    def get_prod_tracker_render_task_name(self):
+        """
+        Implement this by returning the name of the prod tracker task you want to send the infos to
+        :return: prod tracker's render task name
+        :rtype: str
+        """
+        raise NotImplementedError()

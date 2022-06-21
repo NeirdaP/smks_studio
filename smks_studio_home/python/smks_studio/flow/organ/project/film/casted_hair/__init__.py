@@ -44,6 +44,10 @@ class CastedAssetHairTask(CastedTask):
         ret = HtmlInfoLine()
         
         asset = self._casting_item.asset.get()
+
+        if not asset:
+            ret.add( "<b>INVALID</b>")
+            return ret
         has_hair = os.path.exists(asset.fx_setup.hair.scene.path())
 
         if not has_hair:

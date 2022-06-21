@@ -733,14 +733,14 @@ class SequenceSettingsGroup(SettingsGroup):
     first = flow.Param('', FirstFrameValue).ui(placeholder='Montage settings by default')
     last = flow.Param('', LastFrameValue).ui(placeholder='Montage settings by default')
     step = flow.Param('', StepFrameValue)
-    extension = flow.Param('', ExtensionValue).ui(placeholder='Film settings by default')
+    # extension = flow.Param('', ExtensionValue).ui(placeholder='Film settings by default')
 
     def parameters(self):
         return dict([
             (self.first.name(), self.first),
             (self.last.name(), self.last),
             (self.step.name(), self.step),
-            (self.extension.name(), self.extension),
+            # (self.extension.name(), self.extension),
         ])
 
     def duration(self):

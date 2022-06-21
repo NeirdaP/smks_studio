@@ -27,7 +27,7 @@ from smks_studio.flow.common.jobs.batch import Batches
 
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.file.blender import BlenderScene
-from smks_studio.flow.common.file.blender import BlenderCommonResource
+from smks_studio.flow.common.file.blender import BlenderCommonResource, BlenderRenderSet
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.file import Folder, File
 from smks_studio.flow.common.action.video import ConversionPresets
@@ -264,8 +264,8 @@ class CommonResources(SmksObject, FolderMixin):
     ICON = 'bank'
 
     with flow.group("Lookdev"):
-        lookdev_render_set = flow.Child(BlenderCommonResource)
-        lookdev_render_set_character = flow.Child(BlenderCommonResource)
+        lookdev_render_set = flow.Child(BlenderRenderSet)
+        lookdev_render_set_character = flow.Child(BlenderRenderSet)
         surfacing_base_file = flow.Child(SubstanceCommonProject)
 
     with flow.group("Lighting"):

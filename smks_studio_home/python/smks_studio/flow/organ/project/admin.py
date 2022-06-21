@@ -482,10 +482,12 @@ class VersioningSettings(SmksObject):
 
     system = flow.Param(VersioningSystemChoice.DEFAULT, VersioningSystemChoice)
 
+
 class ProdTrackerClientChoice(flow.values.ChoiceValue):
     AQUARIUM, KITSU = 'Aquarium', 'Kitsu'
     CHOICES = [AQUARIUM, KITSU]
     DEFAULT = KITSU
+
 
 class ProdTrackerStatusChoiceOption(flow.values.ChoiceValue):
 
@@ -497,6 +499,13 @@ class ProdTrackerStatusChoiceOption(flow.values.ChoiceValue):
         prod_tracker._update_status()
         for i, status in prod_tracker._status_by_name.items():
             self.CHOICES.add(status['short_name'])
+
+    def get(self):
+        value = super(ProdTrackerStatusChoiceOption, self).get()
+        if not value:
+            value = next(iter(self.CHOICES))
+
+        return value
 
 class ProdTrackerSettings(SmksObject):
 
@@ -526,7 +535,6 @@ class Admin(SmksObject):
     conversion_presets = flow.Child(ConversionPresets)
     versioning_system = flow.Child(VersioningSettings)
     production_tracker = flow.Child(ProdTrackerSettings)
-
 
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType

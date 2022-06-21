@@ -225,24 +225,6 @@ class RemoveFilmAction(SmksAction):
         films.touch()
 
 
-class FilmCrowdFX(CrowdAssetSim):
-    _sequence = flow.Parent(2)
-
-    def get_shot(self):
-        return self._sequence
-
-
-class FilmCrowdFXs(SmksMap, FolderMixin):
-
-    ICON = 'golaem'
-
-    add_simulation = flow.Child(AddCrowdSimAction)
-
-    @classmethod
-    def mapped_type(cls):
-        return FilmCrowdFX
-
-
 class Film(SmksObject, FolderMixin):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films"

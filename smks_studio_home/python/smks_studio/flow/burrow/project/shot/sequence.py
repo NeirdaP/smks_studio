@@ -294,6 +294,12 @@ class Sequence(TasksGroupTask):
     def is_sequence(self):
         return True
 
+    def is_master_shot(self):
+        return True
+
+    def get_keyshot(self):
+        return self
+
     def get_montage(self):
         return self.montage
 
@@ -350,7 +356,6 @@ class Sequence(TasksGroupTask):
                     'first': shot.montage.first.get(),
                     'last': shot.montage.last.get(),
                     'casting': shot.get_casting_info(base_casting),
-                    'cameras': shot.get_cameras(),
                     'anim_scene': shot.path(),
                 }
             )

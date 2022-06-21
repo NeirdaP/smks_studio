@@ -27,7 +27,7 @@ from smks_studio.flow.common.task import UpdateFromProdTracker, STATUS_DONE
 
 from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, BlenderProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaAlembicBaked
-from smks_studio.flow.burrow.project.casting import Casting
+from smks_studio.flow.burrow.project.casting import Casting, CastingItem
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
 
 from smks_kabaret.flow import indexed_relation
@@ -519,15 +519,22 @@ class Shot(TasksGroupTask):
         """
         :return: a dict of (item_child_namespace -> item_real_namespace) for each casting item
         """
+        if isinstance(for_asset_parent, CastingItem):
+            for_asset_parent = for_asset_parent.casted.get()
+
         id_matching = dict()
         for item in self.casting.mapped_items():
-            if for_asset_parent and item.parent.get() is not for_asset_parent:
-                continue
+            if for_asset_parent:
+                parent = item.parent.get()
+                if isinstance(parent, CastingItem):
+                    parent = parent.casted.get()
+                if not parent or parent.name() != for_asset_parent.name():
+                    continue
             child_id = item.child_id.get()
             asset_name, id = self.casting.split_namespace(item.name())
             if child_id:
                 id_matching[self.casting.make_namespace(asset_name, child_id)] = item.name()
-        print("ID mathcing", id_matching)
+        print("ID matching", id_matching)
         return id_matching
 
     def get_casting(self):
@@ -755,18 +762,44 @@ class Shot(TasksGroupTask):
         self.status.set(self.get_task("Shot_Status").status.get())
         self.reset_tasks_types()
 
+    def find_casting_camera(self):
+        """
+        find a camera within the shot casting
+        :rtype: CastingItem|None
+        """
+        from smks_studio.flow.burrow.project.asset import CameraAsset
+
+        for casting_item in self.casting.mapped_items():
+            asset = casting_item.asset.get()
+            if isinstance(asset, CameraAsset):
+                return casting_item
+        return None
+
     def get_cameras(self):
+        """
+        get a list of maya pattern which help to find the shot camera(s)
+        """
+        if not self._film.settings.global_settings.use_one_cam_per_sequence.get():
+            cameras = ["*{}*:CM*".format(self.name()),
+                       "*{}*:*:CM*".format(self.name()),
+                       "*{}*:supa_cam*".format(self.name())
+                       ]
+        else:
+            cameras = ["CM_{}:camShape".format(self._sequence.name()),  # for Maya
+                       "CM_{}:cameraShape".format(self._sequence.name()),  # for Maya
+                       "CM_{}:cam".format(self._sequence.name()),  # for Blender
+                       "CM_{}:camera".format(self._sequence.name())]  # for Blender
+        casting_camera = self.find_casting_camera()
+        if casting_camera:
+            cameras.append("{}:*Shape".format(casting_camera.namespace.get()))
         camera_task = self.get_task_of_type(CameraTask)
-        registered_cams = camera_task.scene_cameras.get()
-        cameras = [
-            "*%s*:CM*" % self.name(),
-            "*%s*:*:CM*" % self.name(),
-            "*%s*:supa_cam*" % self.name(),
-        ] + [
-            "*%s*:%s" % (self.name(), camera.split(':')[-1]) for camera in registered_cams  # maya cam
-        ] + [
-            "%s" % (camera.split(':')[-1]) for camera in registered_cams  # blender cam
-        ]
+        if camera_task:
+            registered_cams = camera_task.scene_cameras.get()
+            cameras += [
+                "*%s*:%s" % (self.name(), camera.split(':')[-1]) for camera in registered_cams  # maya cam
+            ] + [
+                "%s" % (camera.split(':')[-1]) for camera in registered_cams  # blender cam
+            ]
         return cameras
 
     def reset_tasks_types(self):
@@ -952,6 +985,8 @@ class Shot(TasksGroupTask):
         :return: Shot of the keyshot or itself if it has no keyshot
         :rtype: `Shot`
         """
+        from smks_studio.flow.common.prod_trackers import InvalidIDError
+
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         logger = logging.getLogger("kabaret.smks_studio.kitsu")
@@ -963,7 +998,11 @@ class Shot(TasksGroupTask):
                                       episode_name=self._film.name())
             self._prod_tracker_id.set(prod_id)
 
-        keyshot_name = prod_tracker.find_shot_keyshot(prod_id)
+        try:
+            keyshot_name = prod_tracker.find_shot_keyshot(prod_id)
+        except InvalidIDError:
+            keyshot_name = None
+
         if keyshot_name is None:  # If no information has been found or the shot is a Keyshot
             return self
 
@@ -1445,7 +1484,7 @@ class MakeUbiDelivery(CopyAssetsAction):
         import logging
         import os
         import json
-        from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderRenderProduct
+        from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderLightingRenderProduct
 
         logger = logging.getLogger("kabaret.smks_studio")
         dst_folder = self.destination_folder.get()
@@ -1507,7 +1546,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                     except flow.MappedNameError:
                         pass
                     else:
-                        types = (RenderProduct, BlenderRenderProduct)
+                        types = (RenderProduct, BlenderLightingRenderProduct)
                         self._add_valid_objects_from_task(to_copy, tuple(types), fx)
 
 
@@ -1640,7 +1679,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
             to_copy.add(output.get_direct_read_path())
 
     def _add_tasks_movies(self, task, to_copy):
-        from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
+        from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
         from smks_studio.utils.file import is_video
 
         # get all pertinent files from task
@@ -1650,7 +1689,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
         # if type = MayaBlastProduct recup attribut movie
         for output in task.outputs.mapped_items():
-            if isinstance(output, MayaBlastProduct):
+            if isinstance(output, MayaAnimBlastProduct):
                 print('OUTPUT READ_PATH: ', output.get_direct_read_path())
                 to_copy.add(output.get_direct_read_path())
                 basename = os.path.basename(output.file_path())
@@ -2569,8 +2608,8 @@ class Shots(Tasks):
         task.export_anim_data.run('')
 
     def make_anima_blast(self, shot, task, generate_now=True):
-        from smks_studio.flow.burrow.project.shot.anim.anim_ingest import AnimaBlastProduct
-        product = task.get_product_of_type(AnimaBlastProduct, create=True, strict=True)
+        from smks_studio.flow.burrow.project.shot.anim.anim_ingest import AnimaAnimBlastProduct
+        product = task.get_product_of_type(AnimaAnimBlastProduct, create=True, strict=True)
         if generate_now:
             job = product.generate(force=True, do_publish=True, do_validate=True,
                                    update_prod_tracker=False)
@@ -2588,7 +2627,7 @@ class Shots(Tasks):
         """Import color blast then SSAO blast in Kabaret"""
         import errno
         import shutil
-        from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
+        from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
         logger = logging.getLogger('kabaret.smks_studio.ingest')
 
         blasts_folder = os.path.join(folder, 'Animation', 'OUTPUTS')
@@ -2598,7 +2637,7 @@ class Shots(Tasks):
             logger.error('Some blasts are missing for shot "{}"'.format(asset))
         self.add_previews_to_kitsu(sequence_name, shot_name, blasts, task_name='Anima Delivery', is_main_preview=True, status='REV TECH', force=True)
 
-        product = task.outputs.get_product_of_type(MayaBlastProduct, strict=True, create=True)
+        product = task.outputs.get_product_of_type(MayaAnimBlastProduct, strict=True, create=True)
         try:
             os.makedirs(os.path.dirname(product.movie.path()))  # ??? Dossier pas cree par Kabaret ?
         except OSError as exception:

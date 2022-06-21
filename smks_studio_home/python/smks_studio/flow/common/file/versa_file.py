@@ -153,13 +153,18 @@ class VersaSystem(VersioningSystem):
 
         ready = select.select([sock], [], [], timeout)
         data = []
+        count = 0
         while ready[0]:
+            count += 1
             data.append(sock.recv(1024))
             ready = select.select([sock], [], [], 0.001)
+            if count >= 10:
+                break
 
         sock.close()
         if data:
             data = (b''.join(data)).decode('utf-8')
+
             if data.startswith('error:'):
                 raise RuntimeError("Versa ERROR: {}".format(data.split('error:', 1)[-1]))
             try:

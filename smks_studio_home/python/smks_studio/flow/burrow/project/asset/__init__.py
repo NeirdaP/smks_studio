@@ -7,6 +7,7 @@ import csv
 import contextlib
 
 from kabaret import flow
+from smks_kabaret import flow as smks_flow
 
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.common.file import copy_folder
@@ -23,6 +24,9 @@ from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_D
 from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssetsAction
 from smks_studio.flow.common.task import UpdateFromProdTracker
+from smks_studio.flow.common.task.tasks import AddTask
+
+from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
 
 from ..casting import Casting
 
@@ -200,6 +204,11 @@ class Asset(TasksGroupTask):
     casting = flow.Child(Casting).ui(show_filter=True)
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
 
+    open_mod = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Mod")
+    open_surfacing = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Surfacing")
+    open_lookdev = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Lookdev")
+    open_setup = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Setup")
+
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenAssetProdTracker)
         _sync_from_prod_tracker = flow.Child(UpdateFromProdTracker)
@@ -217,6 +226,31 @@ class Asset(TasksGroupTask):
             self.tasks.remove("Product_Creation")
         if not self.tasks.has_mapped_name(ActorizationTask.TYPENAME):
             self.get_task_of_type(ActorizationTask, create=True)
+
+    def get_child_relative_oid(self, relation):
+        task = ""
+        if relation is Asset.open_mod:
+            task = self.get_task_of_type(task_type=ModTask)
+        elif relation is Asset.open_surfacing:
+            task = self.get_task_of_type(task_type=SurfacingTask)
+        elif relation is Asset.open_setup:
+            task = self.get_task_of_type(task_type=SetupTask)
+        elif relation is Asset.open_lookdev:
+            task = self.get_task_of_type(task_type=LookdevTask)
+
+        if not task:
+            # Beware to return Super if there are get_child_relative_oid in a parent
+            return None
+        relative = None
+        try:
+            if task.default_work():
+                relative = task.default_work().edit
+            else:
+                pass
+                # Todo :Add work
+        except AttributeError:
+            pass
+        return relative.oid() if relative else None
 
     def get_task_order(self, task):
         return self.TASKS_ORDER.get(task.__class__, 50)
@@ -1067,7 +1101,7 @@ class MakeUbiDelivery(CopyAssetsAction):
         """
         Download inside the given folder all the Reference preview and Lookdev preview of an asset and return paths
         """
-
+        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
         to_copy = []
         if self.output_files.reference_previews_from_kitsu.get():
             try:
@@ -1099,7 +1133,7 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         if self.output_files.render_previews_from_kitsu.get():
             try:
-                lookdev_task = asset.get_task("Lookdev")
+                lookdev_task = asset.get_task_of_type(LookdevTask)
             except flow.MappedNameError:
                 pass
             else:
@@ -1445,6 +1479,29 @@ class MakeUbiDelivery(CopyAssetsAction):
         #  logger.removeHandler()
 
 
+class AddAsset(AddTask):
+
+    connect_to_prod_tracker = flow.Param(True, SendToProdTrackerValue)
+    
+    def run(self, button):
+        super(AddAsset, self).run(button)
+        # Connect to prod tracker
+        if self.connect_to_prod_tracker.get() and self.root().project().admin.production_tracker.is_enabled():
+            project = self.root().project()
+            prod_tracker = self.root().project().production_tracker_client()
+            asset_types = project.admin.asset_types
+            prod_tracker_task_types = {PropTask.TYPENAME: asset_types.prop.get(),
+                                       MattePaintingTask.TYPENAME: asset_types.matte_painting.get(),
+                                       CharTask.TYPENAME: asset_types.character.get(),
+                                       SetTask.TYPENAME: asset_types.set.get(),
+                                       CameraAsset.TYPENAME: asset_types.camera.get()}
+
+            asset_type_name = self.task_type.get()
+            prod_tracker_asset_type_name = prod_tracker_task_types[asset_type_name]
+
+            prod_tracker.ensure_asset_exists(self.task_name.get(), prod_tracker_asset_type_name)
+
+
 class Assets(Tasks):
     ICON = 'bank'
     TYPENAME = "Bank Production"
@@ -1456,7 +1513,7 @@ class Assets(Tasks):
 
     edit_settings = flow.Child(GoToSettings)
     ingest = flow.Child(IngestAssets)
-    add_task = copy_child(Tasks.add_task).ui(label="Add Asset")  # Redefine to override the label
+    add_task = flow.Child(AddAsset).ui(label="Add Asset")
     _sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(label="Synchronize From Prod Tracker")
 
     _prod_tracker_id = flow.Param()

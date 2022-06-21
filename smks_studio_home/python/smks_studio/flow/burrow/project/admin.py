@@ -259,6 +259,16 @@ class ServerSettings(SmksObject):
         return os.path.normpath(self.read_server_path.get())
 
 
+class AssetTypes(SmksObject):
+
+    camera = flow.Param("Camera")
+    character = flow.Param("Characters")
+    library = flow.Param("Library")
+    matte_painting = flow.Param("Matte Painting")
+    prop = flow.Param("Props_set")
+    set = flow.Param("Set")
+
+
 class Admin(SmksObject):
 
     ICON = 'settings'
@@ -271,6 +281,7 @@ class Admin(SmksObject):
     server_settings = flow.Child(ServerSettings)
     production_tracker = flow.Child(ProdTrackerSettings)
     task_statuses = flow.Child(SmksTaskStatuses)
+    asset_types = flow.Child(AssetTypes)
 
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType

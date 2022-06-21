@@ -299,7 +299,7 @@ class Task(SmksObject, FolderMixin):
 
     _thumbnail = flow.Child(TaskThumbnail)
 
-    status = flow.Param("", SmksTaskStatusChoice).ui(hidden=True)
+    status = flow.Param(TaskStatusValue.default(), TaskStatusValue).ui(hidden=True)
     explore = flow.Child(ExploreTaskAction).ui(hidden=True)
     assigned = flow.Child(AssignedUser).ui(hidden=True)
 
@@ -360,12 +360,6 @@ class Task(SmksObject, FolderMixin):
     def get_additional_status(self):
         return []
 
-    def get_prod_tracker_id(self):
-        return self._prod_tracker_id.get()
-
-    def set_prod_tracker_id(self, prod_tracker_id):
-        self._prod_tracker_id.set(prod_tracker_id)
-
     def task_order(self):
         return self._order.get() or self.DEFAULT_ORDER
 
@@ -423,14 +417,3 @@ class Task(SmksObject, FolderMixin):
                 prod_tracker.post_task_comment(self._prod_tracker_id.get(), message, status=status)
             except InvalidIDError:
                 print("Cannot post comment !")
-
-    def get_prod_tracker_task(self):
-        """
-        Override this by returning the prod tracker dict you want to associate with this task
-        Returning an empty dict or NoneType will make the task disconnected from prod tracker
-        :return: prod tracker's task dict
-        :rtype: dict or None
-        """
-        return dict()
-
-

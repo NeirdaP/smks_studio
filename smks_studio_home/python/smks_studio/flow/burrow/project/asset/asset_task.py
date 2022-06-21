@@ -12,8 +12,7 @@ from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, AddProductConnect
 
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.supa_nexus.dpa.file.product import BaseProduct
-
-
+from smks_studio.flow.burrow.project.dispatcher import DispatcherTaskMixin
 
 
 class AddAssetAsInputConnectAction(flow.ConnectAction):
@@ -372,3 +371,38 @@ class AssetProductTask(ProductTask):
 
     def title(self):
         return "%s %s" % (self._asset.name().title(), self.name().title())
+
+    def get_prod_tracker_task(self):
+
+        from smks_studio.flow.common.prod_trackers import InvalidIDError
+
+        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
+
+        prod_tracker = self.root().project().production_tracker_client()
+        asset = self.get_asset()
+        try:
+            task_dict = prod_tracker.get_asset_task_by_name(
+                task_name=self.name(),
+                asset_name=asset.name(),
+                name_comparator=self.conform_name_for_prod_tracker
+            )
+            return task_dict
+        except InvalidIDError as e:
+            logger.debug(e)
+            return dict()
+
+
+class AssetDispatcherTask(AssetProductTask, DispatcherTaskMixin):
+
+    def on_render_start(self, job_id):
+        return self.status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
+
+    def get_prod_tracker_task_id(self):
+        project = self.root().project()
+        prod_tracker = project.production_tracker_client()
+        task_name = self.name()
+        asset = self.get_asset()
+        prod_tracker_task_id = prod_tracker.get_asset_task_by_name(task_name,
+                                                                   asset.name(),
+                                                                   name_comparator=self.conform_name_for_prod_tracker)
+        return prod_tracker_task_id

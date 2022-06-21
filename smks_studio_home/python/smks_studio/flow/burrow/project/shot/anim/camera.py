@@ -50,6 +50,9 @@ class ResetCamAction(SmksAction):
 
 class MayaCamWork(MayaAnimWork):
 
+    def get_valid_versions(self):
+        return self.file.get_valid_versions()
+
     def pre_build_work(self):
         pass
 
@@ -114,6 +117,12 @@ class CameraTask(BaseAnimTask):
         # if not len(self.inputs):
         #     self.reset_camera()
 
+    def available_work_types(self):
+        return [MayaAnimCamWork]
+
+    def get_default_work_type(self, for_basename=''):
+        return MayaAnimCamWork
+
     def reset_camera(self, wait=False):
         import time
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
@@ -128,6 +137,11 @@ class CameraTask(BaseAnimTask):
         input = self.inputs.add_input_from_product(cam.get_product_of_type(MayaAnimActor, create=True))
         self.works.clear()
         self.products.clear()
+
+        if self.get_shot().get_settings().global_settings.use_one_cam_per_sequence.get():
+            self.scene_cameras.set([])
+            return
+
         work = self.works.add_work_from(input, MayaCamWork)
         output = self.products.add_product_from(work, CameraMayaProduct)
         output.main_source.set(work)

@@ -16,3 +16,6 @@ opentimelineio==0.11.0
 requests<2.27; python_version >= '3.6'
 requests<2.26; python_version < '3.6'
 typing-extensions; python_version >= '3.6'
+OpenImageIO == 2.2.18.0; python_version >="3.6"
+numpy == 1.22.3
+

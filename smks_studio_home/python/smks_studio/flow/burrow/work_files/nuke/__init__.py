@@ -206,7 +206,7 @@ class CompExtensionSettingsValue(muster_submit.SettingValue, CompExtensionValue)
 
 
 class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
-    extension = flow.Param('', CompExtensionSettingsValue).ui(placeholder='Film settings by default')
+    # extension = flow.Param('', CompExtensionSettingsValue).ui(placeholder='Film settings by default')
 
     set_default = flow.Child(muster_submit.SetDefaultValueAction)
 
@@ -215,7 +215,7 @@ class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
             (self.first.name(), self.first),
             (self.last.name(), self.last),
             (self.step.name(), self.step),
-            (self.extension.name(), self.extension),
+            # (self.extension.name(), self.extension),
         ])
 
 
@@ -445,7 +445,7 @@ class NukeWork(Work):
     def get_child_relative_oid(self, relation):
         if relation is NukeWork.muster_submit:
             return self.muster.submit.oid()
-        return None
+        return super(NukeWork, self).get_child_relative_oid(relation)
 
     def __init__(self, parent, name):
         super(NukeWork, self).__init__(parent, name)
@@ -510,6 +510,9 @@ class NukeWork(Work):
         return x, y
 
     def on_nuke_load(self):
+        """
+        Call by NukeContextTools
+        """
         pass
 
     def get_image_settings(self):

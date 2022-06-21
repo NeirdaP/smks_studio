@@ -22,7 +22,7 @@ else:
 ''' Get the template manager singleton '''
 manager = MTemplateAPI.MManager.getUniqueClass()
 
-SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
+SMKS_PYTHON_PATH = r"C:\smks_studio\smks_studio_home\python"
 DEFAULT_PYTHON_DIR = r"I:\bin\PythonMuster"
 LOCAL_PYTHON_DIR = r"C:\software\PythonMuster"
 
@@ -30,8 +30,26 @@ LOCAL_PYTHON_DIR = r"C:\software\PythonMuster"
 def log(message, reset=False):
     if not isinstance(message, str):
         message = str(message)
+    if not os.path.isdir("C:/tmp"):
+        return
     with open("C:/tmp/muster_debug.log", 'w' if reset else 'a') as fp:
         fp.writelines([message, '\n'])
+
+
+log(r"M:\KABARET_PROJECTS\CoC")
+log(os.path.isdir(r"M:\KABARET_PROJECTS\CoC"))
+
+log(r"M:\DEV")
+log(os.path.isdir(r"M:\DEV"))
+
+log(r"P:\DEV")
+log(os.path.isdir(r"P:\DEV"))
+
+log(r"P:\KABARET_PROJECTS")
+log(os.path.isdir(r"P:\KABARET_PROJECTS"))
+
+log(r"M:\\")
+log(os.path.isdir(r"M:\\"))
 
 
 def muster_install_python_environment(job=None):
@@ -56,7 +74,10 @@ def muster_install_python_environment(job=None):
 
     # install smks_studio path, if the job attribute SMKS_PYTHON_PATH is activated, then use it for
     # the installation --> useful for debugging
-    smks_path = SMKS_PYTHON_PATH
+    smks_path = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
+    if not os.path.isdir(smks_path):
+        smks_path = r"C:\smks_studio\smks_studio_home\python"
+
     if job and job.attributeIsEnabled("SMKS_PYTHON_PATH"):
         if os.path.isdir(job.attributeGetString("SMKS_PYTHON_PATH")):
             smks_path = job.attributeGetString("SMKS_PYTHON_PATH")
@@ -67,7 +88,7 @@ def muster_install_python_environment(job=None):
     for module in sorted(sys.modules, key=lambda x: len(x.split('.')), reverse=True):
         if 'smks_' in module:
             del sys.modules[module]
-
+    log(smks_path)
     sys.path.append(smks_path)
     return smks_path
 
@@ -250,9 +271,12 @@ class GlobalTemplate(MTemplateAPI.MTemplate):
             KABARET_PASS=cluster_args[4] if len(cluster_args) > 4 else "",
         ))
 
-        python2dir = os.getenv("PYTHON2DIR", "C:/software/PythonKBR")
+        python2dir = "C:/software/PythonKBR"
         if not os.path.isdir(python2dir):
             python2dir = "I:/bin/PythonKBR"
+        log("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+        log(python_env)
+        log(smks_path)
         subprocess.Popen([
             "{}/{}".format(python2dir, "python"), "-m",
             "smks_studio.bash.execute_flow_method",
@@ -632,6 +656,11 @@ class GlobalTemplate(MTemplateAPI.MTemplate):
             KABARET_PASS=cluster_args[4] if len(cluster_args) > 4 else "",
         ))
 
+        log(r"M:\KABARET_PROJECTS\CoC")
+        log(os.path.isdir(r"M:\KABARET_PROJECTS\CoC"))
+        log(smks_path)
+        log(end_callback)
+
         python2dir = os.getenv("PYTHON2DIR", "C:/software/PythonKBR")
         if not os.path.isdir(python2dir):
             python2dir = "I:/bin/PythonKBR"
@@ -639,7 +668,7 @@ class GlobalTemplate(MTemplateAPI.MTemplate):
             "{}/{}".format(python2dir, "python"), "-m",
             "smks_studio.bash.execute_flow_method",
             "{}".format(end_callback), json.dumps([job.getJobId()])
-        ], env=python_env)
+        ], env=python_env, cwd=os.path.expanduser("~"))
 
         return MTemplateAPI.MTemplateError()
 

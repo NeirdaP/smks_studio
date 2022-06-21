@@ -15,7 +15,7 @@ from smks_studio.flow.burrow.products.maya.attributes_json import (
 from smks_studio.flow.burrow.products.maya.baked import (
     MayaAnimBaked
 )
-from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
+from smks_studio.flow.burrow.products.maya.blast import MayaLayoutBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask, AnimTask, BaseMayaAnimWork
 from smks_studio.flow.burrow.project.shot.anim.split import SplitMirror, SplitGroup
@@ -147,7 +147,7 @@ class LayoutTask(BaseAnimTask):
         split_group = flow.Child(SplitGroup)
 
     def available_product_types(self):
-        return [MayaLayoutProduct, MayaAnimBaked, MayaBlastProduct,
+        return [MayaLayoutProduct, MayaAnimBaked, MayaLayoutBlastProduct,
                 MayaSceneDescription, AttributesJsonProduct]
 
     def available_work_types(self):

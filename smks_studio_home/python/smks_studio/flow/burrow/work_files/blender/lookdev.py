@@ -6,7 +6,8 @@ import re
 import logging
 
 from smks_kabaret.flow import SmksAction
-from smks_studio.flow.burrow.work_files.blender import BlenderWork
+from smks_studio.flow.burrow.work_files.blender import BlenderWork, InitSettingsAction
+from smks_studio.flow.burrow.work_files.blender.lighting import RenderLayersIOAction
 
 try:
     from sqarf import QATest
@@ -20,7 +21,7 @@ from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, RunJobActi
 from smks_studio.flow.common.jobs.blender_job import BlenderJob
 from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRenderMirror, LookdevContextMusterGroup, LookdevMusterGroup
 from smks_studio.flow.common.action.blender import SupaSaveAction
-
+from smks_studio.flow.common.file.blender import BlenderRenderSet
 
 
 def repath_broken_textures(job, messager=None):
@@ -29,9 +30,8 @@ def repath_broken_textures(job, messager=None):
     from smks_studio.utils.file import is_image
 
     from smks_studio.flow.burrow.project.asset.actors import repair_texture_path
-    from smks_studio.utils.file import compute_smart_path, make_smart_path
     import bpy
-
+    logger = logging.getLogger('kabaret.smks_studio.blender')
     project_disk, project_folder = os.path.splitdrive(bpy.data.filepath)
     project_disk = project_disk + '\\'
 
@@ -54,7 +54,7 @@ def repath_broken_textures(job, messager=None):
                 try:
                     surfacing = asset.get_task("Surfacing")
                 except flow.MappedNameError:
-                    pass
+                    logger.warning("There are no Surfacing task")
                 else:
                     for output in surfacing.outputs.mapped_items():
                         if output.folder.can_publish()[0]:
@@ -66,7 +66,7 @@ def repath_broken_textures(job, messager=None):
                                             ignore=lambda dir, files:
                                             [f for f in files if
                                              not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
-                            print("COPY !", path, copy_dir)
+                            logger.debug("COPY !", path, copy_dir)
                             output.file.do_publish("Auto Publish", True)
                             shutil.rmtree(path)
                             shutil.copytree(copy_dir, path,
@@ -74,10 +74,10 @@ def repath_broken_textures(job, messager=None):
                                             [f for f in files if
                                              not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
                         else:
-                            textures_path = output.get_direct_read_path("hi")
+                            textures_path = output.get_direct_read_path()
                             if not os.path.isdir(textures_path) or not os.listdir(textures_path):
-                                output.generate_multi_resolutions(asynchrone=False)
-                                textures_path = output.get_direct_read_path("hi")
+                                output.generate_multi_resolutions(asynchronous=False, optimize_images=True)
+                                textures_path = output.get_direct_read_path()
                             if basename in os.listdir(textures_path):
                                 new_path = os.path.join(textures_path, basename)
 
@@ -380,9 +380,10 @@ class OpenSelectedAssetAction(SmksAction):
 
     def run(self, button):
         import bpy
+        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
         logger = logging.getLogger('kabaret.smks_studio.blender')
         selected_objects = bpy.context.selected_objects
-        if selected_objects == []:
+        if not selected_objects:
             logger.info("Nothing selected")
             return
 
@@ -393,11 +394,11 @@ class OpenSelectedAssetAction(SmksAction):
             return
 
         asset = self._main_asset.casting.get_mapped(reference_id).casted.get()
-        lookdev_task = asset.get_task("Lookdev")
+        lookdev_task = asset.get_task_of_type(LookdevTask)
         asset_work = lookdev_task.default_work()
         asset_work.edit.run(asset_work.edit.OK)
 
-        #Switching asset to the Work to get modification without publishing
+        # Switching asset to the Work to get modification without publishing
         obj.instance_collection.library.filepath = asset_work.get_work_file().path()
 
         # Add to open assets for being reload when we need the scene to be update
@@ -508,7 +509,8 @@ class PublishSelectedAssetsAction(SmksAction):
         :param asset: Asset we want to publish
         :param logger:
         """
-        lookdev_task = asset.get_task("Lookdev")
+        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
+        lookdev_task = asset.get_task_of_type(LookdevTask)
         asset_work = lookdev_task.default_work().file
         asset_work.do_publish(publish_message=self.publish_message.get(), also_validate=True)
         logger.info("Asset {} as been publish".format(asset.name()))
@@ -543,7 +545,46 @@ class PublishSelectedAssetsAction(SmksAction):
                 self.publish_asset_lookdev(asset, logger)
             logger.info("All opened assets has been publish")
 
+class FixTextureAction(SmksAction):
+    """
+    Fix the texture problems bellow:
+    With the new functionality that takes folder name "4096" (not hardcode) instead of "hi"
+    if somebody validate texture folder in an old asset it will export images into the folder "4096"
+    so we need to change the path from "hi" to "4096" in all images
 
+    And and also the old problem that was due to some artists that have put texture directly
+    into valid folder without creating a "hi" folder so we create now a 4096 folder to correct it
+    Todo: Remove this action when the problem is definitively outdated in all assets
+    """
+
+    _context = flow.Parent() # type: LookdevContext
+
+    def run(self, button):
+        import bpy
+        import os
+        import shutil
+        from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
+        from smks_studio.flow.burrow.products.images import TexturesFolderProduct
+
+        for image in bpy.data.images:
+            image_path = os.path.normpath(image.filepath)
+            if "ASSETS" in image.filepath and "hi" == image_path.split(os.sep)[-2]:
+                split_path = image_path.split(os.sep)
+                split_path[-2] = "4096"
+                image.filepath = os.sep.join(split_path)
+            elif "ASSETS" in image.filepath:
+                """
+                Old problem that was due to some artists that have put texture directly into valid folder 
+                without creating a "hi" folder so we create now a 4096 folder to correct it
+                """
+                surfacing_task = self._context._asset.get_task_of_type(SurfacingTask)
+                valid_dir = surfacing_task.outputs.get_product_of_type(TexturesFolderProduct).get_direct_read_path()
+                basename = os.path.basename(image.filepath)
+                new_filepath = os.path.join(valid_dir, basename)
+                if not os.path.isfile(new_filepath):
+                    logging.getLogger("kabaret.smks_studio").warning("There are no valid texture, "
+                                                                     "please valid your texture folder")
+                image.filepath = new_filepath
 
 class LookdevContext(BlenderContext):
 
@@ -564,9 +605,14 @@ class LookdevContext(BlenderContext):
         muster = flow.Child(LookdevContextMusterGroup)
         submit_muster = flow.Child(SubmitBlenderRenderMirror)
     with flow.group("Check"):
+        repath_broken_texture = flow.Child(FixTextureAction)
         sanity_checks = flow.Child(SanityChecks)
         QA = flow.Child(BlenderQARun).ui(label='QA')
+    with flow.group("Settings"):
+        init_settings = flow.Child(InitSettingsAction)
+        render_layers_settings = flow.Child(RenderLayersIOAction)
     add_to_shot_casting = flow.Child(SynchronizeShotCasting)
+
 
     def __init__(self, parent, name):
         super(LookdevContext, self).__init__(parent, name)
@@ -589,6 +635,7 @@ class LookdevContext(BlenderContext):
         if not bpy.app.background:
             session = self.root().session()
             session.create_view(bl_space_type="VIEW_3D")
+            session.create_view(bl_space_type="NODE_EDITOR")
 
 
 class RescaleJob(BlenderJob):
@@ -929,6 +976,7 @@ class BlenderLookdevWork(BlenderWork):
         from smks_studio.flow.common.dcc_scripts.blender import (attributes_io, alembic, shading)
         from ...project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
+        from smks_studio.flow.supa_nexus.dpa.file.input import VersionableRefInput
 
         # TODO: should be in project.asset.looked
 
@@ -965,6 +1013,14 @@ class BlenderLookdevWork(BlenderWork):
                 layer_col = blender_utils.find_layer_collection(asset_collection.name)
                 layer_col.exclude = not input.enabled.get()
 
+        if isinstance(input, VersionableRefInput):
+            file_object = input.file.get()
+            if isinstance(file_object, BlenderRenderSet):
+                blender_utils.import_external_scene(file_object.get_direct_read_path(),
+                                                    collection_pattern="*",
+                                                    with_worlds=True, link=False, instanciate=False)
+                handled = True
+
         elif isinstance(input, ProductRefInput):
             if isinstance(input.product.get(), AttributesJsonProduct):
                 attributes_io.transfer_data_from_json(input.get_direct_read_path())
@@ -974,7 +1030,8 @@ class BlenderLookdevWork(BlenderWork):
                 print("Import Alembic {}".format(input_path))
                 existing_objects = list(asset_collection.all_objects)
                 new_objects = alembic.import_alembic(alembic_path=input_path)
-                blender_utils.apply_pipeline_scale([bpy.context.object],
+                root_objects = [new_object for new_object in new_objects if not new_object.parent]
+                blender_utils.apply_pipeline_scale(root_objects,
                                                    ext,
                                                    input.product.get().export_origin.get(),
                                                    input.product.get().scale_info.get())

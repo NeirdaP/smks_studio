@@ -23,7 +23,7 @@ from smks_studio.flow.burrow.products.asset_description.blender import BlenderAs
 from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
 
 from .asset_task import AssetProductTask
-
+from smks_studio.flow.burrow.products.images import TexturesFolder
 REPATH_REGEX = None
 
 
@@ -48,7 +48,7 @@ def repair_texture_path(path, low=False, environ=None):
         textures_outputs = os.path.join(texture_root, 'OUTPUTS')
         if os.path.isdir(textures_outputs):
             for texture_folder in os.listdir(textures_outputs):
-                texture_folder = 'VERSIONS/%s.VALID/%s' % (texture_folder, 'lo' if low else 'hi')
+                texture_folder = 'VERSIONS/%s.VALID/%s' % (texture_folder, TexturesFolder.LOW_DIR if low else TexturesFolder.HIGH_DIR)
                 texture_folder = '%s/OUTPUTS/%s' % (texture_root, texture_folder)
                 if os.path.isfile(os.path.join(texture_folder, texture_basename)):
                     new_path = os.path.join(texture_folder, texture_basename)
@@ -57,15 +57,15 @@ def repair_texture_path(path, low=False, environ=None):
     new_path = new_path.replace('\\', '/')
     if not REPATH_REGEX.findall(new_path):
         if low:
-            new_path = new_path.replace('.VALID/', '.VALID/lo/')
+            new_path = new_path.replace('.VALID/', '.VALID/{}/'.format(TexturesFolder.LOW_DIR))
         else:
-            new_path = new_path.replace('.VALID/', '.VALID/hi/')
+            new_path = new_path.replace('.VALID/', '.VALID/{}/'.format(TexturesFolder.HIGH_DIR))
     else:
         if low:
-            if '/lo/' not in new_path:
-                new_path = REPATH_REGEX.sub('.VALID/lo/', new_path)
-        elif '/hi/' not in new_path:
-            new_path = REPATH_REGEX.sub('.VALID/hi/', new_path)
+            if '/{}/'.format(TexturesFolder.LOW_DIR) not in new_path:
+                new_path = REPATH_REGEX.sub('.VALID/{}/'.format(TexturesFolder.LOW_DIR), new_path)
+        elif '/{}/'.format(TexturesFolder.HIGH_DIR) not in new_path:
+            new_path = REPATH_REGEX.sub('.VALID/{}/'.format(TexturesFolder.HIGH_DIR), new_path)
     return new_path
 
 
@@ -75,8 +75,8 @@ class BlenderActor(BlenderProduct):
     especially it takes AOV library to define custom render pass ()
     """
 
-    MATERIALS_OUTPUT_NAMES = ['hi']
-    TEXTURES_MAP_QUALITY = 'hi'
+    MATERIALS_OUTPUT_NAMES = [TexturesFolder.HIGH_DIR]
+    TEXTURES_MAP_QUALITY = TexturesFolder.HIGH_DIR
 
     def _update_main_source(self):
         pass
@@ -88,16 +88,17 @@ class BlenderActor(BlenderProduct):
         super(BlenderActor, self).update_from_source(source, wait_timeout)
 
     def pre_make_product(self):
-        try:
-            product = self._asset.get_task("Lookdev").default_product()
-        except flow.MappedNameError:
-            return
+        """
+        Add Lookdev product into the input and set it as the main source of the actor
+        """
+        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
+        product = self._asset.get_task_of_type(LookdevTask, create=True).default_product()
         if product:
             input = self._task.inputs.add_input_from_product(product)
             if not self.main_source.get():
                 self.main_source.set(input)
 
-    def switch_material_quality(self):
+    def switch_material_quality(self, worker):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import shading
 
@@ -111,17 +112,30 @@ class BlenderActor(BlenderProduct):
                     break
 
         for image in bpy.data.images:
-            new_path = image.filepath.replace('\\', '/')\
-                .replace("/hi/", "/%s/" % self.TEXTURES_MAP_QUALITY) \
-                .replace("/lo/", "/%s/" % self.TEXTURES_MAP_QUALITY)
+            if not image.filepath or image.is_library_indirect:
+                # Render Result and Viewer Node stock some images without filepath
+                # And imported turn images must not be repath
+                continue
+            if not os.path.exists(image.filepath):
+                if TexturesFolder.HIGH_DIR in image.filepath:
+                    # Here we don't allow the generation of the actor if it's a texture inside a resolution folder
+                    raise RuntimeError("Used resolution texture {} that doesn't exists".format(image.filepath))
+                else:
+                    # There are a node using an un-existing texture but it can be intentional
+                    worker.warning("Used texture {} doesn't exists".format(image.filepath))
+                    continue
+
+            new_path = image.filepath.replace('\\', '/')
+            if '/hi/' not in new_path:
+                new_path = new_path.replace("/{}/".format(TexturesFolder.HIGH_DIR), "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
+                    .replace("/{}/".format(TexturesFolder.LOW_DIR), "/{}/".format(self.TEXTURES_MAP_QUALITY))
+            else:  # Condition for old asset with older texture folder name
+                new_path = new_path.replace("/hi/", "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
+                    .replace("/lo/", "/{}/".format(self.TEXTURES_MAP_QUALITY))
             if not os.path.exists(new_path):
-                dir_path = os.path.dirname(new_path)
-                if os.path.isdir(dir_path):
-                    basename = os.path.splitext(os.path.basename(new_path))[0]
-                    for element in os.listdir(dir_path):
-                        if os.path.splitext(element)[0] == basename:
-                            image.filepath = os.path.join(dir_path, element)
-                            continue
+                raise RuntimeError("There is no image into {} folder resolution texture for {}.<br/>"
+                                   "Please validate your texture folder to generate other "
+                                   "resolutions".format(self.TEXTURES_MAP_QUALITY, new_path))
             else:
                 image.filepath = new_path
 
@@ -167,20 +181,24 @@ class BlenderActor(BlenderProduct):
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils
-
+        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
         super(BlenderProduct, self).build(job, worker)
         main_source = self.main_source.get()
+
+        if not main_source:
+            try:
+                main_source = self._asset.get_task_of_type(LookdevTask).default_product()
+            except flow.MappedNameError:
+                raise RuntimeError("Cannot make Actor: there is no Lookdev work possible as main source !")
+            else:
+                self.main_source.set(main_source)
 
         job.set_progress(0, 100, "Initialize")
         utils.remove_all()
 
-        if main_source:
-            utils.append_blender_objects(main_source.get_direct_read_path(),
-                                         collection_pattern="*%s*:MODEL*" % self._asset.name())
-        else:
-            raise RuntimeError("Cannot make Actor: there is no main source !")
-
-        self.switch_material_quality()
+        utils.append_blender_objects(main_source.get_direct_read_path(),
+                                     collection_pattern="*%s*:MODEL*" % self._asset.name())
+        self.switch_material_quality(worker)
         self.configure_actor(worker)
 
         utils.save_scene(self.file.working_path())
@@ -204,31 +222,51 @@ class BlenderActorRenderUHI(BlenderActor):
 
 
 class BlenderActorRenderHI(BlenderActor):
-    FAMILY = 'ActorRenderHI'
+    FAMILY = 'ActorRender{}'.format(TexturesFolder.HIGH_DIR)
 
     @classmethod
     def type_name(cls):
-        return "Actor Render HI"
+        return "Actor Render {}".format(TexturesFolder.HIGH_DIR)
 
 
 class BlenderActorRenderMD(BlenderActor):
-    FAMILY = 'ActorRenderMD'
-    MATERIALS_OUTPUT_NAMES = ['md', 'lo']
-    TEXTURES_MAP_QUALITY = 'md'
+    FAMILY = 'ActorRender{}'.format(TexturesFolder.MIDDLE_DIR)
+    MATERIALS_OUTPUT_NAMES = [TexturesFolder.MIDDLE_DIR, TexturesFolder.LOW_DIR]
+    TEXTURES_MAP_QUALITY = TexturesFolder.MIDDLE_DIR
 
     @classmethod
     def type_name(cls):
-        return "Actor Render MD"
+        return "Actor Render {}".format(TexturesFolder.MIDDLE_DIR)
+
+
+class BlenderActorRenderMDLO(BlenderActor):
+    FAMILY = 'ActorRender{}'.format(TexturesFolder.MIDDLE_LOW_DIR)
+    MATERIALS_OUTPUT_NAMES = [TexturesFolder.MIDDLE_LOW_DIR, TexturesFolder.LOW_DIR]
+    TEXTURES_MAP_QUALITY = TexturesFolder.MIDDLE_LOW_DIR
+
+    @classmethod
+    def type_name(cls):
+        return "Actor Render {}".format(TexturesFolder.MIDDLE_LOW_DIR)
+
+
+class BlenderActorRenderMDHI(BlenderActor):
+    FAMILY = "ActorRender{}".format(TexturesFolder.MIDDLE_HIGH_DIR)
+    MATERIALS_OUTPUT_NAMES = [TexturesFolder.MIDDLE_HIGH_DIR, TexturesFolder.MIDDLE_DIR]
+    TEXTURES_MAP_QUALITY = TexturesFolder.MIDDLE_HIGH_DIR
+
+    @classmethod
+    def type_name(cls):
+        return "Actor Render {}".format(TexturesFolder.MIDDLE_HIGH_DIR)
 
 
 class BlenderActorRenderLO(BlenderActor):
-    FAMILY = 'ActorRenderLO'
-    MATERIALS_OUTPUT_NAMES = ['lo', 'md']
-    TEXTURES_MAP_QUALITY = 'lo'
+    FAMILY = "ActorRender{}".format(TexturesFolder.LOW_DIR)
+    MATERIALS_OUTPUT_NAMES = [TexturesFolder.LOW_DIR, TexturesFolder.MIDDLE_DIR]
+    TEXTURES_MAP_QUALITY = TexturesFolder.LOW_DIR
 
     @classmethod
     def type_name(cls):
-        return "Actor Render LO"
+        return "Actor Render {}".format(TexturesFolder.LOW_DIR)
 
     def configure_actor(self, worker):
         import bpy
@@ -247,8 +285,8 @@ class BlenderActorRenderLO(BlenderActor):
 
 class BlenderActorRenderProxy(BlenderActor):
     FAMILY = 'ActorRenderProxy'
-    MATERIALS_OUTPUT_NAMES = ['lo', 'md']
-    TEXTURES_MAP_QUALITY = 'lo'
+    MATERIALS_OUTPUT_NAMES = [TexturesFolder.LOW_DIR, TexturesFolder.MIDDLE_DIR]
+    TEXTURES_MAP_QUALITY = TexturesFolder.LOW_DIR
 
     @classmethod
     def type_name(cls):
@@ -320,7 +358,8 @@ class MayaActor(MayaProduct):
             if os.path.exists(os.path.dirname(new_path)):
                 path = new_path
 
-        new_path = path.replace("/hi/", "/lo/")
+        new_path = path.replace("/{}/".format(TexturesFolder.HIGH_DIR),
+                                "/{}/".format(TexturesFolder.LOW_DIR))
         if not os.path.exists(new_path):
             dir_path = os.path.dirname(new_path)
             if os.path.isdir(dir_path):
@@ -464,9 +503,9 @@ class MayaActor(MayaProduct):
             utils.import_file(main_source.get_direct_read_path())
 
             if main_source.get_direct_read_path().endswith(".fbx"):
-                utils.clean_transforms(utils.ls("|*"))
+                utils.apply_transforms(utils.ls("|*"))
                 utils.remove_transforms(utils.ls("*"))
-                utils.clean_transforms(utils.ls("*"))
+                utils.apply_transforms(utils.ls("*"))
                 utils.conform_objects_names(messager=worker.message)
         else:
             raise RuntimeError("No setup source found")
@@ -567,8 +606,8 @@ class MayaLayoutActor(MayaActor):
 
         shapes_to_keep = cmds.listRelatives(to_keep, shapes=True, f=True) or []
         meshes_to_keep = cmds.listRelatives(meshes, allDescendents=True, f=True) or []
-        to_keep = set(shapes_to_keep + meshes_to_keep)
-
+        connected = cmds.listConnections(to_keep, d=True, s=False)
+        to_keep = set(shapes_to_keep + meshes_to_keep + connected)
 
         for existing in cmds.ls("::*", l=True, geometry=True, transforms=True):
             if all(existing not in tk for tk in to_keep):
@@ -685,6 +724,7 @@ class MayaGPUActor(MayaActor):
             world_ctrl += cmds.ls(ctrl, l=True)
 
         if world_ctrl:
+            worker.message("Use found controllers {}".format(world_ctrl[0]))
             for ctrl in world_ctrl:
                 try:
                     cmds.setAttr("%s.visibility" % ctrl, 1)
@@ -693,6 +733,7 @@ class MayaGPUActor(MayaActor):
             parent = world_ctrl[-1]
             cmds.parent(cache_node, parent)
         else:
+            worker.message("Cannot find controllers, use SMKS Core Actorization")
             dimension = self.process_actor_dimension(source_path, worker)
             world_ctrl = actorize([cache_node], size=max(dimension[0], dimension[2]),
                                   add_anim_grp=False, add_root_grp=True,
@@ -704,7 +745,8 @@ class MayaGPUActor(MayaActor):
     def delete_others(self, to_keep, cache_node):
         import maya.cmds as cmds
         to_keep = set(cmds.listRelatives(to_keep, shapes=True, f=True) +
-                      cmds.listRelatives(cache_node, allDescendents=True, f=True))
+                      cmds.listRelatives(cache_node, allDescendents=True, f=True) +
+                      cmds.listConnections(to_keep, d=True, s=False))
 
         for existing in cmds.ls("::*", l=True):
             if all(existing not in tk for tk in to_keep):
@@ -951,6 +993,8 @@ class ActorsChoices(flow.values.MultiChoiceValue):
         (BlenderActorRenderHI.type_name(), BlenderActorRenderHI),
         (BlenderActorRenderMD.type_name(), BlenderActorRenderMD),
         (BlenderActorRenderLO.type_name(), BlenderActorRenderLO),
+        (BlenderActorRenderMDHI.type_name(), BlenderActorRenderMDHI),
+        (BlenderActorRenderMDLO.type_name(), BlenderActorRenderMDLO),
         (BlenderActorRenderProxy.type_name(), BlenderActorRenderProxy),
         (MayaAnimActor.type_name(), MayaAnimActor),
         (MayaLayoutActor.type_name(), MayaLayoutActor),
@@ -1169,7 +1213,8 @@ class ActorizationTask(AssetProductTask):
     add_actors_action = flow.Child(AddActorsAction).ui(label="Add Actors...")
     build_actors_action = flow.Child(BuildActorsAction).ui(label="Build Actors...")
     sanity_check_jobs = flow.Child(ActorSanityCheckJobs)
-    alembic_from_double_export = flow.BoolParam().ui(icon="actor")
+    alembic_from_double_export = flow.BoolParam().ui(icon="actor", tooltip="This option allow to make a double alembic export by geocache "
+                                                                           "before exporting meshes into the Maya GPU Actor")
 
     def __init__(self, parent, name):
         super(ActorizationTask, self).__init__(parent, name)
@@ -1203,12 +1248,10 @@ class ActorizationTask(AssetProductTask):
         import threading
 
         actors = []
-        for type in actors_type:
-            if isinstance(type, str):
-                type = ActorsChoices.CHOICES.get(type)
-            actor = self.outputs.get_product_of_type(type)
-            if not actor:
-                actor = self.outputs.add("", type)
+        for actor_type in actors_type:
+            if isinstance(actor_type, str):
+                actor_type = ActorsChoices.CHOICES.get(actor_type)
+            actor = self.outputs.get_product_of_type(actor_type, create=True)
             actor.pre_make_product()
             actors.append(actor)
         self._thread = threading.Thread(target=self.process_actors, args=[actors, build])
@@ -1251,11 +1294,11 @@ class ActorizationTask(AssetProductTask):
                 if 'VERSIONS' not in texture and 'VALID' not in texture:
                     errors.append('Is not VALID')
                 elif check_lo:
-                    if '/lo/' not in texture:
-                        errors.append('Is not LOW')
+                    if '/{}/'.format(TexturesFolder.LOW_DIR) not in texture:
+                        errors.append('{} have not the resolution'.format(texture, TexturesFolder.LOW_DIR))
                 else:
-                    if '/hi/' not in texture:
-                        errors.append('Is not HIGH')
+                    if '/{}/'.format(TexturesFolder.HIGH_DIR) not in texture:
+                        errors.append('{} have not the resolution'.format(texture, TexturesFolder.HIGH_DIR))
                 valid_textures = repair_texture_path(texture, check_lo, environ=environ)
                 if not os.path.exists(compute_smart_path(valid_textures, environ=environ)):
                     errors.append('Cannot find VALID (%s)' % valid_textures)

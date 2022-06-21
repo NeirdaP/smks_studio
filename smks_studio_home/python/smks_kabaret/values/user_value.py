@@ -1,6 +1,6 @@
 import getpass
 
-from kabaret.flow.values import HashValue
+from kabaret.flow.values import HashValue, Value
 from kabaret.flow.map import Map
 
 from kabaret import flow
@@ -25,11 +25,23 @@ class UserValue(HashValue):
         return value
 
 
+class _MirrorOverrideValue(Value):
+    """
+    Value type for OverrideUserValueAction to copy the ui options of the
+    value to override
+    """
+    _original_value = flow.Parent(2)  # type: Value
+
+    def _fill_ui(self, ui):
+        self.root().session().cmds.Flow.get_object_ui(self._original_value.oid())
+        self._original_value._fill_ui(ui)
+
+
 class OverrideUserValueAction(flow.Action):
 
     _parent = flow.Parent(2)
     _value = flow.Parent()
-    your_value = flow.Param()
+    your_value = flow.Param(value_type=_MirrorOverrideValue)
 
     CANCEL, OK = 'Cancel', 'Override'
 
@@ -97,6 +109,7 @@ class CustomizableValue(UserValue):
             self._mng.del_value()
             self.set(value)
             return value
+
 
     def has_been_overridden(self):
         try:

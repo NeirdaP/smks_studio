@@ -207,6 +207,18 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
                                                      SMKS_PYTHON_PATH,
                                                      1, 0, 0)
 
+        output_basename = MTemplateAPI.MTemplateItemString("NUKE_OUTPUT_BASENAME",
+                                                           "output_basename",
+                                                           "output_basename",
+                                                           "",
+                                                           1, 0, 0)
+
+        smks_folder_oid = MTemplateAPI.MTemplateItemString("SMKS_FOLDER_OID",
+                                                           "smks_folder_oid",
+                                                           "smks_folder_oid",
+                                                           "",
+                                                           1, 0, 0)
+
         start_callback_oid = MTemplateAPI.MTemplateItemString("START_CALLBACK_OID",
                                                               "Start callback oid",
                                                               "Start callback oid",
@@ -223,6 +235,8 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         self.addSubmissionItem(env_oid_item)
         self.addSubmissionItem(cluster_args_item)
         self.addSubmissionItem(smks_path)
+        self.addSubmissionItem(output_basename)
+        self.addSubmissionItem(smks_folder_oid)
         self.addSubmissionItem(start_callback_oid)
         self.addSubmissionItem(end_callback_oid)
 

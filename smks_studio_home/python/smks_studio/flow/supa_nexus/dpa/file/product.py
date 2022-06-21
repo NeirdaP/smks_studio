@@ -5,7 +5,7 @@ from six import string_types as basestring
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap, SmksObject
+from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap, SmksObject, SmksRelative
 
 from smks_studio.utils.flow_utils import ActionMirror
 
@@ -144,24 +144,6 @@ class CopyReadPath(SmksAction):
         QtWidgets.QApplication.clipboard().setText(self._product.get_direct_read_path())
 
 
-class ValidateLastVersionMirror(ActionMirror):
-
-    _product = flow.Parent()
-
-    def __init__(self, parent, name):
-        super(ValidateLastVersionMirror, self).__init__(parent, name)
-        self.set_mirrored_action(self._product.file.validate_last_version)
-
-    def run(self, button):
-        result = super(ValidateLastVersionMirror, self).run(button)
-        self.message.set(self._mirrored.message.get())
-        self._product.touch()
-        return result
-
-    def allow_context(self, context):
-        return os.path.exists(self._product.file.path())
-
-
 class RemoveProductAction(SmksAction):
 
     _task = flow.Parent(3)
@@ -179,6 +161,25 @@ class RemoveProductAction(SmksAction):
         return self.get_result(goto=task.oid())
 
 
+class ChangeProductTypeChoices(AvailableProductType):
+    _task = flow.Parent(4)
+
+
+class ChangeTypeAction(flow.Action):
+    ICON = "disguise"
+    types = flow.Param("", ChangeProductTypeChoices)
+    _product = flow.Parent()
+    _map = flow.Parent(2)
+
+    def get_buttons(self):
+        self.message.set("Choose a type to change the product to")
+        return ["Change"]
+
+    def run(self, button):
+        self._map.change_type(self._product.name(), self.types.get_type())
+        self._map.touch()
+
+
 class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
     # defines when this product should be handled in a build, a higher value makes it handled later
@@ -192,12 +193,13 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     basename = flow.Param("").ui(hidden=True).watched()
     main_source = SmksConnection(flow.Object)
     file = flow.Child(Versionable).injectable(inherit_default=False).ui(expanded=True)
-    validate_last_version = flow.Child(ValidateLastVersionMirror)
+    validate_last_version = SmksRelative(default_type=flow.Action)
     update_action = flow.Child(UpdateProductAction).ui(label="Update...")
     copy_read_path = flow.Child(CopyReadPath)
 
     with flow.group("More Actions"):
         remove_product = flow.Child(RemoveProductAction)
+        change_type = flow.Child(ChangeTypeAction)
 
     with flow.group("Pipe Stuff"):
         make_product_jobs = flow.Child(MakeProductJobs)
@@ -211,6 +213,10 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
                 self.file._basename.set(self.basename.get())
         except AttributeError:
             pass
+
+    def get_child_relative_oid(self, relation):
+        if relation is BaseProduct.validate_last_version:
+            return self.file.validate_last_version.oid()
 
     @classmethod
     def type_name(cls):
@@ -228,6 +234,9 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
     def do_publish(self, message, also_validate=False):
         self.file.do_publish(message, also_validate)
+
+    def do_validate_last_version(self):
+        return self.file.do_validate_last_version()
 
     def get_version_path(self, version, in_repo=True):
         return self.file.get_version_path(version, in_repo=in_repo)

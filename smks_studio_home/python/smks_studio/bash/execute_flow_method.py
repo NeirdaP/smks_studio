@@ -18,11 +18,21 @@ if __name__ == '__main__':
         install_python_environment()
 
     from kabaret.app.session import KabaretSession
-    session = KabaretSession("Kabaret_Executor")
+    from qtpy import QtCore
+
+    class BashKabaretSession(KabaretSession):
+        def _create_actors(self):
+            from smks_kabaret.flow.actors import SmksFlow
+            SmksFlow(self)
+
+    session = BashKabaretSession("Kabaret_Executor")
     session.cmds.Cluster.connect_from_env()
+    app = QtCore.QCoreApplication(sys.argv)
 
     oid, method = oid.rsplit('/', 1)
     print("EXECUTE {}.{} with args: {} and kwargs: {}".format(
         oid, method, args, kwargs
     ))
     session.cmds.Flow.call(oid, method, args, kwargs)
+
+

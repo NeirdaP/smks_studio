@@ -10,7 +10,6 @@ def install_python_environment():
     import sys
 
     SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
-    DEFAULT_PYTHON_DIR = r"I:\bin\PythonKBR"
     DEFAULT_PYTHON3_DIR = r"I:\bin\Python3KBR"
 
     system_python_dir = os.getenv("PYTHONDIR")

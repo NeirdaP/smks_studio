@@ -134,6 +134,9 @@ class ShotTask(Task):
     def get_montage(self):
         return self.shot.montage
 
+    def get_shot(self):
+        return self.shot
+
     def is_workcase(self):
         return (
                 self.shot.sequence.name() == 'SHD' or self.shot.sequence.name() == 'HAIR' or

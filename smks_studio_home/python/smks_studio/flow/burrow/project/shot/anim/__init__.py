@@ -4,11 +4,9 @@
 
 import logging
 import os
-import re
 
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
-# smks_studio.flow.organ imports
 from smks_studio.flow.burrow.products.maya import local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.attributes_json import (
     AttributesJsonProduct, ActorsAttributesJsonProduct,
@@ -17,7 +15,7 @@ from smks_studio.flow.burrow.products.maya.attributes_json import (
 from smks_studio.flow.burrow.products.maya.baked import (
     MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked
 )
-from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
+from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, ShowPlayBlastManager, CreateAdditionalBksnClientAction
@@ -27,7 +25,7 @@ from .anim_export import (
     ExportAnimData, AnimBakeMusterGroup, BakeAssetAnimGroup, ExportAnimDataJobs,
     MayaAnimProduct, MayaPreBakeProduct, ForAfterEffectsProduct
 )
-from .anim_ingest import AnimaBlastProduct
+from .anim_ingest import AnimaAnimBlastProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor, MayaAnimActor, \
     MayaAssemblyActor, MayaGPUActor, MayaLayoutActor
@@ -50,7 +48,7 @@ class ShowAnimPlayBlastManager(ShowPlayBlastManager):
     _work = flow.Parent(2)
 
     def get_publish_blast_action(self):
-        return self._task.get_product_of_type(MayaBlastProduct, create=True)._publish_blast
+        return self._task.get_product_of_type(MayaAnimBlastProduct, create=True)._publish_blast
 
     def get_scene(self):
         return self._work.file
@@ -139,10 +137,12 @@ class UpdateInputsAction(SmksAction):
     DEFAULT_MESSAGE = "Update Inputs"
 
     def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.bake import reload_gpu_caches
         if button is self.CANCEL:
             return
         self._task.inputs.update_from_casting()
         self._work.update(only_missing=self.only_missing.get(), apply_set_dress=self.apply_set_dress.get())
+        reload_gpu_caches()
 
 
 class UpdateCamerasAction(flow.Action):
@@ -166,6 +166,11 @@ class UpdateCamerasAction(flow.Action):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         if button is self.CANCEL:
             return
+
+        settings = self._task.get_shot().get_settings()
+        sequence_cam = settings.global_settings.use_one_cam_per_sequence.get()
+        if sequence_cam:
+            raise NotImplementedError("Not Yet Implemented for Sequence Cam")
 
         worker = FakeMayaWorker()
         shot = self._task.get_shot()
@@ -471,7 +476,7 @@ class MayaAnimContext(BaseMayaContextTools):
 
 class BaseMayaAnimWork(MayaWork):
 
-    _shot = flow.Parent(4)
+    _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
     _maya_context = flow.Child(BaseMayaContextTools)
 
     def get_maya_settings(self):
@@ -643,7 +648,7 @@ class BaseMayaAnimWork(MayaWork):
                     anim_input.read_and_apply(MayaSceneDescription,
                                               sd_version=input.version.get(),
                                               asset_visitor=reparent_asset,
-                                              id_matching=self.sd_id_matching(asset_parent))
+                                              id_matching=self.scene_description_id_matching(asset_parent))
                     for group in cmds.listRelatives("ASSETS", children=True):
                         children = cmds.listRelatives(group, children=True)
                         if children:
@@ -651,11 +656,13 @@ class BaseMayaAnimWork(MayaWork):
                         else:
                             cmds.delete(group)
                     handled = True
+
             except Exception as e:
                 import traceback
                 worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
                 worker.message(traceback.format_exc())
                 maya_utils.ensure_reference(missing_asset_path.path(), namespace=namespace, messager=worker.message)
+                handled = True
         if reference:
             try:
                 self.file.dependencies.list.add_item_from(input_path, input.file)
@@ -685,10 +692,10 @@ class BaseMayaAnimWork(MayaWork):
                     continue
 
     def load_shot_camera(self, shot, camera_parent, messager):
-        import time
         from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from .camera import CameraTask
+        from .. import CameraMayaProduct
         from maya import cmds
 
         messager("Load Camera of Shot %s" % shot.name())
@@ -760,9 +767,7 @@ class BaseMayaAnimWork(MayaWork):
         return cameras
 
     def post_configure_scene(self, worker, is_update):
-        from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from maya import cmds
 
         messager = worker.message
 
@@ -773,9 +778,11 @@ class BaseMayaAnimWork(MayaWork):
         if isinstance(camera_parent, list):
             camera_parent = camera_parent[0]
 
-        if not self._shot.is_sequence():  # If Anim Shot
+        if not self._shot.is_sequence():  # If Anim Shot and not cam per shot
             self.load_shot_sounds()
-            self.load_shot_camera(self._shot, camera_parent, worker.message)
+            sequence_cam = self._shot.get_settings().global_settings.use_one_cam_per_sequence.get()
+            if not sequence_cam:
+                self.load_shot_camera(self._shot, camera_parent, worker.message)
 
     def update_is_available(self):
         return True
@@ -847,12 +854,10 @@ class AnimPublishAction(PublishAll):
         super(AnimPublishAction, self).run(button)
         if self.send_blast.get():
 
-            send_blast_action = self._parent.get_task().outputs.get_product_of_type(MayaBlastProduct,
-                                                                             create=True).send_to_prod_tracker
+            send_blast_action = self._parent.get_task().outputs.get_product_of_type(MayaAnimBlastProduct,
+                                                                                    create=True).send_to_prod_tracker
             send_blast_action.task_status.set(self.status.get())
             send_blast_action.anim_type.set(self.task.get())
-            send_blast_action.burn_in.set(True)
-            send_blast_action.force_conversion.set(True)
             send_blast_action.conversion_preset.set("H264_1920_1080")
             send_blast_action.publish_message.set(self.publish_message.get())
 
@@ -914,7 +919,7 @@ class BaseAnimTask(ShotProductTask):
         return MayaAnimWork
 
     def available_product_types(self):
-        return [MayaAnimBaked, MayaBlastProduct, MayaSceneDescription, AttributesJsonProduct]
+        return [MayaAnimBaked, MayaAnimBlastProduct, MayaSceneDescription, AttributesJsonProduct]
 
     def get_default_product_type(self):
         return MayaAnimBaked
@@ -956,18 +961,18 @@ class AnimTask(BaseAnimTask):
 
     def available_product_types(self):
         return [MayaAnimProduct, MayaActorAnimBaked, MayaActorLayoutBaked,
-                MayaBlastProduct, AnimaBlastProduct, MayaSceneDescription,
+                MayaAnimBlastProduct, AnimaAnimBlastProduct, MayaSceneDescription,
                 ActorsAttributesJsonProduct, CameraDistanceJsonProduct, ForAfterEffectsProduct]
 
     def get_default_product_type(self):
         return MayaAnimProduct
 
     def default_images_product(self):
-        product = self.get_product_of_type(MayaBlastProduct, strict=True)
+        product = self.get_product_of_type(MayaAnimBlastProduct, strict=True)
         if product:
             read_path = product.get_direct_read_path()
             if not read_path or not os.listdir(read_path):
-                return self.get_product_of_type(MayaBlastProduct)
+                return self.get_product_of_type(MayaAnimBlastProduct)
             return product
         return super(AnimTask, self).default_images_product()
 
@@ -1016,7 +1021,7 @@ class AnimTask(BaseAnimTask):
             task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
             task.inputs.update_from_casting()
 
-            # add as inputs
+            # Add as inputs
             input = task.inputs.add_input_from_product(product)
 
             # write inputs attribute from product
