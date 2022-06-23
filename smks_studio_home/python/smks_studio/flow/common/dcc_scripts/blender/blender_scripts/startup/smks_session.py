@@ -177,7 +177,6 @@ def install_kabaret_client():
                 bpy.utils.unregister_class(panel)
             super(SmksFlowView, self).delete_view()
 
-
     class SmksBlenderSession(BlenderEmbeddedSession):
 
         @classmethod

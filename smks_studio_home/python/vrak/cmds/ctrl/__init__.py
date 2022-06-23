@@ -1,5 +1,3 @@
-
-
 from slop.app.input import FormInput
 from slop.app.event import Event
 
