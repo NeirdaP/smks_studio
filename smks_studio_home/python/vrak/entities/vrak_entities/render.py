@@ -509,6 +509,26 @@ class VrayExporter(_Render):
         self._configure_maya_export_vrscene(True, exec_context)
         super(VrayExporter, self).render(exec_context)
 
+    def _repath_includes_of_vrscenes(self, export_path, exec_context):
+        main_vrscene = ""
+        for file in os.listdir(export_path):
+            if file.endswith("_VrayExporter.vrscene"):
+                main_vrscene = os.path.join(export_path, file)
+                break
+        if not main_vrscene:
+            raise RuntimeError("Cannot find main vrscene file !")
+
+        vrscene_content = []
+        with open(main_vrscene, "r") as fp:
+            for line in fp:
+                if "#include" in line:
+                    path = os.path.abspath(line.split('"')[1])
+                    path = './' + os.path.relpath(path, export_path).replace('\\', '/')
+                    line = "#include \"{}\"\n".format(path)
+                vrscene_content.append(line)
+        with open(main_vrscene, "w") as fp:
+            fp.writelines(vrscene_content)
+
     def create_process_metadata_json(self, time, folder):
         """
         Write process info into a JSON ,we can possibly add more info.
@@ -553,10 +573,7 @@ class VrayExporter(_Render):
         delta_time = end_time - start_time
         time_str = time.strftime("%Hh %Mmin %Ssec", time.gmtime(delta_time))
         self.create_process_metadata_json(time_str, export_path)
-
-        # # Clean maya after export
-        # print("RECONFIG")
-        # self._clean_config_vrscene(exec_context)
+        self._repath_includes_of_vrscenes(export_path, exec_context)
 
     def add_material(self, material, node, recursive=False):
         if material.name() not in self.materials:
@@ -617,7 +634,6 @@ class VrayExporter(_Render):
         if isinstance(vray_plugin, vray.utils.PluginOutput):
             vray_plugin = vray_plugin.plugin
         if isinstance(vray_plugin, vray.utils.Plugin):
-            print(node, vray_plugin.name(), vray_plugin.type())
             if vray_plugin.type() == "TexBitmap":
                 self.find_textures(node, vray_plugin.get("bitmap"))
             elif vray_plugin.type() == "ColorCorrect":
@@ -799,6 +815,9 @@ class VrayExporter(_Render):
             for node in nodes:
                 vray.utils.delete(node)
             raise RuntimeError("Vray Render Abort: ")
+
+        else:
+            cook_context.log("Cooking ended with success !")
 
 
 @VRAKRenderFactory.register
