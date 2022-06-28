@@ -433,7 +433,7 @@ class Muster(SmksObject):
         vs_system.add_version_to_version(scene_object, version, vs_system.get_valid_version())
         vs_system.add_version_to_version(vrak_object, version, vs_system.get_valid_version())
 
-        scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0].split('=', 1)[-1]
+        scene_name = os.path.basename(scene_path)
         job_folder_path = self.job_folder_path(dept, scene_object)
 
         jobs = []
@@ -444,8 +444,11 @@ class Muster(SmksObject):
                 messager("Configure Job for %r %r\nprogress:%r" % (cam_name, render_eid, 20 + i * 50.0 / max))
                 target = dict()
                 render_name = render_eid.rsplit('/', 1)[-1]
-                img_basename = scene_basename + '-Render_' + render_name
-                output_folder = render_folders.get_folder(img_basename, True)
+                output_folder = render_folders.get_folder_from_scene_name_and_render_name(
+                    scene_name, render_name, True
+                )
+                img_basename = os.path.basename(output_folder.path())
+
                 destination_folder = output_folder.ensure_version_exists(version, in_repo=True, inherit_previous_version=inherit_previous_render)
                 pre_render_cmd = maya_render_vrak_hooker.get_muster_pre_render_cmd(
                     vrak_path, render_eid, project_name, project_tools_path,
@@ -615,39 +618,57 @@ class Muster(SmksObject):
         job_env = dict()
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
-        job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME'] = image_extension
+        job_env['SMKS_RENDER_OUT_CONFIG_NAME'] = image_extension
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
+
         i = 0
         max = len(render_node_names)
-        job = dict()
 
+        render_images = dict()
         for render_node_name in render_node_names:
             messager("Configure Job for %r\nprogress:%r" % (render_node_name, 20 + i * 50 / max))
-            if not all_in_one:
-                job = dict()
-            img_basename = script_basename + '-Render_' + render_node_name
-            output_folder = render_folders.get_folder(img_basename, True)
+
+            output_folder = render_folders.get_folder_from_scene_name_and_render_name(
+                script_basename, render_node_name, True
+            )
+            img_basename = os.path.basename(output_folder.path())
+
             destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
             image_name = os.path.join(destination_folder, img_basename) + '.%04d'
             if image_extension:
                 image_name += '.' + out_config.get_config_extension(image_extension)
+            render_images[render_node_name] = image_name
+            i += 1
 
-            job['job_name'] = self.get_job_name(project_name, script_basename, version, '', render_node_name)
-            job['job_file'] = script_path
-            job['job_output_folder'] = os.path.dirname(image_name)
-            if all_in_one:
-                job_env['SMKS_RENDER_OUT_PATH_%s' % render_node_name] = image_name.replace('=', '__MUSTERENV_EQUAL__')
-            else:
-                job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE'] = image_name.replace('=', '__MUSTERENV_EQUAL__')
-            job['env'] = job_env.copy()
+        messager("Configure Jobs\nprogress:80")
+        if all_in_one:
+            job = dict(job_file=script_path, env=job_env.copy())
+            job['job_name'] = self.get_job_name(project_name, script_basename, version, '', 'ALL-IN-ONE')
+            job['job_output_folder'] = render_folders.path()
 
-            if not all_in_one:
+            for render_node_name, image_name in render_images.items():
+                job['env']['SMKS_RENDER_OUT_PATH_{}'.format(render_node_name)] = image_name.replace('=', '__MUSTERENV_EQUAL__')
+            jobs.append(job)
+        else:
+            for render_node_name, image_name in render_images.items():
+                job = dict(job_file=script_path, env=job_env.copy())
+                job['job_name'] = self.get_job_name(project_name, script_basename, version, '', render_node_name)
+                job['job_output_folder'] = os.path.dirname(image_name)
+                job['env']['SMKS_RENDER_OUT_PATH_{}'.format(render_node_name)] = image_name.replace('=', '__MUSTERENV_EQUAL__')
                 job['extra'] = '-X ' + render_node_name
                 jobs.append(job)
+                img_basename = script_basename + '-Render_' + render_node_name
+                output_folder = render_folders.get_folder(img_basename, True)
+                folder_oid = "/".join(str(output_folder.oid()).split("/")[:-1])
+                job["specific_params"] = {"SMKS_FOLDER_OID": ("string", folder_oid)}
 
-        if all_in_one:
-            jobs.append(job)
-        specific_params = template_params
+        basename = str(script_basename + "-Render")
+
+        specific_params = {
+            "NUKE_OUTPUT_BASENAME": ("string", basename)
+        }
+
+        specific_params.update(template_params)
 
         jobs_id = []
         i = 0
