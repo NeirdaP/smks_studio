@@ -12,39 +12,21 @@ def current_window():
 def reboot():
     import vrak
     import smks_studio.vrak
+    from smks_studio.utils.python import rreload
     import slop.gui.embedded
 
     main_window = slop.gui.embedded.MAIN_WIN
-    if main_window and main_window.isVisible():
-        i = 0
-        max_try = 2
-        while i < max_try and not main_window.close():
-            i = i + 1
+    if main_window:
+        if main_window.isVisible():
+            i = 0
+            max_try = 2
+            while i < max_try and not main_window.close():
+                i = i + 1
+        main_window.deleteLater()
         slop.gui.embedded.MAIN_WIN = None
     print("Reboot VRAK...")
-
-    import sys
-    from six.moves import reload_module
-    from importlib import import_module
-
-    module_name = slop.__name__
-    del sys.modules[module_name]
-    import_module(module_name)
-
-    to_reload = dict()
-    loaded = set()
-    for k, sub_module in sys.modules.items():
-        if sub_module and sub_module.__name__ not in loaded and \
-                any(k.startswith(module) for module in [slop.__name__, vrak.__name__, smks_studio.vrak.__name__]):
-            to_reload[sub_module.__name__] = dir(sub_module)
-            loaded.add(sub_module.__name__)
-
-    for sub_module in to_reload:
-        del sys.modules[sub_module]
-    for sub_module, attributes in to_reload.items():
-        if sub_module not in sys.modules.keys():
-            module = import_module(sub_module)
-            reload_module(module)
+    rreload(vrak)
+    rreload(smks_studio.vrak)
 
 
 def show(proj_name, project_python_path, stage_path=None):
