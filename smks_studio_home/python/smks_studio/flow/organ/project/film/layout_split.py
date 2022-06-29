@@ -38,7 +38,7 @@ class SplitJob(MayaLocalJob):
             shot = shots.get_mapped(shot_name)
 
             first, last = shot.montage.first.get(), shot.montage.last.get()
-            anim_casting = dict((info[4], info) for info in shot.casting.get_anim_casting_info(usable_only=False))
+            anim_casting = shot.casting.get_anim_casting_info(usable_only=False)
             anim_scene = shot.anim.scene
 
             references = dict()
