@@ -80,6 +80,9 @@ class NukeEnvironment(Environment):
     DEFAULT_VERSION = "10.5v5"
 
     muster_template = flow.Param("Nuke", MusterTemplate)
+    use_local_tools = flow.BoolParam(True).ui(tooltip="This option will use tools from the repo https://gitlab.com/smks/nuke_tools \n "
+                                                      "It will load the plugin quickly. If you want to add more tools in it, please \n"
+                                                      "Look at the notion documentation : https://www.notion.so/supamonks/Optimize-nuke-tools-loading-50fb2766a2a64ea0baf132398a8081d8#88ad92472b5844a097a1d0414320962b")
     td_tools_script_path = CustomizableParam("T:/TOOLZ/SCRIPT/_NUKE")
     additionnal_python_path = CustomizableParam([])
     project_tools_path = flow.Computed()
@@ -170,8 +173,9 @@ class NukeEnvironment(Environment):
 
         td_tools_script_path = self.td_tools_script_path.get()
         NUKE_PATH = [os.path.dirname(smks_studio.flow.common.dcc_scripts.nuke.__file__),
-                     td_tools_script_path,
-                     os.path.dirname(third_party.nuke_tools.nuke.__file__)]
+                     td_tools_script_path]
+        if self.use_local_tools.get():
+            NUKE_PATH += [os.path.dirname(third_party.nuke_tools.nuke.__file__)]
         if self.project_tools_path.get():
             NUKE_PATH += [str(self.project_tools_path.get())]
 
