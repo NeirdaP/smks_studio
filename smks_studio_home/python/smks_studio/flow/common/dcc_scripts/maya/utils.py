@@ -463,13 +463,13 @@ def reap_references(rmv_namespace=True, messager=None):
                 continue
 
             if cmds.referenceQuery(node, isLoaded=True):
-                messager("Import file %s" % path)
-                cmds.file(path, importReference=True)
                 try:
                     namespace = cmds.referenceQuery(path, namespace=True) or ""
                 except RuntimeError as e:
                     messager("Cannot find namespace for {}: {}".format(path, e))
                     namespace = ""
+                messager("Import file {}:{}".format(namespace, path))
+                cmds.file(path, importReference=True)
                 if rmv_namespace and len(namespace) > 1:  # if namespace is not root ':'
                     namespace = namespace[1:]  # remove root ':'
                     cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
