@@ -502,6 +502,26 @@ class VrayExporter(_Render):
         self._configure_maya_export_vrscene(True, exec_context)
         super(VrayExporter, self).render(exec_context)
 
+    def _repath_includes_of_vrscenes(self, export_path, exec_context):
+        main_vrscene = ""
+        for file in os.listdir(export_path):
+            if file.endswith("_VrayExporter.vrscene"):
+                main_vrscene = os.path.join(export_path, file)
+                break
+        if not main_vrscene:
+            raise RuntimeError("Cannot find main vrscene file !")
+
+        vrscene_content = []
+        with open(main_vrscene, "r") as fp:
+            for line in fp:
+                if "#include" in line:
+                    path = os.path.abspath(line.split('"')[1])
+                    path = './' + os.path.relpath(path, export_path).replace('\\', '/')
+                    line = "#include \"{}\"\n".format(path)
+                vrscene_content.append(line)
+        with open(main_vrscene, "w") as fp:
+            fp.writelines(vrscene_content)
+
     def create_process_metadata_json(self, time, folder):
         """
         Write process info into a JSON ,we can possibly add more info.
@@ -546,77 +566,89 @@ class VrayExporter(_Render):
         delta_time = end_time - start_time
         time_str = time.strftime("%Hh %Mmin %Ssec", time.gmtime(delta_time))
         self.create_process_metadata_json(time_str, export_path)
-
-        # # Clean maya after export
-        # print("RECONFIG")
-        # self._clean_config_vrscene(exec_context)
+        self._repath_includes_of_vrscenes(export_path, exec_context)
 
     def add_material(self, material, node, recursive=False):
         if material.name() not in self.materials:
             self.materials[material.name()] = list()
         self.materials[material.name()].append(node)
         if recursive:
-            self.find_materials(node, material)
+            for param in material.params(onlyExisting=True):
+                if param.startswith("base"):  # some brdf wrap other brdf
+                    self.find_materials(node, material.get(param))
+                elif param == "brdfs":
+                    for child in material.get('brdfs'):
+                        self.find_materials(node, child)
 
-    def find_materials(self, node, object):
+    def find_materials(self, node, current_plugin=None):
+        """
+        It seeks recursively materials in the Vray scene from the given node
+        if current_plugin is None (default value), then the search start from node
+        :param node: Vray Node from which we started to find materials
+        :param current_plugin: current Vray Plugin from which we are seeking materials
+        """
         import vray
         import vray.utils
         import vray.transform
 
-        if isinstance(object, vray.utils.PluginOutput):
-            object = object.plugin
-        if isinstance(object, vray.utils.Plugin):
-            if object.type() == 'Node':
-                self.find_materials(node, object.get('material'))
-                self.add_material(object.get('geometry'), node)
-            elif object.type().endswith('BRDF'):
-                self.find_materials(node, object.get('brdf'))
-            elif object.type() == 'MtlWrapper':
-                self.find_materials(node, object.get('base_material'))
-            elif object.type() == 'BRDFLayered':
-                for child in object.get('brdfs'):
-                    self.find_materials(node, child)
-                self.find_textures(node, object)
-            elif object.type().startswith('BRDF'):
-                self.add_material(object, node)
-            else:
-                for param in object.params(onlyExisting=True):
-                    self.find_materials(node, object.get(param))
+        if not current_plugin:
+            current_plugin = node
 
-    def find_textures(self, node, vray_object):
+        if isinstance(current_plugin, vray.utils.PluginOutput):
+            current_plugin = current_plugin.plugin
+        if isinstance(current_plugin, vray.utils.Plugin):
+            if current_plugin.type() == 'Node':
+                self.find_materials(node, current_plugin.get('material'))
+                self.add_material(current_plugin.get('geometry'), node, recursive=False)
+            elif current_plugin.type().endswith('BRDF'):
+                self.find_materials(node, current_plugin.get('brdf'))
+            elif current_plugin.type() == 'MtlWrapper':
+                self.find_materials(node, current_plugin.get('base_material'))
+            elif current_plugin.type() in ('MtlMaterialID', 'MtlRenderStats'):
+                self.find_materials(node, current_plugin.get('base_mtl'))
+            elif current_plugin.type().startswith('BRDF'):
+                self.add_material(current_plugin, node, recursive=True)
+            else:
+                for param in current_plugin.params(onlyExisting=True):
+                    self.find_materials(node, current_plugin.get(param))
+
+    def find_textures(self, node, vray_plugin):
         """
         Finds all textures recursively from a vray object
         It fills the "textures" attribute
         You may call it like this self.find_texture(vray_node, this_node's_material)
         :param node: First vray.Node we start searching from
-        :param vray_object: Current Vray object being checked
+        :param vray_plugin: Current Vray object being checked
         """
         import vray
         import vray.utils
         import vray.transform
 
-        if isinstance(vray_object, vray.utils.PluginOutput):
-            vray_object = vray_object.plugin
-        if isinstance(vray_object, vray.utils.Plugin):
-            if vray_object.type() == "TexBitmap":
-                self.find_textures(node, vray_object.get("bitmap"))
-            elif vray_object.type() == "BitmapBuffer":
+        if isinstance(vray_plugin, vray.utils.PluginOutput):
+            vray_plugin = vray_plugin.plugin
+        if isinstance(vray_plugin, vray.utils.Plugin):
+            if vray_plugin.type() == "TexBitmap":
+                self.find_textures(node, vray_plugin.get("bitmap"))
+            elif vray_plugin.type() == "ColorCorrect":
+                self.find_textures(node, vray_plugin.get("texture_map"))
+            elif vray_plugin.type() == "BitmapBuffer":
                 if node.name() not in self.textures:
                     self.textures[node.name()] = set()
-                self.textures[node.name()].add(vray_object.name())
-            elif vray_object.type() == "TexLayered":
-                for texture in vray_object.get("textures"):
+                self.textures[node.name()].add(vray_plugin.name())
+            elif vray_plugin.type() == "TexLayered":
+                for texture in vray_plugin.get("textures"):
                     self.find_textures(node, texture)
-            elif vray_object.type() == "BRDFVRayMtl":
-                for param in vray_object.params():
-                    self.find_textures(node, vray_object.get(param))
+            elif vray_plugin.type() == "BRDFVRayMtl":
+                for param in vray_plugin.params():
+                    self.find_textures(node, vray_plugin.get(param))
             else:
-                for param in vray_object.params(onlyExisting=True):
+                for param in vray_plugin.params(onlyExisting=True):
                     l_param = param.lower()
-                    if any(key in l_param for key in ('color', 'diffuse', 'reflect', 'texture', '_tex', 'input')):
-                        self.find_textures(node, vray_object.get(param))
-        elif isinstance(vray_object, list):
-            for child in vray_object:
+                    if any(key in l_param
+                           for key in ('color', 'diffuse', 'reflect', 'texture', '_tex', 'input', '_map')):
+                        self.find_textures(node, vray_plugin.get(param))
+        elif isinstance(vray_plugin, list):
+            for child in vray_plugin:
                 self.find_textures(node, child)
 
     def package(self, destination_dir, cook_context):
@@ -776,6 +808,9 @@ class VrayExporter(_Render):
             for node in nodes:
                 vray.utils.delete(node)
             raise RuntimeError("Vray Render Abort: ")
+
+        else:
+            cook_context.log("Cooking ended with success !")
 
 
 @VRAKRenderFactory.register

@@ -472,7 +472,7 @@ class Muster(SmksObject):
         vs_system.add_version_to_version(scene_object, version, vs_system.get_valid_version())
         vs_system.add_version_to_version(vrak_object, version, vs_system.get_valid_version())
 
-        scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0].split('=', 1)[-1]
+        scene_name = os.path.basename(scene_path)
         job_folder_path = self.job_folder_path(dept, scene_object)
 
         jobs = []
@@ -483,8 +483,11 @@ class Muster(SmksObject):
                 messager("Configure Job for %r %r\nprogress:%r" % (cam_name, render_eid, 20 + i * 50.0 / max))
                 target = dict()
                 render_name = render_eid.rsplit('/', 1)[-1]
-                img_basename = scene_basename + '-Render_' + render_name
-                output_folder = render_folders.get_folder(img_basename, True)
+                output_folder = render_folders.get_folder_from_scene_name_and_render_name(
+                    scene_name, render_name, True
+                )
+                img_basename = os.path.basename(output_folder.path())
+
                 destination_folder = output_folder.ensure_version_exists(version, in_repo=True, inherit_previous_version=inherit_previous_render)
                 pre_render_cmd = maya_render_vrak_hooker.get_muster_pre_render_cmd(
                     vrak_path, render_eid, project_name, project_tools_path,
@@ -663,8 +666,12 @@ class Muster(SmksObject):
         render_images = dict()
         for render_node_name in render_node_names:
             messager("Configure Job for %r\nprogress:%r" % (render_node_name, 20 + i * 50 / max))
-            img_basename = script_basename + '-Render_' + render_node_name
-            output_folder = render_folders.get_folder(img_basename, True)
+
+            output_folder = render_folders.get_folder_from_scene_name_and_render_name(
+                script_basename, render_node_name, True
+            )
+            img_basename = os.path.basename(output_folder.path())
+
             destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
             image_name = os.path.join(destination_folder, img_basename) + '.%04d'
             if image_extension:

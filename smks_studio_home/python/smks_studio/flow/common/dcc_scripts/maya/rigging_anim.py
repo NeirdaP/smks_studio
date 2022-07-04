@@ -258,10 +258,14 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
             utils.unload_reference(namespace, messager)
         else:
             try:
-                utils.ensure_reference(utils.reference_path(namespace), namespace=namespace, messager=messager)
+                utils.ensure_reference(
+                    utils.reference_path(namespace), namespace=namespace, messager=messager
+                )
             except Exception as e:
                 import traceback
-                messager("Error when loading %r: %r\n%s\n" % (namespace, e, traceback.format_exc()))
+                messager("Error when loading {}: {}\n{}\n".format(
+                    namespace, e, traceback.format_exc()
+                ))
 
     if shots_start_frame:
         offset_value = shots_start_frame - first

@@ -1743,7 +1743,8 @@ class ExploreFolderEditAction(ExploreEditAction):
 
 class CreateNewVersionAction(SmksAction):
     """
-    Create a new version of the folder and also add it to versioning if it's not already done
+    Ask to the versioning to create a new named version and copy the path
+    of the new directory to the clipboard
     """
 
     _task = flow.Parent(2)
@@ -1756,8 +1757,17 @@ class CreateNewVersionAction(SmksAction):
         return bool(self._folder.is_versioned())
 
     def run(self, button):
+        from smks_studio.utils import clipboard
+        self._folder.add_to_versioning()
         version = self._folder.compute_new_version()
-        self._folder.create_new_version(version, False)
+        path = self._folder.create_new_version(version, False)
+        logging.getLogger("kabaret.smks_studio.file").info(
+            "New folder {} has been created\nIt has been copied to the clipboard".format(
+                os.path.basename(path)
+            )
+        )
+        clipboard.copy(path)
+        self._task.touch()
 
 
 class Folder(Versionable, FolderMixin):
