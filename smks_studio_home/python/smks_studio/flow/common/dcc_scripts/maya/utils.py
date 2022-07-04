@@ -12,12 +12,14 @@ from math import floor
 try:
     import maya.cmds as cmds
     import maya.mel as mel
-except ImportError as e:
+    import maya.OpenMaya as OpenMaya
+except (ImportError, SyntaxError) as e:
     logging.getLogger("kabaret.smks_studio.maya").error(
         "Cannot import cmds ! You should use this module in Maya", exc_info=1,
     )
     cmds = None
     mel = None
+    OpenMaya = None
 
 
 logger = None
@@ -441,6 +443,11 @@ def reap_reference(namespace, rmv_namespace=True):
 
 
 def reap_references(rmv_namespace=True, messager=None):
+    """
+    Import all references recursively
+    :param rmv_namespace: if True merge namespaces into root
+    :param messager: function taking a string parameter and log it
+    """
     messager = messager or print_message
     messager('Reaping scene references')
 
@@ -451,21 +458,23 @@ def reap_references(rmv_namespace=True, messager=None):
             visited.add(path)
             try:
                 node = cmds.referenceQuery(path, referenceNode=True)
-                cmds.referenceQuery(path, namespace=True)
             except RuntimeError as e:
-                messager(str(e))
-            else:
-                if cmds.referenceQuery(node, isLoaded=True):
-                    namespace = cmds.referenceQuery(path, namespace=True)
-                    messager("Import file %s" % path)
-                    cmds.file(path, importReference=True)
-                    if namespace:
-                        namespace = namespace[1:]
-                        if rmv_namespace:
-                            if namespace:
-                                cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
-                else:
-                    remove_reference(node)
+                messager("Cannot import {}: {}".format(path, e))
+                continue
+
+            if cmds.referenceQuery(node, isLoaded=True):
+                try:
+                    namespace = cmds.referenceQuery(path, namespace=True) or ""
+                except RuntimeError as e:
+                    messager("Cannot find namespace for {}: {}".format(path, e))
+                    namespace = ""
+                messager("Import file {}:{}".format(namespace, path))
+                cmds.file(path, importReference=True)
+                if rmv_namespace and len(namespace) > 1:  # if namespace is not root ':'
+                    namespace = namespace[1:]  # remove root ':'
+                    cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
+            else:  # if not loaded, consider it is not used
+                remove_reference(node)
 
         paths = cmds.file(query=True, reference=True) or list()
         ref_paths = [path for path in paths if path not in visited]
@@ -999,7 +1008,8 @@ def unload_reference(ref, messager=None):
         try:
             ref_scene_path = cmds.referenceQuery(node, filename=True)
         except Exception as e:
-            messager("ERROR when unloading %r: %r" % (node, e))
+            import traceback
+            messager("ERROR: Cannot find {}: {}".format(node, e))
             return
     cmds.file(ref_scene_path, unloadReference=node)
 
