@@ -88,6 +88,12 @@ class ShotTask(Task):
     def get_shot(self):
         return self.shot
 
+    def get_task(self):
+        """
+        for MayaContextTools
+        """
+        return self
+
     def get_film_seq_shot_dept(self):
         shot = self.shot
         seq = shot.sequence

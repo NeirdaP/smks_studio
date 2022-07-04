@@ -180,6 +180,7 @@ class ValidateAllRenderFolders(SmksAction):
         for layer in self._render_folders.mapped_items():
             layer.do_validate_last_version()
 
+
 class RenderFolders(flow.Map, FolderMixin):
     ICON = 'folder'
 
