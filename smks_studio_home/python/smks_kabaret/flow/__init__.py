@@ -843,8 +843,15 @@ def _smks_ref(ref_type):
             if self.source_object is None or self.source_object.oid() != source_oid:
                 if source_oid is None:
                     return None
+                project_name = source_oid.split('/', 2)[1]
+                project = self.root().project()
+                if project.name() == project_name:
+                    root = self
+                else:
+                    # Cross Project reference
+                    root = self.root().session().get_actor('Flow').get_project_root(project_name)
                 try:
-                    self.source_object = self._mng.get_object(source_oid)
+                    self.source_object = root._mng.get_object(source_oid)
                 except (flow.MissingChildError, flow.MissingRelationError):
                     logging.getLogger("kabaret.smks_studio.flow").warning("The reference %s does not exist anymore" %
                                                                           source_oid)

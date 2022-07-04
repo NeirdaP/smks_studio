@@ -662,6 +662,7 @@ class BaseMayaAnimWork(MayaWork):
                 worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
                 worker.message(traceback.format_exc())
                 maya_utils.ensure_reference(missing_asset_path.path(), namespace=namespace, messager=worker.message)
+                handled = True
         if reference:
             try:
                 self.file.dependencies.list.add_item_from(input_path, input.file)
@@ -857,7 +858,6 @@ class AnimPublishAction(PublishAll):
                                                                                     create=True).send_to_prod_tracker
             send_blast_action.task_status.set(self.status.get())
             send_blast_action.anim_type.set(self.task.get())
-            send_blast_action.burn_in.set(False)  # Todo: Remove it permanently
             send_blast_action.conversion_preset.set("H264_1920_1080")
             send_blast_action.publish_message.set(self.publish_message.get())
 

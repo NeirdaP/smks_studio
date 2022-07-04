@@ -33,7 +33,7 @@ class _MirrorOverrideValue(Value):
     _original_value = flow.Parent(2)  # type: Value
 
     def _fill_ui(self, ui):
-        ui.update(self._original_value.get_ui())
+        self.root().session().cmds.Flow.get_object_ui(self._original_value.oid())
         self._original_value._fill_ui(ui)
 
 
@@ -109,6 +109,7 @@ class CustomizableValue(UserValue):
             self._mng.del_value()
             self.set(value)
             return value
+
 
     def has_been_overridden(self):
         try:

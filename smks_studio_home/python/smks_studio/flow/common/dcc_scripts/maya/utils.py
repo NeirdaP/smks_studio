@@ -16,12 +16,14 @@ from smks_studio.utils.file import (
 try:
     import maya.cmds as cmds
     import maya.mel as mel
-except ImportError:
+    import maya.OpenMaya as OpenMaya
+except ImportError as e:
     logging.getLogger("kabaret.smks_studio.maya").error(
         "Cannot import cmds ! You should use this module in Maya", exc_info=True
     )
     cmds = None
     mel = None
+    OpenMaya = None
 
 
 logger = None
@@ -1259,7 +1261,7 @@ def roots_of(objects, reference=True):
     :param reference: if True get the reference roots
     """
     roots = set()
-
+    objects = cmds.ls(objects, transforms=True)
     if not reference:
         for node in objects:
             roots.add("|" + cmds.ls(node, l=True)[0].split("|", 2)[1])
@@ -1267,7 +1269,7 @@ def roots_of(objects, reference=True):
         for node in objects:
             parent = cmds.listRelatives(node, p=True, fullPath=True)
             if not parent or not cmds.referenceQuery(parent, isNodeReferenced=True):
-                roots.add(node)
+                roots.add(cmds.ls(node, l=True)[0])
             else:
                 roots.update(roots_of(parent, reference=True))
     return list(roots)

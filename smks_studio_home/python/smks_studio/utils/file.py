@@ -216,8 +216,7 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
         do_it = False
         if if_exists_behavior != REPLACE_IF_EXISTS and os.path.exists(new_root):
             if if_exists_behavior == UPDATE_IF_EXISTS:
-                if abs(file_modification_date(source) - file_modification_date(destination_folder)) > 50:
-                    do_it = True
+                do_it = True
             elif if_exists_behavior == RENAME_IF_EXISTS:
                 new_root_name = relative_dir + "_%d" if relative_dir else "%d"
                 i = 2
