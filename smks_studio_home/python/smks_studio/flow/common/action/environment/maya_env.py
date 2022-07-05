@@ -517,6 +517,11 @@ class YetiEnvironment(PluginEnvironment):
         self.add_environment_path('VRAY_PLUGINS', get_yeti_path('bin'))
         self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS' % (maya_version,), get_yeti_path('bin'))
 
+        self.add_environment_path('ARNOLD_PLUGIN_PATH', get_yeti_path('bin'))
+        self.add_environment_path('MTOA_EXTENSIONS_PATH', get_yeti_path('plug-ins'))
+
+        self.add_environment_path('RFM_PLUGINS_PATH', get_yeti_path('bin'))
+
         self.add_environment_path('YETI_HOME', root)
         self.add_environment_path('YETI_DOCS', get_yeti_path('docs'))
         self.add_environment_path('YETI_BIN', get_yeti_path('bin'))
