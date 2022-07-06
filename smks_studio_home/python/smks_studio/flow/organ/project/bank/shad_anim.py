@@ -640,7 +640,6 @@ class ShadAnim(AssetTask):
             remove_all_anim_curves()
             assets_module.save_scene(for_anim_scene, worker.message)
 
-
         # This must be called to trigger next jobs in the pipeline:
         worker.set_progress(NB_STEPS-1, NB_STEPS, 'Triggering Validation Pipeline.')
         self.for_anim_scene.do_publish('Updated from Anim', also_validate)

@@ -3,6 +3,8 @@
 # """
 
 import os
+import threading
+
 from six import string_types as basestring
 import logging
 import tempfile
@@ -518,20 +520,63 @@ class ConvertVideo(object):
         return result
 
     @classmethod
-    def build_command_args(cls, source_path, destination_path, output_video_format,
-                           frame_rate, range=(-1, -1), resolution=(0, 0),
-                           sound_file="", input_decode_mode="", output_video_codec="",
-                           output_pixel_format="",
-                           output_encode_mode="", video_bits_rate=0, output_audio_codec="", output_audio_samples="",
-                           audio_sampling_frequency=0, audio_bits_rate=0, double_audio=False,
-                           crop_width=0, crop_height=0, verbose=False):
+    def build_command_args(
+            cls, source_path, destination_path, output_video_format,
+            frame_rate, range=(-1, -1), resolution=(0, 0), sound_file="",
+            input_decode_mode="", output_video_codec="", output_pixel_format="",
+            output_encode_mode="", video_bits_rate=0, output_audio_codec="",
+            output_audio_samples="", audio_sampling_frequency=0,
+            audio_bits_rate=0, double_audio=False, crop_width=0, crop_height=0,
+            verbose=False
+    ):
+        """
+        Build a list of command arguments (including the executable) to execute ffmpeg for
+        converting a video or an images sequence with the given parameters
+        For most of these parameters, if 0 or empty string are given, then ffmpeg use
+        the default behavior which is often taking the source specification.
+        :param str source_path: source file or directory if images sequence
+        :param str destination_path: destination file path
+        :param str output_video_format: extension of the output ("mp4", "mov", ...)
+        :param int frame_rate: video frame rate
+        :param (int, int) range: range to convert. If negative values are given (default)
+        whole frames will be converted
+        :param (int, int) resolution: output resolution (width, height). If both width
+        and height are null then the source resolution is used
+        :param str sound_file: extra sound file to integrate
+        :param str input_decode_mode: ffmpeg decode mode
+        https://x265.readthedocs.io/en/master/presets.html#tuning
+        :param str output_video_codec: output video codec, use :meth:`available_video_codecs`
+        to get available values
+        https://en.wikipedia.org/wiki/Comparison_of_video_codecs
+        :param str output_pixel_format: output pixel format, use :meth:`available_pixel_formats`
+        to get available values
+        :param str output_encode_mode: encoding mode, mainly define the conversion process speed
+        https://write.corbpie.com/ffmpeg-preset-comparison-x265-2019-encode-speed-and-file-size/
+        :param int video_bits_rate: output video bits rate in kilobytes
+        :param output_audio_codec: output audio codec, use :meth:`available_audio_codecs`
+        to get available values
+        https://en.wikipedia.org/wiki/List_of_codecs#Audio_compression_formats
+        :param output_audio_samples: audio samples, define how a sample is stored
+        in memory (int 64bits, float 32bits...)
+        use :meth:`available_audio_samples` to get available values
+        :param audio_sampling_frequency: output audio frequency in Hz
+        :param audio_bits_rate: output audio bits rate in kilobytes
+        :param double_audio: if True, audio is cut into two single channels (rather
+        than one channel in stereo)
+        :param crop_width: crop image horizontally
+        :param crop_height: crop image vertically
+        :param verbose: activate verbose mode of ffmpeg to get more information
+        in the log/console
+        :rtype: List[str]
+        """
         import subprocess
         from smks_studio.utils.time import frames_to_timecode, str_timecode
 
         args = [cls.executable(), '-hide_banner']
 
         if not verbose:
-            args += ["-loglevel", "error"]
+            args += ["-loglevel", "warning"]
+            args += ["-stats"]
 
         if os.path.isdir(source_path):
             args += ['-f', 'image2']
@@ -632,33 +677,27 @@ class ConvertVideo(object):
                                                double_audio=False, sounds=None, layer=None, gamma=None,
                                                working_directory="", verbose=False):
         """
+        Build a list of command arguments (including the executable) to execute ffmpeg for
+        converting an images sequence with the given parameters
+        For most of these parameters, if 0 or empty string are given, then ffmpeg use
+        the default behavior which is often taking the source specification.
+        Please see meth:`ConvertPixelFormat.build_command_args` to get more details for parameters
+        This function sightly differ from build_command_args, it is more specific to images
+        sequence and have therefore some specific parameters
         :param pattern: source path pattern which describe images sequence, it will return a
          command line with a path relative to the source path directory, you have to run the
-         converter in this directory
-        :param start:
-        :param destination_path:
-        :param output_video_format:
-        :param frame_rate:
-        :param duration:
-        :param resolution:
-        :param sound_file:
-        :param input_decode_mode:
-        :param output_video_codec:
-        :param output_pixel_format:
-        :param output_encode_mode:
-        :param video_bits_rate:
-        :param output_audio_codec:
-        :param output_audio_samples:
-        :param audio_sampling_frequency:
-        :param audio_bits_rate:
-        :param double_audio:
+         converter in this directory.
+         see :func:`smks_studio.utils.file.get_sequence_pattern`
+        :param start: first frame number to take
+        :param duration: number of frame to take
         :param sounds: list of dict ("path": sound path, "offset": sound offset in frames,
           "source_start": first frame of sound to take, "source_end": last frame of sound to take)
-        :param layer:
-        :param gamma:
+        :param layer: in case of multi-layer images, specify which layer will be taken for the
+        conversion
+        :param gamma: specify gamma transformation.
+        https://www.cambridgeincolour.com/tutorials/gamma-correction.htm
         :param str working_directory: if defined, it will return command line with paths relative to
         this directory
-        :return:
         """
         from smks_studio.utils.time import frames_to_timecode, str_timecode
 
@@ -793,41 +832,37 @@ class ConvertVideo(object):
         return args
 
     @classmethod
-    def build_multi_sequences_conversion_command_args(cls, sequences, destination_path,
-                                                    output_video_format,
-                                                    duration=0, resolution=(0, 0),
-                                                    sound_file="", input_decode_mode="",
-                                                    output_video_codec="",
-                                                    output_pixel_format="",
-                                                    output_encode_mode="", video_bits_rate=0,
-                                                    output_audio_codec="", output_audio_samples="",
-                                                    audio_sampling_frequency=0, audio_bits_rate=0,
-                                                    double_audio=False, sounds=None, layer=None, gamma=None,
-                                                    frame_rate=24, working_directory="", verbose=False):
+    def build_multi_sequences_conversion_command_args(
+            cls, sequences, destination_path, output_video_format, duration=0, resolution=(0, 0),
+            sound_file="", input_decode_mode="", output_video_codec="", output_pixel_format="",
+            output_encode_mode="", video_bits_rate=0, output_audio_codec="",
+            output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
+            double_audio=False, sounds=None, layer=None, gamma=None,
+            frame_rate=24, working_directory="", verbose=False
+    ):
         """
-        :param list[dict] sequences:  dict(path, images_start, duration, fps, edit_start)
-        :param destination_path:
-        :param output_video_format:
-        :param duration:
-        :param resolution:
-        :param sound_file:
-        :param input_decode_mode:
-        :param output_video_codec:
-        :param output_pixel_format:
-        :param output_encode_mode:
-        :param video_bits_rate:
-        :param output_audio_codec:
-        :param output_audio_samples:
-        :param audio_sampling_frequency:
-        :param audio_bits_rate:
-        :param double_audio:
-        :param sounds:
-        :param layer:
-        :param gamma:
+        Build a list of command arguments (including the executable) to execute ffmpeg for
+        converting several images with the given parameters
+        For most of these parameters, if 0 or empty string are given, then ffmpeg use
+        the default behavior which is often taking the source specification.
+        Please see meth:`ConvertPixelFormat.build_command_args` to get more details for parameters
+        This function sightly differ from build_command_args, it is more specific to images
+        sequence and have therefore some specific parameters
+        :param list[dict] sequences: list of dict describing the images to take. Especially,
+        if you have to convert images sequences, you should give the frame rate and the first frame
+        of the sequence.
+        dict(path=<sequence_path>,
+         see :func:`smks_studio.utils.file.get_sequence_pattern`
+        :param duration: number of frame to take
+        :param sounds: list of dict ("path": sound path, "offset": sound offset in frames,
+          "source_start": first frame of sound to take, "source_end": last frame of sound to take)
+        :param layer: in case of multi-layer images, specify which layer will be taken for the
+        conversion
+        :param gamma: specify gamma transformation.
+        https://www.cambridgeincolour.com/tutorials/gamma-correction.htm
         :param str working_directory: if defined, it will return command line with paths relative to
-        this directory
-        :return:
         """
+
         from smks_studio.utils.time import frames_to_timecode, str_timecode
         maps = []
         args = [cls.executable(), '-hide_banner']
@@ -1390,8 +1425,11 @@ class ConvertVideoAction(EditAction):
         return self.get_default_executable(button)
 
     def _get_command_args(self, button):
-        export_path = os.path.join(self.export_path.get(), datetime.now().strftime("Export_%y_%m_%d__%H_%M"),
-                                   self.export_name.get())
+        export_path = os.path.join(
+            self.export_path.get(),
+            datetime.now().strftime("Export_%y_%m_%d__%H_%M"),
+            self.export_name.get()
+        )
         preset = self.conversion_preset.get_preset()
         source = self._get_edited_path(button)
         sound_file = self.sound_path()
@@ -1432,8 +1470,18 @@ class ConvertVideoAction(EditAction):
         logging.getLogger('kabaret.organ.file').debug(repr(args))
         return args
 
+    def _on_conversion_end(self, process, result):
+        logger = logging.getLogger('kabaret.smks_studio.video')
+        if not result:
+            logger.error(
+                "Conversion failed ! Please see log for more details"
+            )
+        else:
+            logger.info("Conversion succeed !")
+
     def run(self, button):
         import subprocess
+        from smks_studio.utils.process import watch_process
 
         if button in [self.CANCEL, self.FAIL]:
             return
@@ -1445,9 +1493,15 @@ class ConvertVideoAction(EditAction):
         self.message.set('Running the %s.' % (self.EDITOR_NAME,))
 
         command_args = self._get_command_args(button)
-        command_args = ['start', 'cmd', '/K'] + command_args  # use /K instead of /C to keep shell open ?
+
+        # use /K instead of /C to keep shell open ?
+        command_args = ['start', 'cmd', '/K'] + command_args
 
         popen = subprocess.Popen(command_args, shell=True, env=os.environ)
+        # TODO: do not use "start cmd /K", use rather a watcher and a fake console or
+        # progress dialog
+        # watcher = threading.Thread(target=watch_process, args=[popen, self._on_conversion_end])
+        # watcher.start()
         if self.TRACK_PROCESS:
             self.popen = popen
 
