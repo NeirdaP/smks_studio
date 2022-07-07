@@ -30,15 +30,15 @@ class SplitJob(MayaLocalJob):
         shots_start_frame = self._sequence.get_settings().global_settings.shots_start_frame.get()
 
         layout_casting_namespaces = set()
-        for casting_info in layout_casting:
-            layout_casting_namespaces.add(casting_info[4])
+        for namespace in layout_casting:
+            layout_casting_namespaces.add(namespace)
         worker.message(' namespaces in layout: %r' % layout_casting_namespaces)
 
         for i, shot_name in enumerate(shots_names):
             shot = shots.get_mapped(shot_name)
 
             first, last = shot.montage.first.get(), shot.montage.last.get()
-            anim_casting = dict((info[4], info) for info in shot.casting.get_anim_casting_info(usable_only=False))
+            anim_casting = shot.casting.get_anim_casting_info(usable_only=False)
             anim_scene = shot.anim.scene
 
             references = dict()

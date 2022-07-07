@@ -13,7 +13,7 @@ try:
     import maya.cmds as cmds
     import maya.mel as mel
     import maya.OpenMaya as OpenMaya
-except ImportError as e:
+except (ImportError, SyntaxError) as e:
     logging.getLogger("kabaret.smks_studio.maya").error(
         "Cannot import cmds ! You should use this module in Maya", exc_info=1,
     )
@@ -463,13 +463,13 @@ def reap_references(rmv_namespace=True, messager=None):
                 continue
 
             if cmds.referenceQuery(node, isLoaded=True):
-                messager("Import file %s" % path)
-                cmds.file(path, importReference=True)
                 try:
                     namespace = cmds.referenceQuery(path, namespace=True) or ""
                 except RuntimeError as e:
                     messager("Cannot find namespace for {}: {}".format(path, e))
                     namespace = ""
+                messager("Import file {}:{}".format(namespace, path))
+                cmds.file(path, importReference=True)
                 if rmv_namespace and len(namespace) > 1:  # if namespace is not root ':'
                     namespace = namespace[1:]  # remove root ':'
                     cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
@@ -1008,7 +1008,8 @@ def unload_reference(ref, messager=None):
         try:
             ref_scene_path = cmds.referenceQuery(node, filename=True)
         except Exception as e:
-            messager("ERROR when unloading %r: %r" % (node, e))
+            import traceback
+            messager("ERROR: Cannot find {}: {}".format(node, e))
             return
     cmds.file(ref_scene_path, unloadReference=node)
 

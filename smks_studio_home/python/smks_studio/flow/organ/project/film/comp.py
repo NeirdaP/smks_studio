@@ -159,6 +159,9 @@ class CompRenderFolders(RenderFolders):
     def mapped_type(cls):
         return CompRenderFolder
 
+    def get_working_file(self):
+        return self._comp.script
+
     def update_products(self, render_layer_folder):
         logging.getLogger("kabaret.smks_studio.comp").debug("Updating products data of %s" % render_layer_folder.name())
         render_layer_folder.update_products_list()
