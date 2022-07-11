@@ -1,15 +1,55 @@
 import inspect
 import contextlib
+import inspect
+import contextlib
+import sys
+from types import ModuleType
+import importlib
+
+try:
+    reload = importlib.reload
+except (ImportError, AttributeError):  # not python 3
+    pass
 
 
-def rreload(module, loaded=None):
+def _rreload_module(root, module, visited):
+    module_name = module.__name__
+
+    if module_name in visited:
+        return
+
+    visited[module_name] = module
+    for module_item_name in dir(module):
+        module_item = getattr(module, module_item_name)
+        imported_class = None
+
+        if inspect.isclass(module_item):
+            # get imported class to
+            # reset them because reload() does not do that
+            # and get its module to reload it too
+            if module_item.__module__ == module_name:
+                continue
+            imported_class = module_item.__name__
+            module_item_name = module_item.__module__
+            module_item = sys.modules[module_item_name]
+
+        if isinstance(module_item, ModuleType):
+            if module_item_name.startswith(root.__name__):
+                _rreload_module(root, module_item, visited)
+            if imported_class:
+                # reset imported class because reload() does not do that
+                imported_class = getattr(sys.modules[module_item.__name__], imported_class)
+                setattr(module, imported_class.__name__, imported_class)
+
+    reload(module)
+
+
+def rreload(module):
     """
     Reload recursively the given module
     :param module: module to reload, can be a string or a ModuleType
-    :param loaded: set of modules already loaded, prevent reload twice the same module
     """
     import sys
-    from importlib import import_module
 
     if module in sys.modules:
         module = sys.modules[module]
@@ -17,25 +57,21 @@ def rreload(module, loaded=None):
         return
     print("/!\\ Reload of %r /!\\" % module)
 
-    to_reload = dict()
-    """Recursively reload modules."""
+    to_reload = set()
+
+    # List modules to reload
     parent_module = module.__name__ + '.'
     for k, sub_module in sys.modules.items():
         if sub_module and sub_module.__name__ not in to_reload and k.startswith(parent_module):
-            to_reload[sub_module.__name__] = []
+            to_reload.add(sub_module.__name__)
 
-    for sub_module in sorted(to_reload, key=lambda x: x.count('.'), reverse=True):
-        del sys.modules[sub_module]
-    # for sub_module, attributes in to_reload.items():
-    #     import_module(sub_module)
-
-    module_name = module.__name__
-    del sys.modules[module_name]
-    import_module(module_name)
+    visited = dict()
+    for sub_module in to_reload:
+        _rreload_module(module, sys.modules[sub_module], visited)
 
 
 def is_valid_identifier(name):
-    test = name+' = None'
+    test = name + ' = None'
     try:
         exec(test)
     except Exception:
@@ -43,7 +79,8 @@ def is_valid_identifier(name):
     return True
 
 
-def get_call_script(callable, imports=[], litteral_args=None, litteral_kwargs=None, *args, **kwargs):
+def get_call_script(callable, imports=[], litteral_args=None, litteral_kwargs=None, *args,
+                    **kwargs):
     '''
     Returns the text of a python script that calls the given callable
     with the given arguments.
@@ -55,16 +92,17 @@ def get_call_script(callable, imports=[], litteral_args=None, litteral_kwargs=No
 
     The callable arguments should contain a top level function.
 
-    The optional imports arguments must contain a list of module to 
+    The optional imports arguments must contain a list of module to
     import at the beginning of the script.
     '''
     def_script = get_function_script(callable, imports)
 
-    args_script = (litteral_args and [litteral_args] or [])+[ repr(i) for i in args ]
-    kwargs_script = (litteral_kwargs and [litteral_kwargs] or [])+[ '%s=%r' % (k, v) for k, v in kwargs.items() ]
-    arguments_scripts = ',\n\t'.join(args_script+kwargs_script)
+    args_script = (litteral_args and [litteral_args] or []) + [repr(i) for i in args]
+    kwargs_script = (litteral_kwargs and [litteral_kwargs] or []) + ['%s=%r' % (k, v) for k, v in
+                                                                     kwargs.items()]
+    arguments_scripts = ',\n\t'.join(args_script + kwargs_script)
 
-    call_script = callable.__name__+'(\n\t'+arguments_scripts+'\n)'
+    call_script = callable.__name__ + '(\n\t' + arguments_scripts + '\n)'
 
     return def_script, call_script
 
@@ -73,11 +111,11 @@ def get_function_script(callable, imports=[]):
     '''
     Same as get_call_script, but without the call to the function.
     '''
-    import_script = '\n'.join([ 'import %s' % (module.__name__,) for module in imports ])+'\n'
+    import_script = '\n'.join(['import %s' % (module.__name__,) for module in imports]) + '\n'
 
     definition_script = inspect.getsource(callable)
-    
-    return import_script+definition_script
+
+    return import_script + definition_script
 
 
 def load_source_as_module(source, module_name, import_it=True):
@@ -130,7 +168,8 @@ def profiling(profile_file=None):
         import io
 
     if not profile_file:
-        profile_file = os.path.join("./.profiling", "%s_%s_.log" % (getpass.getuser(), int(time.time())))
+        profile_file = os.path.join("./.profiling",
+                                    "%s_%s_.log" % (getpass.getuser(), int(time.time())))
 
     profile_file = os.path.abspath(profile_file)
     try:
