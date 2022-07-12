@@ -50,5 +50,6 @@ if plugins.has_gui():
     plugins.register_value_editors({
         'VRAK_Color_picker': vrak.gui.value_editors.color_pickers.ColorPicker,
         'VRAK_AColor_picker': vrak.gui.value_editors.color_pickers.AColorPicker,
-        'VRAK_FileDialog': vrak.gui.value_editors.file.FileDialog
+        'VRAK_FileDialog': vrak.gui.value_editors.file.FileDialog,
+        'VRAK_FolderDialog': vrak.gui.value_editors.file.FolderDialog
     })
