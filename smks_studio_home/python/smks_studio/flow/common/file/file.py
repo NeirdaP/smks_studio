@@ -1682,7 +1682,7 @@ class File(Versionable, FileMixin):
         import shutil
 
         local_path = self.local_path()
-        original_path = self.original_path()
+        original_path = self.get_direct_write_path(in_repo=True)
 
         if self.local_file_is_outdated():
             raise RuntimeError("You local version is outdated !")
@@ -1694,11 +1694,14 @@ class File(Versionable, FileMixin):
         self.replace_paths_in_file(changements, progress_visitor)
 
         if os.path.abspath(local_path) != os.path.abspath(original_path):
+            with open(self.original_path(), 'w'):  # allow lock
+                pass
             try:
                 os.makedirs(os.path.dirname(original_path))
             except OSError:
                 pass
             shutil.copy2(local_path, original_path)
+
         if remove_local:
             self.trash_local()
 

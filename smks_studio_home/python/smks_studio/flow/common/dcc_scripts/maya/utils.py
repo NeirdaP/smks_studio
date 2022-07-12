@@ -272,7 +272,7 @@ def open_new_scene(scene_filename, maya_settings, messager=None):
     apply_maya_settings(maya_settings, messager)
 
 
-def open_scene(scene_filename, maya_settings=None, messager=None):
+def open_scene(scene_filename, maya_settings=None, messager=None, **kwargs):
     """
     Opens the scene and apply settings (unless maya_settings is None)
     """
@@ -281,7 +281,7 @@ def open_scene(scene_filename, maya_settings=None, messager=None):
     messager('Opening Scene %r' % scene_filename)
     try:
         if os.path.realpath(cmds.file(sn=True, q=True)) != os.path.realpath(scene_filename):
-            cmds.file(scene_filename, open=True, force=True)
+            cmds.file(scene_filename, open=True, force=True, **kwargs)
             messager('Current Scene: %r' % cmds.file(sn=True, q=True))
         else:
             messager('Current Scene is already %r' % scene_filename)
@@ -851,19 +851,10 @@ def ensure_is_casted(bank_name, asset_type, asset_name, ref_index,
     if not os.path.exists(for_anim_scene):
         raise ValueError("The For Anim scene does not exist on disk: %s" % (for_anim_scene,))
 
-    if namespace.exists(ref_namespace):
-        messager('=> Skipped, (namespace %r already exists)' % (ref_namespace,))
-        new_nodes = list_objects_in_namespace(ref_namespace, messager)
-    else:
-        with namespace.context(':'):
-            new_nodes = maya.cmds.file(
-                for_anim_scene,
-                reference=True,
-                type="mayaAscii",
-                namespace=ref_namespace,
-                returnNewNodes=True,
-            )
-        messager('=> Added.')
+    new_nodes = ensure_reference(
+        for_anim_scene, ref_namespace, reload=True, messager=messager
+    )
+    messager('=> Added.')
 
     # find the root dag objectslib of the referenced scene:
     roots = set()
@@ -2328,3 +2319,28 @@ def retarget_attribute_path(maya_object, attribute, layout_path, default_content
 
     cmds.setAttr(maya_attribute, layout_path, type="string")
     messager("%s has been updated" % maya_object)
+
+
+def clean_unused_references():
+    """
+    Remove all unloaded refs and unknown refs
+    """
+    deleted = []
+    for ref in cmds.ls(rf=True):
+        try:
+            loaded = cmds.referenceQuery(ref, isLoaded=True)
+        except RuntimeError:
+            loaded = False
+
+        if loaded:
+            continue
+
+        try:
+            ref_path = cmds.referenceQuery(ref, filename=True)
+        except RuntimeError:
+            cmds.delete(ref)  # unknown refs
+        else:
+            cmds.file(ref_path, removeReference=True)
+        deleted.append(ref)
+
+    return deleted
