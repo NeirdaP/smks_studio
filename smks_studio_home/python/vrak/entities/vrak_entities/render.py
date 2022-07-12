@@ -5,7 +5,7 @@ from slop.app.input import FormInput
 
 from ..value_types import AColor
 
-from .._base_entities import Settings, Gizmo, Geom, Light, Shader, Util, Param, FileParam
+from .._base_entities import Settings, Gizmo, Geom, Light, Shader, Util, Param, FolderParam
 from .._base_entities import Render as _Render, EntityWithTargets
 
 from .factory import VRAKRenderFactory
@@ -21,7 +21,6 @@ def get_user_disk():
 
 @VRAKRenderFactory.register
 class Render(_Render):
-    
     entities = Param(None)
     verbose = Param(False)
     camera = Param()
@@ -30,7 +29,7 @@ class Render(_Render):
     clear_vray_script_params = Param(True)
 
     def _get_camera(self):
-        return self.camera or '' # Empty string will use the default camera (which does not always work...)
+        return self.camera or ''  # Empty string will use the default camera (which does not always work...)
 
     def check_modifications_before_render(self, exec_context):
         exec_context.log('Installing VRAK Render for entity %r.', self.eid)
@@ -62,7 +61,7 @@ class Render(_Render):
                 cook_context.set_user_data(name, value)
             for name, value in self.get_user_params().items():
                 cook_context.set_user_data(name, value)
-            
+
         scene = cook_context.scene
         if scene is None:
             raise Exception('Render Entity without scene!?!')
@@ -87,7 +86,7 @@ class Render(_Render):
         with cook_context.log_section('[Render %r: Cook]', self.eid):
             for etype in etypes:
                 with cook_context.log_section('Cook %s', etype.__name__):
-                    eids = sorted(entities.get(etype,{}).keys())
+                    eids = sorted(entities.get(etype, {}).keys())
                     for eid in eids:
                         entity = entities[etype][eid]
                         with cook_context.log_section('Cook %r', eid):
@@ -99,7 +98,7 @@ class Render(_Render):
         with cook_context.log_section('[Render %r: Post-Cook]', self.eid):
             for etype in etypes:
                 with cook_context.log_section('Post-Cook %s', etype.__name__):
-                    eids = sorted(entities.get(etype,{}).keys())
+                    eids = sorted(entities.get(etype, {}).keys())
                     for eid in eids:
                         entity = entities[etype][eid]
                         with cook_context.log_section('Post-Cook %r', eid):
@@ -120,10 +119,10 @@ class Render(_Render):
             errors = [
                 message.replace(',', ',<br/>\n') + '<br/>\n' +
                 '\n'.join(traceback.format_exception(exc_info[0], exc_info[1], exc_info[2])[-2:])
-                      for message, exc_info in errors
+                for message, exc_info in errors
             ]
             FormInput.message_box(cook_context.app, "Error when cooking VRAK",
-                              '\n<br/> - '.join(["Following errors have occurred:"] + errors))
+                                  '\n<br/> - '.join(["Following errors have occurred:"] + errors))
             vray = cook_context.get_vray()
             nodes = vray.utils.findByType('Node')
             for node in nodes:
@@ -160,7 +159,8 @@ class Render(_Render):
                                 cl = downstream_connections.get(source.name(), [])
                                 cl.append((plugin, pname))
                                 downstream_connections[source.name()] = cl
-                cook_context.log('Found %s plugins, %s usage connections', len(plugin_names), len(downstream_connections))
+                cook_context.log('Found %s plugins, %s usage connections', len(plugin_names),
+                                 len(downstream_connections))
 
             with cook_context.log_section('Finding unconnected'):
                 unconnected = []
@@ -215,7 +215,7 @@ class Render(_Render):
         else:
             # follow only this one
             connected = plugin.get('material')
-            plugin_params = {param_name:connected}
+            plugin_params = {param_name: connected}
 
         connected_plugins = None
         for pname, pvalue in plugin_params.items():
@@ -240,18 +240,17 @@ class Render(_Render):
 
 @VRAKRenderFactory.register
 class VRSceneInspect(_Render):
-
     _DATA = {}
-    
+
     _LAST_REPORT_SAVE_PATH = os.path.join(get_user_disk(), '/temp/vrscene_inpect.txt')
-    
+
     inspect_after_cook = Param(None)
     list_names = Param(True)
     type_pattern = Param()
     name_pattern = Param()
     show_params = Param(True)
     show_values = Param(True)
-    
+
     def get_report(self, app):
         ret = [
             super(VRSceneInspect, self).get_report(app),
@@ -264,7 +263,7 @@ class VRSceneInspect(_Render):
         if not data:
             ret.append('<p>No data found. Please launch a render.</p>')
         else:
-            ret.append('<pre>%s</pre>'%(pprint.pformat(data),))
+            ret.append('<pre>%s</pre>' % (pprint.pformat(data),))
         return '\n'.join(ret)
 
     @_Render.exec_name
@@ -277,18 +276,18 @@ class VRSceneInspect(_Render):
         inputs = exec_context.get_inputs(inputs)
         if not inputs.result:
             return
-        
+
         report_path = inputs.get_value('Save To').strip()
         self._LAST_REPORT_SAVE_PATH = report_path
-        
+
         report = self.get_report(exec_context.app)
         with open(report_path, 'w') as fh:
             fh.write(report)
-        exec_context.log('VRSceneInspect report saved to %r'%(report_path,))
-        
+        exec_context.log('VRSceneInspect report saved to %r' % (report_path,))
+
     def inspect(self, cook_context):
         data = self.__class__._DATA
-        
+
         vray = cook_context.get_vray()
         if self.list_names:
             data['All'] = {}
@@ -300,7 +299,7 @@ class VRSceneInspect(_Render):
                     l = []
                     data['All'][ptype] = l
                 l.append(self._collect_plugin(vray, plugin))
-        
+
         type_pattern = self.type_pattern
         if type_pattern:
             type_pattern = type_pattern.strip()
@@ -343,12 +342,12 @@ class VRSceneInspect(_Render):
                 for pname in sorted(plugin_params.keys()):
                     v = plugin_params[pname]
                     if isinstance(v, vray.utils.Plugin):
-                        params.append('%s-->%s'%(pname, v.name()))
+                        params.append('%s-->%s' % (pname, v.name()))
                     else:
                         rv = repr(v)
                         if len(rv) > 200:
-                            rv = rv[:200]+'...(truncated)'
-                        params.append('%s = %s'%(pname, rv))
+                            rv = rv[:200] + '...(truncated)'
+                        params.append('%s = %s' % (pname, rv))
             else:
                 params = vray.utils.getPluginParams(plugin, False)
             return {
@@ -356,14 +355,13 @@ class VRSceneInspect(_Render):
                 'PLUGIN NAME': plugin.name(),
                 'PLUGIN PARAMS': params,
             }
-            
+
         else:
             return plugin.name()
 
 
 @VRAKRenderFactory.register
 class VrayExporter(_Render):
-
     entities = Param(None)
     verbose = Param(False)
     camera = Param()
@@ -371,7 +369,7 @@ class VrayExporter(_Render):
     last = Param()
     use_yeti = Param(False)
     use_glm = Param(False)
-    vrscene_export_folder = FileParam("")
+    vrscene_export_folder = FolderParam("")
     separate_files = Param(True)
 
     def __init__(self, eid, **param_values):
@@ -393,7 +391,7 @@ class VrayExporter(_Render):
         layers = maya.cmds.ls("VRAK", type='renderSetupLayer') or maya.cmds.ls(type='renderLayer')
 
         env = dict((key, value) for key, value in os.environ.items()
-                   if any(asked in key for asked in ('VRAY', )))
+                   if any(asked in key for asked in ('VRAY',)))
         env["PATH"] = env.get("PATH", '') + ";%s" % ';'.join((
             os.path.join(vray_root_path, "vray/bin"),
             os.path.join(vray_root_path, "maya_vray/bin"),
@@ -509,24 +507,21 @@ class VrayExporter(_Render):
         self._configure_maya_export_vrscene(True, exec_context)
         super(VrayExporter, self).render(exec_context)
 
-    def _repath_includes_of_vrscenes(self, export_path, exec_context):
-        main_vrscene = ""
-        for file in os.listdir(export_path):
-            if file.endswith("_VrayExporter.vrscene"):
-                main_vrscene = os.path.join(export_path, file)
-                break
-        if not main_vrscene:
-            raise RuntimeError("Cannot find main vrscene file !")
+    def _repath_includes_of_vrscenes(self, vrscene_path, exec_context):
+        export_path = os.path.dirname(vrscene_path)
 
         vrscene_content = []
-        with open(main_vrscene, "r") as fp:
-            for line in fp:
-                if "#include" in line:
-                    path = os.path.abspath(line.split('"')[1])
-                    path = './' + os.path.relpath(path, export_path).replace('\\', '/')
-                    line = "#include \"{}\"\n".format(path)
-                vrscene_content.append(line)
-        with open(main_vrscene, "w") as fp:
+        with exec_context.log_section("Repathing vrscenes"):
+            with open(vrscene_path, "r") as fp:
+                for line in fp:
+                    if "#include" in line:
+                        path = os.path.abspath(line.split('"')[1])
+                        exec_context.debug_log(path)
+                        path = './' + os.path.relpath(path, export_path).replace('\\', '/')
+                        exec_context.debug_log(path)
+                        line = "#include \"{}\"\n".format(path)
+                    vrscene_content.append(line)
+        with open(vrscene_path, "w") as fp:
             fp.writelines(vrscene_content)
 
     def create_process_metadata_json(self, time, folder):
@@ -573,7 +568,7 @@ class VrayExporter(_Render):
         delta_time = end_time - start_time
         time_str = time.strftime("%Hh %Mmin %Ssec", time.gmtime(delta_time))
         self.create_process_metadata_json(time_str, export_path)
-        self._repath_includes_of_vrscenes(export_path, exec_context)
+        self._repath_includes_of_vrscenes(file_path, exec_context)
 
     def add_material(self, material, node, recursive=False):
         if material.name() not in self.materials:
@@ -615,6 +610,13 @@ class VrayExporter(_Render):
                 self.find_materials(node, current_plugin.get('base_mtl'))
             elif current_plugin.type().startswith('BRDF'):
                 self.add_material(current_plugin, node, recursive=True)
+            elif current_plugin.type().startswith('Mtl2Sided'):
+                print(current_plugin)
+                self.find_materials(node, current_plugin.get('front'))
+                self.find_materials(node, current_plugin.get('back'))
+                for param in current_plugin.params(onlyExisting=True):
+                    print(param)
+                    # self.find_materials(node, current_plugin.get(param))
             else:
                 for param in current_plugin.params(onlyExisting=True):
                     self.find_materials(node, current_plugin.get(param))
@@ -822,7 +824,6 @@ class VrayExporter(_Render):
 
 @VRAKRenderFactory.register
 class RenderMask(_Render, EntityWithTargets):
-
     targets = Param("")
     verbose = Param(True)
 
@@ -842,32 +843,32 @@ class RenderMask(_Render, EntityWithTargets):
         if not targets:
             cook_context.log('No shape set. Aborting...')
             return
-        
+
         if self.extra_entities:
             with cook_context.log_section('Init RenderMask Extra Entities and Cook them'):
                 classic_render = Render(
-                    self.eid+'::RenderExtraEntities',
+                    self.eid + '::RenderExtraEntities',
                     entities=self.extra_entities,
                     verbose=self.verbose,
                     camera=self.camera,
                 )
                 classic_render.cook(cook_context)
-                
+
         with cook_context.log_section('Init RenderMask Sub-Entities and Pre-Cook them'):
-            black = BlackHole(self.eid+'::BlackHole')
+            black = BlackHole(self.eid + '::BlackHole')
             black.pre_cook(cook_context)
-            
+
             white = SurfaceShader(
-                self.eid+'::White_SurfaceShader',
+                self.eid + '::White_SurfaceShader',
                 color=AColor(1.0, 1.0, 1.0, 1.0),
-                matte_opacity = AColor(1.0, 1.0, 1.0, 1.0),
+                matte_opacity=AColor(1.0, 1.0, 1.0, 1.0),
             )
             white.pre_cook(cook_context)
-        
+
         with cook_context.log_section('Assigning RenderMask Materials'):
             black_mat = black.get_material_plugin(cook_context)
             white_mat = white.get_material_plugin(cook_context)
-            
+
             with cook_context.log_section('BlackHole EveryWhere'):
                 all_nodes = cook_context.get_vray().utils.findByType('Node')
                 for node in all_nodes:
@@ -877,7 +878,7 @@ class RenderMask(_Render, EntityWithTargets):
             with cook_context.log_section('White Surface on Selected shapes'):
                 for node in nodes:
                     node.set('material', white_mat)
-                
+
         with cook_context.log_section('Post-Cook RenderMask Sub-Entities.'):
             black.post_cook(cook_context)
             white.post_cook(cook_context)
