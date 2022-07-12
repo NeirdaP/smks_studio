@@ -815,7 +815,9 @@ class Asset(SmksObject, FolderMixin):
         dirname = super(Asset, self).path_dirname()
         return os.path.join(dirname, self.asset_type_name()+'S')
 
-    def get_for_anim_path(self):
+    def get_for_anim_path(self, direct_access=True):
+        if direct_access:
+            return self.shad_anim.for_anim_scene.get_direct_read_path(in_repo=True)
         return self.shad_anim.for_anim_scene.get_valid_filename()
 
     def get_settings(self):
