@@ -1299,6 +1299,84 @@ class PublishAll(smks_flow.SmksAction):
         return result
 
 
+class VersionChoice(flow.values.ChoiceValue):
+
+    STRICT_CHOICES = False
+    ALLOW_NEW_VERSION = True
+
+    _parent = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(VersionChoice, self).__init__(parent, name)
+        self._versions = []
+        self._last_update = 0
+        self.reset()
+        self._dirty = False
+
+    @classmethod
+    def get_default_value(cls):
+        return "<New Version>" if cls.ALLOW_NEW_VERSION else "<Last Version>"
+
+    def get_versionable(self):
+        """
+        Get the versionable object from which we get the versions
+        """
+        raise NotImplementedError()
+
+    def reset(self):
+        self.set_default_value(self.get_default_value())
+        super(VersionChoice, self).set(self.get_default_value())
+
+    def choices(self):
+        """
+        get work file versions and return it with an additional option for sending a new version.
+        It store the choices in a cache (because getting versions is slow), but if the work file has changed
+        between the last cache and now, it will refresh the choices.
+        """
+        from smks_studio.flow.common.file import file_modification_date
+        scene = self.get_versionable()
+        file_date = file_modification_date(scene.path())
+
+        if file_date <= self._last_update:
+            return [self.get_default_value()]+self._versions
+
+        if not os.path.exists(scene.path()):
+            return [self.get_default_value()] if self.ALLOW_NEW_VERSION else ["!NO VERSION!"]
+
+        versions = scene.get_versions()
+        self._dirty = True
+        self._versions = versions
+        self._last_update = file_date
+        return [self.get_default_value()]+self._versions
+
+    def _get_versions(self):
+        if not self._versions:
+            return self.choices()
+        return self._versions
+
+    def set(self, value):
+        choices = self._versions
+        if not choices or value not in choices:
+            self.reset()
+        else:
+            super(VersionChoice, self).set(value)
+
+    def get_version(self):
+        if not self._versions:
+            self._get_versions()
+        value = self.get()
+
+        if value not in self._versions:
+            if self.ALLOW_NEW_VERSION:
+                value = self.get_versionable().compute_new_version()
+            else:
+                value = self._versions[-1]
+
+        if '(' in value:
+            return value.split('(', 1)[0].strip()
+        return value
+
+
 class Versionable(smks_flow.SmksObject):
 
     sum_up = flow.Computed(cached=False).ui(editor='label', label='')

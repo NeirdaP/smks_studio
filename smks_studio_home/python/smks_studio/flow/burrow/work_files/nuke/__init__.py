@@ -226,7 +226,7 @@ You can change the following Job parameters:
     image_settings = flow.Child(ImageSettingsGroup)
 
     sep = flow.Separator()
-    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
+    version = flow.Param(muster_submit.SubmitVersion.get_default_value(), muster_submit.SubmitVersion)
 
     def __init__(self, parent, name):
         super(CompSubmitAction, self).__init__(parent, name)

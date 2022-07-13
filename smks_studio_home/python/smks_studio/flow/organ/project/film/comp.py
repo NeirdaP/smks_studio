@@ -11,7 +11,9 @@ import contextlib
 
 import kabaret.flow as flow
 
-from smks_kabaret.values.choices import FilterChoices, ClearChoices, SelectAllChoices
+from smks_kabaret.values.choices import SmksMultiChoice, FilterChoices, ClearChoices, \
+    SelectAllChoices
+from smks_kabaret.flow import SmksAction
 
 from .shot_task import ShotTask
 from .render import RenderFolders, RenderFolder, RenderChoice, LayerChoice
@@ -23,13 +25,13 @@ from ..settings import CompExtensionValue
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.jobs.local_job import NukeLocalJob, SingleRunningJobs, RunJobAction
-from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools, NukeToolActionScript
+from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools, \
+    NukeToolActionScript
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
-from smks_studio.flow.common.file.versioning import PublishAll
+from smks_studio.flow.common.file.versioning import PublishAll, VersionChoice
 
 
 class CompInputChoices(flow.values.MultiChoiceValue):
-
     _nuke_script = flow.Parent(2)
     clear_selection = flow.Child(ClearChoices)
     select_all = flow.Child(SelectAllChoices)
@@ -87,14 +89,12 @@ class CompTemplateChoices(flow.values.ChoiceValue):
 
 
 class OnValidateParams(OnValidateOptions):
-
     ICON = 'rvs_valid'
 
     submit_render = flow.Param(True).ui(editor='bool')
 
 
 class CompRenderedSequences(Browser):
-
     comp = flow.Parent()
 
     def get_root_path(self):
@@ -150,8 +150,8 @@ class ImportLastVersion(ImportVersion):
 
 
 class CompRenderFolders(RenderFolders):
-
     _comp = flow.Parent()
+
     # import_last_valid = flow.Child(ImportLastValid).ui(label="Import Last Validated Render")
     # import_last_version = flow.Child(ImportLastVersion).ui(label="Import Last Render Version")
 
@@ -163,21 +163,22 @@ class CompRenderFolders(RenderFolders):
         return self._comp.script
 
     def update_products(self, render_layer_folder):
-        logging.getLogger("kabaret.smks_studio.comp").debug("Updating products data of %s" % render_layer_folder.name())
+        logging.getLogger("kabaret.smks_studio.comp").debug(
+            "Updating products data of %s" % render_layer_folder.name())
         render_layer_folder.update_products_list()
-        logging.getLogger("kabaret.smks_studio.comp").debug("Updating BAB with %s" % render_layer_folder.oid())
+        logging.getLogger("kabaret.smks_studio.comp").debug(
+            "Updating BAB with %s" % render_layer_folder.oid())
         self._comp.shot.sequence.update_bab()
 
     def on_validate(self, render_layer_folder):
         import threading
         import time
 
-        threading.Thread(target=self.update_products, args=(render_layer_folder, )).start()
+        threading.Thread(target=self.update_products, args=(render_layer_folder,)).start()
         time.sleep(2)
 
 
 class UpdateNukeRenderNodeNamesAction(flow.Action):
-
     _node_names_value = flow.Parent()
 
     def needs_dialog(self):
@@ -188,7 +189,6 @@ class UpdateNukeRenderNodeNamesAction(flow.Action):
 
 
 class ResetNukeRenderNodeNamesAction(flow.Action):
-
     _nrnnsv = flow.Parent()
 
     def needs_dialog(self):
@@ -199,7 +199,6 @@ class ResetNukeRenderNodeNamesAction(flow.Action):
 
 
 class AddNukeRenderNodeNameAction(flow.Action):
-
     _nrnnsv = flow.Parent()
     node_name = flow.SessionParam('')
 
@@ -222,7 +221,6 @@ class AddNukeRenderNodeNameAction(flow.Action):
 
 
 class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
-
     STRICT_CHOICES = False
 
     _comp_task = flow.Parent(4)
@@ -270,7 +268,6 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
 
 
 class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
-
     render_node_names = flow.Param(
         NukeRenderNodeNamesSettingsValue.get_default(),
         NukeRenderNodeNamesSettingsValue
@@ -288,7 +285,6 @@ class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
 
 
 class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
-
     pool = flow.Param('NUKE', muster_submit.PoolValue)
 
     def reset(self):
@@ -297,7 +293,6 @@ class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
 
 
 class GoToRenderSettingsAction(flow.Action):
-
     render = flow.Parent()
 
     def needs_dialog(self):
@@ -308,11 +303,12 @@ class GoToRenderSettingsAction(flow.Action):
 
 
 class ImageSettingsGroup(muster_submit.ImageSettingsGroup):
-    frame_rate = flow.Param('', muster_submit.ImageSettingsGroup.frame_rate.related_type).ui(hidden=True)
+    frame_rate = flow.Param('', muster_submit.ImageSettingsGroup.frame_rate.related_type).ui(
+        hidden=True)
 
 
 class CompExtensionSettingsValue(muster_submit.SettingValue, CompExtensionValue):
-    
+
     def choices(self):
         return [''] + super(CompExtensionSettingsValue, self).choices()
 
@@ -321,8 +317,8 @@ class CompExtensionSettingsValue(muster_submit.SettingValue, CompExtensionValue)
 
 
 class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
-
-    extension = flow.Param('', CompExtensionSettingsValue).ui(placeholder='Film settings by default')
+    extension = flow.Param('', CompExtensionSettingsValue).ui(
+        placeholder='Film settings by default')
 
     set_default = flow.Child(muster_submit.SetDefaultValueAction)
 
@@ -352,7 +348,7 @@ You can change the following Job parameters:
     image_settings = flow.Child(ImageSettingsGroup)
 
     sep = flow.Separator()
-    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
+    version = flow.Param(muster_submit.SubmitVersion.get_default_value(), muster_submit.SubmitVersion)
 
     def __init__(self, parent, name):
         super(CompSubmitAction, self).__init__(parent, name)
@@ -405,7 +401,6 @@ You can change the following Job parameters:
 
 
 class CompMusterSubmit(muster_submit.MusterSubmitGroup):
-
     comp = flow.Parent()
 
     goto_settings = flow.Child(GoToRenderSettingsAction)
@@ -449,7 +444,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
             self, muster, project_name, project_tools_path, dept,
             script_object, vrak_object, render_folders, project_path,
             settings_dict, environment, muster_template_params, inherit_previous_render
-        ):
+    ):
         from smks_studio.flow.muster import Muster
 
         version = settings_dict['version']
@@ -547,7 +542,6 @@ class InitializeCompAction(RunJobAction):
 
 
 class AddInputChoices(CompInputChoices):
-
     _run_action = flow.Parent()
 
     _show_existing = flow.Param(False)
@@ -593,7 +587,7 @@ class NukeShotTaskScript(NukeScript):
 
     def path_basename(self):
         ext = self.path_extension()
-        ext = ext and ('.'+ext) or ''
+        ext = ext and ('.' + ext) or ''
 
         task_name = self._shot_task.name()
 
@@ -604,7 +598,7 @@ class NukeShotTaskScript(NukeScript):
         shot_name = shot.name()
         seq_name = seq.name()
         film_name = film.name()
-        return film_name+'_'+seq_name+'_'+shot_name+'-'+task_name+ext
+        return film_name + '_' + seq_name + '_' + shot_name + '-' + task_name + ext
 
     def local_dependencies_path(self):
         dirname = os.path.dirname(self.local_file.get())
@@ -658,10 +652,91 @@ class ShowReadManagerAction(NukeToolActionScript):
         return self.get_result(close=True)
 
 
-class CompContextTools(NukeContextTools):
+class NukeWriteNodesChoices(SmksMultiChoice):
 
+    def unfiltered_choices(self):
+        import nuke
+        return [node.name() for node in nuke.allNodes("Write")]
+
+
+class CompVersionChoice(VersionChoice):
+    _comp = flow.Parent(3)
+
+    def get_versionable(self):
+        return self._comp.script
+
+
+class LocalRenderAction(SmksAction):
+    """
+    Create a new version of the render folder and render all frames in this nuke instance.
+    You can choose the Write nodes to render.
+    """
+
+    _comp = flow.Parent(2)
+
+    nodes = flow.Param([], NukeWriteNodesChoices)  # type: NukeWriteNodesChoices
+    version = flow.Param("", CompVersionChoice)  # type: CompVersionChoice
+
+    DEFAULT_MESSAGE = "Create a new version of the render folder and render " \
+                      "all frames in this nuke instance."
+
+    OK = "Render"
+
+    def run(self, button):
+        import nuke
+        from smks_studio.flow.common.dcc_scripts.nuke.py_render import out_config
+
+        if button == self.CANCEL:
+            return
+
+        project_name = str(self.root().project().name())
+        vs_system = self.root().project().versioning_system()
+        script_object = self._comp.script
+        render_folders = self._comp.layers
+        version = self.version.get_version()
+        settings = self._comp.get_settings()  # type: FilmSettings
+        width = settings.image.width.get()
+        height = settings.image.height.get()
+        image_extension = settings.compo_render.extension.get()
+        color_space = settings.image.get_render_colorspace()
+        render_node_names = self.nodes.get()
+        start, end = self._comp.get_shot().get_montage().get_range()
+
+        # Set the version on the files we render:
+
+        vs_system.add_version_to_version(script_object, version, vs_system.get_valid_version())
+
+        script_basename = os.path.split(script_object.path())[-1].split('.', 1)[0].split('=', 1)[-1]
+
+        os.environ['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
+        os.environ['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
+        os.environ['SMKS_RENDER_OUT_CONFIG_NAME'] = image_extension
+        os.environ['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
+
+        i = 0
+
+        for render_node_name in render_node_names:
+            print("Rendering", render_node_name)
+            output_folder = render_folders.get_folder_from_scene_name_and_render_name(
+                script_basename, render_node_name, True
+            )
+            img_basename = os.path.basename(output_folder.path())
+
+            destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
+            image_name = os.path.join(destination_folder, img_basename) + '.%04d'
+            if image_extension:
+                image_name += '.' + out_config.get_config_extension(image_extension)
+
+            os.environ['SMKS_RENDER_OUT_PATH_{}'.format(render_node_name)] = image_name
+            node = nuke.toNode(render_node_name)
+            nuke.render(node, start, end)
+
+
+
+class CompContextTools(NukeContextTools):
     update_range = flow.Child(UpdateRangeAction)
     read_manager = flow.Child(ShowReadManagerAction)
+    local_render = flow.Child(LocalRenderAction).ui(label="Render...")
 
 
 class InitCompJob(NukeLocalJob):
@@ -669,12 +744,10 @@ class InitCompJob(NukeLocalJob):
     templates = flow.Param("None", CompTemplateChoices)
     reset = flow.Param(False).ui(editor='bool', editable=False)
 
-
     _comp = flow.Parent(2)
     _shot = flow.Parent(3)
     _sequence = flow.Parent(5)
     _film = flow.Parent(7)
-
 
     def get_log_filename(self):
         comp_path = self.get_comp_script()
@@ -693,8 +766,10 @@ class InitCompJob(NukeLocalJob):
             nuke.root()["customOCIOConfigPath"].setValue(color_config.replace('\\', '/'))
 
         worker.message("OCIO Config: %r %r" %
-                       (image_settings.get("rendering_color_space"), image_settings.get("monitor_color_space")))
-        nuke.root()["workingSpaceLUT"].setValue("ACES/" + image_settings.get("rendering_color_space"))
+                       (image_settings.get("rendering_color_space"),
+                        image_settings.get("monitor_color_space")))
+        nuke.root()["workingSpaceLUT"].setValue(
+            "ACES/" + image_settings.get("rendering_color_space"))
         nuke.root()["monitorLut"].setValue("ACES/" + image_settings.get("monitor_color_space"))
         nuke.root()["int8Lut"].setValue("Utility - sRGB - Texture")
         nuke.root()["int16Lut"].setValue("ACES/" + image_settings.get("rendering_color_space"))
@@ -764,7 +839,8 @@ class InitCompJob(NukeLocalJob):
 
         self.set_ocio_config(worker, nuke, image_settings)
 
-        project_format = '%d %d project_format' % (image_settings.get("width"), image_settings.get("height"))
+        project_format = '%d %d project_format' % (
+        image_settings.get("width"), image_settings.get("height"))
         nuke.addFormat(project_format)
         nuke.root()["format"].setValue("project_format")
 
@@ -808,8 +884,8 @@ class InitCompJob(NukeLocalJob):
                               90 + ord(key[i - 6]) * 4 % 150
 
                 x, y = self.create_read_nodes(worker, nuke, nodes_list, key, x, y,
-                                               default_width, default_height, margins,
-                                               (r, g, b), font_size)
+                                              default_width, default_height, margins,
+                                              (r, g, b), font_size)
 
             if not nuke.toNode("Out"):
                 w = nuke.nodes.Write(name="Out")
@@ -825,7 +901,6 @@ class InitCompJob(NukeLocalJob):
                 w = nuke.nodes.Write(name="Out")
                 configure_write_node(w)
                 nuke.nodes.Viewer(name="Viewer")
-
 
         worker.set_progress(1, NB_STEPS, 'Importing Template.')
         if template:
@@ -865,9 +940,7 @@ class InitCompJob(NukeLocalJob):
         return result
 
 
-
 class InitializeJobs(SingleRunningJobs):
-
     _comp = flow.Parent()
     _added_layers = flow.Param([])
 
@@ -880,7 +953,6 @@ class InitializeJobs(SingleRunningJobs):
 
 
 class OpenNukeScriptAction(flow.Action):
-
     ICON = "nuke"
     SHOW_IN_PARENT_INLINE = True
 
@@ -902,7 +974,6 @@ class OpenNukeScriptAction(flow.Action):
 
 
 class OpenRenderShortcut(ActionMirror):
-
     ICON = 'pdplayer'
 
     _comp = flow.Parent()
@@ -937,7 +1008,6 @@ class OpenRenderShortcut(ActionMirror):
 
 
 class SubmitMusterShortcut(ActionMirror):
-
     ICON = 'muster8'
 
     _comp = flow.Parent()
@@ -960,7 +1030,6 @@ class ChoicesMirror(flow.values.MultiChoiceValue):
 
 
 class TemplateChoicesMirror(flow.values.ChoiceValue):
-
     _comp = flow.Parent(2)
 
     def __init__(self, parent, name):
@@ -973,7 +1042,6 @@ class TemplateChoicesMirror(flow.values.ChoiceValue):
 
 
 class InitNukeScriptShortcut(ActionMirror):
-
     ICON = 'nuke'
 
     _comp = flow.Parent()
@@ -1020,7 +1088,7 @@ class Comp(ShotTask):
 
     def get_nuke_context(self):
         return self.tools
-    
+
     def on_validate(self, rvs_file):
         if rvs_file == self.script and self.on_validate_options.submit_render.get():
             self.log.add_entry('Validate Comp Script', 'Submitting Render')
@@ -1049,4 +1117,3 @@ class Comp(ShotTask):
 
     def products(self, update=False):
         return self.layers.products(update=update)
-

@@ -430,7 +430,7 @@ class RenderSubmitAction(muster_submit.SubmitAction):
     sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
     image_settings = flow.Child(muster_submit.ImageSettingsGroup)
 
-    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, LightingVersionChoice)
+    version = flow.Param(muster_submit.SubmitVersion.get_default_value(), LightingVersionChoice)
 
     def __init__(self, parent, name):
         super(RenderSubmitAction, self).__init__(parent, name)
