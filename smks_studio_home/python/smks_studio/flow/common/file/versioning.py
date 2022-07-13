@@ -425,7 +425,7 @@ class VersioningSystem(smks_flow.SmksObject):
                     prefix = v[0]
         return '%s%03d' % (prefix, last + 1)
 
-    def get_direct_read_path(self, file, revision_path=False, in_repo=False):
+    def get_direct_read_path(self, file, revision_path=False, in_repo=True):
         """
         return the read path of the file
         :param file: smks_studio.flow.common.file.file.File object
