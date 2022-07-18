@@ -58,15 +58,18 @@ class AddAnimInputs(SmksAction):
 
         anim_task = self._shot.get_task_of_type(AnimTask)
         cam_task = self._shot.get_task_of_type(CameraTask)
-        for product in anim_task.products.mapped_items():
-            self._task.send_product_to_task(product, task_types=[type(self._task)])
-        for product in cam_task.products.mapped_items():
-            if isinstance(product, (CameraBaked, AttributesJsonProduct)):
+
+        if anim_task:
+            for product in anim_task.products.mapped_items():
                 self._task.send_product_to_task(product, task_types=[type(self._task)])
+
+        if cam_task:
+            for product in cam_task.products.mapped_items():
+                if isinstance(product, (CameraBaked, AttributesJsonProduct)):
+                    self._task.send_product_to_task(product, task_types=[type(self._task)])
         self._task.inputs.touch()
 
     def run(self, button):
-
         self.add_anim_inputs()
 
 
