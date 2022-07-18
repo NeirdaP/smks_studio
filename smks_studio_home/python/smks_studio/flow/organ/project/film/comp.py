@@ -663,7 +663,7 @@ class CompVersionChoice(VersionChoice):
     _comp = flow.Parent(3)
 
     def get_versionable(self):
-        return self._comp.script
+        return self._comp.layers
 
 
 class LocalRenderAction(SmksAction):
