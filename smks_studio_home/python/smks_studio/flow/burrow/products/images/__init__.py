@@ -22,9 +22,6 @@ from smks_studio.flow.common.prod_trackers import InvalidIDError
 from smks_studio.flow.common.task.tasks import AddTask
 
 
-SUPA_LOGO = r"L:\IMAGESBANK\_SUPA_LOGO\SUPAMONKS-LOGO_white-BGBlack.png"
-
-
 class GenerateMultiResolutions(SmksAction):
     _product = flow.Parent()
 
@@ -622,6 +619,7 @@ class SendToProdTracker(ProdTrackerAction):
         from smks_studio.utils.file import is_image, get_sequence_pattern, get_frame_id
         from smks_studio.utils.file import is_image, get_sequence_pattern, get_frame_id_and_padding
         from smks_studio.utils.file import copy_file, copy_folder
+        from kabaret.app import resources
         folder = self._product.folder
         product = folder.default_product(force_update=True)
         if not product:
@@ -641,7 +639,7 @@ class SendToProdTracker(ProdTrackerAction):
 
         start = product[2]
         duration = product[3] - product[2] + 1
-        self._fill_missing_frames(product)
+        self._fill_missing_frames(product, directory)
         return source_path, start, duration
 
     def get_sounds(self):

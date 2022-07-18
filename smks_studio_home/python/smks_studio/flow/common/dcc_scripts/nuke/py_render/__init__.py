@@ -76,7 +76,11 @@ def prepare_write_node(write_node):
     if out_sequence:
         out_sequence = out_sequence.replace('__MUSTERENV_EQUAL__', '=')
         if out_sequence is None:
-            raise Exception('Could not configure the write node %r to render, no sequence path found in env :/' % (write_node.name(),))
+            raise Exception(
+                "Could not configure the write node %r to render, no sequence path found in env :/".format(
+                    write_node.name()
+                )
+            )
 
         out_sequence = out_sequence.replace('#', '%04d')
 

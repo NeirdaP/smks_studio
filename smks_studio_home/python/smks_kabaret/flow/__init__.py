@@ -770,6 +770,23 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
             return self._mapped_names.get_range(first, last)
         return self._mapped_names.get()
 
+    def mapped_items(self, page_num=0, page_size=None):
+        """
+        Override to make items loading faster (does not check each name availability)
+        """
+        names = self.mapped_names(page_num, page_size)
+        ret = []
+        for name in names:
+            try:
+                ret.append(self._mng.get_existing_child(name))
+            except flow.MissingChildError:
+                pass  # not yet instanced
+            else:
+                continue
+            object_type = self._get_mapped_item_type(name)
+            ret.append(self._create_child(name, object_type))
+        return ret
+
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType
 

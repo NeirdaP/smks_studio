@@ -10,7 +10,7 @@ else:
     import vray.matrix 
     import vray.transform 
     import vray.vector 
-    #import vray.pluginoutput
+    # import vray.pluginoutput
 
 
 def from_vray_value(value):
@@ -24,6 +24,7 @@ def from_vray_value(value):
     }
     in_my_types = eval(repr(value), ctx)
     return in_my_types
+
 
 class _VrayValueWrapper(Value):
 

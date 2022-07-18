@@ -17,7 +17,7 @@ try:
     import maya.cmds as cmds
     import maya.mel as mel
     import maya.OpenMaya as OpenMaya
-except ImportError as e:
+except (ImportError, SyntaxError) as e:
     logging.getLogger("kabaret.smks_studio.maya").error(
         "Cannot import cmds ! You should use this module in Maya", exc_info=True
     )
@@ -1120,7 +1120,8 @@ def unload_reference(ref, messager=None):
         try:
             ref_scene_path = cmds.referenceQuery(node, filename=True)
         except Exception as e:
-            messager("ERROR when unloading %r: %r" % (node, e))
+            import traceback
+            messager("ERROR: Cannot find {}: {}".format(node, e))
             return
     cmds.file(ref_scene_path, unloadReference=node)
 

@@ -359,8 +359,6 @@ class ConvertVideo(object):
     IMG_EXT = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
     AUDIO_EXT = ['.wav', '.mp3', '.flac']
 
-    PLACEHOLDER_IMAGE = r"L:\IMAGESBANK\_SUPA_LOGO\SUPAMONKS-LOGO_white-BGBlack.png"
-
     @classmethod
     def executable(cls):
         return r"I:\bin\ffmpeg\current\bin\ffmpeg.exe"
@@ -377,6 +375,9 @@ class ConvertVideo(object):
     @classmethod
     def get_placeholder_image(cls, resolution):
         import tempfile
+        from kabaret.app import resources
+
+        supa_logo = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
 
         if sum(resolution) > 1:
             placeholder_dir = os.path.join(tempfile.gettempdir(), 'SMKS_PLACEHOLDER')
@@ -389,11 +390,11 @@ class ConvertVideo(object):
                 except ImportError:
                     pass
                 else:
-                    image = QtGui.QImage(cls.PLACEHOLDER_IMAGE)
+                    image = QtGui.QImage(supa_logo)
                     image = image.scaled(resolution[0], resolution[1], QtCore.Qt.KeepAspectRatio)
                     image.save(placeholder_file)
             return placeholder_file
-        return cls.PLACEHOLDER_IMAGE
+        return supa_logo
 
     @classmethod
     def generate_drawtext_filter(cls, text="", font="Arial",

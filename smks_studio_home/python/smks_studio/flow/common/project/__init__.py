@@ -93,6 +93,16 @@ class ProjectTeam(ReferencedUsers):
     def add_user(self, user):
         user.working_projects.add_project(self._project)
 
+    def mapped_items(self, page_num=0, page_size=None):
+        """
+        Override to make items loading faster (does not check each name availability)
+        """
+        names = self.mapped_names(page_num, page_size)
+        ret = []
+        for name in names:
+            ret.append(self.references[name])
+        return ret
+
 
 class ActivatePushPullModeAction(SmksAction):
 

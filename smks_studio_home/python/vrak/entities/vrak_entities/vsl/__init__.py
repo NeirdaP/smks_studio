@@ -273,7 +273,7 @@ class VSL_Load(Util):
     
     def post_cook(self, cook_context):
         self._scene_cache = None
-    
+
     def get_cooked_scenes(self, exec_context):
         if self._scenes_cache is None:
             self._scenes_cache = self._get_scenes(exec_context)    
