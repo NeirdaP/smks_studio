@@ -12,12 +12,14 @@ from math import floor
 try:
     import maya.cmds as cmds
     import maya.mel as mel
-except ImportError as e:
+    import maya.OpenMaya as OpenMaya
+except (ImportError, SyntaxError) as e:
     logging.getLogger("kabaret.smks_studio.maya").error(
         "Cannot import cmds ! You should use this module in Maya", exc_info=1,
     )
     cmds = None
     mel = None
+    OpenMaya = None
 
 
 logger = None
@@ -270,7 +272,7 @@ def open_new_scene(scene_filename, maya_settings, messager=None):
     apply_maya_settings(maya_settings, messager)
 
 
-def open_scene(scene_filename, maya_settings=None, messager=None):
+def open_scene(scene_filename, maya_settings=None, messager=None, **kwargs):
     """
     Opens the scene and apply settings (unless maya_settings is None)
     """
@@ -279,7 +281,7 @@ def open_scene(scene_filename, maya_settings=None, messager=None):
     messager('Opening Scene %r' % scene_filename)
     try:
         if os.path.realpath(cmds.file(sn=True, q=True)) != os.path.realpath(scene_filename):
-            cmds.file(scene_filename, open=True, force=True)
+            cmds.file(scene_filename, open=True, force=True, **kwargs)
             messager('Current Scene: %r' % cmds.file(sn=True, q=True))
         else:
             messager('Current Scene is already %r' % scene_filename)
@@ -441,6 +443,11 @@ def reap_reference(namespace, rmv_namespace=True):
 
 
 def reap_references(rmv_namespace=True, messager=None):
+    """
+    Import all references recursively
+    :param rmv_namespace: if True merge namespaces into root
+    :param messager: function taking a string parameter and log it
+    """
     messager = messager or print_message
     messager('Reaping scene references')
 
@@ -451,21 +458,23 @@ def reap_references(rmv_namespace=True, messager=None):
             visited.add(path)
             try:
                 node = cmds.referenceQuery(path, referenceNode=True)
-                cmds.referenceQuery(path, namespace=True)
             except RuntimeError as e:
-                messager(str(e))
-            else:
-                if cmds.referenceQuery(node, isLoaded=True):
-                    namespace = cmds.referenceQuery(path, namespace=True)
-                    messager("Import file %s" % path)
-                    cmds.file(path, importReference=True)
-                    if namespace:
-                        namespace = namespace[1:]
-                        if rmv_namespace:
-                            if namespace:
-                                cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
-                else:
-                    remove_reference(node)
+                messager("Cannot import {}: {}".format(path, e))
+                continue
+
+            if cmds.referenceQuery(node, isLoaded=True):
+                try:
+                    namespace = cmds.referenceQuery(path, namespace=True) or ""
+                except RuntimeError as e:
+                    messager("Cannot find namespace for {}: {}".format(path, e))
+                    namespace = ""
+                messager("Import file {}:{}".format(namespace, path))
+                cmds.file(path, importReference=True)
+                if rmv_namespace and len(namespace) > 1:  # if namespace is not root ':'
+                    namespace = namespace[1:]  # remove root ':'
+                    cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
+            else:  # if not loaded, consider it is not used
+                remove_reference(node)
 
         paths = cmds.file(query=True, reference=True) or list()
         ref_paths = [path for path in paths if path not in visited]
@@ -842,19 +851,10 @@ def ensure_is_casted(bank_name, asset_type, asset_name, ref_index,
     if not os.path.exists(for_anim_scene):
         raise ValueError("The For Anim scene does not exist on disk: %s" % (for_anim_scene,))
 
-    if namespace.exists(ref_namespace):
-        messager('=> Skipped, (namespace %r already exists)' % (ref_namespace,))
-        new_nodes = list_objects_in_namespace(ref_namespace, messager)
-    else:
-        with namespace.context(':'):
-            new_nodes = maya.cmds.file(
-                for_anim_scene,
-                reference=True,
-                type="mayaAscii",
-                namespace=ref_namespace,
-                returnNewNodes=True,
-            )
-        messager('=> Added.')
+    new_nodes = ensure_reference(
+        for_anim_scene, ref_namespace, reload=True, messager=messager
+    )
+    messager('=> Added.')
 
     # find the root dag objectslib of the referenced scene:
     roots = set()
@@ -999,7 +999,8 @@ def unload_reference(ref, messager=None):
         try:
             ref_scene_path = cmds.referenceQuery(node, filename=True)
         except Exception as e:
-            messager("ERROR when unloading %r: %r" % (node, e))
+            import traceback
+            messager("ERROR: Cannot find {}: {}".format(node, e))
             return
     cmds.file(ref_scene_path, unloadReference=node)
 
@@ -2318,3 +2319,28 @@ def retarget_attribute_path(maya_object, attribute, layout_path, default_content
 
     cmds.setAttr(maya_attribute, layout_path, type="string")
     messager("%s has been updated" % maya_object)
+
+
+def clean_unused_references():
+    """
+    Remove all unloaded refs and unknown refs
+    """
+    deleted = []
+    for ref in cmds.ls(rf=True):
+        try:
+            loaded = cmds.referenceQuery(ref, isLoaded=True)
+        except RuntimeError:
+            loaded = False
+
+        if loaded:
+            continue
+
+        try:
+            ref_path = cmds.referenceQuery(ref, filename=True)
+        except RuntimeError:
+            cmds.delete(ref)  # unknown refs
+        else:
+            cmds.file(ref_path, removeReference=True)
+        deleted.append(ref)
+
+    return deleted

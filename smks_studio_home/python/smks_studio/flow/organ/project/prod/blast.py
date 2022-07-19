@@ -3,7 +3,6 @@ import logging
 import glob
 import json
 from time import strftime, gmtime
-
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
@@ -717,8 +716,9 @@ class SendToProdTrackerAction(SmksAction):
                                                                         (self._task.name(),
                                                                          image_folder))
                 except Exception as e:
-
-                    logging.getLogger("kabaret.smks_studio.image").error(str(e))
+                    logging.getLogger("kabaret.smks_studio.image").error(
+                        "Cannot send to prod tracker !\n{}".format(str(e))
+                    )
 
         else:
             self.send_sequence_to_split_to_prod_tracker(task_name, film_name, sequence_name, shot_name)

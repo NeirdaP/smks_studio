@@ -1698,7 +1698,11 @@ class File(Versionable, FileMixin):
                 os.makedirs(os.path.dirname(original_path))
             except OSError:
                 pass
-            shutil.copy2(local_path, original_path)
+            with open(original_path, 'w'):  # allow lock
+                pass
+            write_path = self.get_direct_write_path(in_repo=True)
+            shutil.copy2(local_path, write_path)
+
         if remove_local:
             self.trash_local()
 
@@ -1744,6 +1748,10 @@ class ExploreFolderEditAction(ExploreEditAction):
 
 
 class CreateNewVersionAction(SmksAction):
+    """
+    Ask to the versioning to create a new named version and copy the path
+    of the new directory to the clipboard
+    """
 
     _task = flow.Parent(2)
     _folder = flow.Parent()
@@ -1752,9 +1760,17 @@ class CreateNewVersionAction(SmksAction):
     DEFAULT_MESSAGE = "Create a new version"
 
     def run(self, button):
-        version = self._folder.compute_new_version()
+        from smks_studio.utils import clipboard
         self._folder.add_to_versioning()
-        self._folder.create_new_version(version, False)
+        version = self._folder.compute_new_version()
+        path = self._folder.create_new_version(version, False)
+        logging.getLogger("kabaret.smks_studio.file").info(
+            "New folder {} has been created\nIt has been copied to the clipboard".format(
+                os.path.basename(path)
+            )
+        )
+        clipboard.copy(path)
+        self._task.touch()
 
 
 class Folder(Versionable, FolderMixin):

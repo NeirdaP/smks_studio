@@ -15,8 +15,6 @@ from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
 
-SUPA_LOGO = r"L:\IMAGESBANK\_SUPA_LOGO\SUPAMONKS-LOGO_white-BGBlack.png"
-
 
 class GenerateMultiResolutions(SmksAction):
     _product = flow.Parent()
@@ -233,6 +231,7 @@ class SendToProdTracker(ProdTrackerAction):
         """
         import shutil
         from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern, get_frame_id
+        from kabaret.app import resources
         folder = self._product.folder
 
         product = folder.default_product(force_update=True)
@@ -253,7 +252,7 @@ class SendToProdTracker(ProdTrackerAction):
                 pass
             else:
                 ext = os.path.splitext(file)[-1]
-                supa_logo = os.path.splitext(SUPA_LOGO)[0]+ext
+                supa_logo = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
                 if supa_logo:
                     while frame > current_frame + 1:
                         basename = file.split('.')[0]
