@@ -1300,6 +1300,10 @@ class PublishAll(smks_flow.SmksAction):
 
 
 class VersionChoice(flow.values.ChoiceValue):
+    """
+    ChoiceValue which list named versions of a `Versionable`
+    override get_versionable to define the file from which we get the versions
+    """
 
     STRICT_CHOICES = False
     ALLOW_NEW_VERSION = True
@@ -1330,8 +1334,9 @@ class VersionChoice(flow.values.ChoiceValue):
     def choices(self):
         """
         get work file versions and return it with an additional option for sending a new version.
-        It store the choices in a cache (because getting versions is slow), but if the work file has changed
-        between the last cache and now, it will refresh the choices.
+        It store the choices in a cache (because getting versions is slow),
+        but if the work file has changed between the last cache and now,
+        it will refresh the choices.
         """
         from smks_studio.flow.common.file import file_modification_date
         scene = self.get_versionable()
@@ -1378,6 +1383,11 @@ class VersionChoice(flow.values.ChoiceValue):
 
 
 class Versionable(smks_flow.SmksObject):
+    """
+    This flow.Object refer to a file which is versionable and use the actual
+    VersioningSystem to make backup, to lock the file and get information about
+    it such as versions history.
+    """
 
     sum_up = flow.Computed(cached=False).ui(editor='label', label='')
 

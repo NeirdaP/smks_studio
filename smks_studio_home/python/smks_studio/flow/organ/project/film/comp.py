@@ -304,7 +304,8 @@ class GoToRenderSettingsAction(flow.Action):
 
 class ImageSettingsGroup(muster_submit.ImageSettingsGroup):
     frame_rate = flow.Param('', muster_submit.ImageSettingsGroup.frame_rate.related_type).ui(
-        hidden=True)
+        hidden=True
+    )
 
 
 class CompExtensionSettingsValue(muster_submit.SettingValue, CompExtensionValue):
@@ -318,7 +319,8 @@ class CompExtensionSettingsValue(muster_submit.SettingValue, CompExtensionValue)
 
 class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
     extension = flow.Param('', CompExtensionSettingsValue).ui(
-        placeholder='Film settings by default')
+        placeholder='Film settings by default'
+    )
 
     set_default = flow.Child(muster_submit.SetDefaultValueAction)
 

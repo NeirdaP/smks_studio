@@ -63,7 +63,7 @@ def set_resolution(write_node, width, height):
 
 def print_nuke(*args):
     """
-    in write node callback print() function does not work
+    in write node callback, print() function does not work
     this function write explicitly in stdout
     """
     sys.stdout.write(" ".join(str(a) for a in args) + "\n")

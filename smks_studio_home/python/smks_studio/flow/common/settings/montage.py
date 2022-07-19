@@ -1,22 +1,25 @@
 # lib import
-import os
-
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject
 
 
 class Montage(SmksObject):
+    """
+    Montage object, it contains a range information (first frame and last frame) and
+    some utils to manipulate it such as scene range computation if settings are set
+    to get the same start frame everywhere
+    """
     _shot = flow.Parent()
 
     ICON = 'edit'
 
     index = flow.Param(0).ui(hidden=True)
     first = flow.Param(1)
-    fade_in = flow.Param(0).ui(hidden=True)
     last = flow.Param(100)
-    fade_out = flow.Param(0).ui(hidden=True)
+
     nb_frames = flow.Computed()
+
     with flow.group("simulation"):
         simulation_preroll = flow.Param(None)
 
@@ -37,6 +40,11 @@ class Montage(SmksObject):
         return self.first.get(), self.last.get()
 
     def get_scene_range(self):
+        """
+        get the scene range, especially useful if the shots_start_frame setting
+        is not null, it gives the actual range to set in the range using
+        the same start frame everywhere
+        """
         first = self._shot.get_settings().global_settings.shots_start_frame.get()
         if first is None:
             first = self.first.get()
@@ -46,6 +54,9 @@ class Montage(SmksObject):
         return first, last
 
     def get_range_with_preroll(self):
+        """
+        range for simulation bake, it takes count of the preroll settings
+        """
         first, last = self.get_scene_range()
         preroll = self.simulation_preroll.get()
         if not preroll:
@@ -53,6 +64,10 @@ class Montage(SmksObject):
         return first - preroll, last
 
     def set_scene_range(self, first, last):
+        """
+        update the range according to the scene range, if the shots_start_frame setting
+        is not null, it takes count of the global shots start
+        """
         start_frame = self._shot.get_settings().global_settings.shots_start_frame.get()
         if start_frame:
             first = first - start_frame
