@@ -96,7 +96,7 @@ class SendToProdTrackerAction(SmksAction):
                                             AnimChoiceOption.NORMAL_ANIM
     _task = flow.Parent(2)
     _tasks = flow.Parent(3)
-    _product = flow.Parent()
+    _product = flow.Parent()  # type: OrganPlayBlastGroup
     _film = flow.Parent(5)
     _sequence = flow.Parent(3)
     _film_for_shot = flow.Parent(7)
@@ -260,51 +260,49 @@ class SendToProdTrackerAction(SmksAction):
         )
         if timecode:
             # Timecode
-            filter += "," + ConvertVideo.generate_drawtext_filter(
+            filter += "," + ConvertVideo.generate_timecode_drawtext_filter(
                 font=font_bold,
                 x="w-300",
                 y="h-35",
                 font_size=18,
                 font_color="white",
-                frame_rate=fps
             )
         # Current frame number
-        filter += "," + ConvertVideo.generate_drawtext_filter(
+        filter += "," + ConvertVideo.generate_frame_drawtext_filter(
+            start_number=start_frame,
             font=font_bold,
             x="w-tw-40",
             y="h-56",
             font_size=24,
             font_color="white",
-            text="%{frame_num}",
-            start_number=start_frame
         )
         # Start-End frame
         filter += "," + ConvertVideo.generate_drawtext_filter(
+            text="{start_frame}-{end_frame}".format(start_frame=start_frame, end_frame=end_frame),
             font=font_bold,
             x="w-tw-40",
             y="h-35",
             font_size=18,
             font_color="white",
-            text="{start_frame}-{end_frame}".format(start_frame=start_frame, end_frame=end_frame)
         )
         # Sequence name, shot name
         filter += "," + ConvertVideo.generate_drawtext_filter(
+            text="{} {}".format(sequence_name, shot_name),
             font=font_bold,
             x="40",
             y="h-45",
             font_size=30,
             font_color="white",
-            text="{} {}".format(sequence_name, shot_name)
         )
         if camera_lens:
             # Camera lens
             filter += "," + ConvertVideo.generate_drawtext_filter(
+                text="Lens\\: {}".format(camera_lens),
                 font=font_bold,
                 x="w-300",
                 y="40",
                 font_size=18,
                 font_color="white",
-                text="Lens\\: {}".format(camera_lens)
             )
         # Camera name
         if camera_name:
@@ -411,10 +409,14 @@ class SendToProdTrackerAction(SmksAction):
                 parameters["layer"] = ""
                 parameters["gamma"] = 2.2
 
-            try:
-                version = self._task.scene.get_valid_versions()[1]
-            except IndexError:
-                version = self._task.scene.get_valid_versions()[0]
+            versions = list(filter(
+                lambda version: version != "HEAD",
+                self._product.folder.get_valid_versions()
+            ))
+            if not versions:
+                version = "V00?"
+            else:
+                version = versions[-1]
 
             parameters["supa_burnin"] = self.generate_supa_burnin_command(
                 date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),

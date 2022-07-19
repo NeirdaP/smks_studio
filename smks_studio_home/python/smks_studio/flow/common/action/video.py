@@ -512,40 +512,46 @@ class ConvertVideo(object):
         return result
 
     @classmethod
-    def generate_drawtext_filter(cls, text="", font="Arial",
-                                 font_size=18, x="0", y="0", font_color="white",
-                                 frame_rate="24",
-                                 start_number=None):
+    def _generate_drawtext_filter(cls, text_filter_parameter, font="Arial",
+                                  font_size=18,  x="0", y="0",
+                                  font_color="white", stream_name="vid"):
+        base_cmd = "[{stream_name}]drawtext='" \
+                    "fontsize={font_size}:" \
+                    "fontfile={font}:" \
+                    "x={x}:y={y}:" \
+                    "fontcolor={font_color}:" \
+                    "{text_parameter}" \
+                   "'[{stream_name}]"
+        return base_cmd.format(
+            stream_name=stream_name, font=font, font_size=font_size, x=x, y=y,
+            font_color=font_color, text_parameter=text_filter_parameter
+        )
+
+    @classmethod
+    def generate_drawtext_filter(cls, text, font="Arial", font_size=18, x="0", y="0",
+                                 font_color="white"):
         """
-        :param start_number:
-        :param frame_rate:
-        :param text:
-        :param font:
-        :param font_size:
-        :param str or int x:
-        :param str or int y:
-        :param font_color:
-        :return:
+        Generate a FFMPEG Filter which ask ffmpeg to draw a text according to the given
+        parameters
         """
-        base_cmd = "[vid]drawtext='" \
-                   "fontsize={font_size}:" \
-                   "fontfile={font}:" \
-                   "x={x}:y={y}:" \
-                   "fontcolor={font_color}".format(font=font,
-                                                   font_size=font_size,
-                                                   x=x, y=y, font_color=font_color)
-        if text:
-            if start_number:
-                return base_cmd + ":text={text}:" \
-                                  "start_number={start_number}'[vid]".format(text=text,
-                                                                             start_number=start_number)
-            else:
-                return base_cmd + ":text={text}'[vid]".format(text=text)
-        elif frame_rate:
-            return base_cmd + ":timecode=00\\:00\\:01\\:00:" \
-                              "timecode_rate={frame_rate}'[vid]".format(x=x,
-                                                                        y=y,
-                                                                        frame_rate=frame_rate)
+        return cls._generate_drawtext_filter("text={}".format(text), font, font_size,
+                                             x, y, font_color)
+
+    @classmethod
+    def generate_frame_drawtext_filter(cls, start_number, text="%{frame_num}", font="Arial",
+                                 font_size=18, x="0", y="0", font_color="white"):
+        return cls._generate_drawtext_filter(
+            "text={}:start_number={}".format(text, start_number), font,
+            font_size, x, y, font_color
+        )
+
+    @classmethod
+    def generate_timecode_drawtext_filter(cls, timecode="00\\:00\\:01\\:00", font="Arial",
+                                       font_size=18, x="0", y="0", font_color="white"):
+        return cls._generate_drawtext_filter(
+            "timecode={}".format(timecode), font,
+            font_size, x, y, font_color
+        )
 
     @classmethod
     def build_command_args(cls, source_path, destination_path, output_video_format,
@@ -703,13 +709,19 @@ class ConvertVideo(object):
 
         if layer:
             args += ['-layer', layer]
+        input_id = 1
 
         args += ['-i', os.path.relpath(pattern, directory)]
+
+        if supa_burnin:
+            burnin_logo = resources.get("icons.flow",
+                                        "SUPAMONKS-LOGO_small.png")
+            args += ['-i', burnin_logo]
+            input_id += 1
 
         if input_decode_mode:
             args += ['-crf', '28']
             args += ['-tune', input_decode_mode]
-        input_id = 1
         if sound_file:
             args += ['-ss', str(start)]
 
@@ -764,10 +776,6 @@ class ConvertVideo(object):
             maps += ['-metadata:s:a', 'language=fra']
 
         if supa_burnin:
-            burnin_logo = resources.get("icons.flow",
-                                        "SUPAMONKS-LOGO_small.png")
-            args += ['-i', burnin_logo]
-            input_id += 1
             # We need to add the output name at the end of the Supa_burnin
             if filter_complex:
                 filter_complex += "," + supa_burnin + video_output_name
