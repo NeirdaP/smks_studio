@@ -191,7 +191,7 @@ class ColorSpaceConvertAction(SmksAction):
     @classmethod
     def export_files(cls, files, destination_folder, input_space, output_space, environ):
         """
-        Call ocioconvert to change the colorspace of given file.
+        Call ocioconvert to change the colorspace of given files.
         If destination_path does not exist, it will create it
         If destination files exist, it will update only if they are older than sources
         :param list[str] files:
@@ -207,7 +207,6 @@ class ColorSpaceConvertAction(SmksAction):
         for i, file in enumerate(files):
             logger.info("Export %s\nprogress:%d" % (file, (100.0 * i) / len(files)))
             destination_file = os.path.join(destination_folder, os.path.basename(file))
-            destination_file = destination_file.replace('.exr', '.png')
             try:
                 do_it = True
                 if os.path.isfile(destination_file):

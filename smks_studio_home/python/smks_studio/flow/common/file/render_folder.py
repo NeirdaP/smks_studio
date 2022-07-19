@@ -271,6 +271,9 @@ class ValidateLastVersionNoDialogAction(ValidateLastVersionAction):
 
 
 class ExportFolderAction(ExportSequenceAction):
+    """
+    Export a layer into a video
+    """
     layer = flow.Param("", FolderChoice)
 
     def get_images_product(self):

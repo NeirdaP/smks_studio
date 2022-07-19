@@ -73,6 +73,9 @@ class ColorspaceConfig(flow.Object):
 
 
 class ExportSequenceAction(ConvertVideoAction):
+    """
+    Export the folder into a video
+    """
 
     _folder = flow.Parent()  # type: ReviewableFolder
 
