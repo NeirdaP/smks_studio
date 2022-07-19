@@ -1,12 +1,11 @@
-
-def watch_process(process, on_process_ended=None, timeout=-1, check_io=False):
+def watch_and_wait_process(process, on_process_ended=None, timeout=-1, check_io=False):
     """
     Watch a process created by subprocess module and call a function at the end of the process
     :param process:
-    :param on_process_ended: Callable(process, bool). This handler is called with True if the process end without any problems and
-    False otherwise
+    :param on_process_ended: Callable(process, bool). This handler is called with True if
+    the process end without any problems and False otherwise
     :param timeout: Time in seconds. if greater than 0, kill the process after this delay
-    :return:
+    :return: process exit code
     """
     import time
     import sys
@@ -45,14 +44,30 @@ def watch_process(process, on_process_ended=None, timeout=-1, check_io=False):
             except OSError:
                 pass
         raise
-    for stream in [process.stdout, process.stderr]:
-        line = stream.readline()
-        while line:
-            line = line.decode("latin1")
-            if 'FATAL' in line.upper():
-                raise RuntimeError(line)
-            sys.stdout.write(line)
+    if check_io:
+        for stream in [process.stdout, process.stderr]:
             line = stream.readline()
+            while line:
+                line = line.decode("latin1")
+                if 'FATAL' in line.upper():
+                    raise RuntimeError(line)
+                sys.stdout.write(line)
+                line = stream.readline()
     if on_process_ended:
         on_process_ended(process, True)
     return process.returncode
+
+
+def watch_process(process, on_process_ended=None, timeout=-1, check_io=False):
+    """
+    Watch a process created by subprocess module and call a function at the end of the process
+    :param process:
+    :param on_process_ended: Callable(process, bool). This handler is called with True if
+    the process end without any problems and False otherwise
+    :param timeout: Time in seconds. if greater than 0, kill the process after this delay
+    :return: process exit code
+    """
+    import threading
+
+    # TODO: make it asynchrone
+    watch_and_wait_process(process, on_process_ended, timeout, check_io)
