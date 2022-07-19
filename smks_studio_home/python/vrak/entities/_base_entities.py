@@ -8,7 +8,7 @@ from slop.app.input import FormInput
 from slop.edk import Entity as _Entity
 from slop.edk import Param, ChoiceParam, BoolParam  # used by modules importing this one.
 
-from .value_types import File
+from .value_types import File, Folder
 
 
 def etype(klass):
@@ -31,6 +31,19 @@ class FileParam(Param):
     def validate_value(self, value):
         if value is None or isinstance(value, basestring):
             value = File(value)
+        return value
+
+
+class FolderParam(Param):
+
+    def __init__(self, default=None, enabled=True):
+        if default is None or isinstance(default, basestring):
+            default = Folder(default)
+        super(FolderParam, self).__init__(default, enabled)
+
+    def validate_value(self, value):
+        if value is None or isinstance(value, basestring):
+            value = Folder(value)
         return value
 
 

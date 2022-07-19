@@ -1698,7 +1698,11 @@ class File(Versionable, FileMixin):
                 os.makedirs(os.path.dirname(original_path))
             except OSError:
                 pass
-            shutil.copy2(local_path, original_path)
+            with open(original_path, 'w'):  # allow lock
+                pass
+            write_path = self.get_direct_write_path(in_repo=True)
+            shutil.copy2(local_path, write_path)
+
         if remove_local:
             self.trash_local()
 

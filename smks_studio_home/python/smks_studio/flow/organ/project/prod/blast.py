@@ -2,6 +2,7 @@ import tempfile
 import logging
 import glob
 import json
+from time import strftime, gmtime
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
@@ -244,6 +245,22 @@ class SendToProdTrackerAction(SmksAction):
             if ext == "exr":
                 parameters["layer"] = ""
                 parameters["gamma"] = 2.2
+
+            versions = list(filter(
+                lambda version: version != "HEAD",
+                self._task.scene.get_valid_versions()
+            ))
+            if not versions:
+                version = "V00?"
+            else:
+                version = versions[-1]
+
+            parameters["supa_burnin"] = self.generate_supa_burnin_command(
+                date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
+                version=version,
+                user=self.root().session().cmds.Flow.current_user()['full_name'],
+                fps=fps, start_frame=start, end_frame=start+duration-1
+            )
 
             movie_path = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
             sounds = self.get_sounds()
@@ -537,9 +554,9 @@ class SendToProdTrackerAction(SmksAction):
                                                                         (self._task.name(),
                                                                          image_folder))
                 except Exception as e:
-                    import traceback
-                    traceback.print_exc()
-                    logging.getLogger("kabaret.smks_studio.image").error(str(e))
+                    logging.getLogger("kabaret.smks_studio.image").error(
+                        "Cannot send to prod tracker !\n{}".format(str(e))
+                    )
 
         else:
             self.send_sequence_to_split_to_prod_tracker(task_name, film_name, sequence_name, shot_name)

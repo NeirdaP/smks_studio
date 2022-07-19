@@ -425,7 +425,7 @@ class VersioningSystem(smks_flow.SmksObject):
                     prefix = v[0]
         return '%s%03d' % (prefix, last + 1)
 
-    def get_direct_read_path(self, file, revision_path=False, in_repo=False):
+    def get_direct_read_path(self, file, revision_path=False, in_repo=True):
         """
         return the read path of the file
         :param file: smks_studio.flow.common.file.file.File object
@@ -1502,6 +1502,8 @@ class Versionable(smks_flow.SmksObject):
         vs_system = self.root().project().versioning_system()
         valid_version = vs_system.get_valid_version()
         valid_revision = vs_system.get_version_revision(self, valid_version)
+        if not valid_revision:
+            return []
         return [ver for ver in vs_system.get_revision_versions(self, valid_revision) if ver != valid_version]
 
     def get_valid_version_entry(self):
