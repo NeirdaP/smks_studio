@@ -226,6 +226,11 @@ class LocalJob(SmksObject):
         return env_dict
 
     def get_log_filename(self, new_log=False):
+        """
+        Get the log path to write into
+
+        :param bool new_log: if True, create a new log file.
+        """
         from smks_kabaret.utils import find_attr_in_parents
 
         if not new_log and self.log_filename.get():

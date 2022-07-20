@@ -13,7 +13,7 @@ import kabaret.flow as flow
 
 from smks_kabaret.values.choices import SmksMultiChoice, FilterChoices, ClearChoices, \
     SelectAllChoices
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksRelative
 
 from .shot_task import ShotTask
 from .render import RenderFolders, RenderFolder, RenderChoice, LayerChoice
@@ -68,6 +68,55 @@ class CompInputChoices(flow.values.MultiChoiceValue):
         if not self._choices:
             self.choices()
         return [self._choices[key] for key in self.get()]
+
+
+class NukeWriteNodesChoices(SmksMultiChoice):
+    """
+    List of Write nodes to render
+    """
+    STRICT_CHOICES = False
+
+    def __init__(self, *args, **kwargs):
+        super(NukeWriteNodesChoices, self).__init__(*args, **kwargs)
+        self._choices = []
+
+    def reset(self):
+        self.set([])
+
+    def get_comp_scene(self):
+        raise NotImplementedError()
+
+    def update_choices_from_scene(self):
+        script = self.get_comp_scene().get_direct_read_path()
+        if os.path.isfile(script):
+            with open(script, 'r') as fh:
+                lines = fh.readlines()
+            names = []
+            store = False
+            for line in lines:
+                stripped = line.strip()
+                if stripped.startswith('Write {'):
+                    store = True
+                    continue
+                if stripped.startswith('name '):
+                    if store:
+                        names.append(stripped.split(' ', 1)[-1].strip())
+                    store = False
+            self._choices = names
+        else:
+            self._choices = []
+        self.touch()
+
+    def unfiltered_choices(self):
+        try:
+            import nuke
+        except ImportError:
+            if not self._choices:
+                self.update_choices_from_scene()
+            choices = self._choices
+        else:
+            choices = [node.name() for node in nuke.allNodes("Write")]
+        return choices
 
 
 class CompTemplateChoices(flow.values.ChoiceValue):
@@ -220,61 +269,26 @@ class AddNukeRenderNodeNameAction(flow.Action):
         return self.get_result()
 
 
-class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
-    STRICT_CHOICES = False
-
+class NukeRenderNodeNamesSettingsValue(NukeWriteNodesChoices):
     _comp_task = flow.Parent(4)
-
-    update_list = flow.Child(UpdateNukeRenderNodeNamesAction)
-    reset_list = flow.Child(ResetNukeRenderNodeNamesAction).ui(label='Use Default')
-    add_node_name = flow.Child(AddNukeRenderNodeNameAction)
-
-    @classmethod
-    def get_default(cls):
-        return ['Out']
-
-    def __init__(self, *args, **kwargs):
-        super(NukeRenderNodeNamesSettingsValue, self).__init__(*args, **kwargs)
-        self._choices = None
-
-    def reset(self):
-        self.set([])
-
-    def choices(self):
-        if self._choices is None:
-            self.update_choices()
-        return self._choices
-
-    def update_choices(self):
-        script = self._comp_task.script.filename.get()
-        if os.path.isfile(script):
-            with open(script, 'r') as fh:
-                lines = fh.readlines()
-            names = []
-            store = False
-            for line in lines:
-                stripped = line.strip()
-                if stripped.startswith('Write {'):
-                    store = True
-                    continue
-                if stripped.startswith('name '):
-                    if store:
-                        names.append(stripped.split(' ', 1)[-1].strip())
-                    store = False
-            self._choices = names
-        else:
-            self._choices = []
-        self.touch()
+    
+    def get_comp_scene(self):
+        return self._comp_task.script
 
 
 class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
     render_node_names = flow.Param(
-        NukeRenderNodeNamesSettingsValue.get_default(),
+        [],
         NukeRenderNodeNamesSettingsValue
     )
+    
+    def __init__(self, parent, name):
+        super(NukeRenderSettingsGroup, self).__init__(parent, name)
+        if not self.render_node_names.get():
+            self.render_node_names.set(self.render_node_names.unfiltered_choices())
 
     def reset(self):
-        self.render_node_names.set(NukeRenderNodeNamesSettingsValue.get_default())
+        self.render_node_names.set(self.render_node_names.unfiltered_choices())
 
     def as_dict(self, namespace=None):
         if namespace is None:
@@ -654,91 +668,135 @@ class ShowReadManagerAction(NukeToolActionScript):
         return self.get_result(close=True)
 
 
-class NukeWriteNodesChoices(SmksMultiChoice):
-
-    def unfiltered_choices(self):
-        import nuke
-        return [node.name() for node in nuke.allNodes("Write")]
-
-
 class CompVersionChoice(VersionChoice):
     _comp = flow.Parent(3)
 
     def get_versionable(self):
-        return self._comp.layers
+        return self._comp.script
 
 
-class LocalRenderAction(SmksAction):
+class NukeLocalRenderFromNukeGUIAction(SmksAction):
     """
     Create a new version of the render folder and render all frames in this nuke instance.
-    You can choose the Write nodes to render.
+    You can choose the Write nodes to render. It will publish the nuke file before
+    rendering if possible.
     """
 
     _comp = flow.Parent(2)
 
+    validate_scene = flow.BoolParam(True)  # type: flow.values.BoolValue
+
     nodes = flow.Param([], NukeWriteNodesChoices)  # type: NukeWriteNodesChoices
-    version = flow.Param("", CompVersionChoice)  # type: CompVersionChoice
+    version = flow.Param(CompVersionChoice.get_default_value(), CompVersionChoice)  # type: CompVersionChoice
 
     DEFAULT_MESSAGE = "Create a new version of the render folder and render " \
-                      "all frames in this nuke instance."
+                      "all frames in this nuke instance. It will publish" \
+                      "the nuke script too."
 
     OK = "Render"
+    
+    def get_buttons(self):
+        if not self.nodes.get():
+            self.nodes.set(self.nodes.unfiltered_choices())
+        return super(NukeLocalRenderFromNukeGUIAction, self).get_buttons()
 
     def run(self, button):
         import nuke
-        from smks_studio.flow.common.dcc_scripts.nuke.py_render import out_config
-
         if button == self.CANCEL:
             return
 
-        project_name = str(self.root().project().name())
-        vs_system = self.root().project().versioning_system()
-        script_object = self._comp.script
-        render_folders = self._comp.layers
-        version = self.version.get_version()
-        settings = self._comp.get_settings()  # type: FilmSettings
-        width = settings.image.width.get()
-        height = settings.image.height.get()
-        image_extension = settings.compo_render.extension.get()
-        color_space = settings.image.get_render_colorspace()
-        render_node_names = self.nodes.get()
-        start, end = self._comp.get_shot().get_montage().get_range()
+        script_object = self._comp.script  # type: NukeScript
+
+        if nuke.root().modified():
+            nuke.scriptSave()
 
         # Set the version on the files we render:
+        if script_object.can_publish()[0]:
+            script_object.do_publish("Publish before rendering", self.validate_scene.get())
 
-        vs_system.add_version_to_version(script_object, version, vs_system.get_valid_version())
+        start, end = self._comp.get_shot().get_montage().get_range()
 
-        script_basename = os.path.split(script_object.path())[-1].split('.', 1)[0].split('=', 1)[-1]
+        script_object.render_local(
+            self._comp.layers, self.nodes.get(), start, end, self.version.get_version()
+        )
 
-        os.environ['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
-        os.environ['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
-        os.environ['SMKS_RENDER_OUT_CONFIG_NAME'] = image_extension
-        os.environ['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
 
-        i = 0
+class NukeRenderLocalJob(NukeLocalJob):
 
-        for render_node_name in render_node_names:
-            print("Rendering", render_node_name)
-            output_folder = render_folders.get_folder_from_scene_name_and_render_name(
-                script_basename, render_node_name, True
-            )
-            img_basename = os.path.basename(output_folder.path())
+    _comp = flow.Parent(2)
 
-            destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
-            image_name = os.path.join(destination_folder, img_basename) + '.%04d'
-            if image_extension:
-                image_name += '.' + out_config.get_config_extension(image_extension)
+    validate_scene = flow.BoolParam(True)  # type: flow.values.BoolValue
 
-            os.environ['SMKS_RENDER_OUT_PATH_{}'.format(render_node_name)] = image_name
-            node = nuke.toNode(render_node_name)
-            nuke.render(node, start, end)
+    nodes = flow.Param([], NukeWriteNodesChoices)  # type: NukeWriteNodesChoices
+    version = flow.Param("")
 
+    def run_job(self, worker):
+        from smks_studio.flow.common.dcc_scripts.nuke import utils
+        worker.set_log_filename(self.get_log_filename())
+
+        script_object = self._comp.script  # type: NukeScript
+
+        read_path = script_object.get_direct_read_path()
+
+        worker.message("Opening {}".format(read_path))
+        utils.open_scene(script_object.get_direct_read_path())
+
+        start, end = self._comp.get_shot().get_montage().get_range()
+
+        def progress_visitor(step, max_steps):
+            worker.set_progress(step, max_steps, "Rendering...")
+
+        script_object.render_local(
+            self._comp.layers, self.nodes.get(), start, end, self.version.get(),
+            progression_visitor=progress_visitor
+        )
+
+
+class RenderJobWriteNodesChoices(NukeWriteNodesChoices):
+    _comp_task = flow.Parent(3)
+
+    def get_comp_scene(self):
+        return self._comp_task.script
+
+
+class SubmitNukeLocalRenderJob(RunJobAction):
+
+    _comp = flow.Parent(2)
+    _jobs = flow.Parent()
+
+    validate_scene = flow.BoolParam(True)  # type: flow.values.BoolValue
+
+    nodes = flow.Param([], RenderJobWriteNodesChoices)  # type: RenderJobWriteNodesChoices
+    version = flow.Param(CompVersionChoice.get_default_value(), CompVersionChoice)  # type: CompVersionChoice
+
+    def _configure_job(self, job, button):
+        job.validate_scene.set(self.validate_scene.get())
+        job.nodes.set(self.nodes.get())
+        job.version.set(self.version.get_version())
+
+    def _get_jobs(self, button):
+        return self._jobs
+
+    def get_buttons(self):
+        if not self.nodes.get():
+            self.nodes.set(self.nodes.unfiltered_choices())
+        return super(SubmitNukeLocalRenderJob, self).get_buttons()
+
+
+class NukeRenderLocalJobs(SingleRunningJobs):
+
+    submit = flow.Child(SubmitNukeLocalRenderJob)  # type: SubmitNukeLocalRenderJob
+
+    @classmethod
+    def mapped_type(cls):
+        return NukeRenderLocalJob
 
 
 class CompContextTools(NukeContextTools):
     update_range = flow.Child(UpdateRangeAction)
     read_manager = flow.Child(ShowReadManagerAction)
-    local_render = flow.Child(LocalRenderAction).ui(label="Render...")
+    local_render = flow.Child(NukeLocalRenderFromNukeGUIAction)\
+        .ui(label="Render...")  # type: NukeLocalRenderFromNukeGUIAction
 
 
 class InitCompJob(NukeLocalJob):
@@ -750,12 +808,6 @@ class InitCompJob(NukeLocalJob):
     _shot = flow.Parent(3)
     _sequence = flow.Parent(5)
     _film = flow.Parent(7)
-
-    def get_log_filename(self):
-        comp_path = self.get_comp_script()
-        log_path = os.path.normpath(
-            comp_path + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
-        return log_path
 
     def set_ocio_config(self, worker, nuke, image_settings):
         color_config = image_settings.get("ocio_config_file")
@@ -1081,8 +1133,11 @@ class Comp(ShotTask):
     layers = flow.Child(CompRenderFolders).ui(expanded=False)
     publish = flow.Child(PublishAll)
 
-    submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
-    muster_render_jobs = flow.Child(CompMusterSubmit)
+    submit = SmksRelative(default_type=flow.Action).ui(label="Submit Muster...")
+    submit_local = SmksRelative(default_type=flow.Action).ui(label="Submit Local...")
+
+    muster_render_jobs = flow.Child(CompMusterSubmit)  # type: CompMusterSubmit
+    local_render_jobs = flow.Child(NukeRenderLocalJobs)  # type: NukeRenderLocalJobs
 
     tools = flow.Child(CompContextTools).ui(hidden=True)
 
@@ -1090,6 +1145,13 @@ class Comp(ShotTask):
 
     def get_nuke_context(self):
         return self.tools
+
+    def get_child_relative_oid(self, relation):
+        if relation is Comp.submit:
+            return self.muster_render_jobs.submit.oid()
+        if relation is Comp.submit_local:
+            return self.local_render_jobs.submit.oid()
+        # return super(Comp, self).get_child_relative_oid(relation)
 
     def on_validate(self, rvs_file):
         if rvs_file == self.script and self.on_validate_options.submit_render.get():

@@ -1489,12 +1489,22 @@ class Versionable(smks_flow.SmksObject):
         return "%s001" % default_prefix
 
     def can_publish(self):
+        """
+        :return: a boolean telling whether the versionable can be publish or not
+        and a string telling why
+        :rtype: tuple[bool, str]
+        """
         vs_system = self.root().project().versioning_system()
         if not vs_system.is_versioned(self):
             return False, "The file is not versioned"
         return vs_system.can_publish(self)
 
     def do_publish(self, publish_message, also_validate=False):
+        """
+        publish the file
+        :param str publish_message:
+        :param bool also_validate:
+        """
         vs_system = self.root().project().versioning_system()
 
         if not vs_system.is_versioned(self):

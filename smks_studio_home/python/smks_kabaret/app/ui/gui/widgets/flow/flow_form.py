@@ -1,5 +1,7 @@
 from qtpy import QtWidgets, QtGui, QtCore
-
+from kabaret.app.ui.gui.widgets import event_filters
+from kabaret.app.ui.gui.widgets.editors import editor_factory
+from kabaret.app.ui.gui.widgets.flow.flow_field import ObjectActionsMenu
 from kabaret.app import resources
 
 from kabaret.app.ui.gui.widgets.flow.flow_form import (
@@ -51,7 +53,7 @@ class SmksObjectField(ObjectField):
     def _inspect_touch_event(self, oid):
         if oid == self.oid:
             self.build()
-            if self.expanded():
+            if self.isExpanded():
                 self.build_children()
             return True
         return False
@@ -101,7 +103,6 @@ class SmksActionField(ActionField):
         self.summary.load_summary(self.oid)
 
 
-
 class SmksGroupField(GroupField):
 
     def build(self):
@@ -120,6 +121,68 @@ class SmksGroupField(GroupField):
     def sizeHint(self, column):
         return super(SmksGroupField, self).sizeHint(column) * 1.2
 
+
+class SmksParamField(ParamField):
+
+    def update_content(self):
+        super(SmksParamField, self).update_content()
+        tooltip = self.ui_config.get("tooltip")
+        tooltip = tooltip if tooltip is not None else "No Tooltip, ask the dev to add it !"
+        self.setToolTip(0, tooltip)
+        self.setToolTip(1, tooltip)
+
+    def build(self):
+        """
+        We override build to allow having an empty label and just the icon displayed
+        This is crap cause only one line is changed from the super.build()
+        """
+        self.setFlags(QtCore.Qt.ItemIsEnabled)  # not selectable
+
+        tree = self.treeWidget()
+
+        widget = QtWidgets.QWidget(tree)
+        resizer = event_filters.MouseResizer(
+            widget, self.update_height, horizontal=False)
+        widget.installEventFilter(resizer)
+
+        layout = QtWidgets.QHBoxLayout()
+        widget.setLayout(layout)
+
+        editor_type = self.ui_config.get('editor_type', None)
+        self._editor = editor_factory().create(
+            widget, editor_type, self.ui_config
+        )
+
+        getter = self._get_value
+        if self._editor.needs_choices():
+            getter = self._get_value_and_choices
+        self._editor.configure(getter, self._set_value, self._get_icon_for)
+
+        self._editor.set_editable(self.ui_config.get('editable', True))
+
+        self._editor.setToolTip(self.ui_config.get('tooltip', None))
+
+        widget.layout().addWidget(self._editor, stretch=100)
+
+        actions_menu = ObjectActionsMenu(
+            self.session, widget, tree.show_action_dialog, 'Flow.inline'
+        )
+        widget.layout().addWidget(actions_menu)
+        widget.layout().addStretch()
+        actions_menu.load_actions(self.oid)
+
+        if self._label:
+            layout.setContentsMargins(2, 4, 2, 4)
+            self.setText(0, self._label)
+            self.setIcon(0, self._get_config_icon())
+            self.setItemWidget(1, widget)
+
+        else:
+            self.setText(0, '')
+            self.setIcon(0, self._get_config_icon())
+            self.setItemWidget(0, widget)
+
+        self._editor.update()
 
 class SmksFlowForm(FlowForm):
 
@@ -145,7 +208,7 @@ class SmksFlowForm(FlowForm):
             return SmksMapField(parent_item, session, related_oid, ui_config)
 
         if relation_type in ('Param', 'Computed'):
-            field = ParamField(parent_item, session,
+            field = SmksParamField(parent_item, session,
                                related_oid, ui_config)
             if relation_type == 'Computed':
                 field.set_read_only()
@@ -254,6 +317,10 @@ class SmksFlowForm(FlowForm):
         self._build_timer.start(15)
 
     def sizeHint(self):
+        """
+        Process the recommended size for the dialog, it's calculated from children
+        size hints.
+        """
         height = 20
 
         columns_width = []
@@ -265,12 +332,15 @@ class SmksFlowForm(FlowForm):
             child = self.invisibleRootItem().child(i)
             for column in range(self.columnCount()):
                 widget = self.itemWidget(child, column)
+                width = child.sizeHint(column).width()
                 if widget:
                     widget.update()
                     height = height + widget.frameGeometry().height()
 
                     for j in range(child.childCount()):
-                        height = height + self.visualItemRect(child.child(j)).height()
-                columns_width[column] = max(columns_width[column], child.sizeHint(column).width())
+                        sub_size = self.visualItemRect(child.child(j))
+                        height = height + sub_size.height()
+                        width = max(width, sub_size.width())
+                columns_width[column] = max(columns_width[column], width)
 
         return QtCore.QSize(sum(columns_width) * 1.1, height * 1.1)
