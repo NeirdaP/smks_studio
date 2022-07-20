@@ -194,7 +194,7 @@ class LocalJob(SmksObject):
 
     def title(self):
         from smks_studio.utils.python.string import titlelized
-        return '%s (%s)' % (titlelized(self.__class__.__name__), self.name().replace('_', ' ').title())
+        return titlelized(self.__class__.__name__).replace(" Job", "")
 
     def get_environment_namespace(self):
         raise NotImplementedError()

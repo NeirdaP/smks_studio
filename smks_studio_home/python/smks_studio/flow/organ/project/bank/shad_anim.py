@@ -5,6 +5,7 @@ Actor Module (Historically Shad Anim)
 # lib imports
 
 import os
+import sys
 import logging
 
 import kabaret.flow as flow
@@ -110,10 +111,10 @@ class InitializeGroup(SmksObject):
 class BuildActorJob(MayaLocalJob):
 
     validate = flow.Param(False).ui(editor='bool')
-    _task_group = flow.Parent(2)
+    _task_group = flow.Parent(3)
 
     def get_environment_namespace(self):
-        return "Maya", ('Lighting', self._task_group.shad_anim.asset.setup.scene.get_environment_namespace())
+        return "Maya", self._task_group.env_namespace()
 
     def run_job(self, worker):
         setup_scene = self.get_setup_scene()
@@ -129,33 +130,33 @@ class BuildActorJob(MayaLocalJob):
         maya_settings = self.get_maya_settings()
 
         worker.set_log_filename(self.get_log_filename())
-        self._task_group.shad_anim.build_actor(worker, maya_settings, setup_scene,
+        self._task_group.build_actor(worker, maya_settings, setup_scene,
                                                    bksn_set_name, for_anim_scene,
                                                    rumba_node, bksn_static_set_name,
                                                     static_cache_write_path,
                                                    after_reap_script, also_validate, all_render_cache_path)
-        self._task_group.shad_anim.for_anim_scene.touch()
-        self._task_group.shad_anim.touch()
+        self._task_group.for_anim_scene.touch()
+        self._task_group.touch()
 
     def get_for_anim_scene(self):
-        return self._task_group.shad_anim.for_anim_scene.filename.get()
+        return self._task_group.for_anim_scene.filename.get()
 
     def get_rumba_node(self):
-        return self._task_group.shad_anim.rumba_node.filename.get()
+        return self._task_group.rumba_node.filename.get()
 
     def get_bksn_set_name(self):
-        return self._task_group.shad_anim.asset.asset_config.bksn_set_name.get()
+        return self._task_group.asset.asset_config.bksn_set_name.get()
 
     def get_setup_scene(self):
-        return self._task_group.shad_anim.asset.setup.scene.get_valid_filename().replace('\\', '/')
+        return self._task_group.asset.setup.scene.get_valid_filename().replace('\\', '/')
 
     def get_all_render_cache_path(self):
-        return self._task_group.shad_anim.all_render_cache.filename.get()
+        return self._task_group.all_render_cache.filename.get()
 
     def get_static_cache_paths(self):
         return (
-            self._task_group.shad_anim.static_cache.filename.get(),
-            self._task_group.shad_anim.static_cache.filename.get()
+            self._task_group.static_cache.filename.get(),
+            self._task_group.static_cache.filename.get()
         )
 
     def get_bksn_static_set_name(self):
@@ -163,13 +164,13 @@ class BuildActorJob(MayaLocalJob):
         :return: The name of the selection set which should contain static asset (which doesn't change in shot)
         """
         try:
-            return self._task_group.shad_anim.asset.asset_config.bksn_static_set_name.get()
+            return self._task_group.asset.asset_config.bksn_static_set_name.get()
         except RuntimeError:
             logging.getLogger('kabaret.smks_studio.organ').warn('No BKSN Static set in %r' % self.oid())
             return None
 
     def get_after_reap_script(self):
-        script = self._task_group.shad_anim.asset.bank.get_for_anim_script()
+        script = self._task_group.asset.bank.get_for_anim_script()
         if script and os.path.isfile(script):
             try:
                 with open(script):
@@ -183,13 +184,13 @@ class BuildActorJob(MayaLocalJob):
     def on_validated_for_anim(self):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
-        self._task_group.shad_anim.for_anim_scene.trigger_on_validate()
+        self._task_group.for_anim_scene.trigger_on_validate()
 
     def set_use_static_cache(self, b):
-        self._task_group.shad_anim.use_static_cache.set(bool(b))
+        self._task_group.use_static_cache.set(bool(b))
 
     def get_maya_settings(self):
-        return self._task_group.shad_anim.get_settings().get_maya_settings_dict()
+        return self._task_group.get_settings().get_maya_settings_dict()
 
 
 class SubmitBuildActorAction(RunJobAction):
@@ -444,6 +445,32 @@ class ShadAnim(AssetTask):
     def env_namespace(self):
         return "Anim"
 
+    def _execute_script_lines(self, script_lines, locals, globals):
+        exec(''.join(script_lines), locals, globals)
+
+    def execute_hook(self, worker, hook_path):
+        worker.message("Executing Hook %s" % hook_path)
+        _globals = globals()
+        _globals["__path__"] = dir(hook_path)
+
+        hook_script = []
+        with open(hook_path) as fp:
+            line = fp.readline()
+            while line:
+                hook_script.append(line)
+                line = fp.readline()
+
+        try:
+            self._execute_script_lines(hook_script, {"flow_shad_anim": self}, _globals)
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            ex_type, ex, tb = sys.exc_info()
+            exception_line_no = traceback.extract_tb(tb)[-1][1] - 1
+            raise RuntimeError("Error when executing hook {}:\n\"{}\" -> {}".format(
+                hook_path, hook_script[exception_line_no][:-1], e,
+            ))
+
     def make_for_anim(self, worker, bksn_set_name, for_anim_scene, after_reap_script):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import shading
@@ -453,10 +480,7 @@ class ShadAnim(AssetTask):
         utils.reap_references(worker.message)
 
         if after_reap_script:
-            worker.message("Executing Hook %s" % after_reap_script)
-            _globals = globals()
-            _globals["__path__"] = dir(after_reap_script)
-            exec(open(after_reap_script).read(), {"flow_shad_anim": self}, _globals)
+            self.execute_hook(worker, after_reap_script)
         else:
             worker.message("/!\\ No HOOK /!\\ ")
 
@@ -466,6 +490,7 @@ class ShadAnim(AssetTask):
             worker.message(str(e))
             got_bake_stuff = False
 
+        worker.message("Ensure VRay selection attributes exist")
         shading.bake_vray_selection(worker.message)
 
         utils.unlock_all(worker.message)
@@ -588,8 +613,8 @@ class ShadAnim(AssetTask):
 
         self.for_anim_scene.add_to_versioning()
 
-        assets_module.open_scene(setup_scene, maya_settings, worker.message)
-        assets_module.save_scene(for_anim_scene, worker.message)
+        # assets_module.open_scene(setup_scene, maya_settings, worker.message)
+        # assets_module.save_scene(for_anim_scene, worker.message)
 
         worker.set_progress(3, NB_STEPS, 'Update For Anim')
         has_bake_stuff = self.make_for_anim(worker, bksn_set_name, for_anim_scene, after_reap_script)
@@ -639,7 +664,6 @@ class ShadAnim(AssetTask):
             worker.set_progress(10, NB_STEPS, 'Clean forgotten anim key')
             remove_all_anim_curves()
             assets_module.save_scene(for_anim_scene, worker.message)
-
 
         # This must be called to trigger next jobs in the pipeline:
         worker.set_progress(NB_STEPS-1, NB_STEPS, 'Triggering Validation Pipeline.')
