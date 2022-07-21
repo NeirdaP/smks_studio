@@ -184,6 +184,7 @@ class SmksParamField(ParamField):
 
         self._editor.update()
 
+
 class SmksFlowForm(FlowForm):
 
     form_building_ended = QtCore.Signal()
@@ -197,6 +198,8 @@ class SmksFlowForm(FlowForm):
         self._build_timer.setSingleShot(True)
         self._build_timer.timeout.connect(self._build_step)
         self.setUniformRowHeights(False)
+        self._current_builds = set()
+        self._built = dict()
 
     def create_field(self, parent_item, related_oid, name,
                      relation_type, is_action, is_map, ui_config):
@@ -295,6 +298,8 @@ class SmksFlowForm(FlowForm):
         if self._config['show_reference_relations']:
             ReferencesField(parent_item, session.cmds.Flow.refs(oid),
                             self.goto_connected, self.goto)
+        self._current_builds.remove(oid)
+        self._built[oid] = parent_item
 
     def _build_step(self):
         if self._builders:
@@ -309,6 +314,20 @@ class SmksFlowForm(FlowForm):
             self._build_timer.start(30)
 
     def _build(self, oid, parent_item):
+        if parent_item is self and not self.topLevelItemCount():
+            self._built.clear()
+
+        if oid in self._current_builds:  # avoid duplicates when refresh while building
+            return
+        if oid in self._built:  # avoid duplicates when refresh while building
+            try:
+                parent_item.update_content()
+            except AttributeError:
+                pass
+            return
+
+        self._current_builds.add(oid)
+
         if self._build_timer.isActive():
             self._build_timer.stop()
         if parent_item is self:
