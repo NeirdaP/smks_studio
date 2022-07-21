@@ -1375,7 +1375,7 @@ class VersionChoice(flow.values.ChoiceValue):
             if self.ALLOW_NEW_VERSION:
                 value = self.get_versionable().compute_new_version()
             else:
-                value = self._versions[-1]
+                value = self._versions[0]
 
         if '(' in value:
             return value.split('(', 1)[0].strip()
