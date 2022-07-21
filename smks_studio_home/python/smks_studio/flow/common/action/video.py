@@ -826,6 +826,8 @@ class ConvertVideo(object):
         if input_decode_mode:
             args += ['-crf', '28']
             args += ['-tune', input_decode_mode]
+
+        audios_ids = []
         if sound_file:
             args += ['-ss', str(start)]
 
@@ -835,6 +837,7 @@ class ConvertVideo(object):
             else:
                 args += ["-map", "%s:a" % input_id]
             args += ['-metadata:s:a', 'language=fra']
+            audios_ids.append(input_id)
             input_id += 1
 
         video_output_name = "[vid]"
@@ -843,13 +846,9 @@ class ConvertVideo(object):
 
         if sounds:
             nb_sounds = len(sounds)
-            audio_input_names = ''.join('[a{}]'.format(input_id+id) for id in range(nb_sounds))
+
             audio_output_name = '[audio]'
-            mixout = "{input}amix=inputs={nb_sounds}:duration=longest{output}," \
-                     "{output}volume={volume}{output}".format(input=audio_input_names,
-                                                              output=audio_output_name,
-                                                              nb_sounds=nb_sounds,
-                                                              volume=nb_sounds+1)
+
             for sound in sounds:
                 if "offset" in sound:
                     offset = int(1000 * sound["offset"] / frame_rate)
@@ -869,12 +868,23 @@ class ConvertVideo(object):
                     args += ["-ss", str(source_start / frame_rate)]  # Start frame needs to be set before -i
 
                 args += ['-i', sound["path"]]
+
                 source_end = source_end + sound.get("source_end", 0)
                 end_timecode = frames_to_timecode(min(source_end-source_start, duration), frame_rate)
                 if sum(end_timecode) > 1:
                     args += ["-t", str_timecode(end_timecode)]
 
                 filter_complex += "[{}:a]adelay={}|{}[a{}],".format(input_id, offset, offset, input_id)
+                audios_ids.append(input_id)
+                input_id += 1
+
+            audio_input_names = ''.join('[a{}]'.format(audio_id) for audio_id in audios_ids)
+            mixout = "{input}amix=inputs={nb_sounds}:duration=longest{output}," \
+                     "{output}volume={volume}{output}".format(input=audio_input_names,
+                                                              output=audio_output_name,
+                                                              nb_sounds=nb_sounds,
+                                                              volume=nb_sounds+1)
+
 
             filter_complex += mixout
             maps += ['-metadata:s:a', 'language=fra']
@@ -1181,7 +1191,12 @@ class ConvertVideo(object):
         )
 
         logging.getLogger('kabaret.organ.file').debug(repr(command_args))
-        subprocess.check_call(command_args, cwd=os.path.dirname(pattern))
+        process = subprocess.Popen(command_args, cwd=os.path.dirname(pattern),
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        out, err = process.communicate()
+        if process.returncode != 0:
+            raise RuntimeError("Export of {} failed ! {}".format(pattern, err))
+
 
     @classmethod
     def convert_multi_sequences(cls, sequences, destination_path, output_video_format, duration=0,
