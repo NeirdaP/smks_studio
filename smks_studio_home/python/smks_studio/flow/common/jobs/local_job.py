@@ -698,12 +698,18 @@ class NukeLocalJob(LocalJob):
         from ..action.nuke import NukeEdit
         return NukeEdit.get_default_executable('')
 
+    def get_environment_dict(self):
+        env_dict = super(NukeLocalJob, self).get_environment_dict()
+        if "NUKE_PATH" in env_dict:
+            del env_dict["NUKE_PATH"]  # do not load plugins, too slow
+        return env_dict
+
     def submit(self):
         import os
         import smks_studio.flow.common.jobs.worker.nuke_worker as worker
 
         env = self.root().project().get_environment(self.get_environment_namespace())
-        command_args = [env.get_editor(), '--safe', '-V', '2', '-t',
+        command_args = [env.get_editor(), '-V', '2', '-t',
                         os.path.abspath(worker.__file__).replace('\\', '/').replace('.pyc', '.py'), self.oid()]
 
         return self._create_process(command_args)
