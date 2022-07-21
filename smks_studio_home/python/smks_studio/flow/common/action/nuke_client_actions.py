@@ -6,6 +6,7 @@ import importlib
 
 import kabaret.flow as flow
 
+from smks_studio.flow.common.action.in_dcc_actions import SupaSaveClientAction
 from smks_studio.utils.python import get_call_script
 
 from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
@@ -53,31 +54,11 @@ class NukeToolActionScript(flow.Action):
         return def_script+'/n'+call_script
 
 
-class SupaSaveAction(NukeToolActionScript):
-    _comp_parent = flow.Parent(2)
+class SupaSaveAction(SupaSaveClientAction):
 
-    publish_message = flow.Param('').ui(editor='textarea', wrap=True, editable=True)
-    validate = flow.Param(False).ui(editor='bool', editable=True)
-
-    CANCEL, OK = 'Cancel', 'Publish'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set('Save you work!/nClick "Validate" to trigger pipeline actions.')
-        return [self.CANCEL, self.OK]
-
-    def _get_publish_action(self, ):
-        return self._comp_parent.script.publish
-
-    def run(self, button):
-        if button == self.CANCEL:
-            return self.get_result(close=True)
-
-        if button == self.OK:
-            publish_action = self._get_publish_action()
-            return nuke_supa_save(publish_action, self.publish_message.get(), self.validate.get())
+    def _save_before_publish(self):
+        from smks_studio.flow.common.dcc_scripts.nuke import utils
+        utils.save_scene()
 
 
 class OpenLibraryBrowserAction(flow.Action):

@@ -205,7 +205,7 @@ def backdrop_children(backdrop, type=None):
     return children
 
 
-def save_scene(scene_path):
+def save_scene(scene_path=None):
     nuke.scriptSave(scene_path)
 
 
