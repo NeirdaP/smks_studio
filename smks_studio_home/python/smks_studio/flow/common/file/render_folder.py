@@ -266,8 +266,70 @@ class ValidateLastVersionNoDialogAction(ValidateLastVersionAction):
     def needs_dialog(self):
         return False
 
+
+class CreateNewRenderVersionAction(SmksAction):
+    """
+    Ask to the versioning to create a new named version and copy the path
+    of the new directory to the clipboard
+    """
+
+    _task = flow.Parent(2)
+    _folder = flow.Parent()  # type: RenderFolder
+
+    OK = 'Create'
+    DEFAULT_MESSAGE = "Create a new version"
+
+    def get_buttons(self):
+        buttons = super(CreateNewRenderVersionAction, self).get_buttons()
+        version = self._folder.compute_new_version()
+        try:
+            render_source = self._folder.get_render_source()
+        except NotImplementedError:
+            logging.getLogger("kabaret.smks_studio.render").debug(
+                "self._folder.get_render_source not implemented !"
+            )
+            self.message.set("Create version <b>{}</b>".format(
+                version
+            ))
+        else:
+            self.message.set("Create version <b>{}</b> and add this version flag to {}".format(
+                version, os.path.basename(render_source.path())
+            ))
+        return buttons
+
+    def run(self, button):
+        from smks_studio.utils import clipboard
+        vs_system = self.root().project().versioning_system()
+
+        self._folder.add_to_versioning()
+        version = self._folder.compute_new_version()
+        path = self._folder.create_new_version(version, False)
+        clipboard.copy(path)
+        try:
+            render_source = self._folder.get_render_source()
+        except NotImplementedError:
+            logging.getLogger("kabaret.smks_studio.render").debug(
+                "DEV: please punish a dev for not having implemented "
+                "self._folder.get_render_source()"
+            )
+        else:
+            vs_system.add_version_to_version(
+                render_source, version, vs_system.get_valid_version()
+            )
+
+        logging.getLogger("kabaret.smks_studio.file").info(
+            "New folder {} has been created\nIt has been copied to the clipboard".format(
+                os.path.basename(path)
+            )
+        )
+        self._task.touch()
+
+
 class RenderFolder(ReviewableFolder):
+
     render = flow.Parent(2)
+
+    create_new_version_action = flow.Child(CreateNewRenderVersionAction)
     open_with = flow.Child(OpenRenderWith).ui(label="Open With...")
     open = flow.Child(RenderLayerPlayer)
     basename = flow.Param('').ui(editable=False)
@@ -275,7 +337,6 @@ class RenderFolder(ReviewableFolder):
     with flow.group('versioning'):
         # Overide of the validate_last_version action of Versionable class
         validate_last_version = flow.Child(ValidateLastVersionNoDialogAction)
-
 
     DEFAULT_PASS = ('rgb', 'rgba')
 
@@ -314,6 +375,13 @@ class RenderFolder(ReviewableFolder):
                             result.add(file)
                             break
         return list(result)
+
+    def get_render_source(self):
+        """
+        :return: the file from which we do the render
+        :rtype: smks_studio.flow.common.file.versioning.Versionable
+        """
+        raise NotImplementedError()
 
     def path_basename(self):
         basename = self.basename.get()
