@@ -696,7 +696,7 @@ class NukeLocalRenderFromNukeGUIAction(SmksAction):
     nodes = flow.Param([], NukeWriteNodesChoices)  # type: NukeWriteNodesChoices
     version = flow.Param(CompVersionChoice.get_default_value(), CompVersionChoice)  # type: CompVersionChoice
 
-    DEFAULT_MESSAGE = "Create a new version of the render folder and render " \
+    DEFAULT_MESSAGE = "Create or use a version of the render folder and render " \
                       "all frames in this nuke instance. It will publish" \
                       "the nuke script too."
 
@@ -731,8 +731,6 @@ class NukeLocalRenderFromNukeGUIAction(SmksAction):
 class NukeRenderLocalJob(NukeLocalJob):
 
     _comp = flow.Parent(2)
-
-    validate_scene = flow.BoolParam(True)  # type: flow.values.BoolValue
 
     nodes = flow.Param([], NukeWriteNodesChoices)  # type: NukeWriteNodesChoices
     version = flow.Param("")
@@ -771,13 +769,12 @@ class SubmitNukeLocalRenderJob(RunJobAction):
     _comp = flow.Parent(2)
     _jobs = flow.Parent()
 
-    validate_scene = flow.BoolParam(True)  # type: flow.values.BoolValue
-
     nodes = flow.Param([], RenderJobWriteNodesChoices)  # type: RenderJobWriteNodesChoices
     version = flow.Param(CompVersionChoice.get_default_value(), CompVersionChoice)  # type: CompVersionChoice
 
+    DEFAULT_MESSAGE = "Submit a local render:"
+
     def _configure_job(self, job, button):
-        job.validate_scene.set(self.validate_scene.get())
         job.nodes.set(self.nodes.get())
         job.version.set(self.version.get_version())
 
