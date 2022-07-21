@@ -2028,7 +2028,7 @@ class AddShot(AddTask):
     CANCEL, OK, OK_N_KEEP_GOING = "Cancel", "Add shot", "Add shot and keep going"
 
     task_type = flow.Param("", TaskTypes).ui(hidden=True)  # Override to hide the param because it's useless here
-    task_name = flow.Param("").ui(label="Shot Name")   # Override to change the label
+    task_name = flow.Param("SH0010").ui(label="Shot Name")   # Override to change the label
     connect_to_prod_tracker = indexed_relation(flow.Param(True, SendToProdTrackerValue), 10).ui(
         tooltip="Creates the shot in production tracker if it does not already exist")
 
