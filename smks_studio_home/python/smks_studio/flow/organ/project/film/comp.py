@@ -137,10 +137,17 @@ class CompTemplateChoices(flow.values.ChoiceValue):
         return self.root().project().nuke_templates.get_mapped(name)
 
 
+class CompSubmitRenderChoice(flow.values.ChoiceValue):
+
+    NONE, MUSTER, LOCAL = "Do Not Submit", "Muster", "LOCAL"
+    CHOICES = [MUSTER, LOCAL, NONE]
+    DEFAULT = MUSTER
+
+
 class OnValidateParams(OnValidateOptions):
     ICON = 'rvs_valid'
 
-    submit_render = flow.Param(True).ui(editor='bool')
+    submit_render = flow.Param(CompSubmitRenderChoice.DEFAULT, CompSubmitRenderChoice)
 
 
 class CompRenderedSequences(Browser):
@@ -1128,7 +1135,7 @@ class Comp(ShotTask):
     init_jobs = flow.Child(InitializeJobs).ui(hidden=True)
 
     # You can activate the automatic muster submit on validation
-    on_validate_options = flow.Child(OnValidateParams)
+    on_validate_options = flow.Child(OnValidateParams)  # type: OnValidateParams
 
     layers = flow.Child(CompRenderFolders).ui(expanded=False)
     publish = flow.Child(PublishAll)
@@ -1141,8 +1148,6 @@ class Comp(ShotTask):
 
     tools = flow.Child(CompContextTools).ui(hidden=True)
 
-    log = flow.Child(EventLog).ui(hidden=True)
-
     def get_nuke_context(self):
         return self.tools
 
@@ -1154,9 +1159,12 @@ class Comp(ShotTask):
         # return super(Comp, self).get_child_relative_oid(relation)
 
     def on_validate(self, rvs_file):
-        if rvs_file == self.script and self.on_validate_options.submit_render.get():
-            self.log.add_entry('Validate Comp Script', 'Submitting Render')
-            return flow.Action.get_result(next_action=self.muster_render_jobs.submit.oid())
+        if rvs_file is self.script:
+            submit_type = self.on_validate_options.submit_render.get()
+            if submit_type == CompSubmitRenderChoice.MUSTER:
+                return flow.Action.get_result(next_action=self.muster_render_jobs.submit.oid())
+            if submit_type == CompSubmitRenderChoice.LOCAL:
+                return flow.Action.get_result(next_action=self.local_render_jobs.submit.oid())
 
     def summary(self):
         summary = self.script.summary()
