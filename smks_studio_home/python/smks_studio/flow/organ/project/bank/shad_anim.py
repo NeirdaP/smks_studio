@@ -613,8 +613,8 @@ class ShadAnim(AssetTask):
 
         self.for_anim_scene.add_to_versioning()
 
-        # assets_module.open_scene(setup_scene, maya_settings, worker.message)
-        # assets_module.save_scene(for_anim_scene, worker.message)
+        assets_module.open_scene(setup_scene, maya_settings, worker.message)
+        assets_module.save_scene(for_anim_scene, worker.message)
 
         worker.set_progress(3, NB_STEPS, 'Update For Anim')
         has_bake_stuff = self.make_for_anim(worker, bksn_set_name, for_anim_scene, after_reap_script)
