@@ -553,8 +553,10 @@ class SendToProdTrackerAction(SmksAction):
         import shutil
         import os
 
+        product = None
+
         if not isinstance(self._product, RenderFolders):
-            folder = self._product.folder #Change folder
+            folder = self._product.folder  # Change folder
         else:
             folder = self._product
         if not product_name:
