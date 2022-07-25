@@ -153,32 +153,21 @@ class SendToProdTrackerAction(SmksAction):
         id = prod_tracker.get_task_by_episode_sequence_shot_name(task_name, film_name, sequence_name, shot_name)["id"]
         return id
 
-    def _get_task_prod_tracker_id(self):  # Use this function at first but if it's null => search with the function by_name
+    # Use this function at first but if it's null => search with the function by_name
+    def _get_task_prod_tracker_id(self):
         return self._task._prod_tracker_id.get()  # TO CHECK IF IT'S A LAYER OR NOT BEFORE
 
-    def generate_supa_burnin_command(self,
-                                     date,
-                                     version,
-                                     user,
-                                     fps,
-                                     start_frame,
-                                     end_frame,
-                                     camera_name=None,
-                                     camera_lens=None,
-                                     timecode=False
-                                     ):
+    def generate_supa_burnin_command(self, date, version, user, fps, start_frame,
+                                     end_frame, camera_name=None, camera_lens=None,
+                                     timecode=False):
         """
         WARNING: you need to define the output manually at the end of the command
-        :param timecode:
-        :param camera_lens:
-        :param date:
-        :param version:
-        :param user:
-        :param camera_name:
-        :param fps:
-        :param start_frame:
-        :param end_frame:
-        :return:
+
+        Generates a supa burnin according to parameters. It add two topdown black cartouche
+        where we put some white text to describe rendered images.
+        you can see an example here smks_studio_home/docs/source/images/supa_burnin_example.png
+
+        It use drawtext filter of ffmpeg
         """
         from kabaret.app import resources
         from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
@@ -547,10 +536,8 @@ class SendToProdTrackerAction(SmksAction):
         :param product_name: Optional argument to get a specific folder
         :return: tuple (sequence directory, start frame, duration)
         """
-        from smks_studio.utils.file import get_sequence_pattern, get_frame_id, is_image
+        from smks_studio.utils.file import get_sequence_pattern
         from smks_studio.flow.organ.project.film.render import RenderFolders
-        from smks_studio.utils.image import burn_text
-        import shutil
         import os
 
         product = None
@@ -577,49 +564,6 @@ class SendToProdTrackerAction(SmksAction):
         source_dir, source_pattern = os.path.split(source_path)
         start = product[2]
         duration = product[3] - product[2] + 1
-        meta_files = glob.glob1(source_dir, "*.meta")
-        meta_file = os.path.join(source_dir, meta_files[0]) if meta_files else ''
-
-        logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
-        camera = 'unknown'
-        lens = 'unknown'
-        user = 'unknown'
-
-        data = dict()
-        if os.path.exists(meta_file):
-            with open(meta_file) as fp:
-                data = json.load(fp)
-            camera = data.get("camera", camera)
-            lens = data.get("camera_focal", lens)
-            user = data.get("user", user)
-
-        frames_info = data.get('frame_data', dict())
-
-        burned_path = tempfile.mkdtemp(suffix="BURNED")
-        logger = logging.getLogger("kabaret.smks_studio.images")
-        # logger.info("Burning metadata\nprogress:0")
-        # max = len(os.listdir(source_dir))
-        #
-        # for i, file in enumerate(sorted(os.listdir(source_dir))):
-        #     logger.info("Burning metadata\nprogress:%s" % (100 * i / max))
-        #     dst = os.path.join(burned_path, file)
-        #     src = os.path.join(source_dir, file)
-        #     shutil.copyfile(src, dst)
-        #     if is_image(file):
-        #         try:
-        #             frame = get_frame_id(file)
-        #         except ValueError:
-        #             continue
-        #         frame_info = frames_info.get(str(frame)) or frames_info.get(frame, dict())
-        #
-        #         info = [
-        #             "Shot:%s" % self._task.get_shot().name(), "Start:%s" % start,
-        #             "Frame:%s" % frame, "End:%s" % (start+duration-1),
-        #             "Camera:%s" % frame_info.get('camera', camera),
-        #             "Lens:%s" % frame_info.get('camera_focal', lens), 'User:%s' % user
-        #         ]
-        #         burn_text(dst, '\n'.join(info), dst, align_x='right', size_font=18)
-        # logger.info("Burning metadata\nprogress:100")
 
         return os.path.join(source_dir, source_pattern), start, duration
 
