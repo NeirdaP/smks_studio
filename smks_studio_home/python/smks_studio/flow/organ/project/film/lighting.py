@@ -1488,12 +1488,23 @@ class SubmitToQuarnotAction(SmksAction):
     # TODO: if many layers should be rendered, we need to handle them
     # update_eids_from_vrak = flow.Child(UpdateEidsFromVrakAction)
 
-    # active .watched() to fill automatically the vrscene_file
+    # active .watched() in resources_folder to fill automatically the vrscene_file
     resources_folder = flow.Param("").ui(editor="path", mode="d")
-    vrscene_file = flow.Param("", VRSceneFileValue).ui(editor="path", mode="r")
+    vrscene_file = flow.Param("", VRSceneFileValue).ui(editor="path", mode="r").watched()
+    job_name = flow.Param("")
     # render_layers = flow.Param(VrakRenderEidsValue.get_default(), VrakRenderEidsValue)
 
     _last_copy = flow.Param(0)
+
+    def child_value_changed(self, child_value):
+        if child_value is self.resources_folder:
+            vrscene_path = self._fast_find_vrscene()
+            if vrscene_path:
+                self.vrscene_file.set(vrscene_path)
+        elif child_value is self.vrscene_file:
+            vrscene = self.vrscene_file.get()
+            vrscene_basename = os.path.splitext(os.path.basename(vrscene))[0]
+            self.job_name.set(vrscene_basename)
 
     def get_vrak_stage(self):
         return self._lighting.stage
@@ -1582,12 +1593,6 @@ class SubmitToQuarnotAction(SmksAction):
                 return os.path.join(resources_folder, item)
         return ""
 
-    def child_value_changed(self, child_value):
-        if child_value is self.resources_folder:
-            vrscene_path = self._fast_find_vrscene()
-            if vrscene_path:
-                self.vrscene_file.set(vrscene_path)
-
     def get_rclone_executable(self):
         if not os.path.exists(self.LOCAL_RCLONE):
             file.copy_file(self.SERVER_RCLONE, os.path.dirname(self.LOCAL_RCLONE))
@@ -1649,19 +1654,22 @@ class SubmitToQuarnotAction(SmksAction):
         vrscene = self.vrscene_file.get()
         vrscene = os.path.relpath(vrscene, resources_folder)
         vrscene_basename = os.path.splitext(os.path.basename(vrscene))[0]
+        output_path = "{}_{}/{}".format(sequence.name(), shot.name(), vrscene_basename)
 
-        task = conn.create_task('VRAY Render TEST', 'vray-standalone-43', range)
+        task = conn.create_task(self.job_name.get(), 'vray-standalone-43', range)
         task.resources.append(input_bucket)
         task.results = output_bucket
         task.constants["VRAY_FILE"] = vrscene  # Path to the V-Ray file (.vrscene) used for the render
-        task.constants["OUT_FILE"] = "{}_{}/{}".format(sequence.name(), shot.name(), vrscene_basename)  # Output name
+        task.constants["OUT_FILE"] = output_path  # Output name
         task.constants["WIDTH"] = image_settings.get("width")
         task.constants["HEIGHT"] = image_settings.get("height")
         task.constants["FORMAT"] = "exr"
         task.submit()
         logging.getLogger("kabaret.smks_studio.render").info(
             "Task submitted !\n"
-            "You can watch it here: https://render.qarnot.com/app/tasks/{}".format(task.uuid)
+            "You can watch it here: https://render.qarnot.com/app/tasks/{}\n"
+            "Rendered images will be here: https://render.qarnot.com/app/buckets/{}/{}"
+                .format(task.uuid, output_bucket.uuid, os.path.basename(output_path))
         )
 
 
