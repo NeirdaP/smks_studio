@@ -103,13 +103,13 @@ class InitializeProject(flow.Action):
             resource.init_resource.run('')
 
     def run(self, button):
+        import threading
+
         if button != self.OK:
             return
 
         # self.init_common_resources()
-        self.root().project().init_folders()
-
-        logging.getLogger("kabaret.smks_studio.burrow").info("Project initialization completed")
+        threading.Thread(target=self.root().project().init_folders).start()
 
 
 class ChooseImageAction(flow.Action):
