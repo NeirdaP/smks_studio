@@ -3,6 +3,7 @@ Admin module
 """
 
 # lib imports
+import logging
 import os
 
 # kabaret.flow imports
@@ -104,15 +105,11 @@ class InitializeProject(flow.Action):
     def run(self, button):
         if button != self.OK:
             return
-        for directory in self._get_folders().values():
-            try:
-                os.makedirs(directory)
-            except OSError:
-                pass
 
-        self.init_common_resources()
+        # self.init_common_resources()
+        self.root().project().init_folders()
 
-        self.message.set('Project initialization completed')
+        logging.getLogger("kabaret.smks_studio.burrow").info("Project initialization completed")
 
 
 class ChooseImageAction(flow.Action):

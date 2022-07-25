@@ -251,3 +251,11 @@ class SmksProject(SmksObject, FolderMixin):
 
     def get_default_bank(self):
         return None
+
+    def init_folders(self):
+        from smks_studio.utils.file import copy_file, copy_folder, UPDATE_IF_EXISTS
+
+        project_folder = self.path()
+        settings = self.root().session().cmds.Flow.get_global_settings()
+        template_path = settings["project_folder_template"]
+        copy_folder(template_path, project_folder, if_exists_behavior=UPDATE_IF_EXISTS)
