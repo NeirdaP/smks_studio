@@ -525,17 +525,18 @@ class ConvertVideo(object):
         Generate a FFMPEG Filter which ask ffmpeg to draw a text according to the given
         parameters. See https://ffmpeg.org/ffmpeg-filters.html#toc-drawtext-1
         to learn more about parameters syntax.
+
         :param str text_filter_parameter: a drawtext parameter like "text=<my_text>" or
-        "timecode=<timecode_format>"
+            "timecode=<timecode_format>"
         :param str font: font file, in Windows you can use installed font by
-        giving only the name of the font. Be care to font style, some styles are
-        in specific files (like Montserrat-Bold).
+            giving only the name of the font. Be care to font style, some styles are
+            in specific files (like Montserrat-Bold).
         :param int font_size:
         :param str x: x coordinate of the text relative to top left corner
         :param str y: y coordinate of the text relative to top left corner
         :param str font_color:
         :param str stream_label: label of the stream generated, see
-        https://ffmpeg.org/ffmpeg-filters.html#toc-Filtergraph-syntax-1
+            https://ffmpeg.org/ffmpeg-filters.html#toc-Filtergraph-syntax-1
         :return: a "drawtext" complex filter for ffmpeg command line options
         :rtype: str
         """
@@ -560,6 +561,7 @@ class ConvertVideo(object):
         Generate a FFMPEG Filter which ask ffmpeg to draw a text according to the given
         parameters. See https://ffmpeg.org/ffmpeg-filters.html#toc-drawtext-1
         to learn more about parameters syntax.
+
         :param str text: text to draw
         :param str font:
         :param int font_size:
@@ -567,7 +569,7 @@ class ConvertVideo(object):
         :param int|str y: y coordinate of the text relative to top left corner
         :param str font_color:
         :param str stream_label: label of the stream generated, see
-        https://ffmpeg.org/ffmpeg-filters.html#toc-Filtergraph-syntax-1
+            https://ffmpeg.org/ffmpeg-filters.html#toc-Filtergraph-syntax-1
         :return: a "drawtext" complex filter for ffmpeg command line options
         :rtype: str
         """
@@ -611,39 +613,45 @@ class ConvertVideo(object):
         converting a video or an images sequence with the given parameters
         For most of these parameters, if 0 or empty string are given, then ffmpeg use
         the default behavior which is often taking the source specification.
+
         :param str source_path: source file or directory if images sequence
         :param str destination_path: destination file path
         :param str output_video_format: extension of the output ("mp4", "mov", ...)
         :param int frame_rate: video frame rate
         :param (int, int) range: range to convert. If negative values are given (default)
-        whole frames will be converted
+            whole frames will be converted
         :param (int, int) resolution: output resolution (width, height). If both width
-        and height are null then the source resolution is used
+            and height are null then the source resolution is used
         :param str sound_file: extra sound file to integrate
         :param str input_decode_mode: ffmpeg decode mode
-        https://x265.readthedocs.io/en/master/presets.html#tuning
+
+            https://x265.readthedocs.io/en/master/presets.html#tuning
         :param str output_video_codec: output video codec, use :meth:`available_video_codecs`
-        to get available values
-        https://en.wikipedia.org/wiki/Comparison_of_video_codecs
+            to get available values
+
+            https://en.wikipedia.org/wiki/Comparison_of_video_codecs
         :param str output_pixel_format: output pixel format, use :meth:`available_pixel_formats`
-        to get available values
+            to get available values
         :param str output_encode_mode: encoding mode, mainly define the conversion process speed
-        https://write.corbpie.com/ffmpeg-preset-comparison-x265-2019-encode-speed-and-file-size/
+
+            https://write.corbpie.com/ffmpeg-preset-comparison-x265-2019-encode-speed-and-file-size/
         :param int video_bits_rate: output video bits rate in kilobytes
         :param output_audio_codec: output audio codec, use :meth:`available_audio_codecs`
-        to get available values
-        https://en.wikipedia.org/wiki/List_of_codecs#Audio_compression_formats
+            to get available values
+
+            https://en.wikipedia.org/wiki/List_of_codecs#Audio_compression_formats
         :param output_audio_samples: audio samples, define how a sample is stored
-        in memory (int 64bits, float 32bits...)
-        use :meth:`available_audio_samples` to get available values
+            in memory (int 64bits, float 32bits...)
+
+            use :meth:`available_audio_samples` to get available values
         :param audio_sampling_frequency: output audio frequency in Hz
         :param audio_bits_rate: output audio bits rate in kilobytes
         :param double_audio: if True, audio is cut into two single channels (rather
-        than one channel in stereo)
+            than one channel in stereo)
         :param crop_width: crop image horizontally
         :param crop_height: crop image vertically
         :param verbose: activate verbose mode of ffmpeg to get more information
-        in the log/console
+            in the log/console
         :rtype: List[str]
         """
         import subprocess
@@ -762,20 +770,22 @@ class ConvertVideo(object):
         Please see meth:`ConvertPixelFormat.build_command_args` to get more details for parameters
         This function sightly differ from build_command_args, it is more specific to images
         sequence and have therefore some specific parameters
+
         :param pattern: source path pattern which describe images sequence, it will return a
-         command line with a path relative to the source path directory, you have to run the
-         converter in this directory.
-         see :func:`smks_studio.utils.file.get_sequence_pattern`
+            command line with a path relative to the source path directory, you have to run the
+            converter in this directory.
+
+            see :func:`smks_studio.utils.file.get_sequence_pattern`
         :param start: first frame number to take
         :param duration: number of frame to take
         :param sounds: list of dict ("path": sound path, "offset": sound offset in frames,
-          "source_start": first frame of sound to take, "source_end": last frame of sound to take)
+            "source_start": first frame of sound to take, "source_end": last frame of sound to take)
         :param layer: in case of multi-layer images, specify which layer will be taken for the
-        conversion
+            conversion
         :param gamma: specify gamma transformation.
-        https://www.cambridgeincolour.com/tutorials/gamma-correction.htm
+            https://www.cambridgeincolour.com/tutorials/gamma-correction.htm
         :param str working_directory: if defined, it will return command line with paths relative to
-        this directory
+            this directory
         """
         from kabaret.app import resources
 
@@ -947,12 +957,12 @@ class ConvertVideo(object):
 
     @classmethod
     def build_multi_sequences_conversion_command_args(
-            cls, sequences, destination_path, output_video_format, duration=0, resolution=(0, 0),
-            sound_file="", input_decode_mode="", output_video_codec="", output_pixel_format="",
-            output_encode_mode="", video_bits_rate=0, output_audio_codec="",
-            output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
-            double_audio=False, sounds=None, layer=None, gamma=None,
-            frame_rate=24, working_directory="", verbose=False
+        cls, sequences, destination_path, output_video_format, duration=0, resolution=(0, 0),
+        sound_file="", input_decode_mode="", output_video_codec="", output_pixel_format="",
+        output_encode_mode="", video_bits_rate=0, output_audio_codec="",
+        output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
+        double_audio=False, sounds=None, layer=None, gamma=None,
+        frame_rate=24, working_directory="", verbose=False
     ):
         """
         Build a list of command arguments (including the executable) to execute ffmpeg for
@@ -962,18 +972,30 @@ class ConvertVideo(object):
         Please see meth:`ConvertVideo.build_command_args` to get more details for parameters
         This function sightly differ from build_command_args, it is more specific to images
         sequence and have therefore some specific parameters
+
         :param list[dict] sequences: list of dict describing the images to take. Especially,
-        if you have to convert images sequences, you should give the frame rate and the first frame
-        of the sequence.
-        dict(path=<sequence_path>,
-         see :func:`smks_studio.utils.file.get_sequence_pattern`
+            if you have to convert images sequences, you should give the frame rate and the first frame
+            of the sequence.
+
+            .. code-block:: python
+
+                sequences = [dict(
+                    path="sequence/path",  # type: str, sequence path
+                    frame_rate=24,  # type: int, sequence frame rate
+                    still_frame=False  # type: bool, True if the sequence is one looping frame
+                    edit_start=0, # type: int, the frame where we start this sequence
+                    duration=66  # type: int, number of frame
+                )]
+
+            see :func:`smks_studio.utils.file.get_sequence_pattern`
         :param duration: number of frame to take
         :param sounds: list of dict ("path": sound path, "offset": sound offset in frames,
           "source_start": first frame of sound to take, "source_end": last frame of sound to take)
         :param layer: in case of multi-layer images, specify which layer will be taken for the
-        conversion
+            conversion
         :param gamma: specify gamma transformation.
-        https://www.cambridgeincolour.com/tutorials/gamma-correction.htm
+
+            https://www.cambridgeincolour.com/tutorials/gamma-correction.htm
         :param str working_directory: if defined, it will return command line with paths relative to
         """
 
