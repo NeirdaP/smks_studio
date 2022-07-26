@@ -1,7 +1,8 @@
-# """
-# .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-# """
-
+"""
+Video utils
+Especially contains :class:`ConvertVideo` which abstract ffmpeg usage.
+Also contains video player actions.
+"""
 import os
 import logging
 import tempfile
@@ -958,7 +959,7 @@ class ConvertVideo(object):
         converting several images with the given parameters
         For most of these parameters, if 0 or empty string are given, then ffmpeg use
         the default behavior which is often taking the source specification.
-        Please see meth:`ConvertPixelFormat.build_command_args` to get more details for parameters
+        Please see meth:`ConvertVideo.build_command_args` to get more details for parameters
         This function sightly differ from build_command_args, it is more specific to images
         sequence and have therefore some specific parameters
         :param list[dict] sequences: list of dict describing the images to take. Especially,
@@ -1136,6 +1137,12 @@ class ConvertVideo(object):
                 resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="", output_pixel_format="",
                 output_encode_mode="", video_bits_rate=0, output_audio_codec="", output_audio_samples="",
                 audio_sampling_frequency=0, audio_bits_rate=0, double_audio=False, crop_width=0, crop_height=0):
+        """
+        Run a ffmpeg process (with subprocess) for converting a video with the given parameters.
+        For most of these parameters, if 0 or empty string are given,
+        then ffmpeg use the default behavior which is often taking the source specification.
+        Please see meth:`ConvertVideo.build_command_args` to get details for parameters
+        """
         command_args = ConvertVideo.build_command_args(source_path, destination_path, output_video_format, frame_rate,
                                                        range, resolution, sound_file, input_decode_mode,
                                                        output_video_codec, output_pixel_format,
@@ -1143,6 +1150,7 @@ class ConvertVideo(object):
                                                        output_audio_samples,
                                                        audio_sampling_frequency, audio_bits_rate, double_audio,
                                                        crop_width, crop_height)
+
         logging.getLogger('kabaret.organ.file').debug(repr(command_args))
 
         environ = dict((str(key), str(value)) for key, value in os.environ.items())
@@ -1156,29 +1164,13 @@ class ConvertVideo(object):
                          double_audio=False, sounds=None, layer=None,
                          gamma=None, supa_burnin=None):
         """
-        :param pattern:
-        :param start:
-        :param destination_path:
-        :param output_video_format:
-        :param frame_rate:
-        :param duration:
-        :param resolution:
-        :param sound_file:
-        :param input_decode_mode:
-        :param output_video_codec:
-        :param output_pixel_format:
-        :param output_encode_mode:
-        :param video_bits_rate:
-        :param output_audio_codec:
-        :param output_audio_samples:
-        :param audio_sampling_frequency:
-        :param audio_bits_rate:
-        :param double_audio:
-        :param sounds: list of dict ("path": sound path, "offset": sound offset in frames,
-          "source_start": first frame of sound to take, "source_end": last frame of sound to take)
-        :param layer:
-        :param gamma:
-        :return:
+        Run a ffmpeg process (with subprocess) for converting an images sequence
+        with the given parameters. For most of these parameters, if 0 or empty string are given,
+        then ffmpeg use the default behavior which is often taking the source specification.
+        Please see meth:`ConvertVideo.build_seqeunce_converions_command_args` to get details
+        for parameters
+        This function sightly differ from convert meth:`ConvertVideo.method`,
+        it is more specific to images sequence and have therefore some specific parameters
         """
         command_args = ConvertVideo.build_sequence_conversion_command_args(
             pattern, start, destination_path,
@@ -1190,7 +1182,7 @@ class ConvertVideo(object):
             gamma=gamma, supa_burnin=supa_burnin
         )
 
-        logging.getLogger('kabaret.organ.file').debug(repr(command_args))
+        logging.getLogger('kabaret.smks_studio.file').debug(repr(command_args))
         process = subprocess.Popen(command_args, cwd=os.path.dirname(pattern),
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         out, err = process.communicate()
