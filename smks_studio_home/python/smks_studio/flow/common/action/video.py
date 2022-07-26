@@ -562,8 +562,8 @@ class ConvertVideo(object):
         :param str text: text to draw
         :param str font:
         :param int font_size:
-        :param str x: x coordinate of the text relative to top left corner
-        :param str y: y coordinate of the text relative to top left corner
+        :param int|str x: x coordinate of the text relative to top left corner
+        :param int|str y: y coordinate of the text relative to top left corner
         :param str font_color:
         :param str stream_label: label of the stream generated, see
         https://ffmpeg.org/ffmpeg-filters.html#toc-Filtergraph-syntax-1
