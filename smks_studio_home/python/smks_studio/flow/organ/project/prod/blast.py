@@ -95,7 +95,7 @@ class SendToProdTrackerAction(SmksAction):
                                             AnimChoiceOption.NORMAL_ANIM
     _task = flow.Parent(2)
     _tasks = flow.Parent(3)
-    _product = flow.Parent()  # type: OrganPlayBlastGroup
+    _product = flow.Parent()  # type: OrganPlayBlastGroup|RenderFolders
     _film = flow.Parent(5)
     _sequence = flow.Parent(3)
     _film_for_shot = flow.Parent(7)
@@ -399,7 +399,7 @@ class SendToProdTrackerAction(SmksAction):
 
             versions = list(filter(
                 lambda version: version != "HEAD",
-                self._product.folder.get_valid_versions()
+                self._product.get_working_file().get_valid_versions()
             ))
             if not versions:
                 version = "V00?"
@@ -683,3 +683,6 @@ class OrganPlayBlastGroup(PlayBlastGroup):
 
     def __init__(self, parent, name):
         super(OrganPlayBlastGroup, self).__init__(parent, name)
+
+    def get_working_file(self):
+        return self._task.scene

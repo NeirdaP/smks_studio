@@ -1,10 +1,8 @@
-# """
-# .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-# """
-
-# lib imports
-
+"""
+Nuke file
+"""
 import os
+import functools
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
@@ -14,6 +12,25 @@ from smks_studio.flow.common.file.file import File
 from smks_kabaret.flow import SmksAction
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.jobs.local_job import RunJobAction, NukeLocalJob, SingleRunningJobs
+
+
+nuke_render_step = 0
+nuke_render_end = 0
+render_progression_visitor = None
+
+
+def print_progression(step, end):
+    print("Nuke Rendering {}/{}".format(step, end))
+
+
+def nuke_render_progression():
+    global nuke_render_step, nuke_render_end, render_progression_visitor
+    nuke_render_step += 1
+
+    if not render_progression_visitor:
+        render_progression_visitor = print_progression
+
+    render_progression_visitor(nuke_render_step, nuke_render_end)
 
 
 class NukeScript(File):
@@ -34,6 +51,65 @@ class NukeScript(File):
     def type_name(cls):
         from smks_studio.utils.python.string import titlelized
         return titlelized(cls.__name__)
+
+    def render_local(self, render_folders, write_nodes, start, end, version, settings=None,
+                     progression_visitor=None):
+        """
+        :param render_folders:
+        :param write_nodes:
+        :param start:
+        :param end:
+        :param version:
+        :param settings:
+        :param (int, int) -> None progression_visitor: visitor which is called to
+        inform about the rendering progression, it takes the current step and the maximum steps
+        """
+        from smks_studio.flow.common.dcc_scripts.nuke.utils import nuke
+        from smks_studio.flow.common.dcc_scripts.nuke.py_render import out_config
+
+        global nuke_render_step, nuke_render_end, render_progression_visitor
+
+        vs_system = self.root().project().versioning_system()
+        script_object = self
+
+        if not settings:
+            settings = self._parent.get_settings()
+        width = settings.image.width.get()
+        height = settings.image.height.get()
+        image_extension = settings.compo_render.extension.get()
+        color_space = settings.image.get_render_colorspace()
+
+        vs_system.add_version_to_version(script_object, version, vs_system.get_valid_version())
+
+        script_basename = os.path.split(script_object.path())[-1].split('.', 1)[0].split('=', 1)[-1]
+
+        os.environ['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
+        os.environ['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
+        os.environ['SMKS_RENDER_OUT_CONFIG_NAME'] = image_extension
+        os.environ['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
+
+        nuke_render_step = 0
+        nuke_render_end = (end - start) * len(write_nodes)
+        render_progression_visitor = progression_visitor
+
+        nuke.removeAfterFrameRender(nuke_render_progression)
+        nuke.addAfterFrameRender(nuke_render_progression)
+
+        for render_node_name in write_nodes:
+            print("Rendering", render_node_name)
+            output_folder = render_folders.get_folder_from_scene_name_and_render_name(
+                script_basename, render_node_name, True
+            )
+            img_basename = os.path.basename(output_folder.path())
+
+            destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
+            image_name = os.path.join(destination_folder, img_basename) + '.%04d'
+            if image_extension:
+                image_name += '.' + out_config.get_config_extension(image_extension)
+
+            os.environ['SMKS_RENDER_OUT_PATH_{}'.format(render_node_name)] = image_name
+            node = nuke.toNode(render_node_name)
+            nuke.render(node, start, end)
 
 
 class AddTemplateAction(SmksAction):
@@ -103,7 +179,7 @@ class InitNukeTemplateJob(NukeLocalJob):
 
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(1, NB_STEPS, 'Initializing Nuke Template Scene.')
-        utils.save_file(scene_path)
+        utils.save_scene(scene_path)
         self._scene.do_publish("Publishing Nuke Template")
         self._scene.touch()
 

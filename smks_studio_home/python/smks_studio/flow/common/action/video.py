@@ -851,9 +851,9 @@ class ConvertVideo(object):
             audios_ids.append(input_id)
             input_id += 1
 
-        video_output_name = "[vid]"
-        filter_complex = ''
-        audio_output_name = ''
+        video_output_name = ""
+        filter_complex = ""
+        audio_output_name = ""
 
         if sounds:
             nb_sounds = len(sounds)
@@ -902,17 +902,21 @@ class ConvertVideo(object):
 
         if supa_burnin:
             # We need to add the output name at the end of the Supa_burnin
+            video_output_name = "[vid]"
             if filter_complex:
                 filter_complex += "," + supa_burnin + video_output_name
             else:
                 filter_complex = supa_burnin + video_output_name
 
-        maps += ['-filter_complex', filter_complex]
+        if filter_complex:
+            maps += ['-filter_complex', filter_complex]
 
         args += maps
         if audio_output_name:
             args += ['-map', audio_output_name]
-        args += ['-map', video_output_name]
+
+        if video_output_name:
+            args += ['-map', video_output_name]
 
         args += ['-f', output_video_format]
         args += ['-r', str(frame_rate)]
