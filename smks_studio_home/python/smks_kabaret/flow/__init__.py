@@ -103,9 +103,8 @@ class HelpAction(flow.Action):
             if self._parent.HELP_LINK is not None:
                 return True
         except AttributeError:
-            return False
-        else:
-            return False  # bool(self._parent.__doc__)
+            pass
+        return False
 
     def doc_link(self):
         class_ = self._parent.__class__
@@ -143,7 +142,7 @@ class SmksObjectType(flow.object.ObjectType):
                 relations.extend(base_relations)
 
         relation_index = len(relations)
-        relations_doc = ['\n:Relation:']
+        relations_doc = []  # ['\n:Relation:']
         relations_by_type = dict()
 
         for name, o in class_dict.items():
@@ -162,16 +161,16 @@ class SmksObjectType(flow.object.ObjectType):
                 relations_by_type[type].append(o)
 
         for type, rels in relations_by_type.items():
-            relations_doc.append("\n- %s" % type)
+            relations_doc.append("\n{}s\n".format(type))
             for rel in rels:
                 try:
-                    rel.__doc__ = '{}\n:py:class:`{}.{}`'.format(rel.__doc__ or "",
-                                                     rel.related_type.__module__,
-                                                     rel.related_type.__name__)
+                    relations_doc.append("\t- %s: :py:class:`%s.%s`" %
+                                         (rel.name, rel.related_type.__module__, rel.related_type.__name__))
                 except AttributeError:
-                    pass
+                    relations_doc.append("\t- %s" % rel.name)
+                # relations_doc.append("\t- {}: Yolo".format(rel.name))
 
-        class_dict["__doc__"] = class_dict.get("__doc__", '') + "\n".join(relations_doc) + '\n'
+        class_dict["__doc__"] = class_dict.get("__doc__", '').strip() + "\n".join(relations_doc) + '\n'
 
         instance = super(SmksObjectType, cls).__new__(cls, class_name, bases, class_dict)
         return instance
