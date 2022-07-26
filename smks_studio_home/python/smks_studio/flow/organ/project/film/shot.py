@@ -352,7 +352,6 @@ class Shot(GenericShot):
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
 
 
-
     def _sync_with_disk(self, logger, recursive=False):
         self.casting._sync_with_disk(logger, self.anim.scene.path())
         self.lighting._sync_with_disk(logger, recursive)
@@ -407,6 +406,12 @@ class Shot(GenericShot):
         print(self.anim.scene.path())
         print(self.bake.archive.path())
         print(self.lighting.scene.path())
+
+    def get_film(self):
+        """
+        :rtype: smks_studio.flow.organ.project.film.Film
+        """
+        return self.sequence.film
 
 
 class PrintShot(GenericShot):
