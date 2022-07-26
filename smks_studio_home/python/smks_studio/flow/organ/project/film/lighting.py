@@ -9,6 +9,7 @@ import logging
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject, SmksAction
+from smks_studio.utils import file
 from smks_studio.utils.html import error_message
 
 # smks_studio.flow.organ imports
@@ -1134,6 +1135,8 @@ class OnValidateOptions(SmksObject):
 
 class LightingRenderFolder(RenderFolder):
 
+    _lighting = flow.Parent(2)
+
     on_validate_options = flow.Child(OnValidateOptions)
     export_camera_action = flow.Child(ExportCameraData).ui(label='Generate Camera From EXR')
 
@@ -1147,6 +1150,9 @@ class LightingRenderFolder(RenderFolder):
         film_name = film.name()
 
         return film_name + '_' + seq_name + '_' + shot_name + '-lighting-'
+
+    def get_render_source(self):
+        return self._lighting.scene
 
     def get_extension(self):
         return self.render.render.submit.sequence_settings.extension.resolved()
@@ -1427,6 +1433,7 @@ class Lighting(ShotTask):
 
     with flow.group("Rendering"):
         submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
+
         render = flow.Child(LightingMusterSubmit)
 
         _sep = flow.Separator()
