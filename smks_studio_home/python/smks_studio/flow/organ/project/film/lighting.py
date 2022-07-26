@@ -1629,7 +1629,7 @@ class SubmitToQuarnotAction(SmksAction):
             if not os.path.isdir(resources_folder):
                 self.set_warning_message("{} is not a valid directory !")
                 return self.get_result(close=False)
-            remote_path = "supa_quarnot:{}_INPUTS/".format(project_name)
+            remote_path = "supa_qarnot:{}_INPUTS/".format(project_name)
             if time.time() - self._last_copy.get() < 60*60*24:  # one day ago
                 # speedup the copy
                 subprocess.check_call([
@@ -1645,7 +1645,7 @@ class SubmitToQuarnotAction(SmksAction):
             self._last_copy.set(time.time())
 
         conn = qarnot.connection.Connection(
-            client_token="21ed1e9d14cf8143e7cb262bdabe222d3a3ccc47d9723992dde190f454c7ab5c"
+            client_token="0eecfca561f36a42a007e9342fa2ebe2c89f745dc36cb71bf216258dba9665f7"
         )
         range = "{}-{}".format(*self._lighting.get_shot().get_montage().get_scene_range())
         input_bucket = conn.retrieve_bucket('{}_INPUTS'.format(project_name))
@@ -1697,6 +1697,7 @@ class Lighting(ShotTask):
 
     with flow.group("Rendering"):
         submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
+        submit_to_qarnot = flow.Child(SubmitToQuarnotAction)
         render = flow.Child(LightingMusterSubmit)
 
         _sep = flow.Separator()
