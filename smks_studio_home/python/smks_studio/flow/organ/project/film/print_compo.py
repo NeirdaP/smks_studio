@@ -77,6 +77,8 @@ class CompRenderedSequences(Browser):
 
 class CompRenderFolder(RenderFolder):
 
+    _comp = flow.Parent(2)
+
     @classmethod
     def get_layer_folder_prefix_for_shot(cls, shot):
         seq = shot.sequence
@@ -87,6 +89,9 @@ class CompRenderFolder(RenderFolder):
         film_name = film.name()
 
         return film_name + '_' + seq_name + '_' + shot_name + '-comp-Render_'
+
+    def get_render_source(self):
+        return self._comp.script
 
     def get_extension(self):
         return self.render.muster_render_jobs.submit.sequence_settings.extension.resolved()

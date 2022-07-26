@@ -1,11 +1,9 @@
-# """
-# .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-# """
-
+"""
+Video utils
+Especially contains :class:`ConvertVideo` which abstract ffmpeg usage.
+Also contains video player actions.
+"""
 import os
-import threading
-
-from six import string_types as basestring
 import logging
 import tempfile
 from datetime import datetime
@@ -361,7 +359,7 @@ class ConvertVideo(object):
 
     @classmethod
     def executable(cls):
-        return r"I:\bin\ffmpeg\2021-ga423bc9dc2-win64\bin\ffmpeg.exe"
+        return r"I:\bin\ffmpeg\current\bin\ffmpeg.exe"
 
     @classmethod
     def is_valid_video(cls, file):
@@ -520,53 +518,140 @@ class ConvertVideo(object):
         return result
 
     @classmethod
-    def build_command_args(
-            cls, source_path, destination_path, output_video_format,
-            frame_rate, range=(-1, -1), resolution=(0, 0), sound_file="",
-            input_decode_mode="", output_video_codec="", output_pixel_format="",
-            output_encode_mode="", video_bits_rate=0, output_audio_codec="",
-            output_audio_samples="", audio_sampling_frequency=0,
-            audio_bits_rate=0, double_audio=False, crop_width=0, crop_height=0,
-            verbose=False
-    ):
+    def _generate_drawtext_filter(cls, text_filter_parameter, font="Arial",
+                                  font_size=18, x="0", y="0",
+                                  font_color="white", stream_label="vid"):
+        """
+        Generate a FFMPEG Filter which ask ffmpeg to draw a text according to the given
+        parameters. See https://ffmpeg.org/ffmpeg-filters.html#toc-drawtext-1
+        to learn more about parameters syntax.
+
+        :param str text_filter_parameter: a drawtext parameter like "text=<my_text>" or
+            "timecode=<timecode_format>"
+        :param str font: font file, in Windows you can use installed font by
+            giving only the name of the font. Be care to font style, some styles are
+            in specific files (like Montserrat-Bold).
+        :param int font_size:
+        :param str x: x coordinate of the text relative to top left corner
+        :param str y: y coordinate of the text relative to top left corner
+        :param str font_color:
+        :param str stream_label: label of the stream generated, see
+            https://ffmpeg.org/ffmpeg-filters.html#toc-Filtergraph-syntax-1
+        :return: a "drawtext" complex filter for ffmpeg command line options
+        :rtype: str
+        """
+        if stream_label[0] != '[':
+            stream_label = "[{}]".format(stream_label)
+        base_cmd = "{stream_label}drawtext='" \
+                    "fontsize={font_size}:" \
+                    "fontfile={font}:" \
+                    "x={x}:y={y}:" \
+                    "fontcolor={font_color}:" \
+                    "{text_parameter}" \
+                   "'{stream_label}"
+        return base_cmd.format(
+            stream_label=stream_label, font=font, font_size=font_size, x=x, y=y,
+            font_color=font_color, text_parameter=text_filter_parameter
+        )
+
+    @classmethod
+    def generate_drawtext_filter(cls, text, font="Arial", font_size=18, x="0", y="0",
+                                 font_color="white", stream_label="vid"):
+        """
+        Generate a FFMPEG Filter which ask ffmpeg to draw a text according to the given
+        parameters. See https://ffmpeg.org/ffmpeg-filters.html#toc-drawtext-1
+        to learn more about parameters syntax.
+
+        :param str text: text to draw
+        :param str font:
+        :param int font_size:
+        :param int|str x: x coordinate of the text relative to top left corner
+        :param int|str y: y coordinate of the text relative to top left corner
+        :param str font_color:
+        :param str stream_label: label of the stream generated, see
+            https://ffmpeg.org/ffmpeg-filters.html#toc-Filtergraph-syntax-1
+        :return: a "drawtext" complex filter for ffmpeg command line options
+        :rtype: str
+        """
+        return cls._generate_drawtext_filter("text={}".format(text), font, font_size,
+                                             x, y, font_color, stream_label)
+
+    @classmethod
+    def generate_frame_drawtext_filter(cls, start_number, text="%{frame_num}", font="Arial",
+                                       font_size=18, x="0", y="0", font_color="white"):
+        """
+        Generate a FFMPEG Filter which ask ffmpeg to draw the frame number
+        of the current image. see also generate_drawtext_filter.
+        """
+        return cls._generate_drawtext_filter(
+            "text={}:start_number={}".format(text, start_number), font,
+            font_size, x, y, font_color
+        )
+
+    @classmethod
+    def generate_timecode_drawtext_filter(cls, timecode="00\\:00\\:01\\:00", font="Arial",
+                                          font_size=18, x="0", y="0", font_color="white"):
+        """
+        Generate a FFMPEG Filter which ask ffmpeg to draw the frame number
+        of the current image. see also generate_drawtext_filter.
+        """
+        return cls._generate_drawtext_filter(
+            "timecode={}".format(timecode), font,
+            font_size, x, y, font_color
+        )
+
+    @classmethod
+    def build_command_args(cls, source_path, destination_path, output_video_format,
+                           frame_rate, range=(-1, -1), resolution=(0, 0),
+                           sound_file="", input_decode_mode="", output_video_codec="",
+                           output_pixel_format="",
+                           output_encode_mode="", video_bits_rate=0, output_audio_codec="", output_audio_samples="",
+                           audio_sampling_frequency=0, audio_bits_rate=0, double_audio=False,
+                           crop_width=0, crop_height=0, verbose=False):
         """
         Build a list of command arguments (including the executable) to execute ffmpeg for
         converting a video or an images sequence with the given parameters
         For most of these parameters, if 0 or empty string are given, then ffmpeg use
         the default behavior which is often taking the source specification.
+
         :param str source_path: source file or directory if images sequence
         :param str destination_path: destination file path
         :param str output_video_format: extension of the output ("mp4", "mov", ...)
         :param int frame_rate: video frame rate
         :param (int, int) range: range to convert. If negative values are given (default)
-        whole frames will be converted
+            whole frames will be converted
         :param (int, int) resolution: output resolution (width, height). If both width
-        and height are null then the source resolution is used
+            and height are null then the source resolution is used
         :param str sound_file: extra sound file to integrate
         :param str input_decode_mode: ffmpeg decode mode
-        https://x265.readthedocs.io/en/master/presets.html#tuning
+
+            https://x265.readthedocs.io/en/master/presets.html#tuning
         :param str output_video_codec: output video codec, use :meth:`available_video_codecs`
-        to get available values
-        https://en.wikipedia.org/wiki/Comparison_of_video_codecs
+            to get available values
+
+            https://en.wikipedia.org/wiki/Comparison_of_video_codecs
         :param str output_pixel_format: output pixel format, use :meth:`available_pixel_formats`
-        to get available values
+            to get available values
         :param str output_encode_mode: encoding mode, mainly define the conversion process speed
-        https://write.corbpie.com/ffmpeg-preset-comparison-x265-2019-encode-speed-and-file-size/
+
+            https://write.corbpie.com/ffmpeg-preset-comparison-x265-2019-encode-speed-and-file-size/
         :param int video_bits_rate: output video bits rate in kilobytes
         :param output_audio_codec: output audio codec, use :meth:`available_audio_codecs`
-        to get available values
-        https://en.wikipedia.org/wiki/List_of_codecs#Audio_compression_formats
+            to get available values
+
+            https://en.wikipedia.org/wiki/List_of_codecs#Audio_compression_formats
         :param output_audio_samples: audio samples, define how a sample is stored
-        in memory (int 64bits, float 32bits...)
-        use :meth:`available_audio_samples` to get available values
+            in memory (int 64bits, float 32bits...)
+
+            use :meth:`available_audio_samples` to get available values
         :param audio_sampling_frequency: output audio frequency in Hz
         :param audio_bits_rate: output audio bits rate in kilobytes
         :param double_audio: if True, audio is cut into two single channels (rather
-        than one channel in stereo)
+            than one channel in stereo)
         :param crop_width: crop image horizontally
         :param crop_height: crop image vertically
         :param verbose: activate verbose mode of ffmpeg to get more information
-        in the log/console
+            in the log/console
         :rtype: List[str]
         """
         import subprocess
@@ -674,8 +759,9 @@ class ConvertVideo(object):
                                                output_encode_mode="", video_bits_rate=0,
                                                output_audio_codec="", output_audio_samples="",
                                                audio_sampling_frequency=0, audio_bits_rate=0,
-                                               double_audio=False, sounds=None, layer=None, gamma=None,
-                                               working_directory="", verbose=False):
+                                               double_audio=False, sounds=None, layer=None,
+                                               gamma=None, supa_burnin=None,
+                                               verbose=False, working_directory=""):
         """
         Build a list of command arguments (including the executable) to execute ffmpeg for
         converting an images sequence with the given parameters
@@ -684,21 +770,25 @@ class ConvertVideo(object):
         Please see meth:`ConvertPixelFormat.build_command_args` to get more details for parameters
         This function sightly differ from build_command_args, it is more specific to images
         sequence and have therefore some specific parameters
+
         :param pattern: source path pattern which describe images sequence, it will return a
-         command line with a path relative to the source path directory, you have to run the
-         converter in this directory.
-         see :func:`smks_studio.utils.file.get_sequence_pattern`
+            command line with a path relative to the source path directory, you have to run the
+            converter in this directory.
+
+            see :func:`smks_studio.utils.file.get_sequence_pattern`
         :param start: first frame number to take
         :param duration: number of frame to take
         :param sounds: list of dict ("path": sound path, "offset": sound offset in frames,
-          "source_start": first frame of sound to take, "source_end": last frame of sound to take)
+            "source_start": first frame of sound to take, "source_end": last frame of sound to take)
         :param layer: in case of multi-layer images, specify which layer will be taken for the
-        conversion
+            conversion
         :param gamma: specify gamma transformation.
-        https://www.cambridgeincolour.com/tutorials/gamma-correction.htm
+            https://www.cambridgeincolour.com/tutorials/gamma-correction.htm
         :param str working_directory: if defined, it will return command line with paths relative to
-        this directory
+            this directory
         """
+        from kabaret.app import resources
+
         from smks_studio.utils.time import frames_to_timecode, str_timecode
 
         directory = os.path.dirname(pattern)
@@ -710,7 +800,8 @@ class ConvertVideo(object):
         args = [cls.executable(), '-hide_banner']
 
         if not verbose:
-            args += ["-loglevel", "error"]
+            args += ["-loglevel", "warning"]
+            args += ["-stats"]
 
         if pattern.endswith('.exr'):
             args += ["-apply_trc", "iec61966_2_1"]
@@ -727,6 +818,7 @@ class ConvertVideo(object):
 
         if layer:
             args += ['-layer', layer]
+        input_id = 1
 
         if '*' in pattern:
             args += ["-pattern_type", "glob"]
@@ -735,12 +827,18 @@ class ConvertVideo(object):
             pattern = os.path.relpath(pattern, working_directory)
         args += ['-i', pattern]
 
-        maps += ['-map', '0:v']
+
+        if supa_burnin:
+            burnin_logo = resources.get("icons.flow",
+                                        "SUPAMONKS-LOGO_small.png")
+            args += ['-i', burnin_logo]
+            input_id += 1
 
         if input_decode_mode:
             args += ['-crf', '28']
             args += ['-tune', input_decode_mode]
-        input_id = 1
+
+        audios_ids = []
         if sound_file:
             args += ['-ss', str(start)]
 
@@ -750,13 +848,18 @@ class ConvertVideo(object):
             else:
                 args += ["-map", "%s:a" % input_id]
             args += ['-metadata:s:a', 'language=fra']
+            audios_ids.append(input_id)
             input_id += 1
 
+        video_output_name = ""
+        filter_complex = ""
+        audio_output_name = ""
+
         if sounds:
-            filter = ''
             nb_sounds = len(sounds)
-            mixout = ''.join('[a%d]' % (input_id+id) for id in range(nb_sounds)) + \
-                     "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds, nb_sounds+1)
+
+            audio_output_name = '[audio]'
+
             for sound in sounds:
                 if "offset" in sound:
                     offset = int(1000 * sound["offset"] / frame_rate)
@@ -773,23 +876,48 @@ class ConvertVideo(object):
                 source_start = source_start + sound.get("source_start", 0)
                 start_timecode = frames_to_timecode(source_start, frame_rate)
                 if sum(start_timecode) > 1:
-                    args += ["-ss", str(source_start / frame_rate)] # Start frame needs to be set before -i
+                    args += ["-ss", str(source_start / frame_rate)]  # Start frame needs to be set before -i
 
-                args += ['-i', sound["path"]] 
+                args += ['-i', sound["path"]]
+
                 source_end = source_end + sound.get("source_end", 0)
                 end_timecode = frames_to_timecode(min(source_end-source_start, duration), frame_rate)
                 if sum(end_timecode) > 1:
                     args += ["-t", str_timecode(end_timecode)]
 
-                filter += "[%d]adelay=%d|%d[a%d];" % \
-                          (input_id, offset, offset, input_id)
+                filter_complex += "[{}:a]adelay={}|{}[a{}],".format(input_id, offset, offset, input_id)
+                audios_ids.append(input_id)
                 input_id += 1
 
-            filter += mixout
-            maps += ['-filter_complex', filter]
+            audio_input_names = ''.join('[a{}]'.format(audio_id) for audio_id in audios_ids)
+            mixout = "{input}amix=inputs={nb_sounds}:duration=longest{output}," \
+                     "{output}volume={volume}{output}".format(input=audio_input_names,
+                                                              output=audio_output_name,
+                                                              nb_sounds=nb_sounds,
+                                                              volume=nb_sounds+1)
+
+
+            filter_complex += mixout
             maps += ['-metadata:s:a', 'language=fra']
 
+        if supa_burnin:
+            # We need to add the output name at the end of the Supa_burnin
+            video_output_name = "[vid]"
+            if filter_complex:
+                filter_complex += "," + supa_burnin + video_output_name
+            else:
+                filter_complex = supa_burnin + video_output_name
+
+        if filter_complex:
+            maps += ['-filter_complex', filter_complex]
+
         args += maps
+        if audio_output_name:
+            args += ['-map', audio_output_name]
+
+        if video_output_name:
+            args += ['-map', video_output_name]
+
         args += ['-f', output_video_format]
         args += ['-r', str(frame_rate)]
 
@@ -833,33 +961,45 @@ class ConvertVideo(object):
 
     @classmethod
     def build_multi_sequences_conversion_command_args(
-            cls, sequences, destination_path, output_video_format, duration=0, resolution=(0, 0),
-            sound_file="", input_decode_mode="", output_video_codec="", output_pixel_format="",
-            output_encode_mode="", video_bits_rate=0, output_audio_codec="",
-            output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
-            double_audio=False, sounds=None, layer=None, gamma=None,
-            frame_rate=24, working_directory="", verbose=False
+        cls, sequences, destination_path, output_video_format, duration=0, resolution=(0, 0),
+        sound_file="", input_decode_mode="", output_video_codec="", output_pixel_format="",
+        output_encode_mode="", video_bits_rate=0, output_audio_codec="",
+        output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
+        double_audio=False, sounds=None, layer=None, gamma=None,
+        frame_rate=24, working_directory="", verbose=False
     ):
         """
         Build a list of command arguments (including the executable) to execute ffmpeg for
         converting several images with the given parameters
         For most of these parameters, if 0 or empty string are given, then ffmpeg use
         the default behavior which is often taking the source specification.
-        Please see meth:`ConvertPixelFormat.build_command_args` to get more details for parameters
+        Please see meth:`ConvertVideo.build_command_args` to get more details for parameters
         This function sightly differ from build_command_args, it is more specific to images
         sequence and have therefore some specific parameters
+
         :param list[dict] sequences: list of dict describing the images to take. Especially,
-        if you have to convert images sequences, you should give the frame rate and the first frame
-        of the sequence.
-        dict(path=<sequence_path>,
-         see :func:`smks_studio.utils.file.get_sequence_pattern`
+            if you have to convert images sequences, you should give the frame rate and the first frame
+            of the sequence.
+
+            .. code-block:: python
+
+                sequences = [dict(
+                    path="sequence/path",  # type: str, sequence path
+                    frame_rate=24,  # type: int, sequence frame rate
+                    still_frame=False  # type: bool, True if the sequence is one looping frame
+                    edit_start=0, # type: int, the frame where we start this sequence
+                    duration=66  # type: int, number of frame
+                )]
+
+            see :func:`smks_studio.utils.file.get_sequence_pattern`
         :param duration: number of frame to take
         :param sounds: list of dict ("path": sound path, "offset": sound offset in frames,
           "source_start": first frame of sound to take, "source_end": last frame of sound to take)
         :param layer: in case of multi-layer images, specify which layer will be taken for the
-        conversion
+            conversion
         :param gamma: specify gamma transformation.
-        https://www.cambridgeincolour.com/tutorials/gamma-correction.htm
+
+            https://www.cambridgeincolour.com/tutorials/gamma-correction.htm
         :param str working_directory: if defined, it will return command line with paths relative to
         """
 
@@ -876,6 +1016,7 @@ class ConvertVideo(object):
 
         end = next(iter(sequences)).get("edit_start", 0) - 1
         for sequence in sequences:
+            still_frame = sequence.get("still_frame", False)
             path = sequence['path']
             frame_rate = sequence.get('frame_rate', frame_rate)
             start = sequence.get("edit_start", 0)
@@ -907,6 +1048,7 @@ class ConvertVideo(object):
 
             # if still_frame and frame_rate:
             #     args += ['-stream_loop', '1', '-t', str(duration/frame_rate)]
+
             args += ['-i', path]
             input_id += 1
 
@@ -1021,6 +1163,12 @@ class ConvertVideo(object):
                 resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="", output_pixel_format="",
                 output_encode_mode="", video_bits_rate=0, output_audio_codec="", output_audio_samples="",
                 audio_sampling_frequency=0, audio_bits_rate=0, double_audio=False, crop_width=0, crop_height=0):
+        """
+        Run a ffmpeg process (with subprocess) for converting a video with the given parameters.
+        For most of these parameters, if 0 or empty string are given,
+        then ffmpeg use the default behavior which is often taking the source specification.
+        Please see meth:`ConvertVideo.build_command_args` to get details for parameters
+        """
         command_args = ConvertVideo.build_command_args(source_path, destination_path, output_video_format, frame_rate,
                                                        range, resolution, sound_file, input_decode_mode,
                                                        output_video_codec, output_pixel_format,
@@ -1028,6 +1176,7 @@ class ConvertVideo(object):
                                                        output_audio_samples,
                                                        audio_sampling_frequency, audio_bits_rate, double_audio,
                                                        crop_width, crop_height)
+
         logging.getLogger('kabaret.organ.file').debug(repr(command_args))
 
         environ = dict((str(key), str(value)) for key, value in os.environ.items())
@@ -1039,31 +1188,15 @@ class ConvertVideo(object):
                          output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
                          output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
                          double_audio=False, sounds=None, layer=None,
-                         gamma=None):
+                         gamma=None, supa_burnin=None):
         """
-        :param pattern:
-        :param start:
-        :param destination_path:
-        :param output_video_format:
-        :param frame_rate:
-        :param duration:
-        :param resolution:
-        :param sound_file:
-        :param input_decode_mode:
-        :param output_video_codec:
-        :param output_pixel_format:
-        :param output_encode_mode:
-        :param video_bits_rate:
-        :param output_audio_codec:
-        :param output_audio_samples:
-        :param audio_sampling_frequency:
-        :param audio_bits_rate:
-        :param double_audio:
-        :param sounds: list of dict ("path": sound path, "offset": sound offset in frames,
-          "source_start": first frame of sound to take, "source_end": last frame of sound to take)
-        :param layer:
-        :param gamma:
-        :return:
+        Run a ffmpeg process (with subprocess) for converting an images sequence
+        with the given parameters. For most of these parameters, if 0 or empty string are given,
+        then ffmpeg use the default behavior which is often taking the source specification.
+        Please see meth:`ConvertVideo.build_seqeunce_converions_command_args` to get details
+        for parameters
+        This function sightly differ from convert meth:`ConvertVideo.method`,
+        it is more specific to images sequence and have therefore some specific parameters
         """
         command_args = ConvertVideo.build_sequence_conversion_command_args(
             pattern, start, destination_path,
@@ -1071,11 +1204,17 @@ class ConvertVideo(object):
             resolution, sound_file, input_decode_mode,
             output_video_codec, output_pixel_format,
             output_encode_mode, video_bits_rate, output_audio_codec, output_audio_samples,
-            audio_sampling_frequency, audio_bits_rate, double_audio, sounds=sounds, layer=layer, gamma=gamma
+            audio_sampling_frequency, audio_bits_rate, double_audio, sounds=sounds, layer=layer,
+            gamma=gamma, supa_burnin=supa_burnin
         )
 
-        logging.getLogger('kabaret.organ.file').debug(repr(command_args))
-        subprocess.check_call(command_args, cwd=os.path.dirname(pattern))
+        logging.getLogger('kabaret.smks_studio.file').debug(repr(command_args))
+        process = subprocess.Popen(command_args, cwd=os.path.dirname(pattern),
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        out, err = process.communicate()
+        if process.returncode != 0:
+            raise RuntimeError("Export of {} failed ! {}".format(pattern, err))
+
 
     @classmethod
     def convert_multi_sequences(cls, sequences, destination_path, output_video_format, duration=0,
