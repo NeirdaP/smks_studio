@@ -1,17 +1,26 @@
+"""
+Actions which can be used in DCC (Digital Creative Content) like Maya, Nuke,
+Blender...
+"""
 import logging
 
 from kabaret import flow
-from smks_kabaret.flow import SmksAction, SmksRelative, indexed_relation
+from smks_kabaret.flow import SmksRelative, indexed_relation
 from ..file.versioning import PublishWorkAction
 
 
 class SupaSaveClientAction(PublishWorkAction):
+    """
+    Supa Save Action, it reflects the task publish action to allow publishing in
+    the dcc
+    """
 
     ICON = 'rvs_publish'
 
     _task = flow.Parent(2)
     _context = flow.Parent()
 
+    # reflect all publish parameters
     message = indexed_relation(SmksRelative(default_type=flow.values.Value), 1)
     publish_message = indexed_relation(SmksRelative(default_type=flow.values.Value), 2)
     validate = indexed_relation(SmksRelative(default_type=flow.values.Value), 3)
@@ -24,10 +33,10 @@ class SupaSaveClientAction(PublishWorkAction):
             self._get_publish_action()
         except (AttributeError, NotImplementedError):
             return False
-        return True
+        return self._get_publish_action().allow_context(context)
 
     def get_child_relative_oid(self, relation):
-        # use on_validate_options of targeted publish action
+        # use parameters of targeted publish action
         try:
             original_action = self._get_publish_action()
         except (AttributeError, NotImplementedError) as e:
@@ -57,7 +66,6 @@ class SupaSaveClientAction(PublishWorkAction):
         return
 
     def get_buttons(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         try:
             self._save_before_publish()
         except Exception as err:

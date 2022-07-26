@@ -734,6 +734,10 @@ class NukeLocalRenderFromNukeGUIAction(SmksAction):
 
 
 class NukeRenderLocalJob(NukeLocalJob):
+    """
+    Run a nuke process to render images in the user machine rather than submitting
+    a job in dispatcher
+    """
 
     _comp = flow.Parent(2)
 
@@ -763,6 +767,9 @@ class NukeRenderLocalJob(NukeLocalJob):
 
 
 class RenderJobWriteNodesChoices(NukeWriteNodesChoices):
+    """
+    List of Write nodes to render
+    """
     _comp_task = flow.Parent(3)
 
     def get_comp_scene(self):
@@ -770,6 +777,10 @@ class RenderJobWriteNodesChoices(NukeWriteNodesChoices):
 
 
 class SubmitNukeLocalRenderJob(RunJobAction):
+    """
+    Submit a nuke job which render images in the user machine rather than submitting
+    a job in dispatcher
+    """
 
     _comp = flow.Parent(2)
     _jobs = flow.Parent()
@@ -809,6 +820,9 @@ class CompContextTools(NukeContextTools):
 
 
 class InitCompJob(NukeLocalJob):
+    """
+    Initialize Nuke Scene
+    """
     inputs = flow.Param([], CompInputChoices).ui(editable=False)
     templates = flow.Param("None", CompTemplateChoices)
     reset = flow.Param(False).ui(editor='bool', editable=False)

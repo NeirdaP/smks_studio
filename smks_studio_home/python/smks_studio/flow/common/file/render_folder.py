@@ -326,6 +326,10 @@ class CreateNewRenderVersionAction(SmksAction):
 
 
 class RenderFolder(ReviewableFolder):
+    """
+    Reviewable Folder planned for rendering, it provides for instance
+    some actions to read the images sequence. It also handles layer folders
+    """
 
     render = flow.Parent(2)
 

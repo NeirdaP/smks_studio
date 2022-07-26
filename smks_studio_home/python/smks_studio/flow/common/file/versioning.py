@@ -1,6 +1,9 @@
 """
 Version System Interface
 
+See https://docs.google.com/document/d/1C6ls4Y-wbpC--SX9hgNx7i-3NHeCnBgV6nYEdhHELhQ/edit?usp=sharing
+to learn more about versioning
+
 .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 """
 import time
@@ -26,6 +29,9 @@ _TestFile = None
 
 
 def TestFile():
+    """
+    :return: a pseudo class which simulate a file
+    """
     global _TestFile
     from .file import File
 

@@ -177,6 +177,10 @@ class ExportSequenceAction(ConvertVideoAction):
 
 
 class ReviewableFolder(Folder):
+    """
+    Folder planned for reviewing some images
+    It stores some information to know how to read these images
+    """
 
     review = flow.Child(FolderReview)
     reviews = flow.Child(ReviewsFolder)
