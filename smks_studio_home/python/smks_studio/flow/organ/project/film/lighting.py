@@ -3,8 +3,10 @@ Lighting module
 """
 
 import os
+import re
 import shutil
 import logging
+import time
 
 import kabaret.flow as flow
 
@@ -18,6 +20,7 @@ from smks_studio.flow.common.file.vrak import VrakStage
 from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.jobs.local_job import GoToLastJobAction, MayaLocalJob,\
                                                     Jobs, RunJobAction, SingleRunningJobs
+from smks_studio.flow.muster.submit import VrakRenderEidsValue, UpdateEidsFromVrakAction
 from smks_studio.utils.process import watch_process
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 
@@ -25,6 +28,45 @@ from smks_studio.flow.common.action.maya_client_actions import MayaContext, Expo
 from .render import RenderFolder, RenderFolders, LightingMusterSubmit, RenderChoice, LayerChoice
 from smks_studio.flow.organ.project.film.anim import SaveRangeClientAction, UpdateRangeClientAction
 from smks_studio.flow.organ.project.shared.crowd import CheckSceneLicense
+
+
+def get_entities_id_from_vrak(vrak_path, entity_type, result_flag=None):
+    """
+    print Render items id of the vrak stage between result_flag
+    :param vrak_path: vrak stage path
+    :param entity_type: entity class name
+    :param result_flag: flag to print before and after result
+    """
+    import sys
+    import json
+
+    from slop.app.script_app import ScriptApp
+    from vrak import scene as vrak_scene
+
+    title = 'Get Entities IDs'
+
+    eids = []
+    do_reset = False
+    if not vrak_scene.Scene._THE_SCENE:
+        slop_app = ScriptApp(title=title, stage_to_open=vrak_path)
+        do_reset = True
+    else:
+        slop_app = vrak_scene.Scene._THE_SCENE._app
+    scene = slop_app.session().stage().scene(refreshed=True)
+
+    for item_id, item in scene.items():
+        if item.is_active() and item.is_branch_active() and (item.kind() == entity_type):
+            eids.append(item_id)
+    if result_flag:
+        sys.stdout.write(result_flag)
+        sys.stdout.write(json.dumps(eids))
+        sys.stdout.write(result_flag)
+
+    if do_reset:
+        vrak_scene.reset()
+        del slop_app
+    return eids
+
 
 class InitMode(flow.values.ChoiceValue):
 
@@ -1410,6 +1452,267 @@ class GoToLastInitJobAction(GoToLastJobAction):
         return [self._parent.init_jobs]
 
 
+class UpdateLayersFromVrakAction(UpdateEidsFromVrakAction):
+
+    _lighting = flow.Parent(2)
+
+    def get_vrak_stage(self):
+        return self._lighting.stage
+
+    def get_eids_value(self):
+        return self._settings.render_layer
+
+
+class VRSceneFileValue(flow.values.StringValue):
+
+    DEFAULT_EDITOR = "path"
+
+    _lighting = flow.Parent(2)  # type: Lighting
+
+    def _fill_ui(self, ui):
+        super(VRSceneFileValue, self)._fill_ui(ui)
+        shot = self._lighting.get_shot()
+        sequence = shot.sequence
+        film = sequence.film
+        vrscene_pattern = r"{}_{}_{}-lighting_*.vrscene".format(
+            film.name(), sequence.name(), shot.name()
+        )
+        ui["filters"] = vrscene_pattern
+
+
+class SubmitToQuarnotAction(SmksAction):
+    """
+    Submit a VRScene to Qarnot
+    It's more a Proof of Concept to check if we can script the submission of
+    a new task to the qarnot rendering system
+    You select a resources folder and a vrscene to render, it
+    will first synchronize the data in some "buckets" in the data-storage
+    provided by Qarnot, then it will create a "task".
+
+    You can learn more here:
+
+     * data S3: https://qarnot.com/fr/developers/develop/data
+     * SDK Python Qarnot: https://qarnot.com/documentation/sdk-python/index.html
+     * Qarnot V-Ray Standalone (https://blog.qarnot.com/v-ray-standalone-on-qarnot-documentation/)
+     * Qarnot tips: https://blog.qarnot.com/white-paper-3d-animation-and-vfx-on-qarnot/
+    """
+
+    _lighting = flow.Parent()  # type: Lighting
+
+    DEFAULT_MESSAGE = "Submit to an extern renderfarm\n" \
+                      "Specify the folder where you have the render resources " \
+                      "(textures, scenes, ...)"
+
+    SERVER_RCLONE = "I:/bin/rclone/rclone.exe"
+    LOCAL_RCLONE = "C:/software/rclone/rclone.exe"
+
+    # TODO: if many layers should be rendered, we need to handle them
+    # update_eids_from_vrak = flow.Child(UpdateEidsFromVrakAction)
+
+    # active .watched() in resources_folder to fill automatically the vrscene_file
+    resources_folder = flow.Param("").ui(editor="path", mode="d")
+    vrscene_file = flow.Param("", VRSceneFileValue).ui(editor="path", mode="r").watched()
+    job_name = flow.Param("")
+    # render_layers = flow.Param(VrakRenderEidsValue.get_default(), VrakRenderEidsValue)
+
+    _last_copy = flow.Param(0)
+
+    def child_value_changed(self, child_value):
+        if child_value is self.resources_folder:
+            vrscene_path = self._fast_find_vrscene()
+            if vrscene_path:
+                self.vrscene_file.set(vrscene_path)
+        elif child_value is self.vrscene_file:
+            vrscene = self.vrscene_file.get()
+            vrscene_basename = os.path.splitext(os.path.basename(vrscene))[0]
+            self.job_name.set(vrscene_basename)
+
+    def get_vrak_stage(self):
+        return self._lighting.stage
+
+    def _get_vray_exporter_entities(self):
+        """
+        Fetches from a bash vrak, all entities of type "VrayExporter"
+        :return: a list of Vrak Entities of type "VrayExporter"
+        """
+        from smks_studio.utils.python import get_call_script
+        import subprocess
+        import sys
+        import json
+
+        RESULT_FLAG = "-- Result --"
+
+        stage = self.get_vrak_stage()
+        stage_path = stage.get_valid_filename()
+        eids = []
+
+        if os.path.isfile(stage_path):
+            try:
+                import maya.cmds
+            except:
+                env = stage.vrak_edit.get_environment_dict('')
+                def_script, call_script = get_call_script(
+                    get_entities_id_from_vrak, vrak_path=stage_path, entity_type="VrayExporter",
+                    result_flag=RESULT_FLAG
+                )
+                try:
+                    result = subprocess.check_output([sys.executable, '-c',  def_script + '\n' + call_script], env=env,
+                                                  stderr=subprocess.STDOUT)
+                    result = str(result).split(RESULT_FLAG)[-2]
+                except subprocess.CalledProcessError:
+                    sys.stderr.write("Get render eids failed !\n")
+                else:
+                    eids = json.loads(result)
+            else:
+                os.environ.update(stage.vrak_edit.get_environment_dict(''))
+                eids = get_entities_id_from_vrak(stage_path, "VrayExporter")
+        return eids
+
+    def _fast_find_vrscene(self):
+        """
+        :return: a vrscene path corresponding to the parent shot within the
+        configured folder
+        """
+        resources_folder = self.resources_folder.get()
+        if not resources_folder or not os.path.isdir(resources_folder):
+            return ""
+
+        shot = self._lighting.get_shot()
+        sequence = shot.sequence
+        film = sequence.film
+
+        vrscene_pattern = r"{}_{}_{}-lighting_[a-zA-Z]+\.vrscene".format(
+            film.name(), sequence.name(), shot.name()
+        )
+        vrscene_matcher = re.compile(vrscene_pattern)
+
+        current_vrscene_basename = os.path.basename(self.vrscene_file.get())
+        if vrscene_matcher.match(current_vrscene_basename):
+            vrscene_matcher = re.compile(re.escape(current_vrscene_basename))
+
+        for item in os.listdir(resources_folder):
+            if vrscene_matcher.match(item):
+                return os.path.join(resources_folder, item)
+        for item in os.listdir(resources_folder):
+            if shot.name() in item and item.endswith(".vrscene"):
+                return os.path.join(resources_folder, item)
+        return ""
+
+    def _find_vrscene(self):
+        """
+        Find the vrscene file within the configured folder according to the
+        current vrak stage
+        Few slow, for now we rather use _fast_find_vrscene
+        """
+        resources_folder = self.resources_folder.get()
+        if not resources_folder or not os.path.isdir(resources_folder):
+            return ""
+
+        shot = self._lighting.get_shot()
+        sequence = shot.sequence
+        film = sequence.film
+
+        exporters = self._get_vray_exporter_entities()
+        exporters = [
+            "{}_{}_{}-lighting_{}.vrscene".format(film.name(), sequence.name(), shot.name(), e.rsplit('/', 1)[-1])
+            for e in exporters
+        ]
+
+        for item in os.listdir(resources_folder):
+            for exporter in exporters:
+                if item == exporter:
+                    return os.path.join(resources_folder, item)
+        for item in os.listdir(resources_folder):
+            if shot.name() in item and item.endswith(".vrscene"):
+                return os.path.join(resources_folder, item)
+        return ""
+
+    def get_rclone_executable(self):
+        """
+        Get the Rclone executable, copy from server if it does not exist in local
+        disk
+        :return: rclone executable path
+        """
+        if not os.path.exists(self.LOCAL_RCLONE):
+            file.copy_file(self.SERVER_RCLONE, os.path.dirname(self.LOCAL_RCLONE))
+        return self.LOCAL_RCLONE
+
+    def run(self, button):
+        import subprocess
+        import qarnot
+
+        if button == self.CANCEL:
+            return
+
+        shot = self._lighting.get_shot()
+        sequence = shot.sequence
+        film = sequence.film
+        image_settings = shot.get_settings().image.as_dict()
+
+        project_name = film.name()
+
+        rclone = self.get_rclone_executable()
+
+        # default configuration to connect rclone to the qarnot server
+        # see https://qarnot.com/fr/developers/develop/data > RClone section
+        subprocess.check_call([
+            rclone, "config", "create", "supa_qarnot",
+            "s3", "provider=Ceph", "access_key_id=it@supamonks.com",
+            "secret_access_key=0eecfca561f36a42a007e9342fa2ebe2c89f745dc36cb71bf216258dba9665f7",
+            "endpoint=storage.qarnot.com", "acl=public-read-write", "server_side_encryption=AES256"
+        ])
+
+        # https://rclone.org/commands/rclone_copy/
+        resources_folder = self.resources_folder.get()
+        if resources_folder:
+            if not os.path.isdir(resources_folder):
+                self.set_warning_message("{} is not a valid directory !")
+                return self.get_result(close=False)
+            remote_path = "supa_qarnot:{}_INPUTS/".format(project_name)
+            if time.time() - self._last_copy.get() < 60*60*24:  # one day ago
+                # speedup the copy if data was synchronized recently
+                subprocess.check_call([
+                    rclone, "copy", "--progress",
+                    "--max-age", "24h", "--no-traverse",
+                    resources_folder, remote_path
+                ])
+            else:
+                subprocess.check_call([
+                    rclone, "copy", "--progress",
+                    resources_folder, remote_path
+                ])
+            self._last_copy.set(time.time())
+
+        conn = qarnot.connection.Connection(
+            client_token="0eecfca561f36a42a007e9342fa2ebe2c89f745dc36cb71bf216258dba9665f7"
+        )
+        range = "{}-{}".format(*self._lighting.get_shot().get_montage().get_scene_range())
+        input_bucket = conn.retrieve_bucket('{}_INPUTS'.format(project_name))
+        output_bucket = conn.create_bucket('{}_OUTPUTS'.format(project_name))
+
+        vrscene = self.vrscene_file.get()
+        vrscene = os.path.relpath(vrscene, resources_folder)
+        vrscene_basename = os.path.splitext(os.path.basename(vrscene))[0]
+        output_path = "{}_{}/{}".format(sequence.name(), shot.name(), vrscene_basename)
+
+        task = conn.create_task(self.job_name.get(), 'vray-standalone-43', range)
+        task.resources.append(input_bucket)
+        task.results = output_bucket
+        task.constants["VRAY_FILE"] = vrscene  # Path to the V-Ray file (.vrscene) used for the render
+        task.constants["OUT_FILE"] = output_path  # Output name
+        task.constants["WIDTH"] = image_settings.get("width")
+        task.constants["HEIGHT"] = image_settings.get("height")
+        task.constants["FORMAT"] = "exr"
+        task.submit()
+        logging.getLogger("kabaret.smks_studio.render").info(
+            "Task submitted !\n"
+            "You can watch it here: https://render.qarnot.com/app/tasks/{}\n"
+            "Rendered images will be here: https://render.qarnot.com/app/buckets/{}/{}"
+                .format(task.uuid, output_bucket.uuid, os.path.basename(output_path))
+        )
+
+
+
 class Lighting(ShotTask):
 
     ICON = 'lighting'
@@ -1433,7 +1736,7 @@ class Lighting(ShotTask):
 
     with flow.group("Rendering"):
         submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
-
+        submit_to_qarnot = flow.Child(SubmitToQuarnotAction)
         render = flow.Child(LightingMusterSubmit)
 
         _sep = flow.Separator()
