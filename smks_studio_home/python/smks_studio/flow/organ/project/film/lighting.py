@@ -1531,6 +1531,10 @@ class SubmitToQuarnotAction(SmksAction):
         return self._lighting.stage
 
     def _get_vray_exporter_entities(self):
+        """
+        Fetches from a bash vrak, all entities of type "VrayExporter"
+        :return: a list of Vrak Entities of type "VrayExporter"
+        """
         from smks_studio.utils.python import get_call_script
         import subprocess
         import sys
@@ -1565,6 +1569,10 @@ class SubmitToQuarnotAction(SmksAction):
         return eids
 
     def _fast_find_vrscene(self):
+        """
+        :return: a vrscene path corresponding to the parent shot within the
+        configured folder
+        """
         resources_folder = self.resources_folder.get()
         if not resources_folder or not os.path.isdir(resources_folder):
             return ""
@@ -1591,6 +1599,11 @@ class SubmitToQuarnotAction(SmksAction):
         return ""
 
     def _find_vrscene(self):
+        """
+        Find the vrscene file within the configured folder according to the
+        current vrak stage
+        Few slow, for now we rather use _fast_find_vrscene
+        """
         resources_folder = self.resources_folder.get()
         if not resources_folder or not os.path.isdir(resources_folder):
             return ""
@@ -1615,6 +1628,11 @@ class SubmitToQuarnotAction(SmksAction):
         return ""
 
     def get_rclone_executable(self):
+        """
+        Get the Rclone executable, copy from server if it does not exist in local
+        disk
+        :return: rclone executable path
+        """
         if not os.path.exists(self.LOCAL_RCLONE):
             file.copy_file(self.SERVER_RCLONE, os.path.dirname(self.LOCAL_RCLONE))
         return self.LOCAL_RCLONE
@@ -1652,7 +1670,7 @@ class SubmitToQuarnotAction(SmksAction):
                 return self.get_result(close=False)
             remote_path = "supa_qarnot:{}_INPUTS/".format(project_name)
             if time.time() - self._last_copy.get() < 60*60*24:  # one day ago
-                # speedup the copy
+                # speedup the copy if data was synchronized recently
                 subprocess.check_call([
                     rclone, "copy", "--progress",
                     "--max-age", "24h", "--no-traverse",
