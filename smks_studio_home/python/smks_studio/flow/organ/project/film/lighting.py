@@ -1481,6 +1481,21 @@ class VRSceneFileValue(flow.values.StringValue):
 
 
 class SubmitToQuarnotAction(SmksAction):
+    """
+    Submit a VRScene to Qarnot
+    It's more a Proof of Concept to check if we can script the submission of
+    a new task to the qarnot rendering system
+    You select a resources folder and a vrscene to render, it
+    will first synchronize the data in some "buckets" in the data-storage
+    provided by Qarnot, then it will create a "task".
+
+    You can learn more here:
+
+     * data S3: https://qarnot.com/fr/developers/develop/data
+     * SDK Python Qarnot: https://qarnot.com/documentation/sdk-python/index.html
+     * Qarnot V-Ray Standalone (https://blog.qarnot.com/v-ray-standalone-on-qarnot-documentation/)
+     * Qarnot tips: https://blog.qarnot.com/white-paper-3d-animation-and-vfx-on-qarnot/
+    """
 
     _lighting = flow.Parent()  # type: Lighting
 
