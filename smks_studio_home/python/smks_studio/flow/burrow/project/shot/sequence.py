@@ -439,7 +439,7 @@ class CreateSequenceAction(SmksAction):
 
     _sequences = flow.Parent()
 
-    sequence_name = flow.Param('SEQ0001')
+    sequence_name = flow.Param('SQ001')
     connect_to_prod_tracker = indexed_relation(flow.Param(True, SendToProdTrackerValue), 10).ui(
         tooltip="Creates the sequence in production tracker if it does not already exist"
     )

@@ -639,7 +639,6 @@ class SendToProdTracker(ProdTrackerAction):
 
         start = product[2]
         duration = product[3] - product[2] + 1
-        self._fill_missing_frames(product, directory)
         return source_path, start, duration
 
     def get_sounds(self):
