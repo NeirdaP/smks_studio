@@ -202,7 +202,19 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
     if destination_name is not None:
         destination_folder = os.path.join(destination_folder, destination_name)
 
+    to_copy = []
+    errors = []
+
+    if skip_pattern:
+        skip_patterns = skip_pattern.split(',') if skip_pattern else []
+        skip_match = lambda name: any(fnmatch.fnmatch(name, pattern) for pattern in skip_patterns)
+    else:
+        skip_match = lambda name: False
+
     for root, dirs, files in os.walk(source):
+        for dir in dirs:
+            if skip_match(dir):
+                dirs.remove(dir)
 
         relative_dir = os.path.relpath(root, source)
         if relative_dir == '.':
@@ -211,8 +223,6 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
         else:
             new_root = os.path.join(destination_folder, relative_dir)
 
-        # logger("Copying %s -> %s (%d files)" % (os.path.abspath(root), os.path.abspath(new_root), len(files))
-        # logger("\tRoot: %s, Relative Dir: %s" % (os.path.abspath(root), relative_dir))
         do_it = False
         if if_exists_behavior != REPLACE_IF_EXISTS and os.path.exists(new_root):
             if if_exists_behavior == UPDATE_IF_EXISTS:
@@ -230,12 +240,25 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
                 pass
             do_it = True
         if do_it:
-            for j, file in enumerate(files):
-                if len(files) > 0:
-                    logger("Copy %s \nprogress:%s" % (relative_dir, str(100*(j+1)/len(files))))
-                copy_file(os.path.join(root, file), new_root, file, if_exists_behavior, None,
-                          skip_pattern=skip_pattern)
-            shutil.copystat(source, destination_folder)
+            to_copy += [
+                (os.path.join(root, file), os.path.join(new_root, file))
+                for file in files
+                if not skip_match(file)
+            ]
+
+    for j, copy_files in enumerate(to_copy):
+        src_file, dest_file = copy_files
+        logger("Copy %s \nprogress:%s" % (src_file, str(100*(j+1)/len(to_copy))))
+        try:
+            copy_file(src_file, dest_file, if_exists_behavior=if_exists_behavior)
+        except Exception as e:
+            errors.append((src_file, e))
+        shutil.copystat(source, destination_folder)
+
+    if errors:
+        raise RuntimeError("Following errors happened:\n * {}".format(
+            "\n * ".join("{}:{}".format(file, error) for file, error in errors)
+        ))
     return destination_folder
 
 

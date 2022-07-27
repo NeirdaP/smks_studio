@@ -170,6 +170,8 @@ class MailLogger(SMTPHandler):
     def send_mail(self, msg):
         import smtplib
 
+        return  # GMAIL does not allow sending mail from python anymore
+
         try:
             smtp = smtplib.SMTP_SSL(self.mailhost, self.mailport, timeout=self._timeout)
 
