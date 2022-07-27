@@ -277,5 +277,6 @@ class SmksProject(SmksObject, FolderMixin):
             rights_bat = os.path.join(
                 os.environ["SMKS_STUDIO_ROOT"], "bin", "set_project_folder_rights.bat"
             )
-            subprocess.check_call(["cmd", "/C", rights_bat, project_folder])
+            # do not execute this for now, wait for IT
+            # subprocess.check_call(["cmd", "/C", rights_bat, project_folder])
             logging.getLogger("kabaret.smks_studio.burrow").info("Project initialization completed")
