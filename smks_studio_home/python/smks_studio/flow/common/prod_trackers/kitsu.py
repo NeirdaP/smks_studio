@@ -138,6 +138,7 @@ class KitsuClient(ProdTrackerClient):
             self._token.set(gazu.log_in(self.login.get(), self._password.get()))
 
         self.project = gazu.project.get_project_by_name(self.project_name.get())
+        self.project = gazu.project.get_project(self.project["id"])
         if not self.project:
             raise ConnectionError("Cannot find project %s in Kitsu" % self.project_name.get())
         else:
@@ -1149,7 +1150,8 @@ class KitsuClient(ProdTrackerClient):
             color = '#%02X%02X%02X' % (random.randint(0, 255), random.randint(0, 255), random.randint(0, 255))
 
             status_dict = gazu.task.new_task_status(status_short_name, status_short_name, color)
-        gazu.project.add_task_status(self.project, status_dict)
+        self.project["task_statuses"].append(status_dict["id"])
+        gazu.project.update_project(self.project)
         self._update_status(clear_cache=True)
 
     def get_statuses_by_short_name(self):
