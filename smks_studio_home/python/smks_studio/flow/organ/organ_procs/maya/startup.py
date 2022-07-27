@@ -67,7 +67,7 @@ def install_kabaret_ui_client():
 
     global _SESSION
 
-    class SmksMayaSession(KabaretSession):
+    class SmksMayaGUISession(KabaretSession):
 
         SAVE_DELAYS = [3600, 4000, 5000, 6000, 7000]
         SAVE_MESSAGES = [
@@ -110,7 +110,7 @@ def install_kabaret_ui_client():
         def __init__(self, session_name='Kabaret', tick_every_ms=100):
             import time
 
-            super(SmksMayaSession, self).__init__(session_name, debug=False)
+            super(SmksMayaGUISession, self).__init__(session_name, debug=False)
             self.main_window_manager = None
             self.tick_every_ms = tick_every_ms
             self.show_view_action = None
@@ -242,7 +242,7 @@ def install_kabaret_ui_client():
             clean_maya_covid()
 
         def _on_cluster_connected(self):
-            super(SmksMayaSession, self)._on_cluster_connected()
+            super(SmksMayaGUISession, self)._on_cluster_connected()
             self.dispatch_event(
                 'cluster_connection',
                 cluter_name=self._cluster_actor.get_cluster_name()
@@ -262,11 +262,11 @@ def install_kabaret_ui_client():
         def log(self, context, *words):
             if 'cluster' in context.lower():
                 return
-            super(SmksMayaSession, self).log(context, *words)
+            super(SmksMayaGUISession, self).log(context, *words)
 
     print('Installing Kabaret Embedded Session')
     logging.getLogger('kabaret.smks_studio.maya').debug('Installing Kabaret Embedded Session')
-    _SESSION = SmksMayaSession(session_name="SmksMaya")
+    _SESSION = SmksMayaGUISession(session_name="SmksMaya")
     _SESSION.cmds.Cluster.connect_from_env()
 
     maya.utils.executeDeferred('import %s as startup;startup._SESSION.start();' % __name__)
@@ -278,7 +278,7 @@ def install_kabaret_batch_client():
 
     global _SESSION
 
-    class SmksMayaSession(KabaretSession):
+    class SmksMayaBashSession(KabaretSession):
 
         def _create_actors(self):
             '''
@@ -293,7 +293,7 @@ def install_kabaret_batch_client():
 
     print('Installing Kabaret Embedded Session')
     logging.getLogger('kabaret.smks_studio.maya').debug('Installing Kabaret Embedded Session')
-    _SESSION = SmksMayaSession(session_name="SmksMaya")
+    _SESSION = SmksMayaBashSession(session_name="SmksMaya")
     _SESSION.cmds.Cluster.connect_from_env()
 
 

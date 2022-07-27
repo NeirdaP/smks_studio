@@ -25,5 +25,6 @@ Smks Studio's Documentation
    :maxdepth: 1
 
    smks_studio/.index_classes.rst
+   smks_studio/.index_modules.rst
 * :ref:`modindex`
 * :ref:`search`

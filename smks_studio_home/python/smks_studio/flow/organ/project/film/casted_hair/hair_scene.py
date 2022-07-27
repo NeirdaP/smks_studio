@@ -12,7 +12,7 @@ from smks_kabaret.flow import SmksObject
 # smks_studio.flow.organ imports
 from smks_studio.utils.python import get_call_script
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
-from smks_studio.flow.common.action.maya_client_actions import SupaSaveClientAction
+from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClientAction
 
 from ..casted_task import CastedTaskMayaScene
 
@@ -165,4 +165,4 @@ class HairScene(CastedTaskMayaScene):
 
 class HairSceneTools(SmksObject):
     
-    supa_save = flow.Child(SupaSaveClientAction)
+    supa_save = flow.Child(MayaSupaSaveClientAction)

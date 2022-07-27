@@ -170,6 +170,7 @@ class MailLogger(SMTPHandler):
     def send_mail(self, msg):
         import smtplib
 
+        return   # disable for now, gmail does not allow anymore mail from unsecure app
         try:
             smtp = smtplib.SMTP_SSL(self.mailhost, self.mailport, timeout=self._timeout)
 

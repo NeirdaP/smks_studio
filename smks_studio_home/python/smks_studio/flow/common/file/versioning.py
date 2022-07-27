@@ -1,6 +1,9 @@
 """
 Version System Interface
 
+See https://docs.google.com/document/d/1C6ls4Y-wbpC--SX9hgNx7i-3NHeCnBgV6nYEdhHELhQ/edit?usp=sharing
+to learn more about versioning
+
 .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 """
 import time
@@ -26,6 +29,9 @@ _TestFile = None
 
 
 def TestFile():
+    """
+    :return: a pseudo class which simulate a file
+    """
     global _TestFile
     from .file import File
 
@@ -425,7 +431,7 @@ class VersioningSystem(smks_flow.SmksObject):
                     prefix = v[0]
         return '%s%03d' % (prefix, last + 1)
 
-    def get_direct_read_path(self, file, revision_path=False, in_repo=False):
+    def get_direct_read_path(self, file, revision_path=False, in_repo=True):
         """
         return the read path of the file
         :param file: smks_studio.flow.common.file.file.File object
@@ -1299,7 +1305,95 @@ class PublishAll(smks_flow.SmksAction):
         return result
 
 
+class VersionChoice(flow.values.ChoiceValue):
+    """
+    ChoiceValue which list named versions of a `Versionable`
+    override get_versionable to define the file from which we get the versions
+    """
+
+    STRICT_CHOICES = False
+    ALLOW_NEW_VERSION = True
+
+    _parent = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(VersionChoice, self).__init__(parent, name)
+        self._versions = []
+        self._last_update = 0
+        self.reset()
+        self._dirty = False
+
+    @classmethod
+    def get_default_value(cls):
+        return "<New Version>" if cls.ALLOW_NEW_VERSION else "<Last Version>"
+
+    def get_versionable(self):
+        """
+        Get the versionable object from which we get the versions
+        """
+        raise NotImplementedError()
+
+    def reset(self):
+        self.set_default_value(self.get_default_value())
+        super(VersionChoice, self).set(self.get_default_value())
+
+    def choices(self):
+        """
+        get work file versions and return it with an additional option for sending a new version.
+        It store the choices in a cache (because getting versions is slow),
+        but if the work file has changed between the last cache and now,
+        it will refresh the choices.
+        """
+        from smks_studio.flow.common.file import file_modification_date
+        scene = self.get_versionable()
+        file_date = file_modification_date(scene.path())
+
+        if file_date <= self._last_update:
+            return [self.get_default_value()]+self._versions
+
+        if not os.path.exists(scene.path()):
+            return [self.get_default_value()] if self.ALLOW_NEW_VERSION else ["!NO VERSION!"]
+
+        versions = scene.get_versions()
+        self._dirty = True
+        self._versions = versions
+        self._last_update = file_date
+        return [self.get_default_value()]+self._versions
+
+    def _get_versions(self):
+        if not self._versions:
+            return self.choices()
+        return self._versions
+
+    def set(self, value):
+        choices = self._versions
+        if not choices or value not in choices:
+            self.reset()
+        else:
+            super(VersionChoice, self).set(value)
+
+    def get_version(self):
+        if not self._versions:
+            self._get_versions()
+        value = self.get()
+
+        if value not in self._versions:
+            if self.ALLOW_NEW_VERSION:
+                value = self.get_versionable().compute_new_version()
+            else:
+                value = self._versions[0]
+
+        if '(' in value:
+            return value.split('(', 1)[0].strip()
+        return value
+
+
 class Versionable(smks_flow.SmksObject):
+    """
+    This flow.Object refer to a file which is versionable and use the actual
+    VersioningSystem to make backup, to lock the file and get information about
+    it such as versions history.
+    """
 
     sum_up = flow.Computed(cached=False).ui(editor='label', label='')
 
@@ -1401,12 +1495,22 @@ class Versionable(smks_flow.SmksObject):
         return "%s001" % default_prefix
 
     def can_publish(self):
+        """
+        :return: a boolean telling whether the versionable can be publish or not
+        and a string telling why
+        :rtype: tuple[bool, str]
+        """
         vs_system = self.root().project().versioning_system()
         if not vs_system.is_versioned(self):
             return False, "The file is not versioned"
         return vs_system.can_publish(self)
 
     def do_publish(self, publish_message, also_validate=False):
+        """
+        publish the file
+        :param str publish_message:
+        :param bool also_validate:
+        """
         vs_system = self.root().project().versioning_system()
 
         if not vs_system.is_versioned(self):
@@ -1502,6 +1606,8 @@ class Versionable(smks_flow.SmksObject):
         vs_system = self.root().project().versioning_system()
         valid_version = vs_system.get_valid_version()
         valid_revision = vs_system.get_version_revision(self, valid_version)
+        if not valid_revision:
+            return []
         return [ver for ver in vs_system.get_revision_versions(self, valid_revision) if ver != valid_version]
 
     def get_valid_version_entry(self):

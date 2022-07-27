@@ -494,18 +494,19 @@ class ProdTrackerStatusChoiceOption(flow.values.ChoiceValue):
     CHOICES = set()
 
     def __init__(self, parent, name):
-        super().__init__(parent, name)
-        prod_tracker = self.root().project().production_tracker_client()
-        prod_tracker._update_status()
-        for i, status in prod_tracker._status_by_name.items():
-            self.CHOICES.add(status['short_name'])
+        super(ProdTrackerStatusChoiceOption, self).__init__(parent, name)
+
+        if not self.CHOICES:
+            prod_tracker = self.root().project().production_tracker_client()
+            for status in prod_tracker.get_project_status().values():
+                self.CHOICES.add(status['short_name'])
 
     def get(self):
         value = super(ProdTrackerStatusChoiceOption, self).get()
-        if not value:
+        if not value and self.CHOICES:
             value = next(iter(self.CHOICES))
-
         return value
+
 
 class ProdTrackerSettings(SmksObject):
 

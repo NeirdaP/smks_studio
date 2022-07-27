@@ -119,7 +119,7 @@ class EditFile(ActionMirror):
 
 class InitWorkJob(OrganLocalJob):
 
-    _work = flow.Parent(2)
+    _work = flow.Parent(2)  # type: BaseWork
 
     update = flow.Param(False)
     do_publish = flow.Param(False)
