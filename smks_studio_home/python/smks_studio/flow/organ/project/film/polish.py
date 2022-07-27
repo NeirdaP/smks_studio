@@ -119,11 +119,14 @@ class CreateNewRenderVersionAction(flow.Action):
 
 class PolishRenderFolder(RenderFolder):
     
-    polish = flow.Parent()
+    polish = flow.Parent()  # type: Polish
     create_new_version_action = flow.Child(CreateNewRenderVersionAction).ui(hidden=True)
 
     show_path = flow.Child(ShowPathAction)
-    
+
+    def get_render_source(self):
+        return self.polish.script
+
     def path_dirname(self):
         return os.path.join(super(PolishRenderFolder, self).path_dirname(), 'render')
     

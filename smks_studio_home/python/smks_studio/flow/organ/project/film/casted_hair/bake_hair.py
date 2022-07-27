@@ -6,6 +6,7 @@ import os
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject
+from smks_studio.flow.common.file.versioning import VersionChoice
 
 from ..casted_task import CastedTaskFolder
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
@@ -108,56 +109,22 @@ class BakeHairJobs(Jobs):
         return ret
 
 
-class SubmitVersion(flow.values.ChoiceValue):
-
-    DEFAULT = '<New Version>'
-
+class SubmitVersion(VersionChoice):
     _owner = flow.Parent()
 
-    def __init__(self, parent, name):
-        super(SubmitVersion, self).__init__(parent, name)
-        self.versions = []
-
-    def choices(self):
-        scene = self._owner.get_scene()
-        self.versions = scene.get_versions()
-        return [self.DEFAULT]+self.versions
-
-    def _get_versions(self):
-        if not self.versions:
-            return self.choices()
-        return self.versions
+    def get_versionable(self):
+        return self._owner.get_scene()
 
     def set_new_version(self):
-        self.set(self._get_versions()[0])
+        self.reset()
 
-    def get(self):
-        v = super(SubmitVersion, self).get()
-        choices = self._get_versions()
-        if v not in choices:
-            v = choices[0]
-        return v
-    
-    def set(self, value):
-        choices = self._get_versions()
-        if value not in choices:
-            value = choices[0]
-        super(SubmitVersion, self).set(value)
-
-    def resolve_version(self):
-        value = self.get()
-        if value == self.DEFAULT:
-            value = self._owner.get_scene().compute_new_version()
-
-        if '(' in value:
-            return value.split('(',1)[0].strip()
-
-        return value
+    def resolved(self):
+        return self.get_version()
 
 
 class SubmitBakeHairAction(RunJobAction):
     
-    version = flow.Param(SubmitVersion.DEFAULT, SubmitVersion)
+    version = flow.Param(SubmitVersion.get_default_value(), SubmitVersion)
     validate_after_bake = flow.Param(True).ui(editor='bool')
 
     def get_scene(self):

@@ -129,7 +129,7 @@ class ImageSettings(BaseSettings):
     frame_rate = flow.Param(25)
     width = flow.Param(1920)
     height = flow.Param(1080)
-    color_space = flow.Child(ColorspaceSettings)
+    color_space = flow.Child(ColorspaceSettings)  # type: ColorspaceSettings
 
     def reset(self):
         self.frame_rate.set(25)
@@ -152,4 +152,7 @@ class ImageSettings(BaseSettings):
         self.frame_rate.set(image_settings.frame_rate.get())
         self.width.set(image_settings.width.get())
         self.height.set(image_settings.height.get())
+
+    def get_render_colorspace(self):
+        return self.color_space.rendering_space.get()
 

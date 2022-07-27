@@ -162,7 +162,7 @@ class SubmitBlenderRender(muster_submit.SubmitAction):
     sequence_settings = flow.Child(SequenceSettingsGroup)
     image_settings = flow.Child(muster_submit.ImageSettingsGroup)
 
-    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
+    version = flow.Param(muster_submit.SubmitVersion.get_default_value(), muster_submit.SubmitVersion)
     use_scene_settings = flow.BoolParam(True)
 
     def needs_dialog(self):
