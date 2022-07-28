@@ -822,24 +822,15 @@ def ensure_group_exists(group_path, messager):
 
 
 def ensure_is_casted(bank_name, asset_type, asset_name, ref_index,
-                     ref_namespace, for_anim_scene, namespaced_group=False, messager=None):
+                     ref_namespace, for_anim_scene, namespaced_group=False,
+                     reload_if_casted=False, messager=None):
     messager = messager or print_message
-    messager('Ensuring is casted: %r' % asset_name)
-    messager('Adding asset for anim: %r' % (for_anim_scene,))
-    messager('Bank: %r' % (bank_name,))
-    messager('Asset Type: %r' % (asset_type,))
-    messager('Asset Name: %r' % (asset_name,))
-    messager('Ref Index: %r' % (ref_index,))
-    messager('Ref Namespace: %r' % (ref_namespace,))
+    messager('Ensuring is casted: {}'.format(ref_namespace))
 
     import maya.cmds  # @UnresolvedImport
     from . import namespace
     from . import ent
     import os
-
-    # This get ride of namespaces left after unloading refs.
-    # I have no idea whether it is dangerous or not :P
-    namespace.prune_all()
 
     ROOT = ent.Ent.WORLD | '_ASSETS_'
     group = ROOT | bank_name | asset_type | asset_name | 'id' + str(ref_index)
@@ -852,9 +843,8 @@ def ensure_is_casted(bank_name, asset_type, asset_name, ref_index,
         raise ValueError("The For Anim scene does not exist on disk: %s" % (for_anim_scene,))
 
     new_nodes = ensure_reference(
-        for_anim_scene, ref_namespace, reload=True, messager=messager
+        for_anim_scene, ref_namespace, reload=reload_if_casted, messager=messager
     )
-    messager('=> Added.')
 
     # find the root dag objectslib of the referenced scene:
     roots = set()
