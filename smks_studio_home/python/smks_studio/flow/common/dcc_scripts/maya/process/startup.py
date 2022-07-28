@@ -450,6 +450,9 @@ def show_kabaret_context(*args):
 
 
 def restart_and_show_kabaret(*args):
+    """
+    Reload kabaret project code and reshow kabaret view
+    """
     import sys
     import smks_studio.flow
     from smks_studio.utils.python import rreload

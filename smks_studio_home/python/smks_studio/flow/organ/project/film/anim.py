@@ -422,6 +422,11 @@ class EditCastingAction(flow.Action):
 
 
 class ApplyCastingAction(SmksAction):
+    """
+    Read Casting and update the scene with casted assets
+    It is designed with generator and timer to let Maya
+    show progression during process
+    """
 
     ICON = 'casting'
     _anim = flow.Parent(2)
@@ -492,6 +497,10 @@ class ApplyCastingAction(SmksAction):
             self.success()
 
     def execute_step(self):
+        """
+        Execute one step of process_generator and restart a timer to run
+        later the next step
+        """
         from qtpy import QtCore
         if not self._process:
             self._process = self.process_generator()
