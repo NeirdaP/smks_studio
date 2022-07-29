@@ -280,6 +280,10 @@ class SmksFlowView(FlowView):
 
 
 class SmksFlowContextView(SmksFlowView):
+    """
+    Flow View for Kabaret Context in DCC, show a specific page specified
+    by the environment variable KABARET_CONTEXT_OID
+    """
 
     @classmethod
     def get_context_oid(cls):
@@ -287,7 +291,7 @@ class SmksFlowContextView(SmksFlowView):
 
     @classmethod
     def view_type_name(cls):
-        return 'Context'
+        return FlowView.view_type_name()
 
     def __init__(
         self, session, view_id=None, hidden=False, area=None,

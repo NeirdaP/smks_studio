@@ -281,10 +281,6 @@ class MayaFlowPage(QtWidgets.QWidget):
 
 class MayaFlowContextView(SmksFlowContextView):
 
-    @classmethod
-    def view_type_name(cls):
-        return FlowView.view_type_name()
-
     def build_top(self, top_parent, top_layout, header_parent, header_layout):
         pass
 
