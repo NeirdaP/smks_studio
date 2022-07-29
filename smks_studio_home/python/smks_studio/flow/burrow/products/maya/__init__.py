@@ -242,7 +242,7 @@ class MayaProduct(Product):
             except ValueError:
                 logger.warning("Cannot find asset for %s" % namespace)
                 continue
-            print("Find %s %s" % (sub_asset, id))
+
             casted = main_asset.casting.find(sub_asset, id)
             if not casted:
                 try:

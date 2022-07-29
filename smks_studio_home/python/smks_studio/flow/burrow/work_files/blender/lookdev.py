@@ -1027,7 +1027,6 @@ class BlenderLookdevWork(BlenderWork):
                 handled = True
 
             if ext == ".abc":
-                print("Import Alembic {}".format(input_path))
                 existing_objects = list(asset_collection.all_objects)
                 new_objects = alembic.import_alembic(alembic_path=input_path)
                 root_objects = [new_object for new_object in new_objects if not new_object.parent]
@@ -1036,7 +1035,6 @@ class BlenderLookdevWork(BlenderWork):
                                                    input.product.get().export_origin.get(),
                                                    input.product.get().scale_info.get())
             elif ext == ".fbx":
-                print("Import FBX {}".format(input_path))
                 existing_objects = list(asset_collection.all_objects)
                 bpy.ops.import_scene.fbx(filepath=input_path)
                 new_objects = bpy.context.selected_objects

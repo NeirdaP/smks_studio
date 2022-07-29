@@ -1067,6 +1067,12 @@ class ExistingActorsChoices(flow.values.MultiChoiceValue):
 
 
 class GenerateActorsAction(SmksAction):
+    """
+    Submit several Actors generations.
+
+    Select which actors to generate.
+    """
+
     ICON = "actor"
 
     _task = flow.Parent()

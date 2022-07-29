@@ -567,8 +567,6 @@ class NukeWork(Work):
                 pass
             nuke.scriptSave(comp_script)
 
-        print("MAIN READ", main_read)
-
         first, last = self.configure_nuke_script(worker)
         nodes = dict()
         all_nodes = nuke.allNodes("Read")

@@ -306,7 +306,6 @@ class ImportPrevizAction(SmksAction):
                     if not input_path.endswith('.ma') or not "Camera" in input_path:
                         continue
 
-                    print("Import camera %s" % input)
                     ns = 'UBI_CAM_{0}'.format(shot.name())
                     cmds.namespace(set=':')
                     utils.import_file(input_path, namespace=ns, parent=parent[0] if isinstance(parent, list) else parent)
@@ -367,7 +366,6 @@ class SaveRangeClientAction(flow.Action):
 
     def get_buttons(self):
         self.message.set('This will update the Montage range to match the scene playback range.')
-        print("TEST")
         return [self.OK]
 
     def run(self, button):
