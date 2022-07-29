@@ -35,7 +35,7 @@ class PolishTask(ShotProductTask):
 
     @classmethod
     def departments(cls):
-        from smks_studio.flow.common.user import UserDepartments
+        from smks_kabaret.flow.user import UserDepartments
         return [UserDepartments.FX]
 
     def available_work_types(self):

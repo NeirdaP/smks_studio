@@ -4,13 +4,12 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap, SmksObject
 
-from smks_studio.flow.common.file.path import FolderMixin, FileMixin
+from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.versioning import Versionable
 from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.jobs.local_job import PythonLocalJob, LocalJob, SingleRunningJobs
 
-import logging
 
 class SetPriorityAction(SmksAction):
     _input = flow.Parent()
@@ -394,7 +393,7 @@ class AddExternalFileAsInputsAction(SmksAction):
     CANCEL, OK = 'Cancel', 'Add'
 
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

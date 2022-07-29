@@ -29,7 +29,7 @@ def install_kabaret_ui_client():
     from smks_kabaret.flow.actors import SmksFlow  # ugly should have its own package
 
     from smks_studio.flow.common.dcc_scripts.houdini.gui.kabaret_gui import HoudiniFlowContextView, HoudiniWindowManager
-    from smks_studio.flow.common.user import UserType
+    from smks_kabaret.flow.user import UserType
 
     global _SESSION
 

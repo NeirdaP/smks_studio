@@ -128,7 +128,7 @@ class InitializeShortcut(ActionMirror):
 class InjectZtlFilesAction(InjectFileAction):
 
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -170,7 +170,7 @@ class ZTLFile(File):
 
 class InjectObjFilesAction(InjectFileAction):
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -199,7 +199,7 @@ class InjectObjFilesAction(InjectFileAction):
 
 class InjectFbxFilesAction(InjectFileAction):
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

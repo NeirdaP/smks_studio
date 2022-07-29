@@ -25,6 +25,8 @@ from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.task.tasks import CopyAssetsAction
 from smks_studio.flow.common.task import UpdateFromProdTracker, STATUS_DONE
 
+from smks_studio.flow.common.settings.montage import Montage
+
 from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, BlenderProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaAlembicBaked
 from smks_studio.flow.burrow.project.casting import Casting, CastingItem
@@ -41,64 +43,6 @@ from .lighting import LightingTask, ConfoAnimTask
 from .comp import CompTask
 from .fx import FXTask
 from .polish import PolishTask
-
-
-class Montage(SmksObject):
-    _shot = flow.Parent()
-
-    ICON = 'edit'
-
-    index = flow.Param(0).ui(hidden=True)
-    first = flow.Param(1)
-    fade_in = flow.Param(0).ui(hidden=True)
-    last = flow.Param(100)
-    fade_out = flow.Param(0).ui(hidden=True)
-    nb_frames = flow.Computed()
-    with flow.group("simulation"):
-        simulation_preroll = flow.Param(None)
-
-    def child_value_changed(self, child_value):
-        if child_value in (self.first, self.last):
-            self.nb_frames.touch()
-            return
-        super(Montage, self).child_value_changed(child_value)
-
-    def compute_child_value(self, child_value):
-        if child_value is self.nb_frames:
-            self.nb_frames.set(self.get_nb_frames())
-
-    def get_nb_frames(self):
-        return int(self.last.get() or 0) - int(self.first.get() or 0) + 1
-
-    def get_range(self):
-        return int(self.first.get()), int(self.last.get())
-
-    def get_scene_range(self):
-        try:
-            first = int(self._shot.get_settings().global_settings.shots_start_frame.get())
-        except (ValueError, TypeError):
-            first = None
-        if first is None:
-            first = self.first.get()
-            last = self.last.get()
-        else:
-            last = first + self.nb_frames.get() - 1
-        return int(first), int(last)
-
-    def get_range_with_preroll(self):
-        first, last = self.get_scene_range()
-        preroll = self.simulation_preroll.get()
-        if not preroll:
-            preroll = self._shot.get_settings().global_settings.simulation_preroll.get()
-        return first - preroll, last
-
-    def set_scene_range(self, first, last):
-        start_frame = self._shot.get_settings().global_settings.shots_start_frame.get()
-        if start_frame:
-            first = first - start_frame
-            last = last - start_frame
-        self.first.set(first)
-        self.last.set(last)
 
 
 class ShotTasks(Tasks):
@@ -495,7 +439,7 @@ class Shot(TasksGroupTask):
     _sequence = flow.Parent(2)
     _film = flow.Parent(4)
 
-    montage = flow.Child(Montage)
+    montage = flow.Child(Montage)  # type: Montage
     casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
     explore = flow.Child(ExploreEditAction)
@@ -853,7 +797,7 @@ class Shot(TasksGroupTask):
         return self.montage.get_scene_range()
 
     def set_scene_range(self, first, last):
-        self.montage.set_scene_rage(first, last)
+        self.montage.set_scene_range(first, last)
 
     def get_range_with_preroll(self):
         return self.montage.get_range_with_preroll()
@@ -1060,7 +1004,6 @@ class SyncShotsFromProdTracker(ProdTrackerAction):
         return super(SyncShotsFromProdTracker, self).get_buttons()
 
     def run(self, button):
-        import threading
 
         if button is self.CANCEL:
             return
@@ -1538,7 +1481,10 @@ class MakeUbiDelivery(CopyAssetsAction):
                     else:
                         # Put in to_copy files to copy and add to json_data the number of the validate version
                         scene_range = shot.montage.get_scene_range()
-                        bool_found_outputs = self._init_files_to_copy(compo, to_copy, logger, shot_name, json_data, scene_range)
+                        bool_found_outputs = self._init_files_to_copy(
+                            compo, to_copy, logger,
+                            shot_name, json_data, scene_range
+                        )
 
                 if self.get_fx_render.get():
                     try:
@@ -2272,7 +2218,7 @@ class Shots(Tasks):
         return self.settings
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserDepartments, UserType
+        from smks_kabaret.flow.user import UserDepartments, UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

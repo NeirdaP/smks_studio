@@ -6,6 +6,7 @@ import importlib
 
 import kabaret.flow as flow
 
+from smks_studio.flow.common.action.in_dcc_actions import SupaSaveClientAction
 from smks_studio.utils.python import get_call_script
 
 from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
@@ -45,44 +46,11 @@ class NukeToolActionScript(flow.Action):
         return False
 
 
-class SupaSaveAction(NukeToolActionScript):
-    _comp_parent = flow.Parent(2)
+class SupaSaveAction(SupaSaveClientAction):
 
-    publish_message = SmksRelative()
-    validate = SmksRelative()
-    status = SmksRelative()
-    CANCEL, OK = 'Cancel', 'Publish'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set('Save your work!\nClick "Validate" to trigger pipeline actions.')
-        return [self.CANCEL, self.OK]
-
-    def _get_publish_action(self, ):
-        try:
-            return self._comp_parent.script.publish
-        except AttributeError:
-            # It means that we are in Burrow and comp_parent is the comp work
-            return self._comp_parent.publish
-
-    def run(self, button):
-        if button == self.CANCEL:
-            return self.get_result(close=True)
-
-        if button == self.OK:
-            publish_action = self._get_publish_action()
-            return nuke_supa_save(publish_action, self.publish_message.get(), self.validate.get())
-
-    def get_child_relative_oid(self, relation):
-        publish_action = self._get_publish_action()
-        if relation is SupaSaveAction.publish_message:
-            return publish_action.publish_message.oid()
-        if relation is SupaSaveAction.validate:
-            return publish_action.validate.oid()
-        if relation is SupaSaveAction.status:
-            return publish_action.status.oid()
+    def _save_before_publish(self):
+        from smks_studio.flow.common.dcc_scripts.nuke import utils
+        utils.save_scene()
 
 
 class OpenLibraryBrowserAction(flow.Action):

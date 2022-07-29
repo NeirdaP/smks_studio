@@ -4,7 +4,6 @@
 
 import os
 import logging
-import getpass
 
 import kabaret.flow as flow
 
@@ -12,14 +11,14 @@ from smks_kabaret.flow import SmksObject, SmksAction
 from smks_kabaret.values import UserValue
 
 from smks_studio.flow.supalib.browser import LibraryView, OpenLibraryBrowserAction
-from ..user import UserType
+from smks_kabaret.flow.user import UserType
 
 from ..monkey_patch import MonkeyPatch
 
 from ..file.path import FolderMixin
 from ..browsing.browser import Browser
 from .environment_manager import EnvironmentManager
-from ..user import ReferencedUsers
+from smks_kabaret.flow.user import ReferencedUsers
 
 
 class Supalib(SmksObject):

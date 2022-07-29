@@ -7,6 +7,8 @@ import os
 import kabaret.flow as flow
 from smks_kabaret import flow as smks_flow
 from ..task import SmksTaskStatusChoice
+from .in_dcc_actions import SupaSaveClientAction
+
 from .video import VLC, QuickTime
 from .images import PDPlayer
 from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
@@ -41,7 +43,7 @@ class MayaToolActionScript(flow.Action):
 class ExportSelectionAction(flow.Action):
 
     _library = flow.Parent()
-    _context = flow.Parent(2)
+    _context = flow.Parent(2)  # type: MayaContext
 
     def __init__(self, parent, name):
         super(ExportSelectionAction, self).__init__(parent, name)
@@ -788,110 +790,11 @@ class OpenLibraryBrowserAction(flow.Action):
                                goto_target=self.target_id)
 
 
-class SupaSaveClientAction(flow.Action):
+class MayaSupaSaveClientAction(SupaSaveClientAction):
 
-    ICON = "rvs_publish"
-
-    _work = flow.Parent(2)
-    _context = flow.Parent()
-
-    publish_message = SmksRelative().ui(icon="message")
-    status = SmksRelative()
-    validate = flow.Param(True).ui(editor="bool", tooltip="Validate")
-
-    # TODO: use SmksRelative to use directly Publish action of the corresponding task
-    on_validate_options = smks_flow.SmksRelative(cached=True)
-
-    CANCEL, OK = 'Cancel', 'Publish'
-
-    def allow_context(self, context):
-        try:
-            self._get_publish_action()
-        except AttributeError:
-            return False
-        try:
-            import maya.cmds
-        except ImportError:
-            return False
-        return True
-
-    def get_child_relative_oid(self, relation):
-        # use on_validate_options of targeted publish action
-        if relation is SupaSaveClientAction.on_validate_options:
-            try:
-                self._get_publish_action()
-            except AttributeError:
-                pass
-            else:
-                options = self._get_publish_action().on_validate_options
-                if options:
-                    return options.oid()
-        if relation is SupaSaveClientAction.status:
-            return self._get_publish_action().status.oid()
-        if relation is SupaSaveClientAction.publish_message:
-            return self._get_publish_action().publish_message.oid()
-        return None
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        try:
-            import maya.cmds
-        except ImportError:
-            return [self.CANCEL]
-        try:
-            ok, message = self._context.sanity_check()
-            if not ok:
-                self.message.set("<font color='red'>%s</font>" % message)
-                return [self.CANCEL]
-        except AttributeError:
-            pass
-
-        try:
-            maya.cmds.file(save=True, type="mayaAscii")
-        except Exception as err:
-            maya.cmds.confirmDialog(title='Fail', message="Something went wrong while saving:\n   "
-                                                          "%s\n\nPublish aborted. " % err,
-                                    button=['Ok'], defaultButton='Ok', dismissString='Ok')
-            return [self.CANCEL]
-
-        publish_action = self._get_publish_action()
-        buttons = publish_action.get_buttons()
-        self.message.set(publish_action.message.get())
-        return buttons
-
-    def _get_publish_action(self):
-        try:
-            return self._work.publish
-        except AttributeError:
-            return self._context.get_edited_object().publish
-
-    def run(self, button):
-        publish_action = self._get_publish_action()
-
-        if button == publish_action.CANCEL:
-            return self.get_result(close=True)
-
-        if not self.publish_message.get():
-            self.message.set("<font color='red'>Please set a message</font>")
-            return self.get_result(close=False)
-
-        publish_message = publish_action.publish_message
-        validate = publish_action.validate
-        publish_message.set(self.publish_message.get())
-        validate.set(self.validate.get())
-
-        result = publish_action.run(publish_action.OK)
-        # Change status
-        self._context.get_work().get_task().status.set(self.status.get())
-
-        self.message.set(publish_action.message.get())
-        print(result, self.message.get())
-        return result
-
-    def get_task(self):
-        return self._context.get_task()
+    def _save_before_publish(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        maya_utils.save_scene()
 
 
 class SetStatusToWipAction(SmksAction):
@@ -911,27 +814,31 @@ class MayaContext(flow.Object):
     _work = flow.Parent()
     ICON = 'maya_tools'
 
-    _parent = flow.Parent()
+    _parent = flow.Parent()  # type: Task|Work
     status = SmksRelative().ui(hidden=True)
     init_settings = flow.Child(InitMayaSettings)
     library = flow.Child(MayaLibraryView).ui(hidden=True)
     open_library = flow.Child(OpenLibraryBrowserAction)
-    supa_save = flow.Child(SupaSaveClientAction)
+    supa_save = flow.Child(MayaSupaSaveClientAction)
 
     def get_child_relative_oid(self, relation):
         if relation is MayaContext.status:
-            return self.get_task().status.oid()
+            task = self.get_task()
+            return task.status.oid() if task else None
 
     def get_main_window(self):
         try:
             return self.root().session().main_window_manager.main_window
         except AttributeError as e:
             import logging
-            logging.getLogger('kabaret.smks_studio.maya').warn("Cannot find MainWindow: %r", e)
+            logging.getLogger('kabaret.smks_studio.maya').warning("Cannot find MainWindow: %r", e)
         return None
 
     def get_edited_object(self):
-        return self._parent.scene
+        try:
+            return self._parent.scene
+        except AttributeError:
+            return self._parent
 
     def get_library(self):
         return self.library
@@ -950,7 +857,14 @@ class MayaContext(flow.Object):
             pass
 
     def get_task(self):
-        return self._work.get_task()
+        """
+        Return the working task if available
+        :rtype: smks_studio.flow.common.task.Task|None
+        """
+        try:
+            return self._work.get_task()
+        except AttributeError:
+            return None
 
     def get_work(self):
         return self._work

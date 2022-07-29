@@ -1,3 +1,7 @@
+"""
+Utils to manipulate files and paths
+"""
+
 import fnmatch
 import os
 
@@ -122,9 +126,11 @@ def file_size(path):
 
 
 def copy_file(source, destination, destination_name='',
-              if_exists_behavior=REPLACE_IF_EXISTS, logger=None, ensure_dir_exists=False, skip_pattern=None):
+              if_exists_behavior=REPLACE_IF_EXISTS, logger=None,
+              ensure_dir_exists=True, skip_pattern=None):
     """
     Copy a source file into a folder
+
     :param (str) source: Source path
     :param (str) destination: Destination folder/file path
     :param (str) destination_name: Optional destination file name (otherwise it will take the source file name)
@@ -185,6 +191,7 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
                 logger=None, skip_pattern=None):
     """
     Copy a source folder with all its files to a destination folder
+
     :param (str) source: Source folder path
     :param (str) destination_folder: Destination folder path
     :param (str) destination_name: Optional additional folder
@@ -244,6 +251,7 @@ def targeted_search_n_replace(path, replacements, result_buffer, progress_visito
     Create new content by replacing file content according to the given replacements
     replacements should be a dict indexed with file positions for efficient search (if you don't have this information
     you can use a dict with only one key (0 for example)
+
     :param path: source file
     :param replacements: dict of (file position, iterable replacements (old, new))
     :param result_buffer: destination content, iterable list of new content texts (more efficient than a huge string)
@@ -378,6 +386,16 @@ def get_nuke_sequence_pattern(frame_path):
 
 
 def get_sequence_pattern(frame_path):
+    """
+    :return: a wildcard path which retrieve all frames/images similar to the given path
+
+        .. code-block: python
+            print(get_sequence_pattern("my/sequence/path/frame.001.png"))
+            # result: my/sequence/path/frame.*.png
+
+        see https://docs.python.org/3/library/fnmatch.html
+    :rtype: str
+    """
     matcher = seq_matcher()
     match = matcher.search(frame_path)
     if match:
@@ -502,10 +520,16 @@ def compute_smart_path(path, environ=None):
 
 def find_common_dirs(files, depth_lower_limit=3):
     """
+    find common folders among given files, for example:
+     * assets/textures/yolo/image1.png
+     * assets/textures/toto/image2.png
+     * assets/textures/foo/image3.png
+    will return assets/textures
+
     :param files:
     :param depth_lower_limit: find common dirs which depth is at least depth_limit
-    (ex: depth_lower_limit=3, P:/KABARET_PROJECTS/TED will not be returned but
-     P:/KABARET_PROJECTS/TED/banks will be)
+        (ex: depth_lower_limit=3, P:/KABARET_PROJECTS/TED will not be returned but
+        P:/KABARET_PROJECTS/TED/banks will be)
     :return:
     """
     import os

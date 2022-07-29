@@ -18,7 +18,6 @@ from smks_kabaret.flow import SmksAction
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
-from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.versioning import PublishAll
 from smks_studio.flow.common.task import Task as _Task
 
@@ -41,7 +40,7 @@ class TrashFolder(SmksAction):
     DEFAULT_MESSAGE = "This action will trash the folder allowing the creation of a clean versionned folder."
 
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         if not os.path.isdir(self._folder.path()):
             return False
         try:
@@ -140,7 +139,7 @@ class Task(_Task):
         return self.maya_context
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

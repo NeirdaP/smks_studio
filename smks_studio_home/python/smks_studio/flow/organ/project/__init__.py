@@ -38,25 +38,25 @@ class OrganProject(SmksProject):
     This Project describe three main step of the production: Creation of Assets/Actor, Creation of Shots and Editing
     """
 
-    open = flow.Child(Launchers).ui(hidden=True)
+    open = flow.Child(Launchers).ui(hidden=True)  # type: Launchers
 
     with flow.group('Common Ressources'):
 
         vraks = flow.Child(ProjVraks)
         nuke_templates = flow.Child(NukeTemplates)
 
-    preprods = flow.Child(Refs).ui(columns_width=(30, 70), auto_fit=False, hidden=True)
+    preprods = flow.Child(Refs).ui(columns_width=(30, 70), auto_fit=False, hidden=True)  # type: Refs
     prods = flow.Child(Prods).ui(columns_width=(30, 70), auto_fit=False, hidden=True)
 
-    banks = flow.Child(Banks).ui(columns_width=(30, 70), auto_fit=False, expanded=True)
-    films = flow.Child(Films).ui(sort_by="Name").ui(expanded=True)
+    banks = flow.Child(Banks).ui(columns_width=(30, 70), auto_fit=False, expanded=True)  # type: Banks
+    films = flow.Child(Films).ui(sort_by="Name").ui(expanded=True)  # type: Films
 
-    edith = flow.Child(Edith)
+    edith = flow.Child(Edith)  # type: Edith
     batches_map = flow.Child(BatchesMap)
 
     with flow.group('Tech'):
-        muster = flow.Child(Muster)
-        admin = flow.Child(Admin)
+        muster = flow.Child(Muster)  # type: Muster
+        admin = flow.Child(Admin)  # type: Admin
 
         _reversion_system = flow.Child(ReversionSystem)
         _versa_system = flow.Child(VersaSystem)

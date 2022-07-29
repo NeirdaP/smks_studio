@@ -12,8 +12,8 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, indexed_relation
 from smks_studio.flow.common.file.file import File
 
-from smks_studio.flow.common.user import UserType
-from smks_studio.flow.common.user import UserDepartments
+from smks_kabaret.flow.user import UserType
+from smks_kabaret.flow.user import UserDepartments
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.file.vrak import VrakStage
@@ -591,6 +591,12 @@ class Sequence(SmksObject, FolderMixin):
     def get_casting(self):
         return self.casting
 
+    def get_sequence(self):
+        """
+        compatibility with Shot class
+        """
+        return self
+
     def get_casting_info(self, base_casting=None):
         '''
         Return a dict of:
@@ -659,7 +665,7 @@ class CreateSequenceAction(SmksAction):
     DEFAULT_MESSAGE = "Create a new sequence:"
 
     def get_buttons(self):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         current_user = self.root().session().cmds.Flow.current_user()
 
         buttons = super(CreateSequenceAction, self).get_buttons()

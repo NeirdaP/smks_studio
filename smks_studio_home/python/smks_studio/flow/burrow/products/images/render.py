@@ -220,7 +220,7 @@ class RenderProduct(FolderProduct):
     open_with = flow.Child(OpenWithAction)
     play_video = flow.Child(OpenVideoWithAction)
     initialize_folder = flow.Child(InitializeRenderProductFolderAction)
-    update_action = flow.Child(flow.Object).ui(hidden=True)
+    generate_action = flow.Child(flow.Object).ui(hidden=True)
     files_list = flow.HashParam().ui(hidden=True)
     send_to_prod_tracker = flow.Child(SendToProdTracker)
     movie = flow.Child(RenderVideo)

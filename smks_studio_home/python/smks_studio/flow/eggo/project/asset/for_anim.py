@@ -256,8 +256,6 @@ class ForAnimRumbaNode(RumbaNode):
 
 
 def supa_check_shad_anim(message, status):
-    import smks_studio.flow.common.dcc_scripts.maya.utils as maya_module
-
     log_lines = []
     log = lambda txt, l=log_lines: (l.append(txt) or 1) and message.set('\n'.join(l))
     set_step = lambda txt: (log('### '+txt) or 1) and status.set('WIP: '+txt)
@@ -482,5 +480,5 @@ class ForAnim(AssetTask):
 
     @classmethod
     def departments(cls):
-        from smks_studio.flow.common.user import UserDepartments
+        from smks_kabaret.flow.user import UserDepartments
         return [UserDepartments.SETUP]

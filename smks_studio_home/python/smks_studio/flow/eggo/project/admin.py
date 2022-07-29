@@ -80,7 +80,7 @@ class ReversionAdmin(SmksObject):
     create_mount_script = flow.Child(CreateMountScriptAction)
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -261,7 +261,7 @@ class EggoActions(SmksObject):
     reload = flow.Child(ReloadEggoAction)
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -308,7 +308,7 @@ class InitializeProject(flow.Action):
         return True
 
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -500,7 +500,7 @@ class Admin(SmksObject):
     versioning_system = flow.Child(VersioningSettings)
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

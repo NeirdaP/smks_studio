@@ -8,7 +8,7 @@ import kabaret.flow as flow
 from ..casted_task import CastedTaskMayaScene
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
-from smks_studio.flow.common.action.maya_client_actions import MayaContext, SupaSaveClientAction
+from smks_studio.flow.common.action.maya_client_actions import MayaContext, MayaSupaSaveClientAction
 from smks_studio.flow.common.action.images import PDPlayer, MrViewerBABs
 from smks_studio.flow.common.action.video import VLC
 
@@ -212,7 +212,7 @@ class ShowPlayBlastManager(anim.ShowPlayBlastManager):
         return self._task.cfx
 
 
-class CFXSupaSaveClientAction(SupaSaveClientAction):
+class CFXMayaSupaSaveClientAction(MayaSupaSaveClientAction):
 
     def _get_publish_action(self):
         return self._task.cfx.publish
@@ -222,7 +222,7 @@ class CFXSceneTools(MayaContext):
 
     playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')
     create_cfx_export_set = flow.Child(CreateCFXExportSetAction)
-    supa_save = flow.Child(CFXSupaSaveClientAction)
+    supa_save = flow.Child(CFXMayaSupaSaveClientAction)
 
 
 class CFXPlayBlastGroup(OrganPlayBlastGroup):

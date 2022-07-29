@@ -236,7 +236,7 @@ You can change the following Job parameters:
     image_settings = flow.Child(ImageSettingsGroup)
 
     sep = flow.Separator()
-    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
+    version = flow.Param(muster_submit.SubmitVersion.get_default_value(), muster_submit.SubmitVersion)
 
     def __init__(self, parent, name):
         super(CompSubmitAction, self).__init__(parent, name)
@@ -635,8 +635,9 @@ class NukeWork(Work):
         import os
 
         from smks_studio.flow.common.dcc_scripts.nuke import utils, smks_nodes
+        from smks_studio.flow.common.dcc_scripts.nuke.py_render.out_config import OutConfig
+
         from smks_studio.flow.burrow.project.shot.comp import CompTask
-        from smks_studio.flow.organ.organ_procs.nuke.py_render.out_config import OutConfig
 
         write_node = None
         out_node = nuke.toNode("Out")
