@@ -510,14 +510,17 @@ class SendToProdTracker(ProdTrackerAction):
         from time import strftime
         from time import gmtime
 
+        logger = logging.getLogger("kabaret.smks_studio.images")
+        logger.info("Sending movie to Kitsu\nprogress:0")
+
         source_path, start, duration = self.get_product_images_info()
         directory = os.path.dirname(source_path)
 
+        logger.info("Analyse images\nprogress:10")
         meta_files = glob.glob1(directory, "*.meta")
         meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
 
         data = {}
-        logger = logging.getLogger("kabaret.smks_studio.images")
         logger.debug("Loading meta: %r" % meta_file)
         if os.path.exists(meta_file):
             with open(meta_file) as fp:
@@ -550,26 +553,39 @@ class SendToProdTracker(ProdTrackerAction):
         sounds = self.get_sounds()
 
         if supa_burnin:
+            logger.info("Generating Burn'in\nprogress:15")
+            user_name = self.root().session().cmds.Flow.current_user()['full_name']
+            user_name = "Virginie D'Arnouville"
             try:
                 version = self._product.get_valid_versions()[1]
             except IndexError:
                 version = self._product.get_valid_versions()[0]
             parameters["supa_burnin"] = self.generate_supa_burnin_command(date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
                                                                           version=version,
-                                                                          user=self.root().session().cmds.Flow.current_user()['full_name'],
+                                                                          user=user_name,
                                                                           fps=fps,
                                                                           start_frame=start,
                                                                           end_frame=start+duration-1)
-        ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, movie_format,
-                                      sounds=sounds, **parameters)
+
+        logger.info("Converting Video\nprogress:20")
+        try:
+            ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, movie_format,
+                                          sounds=sounds, **parameters)
+        except Exception as e:
+            logger.info("Converting Video failed !\nprogress:100")
+            raise e
+
+        logger.info("Copy to Server\nprogress:75")
         try:
             copy_file(movie_path, self._product.movie.path())
         except AttributeError as e:
             logger.error(e)
         else:
+            logger.info("Sending to Prod Tracker\nprogress:90")
             self._product.movie.do_publish("Created preview movie to send to production tracker", also_validate=True)
             movie_path = self._product.movie.path()
 
+        logger.info("Movie sent !\nprogress:100")
         return movie_path
 
     def _fill_missing_frames(self, product):
