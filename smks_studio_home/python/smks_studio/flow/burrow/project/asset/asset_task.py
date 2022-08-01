@@ -168,8 +168,6 @@ class AddGeometryInput(SmksAction):
                     id_number += 1
             self.namespace.set("{}{:03d}".format(task_name, id_number))
 
-
-
     def run(self, button):
         if button is self.CANCEL:
             return
