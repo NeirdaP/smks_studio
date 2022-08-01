@@ -313,6 +313,9 @@ class BlenderActorRenderProxy(BlenderActor):
 
 class MayaActor(MayaProduct):
 
+    def get_environment_namespace(self):
+        return "Anim"
+
     def get_setup_input(self):
         from .setup import SetupTask, SetupProduct, MayaProduct
         setup_task = self._asset.get_task_of_type(SetupTask)
