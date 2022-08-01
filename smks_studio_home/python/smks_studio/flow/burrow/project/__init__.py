@@ -280,6 +280,18 @@ class CommonResources(SmksObject, FolderMixin):
     def path_basename(self):
         return super(CommonResources, self).path_basename().upper()
 
+    def publish_all(self, message, also_validate=False):
+        from smks_studio.flow.common.file.file import Versionable
+
+        for child in self._relations:
+            if not isinstance(child, flow.Child):
+                continue
+            if issubclass(child.related_type, Versionable):
+                file = getattr(self, child.name)
+                if not file.can_publish()[0]:
+                    continue
+                file.do_publish(message, also_validate)
+
     def get_anim_bank_folder_path(self, create=True):
         path = self.library.anim.path()
         if create:
@@ -470,7 +482,7 @@ class BurrowProject(SmksProject):
                                    default_height=250, auto_fit=False)
 
     films = flow.Child(Films).ui(expanded=True, show_filter=True)
-    common_resources = flow.Child(CommonResources)
+    common_resources = flow.Child(CommonResources)  # type: CommonResources
 
     with flow.group('Tech'):
         batches = flow.Child(Batches)
@@ -547,6 +559,10 @@ class BurrowProject(SmksProject):
                         value = getattr(statuses, param.name)
                         client.ensure_status_exists(value.get())
         return client
+
+    def init_folders(self, progress_visitor=None):
+        super(BurrowProject, self).init_folders()
+        self.common_resources.publish_all("Initialize Project", True)
     
     def update_current_user_tasks(self):
         return

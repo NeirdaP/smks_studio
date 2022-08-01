@@ -1,9 +1,16 @@
+"""
+Override of kabaret.app.actors, it overrides especially Flow, FlowCmds and HomeRoot.
+"""
+
 import getpass
 import json
 import logging
 import os
 
 from kabaret.app._actor import Actor
+from kabaret.app.actors.flow.utils import import_object
+from kabaret.app.actors.flow.actor import ProjectRoot
+
 from six import text_type as unicode
 
 from kabaret import flow
@@ -18,17 +25,36 @@ from .user import Users, User
 
 
 class SmksFlowCmds(FlowCmds):
-    pass
+    """
+    Override of FlowCmds. In kabaret you can use "commands", which are abstract
+    actions which will ask backend to do something and/or returns a result. (For now,
+    this system is notrelevant anymore because frontend and backend are in the
+    same programs, but would be usefull if they are separated (which was the case
+    in Kabaret 1) `FlowCmds` register some commands which can be called like this
+
+    ```python
+    global_settings = self.root().session().cmds.Flow.get_global_settings()
+    maya_license_info = global_settings.get("maya_license_info")
+    ```
+
+    While the commands are planned for working in separated front and back, the
+    returned data should be native type (int, bool, str, list, dict, ...)
+    """
 
 
 @SmksFlowCmds.cmd
 class Get_Global_Settings(Cmd):
+    """
+    Return the cross-projects settings as a dict
+    Please see smks_kabaret.flow.actors.FlowSettings which is the object
+    from which we fetch the settings
+    """
 
     def _decode(self, *args, **kwargs):
         pass
 
     def _execute(self):
-        return self.actor().home_root().Home.settings.as_dict()
+        return self.actor().get_settings_dict()
 
 
 @SmksFlowCmds.cmd
@@ -595,46 +621,12 @@ class GoToUsersAction(flow.Action):
         return self.get_result(goto=self._home.users.oid())
 
 
-class Settings(flow.Object):
-
-    _maya_licenses = flow.HashParam()
-    _licenses_sheet_last_update = flow.Param(0)
-
-    maya_licenses_sheet = flow.Param(r"P:\SYSTEM\MayaLicWorkstation.csv")
-
-    def __init__(self, parent, name):
-        import time
-        import logging
-        import csv
-
-        from smks_studio.utils.file import file_modification_date
-        super(Settings, self).__init__(parent, name)
-
-        licenses_path = self.maya_licenses_sheet.get()
-        if licenses_path and os.path.isfile(licenses_path):
-            modif_date = file_modification_date(licenses_path)
-            if modif_date > self._licenses_sheet_last_update.get():
-                self._licenses_sheet_last_update.set(time.time())
-                with open(licenses_path, 'r') as csvfile:
-                    csv_reader = csv.reader(csvfile, delimiter=':')
-                    for row in csv_reader:
-                        self._maya_licenses.set_key(row[0].lower(), row[1:])
-                logging.getLogger('kabaret.smks_studio.sequence').debug("CSV imported from %r" % licenses_path)
-
-    def get_maya_license_info(self):
-        hostname = os.getenv("HOSTNAME") or os.getenv("COMPUTERNAME")
-        try:
-            return self._maya_licenses.get_key(hostname.lower())
-        except (ValueError, KeyError):
-            return ""
-
-    def as_dict(self):
-        return dict(
-            maya_license_info=self.get_maya_license_info()
-        )
-
-
 class SmksHome(button_home.ButtonHome):
+    """
+    The really first page displayed when using SmksFlow actor in a
+    kabaret session
+    """
+
     back = flow.Child(flow.Action).ui(hidden=True)
     switch_display = flow.Child(SwitchDisplayAction)
     go_to_users = flow.Child(GoToUsersAction).ui(label="Users")
@@ -644,7 +636,89 @@ class SmksHome(button_home.ButtonHome):
     projects = flow.Child(OrganProjectMap).ui(expanded=True)
     projects_settings = flow.Child(ProjectsSettings).ui(hidden=True)
     users = flow.Child(UsersMap).ui(expanded=True)
-    settings = flow.Child(Settings)
+
+    def _fill_ui(self, ui):
+        from smks_studio.gui.smks_home_widget import SmksButtonHomePage
+        from smks_studio.flow.common.user import UserType
+
+        current_user = self.root().flow_actor.current_user()
+        ui['editable'] = current_user.type.get() >= UserType.LEAD_ARTIST
+        if self.use_custom_page:
+            ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
+
+
+class SmksHomeRoot(AbstractHomeRoot):
+    """
+    Supamonks root used in SmksFlow to have a SmksHome as first page.
+    see AbstractHomeRoot and kabaret.app.actors.flow.actor.Flow to learn more
+    """
+    Home = flow.Child(SmksHome)
+
+
+class FlowSettings(flow.Object):
+    """
+    Cross-projects settings, when fetching settings with FlowSettings.as_dict,
+    you can find:
+     * maya_license_info: the maya licence info of the current session
+     * project_folder_template: path of the project folder template we can be used
+     to initialize a project
+    """
+
+    _maya_licenses = flow.HashParam()
+    _licenses_sheet_last_update = flow.Param(0)
+
+    maya_licenses_sheet = flow.Param(r"P:\SYSTEM\MayaLicWorkstation.csv")
+    project_folder_template = flow.Param(r"I:\PIPE\[KABARET_PROJECT_TEMPLATE]")
+
+    def __init__(self, parent, name):
+        super(FlowSettings, self).__init__(parent, name)
+        self.refresh_licenses_credentials()
+
+    def as_dict(self):
+        return dict(
+            maya_license_info=self.get_maya_license_info(),
+            project_folder_template=self.project_folder_template.get()
+        )
+
+    def refresh_licenses_credentials(self):
+        """
+        Read the configured csv to update maya credentials list stored
+        in FlowSettings._maya_licenses
+        """
+        import time
+        import logging
+        import csv
+
+        from smks_studio.utils.file import file_modification_date
+
+        licenses_path = self.maya_licenses_sheet.get()
+        if licenses_path and os.path.isfile(licenses_path):
+            modif_date = file_modification_date(licenses_path)
+            if modif_date <= self._licenses_sheet_last_update.get():
+                return
+            self._licenses_sheet_last_update.set(time.time())
+            with open(licenses_path, 'r') as csvfile:
+                csv_reader = csv.reader(csvfile, delimiter=':')
+                for row in csv_reader:
+                    self._maya_licenses.set_key(row[0].lower(), row[1:])
+            logging.getLogger('kabaret.smks_studio.sequence').debug(
+                "CSV imported from %r" % licenses_path)
+
+    def get_maya_license_info(self):
+        """
+        get the current session credential for Maya
+        """
+        hostname = os.getenv("HOSTNAME") or os.getenv("COMPUTERNAME")
+        try:
+            return self._maya_licenses.get_key(hostname.lower())
+        except (ValueError, KeyError):
+            return ""
+
+
+class SettingsRoot(Root):
+
+    settings = flow.Child(FlowSettings)  # type: FlowSettings
+
 
     def _fill_ui(self, ui):
         from smks_studio.gui.smks_home_widget import SmksButtonHomePage
@@ -661,12 +735,19 @@ class SmksHomeRoot(AbstractHomeRoot):
 
 
 class SmksFlow(Flow):
+    """
+    Override of Flow actor. This object is a controller which give essential information
+    to display flow objects, especially through kabaret commands  (see SmksCmds).
+    It also overrides Root object to change a custom home page and add some other
+    roots objects to store cross-projects data like users and settings
+    """
 
     def __init__(self, session):
         super(SmksFlow, self).__init__(session, SmksHomeRoot)
         self.actor_name = Flow.__name__
         self._session._register_actor(self)
         self.users_root = None
+        self.settings_root = None  # type: SettingsRoot|None
 
     def _create_cmds(self):
         return SmksFlowCmds(self)
@@ -674,6 +755,7 @@ class SmksFlow(Flow):
     def on_session_connected(self):
         super(SmksFlow, self).on_session_connected()
         self.users_root = UsersRoot(self.create_project_value_store('_Users_'))
+        self.settings_root = SettingsRoot(self.create_project_value_store('_Settings_'))
         self.users_root.set_session(self.session())
         self.users_root.add_object_touched_handler(self._on_object_touched)
 
@@ -744,6 +826,20 @@ class SmksFlow(Flow):
             'ProjectSettings', project_name, current_settings
         )
 
+    def get_settings(self):
+        """
+        Get cross-projects settings object
+        :rtype: FlowSettings
+        """
+        return self.settings_root.settings
+
+    def get_settings_dict(self):
+        """
+        Get cross-projects settings dict
+        :rtype: dict
+        """
+        return self.settings_root.settings.as_dict()
+
     def get_users_info(self):
         users = self.users_root.users.mapped_items()
         ret = []
@@ -778,9 +874,18 @@ class SmksFlow(Flow):
         return self.users_root.find_user(*args, **kwargs)
 
     def get_object(self, oid):
+        """
+        Override for getting objects from UserRoot and SettingsRoot in addition
+        to classic HomeRoot
+        """
         if oid and oid.startswith(self.users_root.users.oid()):
             try:
                 return self.users_root._mng.get_object(oid)
+            except (flow.MissingChildError, flow.MissingRelationError):
+                raise
+        if oid and oid.startswith(self.settings_root.settings.oid()):
+            try:
+                return self.settings_root._mng.get_object(oid)
             except (flow.MissingChildError, flow.MissingRelationError):
                 raise
         return super(SmksFlow, self).get_object(oid)
@@ -817,8 +922,6 @@ class SmksFlow(Flow):
 
     def get_project_root(self, project_name, reload_first=False):
         import traceback
-        from kabaret.app.actors.flow.utils import import_object
-        from kabaret.app.actors.flow.actor import ProjectRoot
 
         try:
             return self.project_roots[project_name]
