@@ -639,7 +639,7 @@ class SmksHome(button_home.ButtonHome):
 
     def _fill_ui(self, ui):
         from smks_studio.gui.smks_home_widget import SmksButtonHomePage
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
 
         current_user = self.root().flow_actor.current_user()
         ui['editable'] = current_user.type.get() >= UserType.LEAD_ARTIST
