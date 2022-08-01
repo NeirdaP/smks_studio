@@ -57,7 +57,7 @@ def repath_broken_textures(job, messager=None):
                                             ignore=lambda dir, files:
                                             [f for f in files if
                                              not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
-                            print("COPY !", path, copy_dir)
+
                             output.file.do_publish("Auto Publish", True)
                             shutil.rmtree(path)
                             shutil.copytree(copy_dir, path,

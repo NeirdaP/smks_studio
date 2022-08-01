@@ -143,7 +143,6 @@ class BlenderBlastProduct(BlenderProduct):
                 scene.frame_current = end
         bpy.app.handlers.render_write.append(render_handler)
         camera = utils.get_camera([bpy.data.cameras[0].name])
-        print("CAMERA", camera, bpy.data.cameras[0].name)
 
         for scene in bpy.data.scenes:
             scene.camera = camera

@@ -19,10 +19,9 @@ from kabaret.app.actors.flow.actor import Flow, FlowCmds, Cmd
 from kabaret.app.actors.flow.generic_home_flow import AbstractHomeRoot
 from kabaret.app.actors.flow.generic_home_flow import ProjectsMap, CreateProjectAction, ProjectStatusChoiceValue
 
-from third_party import install_kabaret_fbp
 from kabaret.flow_button_pages import button_home
 
-from smks_studio.flow.common.user import Users, User
+from .user import Users, User
 
 
 class SmksFlowCmds(FlowCmds):
@@ -591,7 +590,7 @@ class SwitchDisplayAction(flow.Action):
     _home = flow.Parent()
 
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
 
         current_user = self.root().flow_actor.current_user()
         return UserType.get_level_of(current_user.type.get()) >= UserType.get_level_of(UserType.PROD)
@@ -610,7 +609,7 @@ class GoToUsersAction(flow.Action):
     _home = flow.Parent()
 
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
 
         current_user = self.root().flow_actor.current_user()
         return UserType.get_level_of(current_user.type.get()) >= UserType.get_level_of(UserType.PROD)
@@ -719,6 +718,20 @@ class FlowSettings(flow.Object):
 class SettingsRoot(Root):
 
     settings = flow.Child(FlowSettings)  # type: FlowSettings
+
+
+    def _fill_ui(self, ui):
+        from smks_studio.gui.smks_home_widget import SmksButtonHomePage
+        from smks_kabaret.flow.user import UserType
+
+        current_user = self.root().flow_actor.current_user()
+        ui['editable'] = current_user.type.get() >= UserType.LEAD_ARTIST
+        if self.use_custom_page:
+            ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
+
+
+class SmksHomeRoot(AbstractHomeRoot):
+    Home = flow.Child(SmksHome)
 
 
 class SmksFlow(Flow):

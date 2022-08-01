@@ -276,7 +276,6 @@ class ModInputs(AssetInputs):
 
 class MayaModContext(MayaContext):
 
-    supa_save = flow.Child(SupaSaveClientAction)
     add_to_BKSN = flow.Child(AddToBKSNAction)
     remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
 

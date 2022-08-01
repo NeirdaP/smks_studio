@@ -202,7 +202,7 @@ class VersaSystem(VersioningSystem):
             self.send_command('add_file "%s"' % file.path())
         data = json.dumps({
             'author': getpass.getuser(), 'message': "First Version",
-            'versions': [self.get_valid_version()], 'from_head': not file.is_folder()
+            'versions': [], 'from_head': not file.is_folder()
         })
         self.send_command(list2cmdline(["publish", file.path().replace('\\', '/'), data]))
 

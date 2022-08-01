@@ -106,7 +106,7 @@ class OnValidateOptions(flow.Object):
         self._mng.parent.touch()
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -122,14 +122,18 @@ class OnValidateOptions(flow.Object):
         for (child_oid, name, relation_type, is_action, is_map, ui_config) in relations:
             if relation_type == 'Param':
                 value = session.cmds.Flow.get_value(child_oid)
-                try:
-                    boolean = bool(value)
-                except (ValueError, TypeError):
-                    continue
+                if ui_config.get("editor_type") == "bool":
+                    try:
+                        value = bool(value)
+                    except (ValueError, TypeError):
+                        continue
+                    else:
+                        value = "<font color='#0A0'>ON</font>" if value \
+                            else "<font color='#A00'>OFF</font>"
                 else:
-                    value = "<font color='#0A0'>ON</font>" if boolean else "<font color='#A00'>OFF</font>"
-                result.append("\t%s:\t%s" % (name.replace('_', ' ').title(), value))
-        return '<ul>%s</ul>' % '\n'.join(['<li>%s</li>' % item for item in result])
+                    value = "<b>{}</b>".format(value)
+                result.append("\t{}:\t{}".format(name.replace('_', ' ').title(), value))
+        return '<ul>{}</ul>'.format('\n'.join(['<li>{}</li>'.format(item) for item in result]))
 
 
 class ActionMirror(flow.Action):

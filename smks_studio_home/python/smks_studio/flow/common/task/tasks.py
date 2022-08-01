@@ -629,6 +629,9 @@ class Tasks(SmksMap, FolderMixin):
         item = super(Tasks, self).add(name, object_type)
         try:
             self.set_mapped_score(name, self._parent.get_task_order(item))
+            logging.getLogger('kabaret.smks_studio.burrow').debug("Added {} = {}".format(
+                name, self._parent.get_task_order(item)
+            ))
         except AttributeError as e:
             logging.getLogger('kabaret.smks_studio.burrow').debug(str(e))
         return item

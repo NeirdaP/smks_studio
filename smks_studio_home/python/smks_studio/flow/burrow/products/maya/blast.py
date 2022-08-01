@@ -32,7 +32,10 @@ class SendAnimBlastToProdTracker(SendShotToProdTracker):
 
     def get_child_relative_oid(self, relation):
         if relation is SendAnimBlastToProdTracker.anim_type:
-            return self._task.get_default_work().publish.task.oid()
+            try:
+                return self._task.get_default_work().publish.task.oid()
+            except AttributeError:
+                return None  # publish action has no task parameter
         return super(SendAnimBlastToProdTracker, self).get_child_relative_oid(relation)
 
     def get_prod_tracker_task_id(self):
@@ -249,7 +252,7 @@ class MayaAnimBlastProduct(MayaProduct):
         from smks_studio.flow.burrow.project.asset.actors import MayaGPUActor, MayaGPUCacheActor, MayaLayoutActor
 
         source = self.main_source.get() or self.get_scene()
-        product_file = self.file.path()
+        destination_path = self.file.path()
 
         STEPS = 4
 
@@ -259,10 +262,12 @@ class MayaAnimBlastProduct(MayaProduct):
         cmds.optionVar(iv=('gpuCacheBackgroundReading', False))
         cmds.optionVar(iv=('gpuCacheBackgroundReadingAuto', False))
 
+        source_path = source.get_direct_read_path()
+
         if source:
-            maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+            maya_utils.open_scene(source_path, self.get_maya_settings(), worker.message)
         else:
-            maya_utils.open_new_scene(product_file, self.get_maya_settings(), worker.message)
+            maya_utils.open_new_scene(destination_path, self.get_maya_settings(), worker.message)
         cmds.optionVar(iv=('gpuCacheBackgroundReading', False))
         cmds.optionVar(iv=('gpuCacheBackgroundReadingAuto', False))
 

@@ -57,6 +57,13 @@ you can access to these files in the `Prod` section.
    :align: center
 
 
+.. toctree::
+   :caption: Contents
+   :maxdepth: 1
+
+   flow/organ/project/prod/.index.rst
+
+
 .. container:: wip
 
     DOC WIP

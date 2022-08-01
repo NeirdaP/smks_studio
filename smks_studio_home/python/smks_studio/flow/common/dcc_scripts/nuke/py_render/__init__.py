@@ -13,6 +13,8 @@ from __future__ import print_function
 
 import os
 import logging
+import sys
+
 
 def check_cache_path(cache_path):
     '''
@@ -59,19 +61,26 @@ def set_resolution(write_node, width, height):
     reformat['box_fixed'].setValue(True)
 
 
+def print_nuke(*args):
+    """
+    in write node callback, print() function does not work
+    this function write explicitly in stdout
+    """
+    sys.stdout.write(" ".join(str(a) for a in args) + "\n")
+
+
 def prepare_write_node(write_node):
     # TODO: SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE should be obsolete
     import nuke  # @UnresolvedImport
     from .out_config import OutConfig
 
-    logger = logging.getLogger('kabaret.burrow.nuke')
     out_config_name = os.environ.get("SMKS_RENDER_OUT_CONFIG_NAME") or \
                       os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME')
-    logger.debug("Render config name", out_config_name)
-    logger.debug('Preparing Write Node', write_node.name())
+    print_nuke("Render config name", out_config_name)
+    print_nuke('Preparing Write Node', write_node.name())
 
     out_sequence = os.environ.get("SMKS_RENDER_OUT_PATH_%s" % write_node.name())
-    logger.debug("SMKS_RENDER_OUT_PATH_%s" % write_node.name())
+    print_nuke("SMKS_RENDER_OUT_PATH_%s" % write_node.name())
 
     if out_sequence:
         out_sequence = out_sequence.replace('__MUSTERENV_EQUAL__', '=')
@@ -91,7 +100,7 @@ def prepare_write_node(write_node):
         if ".exr" in extension:
             write_node["metadata"].setValue("all metadata")
 
-        logger.debug('Setting output path:', out_sequence)
+        print_nuke('Organ setting output path:', out_sequence)
         write_node['file'].fromUserText(out_sequence)
     else:
         write_node["disable"].setValue(1)

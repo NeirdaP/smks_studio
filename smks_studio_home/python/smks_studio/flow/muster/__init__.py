@@ -220,7 +220,7 @@ class Muster(SmksObject):
     _pools = flow.Param(['SUPA_ALL', 'SUPAFARM', 'NUKE'])
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

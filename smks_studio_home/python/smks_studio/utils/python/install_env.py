@@ -1,12 +1,17 @@
 from __future__ import print_function
 
+import sys
 
 SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
-DEFAULT_PYTHON2_DIR = r"I:\bin\PythonKBR"
+DEFAULT_PYTHON_DIR = r"I:\bin\PythonKBR"
 DEFAULT_PYTHON3_DIR = r"I:\bin\Python3KBR"
 
 NO_QT_ENV = "maya_env"
 QT_ENV = "smks_env"
+
+CORE_ENV = "core_env"
+GUI_ENV = "gui_env"
+IMAGES_ENV = "images_env"
 
 
 def get_effective_python_dir():
@@ -20,7 +25,7 @@ def get_effective_python_dir():
     if sys.version[0] == '2':
         system_python_dir = os.getenv("PYTHON2DIR")
         if not system_python_dir or not os.path.isdir(system_python_dir):
-            system_python_dir = DEFAULT_PYTHON2_DIR
+            system_python_dir = DEFAULT_PYTHON_DIR
     else:
         system_python_dir = os.getenv("PYTHON3DIR")
         if not system_python_dir or not os.path.isdir(system_python_dir):
@@ -28,12 +33,30 @@ def get_effective_python_dir():
     return system_python_dir
 
 
-def big_print(title):
+def big_print(title, *args):
     print("=" * 20)
-    print()
-    print("\t" + title)
-    print()
+    print("\t" + title, *args)
     print("=" * 20)
+
+
+def activate_env(activate_script):
+    import os
+    import sys
+    import site
+
+    bin_dir = os.path.abspath(os.path.join(activate_script, "..", ".."))
+    # strip away the bin part from the __file__, plus the path separator
+
+    os.environ["VIRTUAL_ENV"] = bin_dir  # virtual env is right above bin directory
+
+    # add the virtual environments libraries to the host python import mechanism
+    prev_length = len(sys.path)
+    path = os.path.realpath(os.path.join(bin_dir, "Lib", "site-packages"))
+    try:
+        site.addsitedir(path.decode("utf-8"))
+    except AttributeError:
+        site.addsitedir(path)
+    sys.path[:] = sys.path[prev_length:] + sys.path[0:prev_length]
 
 
 def install_environment(python_dir, env_name):
@@ -50,11 +73,12 @@ def install_environment(python_dir, env_name):
     import sys
     virtual_env_path = os.path.join(python_dir, env_name, "Scripts")
     if not os.path.isdir(virtual_env_path):
-        big_print("WARNING: Cannot find any python environment")
-        return
+        raise RuntimeError("Cannot find python environment for {}".format(virtual_env_path))
     activate_this = os.path.join(virtual_env_path, "activate_this.py")
-    big_print("INFO: Installation of Python environment: {}".format(activate_this))
-    exec(open(activate_this).read(), {'__file__': activate_this})
+    big_print("INFO: Installation of Python environment: {}".format(virtual_env_path))
+
+    activate_env(activate_this)
+
     try:
         import smks_studio
     except ImportError:
@@ -63,15 +87,41 @@ def install_environment(python_dir, env_name):
 
 def install_python_environment(env_name=QT_ENV):
     python_dir = get_effective_python_dir()
-    install_environment(python_dir, env_name)
+    try:
+        install_environment(python_dir, env_name)
+    except RuntimeError as e:
+        big_print("WARNING:", e)
 
 
 def install_maya_python_environment():
+    try:
+        import shiboken2
+        import shibokensupport.typing27 as typing27
+    except ImportError:
+        typing27 = None
+    else:
+        # if shiboken is available use it as typing module to avoid two
+        # typing modules which involve troubles
+        sys.modules["typing"] = typing27
     python_dir = get_effective_python_dir()
-    install_environment(python_dir, NO_QT_ENV)
+
+    try:
+        install_environment(python_dir, CORE_ENV)
+    except RuntimeError as e:
+        try:
+            install_environment(python_dir, NO_QT_ENV)
+        except RuntimeError:
+            big_print("WARNING:", e)
+
 
 
 def install_blender_environment():
     python_dir = get_effective_python_dir()
-    install_environment(python_dir, NO_QT_ENV)
+    try:
+        install_environment(python_dir, CORE_ENV)
+    except RuntimeError:
+        try:
+            install_environment(python_dir, NO_QT_ENV)
+        except RuntimeError as e:
+            big_print("WARNING:", e)
 

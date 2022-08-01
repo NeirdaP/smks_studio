@@ -7,14 +7,14 @@ import contextlib
 import logging
 
 import kabaret.flow as flow
-from smks_studio.flow.common.user import UserType
+from smks_kabaret.flow.user import UserType
 
 from smks_kabaret.flow import SmksAction
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.render_folder import RenderFolder
-from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer
+from smks_studio.flow.common.action.images import PDPlayer
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
 from smks_studio.flow.muster import submit as muster_submit
@@ -430,7 +430,7 @@ class RenderSubmitAction(muster_submit.SubmitAction):
     sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
     image_settings = flow.Child(muster_submit.ImageSettingsGroup)
 
-    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, LightingVersionChoice)
+    version = flow.Param(muster_submit.SubmitVersion.get_default_value(), LightingVersionChoice)
 
     def __init__(self, parent, name):
         super(RenderSubmitAction, self).__init__(parent, name)
