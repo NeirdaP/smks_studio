@@ -581,8 +581,11 @@ class ConvertVideo(object):
         :return: a "drawtext" complex filter for ffmpeg command line options
         :rtype: str
         """
-        return cls._generate_drawtext_filter("text={}".format(text), font, font_size,
-                                             x, y, font_color, stream_label)
+        text = text.replace(":", "\\:").replace("'", "\\'")
+        return cls._generate_drawtext_filter(
+            "text={}".format(text), font, font_size,
+            x, y, font_color, stream_label
+        )
 
     @classmethod
     def generate_frame_drawtext_filter(cls, start_number, text="%{frame_num}", font="Arial",
