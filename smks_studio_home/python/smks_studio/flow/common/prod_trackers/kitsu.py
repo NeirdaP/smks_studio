@@ -922,7 +922,7 @@ class KitsuClient(ProdTrackerClient):
                     task_type = gazu.task.get_task_type(task_id)
                 except gazu.exception.RouteNotFoundException:
                     continue
-                if task_type.get("for_shots"):
+                if task_type.get("for_entity") == "Asset":
                     gazu.task.new_task(asset, task_type)
 
         else:
