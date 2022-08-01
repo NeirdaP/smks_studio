@@ -557,10 +557,18 @@ class ConvertVideo(object):
                     "{text_parameter}" \
                    "'{stream_label}"
         return base_cmd.format(
-            stream_label=stream_label, font=font.replace(":", "\\:").replace("'", "\\'"),
+            stream_label=stream_label, font=font.replace(":", "\\:"),
             font_size=font_size, x=x, y=y,
             font_color=font_color, text_parameter=text_filter_parameter
         )
+
+    @classmethod
+    def _normalize_text_for_drawtext(cls, text):
+        return text.replace("\\", "\\\\") \
+            .replace('"', '""') \
+            .replace("'", "''") \
+            .replace("%", "\\%") \
+            .replace(":", "\\:")
 
     @classmethod
     def generate_drawtext_filter(cls, text, font="Arial", font_size=18, x="0", y="0",
@@ -581,7 +589,7 @@ class ConvertVideo(object):
         :return: a "drawtext" complex filter for ffmpeg command line options
         :rtype: str
         """
-        text = text.replace(":", "\\:").replace("'", "\\'")
+        text = cls._normalize_text_for_drawtext(text)
         return cls._generate_drawtext_filter(
             "text={}".format(text), font, font_size,
             x, y, font_color, stream_label
