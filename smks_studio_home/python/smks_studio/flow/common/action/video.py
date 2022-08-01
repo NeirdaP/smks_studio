@@ -557,7 +557,8 @@ class ConvertVideo(object):
                     "{text_parameter}" \
                    "'{stream_label}"
         return base_cmd.format(
-            stream_label=stream_label, font=font.replace(":", "\\:"), font_size=font_size, x=x, y=y,
+            stream_label=stream_label, font=font.replace(":", "\\:").replace("'", "\\'"),
+            font_size=font_size, x=x, y=y,
             font_color=font_color, text_parameter=text_filter_parameter
         )
 
