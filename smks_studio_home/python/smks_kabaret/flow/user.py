@@ -298,7 +298,8 @@ class UserType(flow.values.ChoiceValue):
     ARTIST, LEAD_ARTIST, TD, PROD, \
     TECH, SUP, OTHER = 'Artist', 'Lead Artist', 'TD', 'Prod', 'Tech', 'Sup', 'Other'
 
-    CHOICES = collections.OrderedDict([
+    CHOICES = collections.OrderedDict()
+    CHOICES.update([
         (OTHER, 0),
         (ARTIST, 1),
         (LEAD_ARTIST, 2),

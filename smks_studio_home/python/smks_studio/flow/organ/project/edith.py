@@ -7,7 +7,7 @@ from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 from smks_kabaret.values.choices import FilterChoices, ClearChoices, SelectAllChoices
 
 # smks_studio.flow.organ imports
-from smks_studio.flow.common.user import UserType
+from smks_kabaret.flow.user import UserType
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.browsing.browser import FolderBrowser
 from smks_studio.flow.common.file.path import FolderMixin
@@ -15,7 +15,7 @@ from smks_studio.flow.common.file.after_effects import AfterEffectsScript, Initi
 
 from smks_studio.utils.flow_utils import SyncWithDiskAction
 
-from smks_studio.flow.common.action.video import ConvertVideoAction, ConvertVideo, VideoPlayerChoice
+from smks_studio.flow.common.action.video import VideoPlayerChoice
 from .settings import Settings
 
 from smks_studio.flow.organ.project.film.shot import Shot

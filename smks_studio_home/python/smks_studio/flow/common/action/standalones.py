@@ -25,7 +25,9 @@ from smks_studio.flow.common.file.image import ColorSpaceConvertAction, MakeTXAc
 
 
 class EmptyMayaContext(MayaContext):
-    pass
+
+    def get_edited_object(self):
+        return None
 
 
 class OpenEmptyMayaAction(MayaEdit):

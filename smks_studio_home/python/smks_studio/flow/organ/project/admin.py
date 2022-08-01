@@ -87,7 +87,7 @@ class ReversionAdmin(SmksObject):
     create_mount_script = flow.Child(CreateMountScriptAction)
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -268,7 +268,7 @@ class OrganActions(SmksObject):
     reload = flow.Child(ReloadOrganAction)
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -315,7 +315,7 @@ class InitializeProject(flow.Action):
         return True
 
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -494,18 +494,19 @@ class ProdTrackerStatusChoiceOption(flow.values.ChoiceValue):
     CHOICES = set()
 
     def __init__(self, parent, name):
-        super().__init__(parent, name)
-        prod_tracker = self.root().project().production_tracker_client()
-        prod_tracker._update_status()
-        for i, status in prod_tracker._status_by_name.items():
-            self.CHOICES.add(status['short_name'])
+        super(ProdTrackerStatusChoiceOption, self).__init__(parent, name)
+
+        if not self.CHOICES:
+            prod_tracker = self.root().project().production_tracker_client()
+            for status in prod_tracker.get_project_status().values():
+                self.CHOICES.add(status['short_name'])
 
     def get(self):
         value = super(ProdTrackerStatusChoiceOption, self).get()
-        if not value:
+        if not value and self.CHOICES:
             value = next(iter(self.CHOICES))
-
         return value
+
 
 class ProdTrackerSettings(SmksObject):
 
@@ -537,7 +538,7 @@ class Admin(SmksObject):
     production_tracker = flow.Child(ProdTrackerSettings)
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

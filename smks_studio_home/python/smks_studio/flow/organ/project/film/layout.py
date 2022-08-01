@@ -45,9 +45,6 @@ class EditShotsMayaClientAction(flow.Action):
         return False
 
     def run(self, button):
-        import smks_studio
-        import os
-
         from smks_studio.flow.common.dcc_scripts.maya.gui.edit_shot_gui import create_panel
         editor = create_panel(self._layout)
         editor.setWindowTitle("Edit Shot")
@@ -301,7 +298,7 @@ class Layout(Anim):
 
     @classmethod
     def departments(cls):
-        from smks_studio.flow.common.user import UserDepartments
+        from smks_kabaret.flow.user import UserDepartments
         return [UserDepartments.ANIM]
 
 

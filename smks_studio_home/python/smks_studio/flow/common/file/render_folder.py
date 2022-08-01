@@ -11,7 +11,7 @@ from smks_kabaret.flow import SmksAction
 from smks_kabaret.utils import find_attr_in_parents
 
 # smks_studio.flow.organ imports
-from smks_studio.flow.common.file.reviewable import ReviewableFolder
+from smks_studio.flow.common.file.reviewable import ReviewableFolder, ExportSequenceAction
 from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer
 from smks_studio.flow.common.action.blender import BABBlenderEdit, BABBlenderContext
 from smks_studio.flow.common.action.nuke import NukePlayer
@@ -26,11 +26,14 @@ class FolderChoice(flow.values.ChoiceValue):
     def __init__(self, parent, name):
         super(FolderChoice, self).__init__(parent, name)
         self._folders_cache = dict()
+        self._folder_path = None
         self.set(None)
         self.set_default_value(None)
 
     def choices(self, update=False):
-        if not self._folders_cache:
+        read_path = self._layer.get_direct_read_path(in_repo=True)
+        if not self._folders_cache or read_path != self._folder_path:
+            self._folder_path = read_path
             self._folders_cache = self._layer.products(update=update)
             if not self._folders_cache:
                 logging.getLogger('kabaret.smks_studio').debug("No available sequence")
@@ -49,7 +52,7 @@ class FolderChoice(flow.values.ChoiceValue):
         return self._folders_cache[self.get()][1]
 
 
-class RenderLayerPlayer(PDPlayer):
+class RenderFolderPlayer(PDPlayer):
     _render_layer = flow.Parent()
     layer = flow.Param('', FolderChoice)
 
@@ -63,7 +66,7 @@ class RenderLayerPlayer(PDPlayer):
         return len(self.layer.choices()) > 1
 
     def get_buttons(self):
-        buttons = super(RenderLayerPlayer, self).get_buttons()
+        buttons = super(RenderFolderPlayer, self).get_buttons()
         if not len(self.layer.choices(update=True)):
             self.message.set("Cannot find any sequence to open :'(")
             return [self.CANCEL]
@@ -104,16 +107,16 @@ class BlenderAction(flow.Action):
         logger.info("Yolo")
 
 
-class RenderLayerBlenderContext(BABBlenderContext):
+class RenderFolderBlenderContext(BABBlenderContext):
     export = flow.Child(BlenderAction)
     a_param = flow.Param("")
 
 
-class RenderLayerBlenderEdit(BABBlenderEdit):
+class RenderFolderBlenderEdit(BABBlenderEdit):
     _layer = flow.Parent(2)
     _shot_task = flow.Parent(4)
 
-    _blender_context = flow.Child(RenderLayerBlenderContext)
+    _blender_context = flow.Child(RenderFolderBlenderContext)
 
     def get_settings_dict(self):
         return self._shot_task.get_settings().as_dict()
@@ -145,7 +148,7 @@ class PlayerProgramChoice(flow.values.ChoiceValue):
         return cls.CHOICES[0]
 
 
-class RenderLayerNukePlayer(NukePlayer):
+class RenderFolderNukePlayer(NukePlayer):
     _open_with = flow.Parent()
 
     def _get_edited_path(self, button):
@@ -158,14 +161,14 @@ class RenderLayerNukePlayer(NukePlayer):
         return images[2], images[3]
 
 
-class RenderLayerDJVPlayer(DJVPlayer):
+class RenderFolderDJVPlayer(DJVPlayer):
     _open_with = flow.Parent()
 
     def _get_edited_path(self, button):
         return self._open_with.get_images()[1]
 
 
-class RenderLayerMRViewer(MrViewer):
+class RenderFolderMRViewer(MrViewer):
     _open_with = flow.Parent()
 
     def _get_edited_path(self, button):
@@ -174,7 +177,7 @@ class RenderLayerMRViewer(MrViewer):
         return get_sequence_pattern(path)
 
     def get_environment_dict(self, button, for_rendering=False):
-        env_dict = super(RenderLayerMRViewer, self).get_environment_dict(button, for_rendering)
+        env_dict = super(RenderFolderMRViewer, self).get_environment_dict(button, for_rendering)
 
         try:
             image_settings = self._open_with.get_settings().image.as_dict()
@@ -203,10 +206,10 @@ class OpenRenderWith(SmksAction):
     _layer = flow.Parent()
     _shot_task = flow.Parent(3)
 
-    _nuke_player = flow.Child(RenderLayerNukePlayer)
-    _mr_viewer = flow.Child(RenderLayerMRViewer)
-    _djview = flow.Child(RenderLayerDJVPlayer)
-    _blender = flow.Child(RenderLayerBlenderEdit)
+    _nuke_player = flow.Child(RenderFolderNukePlayer)
+    _mr_viewer = flow.Child(RenderFolderMRViewer)
+    _djview = flow.Child(RenderFolderDJVPlayer)
+    _blender = flow.Child(RenderFolderBlenderEdit)
 
     player = flow.Param(PlayerProgramChoice.get_default(), PlayerProgramChoice)
 
@@ -277,16 +280,95 @@ class ValidateLastVersionNoDialogAction(ValidateLastVersionAction):
         self._folder.touch()
 
 
+class CreateNewRenderVersionAction(SmksAction):
+    """
+    Ask to the versioning to create a new named version and copy the path
+    of the new directory to the clipboard
+    """
+
+    _task = flow.Parent(2)
+    _folder = flow.Parent()  # type: RenderFolder
+
+    OK = 'Create'
+    DEFAULT_MESSAGE = "Create a new version"
+
+    def get_buttons(self):
+        buttons = super(CreateNewRenderVersionAction, self).get_buttons()
+        version = self._folder.compute_new_version()
+        try:
+            render_source = self._folder.get_render_source()
+        except NotImplementedError:
+            logging.getLogger("kabaret.smks_studio.render").debug(
+                "self._folder.get_render_source not implemented !"
+            )
+            self.message.set("Create version <b>{}</b>".format(
+                version
+            ))
+        else:
+            self.message.set("Create version <b>{}</b> and add this version flag to {}".format(
+                version, os.path.basename(render_source.path())
+            ))
+        return buttons
+
+    def run(self, button):
+        from smks_studio.utils import clipboard
+        vs_system = self.root().project().versioning_system()
+
+        self._folder.add_to_versioning()
+        version = self._folder.compute_new_version()
+        path = self._folder.create_new_version(version, False)
+        clipboard.copy(path)
+        try:
+            render_source = self._folder.get_render_source()
+        except NotImplementedError:
+            logging.getLogger("kabaret.smks_studio.render").debug(
+                "DEV: please punish a dev for not having implemented "
+                "self._folder.get_render_source()"
+            )
+        else:
+            vs_system.add_version_to_version(
+                render_source, version, vs_system.get_valid_version()
+            )
+
+        logging.getLogger("kabaret.smks_studio.file").info(
+            "New folder {} has been created\nIt has been copied to the clipboard".format(
+                os.path.basename(path)
+            )
+        )
+        self._task.touch()
+
+
+
+class ExportFolderAction(ExportSequenceAction):
+    """
+    Export a layer into a video
+    """
+    layer = flow.Param("", FolderChoice)
+
+    def get_images_product(self):
+        layer = self.layer.get()
+        if len(self.layer.choices()) > 1 and layer:
+            return self._folder.products(direct_path=True)[layer]
+        return super(ExportFolderAction, self).get_images_product()
+
+
 class RenderFolder(ReviewableFolder):
+    """
+    Reviewable Folder planned for rendering, it provides for instance
+    some actions to read the images sequence. It also handles layer folders
+    """
+
     render = flow.Parent(2)
+
+    create_new_version_action = flow.Child(CreateNewRenderVersionAction)
     open_with = flow.Child(OpenRenderWith).ui(label="Open With...")
-    open = flow.Child(RenderLayerPlayer)
+    open = flow.Child(RenderFolderPlayer)
+    export = flow.Child(ExportFolderAction)
     basename = flow.Param('').ui(editable=False)
 
     with flow.group('versioning'):
-        # Overide of the validate_last_version action of Versionable class
+        # Override of the validate_last_version action of Versionable class
         validate_last_version = flow.Child(ValidateLastVersionNoDialogAction)
-
 
     DEFAULT_PASS = ('rgb', 'rgba')
 
@@ -325,6 +407,13 @@ class RenderFolder(ReviewableFolder):
                             result.add(file)
                             break
         return list(result)
+
+    def get_render_source(self):
+        """
+        :return: the file from which we do the render
+        :rtype: smks_studio.flow.common.file.versioning.Versionable
+        """
+        raise NotImplementedError()
 
     def path_basename(self):
         basename = self.basename.get()

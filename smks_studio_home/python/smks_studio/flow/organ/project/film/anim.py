@@ -971,7 +971,7 @@ class RumbaSubmitInitializeAction(SubmitInitializeAction):
     Keep this action available but hide it for users
     """
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

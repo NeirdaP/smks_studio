@@ -12,13 +12,11 @@ import shutil
 
 from kabaret import flow
 
-from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksMap, SmksObject, SmksAction
 
 from smks_studio.flow.muster import Muster
 
 from smks_studio.flow.common.project import SmksProject
-from smks_studio.flow.common.task.tasks import Tasks, AddTask
 from smks_studio.flow.common.settings import BaseSettings
 from smks_studio.flow.common.settings.image import (
     ImageSettings, ImageExtensionValue, BlenderEngineValue, RenderDeviceValue
@@ -31,9 +29,7 @@ from smks_studio.flow.common.file.blender import BlenderCommonResource, BlenderR
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.file import Folder, File
 from smks_studio.flow.common.action.video import ConversionPresets
-from smks_studio.flow.common.file.substance import SubstanceProject
 from smks_studio.flow.common.file.substance import SubstanceCommonProject
-from smks_studio.flow.common.file.json_file import JsonFile
 from smks_studio.flow.common.file.json_file import JsonCommonResource
 
 from smks_studio.flow.burrow.project.shot.film import Films
@@ -330,8 +326,8 @@ class GlobalSettings(SmksObject):
     naming_convention = flow.Param([], NamingConventionChoices)
     shots_start_frame = flow.Param(None)
     bake_start_frame = flow.Param(None)
-    bake_samples = flow.Param(1)
-    simulation_preroll = flow.Param(101)
+    bake_samples = flow.IntParam(1)
+    simulation_preroll = flow.IntParam(101)
 
     def reset(self):
         self.shots_start_frame.set(None)
@@ -464,7 +460,7 @@ class Settings(BaseSettings):
         return result_dict
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

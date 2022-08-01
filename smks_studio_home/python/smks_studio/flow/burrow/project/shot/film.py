@@ -102,9 +102,6 @@ class SyncFilmsFromProdTracker(ProdTrackerAction):
         Todo: /Wip\ It will consider the parameter send by the user Update_Montage, Update_Castings
         :param list[dict] prod_tracker_shots: Prod tracker list of dict of all the shots
         """
-        import time
-        import threading
-        from smks_studio.utils.time import str_timecode, frames_to_timecode
 
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.shot')
@@ -269,7 +266,7 @@ class CreateFilmAction(SmksAction):
 
 
     def get_buttons(self):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
             if UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST):
@@ -356,7 +353,7 @@ class Films(SmksMap, FolderMixin):
         row['Name'] = item.name()
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserDepartments, UserType
+        from smks_kabaret.flow.user import UserDepartments, UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

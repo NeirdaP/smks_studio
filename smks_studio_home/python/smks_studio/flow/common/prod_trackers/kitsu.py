@@ -38,6 +38,7 @@ class ProjectKitsuTypeChoices(flow.values.ChoiceValue):
     def get_type(self):
         return self.CHOICES[self.get()]
 
+
 class CreateKitsuProject(flow.Action):
     """
     Action button that create Kitsu project with a choice value
@@ -50,6 +51,7 @@ class CreateKitsuProject(flow.Action):
                          " Kabaret function has been made around TV Show </i>")
 
     def __init__(self, parent, name):
+        super(CreateKitsuProject, self).__init__(parent, name)
         production_tracker = self.root().project().admin.production_tracker.system
         if production_tracker.get() == production_tracker.KITSU:
             self.project_name.set(self.root().project().production_tracker_client().project_name.get())
@@ -139,10 +141,12 @@ class KitsuClient(ProdTrackerClient):
 
         self.project = gazu.project.get_project_by_name(self.project_name.get())
         self.project = gazu.project.get_project(self.project["id"])
+
         if not self.project:
             raise ConnectionError("Cannot find project %s in Kitsu" % self.project_name.get())
         else:
             self._update_status()
+        # self.clean_assets_task()
 
         gazu.cache.enable()
 
@@ -155,6 +159,14 @@ class KitsuClient(ProdTrackerClient):
 
     def is_connected(self):
         return bool(self.project)
+
+    def clean_assets_task(self):
+        for asset in gazu.asset.all_assets_for_project(self.project):
+            for task in gazu.task.all_tasks_for_asset(asset):
+                t = gazu.task.get_task_type(task["task_type_id"])
+                if t["for_entity"].lower() != "asset":
+                    gazu.task.remove_task(task)
+                    print("Removing", task)
 
     def find_user(self, email='', full_name=''):
         """ Get kitsu user info from email of full_name
@@ -221,6 +233,9 @@ class KitsuClient(ProdTrackerClient):
             shot = self.get_shot(shot_id)
         except (AttributeError, KeyError):
             raise InvalidIDError("Cannot find shot id {} in Kitsu".format(shot_id))
+
+        is_keyshot = False
+        keyshot_override_param = ""
         try:
             is_keyshot = shot["data"].get("keyshot")
             keyshot_override_param = shot["data"].get("keyshot_override")
@@ -229,8 +244,10 @@ class KitsuClient(ProdTrackerClient):
 
         # Search for keyshot in the sequence, it will take the first one
         if not is_keyshot == "Yes" and not keyshot_override_param:
-            keyshot_id = self.find_sequence_keyshot(sequence_name=shot['sequence_name'],
-                                                     episode_name=shot['episode_name'])
+            keyshot_id = self.find_sequence_keyshot(
+                sequence_name=shot['sequence_name'],
+                episode_name=shot['episode_name']
+            )
             if not keyshot_id:
                 return None
             keyshot_name = self.get_shot(keyshot_id)['name']
@@ -905,7 +922,7 @@ class KitsuClient(ProdTrackerClient):
                     task_type = gazu.task.get_task_type(task_id)
                 except gazu.exception.RouteNotFoundException:
                     continue
-                if not task_type.get("for_shots"):
+                if task_type.get("for_shots"):
                     gazu.task.new_task(asset, task_type)
 
         else:
@@ -1150,8 +1167,7 @@ class KitsuClient(ProdTrackerClient):
             color = '#%02X%02X%02X' % (random.randint(0, 255), random.randint(0, 255), random.randint(0, 255))
 
             status_dict = gazu.task.new_task_status(status_short_name, status_short_name, color)
-        self.project["task_statuses"].append(status_dict["id"])
-        gazu.project.update_project(self.project)
+        gazu.project.add_task_status(self.project, status_dict)
         self._update_status(clear_cache=True)
 
     def get_statuses_by_short_name(self):

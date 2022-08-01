@@ -141,6 +141,9 @@ class ShotTask(Task):
         return self.shot.montage
 
     def get_shot(self):
+        """
+        :rtype: smks_studio.flow.organ.project.film.shot.Shot
+        """
         return self.shot
 
     def is_workcase(self):

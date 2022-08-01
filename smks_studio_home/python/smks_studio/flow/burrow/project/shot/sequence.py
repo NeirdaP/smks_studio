@@ -1,8 +1,6 @@
-import os
-
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, SmksConnection
+from smks_kabaret.flow import SmksMap, SmksAction, SmksConnection
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
 from smks_studio.flow.common.file.path import FolderMixin
@@ -157,9 +155,6 @@ class MakeMayaCamerasJob(MayaLocalJob):
 
         from smks_studio.utils.file import file_modification_date
 
-        from ..asset.actors import MayaAnimActor
-        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
-
         cam = self.root().project().assets.get_default_cam()
         shots = self._sequence.shots.mapped_items()
 
@@ -298,6 +293,12 @@ class Sequence(TasksGroupTask):
         return True
 
     def get_keyshot(self):
+        return self
+
+    def get_sequence(self):
+        """
+        compatibility with Shot class
+        """
         return self
 
     def get_montage(self):
@@ -447,7 +448,7 @@ class CreateSequenceAction(SmksAction):
     DEFAULT_MESSAGE = "Create a new sequence:"
 
     def get_buttons(self):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         current_user = self.root().session().cmds.Flow.current_user()
 
         buttons = super(CreateSequenceAction, self).get_buttons()
@@ -498,7 +499,7 @@ class Sequences(SmksMap, FolderMixin):
         row['Name'] = item.name()
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserDepartments, UserType
+        from smks_kabaret.flow.user import UserDepartments, UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

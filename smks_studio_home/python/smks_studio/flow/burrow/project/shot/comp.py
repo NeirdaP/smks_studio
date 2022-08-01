@@ -1,13 +1,12 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-import os
 
 from kabaret import flow
 
 from smks_studio.flow.burrow.work_files.nuke import NukeWork
 from smks_studio.flow.burrow.products.images.render import RenderProduct
-from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask, ShotDispatcherTask
+from smks_studio.flow.burrow.project.shot.shot_task import ShotDispatcherTask
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.common.task.status import SmksTaskStatusChoice
 from smks_studio.flow.burrow.products.images import SendShotToProdTracker
@@ -77,7 +76,7 @@ class CompTask(ShotDispatcherTask):
 
     @classmethod
     def departments(cls):
-        from smks_studio.flow.common.user import UserDepartments
+        from smks_kabaret.flow.user import UserDepartments
         return [UserDepartments.FX]
 
     def make_folder_key(self, name):

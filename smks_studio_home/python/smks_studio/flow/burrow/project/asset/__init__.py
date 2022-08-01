@@ -3,8 +3,6 @@ Asset Module
 """
 import os
 import logging
-import csv
-import contextlib
 
 from kabaret import flow
 from smks_kabaret import flow as smks_flow
@@ -12,7 +10,7 @@ from smks_kabaret import flow as smks_flow
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.common.file import copy_folder
 from smks_kabaret.values.choices import SmksMultiChoice
-from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, SmksConnection
+from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection
 
 from smks_studio.utils.flow_utils import ActionMirror
 
@@ -146,7 +144,7 @@ class AssetSourcesFolder(Browser):
         return self.asset.path()+'/'+self.name()
 
 class ChangeAssetTypeAction(ChangeTaskTypeAction):
-    from smks_studio.flow.common.user import UserType
+    from smks_kabaret.flow.user import UserType
 
     USER_RESTRICTION = UserType.SUP
 
@@ -558,7 +556,6 @@ class SyncFromProdTracker(ProdTrackerAction):
 
     def synchronize_from_prod_tracker(self, prod_tracker_assets, only_missing=True):
         import time
-        import getpass
 
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.prod_tracker')
@@ -988,11 +985,9 @@ class MakeUbiDelivery(CopyAssetsAction):
         """
 
         import logging
-        from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
         from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor, BlenderActorRenderHI, \
             BlenderActorRenderLO, BlenderActorRenderMD, MayaLayoutActor, MayaGPUActor, SceneDescriptionActor
         from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
-        from smks_studio.flow.burrow.products.images.render import RenderProduct
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
         logger = logging.getLogger("kabaret.smks_studio")
 
@@ -1586,7 +1581,6 @@ class Assets(Tasks):
         return self.settings
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserDepartments, UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

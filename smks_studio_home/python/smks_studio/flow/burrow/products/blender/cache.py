@@ -7,7 +7,7 @@ class FXCacheProduct(FolderProduct):
 
     FAMILY = 'Lighting'
 
-    update_action = flow.Child(flow.Action).ui(hidden=True)
+    generate_action = flow.Child(flow.Action).ui(hidden=True)
     files_list = flow.HashParam().ui(hidden=True)
 
     @classmethod

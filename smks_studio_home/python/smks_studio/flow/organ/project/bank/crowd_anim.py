@@ -10,7 +10,6 @@ from smks_studio.flow.common.jobs.local_job import RunJobAction, SingleRunningJo
 from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.common.file.golaem import GolaemMotion
 from smks_studio.flow.common.file.path import FolderMixin
-from smks_kabaret.flow import SmksDynamicMap
 from smks_studio.flow.organ.project.shared.crowd import CrowdContext, OpenGolaemCharAction, SaveGlmCharAction
 
 
@@ -291,7 +290,7 @@ class CrowdAnimTask(AssetTask):
 
     @classmethod
     def departments(cls):
-        from smks_studio.flow.common.user import UserDepartments
+        from smks_kabaret.flow.user import UserDepartments
         return [UserDepartments.ANIM]
 
     def summary(self):

@@ -27,7 +27,7 @@ from smks_studio.flow.common.file.reviewable import ReviewableFolder
 
 from smks_studio.flow.common.file.file import Versionable
 
-from smks_studio.flow.common.file.versioning import PublishAll as _PublishAll
+from smks_studio.flow.common.file.versioning import PublishAll
 
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
@@ -124,7 +124,7 @@ class EditFile(ActionMirror):
 
 class InitWorkJob(PythonLocalJob):
 
-    _work = flow.Parent(2)
+    _work = flow.Parent(2)  # type: BaseWork
 
     update = flow.Param(False)
     do_publish = flow.Param(False)
@@ -278,14 +278,6 @@ class ChangeWorkTypeAction(flow.Action):
         self._map.touch()
 
 
-class PublishAll(_PublishAll):
-
-    def allow_context(self, context):
-        if 'details' in context:
-            return False
-        return super(PublishAll, self).allow_context(context)
-
-
 class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     INGEST_PRIORITY = 100
 
@@ -300,10 +292,10 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     file = indexed_relation(flow.Child(Versionable), 50).injectable(inherit_default=False).ui(
         expanded=True)
 
+    initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
     edit = flow.Child(EditFile).ui(hidden=True)  # Hidden for non-contextual menu
     QA = flow.Child(QAGroup).ui(hidden=True)  # Maybe change the name in the futur (e.g: Sanity Check, Sanity Status)
     publish = flow.Child(PublishAll)
-    initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
 
     with flow.group("Versioning"):
         validate_last_version = smks_flow.SmksRelative(default_type=flow.Action)

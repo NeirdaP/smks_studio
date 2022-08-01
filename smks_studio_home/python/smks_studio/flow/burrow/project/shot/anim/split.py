@@ -47,6 +47,9 @@ class SplitJob(MayaLocalJob):
     split_only_shots = flow.Param(None).ui(editable=False)
     skip_confo_blasts = flow.BoolParam().ui(editable=False)
 
+    def get_environment_namespace(self):
+        return "Maya", self._layout.get_environment_namespace()
+
     def split_blast(self, worker, sequence_blast, shot):
         from .layout import LayoutTask
         from smks_studio.flow.common.action.video import ConvertVideo
@@ -102,10 +105,14 @@ class SplitJob(MayaLocalJob):
         sequence_blast = self._layout.get_product_of_type(MayaAnimBlastProduct)
         blast_jobs = []
 
-        shots = dict((shot.name(), shot) for shot in self._layout.get_sequence_shots())
-        shots_names = self.split_only_shots.get()
+        shots_names = set(self.split_only_shots.get())
         if shots_names:
-            shots = [shots[name] for name in shots_names]
+            shots = [
+                shot for shot in self._layout.get_sequence_shots()
+                if shot.name() in shots_names
+            ]
+        else:
+            shots = self._layout.get_sequence_shots()
 
         # GET SEQ MONTAGE INFO
         nb_steps = len(shots)*2 + 1
