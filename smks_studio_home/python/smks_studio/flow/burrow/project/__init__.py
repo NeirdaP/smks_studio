@@ -1,17 +1,22 @@
+"""
+BurrowProject
+
+.. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+
+"""
+
+import getpass
 import os
 import logging
 import shutil
 
 from kabaret import flow
 
-from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksMap, SmksObject, SmksAction
 
 from smks_studio.flow.muster import Muster
 
 from smks_studio.flow.common.project import SmksProject
-from smks_studio.flow.common.task.tasks import Tasks, AddTask
-from smks_studio.flow.common.product import Product
 from smks_studio.flow.common.settings import BaseSettings
 from smks_studio.flow.common.settings.image import (
     ImageSettings, ImageExtensionValue, BlenderEngineValue, RenderDeviceValue
@@ -20,13 +25,11 @@ from smks_studio.flow.common.jobs.batch import Batches
 
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.file.blender import BlenderScene
-from smks_studio.flow.common.file.blender import BlenderCommonResource
+from smks_studio.flow.common.file.blender import BlenderCommonResource, BlenderRenderSet
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.file import Folder, File
 from smks_studio.flow.common.action.video import ConversionPresets
-from smks_studio.flow.common.file.substance import SubstanceProject
 from smks_studio.flow.common.file.substance import SubstanceCommonProject
-from smks_studio.flow.common.file.json_file import JsonFile
 from smks_studio.flow.common.file.json_file import JsonCommonResource
 
 from smks_studio.flow.burrow.project.shot.film import Films
@@ -75,7 +78,7 @@ class ProductsReferences(SmksMap):
 
     @classmethod
     def mapped_type(cls):
-        return Product.ref_type()
+        return SmksObject
 
 
 class TexturesLib(Folder):
@@ -237,6 +240,13 @@ class HookScriptsMap(SmksMap, FolderMixin):
     def mapped_type(cls):
         return HookScript
 
+    def columns(self):
+        return ['Name', 'Summary']
+
+    def _fill_row_cells(self, row, item):
+        row['Name'] = item.name()
+        row['Summary'] = item.summary()
+
     def get_hooks(self, for_product):
         hooks = []
         for hook in self.mapped_items():
@@ -250,13 +260,14 @@ class CommonResources(SmksObject, FolderMixin):
     ICON = 'bank'
 
     with flow.group("Lookdev"):
-        lookdev_render_set = flow.Child(BlenderCommonResource)
-        lookdev_render_set_character = flow.Child(BlenderCommonResource)
+        lookdev_render_set = flow.Child(BlenderRenderSet)
+        lookdev_render_set_character = flow.Child(BlenderRenderSet)
         surfacing_base_file = flow.Child(SubstanceCommonProject)
 
     with flow.group("Lighting"):
         aov_library = flow.Child(BlenderCommonResource)
         render_settings = flow.Child(JsonCommonResource)
+        render_layers = flow.Child(JsonCommonResource)
 
     with flow.group("Actors"):
         maya_missing_actor = flow.Child(MayaMissingActor)
@@ -279,6 +290,15 @@ class CommonResources(SmksObject, FolderMixin):
         return path
 
 
+class NamingConventionChoices(flow.values.ChoiceValue):
+
+    def choices(self):
+        from smks_core import naming_conventions
+        conventions = naming_conventions.get_convention_names()
+
+        return conventions
+
+
 # TODO: move all Settings class to settings module (which already exists and has the few classes)
 class GlobalSettings(SmksObject):
     """
@@ -291,10 +311,11 @@ class GlobalSettings(SmksObject):
     """
     ICON = "settings"
 
+    naming_convention = flow.Param([], NamingConventionChoices)
     shots_start_frame = flow.Param(None)
     bake_start_frame = flow.Param(None)
-    bake_samples = flow.Param(1)
-    simulation_preroll = flow.Param(101)
+    bake_samples = flow.IntParam(1)
+    simulation_preroll = flow.IntParam(101)
 
     def reset(self):
         self.shots_start_frame.set(None)
@@ -317,16 +338,13 @@ class GlobalSettings(SmksObject):
 
 class BlenderRenderingSettings(SmksObject):
     engine = flow.Param(BlenderEngineValue.default_value(), BlenderEngineValue)
-    samples = flow.Param(1024)
-    tiles_size = flow.Param(32)
-    adaptive_threshold = flow.Param(0.0001)
     device = flow.Param(RenderDeviceValue.default_value(), RenderDeviceValue)
 
 
 class RenderingSettings(SmksObject):
     ICON = 'settings'
 
-    format = flow.Param('png', ImageExtensionValue)
+    format = flow.Param('exr (multichannel)', ImageExtensionValue)
 
     blender_local = flow.Child(BlenderRenderingSettings).ui(expanded=True)
     blender_farm = flow.Child(BlenderRenderingSettings).ui(expanded=True)
@@ -345,9 +363,6 @@ class RenderingSettings(SmksObject):
         ret = dict(
             render_engine=blender_settings.engine.get(),
             render_format=self.format.get(),
-            render_samples=blender_settings.samples.get(),
-            render_tiles_size=blender_settings.tiles_size.get(),
-            render_adaptive_threshold=blender_settings.adaptive_threshold.get(),
             render_device=blender_settings.device.get(),
         )
         return ret
@@ -433,7 +448,7 @@ class Settings(BaseSettings):
         return result_dict
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -445,14 +460,14 @@ class BurrowProject(SmksProject):
     """
     Burrow home page, like Organ, it is mainly a list of assets and films with some settings.
 
-    To initialize it, please to this page
-    https://www.notion.so/supamonks/DOC-Lister-les-tapes-de-Burrow-et-les-documenter-fe6ce659ea9e499196bb4bc3e168ead7
+    To initialize it, please refer to this page
+    https://www.notion.so/supamonks/Burrow-2231f19a01604014bf07dca45588d433
     """
     open = flow.Child(Launchers).ui(hidden=True)
 
     products = flow.Child(ProductsReferences).ui(hidden=True)
     assets = flow.Child(Assets).ui(expanded=True, show_filter=True, columns_width=(25, 20, 10, 20),
-                                   default_height=400, auto_fit=False, page_size=30)
+                                   default_height=250, auto_fit=False)
 
     films = flow.Child(Films).ui(expanded=True, show_filter=True)
     common_resources = flow.Child(CommonResources)
@@ -489,6 +504,9 @@ class BurrowProject(SmksProject):
     def get_default_settings(self):
         return self.settings
 
+    def get_user_away_path(self):
+        return os.path.join(self.path(), 'Users', getpass.getuser())
+
     def get_settings(self):
         return self.settings
 
@@ -506,15 +524,28 @@ class BurrowProject(SmksProject):
         """
         production_tracker = self.admin.production_tracker.system
         if production_tracker.get() == production_tracker.AQUARIUM:
+            # Aquarium isn't implemented yet
             client = self.admin.production_tracker.aquarium
+            if self._prod_tracker_attempt < 2:
+                logging.getLogger('kabaret.smks_studio').error("Production tracker Aquarium is not implemented yet.")
+                self._prod_tracker_attempt += 1
+            return client
         else:
             client = self.admin.production_tracker.kitsu
-        if self._prod_tracker_attempt < 2 and auto_connect and not client.is_connected():
+
+        if self._prod_tracker_attempt < 1 and auto_connect and not client.is_connected():
             try:
                 client.connect()
             except Exception:
                 self._prod_tracker_attempt += 1
                 logging.getLogger('kabaret.smks_studio').error("Cannot connect Prod Tracker Client")
+            else:
+                statuses = self.admin.task_statuses
+                relations = statuses._mng.relations()
+                for param in relations:
+                    if isinstance(param, flow.Param):
+                        value = getattr(statuses, param.name)
+                        client.ensure_status_exists(value.get())
         return client
     
     def update_current_user_tasks(self):

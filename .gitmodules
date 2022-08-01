@@ -6,3 +6,7 @@
     path = smks_studio_home/python/third_party/kabaret.blender_session
     url = https://gitlab.com/kabaretstudio/kabaret.blender_session.git
     branch = master
+[submodule "smks_studio_home/python/third_party/nuke_tools"]
+    path = smks_studio_home/python/third_party/nuke_tools
+    url = https://supamonks:supamonk09,@gitlab.com/smks/nuke_tools.git
+    branch = master

@@ -28,23 +28,29 @@ class GlobalSettings(SmksObject):
     """
     ICON = "settings"
 
+    use_one_cam_per_sequence = flow.BoolParam(True).ui(tooltip="When this param is activated, the layout will"
+                                                               " be initialized with one camera. ")
     shots_start_frame = flow.Param(None)
     bake_start_frame = flow.Param(None)
     bake_samples = flow.Param(1)
     simulation_preroll = flow.Param(101)
 
     auto_validate_bake = flow.BoolParam(True)
+    init_filmic_colorspace = flow.BoolParam(True).ui(tooltip="When this param is activated, the compositing will"
+                                                             " be initialized with filmic colorspace")
 
     def reset(self):
         self.shots_start_frame.set(None)
         self.bake_start_frame.set(None)
         self.simulation_preroll.set(101)
+        self.simulation_preroll.set(None)
 
     def as_dict(self):
         ret = dict(
             shots_start_frame=self.shots_start_frame.get(),
             bake_start_frame=self.bake_start_frame.get(),
             simulation_preroll=self.simulation_preroll.get(),
+            bake_samples=self.bake_samples.get()
         )
         return ret
 
@@ -52,6 +58,7 @@ class GlobalSettings(SmksObject):
         self.shots_start_frame.set(settings.shots_start_frame.get())
         self.bake_start_frame.set(settings.bake_start_frame.get())
         self.simulation_preroll.set(settings.simulation_preroll.get())
+        self.bake_samples.set(settings.bake_samples.get())
 
 
 class SyncFilmsFromProdTracker(ProdTrackerAction):
@@ -95,9 +102,6 @@ class SyncFilmsFromProdTracker(ProdTrackerAction):
         Todo: /Wip\ It will consider the parameter send by the user Update_Montage, Update_Castings
         :param list[dict] prod_tracker_shots: Prod tracker list of dict of all the shots
         """
-        import time
-        import threading
-        from smks_studio.utils.time import str_timecode, frames_to_timecode
 
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.shot')
@@ -207,6 +211,8 @@ class Film(SmksObject, FolderMixin):
     sequences = flow.Child(Sequences).ui(expanded=True, default_height=300)
     settings = flow.Child(FilmSettings)
 
+    _prod_tracker_id = flow.Param()  # Not implemented in Kitsu yet but can be useful for another prod tracker
+
     def path_dirname(self):
         return os.path.join(super(Film, self).path_dirname(), self.FOLDER)
 
@@ -260,7 +266,7 @@ class CreateFilmAction(SmksAction):
 
 
     def get_buttons(self):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
             if UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST):
@@ -278,6 +284,7 @@ class CreateFilmAction(SmksAction):
         if button == self.OK:
             film_name = self.film_name.get()
             film = self._films.add(film_name, self.film_type.get_type())
+            film.settings.global_settings.set_settings(self.global_settings)
             self.message.set('Film %r created.' % film_name)
             self._films.touch()
 
@@ -333,7 +340,7 @@ class Films(SmksMap, FolderMixin):
     change_film_type = flow.Child(ChangeFilmTypeAction)
     remove_film = flow.Child(RemoveFilmAction)
 
-    sync_films_from_prod_tracker = flow.Child(SyncFilmsFromProdTracker)
+    _sync_films_from_prod_tracker = flow.Child(SyncFilmsFromProdTracker)
 
     @classmethod
     def mapped_type(cls):
@@ -346,7 +353,7 @@ class Films(SmksMap, FolderMixin):
         row['Name'] = item.name()
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserDepartments, UserType
+        from smks_kabaret.flow.user import UserDepartments, UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

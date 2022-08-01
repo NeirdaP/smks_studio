@@ -3,6 +3,7 @@ import json
 import os
 
 from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+from .utils import print_message
 
 
 def get_rig_add_in_scene(namespace=None):
@@ -22,8 +23,10 @@ def get_rig_add_in_scene(namespace=None):
         return ''
 
 
+def get_additive_rig_attributes(asset='c_rigAdd', messager=None):
+    messager = messager if messager else print_message
 
-def parse_additive_rig_attributes(jsonPath, asset='c_rigAdd'):
+    data = dict()
 
     for attrib in list_asset_attr_to_save(asset):
         if cmds.attributeQuery(attrib, node=asset, hidden=True):
@@ -31,53 +34,54 @@ def parse_additive_rig_attributes(jsonPath, asset='c_rigAdd'):
 
         if cmds.getAttr('{0}.{1}'.format(asset, attrib), type=True) == 'enum'\
                 and "A:B" in cmds.attributeQuery(attrib, node=asset, listEnum=True)[0]:
-            attribDict = unfold_enum_attrib(asset, attrib)
+            messager("Get enum attribute {}.{}".format(asset, attrib))
+            enum_value = unfold_enum_attrib(asset, attrib)
 
-            data = get_json_file(jsonPath)
-
-            if asset in data.keys():
-                data[asset].append(attribDict)
-            else:
-                data[asset] = [attribDict]
-
-            write_json(data, jsonPath)
-
+            data[attrib] = enum_value
         else:
-            keyframeListValues = get_all_keyframes_from_attribute(asset, attrib)
-            parse_attributes_for_json(asset, attrib, keyframeListValues, jsonPath)
+            messager("Get normal attribute {}.{}".format(asset, attrib))
+            keyframes = get_all_keyframes_from_attribute(asset, attrib)
+            data[attrib] = keyframes
+    return data
 
 
-def get_visibility_animation(jsonPath, assets_list=None):
-    start, end = [int(handle) for handle in maya_utils.get_range()]
+def get_visibility_animation(assets_list=None, start=-1, end=-1, messager=None):
+    """
+    :param json_path:
+    :param assets_list:
+    :param messager:
+    """
+    messager = messager if messager else print_message
+
+    scene_range = maya_utils.get_range()
+    if start < 0:
+        start = scene_range[0]
+    if end < 0:
+        end = scene_range[1]
+
     attrib = "visibility"
-    keys_data = {}
+    visibility_anim = dict((asset, {-1: None}) for asset in assets_list)
 
-    n = 0
-    for frame in range(start, end):
-        n += 1
+    messager("Get visibility of {} objects form {} to {}".format(len(assets_list), start, end))
+    for frame in range(int(start), int(end)):
         cmds.currentTime(frame)
-        visible = cmds.ls(assets_list, v=True, l=True)
-
         for asset in assets_list:
-            if not keys_data.get(asset):
-                keys_data[asset] = {}
-            visibility = asset in visible
-
+            visible = bool(cmds.ls(asset, v=True))
             try:
-                if frame == start:
-                    keys_data[asset][start] = visibility
-                    n = 0
-                    continue
+                if visibility_anim[asset][-1] != visible:
+                    visibility_anim[asset][frame] = visible
+                    visibility_anim[asset][-1] = visible
+            except (KeyError, IndexError):
+                visibility_anim[asset][frame] = visible
+                visibility_anim[asset][-1] = visible
 
-                elif keys_data[asset][frame-n] != visibility:
-                    keys_data[asset][frame] = visibility
-                    n = 0
-            except:
-                keys_data[asset][frame] = visibility
-                n = 0
+    data = dict()
+    for asset_name, asset_visibility in visibility_anim.items():
+        asset_key = asset_name.rsplit('|', 1)[-1]
+        del asset_visibility[-1]
+        data[asset_key] = {attrib: asset_visibility}
 
-    for asset in assets_list:
-        parse_attributes_for_json(asset, attrib, keys_data[asset], jsonPath)
+    return data
 
 
 def list_asset_attr_to_save(asset, attributeList=None):
@@ -203,20 +207,20 @@ def get_json_file(jsonPath):
     return data
 
 
-def parse_attributes_for_json(asset, attribut, keyframeListValues, jsonPath):
+def parse_attributes_for_json(asset, attribut, keyframeListValues, jsonPath, messager=None):
+    messager = messager if messager else print_message
 
-    data = get_json_file(jsonPath)
-    asset = asset.split("|")[-1]
+    data = json.load(jsonPath) if os.path.isfile(jsonPath) else dict()
 
     if data is None or data == {}:
         data = {asset: [{attribut: keyframeListValues}]}
-
     else:
         if asset in data.keys():
             data[asset].append({attribut: keyframeListValues})
         else:
             data[asset] = [{attribut: keyframeListValues}]
 
+    messager("Write {} data ({} keys) into {}".format(attribut, keyframeListValues, jsonPath))
     write_json(data, jsonPath)
 
     return data
@@ -230,8 +234,8 @@ def write_json(data, path):
     :param path: the path we want to write the json at
     :type path: string
     """
-    with open(path, 'w+') as outfile:
-        json.dump(data, outfile, indent=4, sort_keys=True)
+    with open(path, 'w') as outfile:
+        json.dump(data, outfile, indent=2)
 
 
 def delete_json(jsonPath):
@@ -239,69 +243,60 @@ def delete_json(jsonPath):
         os.remove(jsonPath)
 
 
-def execute_in_maya(meshList, jsonPath):
+def execute_in_maya(mesh_list, json_path, start=-1, end=-1, messager=None):
     """
     this is what will be executed in maya scene (could be skipped directly for the list_extra_attr_from_asset)
-    :param meshList: list of all the mesh we want to write the attributes.
-    :type meshList: list
-    :param jsonPath: the path we want to write the json at
-    :type jsonPath: string
+    :param mesh_list: list of all the mesh we want to write the attributes.
+    :type mesh_list: list
+    :param json_path: the path we want to write the json at
+    :type json_path: string
     """
-    delete_json(jsonPath)
-
-    if not meshList:
-        write_json({}, jsonPath)
-
+    messager = messager if messager else print_message
     asset_to_visibility = []
 
-    for asset in meshList:
+    data = dict()
+
+    for asset in mesh_list:
         if "c_rigAdd" in asset:
-            parse_additive_rig_attributes(jsonPath, asset=asset)
+            data[asset.rsplit('|', 1)[-1]] = get_additive_rig_attributes(asset=asset, messager=messager)
 
         elif cmds.objExists(asset):
             asset_to_visibility.append(asset)
 
-            """
-            attributes = [attr for attr in list_asset_attr_to_save(asset) if attr != "visibility"]
-            for attrib in attributes:
-                keyframeListValues = get_all_keyframes_from_attribute(asset, attrib)
-                parse_attributes_for_json(asset, attrib, keyframeListValues, jsonPath)
-            """
-
-    get_visibility_animation(jsonPath, assets_list=asset_to_visibility)
+    data.update(get_visibility_animation(assets_list=asset_to_visibility, start=start, end=end,
+                                         messager=messager))
+    write_json(data, json_path)
 
 
-def execute_for_camera(camera, json_path, start, end):
-    delete_json(json_path)
-
+def export_camera_attributes(camera, json_path, start, end):
     if not camera or not cmds.objExists(camera):
-        raise ValueError("Invalid camera")
+        raise ValueError("Invalid camera {}\nAvailable Cameras:{}".format(camera, cmds.ls(cameras=True)))
 
     data = {}
-    for short_attr in cmds.listAttr(camera):
-        attr = "%s.%s" % (camera, short_attr)
+    for attr in cmds.listAttr(camera):
+        cam_attr = "{}.{}".format(camera, attr)
 
-        if not cmds.objExists(attr):
-            continue
+        try:
+            cmds.bakeResults(cam_attr, t=(start, end))
+        except ValueError:
+            key_values = []
+        else:
+            key_values = cmds.keyframe(cam_attr, q=True, vc=True)
 
-        data[short_attr] = {}
-        cmds.bakeResults(attr, t=(start, end))
-        key_values = cmds.keyframe(attr, q=True, vc=True)
+        if attr not in data:
+            data[attr] = dict()
 
-        for frame, value in enumerate(key_values or []):
-            if frame == 0:
-                data[short_attr][int(start + frame)] = value
-                continue
-            data[short_attr][int(start + frame)] = value
-
-        if not key_values:
+        if key_values:
+            for frame, value in enumerate(key_values):
+                data[attr][int(start + frame)] = value
+        else:
             try:
-                data[short_attr][int(start)] = cmds.getAttr(attr)
-            except RuntimeError:
+                data[attr][int(start)] = cmds.getAttr(cam_attr)
+            except (RuntimeError, ValueError):
                 continue
 
     with open(json_path, "w") as file:
-        json.dump(data, file, indent=4)
+        json.dump(data, file)
 
 
 if __name__ == '__main__':

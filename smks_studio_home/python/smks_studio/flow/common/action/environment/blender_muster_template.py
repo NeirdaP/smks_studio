@@ -7,29 +7,43 @@ import MTemplateAPI
 ''' Import Python base lib modules '''
 import os.path
 import re
-import shutil
+import os
+import sys
+
 
 ''' Get the template manager singleton '''
 manager = MTemplateAPI.MManager.getUniqueClass()
+
+
 SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
 DEFAULT_PYTHON_DIR = r"I:\bin\PythonMuster"
+LOCAL_PYTHON_DIR = r"C:\software\PythonMuster"
 
 
 def install_python_environment(job=None):
-    import os
-    import sys
+    """
+    install python environment to run kabaret and add smks_studio to modules path
+    :param MClientAPI.MJob job:
+    :return: smks_studio path
+    """
 
-    system_python_dir = r"C:\software\PythonMuster" if os.path.isdir(r"C:\software\PythonMuster") else DEFAULT_PYTHON_DIR
-    virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
-    if not os.path.isdir(virtual_env_path):
-        virtual_env_path = os.path.join(DEFAULT_PYTHON_DIR, "maya_env", "Scripts")
-    activate_this = os.path.join(virtual_env_path, "activate_this.py")
+    if not os.getenv("VIRTUAL_ENV"):  # if virtualenv has not been already installed
+        # get python directory and use maya_env virtualenv (without qt)
+        system_python_dir = LOCAL_PYTHON_DIR if os.path.isdir(LOCAL_PYTHON_DIR) else DEFAULT_PYTHON_DIR
+        virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
+        if not os.path.isdir(virtual_env_path):
+            virtual_env_path = os.path.join(DEFAULT_PYTHON_DIR, "maya_env", "Scripts")
 
-    if not os.path.isfile(activate_this):
-        print("Cannot find %s !" % activate_this)
-        return ""
-    exec(open(activate_this).read(), {'__file__': activate_this})
+        # activate_this is a python script coming from virtualenv which activate the environment
+        activate_this = os.path.join(virtual_env_path, "activate_this.py")
+        if not os.path.isfile(activate_this):
+            print("Cannot find %s !" % activate_this)
+            return ""
 
+        exec(open(activate_this).read(), {'__file__': activate_this})
+
+    # install smks_studio path, if the job attribute SMKS_PYTHON_PATH is activated, then use it for
+    # the installation --> useful for debugging
     smks_path = SMKS_PYTHON_PATH
     if job and job.attributeIsEnabled("SMKS_PYTHON_PATH"):
         if os.path.isdir(job.attributeGetString("SMKS_PYTHON_PATH")):
@@ -37,13 +51,11 @@ def install_python_environment(job=None):
         for path in list(sys.path):
             if 'smks_studio' in path:
                 sys.path.remove(path)
-        sys.path.append(smks_path)
+    sys.path.append(smks_path)
     return smks_path
 
 
 ''' Define a new class derived from MTemplateAPI.MTemplate base class , override required methods '''
-
-
 class SmksBlenderTemplate(MTemplateAPI.MTemplate):
     def __init__(self):
         MTemplateAPI.MTemplate.__init__(self)
@@ -120,6 +132,7 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
                 # execute the script
                 self.env_oid = job.attributeGetString("ENV_OID")
                 self.env = self.get_actor('Flow').get_object(self.env_oid)
+
                 try:
                     executable = self.env.get_editor()
                     return executable
@@ -178,16 +191,48 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         self.addMapping("BLENDEROUTPUT", "output_folder")
 
         ''' Additional flags '''
-        customFlags = MTemplateAPI.MTemplateItemString("CUSTOM_FLAGS","Custom flags","Specify additional flags to concatenate to the command line","",1,0,0)
-        smks_path = MTemplateAPI.MTemplateItemString("SMKS_PYTHON_PATH","smks_studio path","Specify smks_studio module path", SMKS_PYTHON_PATH,1,0,0)
-        env_oid_item = MTemplateAPI.MTemplateItemString("ENV_OID", "Environment oid", "Specify the Environment oid", "0", 1, 0, 0)
-        cluster_args_item = MTemplateAPI.MTemplateItemString("KABARET_CLUSTER_ARGS", "Cluster arguments",
-                                                             "Specify the arguments to send to cluster", "0", 1, 0, 0)
+        customFlags = MTemplateAPI.MTemplateItemString("CUSTOM_FLAGS",
+                                                       "Custom flags",
+                                                       "Specify additional flags to concatenate to the command line",
+                                                       "",
+                                                       1, 0, 0)
 
-        self.addSubmissionAdditionalItem("Custom flags",customFlags)
+        smks_path = MTemplateAPI.MTemplateItemString("SMKS_PYTHON_PATH",
+                                                     "smks_studio path",
+                                                     "Specify smks_studio module path",
+                                                     SMKS_PYTHON_PATH,
+                                                     1, 0, 0)
+
+        start_callback_oid = MTemplateAPI.MTemplateItemString("START_CALLBACK_OID",
+                                                              "Start callback oid",
+                                                              "Start callback oid",
+                                                              "",
+                                                              1, 0, 0)
+
+        end_callback_oid = MTemplateAPI.MTemplateItemString("END_CALLBACK_OID",
+                                                            "End callback oid",
+                                                            "End callback oid",
+                                                            "",
+                                                            1, 0, 0)
+
+        env_oid_item = MTemplateAPI.MTemplateItemString("ENV_OID",
+                                                        "Environment oid",
+                                                        "Specify the Environment oid",
+                                                        "0",
+                                                        1, 0, 0)
+
+        cluster_args_item = MTemplateAPI.MTemplateItemString("KABARET_CLUSTER_ARGS",
+                                                             "Cluster arguments",
+                                                             "Specify the arguments to send to cluster",
+                                                             "0",
+                                                             1, 0, 0)
+
+        self.addSubmissionAdditionalItem("Custom flags", customFlags)
         self.addSubmissionItem(env_oid_item)
         self.addSubmissionItem(cluster_args_item)
         self.addSubmissionItem(smks_path)
+        self.addSubmissionItem(start_callback_oid)
+        self.addSubmissionItem(end_callback_oid)
 
         ''' Windows support '''
         self.platformWindows.setPlatformEnabled(True)
@@ -279,11 +324,13 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
 
         environment.setValue("BLENDER_USER_SCRIPTS", os.path.dirname(blender_scripts.__file__))
         self.session.muster_log(os.path.dirname(blender_scripts.__file__), job)
-
+        print("Sleeping for cooldown")
+        time.sleep(5)
         return environment
 
     ''' virtual functions overrides '''
     def onBuildCommandLine(self, platform, job, chunk, clientTemplatePreferences, instanceNum):
+        import time
         if not self.session:
             self.session = self.WorkerSession(job)
 
@@ -292,6 +339,7 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
 
         renderOutpath = job.attributeGetString(manager.resolveMappingToJob(self.getID(), "BLENDEROUTPUT"))
         renderOutFilename = job.attributeGetString(manager.resolveMappingToJob(self.getID(), "BLENDEROUTPUTFILE"))
+
         if renderOutFilename:
             renderOutpath = os.path.join(renderOutpath, renderOutFilename)
 
@@ -305,7 +353,6 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         renderCmd += " -e " + '%.0f' % chunk.getEndFrame()
         renderCmd += " -j " + '%.0f' % chunk.getByFrame()
         renderCmd += " -a"
-
         return renderCmd
 
     def onBuildAdditionalParameters(self, attributes):
@@ -315,7 +362,8 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         return renderCmd
 
     def onGetApplicationStartingFolder(self, job, chunk, clientTemplatePreferences, pathOut):
-        pathOut.setString(clientTemplatePreferences['BLENDERHOME'])
+        import tempfile
+        pathOut.setString(tempfile.gettempdir())
         return MTemplateAPI.MTemplateError()
 
     def to_seconds(self, timestr):

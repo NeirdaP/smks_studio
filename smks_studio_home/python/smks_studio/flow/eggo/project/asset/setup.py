@@ -303,7 +303,7 @@ class Setup(AssetTask):
     def get_context_node(self):
         return self.tools
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return "Anim"
 
     def on_validate(self, rvs_file):

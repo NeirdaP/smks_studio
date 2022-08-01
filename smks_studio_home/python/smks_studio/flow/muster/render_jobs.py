@@ -54,7 +54,7 @@ class ResubmitAction(muster_submit.SubmitAction):
     def configure_draft(self):
         return
 
-    def do_submit(self):
+    def do_submit(self, inherit_previous_render=None):
         import json
 
         muster_group = self.get_muster_group()
@@ -81,7 +81,7 @@ class ResubmitAction(muster_submit.SubmitAction):
         job_ids = muster_group._submit_job(
             muster, project_name, project_tools_path, dept,
             scene_object, vrak_object, render_folders, project_path,
-            settings, environment, template_params
+            settings, environment, template_params, inherit_previous_render
         )
 
         for job_id in job_ids:

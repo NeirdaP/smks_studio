@@ -488,6 +488,7 @@ class GolaemEnvironment(PluginEnvironment):
 class YetiEnvironment(PluginEnvironment):
     yeti_root = CustomizableParam('I:/bin/_TMP/Yeti')
     yeti_version = CustomizableParam("2.0.25")
+    license_server = CustomizableParam('4101@SUPAFARM01')
 
     def _install_plugin(self, maya_version):
         import tempfile
@@ -521,7 +522,7 @@ class YetiEnvironment(PluginEnvironment):
         self.add_environment_path('YETI_BIN', get_yeti_path('bin'))
         self.add_environment_path('YETI_TMP', tempfile.mkdtemp())
 
-        os.environ['PEREGRINEL_LICENSE'] = 'I:/bin/_TMP/Yeti/rlm/yeti.lic'
+        os.environ['PEREGRINEL_LICENSE'] = self.license_server.get()
 
     def _load_plugin(self, maya_version):
         self.load_plugin('pgYetiMaya.mll')

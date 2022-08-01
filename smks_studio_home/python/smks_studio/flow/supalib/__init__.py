@@ -51,13 +51,6 @@ class SupalibProject(flow.Object):
 
     libraries = flow.Child(Libraries)
 
-    def __init__(self, *args, **kwargs):
-        from kabaret.app.ui.gui.widgets.editors import editor_factory
-        from .browser.completion_editor import CompletionEditor
-
-        super(SupalibProject, self).__init__(*args, **kwargs)
-        editor_factory().register_editor_type(CompletionEditor)
-
     def child_value_changed(self, child_value):
         if child_value is self.path:
             self.update_libraries_path()

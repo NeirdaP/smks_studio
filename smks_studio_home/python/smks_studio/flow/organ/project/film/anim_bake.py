@@ -14,7 +14,7 @@ from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.file.alembic import AlembicArchive
 
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, \
-    RunJobAction, OrganLocalJob, GoToLastJobAction
+    RunJobAction, PythonLocalJob, GoToLastJobAction
 
 from smks_studio.utils.flow_utils import ActionMirror, OnValidateOptions
 
@@ -258,7 +258,6 @@ class CookJob(MayaLocalJob):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import substitution
         from smks_studio.flow.common.dcc_scripts.maya.bake import import_gpu_cache
-        from maya import cmds
 
         inputs, replacements_namespaces = self.get_inputs_and_replacements()
         cooked_scene = self._cook_group.bake_task.scene
@@ -532,7 +531,7 @@ class RumbaInputs(ShotTask):
 
     @classmethod
     def departments(cls):
-        from smks_studio.flow.common.user import UserDepartments
+        from smks_kabaret.flow.user import UserDepartments
         return [UserDepartments.ANIM]
 
 
@@ -605,7 +604,7 @@ class AnimBake(ShotTask):
 
     @classmethod
     def departments(cls):
-        from smks_studio.flow.common.user import UserDepartments
+        from smks_kabaret.flow.user import UserDepartments
         return [UserDepartments.ANIM, UserDepartments.LIGHTING]
 
 
@@ -615,7 +614,7 @@ class SubmitRumbaArchiveActionMirror(SubmitBakeActionMirror):
         return self._parent.update_archive_from_rumba.jobs
 
 
-class RumbaBakeJob(OrganLocalJob):
+class RumbaBakeJob(PythonLocalJob):
     _bake = flow.Parent(3)
     _shot = flow.Parent(4)
 

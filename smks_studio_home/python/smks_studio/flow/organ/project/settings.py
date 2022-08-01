@@ -125,7 +125,7 @@ class Settings(BaseSettings):
         return result_dict
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

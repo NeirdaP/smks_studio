@@ -25,15 +25,24 @@ class SupaSaveClientAction(PublishWorkAction):
     publish_message = indexed_relation(SmksRelative(default_type=flow.values.Value), 2)
     validate = indexed_relation(SmksRelative(default_type=flow.values.Value), 3)
     on_validate_options = indexed_relation(SmksRelative(default_type=flow.Object), 4)
+    status = indexed_relation(SmksRelative(default_type=flow.values.Value), 5)
 
     CANCEL, OK = 'Cancel', 'Publish'
 
     def allow_context(self, context):
         try:
-            self._get_publish_action()
+            publish_action = self._get_publish_action()
         except (AttributeError, NotImplementedError):
+            import traceback
+            traceback.print_exc()
             return False
-        return self._get_publish_action().allow_context(context)
+        return publish_action.allow_context(context) if publish_action else False
+
+    def _file_object(self):
+        try:
+            return self._context.get_edited_object()
+        except AttributeError:
+            return self._task.scene
 
     def get_child_relative_oid(self, relation):
         # use parameters of targeted publish action
@@ -45,7 +54,6 @@ class SupaSaveClientAction(PublishWorkAction):
             )
             return None
         if relation is SupaSaveClientAction.on_validate_options:
-            print(relation, original_action.on_validate_options.oid())
             try:
                 return original_action.on_validate_options.oid()
             except AttributeError:
@@ -56,6 +64,12 @@ class SupaSaveClientAction(PublishWorkAction):
             return original_action.validate.oid()
         if relation is SupaSaveClientAction.message:
             return original_action.message.oid()
+
+        if relation is SupaSaveClientAction.status:
+            try:
+                return original_action.status.oid()
+            except AttributeError:
+                return None
         return None
 
     def _save_before_publish(self):
@@ -72,7 +86,6 @@ class SupaSaveClientAction(PublishWorkAction):
             self.set_warning_message("Something went wrong while saving:\n"
                                      "%s\n\nPublish aborted. " % err)
             return [self.CANCEL]
-
         publish_action = self._get_publish_action()
         return publish_action.get_buttons()
 
@@ -80,7 +93,8 @@ class SupaSaveClientAction(PublishWorkAction):
         try:
             return self._task.publish
         except AttributeError:
-            return self._context.get_edited_object().publish
+            edited_object = self._context.get_edited_object()
+            return edited_object.publish if edited_object else None
 
     def run(self, button):
         publish_action = self._get_publish_action()

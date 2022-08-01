@@ -78,10 +78,10 @@ class SceneDescriptionJson(Product):
         for item in self._asset.casting.mapped_items():
             casted = item.casted.get()
             reference_id = item.reference_id.get()
-            try :
+            try:
                 sd["casting"][reference_id] = self.get_asset_info(reference_id, casted.name())
             except RuntimeError:
-                raise RuntimeError(reference_id + " is invalid in the scene" )
+                raise RuntimeError(reference_id + " is invalid in the scene")
             
             if not sd["casting"][reference_id]:
                 worker.warning("Cannot find any object corresponding to %s" % reference_id)
@@ -112,9 +112,12 @@ class SceneDescriptionJson(Product):
             self._scene_description = json.load(fp)
         return self._scene_description
 
-    def read_and_apply(self, reader, sd_version=None, asset_visitor=None, id_matching=None):
+    def read_and_apply(self, reader, sd_version=None, asset_visitor=None, id_matching=None,
+                       messager=None):
         """
-        :param SceneDescriptionJson reader: SceneDescription Reader implementing apply functions for a specific DCC
+        TODO: you did shit with that Steeve, why didn't you use classmethod ?? (a message from Firegreen)
+        :param Type[BlenderSceneDescription, MayaSceneDescription, HoudiniSceneDescription] reader: SceneDescription
+        Reader implementing apply functions for a specific DCC
         :param asset_visitor: function called for each asset
         :param dict id_matching: dict of matching ids (id_in_scene_description -> real_id)
         """
@@ -123,7 +126,12 @@ class SceneDescriptionJson(Product):
 
         scene_description = self.read_sd(sd_version)
         reader.apply_scene_info(scene_description["scene_info"])
+        if messager:
+            messager("Apply Scene Description from {} including {} assets".format(
+                self.get_direct_read_path(), len(scene_description["casting"])
+            ))
         for reference_id, asset in scene_description["casting"].items():
-            reader.apply_asset_info(reference_id, id_matching.get(reference_id, reference_id), asset)
+            reader.apply_asset_info(reference_id, id_matching.get(reference_id, reference_id),
+                                    asset)
             if asset_visitor and callable(asset_visitor):
                 asset_visitor(id_matching.get(reference_id, reference_id), asset)

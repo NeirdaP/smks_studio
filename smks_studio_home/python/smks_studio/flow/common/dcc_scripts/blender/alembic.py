@@ -1,12 +1,23 @@
+import logging
 import os
 import bpy
-import fnmatch
+
+
+REPLACE_IF_EXISTS = 1
+UPDATE_IF_EXISTS = 2
+RENAME_IF_EXISTS = 3
+SKIP_IF_EXISTS = 4
 
 
 def get_cache_file(filepath):
+    """
+    :rtype: bpy.types.CacheFile
+    """
+    filepath = os.path.abspath(filepath)
     for cache_file in bpy.data.cache_files:
-        if cache_file.filepath == filepath:
+        if os.path.abspath(cache_file.filepath) == filepath:
             return cache_file
+    return None
 
 
 def create_cache_file(filepath):
@@ -17,23 +28,20 @@ def create_cache_file(filepath):
     :return file_cache object: the created cache file
     """
 
-    if os.path.splitext(filepath)[-1] != ".abc":
-        print("filepath is not an alembic")
-        return
-
-    # check if exists
-    for cache_file in bpy.data.cache_files:
-        if bpy.path.abspath(cache_file.filepath) == filepath:
-            return cache_file
-
-    bpy.ops.cachefile.open(filepath=filepath)
-    basename = os.path.basename(filepath)
+    # Check if exists
     cache_file = get_cache_file(filepath)
+    if cache_file:
+        return cache_file
+
+    bpy.ops.cachefile.open(filepath="00.abc")  # use first "00.abc" to find it quickly
+    cache_file = get_cache_file("00.abc")
+    cache_file.filepath = filepath
+    cache_file.name = os.path.basename(filepath)
 
     # Init cache file for listing objects path
-    obj = bpy.data.objects.get('abc')
+    obj = bpy.data.objects.get('__abc__')
     if not obj:
-        obj = bpy.data.objects.new('abc', None)
+        obj = bpy.data.objects.new('__abc__', None)
     c = obj.constraints.new('TRANSFORM_CACHE')
     c.cache_file = cache_file
     bpy.context.view_layer.update()
@@ -44,8 +52,7 @@ def create_cache_file(filepath):
 
 def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, mode="modifier", **kwargs):
     """
-    assign an alembic to a list of objects
-
+    Assign an alembic to a list of objects
     :param obj_list: a list of blender object on which apply the mesh sequence cache
     :param alembic_filepath: alembic filepath to import
     :param is_match: the function to see if alembic object path match with the current object
@@ -54,22 +61,33 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, mode="modifi
     :return bool: true if succeeded
     """
 
-    from smks_studio.flow.common.dcc_scripts.blender.utils import clean_transforms
+    from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
     cache_file = create_cache_file(alembic_filepath)
     if not cache_file:
         return False
 
-    for obj in obj_list:
+    logger = logging.getLogger("kabaret.smks_studio.blender")
 
+    for obj in obj_list:
         try:
             obj_path = next(abc_obj_path for abc_obj_path in cache_file.object_paths if is_match(obj, abc_obj_path))
-        except:
+        except StopIteration:
+            try:
+                maya_name = obj["maya_name"]
+            except KeyError:
+                logger.warning("Cannot find {} (no maya_name)".format(obj))
+            else:
+                logger.warning("Cannot find {} ({})".format(obj, maya_name))
             continue
 
         if mode == "modifier" and obj.type in ("CURVE", "MESH"):
             modifier = obj.modifiers.new(name="MeshSequenceCache", type='MESH_SEQUENCE_CACHE')
         elif mode == "constraint" and obj.type in ("CURVE", "MESH", "EMPTY"):
+            for constraint in obj.constraints:  # Clean TRANSFORM_CACHE constraint before
+                if not constraint.type == "TRANSFORM_CACHE":
+                    continue
+                obj.constraints.remove(constraint)
             modifier = obj.constraints.new("TRANSFORM_CACHE")
         else:
             continue
@@ -94,7 +112,8 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, mode="modifi
                     if attr == 'type':
                         continue
                     if not attr.startswith('_') and type(getattr(modifier, attr)) in (bool, str, int, float,):
-                        attrs[attr] = getattr(modifier, attr)
+                        if not modifier.is_property_readonly(attr):
+                            attrs[attr] = getattr(modifier, attr)
                 modifiers.append(dict(
                     name=modifier.name,
                     type=modifier.type,
@@ -110,7 +129,14 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, mode="modifi
                     except Exception as e:
                         print(e)
 
-        clean_transforms(obj)
+        # freeze transforms because anim cache already set its own transforms and could
+        # be in conflict with original transforms (e.g. if rotation is not null, normals
+        # will be flipped)
+        try:
+            blender_utils.freeze_transforms([obj])
+        except RuntimeError as e:
+            logger.warning("Cannot freeze object {}: {}".format(obj, e))
+            blender_utils.clean_transforms([obj])
     return True
 
 
@@ -144,9 +170,6 @@ def load_new_filecache(objects, new_abc_filepath=None):
 
     return changed
 
-
-def import_alembic(alembic_filepath, **kwargs):
-    bpy.ops.wm.alembic_import(filepath=alembic_filepath, **kwargs)
 
 def forced_update_alembic(object):
     """
@@ -246,6 +269,7 @@ def set_back_alembic_to_valid(list_changed_elements):
         # Update timeline and permit blender to fix problem of cache files
         bpy.context.scene.frame_set(bpy.context.scene.frame_current)
 
+
 def have_alembic(objects):
     try:
         iter(objects)
@@ -258,6 +282,7 @@ def have_alembic(objects):
                 return True
 
     return False
+
 
 def remove_abc(objects):
 
@@ -272,3 +297,27 @@ def remove_abc(objects):
         for stack in obj.constraints.values():
             if stack.type == 'TRANSFORM_CACHE':
                 obj.constraints.remove(stack)
+
+
+def import_alembic(alembic_path, namespace="", if_exists_behavior=UPDATE_IF_EXISTS, **kwargs):
+    """
+    TODO: handle if_exists_behavior parameter
+    :param alembic_path:
+    :param namespace:
+    :param if_exists_behavior:
+    :param kwargs: bpy.ops.wm.alembic_import additional parameters
+    :return: imported objects
+    """
+    from .utils import create_collection, set_active_collection
+
+    cache_file = create_cache_file(alembic_path)
+
+    if namespace:
+        collection = create_collection(namespace)
+        set_active_collection(collection.name)
+
+    if not cache_file:
+        cache_file = create_cache_file(alembic_path)
+
+    bpy.ops.wm.alembic_import(filepath=alembic_path, relative_path=False, **kwargs)
+    return bpy.context.selected_objects

@@ -87,7 +87,7 @@ class ReversionAdmin(SmksObject):
     create_mount_script = flow.Child(CreateMountScriptAction)
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -268,7 +268,7 @@ class OrganActions(SmksObject):
     reload = flow.Child(ReloadOrganAction)
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -315,7 +315,7 @@ class InitializeProject(flow.Action):
         return True
 
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -538,7 +538,7 @@ class Admin(SmksObject):
     production_tracker = flow.Child(ProdTrackerSettings)
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

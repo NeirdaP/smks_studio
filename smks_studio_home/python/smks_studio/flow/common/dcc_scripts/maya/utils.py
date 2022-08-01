@@ -8,6 +8,10 @@ import logging
 import contextlib
 
 from math import floor
+from smks_studio.utils.file import (
+    copy_file, REPLACE_IF_EXISTS, RENAME_IF_EXISTS, SKIP_IF_EXISTS,
+    UPDATE_IF_EXISTS
+)
 
 try:
     import maya.cmds as cmds
@@ -15,7 +19,7 @@ try:
     import maya.OpenMaya as OpenMaya
 except (ImportError, SyntaxError) as e:
     logging.getLogger("kabaret.smks_studio.maya").error(
-        "Cannot import cmds ! You should use this module in Maya", exc_info=1,
+        "Cannot import cmds ! You should use this module in Maya", exc_info=True
     )
     cmds = None
     mel = None
@@ -43,6 +47,10 @@ def print_message(*args):
 
 @contextlib.contextmanager
 def tempory_context():
+    """
+    Makes all instructions within the context (in the "with" instruction) temporary
+    --> It stores these instructions in an undo context and undo it at the end
+    """
     cmds.undoInfo(openChunk=True)
     try:
         yield
@@ -72,11 +80,32 @@ def remove_transforms(objects):
                 pass
 
 
-def unlock_transforms(object):
+def list_connections(object, **kwargs):
+    """
+    :param object: Maya object name
+    :param kwargs: cmds.listConnections extra options (except connections and plugs)
+    :return: dict of connections (keys are destination attributes, values are list of sources attrs)
+    """
+    connections = cmds.listConnections(object, c=True, plugs=True, **kwargs) or []
+    i = 0
+    result = dict()
+    while i < len(connections):
+        if connections[i] not in result:
+            result[connections[i]] = []
+        result[connections[i]].append(connections[i + 1])
+        i += 2
+    return result
+
+
+def unlock_transforms(object, remove_connections=False, recursive=True):
     for attr in AXES_TRANSFORM_ATTRS:
         if not cmds.attributeQuery(attr, node=object, exists=True):
             continue
-        cmds.setAttr("%s.%s" % (object, attr), lock=False)
+        obj_attr = "%s.%s" % (object, attr)
+        cmds.setAttr(obj_attr, lock=False)
+        if remove_connections:
+            remove_attribute_incoming_connections(obj_attr)
+
     for attr in TRANSFORM_ATTRS:
         if not cmds.attributeQuery(attr, node=object, exists=True):
             continue
@@ -87,30 +116,113 @@ def unlock_transforms(object):
     except Exception:
         pass
 
+    if recursive:
+        for child in (cmds.listRelatives(object, children=True, f=True) or []):
+            unlock_transforms(child, remove_connections=remove_connections, recursive=True)
 
-def lock_transforms(object):
+
+@contextlib.contextmanager
+def unlock_transforms_context(object):
+    unlocked = []
     for attr in AXES_TRANSFORM_ATTRS:
         if not cmds.attributeQuery(attr, node=object, exists=True):
             continue
-        cmds.setAttr("%s.%s" % (object, attr), lock=True)
+        object_attr = "%s.%s" % (object, attr)
+        if cmds.getAttr(object_attr, lock=True):
+            cmds.setAttr(object_attr, lock=False)
+            unlocked.append(object_attr)
+
     for attr in TRANSFORM_ATTRS:
         if not cmds.attributeQuery(attr, node=object, exists=True):
             continue
-        cmds.setAttr("%s.%s" % (object, attr), lock=True)
-    try:
-        cmds.setAttr("%s.inheritsTransform" % object, lock=True)
-    except Exception:
-        pass
+
+        object_attr = "%s.%s" % (object, attr)
+        if cmds.getAttr(object_attr, lock=True):
+            cmds.setAttr(object_attr, lock=False)
+            unlocked.append(object_attr)
+
+    object_attr = "%s.inheritsTransform" % object
+    if cmds.getAttr(object_attr, lock=True):
+        try:
+            cmds.setAttr("%s.inheritsTransform" % object, lock=False)
+            cmds.setAttr("%s.inheritsTransform" % object, True)
+        except Exception:
+            pass
+        else:
+            unlocked.append(object_attr)
+
+    yield
+
+    for to_lock in unlocked:
+        cmds.setAttr(to_lock, lock=True)
 
 
-def clean_transforms(objects):
+def lock_transforms(objects):
+    if not isinstance(objects, list):
+        objects = [objects]
+
     for object in objects:
+        for attr in AXES_TRANSFORM_ATTRS:
+            if not cmds.attributeQuery(attr, node=object, exists=True):
+                continue
+            cmds.setAttr("%s.%s" % (object, attr), lock=True)
+        for attr in TRANSFORM_ATTRS:
+            if not cmds.attributeQuery(attr, node=object, exists=True):
+                continue
+            cmds.setAttr("%s.%s" % (object, attr), lock=True)
+        try:
+            cmds.setAttr("%s.inheritsTransform" % object, lock=True)
+        except Exception:
+            pass
+
+
+def apply_pipeline_scale(objects, ext, export_origin, scale_info):
+    """
+    Apply the proper scale considering the export origin and the scale that has already been applied.
+    Also see : https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
+    :param list objects: Imported objects on which the scale will be apply
+    :param str ext: Extension of the import (can be .abc, .fbx)
+    :param str export_origin: Origin of the export (can be "Maya", "Blender", "Houdini"
+    :param scale_info: Scale that has already been applied
+    :return: Tuple of the scale and the list of objects
+    :rtype: (float,list)
+    """
+    if ext == ".abc":
+        if export_origin == ("Blender", "Houdini"):
+            scale = 10.0 * (1.0 / scale_info)
+        else:
+            scale = 1.0 / scale_info
+    elif ext == ".fbx":
+        if export_origin == ("Blender", "Houdini"):
+            scale = 0.1 * (1.0 / scale_info)
+        else:
+            scale = 1.0 / scale_info
+    else:
+        scale = 1.0
+        print("Scale for {} type of file is not defined".format(ext))
+    set_transformations(objects, translates=(0, 0, 0), rotates=(0, 0, 0), scales=(scale, scale, scale))
+    return scale, objects
+
+
+def apply_transforms(objects):
+    """
+    Apply transform matrix of objects and return to identity
+    Unlock transforms if needed
+    """
+    for object in objects:
+        for child in (cmds.listRelatives(object, allDescendents=True, fullPath=True) or []):
+            unlock_transforms(child)
         unlock_transforms(object)
+
         cmds.makeIdentity(
-            object, apply=True,
-            translate=True, rotate=True, scale=True,
+            object, apply=True, translate=True, rotate=True, scale=True,
             normal=True, preserveNormals=True
         )
+
+
+def clear_transforms(objects):
+    for object in objects:
+        set_transformations(object, translates=(0, 0, 0), rotates=(0, 0, 0), scales=(1, 1, 1))
 
 
 def ls(filter='', **kwargs):
@@ -278,17 +390,23 @@ def open_scene(scene_filename, maya_settings=None, messager=None, **kwargs):
     """
     messager = messager or print_message
 
-    messager('Opening Scene %r' % scene_filename)
+    messager('Opening Scene {}'.format(scene_filename))
     try:
         if os.path.realpath(cmds.file(sn=True, q=True)) != os.path.realpath(scene_filename):
             cmds.file(scene_filename, open=True, force=True, **kwargs)
-            messager('Current Scene: %r' % cmds.file(sn=True, q=True))
+            messager('Current Scene: {}'.format(cmds.file(sn=True, q=True)))
         else:
-            messager('Current Scene is already %r' % scene_filename)
-    except Exception:
+            messager('Current Scene is already {}'.format(scene_filename))
+    except Exception as e:
         import traceback
+        if hasattr(e, 'message'):
+            message = e.message
+        else:
+            message = str(e)
+        if "Unrecognized" in message:
+            raise RuntimeError("Cannot open {}: {}".format(scene_filename, message))
         messager(traceback.format_exc())
-    cmds.file(rename=scene_filename)
+    cmds.file(rename=os.path.abspath(scene_filename))
     if maya_settings is not None:
         apply_maya_settings(maya_settings, messager)
 
@@ -342,6 +460,21 @@ def save_scene(scene_filename='', messager=None):
         attempt = attempt + 1
     if attempt >= 3:
         cmds.file(save=True, force=True)
+
+
+def set_export_extra_attributes(object_list, messager=None):
+    """
+    Set export attributes 'smks_Export_Origin' and 'smks_Scale_info'
+    :param object_list: List of object that will get the extra attributes
+    :param (float) scale_info: Scale information of the export
+    """
+    messager = messager or print_message
+    for obj in cmds.ls(object_list):
+        try:  # Try except if the attribute already exists
+            cmds.addAttr(obj, longName='smks_Export_Origin', dataType="string")
+        except RuntimeError as error:
+            messager(error)
+        cmds.setAttr('{}.smks_Export_Origin'.format(obj), "Maya", type="string")
 
 
 def save_copy(file_path, messager=None):
@@ -443,11 +576,6 @@ def reap_reference(namespace, rmv_namespace=True):
 
 
 def reap_references(rmv_namespace=True, messager=None):
-    """
-    Import all references recursively
-    :param rmv_namespace: if True merge namespaces into root
-    :param messager: function taking a string parameter and log it
-    """
     messager = messager or print_message
     messager('Reaping scene references')
 
@@ -458,23 +586,21 @@ def reap_references(rmv_namespace=True, messager=None):
             visited.add(path)
             try:
                 node = cmds.referenceQuery(path, referenceNode=True)
+                cmds.referenceQuery(path, namespace=True)
             except RuntimeError as e:
-                messager("Cannot import {}: {}".format(path, e))
-                continue
-
-            if cmds.referenceQuery(node, isLoaded=True):
-                try:
-                    namespace = cmds.referenceQuery(path, namespace=True) or ""
-                except RuntimeError as e:
-                    messager("Cannot find namespace for {}: {}".format(path, e))
-                    namespace = ""
-                messager("Import file {}:{}".format(namespace, path))
-                cmds.file(path, importReference=True)
-                if rmv_namespace and len(namespace) > 1:  # if namespace is not root ':'
-                    namespace = namespace[1:]  # remove root ':'
-                    cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
-            else:  # if not loaded, consider it is not used
-                remove_reference(node)
+                messager(str(e))
+            else:
+                if cmds.referenceQuery(node, isLoaded=True):
+                    namespace = cmds.referenceQuery(path, namespace=True)
+                    messager("Import file %s" % path)
+                    cmds.file(path, importReference=True)
+                    if namespace:
+                        namespace = namespace[1:]
+                        if rmv_namespace:
+                            if namespace:
+                                cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
+                else:
+                    remove_reference(node)
 
         paths = cmds.file(query=True, reference=True) or list()
         ref_paths = [path for path in paths if path not in visited]
@@ -570,11 +696,11 @@ def copy_attrs(src, dst, messager=None, to_skip=None):
 
 
 def get_shapes(objects, messager=None):
-    objects = objects + (cmds.listRelatives(objects, allDescendents=True, fullPath=True) or [])
-    to_export = set(cmds.ls(objects, shapes=True, geometry=True) or [])
+    objects = cmds.listRelatives(objects, allDescendents=True, fullPath=True) or []
+    to_export = set(cmds.ls(objects, shapes=True, l=True) or [])
     if messager:
         messager('  get %r shape(s).' % (len(to_export)))
-    return to_export
+    return list(to_export)
 
 
 def get_shape_parent(shape):
@@ -742,7 +868,6 @@ def set_smks_attribute(nodes, ref_namespace, messager=None):
 
 
 def check_smks_attribute(object, value):
-    print(object, get_smks_attribute(object), value)
     return get_smks_attribute(object) == value
 
 
@@ -766,20 +891,7 @@ def assert_selection_set_exists(selection_set_name, messager=None):
 
     try:
         content = cmds.sets(selection_set_name, q=True)
-        if not content:
-            raise RuntimeError("%r is empty" % selection_set_name)
-    except ValueError:
-        raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
-
-def ensure_selection_set_exists(selection_set_name, messager):
-    messager('Ensuring the selection set %r exists' % (selection_set_name,))
-
-    try:
-        cmds.select(selection_set_name)
-        selection = cmds.sets(selection_set_name, q=True)
-        if not selection:
-            raise Exception('There is no element in %r' % selection_set_name)
     except ValueError:
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
@@ -942,7 +1054,10 @@ def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=N
         for root in reference_roots(namespace):
             try:
                 new_root = cmds.parent(root, parent)
-                parented += new_root + cmds.listRelatives(new_root, allDescendents=True)
+                parented += new_root
+                descendents = cmds.listRelatives(new_root, allDescendents=True)
+                if descendents:
+                    parented += descendents
             except RuntimeError:
                 pass  #
         return parented + ls(new_nodes, transforms=False)
@@ -1021,7 +1136,12 @@ def load_reference(ref, messager=None):
         except Exception as e:
             messager("ERROR when loading %r: %r" % (node, e))
             return
-    cmds.file(ref_scene_path, loadReference=node)
+    try:
+        cmds.file(ref_scene_path, loadReference=node)
+    except RuntimeError as e:
+        raise RuntimeError("Cannot load reference {}:{} : {}".format(
+            node, ref_scene_path, e
+        ))
 
 
 def remove_reference(ref, messager=None):
@@ -1097,7 +1217,8 @@ def reload_reference(ref_scene_path, namespace, messager=None):
         node = cmds.referenceQuery(ref_scene_path, referenceNode=True)
         cmds.file(ref_scene_path, unloadReference=node)
         cmds.file(ref_scene_path, loadReference=node)
-        return cmds.file(ref_scene_path, selectAll=True)
+        cmds.file(ref_scene_path, selectAll=True)
+        return cmds.ls(sl=True)
 
 
 def reference_path(ref, resolved=False):
@@ -1130,13 +1251,23 @@ def get_reference_of(objects=None):
 
 
 def roots_of(objects, reference=True):
+    """
+    Gets transform roots
+    :param reference: if True get the reference roots
+    """
+    roots = set()
     objects = cmds.ls(objects, transforms=True)
-    roots = []
-    for node in objects:
-        parent = cmds.listRelatives(node, p=True, fullPath=True)
-        if not parent or (reference and not cmds.referenceQuery(parent, isNodeReferenced=True)):
-            roots.append(node)
-    return roots
+    if not reference:
+        for node in objects:
+            roots.add("|" + cmds.ls(node, l=True)[0].split("|", 2)[1])
+    else:
+        for node in objects:
+            parent = cmds.listRelatives(node, p=True, fullPath=True)
+            if not parent or not cmds.referenceQuery(parent, isNodeReferenced=True):
+                roots.add(cmds.ls(node, l=True)[0])
+            else:
+                roots.update(roots_of(parent, reference=True))
+    return list(roots)
 
 
 def reference_roots(ref):
@@ -1256,9 +1387,16 @@ def handle_baked_assignations(messager):
 
 
 def bake_constrained_ctrls(*args, **kwargs):
-    """It will bake all controllers connected to a constraint not referenced.
-    May not work if a constraint is not directly connected to the attribute constraintParentInverseMatrix (How can we make it more robust?)
     """
+    It will bake all controllers connected to a constraint not referenced.
+    May not work if a constraint is not directly connected to the attribute
+    con/straintParentInverseMatrix (How can we make it more robust?)
+    """
+    try:
+        messager = kwargs.pop("messager")
+    except KeyError:
+        messager = print_message
+
     ctrls = []
     start = cmds.playbackOptions(query=True, animationStartTime=True)
     end = cmds.playbackOptions(query=True, animationEndTime=True)
@@ -1272,7 +1410,9 @@ def bake_constrained_ctrls(*args, **kwargs):
     ctrls = [i for i in ctrls if i]  # Remove empty constraints
 
     if ctrls:
-        cmds.bakeResults(ctrls, t=(start, end), *args, **kwargs)
+        messager("Baking {} controllers".format(len(ctrls)))
+        # Bake simulation as its more SOLIIIID
+        cmds.bakeResults(ctrls, simulation=True, t=(start, end), *args, **kwargs)
         cmds.delete(constraints)
 
     return ctrls
@@ -1411,7 +1551,14 @@ def get_relatives(o):
 
 
 def move_to_matrix_position(asset, translateValues, rotateValues, scaleValues):
-    cmds.xform(asset, absolute=True, translation=translateValues, rotation=rotateValues, scale=scaleValues)
+    cmds.xform(asset, absolute=True, translation=translateValues, rotation=rotateValues)
+    try:
+        cmds.setAttr("{}.scale".format(asset), *scaleValues, type="float3")
+    except RuntimeError:
+        # if cannot scale with ordinary attrs, try a rigging special attribute
+        # cmds.setAttr(asset + ".lineupSize", lock=False)
+        cmds.setAttr(asset + ".lineupSize", sum(scaleValues)/len(scaleValues))
+        # cmds.setAttr(asset + ".lineupSize", lock=True)
 
 
 def remove_smooth_preview():
@@ -1586,11 +1733,11 @@ def organize_sequencer(shot_cam, sequence_in, sequence_out, messager=None):
         shot_cam,
         shotName=shot_cam.split(':')[0],
         currentCamera=shot_cam,
-        startTime = sequence_in,
-        endTime = sequence_out,
-        sequenceStartTime = sequence_in,
-        sequenceEndTime = sequence_out
-        )
+        startTime=sequence_in,
+        endTime=sequence_out,
+        sequenceStartTime=sequence_in,
+        sequenceEndTime=sequence_out
+    )
 
 
 def add_sound(sound_path, sound_name, shot_in, messager=None):
@@ -1739,26 +1886,64 @@ def get_all_audios(start, end):
     audios = sorted(audios, key=lambda x: x[2])
     keys = [audio[2] for audio in audios]
 
-    print(keys, start)
     audio_i = bisect.bisect_left(keys, start)
     sounds = []
     if audio_i >= 0:
         while audio_i < len(audios) and audios[audio_i][1] < end:
             sounds.append(audios[audio_i][0])
             audio_i += 1
-    print(sounds)
     return sounds
 
 
 def delete_history(asset_list, remove_connections=False, **kwargs):
     for asset in asset_list:
-        cmds.delete(asset, constructionHistory=True, **kwargs)
+        try:
+            cmds.delete(asset, constructionHistory=True, **kwargs)
+        except ValueError as e:
+            print(e)
+        else:
+            if remove_connections:
+                unlock_transforms(asset, remove_connections=True)
 
-        if remove_connections:
-            for attr in AXES_TRANSFORM_ATTRS:
-                if not cmds.attributeQuery(attr, node=asset, exists=True):
-                    continue
-                cmds.delete(cmds.listConnections("%s.%s" % (asset, attr)))
+
+def remove_attribute_incoming_connections(attribute):
+    """
+    Remove all incoming connections (such as constraints)
+    for the given attribute
+    """
+    connections = list_connections(attribute, source=True)
+    for destination, sources in connections.items():
+        cmds.setAttr(destination, lock=False)
+        for s in sources:
+            try:
+                cmds.disconnectAttr(s, destination)
+            except RuntimeError as e:
+                try:
+                    cmds.disconnectAttr(destination, s)
+                except RuntimeError as e:
+                    print(e)
+
+
+def remove_objects_incoming_connections(objects):
+    """
+    Remove all incoming connections (such as constraints)for the given objects
+    """
+    for asset in objects:
+        for attr in cmds.listAttr(asset, connectable=True, settable=True):
+            # Maya is a dumb and can return an attribute which does not exist
+            if not cmds.attributeQuery(attr, node=asset, exists=True):
+                continue
+            obj_attr = "{}.{}".format(asset, attr)
+            connections = list_connections(obj_attr, source=True)
+            for destination, sources in connections.items():
+                for s in sources:
+                    try:
+                        cmds.disconnectAttr(s, destination)
+                    except RuntimeError:
+                        try:
+                            cmds.disconnectAttr(destination, s)
+                        except RuntimeError as e:
+                            print(e)
 
 
 def get_all_actors_by_type(actor_type):
@@ -1773,15 +1958,17 @@ def get_all_actors_by_type(actor_type):
         root = "%s:GEO" % namespace
 
         if not cmds.objExists(root):
-            continue
             print("%s not found" % root)
+            continue
 
         all_actors.append(cmds.ls(root, l=True)[0])
 
     return all_actors
 
 
-def export_mcx_cache(geo, cache_file='', start_frame=1, end_frame=100, use_timeline=False, file_per_frame=False, cache_per_geo=False, force_export=True, is_temp=True):
+def export_mcx_cache(objects, cache_file='', start_frame=1, end_frame=100, use_timeline=False,
+                     file_per_frame=False, cache_per_geo=False, force_export=True, is_temp=True,
+                     messager=None):
     '''
     :return geo: List of geometry to cache
     :rtype geo: list
@@ -1802,6 +1989,12 @@ def export_mcx_cache(geo, cache_file='', start_frame=1, end_frame=100, use_timel
     '''
     from maya import mel
     import tempfile
+
+    messager = messager if messager is not None else print_message
+
+    geo = cmds.ls(objects, type="mesh", l=True)
+    if not geo and objects:
+        geo = cmds.listRelatives(objects, parent=True, fullPath=True)
 
     if is_temp:
         temp_filepath = os.path.join(tempfile.gettempdir(),
@@ -1849,17 +2042,21 @@ def export_mcx_cache(geo, cache_file='', start_frame=1, end_frame=100, use_timel
     # Export cache
     cmds.select(geo)
 
-    mel_cmd = 'doCreateGeometryCache %s {"3", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "1", "1", "0", "1", "mcx", "1"};' % (
-            version, start_frame, end_frame, cache_dist, refresh, cache_dir, int(cache_per_geo), base_name, use_prefix, cache_action, int(force_export))
+    mel_cmd = 'doCreateGeometryCache %s {"3", "%s", "%s", "%s", "%s", "%s", "%s", "%s", ' \
+              '"%s", "%s", "%s", "1", "1", "0", "1", "mcx", "1"' \
+              '};' % (
+            version, start_frame, end_frame, cache_dist, refresh, cache_dir,
+            int(cache_per_geo), base_name, use_prefix, cache_action, int(force_export)
+    )
 
+    messager("Execute Geo Export: {}".format(mel_cmd))
     mel.eval(mel_cmd)
 
     return cache_file
 
 
 def import_mcx_cacheList(geo_list, cache_path, cache_file_list=[]):
-    import os
-    '''
+    """
     Import and connect geometry cache files from a specified path to the input geometry list
     :return geo: List of geometry to load cache onto
     :rtype geo: list
@@ -1867,7 +2064,9 @@ def import_mcx_cacheList(geo_list, cache_path, cache_file_list=[]):
     :rtype cache_path: str
     :return cache_file_list: List of cache_files to load. If empty, use geometry shape names (Optional)
     :rtype cache_file_list: list
-    '''
+    """
+    import os
+
     # Check source directory path
     if not os.path.isdir(os.path.dirname(cache_path)):
         raise Exception('Cache path "{0}" does not exist!'.format(cache_path))
@@ -1910,6 +2109,8 @@ def import_mcx_cache(geo, cache_file):
     :rtype cacheFile: str
     '''
     import os
+    from .rigging_anim import remove_objects_animation_keys
+
 
     # Check geo
     if not cmds.objExists(geo):
@@ -1921,6 +2122,10 @@ def import_mcx_cache(geo, cache_file):
 
     # Load cache
     mel_cmd = 'doImportCacheFile "%s" "" {"%s"} {};' % (cache_file, geo)
+    # remove animations and constraint to use only geo cache as source of
+    # animation
+    remove_objects_animation_keys([geo])
+    remove_objects_incoming_connections([geo])
     try:
         mel.eval(mel_cmd)
     except Exception as e:
@@ -1959,15 +2164,20 @@ def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame
 
 def fix_broken_shader(messager=None):
     import maya.cmds as cmds
+
     from smks_core.utils.maya.surfacing import shading
-    import smks_core.utils.maya.shaders as shaders
 
     if not messager:
         messager = print_message
-    if cmds.ls('lambert1', materials=True):
-        material = cmds.ls('lambert1', materials=True)[0]
+
+    lamberts = cmds.ls('lambert1', materials=True)
+
+    if lamberts:
+        material = lamberts[0]
     else:
+        messager("Making new lambert")
         material = cmds.shadingNode('lambert', name="default_lambert", asShader=True)
+
     for my_referenced_object in cmds.ls(type='mesh'):
         shadingGrps = shading.get_shaders_from_objects([my_referenced_object])
         if not shadingGrps:
@@ -1980,6 +2190,7 @@ def fix_broken_shader(messager=None):
 
 def clean_renders_nodes():
     cmds.unloadPlugin('mtoa', force=True)
+    cmds.unloadPlugin('arnold', force=True)
 
 
 def repath_all_with_smart_paths():
@@ -2014,6 +2225,12 @@ def repath_all_with_smart_paths():
 
 def get_camera(name, type="camera"):
     return cmds.ls(name, type=type)[0]
+
+
+def get_user_cameras():
+    cameras = cmds.ls("::*", type="camera")
+    return [camera for camera in cameras
+            if cmds.listRelatives(camera, p=True)[0] not in ('front', 'persp', 'side', 'top')]
 
 
 def remove_cameras():
@@ -2293,8 +2510,19 @@ def switch_eval_mode(mode):
     cmds.currentTime(start_frame)
 
 
-def retarget_attribute_path(maya_object, attribute, layout_path, default_content="", messager=None):
-    import shutil
+def retarget_attribute_path(maya_object, attribute, new_path,
+                            if_exists_behavior=UPDATE_IF_EXISTS, messager=None):
+    """
+    Get the referenced file/folder from the given maya attribute, copy it in another location and
+    change the attribute with the new path
+    :param str maya_object: maya object path
+    :param str attribute: maya attribute
+    :param str new_path: new location
+    :param if_exists_behavior: behavior if the new location already exists, see constants like
+    smks_studio.utils.file.UPDATE_IF_EXISTS (default value)
+    :return: the new path (it can change from the given new_path according to the if_exists_behavior
+    parameter
+    """
 
     if not messager:
         messager = print_message
@@ -2302,23 +2530,15 @@ def retarget_attribute_path(maya_object, attribute, layout_path, default_content
     maya_attribute = "{}.{}".format(maya_object, attribute)
 
     try:
-        current_layout = cmds.getAttr(maya_attribute)
+        current_path = cmds.getAttr(maya_attribute)
     except RuntimeError:
-        current_layout = ''
+        current_path = ''
 
-    try:
-        os.makedirs(os.path.dirname(layout_path))
-    except OSError:
-        pass
+    new_path = copy_file(current_path, new_path, if_exists_behavior=if_exists_behavior,
+                         logger=messager, ensure_dir_exists=True)
 
-    if current_layout and os.path.isfile(current_layout):
-        shutil.copyfile(current_layout, layout_path)
-    elif not os.path.isfile(layout_path) and default_content:
-        with open(layout_path, 'w') as fp:
-            fp.write(default_content)
-
-    cmds.setAttr(maya_attribute, layout_path, type="string")
-    messager("%s has been updated" % maya_object)
+    cmds.setAttr(maya_attribute, new_path, type="string")
+    return new_path
 
 
 def clean_unused_references():
@@ -2344,3 +2564,46 @@ def clean_unused_references():
         deleted.append(ref)
 
     return deleted
+
+
+def repath_paths(to_replace_path, replacing_path):
+
+    unloaded = []
+    ref_paths = cmds.file(query=True, reference=True)
+    for path in ref_paths:
+        node = cmds.referenceQuery(path, referenceNode=True)
+        if cmds.referenceQuery(node, isLoaded=True):
+            unload_reference(node)
+            unloaded.append(node)
+
+    files = get_all_scene_path_objects()
+    if files:
+        cmds.filePathEditor(files, replaceField="pathOnly",
+                            replaceString=(to_replace_path, replacing_path),
+                            replaceAll=True)
+    for node in unloaded:
+        try:
+            load_reference(node)
+        except Exception:
+            logging.getLogger('kabaret.smks_studio.maya').exception("Cannot reload {}".format(node),
+                                                                    exc_info=True)
+    return files
+
+
+def get_all_scene_paths():
+    dirs = cmds.filePathEditor(query=True, listDirectories="") or []
+    files = []
+    for directory in dirs:
+        items = cmds.filePathEditor(query=True, listFiles=directory, withAttribute=True)
+        for i in range(len(items)-1):
+            files.append((items[i+1], items[i]))
+            i += 1
+    return files
+
+
+def get_all_scene_path_objects():
+    dirs = cmds.filePathEditor(query=True, listDirectories="") or []
+    files = []
+    for directory in dirs:
+        files += cmds.filePathEditor(query=True, listFiles=directory, attributeOnly=True)
+    return files

@@ -4,7 +4,6 @@ import os
 import sys
 import time
 import logging
-import signal
 import threading
 
 from six import text_type as unicode
@@ -62,6 +61,13 @@ class JobWarningHandler(logging.Handler):
 class WorkerSession(KabaretSession):
 
     def __init__(self, job_oid, name):
+        try:
+            import signal
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            signal = None
+
         super(WorkerSession, self).__init__(name, debug=False)
         self.debug_mode = True
         self.cmds.Cluster.connect_from_env()
@@ -88,8 +94,9 @@ class WorkerSession(KabaretSession):
         default_log_handler.setFormatter(self.log_formatter)
         self.logger.addHandler(default_log_handler)
 
-        for sig in (signal.SIGABRT, signal.SIGTERM):
-            signal.signal(sig, self.cancel)
+        if signal:
+            for sig in (signal.SIGABRT, signal.SIGTERM):
+                signal.signal(sig, self.cancel)
 
     def cancel(self):
         self.job.stop()
@@ -127,6 +134,7 @@ class WorkerSession(KabaretSession):
         import sys
         import time
         import getpass
+        import codecs
         from smks_studio.utils.python import profiling
 
         logger = logging.getLogger('kabaret')
@@ -177,7 +185,7 @@ class WorkerSession(KabaretSession):
             print('-------------------------------------------------')
             print('logging error in client action: %s' % error_msg)
 
-            self.job.on_error(error_msg.encode('ascii', 'replace'))
+            self.job.on_error(codecs.decode(error_msg.encode('ascii', 'replace')))
             for i in range(10):
                 sys.stderr.write('.')
                 time.sleep(1)

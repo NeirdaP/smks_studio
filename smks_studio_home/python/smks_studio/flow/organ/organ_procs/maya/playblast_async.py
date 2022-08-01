@@ -3,7 +3,7 @@ Based on https://github.com/mottosso/maya-capture/blob/master/capture.py
 """
 
 
-def run(blast_info_path, scene, type, auto_framing):
+def run(blast_info_path, scene, blast_type, auto_framing):
     """
     Open the given scene and run a playblast with the parameters described in blast_info file
     :param blast_info_path:
@@ -44,7 +44,7 @@ def run(blast_info_path, scene, type, auto_framing):
 
         manager = playblast_manager.PlayBlastManager(None, None, None, None, None, None,
                                                      blast.camera, blast.path, scene)
-        manager._do_blast(type, blast)
+        manager._do_blast(blast_type, blast)
     except Exception as e:
         import traceback
         print('%r\n%s' % (e.message, traceback.format_exc()))

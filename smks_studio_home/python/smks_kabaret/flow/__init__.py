@@ -103,8 +103,9 @@ class HelpAction(flow.Action):
             if self._parent.HELP_LINK is not None:
                 return True
         except AttributeError:
-            pass
-        return False
+            return False
+        else:
+            return False  # bool(self._parent.__doc__)
 
     def doc_link(self):
         class_ = self._parent.__class__
@@ -164,10 +165,11 @@ class SmksObjectType(flow.object.ObjectType):
             relations_doc.append("\n{}s\n".format(type))
             for rel in rels:
                 try:
-                    relations_doc.append("\t- %s: :py:class:`%s.%s`" %
-                                         (rel.name, rel.related_type.__module__, rel.related_type.__name__))
+                    rel.__doc__ = '{}\n:py:class:`{}.{}`'.format(rel.__doc__ or "",
+                                                     rel.related_type.__module__,
+                                                     rel.related_type.__name__)
                 except AttributeError:
-                    relations_doc.append("\t- %s" % rel.name)
+                    pass
                 # relations_doc.append("\t- {}: Yolo".format(rel.name))
 
         class_dict["__doc__"] = class_dict.get("__doc__", '').strip() + "\n".join(relations_doc) + '\n'
@@ -212,7 +214,7 @@ class EditMonkeyPatch(flow.Action):
         ui["tooltip"] = self.__doc__
 
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -431,7 +433,7 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         return self.summary()
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
 
         ui['icon'] = self.ICON
         if self.USER_RESTRICTION and not ui.get("hidden"):
@@ -460,7 +462,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
                                                                    tooltip='')
 
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
 
         if context and 'sub' in context.rsplit('.', 1)[-1]:
             return False
@@ -788,7 +790,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         return ret
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
 
         ui['icon'] = self.ICON
         if self.USER_RESTRICTION and not ui.get("hidden"):
@@ -928,11 +930,12 @@ class SmksRelative(flow.Relative):
 
         try:
             self._relative_oid = owner.get_child_relative_oid(self)
-        except (AttributeError, TypeError):
+        except (AttributeError, NotImplementedError) as e:
             import traceback
             traceback.print_exc()
             raise NotImplementedError("Please implements get_child_relative_oid in {}\n"
-                                      "def get_child_relative_oid(self, relation): -> str".format(owner))
+                                      "def get_child_relative_oid(self, relation): -> str\n"
+                                      "({})".format(owner, e))
         if self._cached:
             self._cache_dict[oid] = self._relative_oid
         return self._relative_oid
@@ -949,3 +952,4 @@ class SmksRelative(flow.Relative):
             if value:
                 ui[key] = value
         return ui
+

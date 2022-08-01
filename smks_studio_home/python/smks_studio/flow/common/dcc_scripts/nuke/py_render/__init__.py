@@ -72,19 +72,15 @@ def print_nuke(*args):
 def prepare_write_node(write_node):
     # TODO: SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE should be obsolete
     import nuke  # @UnresolvedImport
-
     from .out_config import OutConfig
+
     out_config_name = os.environ.get("SMKS_RENDER_OUT_CONFIG_NAME") or \
                       os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME')
-    print_nuke("CONFIG", out_config_name)
-
-    print_nuke('Organ preparing Write Node', write_node.name())
+    print_nuke("Render config name", out_config_name)
+    print_nuke('Preparing Write Node', write_node.name())
 
     out_sequence = os.environ.get("SMKS_RENDER_OUT_PATH_%s" % write_node.name())
-    print_nuke("SMKS_RENDER_OUT_PATH_%s" % write_node.name(), os.environ.get("SMKS_RENDER_OUT_PATH_%s" % write_node.name()))
-    out_sequence = out_sequence or os.environ.get("SMKS_RENDER_OUT_PATH") \
-                   or os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE')
-    print_nuke("SMKS_RENDER_OUT_PATH_%s" % write_node.name(), out_sequence)
+    print_nuke("SMKS_RENDER_OUT_PATH_%s" % write_node.name())
 
     if out_sequence:
         out_sequence = out_sequence.replace('__MUSTERENV_EQUAL__', '=')
@@ -97,10 +93,12 @@ def prepare_write_node(write_node):
 
         out_sequence = out_sequence.replace('#', '%04d')
 
+        extension = write_node['file_type'].value()
         if not out_config_name:
-            extension = write_node['file_type'].value()
             if not out_sequence.endswith(extension):
                 out_sequence += '.' + extension
+        if ".exr" in extension:
+            write_node["metadata"].setValue("all metadata")
 
         print_nuke('Organ setting output path:', out_sequence)
         write_node['file'].fromUserText(out_sequence)

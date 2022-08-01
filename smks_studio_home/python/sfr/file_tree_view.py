@@ -166,6 +166,5 @@ class FileTreeWidget(QtWidgets.QTreeWidget):
                 context_menu.addAction('Skip', functools.partial(self.skip_nodes, nodes=file_nodes, skip=True))
             context_menu.exec_(self.viewport().mapToGlobal(point))
 
-
     def __iter__(self):
         return self.root.__iter__()

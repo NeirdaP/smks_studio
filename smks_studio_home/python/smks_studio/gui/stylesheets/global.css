@@ -152,7 +152,7 @@ QComboBox::down-arrow:on
 
 QAbstractViewItem, QAbstractScrollArea {
     background-color: palette(base);
-    border: 1px solid palette(dark);
+    border: 0;
     border-radius: 2px;
 }
 

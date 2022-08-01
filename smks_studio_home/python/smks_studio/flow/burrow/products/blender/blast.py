@@ -5,7 +5,6 @@ import os
 import tempfile
 import shutil
 import glob
-import json
 import datetime
 import logging
 
@@ -18,41 +17,15 @@ from smks_studio.flow.common.file.versioning import Versionable
 from smks_studio.flow.common.file.video import Video
 
 from ..images import SendToProdTracker
+from smks_studio.flow.burrow.products.images import SendShotToProdTracker
 from . import MakeBlenderProductJob, BlenderProduct
 
 
-class SendBlastToProdTracker(SendToProdTracker):
+class SendBlastToProdTracker(SendShotToProdTracker):
 
     _blast = flow.Parent()
-    burn_in = flow.BoolParam(True)
 
-    def get_product_images_info(self):
-        from smks_studio.utils.image import burn_text_blender_rendered, is_image
-
-        source_path, start, duration = super(SendBlastToProdTracker, self).get_product_images_info()
-        source_dir, source_pattern = os.path.split(source_path)
-        if not self.burn_in.get() or not os.path.isdir(source_dir):
-            return source_path, start, duration
-
-        extra = dict()
-        version = self._blast.folder.get_valid_version_entry()
-        extra["rendered by"] = version[2]
-        extra["rendered at"] = datetime.datetime.fromtimestamp(version[1]).strftime('%Y/%m/%d %Hh%M')
-                    
-        burned_path = tempfile.mkdtemp(suffix="BURNED")
-        logger = logging.getLogger("kabaret.smks_studio.images")
-        logger.info("Burning metadata\nprogress:0")
-        max = len(os.listdir(source_dir))
-        burn_text_blender_rendered(source_dir, burned_path, extra=extra)
-        logger.info("Burning metadata\nprogress:100")
-
-        return os.path.join(burned_path, source_pattern), start, duration
-
-
-class BlastFolder(ReviewableFolder):
-    pass
-
-
+    
 class BlastVideo(Video):
 
     _product = flow.Parent()
@@ -92,18 +65,14 @@ class BlenderBlastProduct(BlenderProduct):
 
     movie = flow.Child(BlastVideo)
 
-    with flow.group("settings"):
-        auto_send_to_prod_tracker = flow.BoolParam(True)
-
     def __init__(self, parent, name):
         super(BlenderBlastProduct, self).__init__(parent, name)
         self.folder = self.file
-        self.send_to_prod_tracker.burn_in.set(False)
 
     def get_main_exr_layer(self):
         return ""
 
-    def get_make_product_job_type(self):
+    def get_make_product_job_type(self, for_source):
         return MakeBlastProductJob
 
     def _injection_provider(self, slot_name, default_type):
@@ -128,7 +97,14 @@ class BlenderBlastProduct(BlenderProduct):
         except AttributeError:
             pass
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
+        """
+        :param source: can be a BaseProduct or work_file.BaseWork, it will be used as
+        the main source of this product
+        :param wait_timeout: if different to 0, wait for the job for the given time in seconds,
+        if wait_timeout is negative, it will wait until the job end
+        :return:
+        """
         return
 
     def _blast(self, job, worker, blast_path, start, end, width, height):
@@ -167,7 +143,6 @@ class BlenderBlastProduct(BlenderProduct):
                 scene.frame_current = end
         bpy.app.handlers.render_write.append(render_handler)
         camera = utils.get_camera([bpy.data.cameras[0].name])
-        print("CAMERA", camera, bpy.data.cameras[0].name)
 
         for scene in bpy.data.scenes:
             scene.camera = camera
@@ -276,12 +251,12 @@ class BlenderBlastProduct(BlenderProduct):
     def on_validate(self, rvs_file):
         import threading
         import time
+        prod_settings = self.root().project().admin.production_tracker
 
-        if rvs_file is self.folder and self.auto_send_to_prod_tracker.get():
-            self._task.status.update_from_prod_tracker()
-            if self._task.status.get() == 'RND':
+        if rvs_file is self.folder and prod_settings.auto_send_blender_blast_to_prod_tracker.get():
+            # self._task.status.update_from_prod_tracker()
+            if self._task.status.get() == 'RND':  # Todo: Maybe add a param to change this status
                 self.send_to_prod_tracker.task_status.set('wts')
-            self.send_to_prod_tracker.force.set(True)
             self.send_to_prod_tracker.run('')
             time.sleep(2)
             threading.Thread(target=self.update_products).start()

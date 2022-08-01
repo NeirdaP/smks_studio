@@ -6,13 +6,15 @@ import os
 
 import kabaret.flow as flow
 from smks_kabaret import flow as smks_flow
+from ..task import SmksTaskStatusChoice
 from .in_dcc_actions import SupaSaveClientAction
 
 from .video import VLC, QuickTime
 from .images import PDPlayer
 from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
     ShadersList, ImagesList, ActorsList, LightsList, ImportFileAction, ThumbnailAction
-
+from smks_kabaret.flow import SmksRelative
+from smks_kabaret.flow import SmksAction
 
 def _do_add_selection_to_set(name):
     import sys
@@ -41,7 +43,7 @@ class MayaToolActionScript(flow.Action):
 class ExportSelectionAction(flow.Action):
 
     _library = flow.Parent()
-    _context = flow.Parent(2)
+    _context = flow.Parent(2)  # type: MayaContext
 
     def __init__(self, parent, name):
         super(ExportSelectionAction, self).__init__(parent, name)
@@ -750,6 +752,7 @@ class MayaLibraryView(LibraryView):
 class InitMayaSettings(flow.Action):
     ICON = 'settings'
 
+    _task = flow.Parent(4)
     _maya_edit = flow.Parent(2)
 
     def needs_dialog(self):
@@ -761,7 +764,7 @@ class InitMayaSettings(flow.Action):
         def messager(message):
             print(message)
 
-        apply_maya_settings(self.root().project().get_default_maya_settings_dict(), messager)
+        apply_maya_settings(self._task.get_maya_settings(), messager)
 
 
 class OpenLibraryBrowserAction(flow.Action):
@@ -794,26 +797,48 @@ class MayaSupaSaveClientAction(SupaSaveClientAction):
         maya_utils.save_scene()
 
 
-class MayaContext(flow.Object):
+class SetStatusToWipAction(SmksAction):
+    ICON = "safety_helmet"
+    _context = flow.Parent()
 
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        self._context.status.set(self.root().project().admin.task_statuses.work_in_progress.get().upper())
+
+
+class MayaContext(flow.Object):
+    _work = flow.Parent()
     ICON = 'maya_tools'
 
-    _parent = flow.Parent()
+    _parent = flow.Parent()  # type: Task|Work
+    status = SmksRelative().ui(hidden=True)
     init_settings = flow.Child(InitMayaSettings)
     library = flow.Child(MayaLibraryView).ui(hidden=True)
     open_library = flow.Child(OpenLibraryBrowserAction)
     supa_save = flow.Child(MayaSupaSaveClientAction)
+
+    def get_child_relative_oid(self, relation):
+        if relation is MayaContext.status:
+            task = self.get_task()
+            return task.status.oid() if task else None
 
     def get_main_window(self):
         try:
             return self.root().session().main_window_manager.main_window
         except AttributeError as e:
             import logging
-            logging.getLogger('kabaret.smks_studio.maya').warn("Cannot find MainWindow: %r", e)
+            logging.getLogger('kabaret.smks_studio.maya').warning("Cannot find MainWindow: %r", e)
         return None
 
     def get_edited_object(self):
-        return self._parent.scene
+        try:
+            return self._parent.scene
+        except AttributeError:
+            return self._parent
 
     def get_library(self):
         return self.library
@@ -831,6 +856,18 @@ class MayaContext(flow.Object):
         except AttributeError:
             pass
 
+    def get_task(self):
+        """
+        Return the working task if available
+        :rtype: smks_studio.flow.common.task.Task|None
+        """
+        try:
+            return self._work.get_task()
+        except AttributeError:
+            return None
+
+    def get_work(self):
+        return self._work
 
 
 class AddToBKSNAction(flow.Action):
@@ -849,7 +886,7 @@ class AddToBKSNAction(flow.Action):
         return self.get_result(close=True)
 
     def get_bksn_set_name(self):
-        return self._scene.asset.asset_config.get_bksn_set_name()
+        return self._scene.asset.get_bksn_set_name()
 
 
 class RemoveFromBKSNAction(flow.Action):
@@ -869,7 +906,7 @@ class RemoveFromBKSNAction(flow.Action):
         return self.get_result(close=True)
 
     def get_bksn_set_name(self):
-        return self._scene.asset.asset_config.get_bksn_set_name()
+        return self._scene.asset.get_bksn_set_name()
 
 
 class AddToStaticBKSNAction(flow.Action):

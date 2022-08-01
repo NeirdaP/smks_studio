@@ -69,6 +69,9 @@ class EditAction(SmksAction):
         return namespace
 
     def get_environment(self):
+        """
+        :rtype: smks_studio.flow.common.action.environment.Environment
+        """
         namespace = self.get_env_namespace()
         return self.root().project().get_environment(namespace)
 
@@ -104,6 +107,7 @@ class EditAction(SmksAction):
                 "There is no default settings defined in project...")
             return dict()
 
+    # should be public
     def _get_executable(self, button):
         env = self.get_environment()
         if env:
@@ -177,8 +181,13 @@ class EditAction(SmksAction):
                 try:
                     self._mng.parent.initialize
                 except AttributeError:
-                    logging.getLogger("kabaret.smks_studio").debug("There is no initialize button for this task")
-                    return [self.CANCEL]
+                    try:
+                        self._mng.parent._mng.parent.initialize
+                    except AttributeError:
+                        logging.getLogger("kabaret.smks_studio").debug("There is no initialize button for this task")
+                        return [self.CANCEL]
+                    else:
+                        return [self.INITIALIZE, self.CANCEL]
                 else:
                     return [self.INITIALIZE, self.CANCEL]
 
@@ -214,7 +223,7 @@ class EditAction(SmksAction):
             if isinstance(file_object, File):  # Can be none if we are in Appz
                 if file_object.is_versioned():  # Check if the file is versioned to get the user
                     lock_info = file_object.get_lock_info()[0]
-                    if not lock_info is None and lock_info != getpass.getuser():  # Check if it's not lock by ourself
+                    if lock_info and lock_info != getpass.getuser():  # Check if it's not lock by ourself
                         self.set_warning_message("This file is locked by <b>{}</b>, are you"
                                          " sure to open it ?".format(lock_info))
                         return True
@@ -259,7 +268,10 @@ class EditAction(SmksAction):
             try:
                 return self.get_result(next_action=self._mng.parent.initialize.oid())
             except(AttributeError, NotImplementedError) as e:
-                logging.getLogger("kabaret.smks_studio").info("There is no initialize button for this task")
+                try:
+                    return self.get_result(next_action=self._mng.parent._mng.parent.initialize_action.oid())
+                except(AttributeError, NotImplementedError) as e:
+                    logging.getLogger("kabaret.smks_studio").info("There is no initialize button for this task")
             return
 
         if self.ACCEPT_PULL:

@@ -205,9 +205,39 @@ def backdrop_children(backdrop, type=None):
     return children
 
 
+def open_scene(scene_path):
+    nuke.scriptOpen(scene_path)
+
+
 def save_scene(scene_path=None):
     nuke.scriptSave(scene_path)
 
 
-def open_scene(scene_path):
-    nuke.scriptOpen(scene_path)
+def repath_paths(to_replace_path, replacing_path):
+    nodes = nuke.allNodes('Read')
+    for node in nodes:
+        new_path = os.path.abspath(node['file'].value()).replace(to_replace_path, replacing_path)
+        node['file'].setValue(new_path.replace('\\', '/'))
+
+
+def set_blender_filmic_colorspace():
+    """
+    Set colorspace for matching with Blender
+    Author: Lam Te Thanh
+    """
+    nuke.root()["colorManagement"].setValue('OCIO')
+    nuke.root()["OCIO_config"].setValue('custom')
+    nuke.root()["customOCIOConfigPath"].setValue('L:/OCIO/filmic-blender-dev-extra/config_02.ocio')
+    nuke.root()["workingSpaceLUT"].setValue('0.0')  # Linear
+    nuke.root()["monitorLut"].setValue('1.0')  # sRGB EOTF
+    nuke.root()["int8Lut"].setValue('2.0')  # sRGB EOTF
+    nuke.root()["int16Lut"].setValue('2.0')  # sRGB EOTF
+    nuke.root()["logLut"].setValue('1.0')  # Filmic Log Encoding
+    nuke.root()["floatLut"].setValue('0.0')  # Linear
+
+
+def add_on_script_load(function):
+    """
+    Native function addOnScriptLoad of nuke
+    """
+    nuke.addOnScriptLoad(function)

@@ -5,15 +5,13 @@ Shot Module
 import os
 import logging
 
-import kabaret.flow as flow
-
 # smks_studio.flow.organ imports
 from kabaret import flow as flow
 from smks_studio.flow.common.file.versioning import PublishFilesAction
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
-from smks_studio.flow.common.user import UserType
+from smks_kabaret.flow.user import UserType
 from smks_studio.flow.common.settings.montage import Montage
 from smks_studio.flow.organ.project.bank.asset import DepartmentsChoices
 
@@ -318,7 +316,7 @@ class CrowdShot(SmksObject, FolderMixin):
                            })
         return caches
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return "Crowd"
 
     def get_settings(self):
@@ -455,7 +453,7 @@ class CreateShotAction(SmksAction):
     DEFAULT_MESSAGE = "Create a new Shot. Don't use special characters it can cause some problems"
 
     def get_buttons(self):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         current_user = self.root().session().cmds.Flow.current_user()
 
         buttons = super(CreateShotAction, self).get_buttons()

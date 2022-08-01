@@ -56,6 +56,17 @@ def clean_maya_covid():
                 fp.writelines(user_content)
 
 
+def unload_useless_plugins():
+    import maya.cmds
+
+    print("UNLOAD plugins")
+    for plugin in maya.cmds.pluginInfo(listPluginsPath=True, q=True):
+        if any(name in plugin for name in ('Bifrost', 'hairPhysical', 'MASH', 'game', 'Arnold', 'sceneAssembly')):
+            print("UNLOAD {}".format(plugin))
+            maya.cmds.pluginInfo(plugin, e=True, autoload=False)
+            maya.cmds.unloadPlugin(plugin, force=True)
+
+
 def install_kabaret_ui_client():
     import maya.utils
 
@@ -63,7 +74,7 @@ def install_kabaret_ui_client():
     from smks_kabaret.flow.actors import SmksFlow  # ugly should have its own package
 
     from smks_studio.flow.common.dcc_scripts.maya.gui.kabaret_gui import MayaFlowContextView, MayaWindowManager
-    from smks_studio.flow.common.user import UserType
+    from smks_kabaret.flow.user import UserType
 
     global _SESSION
 
@@ -130,13 +141,21 @@ def install_kabaret_ui_client():
             "Still unsaved ? Ok do whatever you want but I will remind you anyway !"
         ]
 
-        REMINDER_GIFS = ["https://gph.is/10fDoPf", "https://gph.is/g/4o6B0Km", "https://gph.is/2vR69Fx",
-                         "https://gph.is/2Lt89IS", "https://gph.is/1LFQFVn", "https://gph.is/1HXfnij",
-                         "https://gph.is/1K3j1tM", "https://gph.is/17a18SE"]
+        REMINDER_GIFS = ["https://gph.is/10fDoPf", "https://gph.is/g/4o6B0Km",
+                         "https://giphy.com/gifs/Aeromexico-social-buenfin-aeromexico-aeromxico-VCy2tBd9L75v6RLPlk",
+                         "https://media.giphy.com/media/QmGXShnp19fAiooFqM/giphy.gif",
+                         "https://giphy.com/gifs/snl-obamacare-iVDo6InQKyW8o",
+                         "https://giphy.com/gifs/funny-cute-fail-BgBf6pW9qOgQU",
+                         "https://gph.is/1K3j1tM", "https://gph.is/17a18SE",
+                         "https://giphy.com/gifs/mrw-computer-NAcNfRrU6f2bC"]
 
         REMINDER_BLACK_LIST = (
-            'llt',
-            'max'
+            "llt",
+            "max",
+            "simonk",
+            "acanis",
+            "erenault",
+            "rdebrie"
         )
 
         @classmethod
@@ -287,6 +306,7 @@ def install_kabaret_ui_client():
             from qtpy import QtCore
             from smks_studio.flow.common.dcc_scripts.maya.utils import OpenMaya
             clean_maya_covid()
+            unload_useless_plugins()
 
             if not self.main_window_manager:
                 self.main_window_manager = MayaWindowManager(self)
@@ -413,6 +433,8 @@ def generic_init():
 
     install_maya_python_environment()
 
+    unload_useless_plugins()
+
     if not maya.cmds.about(batch=True):
         for plugin in ['AbcImport', 'AbcExport', 'cgfxShader']:
             if not maya.cmds.pluginInfo(plugin, loaded=True, q=True):
@@ -450,6 +472,7 @@ def show_kabaret_context(*args):
 
 def restart_and_show_kabaret(*args):
     import sys
+    import smks_studio.flow
     from smks_studio.utils.python import rreload
     from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
 
@@ -463,15 +486,12 @@ def restart_and_show_kabaret(*args):
         if view:
             view.close()
             del view
+
+        _SESSION.cmds.Flow.flush_projects()
         del _SESSION
         _SESSION = None
-        for module in sorted(sys.modules, key=lambda x: (x.count('.'), x)):
-            if module.count('.') > 3:
-                break
-            if module.count('.') < 3:
-                continue
-            if 'smks_studio.flow.' in module and 'common' not in module and 'supalib' not in module:
-                print(module)
-                rreload(sys.modules[module])
+
+        rreload(smks_studio.flow)
 
     return show_kabaret_context()
+

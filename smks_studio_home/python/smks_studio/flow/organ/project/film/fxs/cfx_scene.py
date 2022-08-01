@@ -279,7 +279,7 @@ class ForCFXScene(MayaScene):
     _task = flow.Parent()
 
     def get_environment_namespace(self):
-        return self._task.env_namespace()
+        return self._task.get_environment_namespace()
 
 
 class CFXScene(MayaScene):
@@ -287,4 +287,4 @@ class CFXScene(MayaScene):
     _task = flow.Parent()
 
     def get_environment_namespace(self):
-        return self._task.env_namespace()
+        return self._task.get_environment_namespace()

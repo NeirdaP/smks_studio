@@ -4,7 +4,6 @@
 
 import os
 import logging
-import getpass
 
 import kabaret.flow as flow
 
@@ -12,14 +11,14 @@ from smks_kabaret.flow import SmksObject, SmksAction
 from smks_kabaret.values import UserValue
 
 from smks_studio.flow.supalib.browser import LibraryView, OpenLibraryBrowserAction
-from ..user import UserType
+from smks_kabaret.flow.user import UserType
 
 from ..monkey_patch import MonkeyPatch
 
 from ..file.path import FolderMixin
 from ..browsing.browser import Browser
 from .environment_manager import EnvironmentManager
-from ..user import ReferencedUsers
+from smks_kabaret.flow.user import ReferencedUsers
 
 
 class Supalib(SmksObject):
@@ -84,12 +83,24 @@ class ProjectTeam(ReferencedUsers):
         super(ProjectTeam, self).__init__(parent, name)
         try:
             current_user = self.root().session().cmds.Flow.current_user()
-            self.root().session().cmds.Flow.assign_user_project(current_user['name'], self._project.name())
+            self.root().session().cmds.Flow.assign_user_project(
+                current_user['name'], self._project.name()
+            )
         except AttributeError:
             pass
 
     def add_user(self, user):
         user.working_projects.add_project(self._project)
+
+    def mapped_items(self, page_num=0, page_size=None):
+        """
+        Override to make items loading faster (does not check each name availability)
+        """
+        names = self.mapped_names(page_num, page_size)
+        ret = []
+        for name in names:
+            ret.append(self.references[name])
+        return ret
 
 
 class ActivatePushPullModeAction(SmksAction):
@@ -176,13 +187,15 @@ class SmksProject(SmksObject, FolderMixin):
             pass
         else:
             return store_path
+
         try:
             default_path = os.environ["USERPROFILE"]
         except KeyError:
             default_path = os.path.expanduser('~')
-        logging.getLogger('kabaret.smks_studio.organ') \
+        logging.getLogger('kabaret.smks_studio') \
             .error("Cannot find %r ! %r will be used instead" % (store_path, default_path))
-        return default_path
+
+        return store_path
 
     def path(self):
         return self.get_work_path()

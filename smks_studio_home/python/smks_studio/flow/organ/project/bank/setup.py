@@ -340,7 +340,7 @@ class BodyTemplateTask(AssetTask):
 
     log = flow.Child(EventLog).ui(hidden=True)
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return "Anim"
 
     def on_validate(self, rvs_file):
@@ -359,7 +359,7 @@ class BodyTemplateTask(AssetTask):
 
     @classmethod
     def departments(cls):
-        from smks_studio.flow.common.user import UserDepartments
+        from smks_kabaret.flow.user import UserDepartments
         return [UserDepartments.SETUP]
 
     def summary(self):
@@ -447,7 +447,7 @@ class Setup(AssetTask):
     def get_context_node(self):
         return self.tools
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return "Anim"
 
     def on_validate(self, rvs_file):

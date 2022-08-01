@@ -49,39 +49,6 @@ def get_shapes_to_export(objects, messager, selection_set_patterns=[]):
     return list(all_export)
 
 
-def bake_sets_to_shape_transforms(set_names, values_to_store, attr_name, messager):
-    from .utils import assert_selection_set_exists
-    messager('Baking set content to shape transforms: %r' % (set_names,))
-
-    POLYGON = 12
-    tr_to_values = {}
-    to_bake = []
-    for set_name, value_to_store in zip(set_names, values_to_store):
-        messager(' -> %s' % (set_name,))
-        try:
-            assert_selection_set_exists(set_name, messager)
-        except:
-            messager('  !!! Set %r not found, skipped !!!' % (set_name,))
-            continue
-        geometries = get_shapes_to_export(cmds.sets(set_name, q=True), messager)
-        transforms = cmds.listRelatives(geometries, p=True, path=True, f=True)
-        for tr in transforms or []:
-            try:
-                values = tr_to_values[tr]
-            except KeyError:
-                values = set()
-                tr_to_values[tr] = values
-            values.add(str(value_to_store))
-        to_bake += geometries
-
-    for tr, values in tr_to_values.items():
-        if not cmds.attributeQuery(attr_name, node=tr, exists=True):
-            cmds.addAttr(tr, ln=attr_name, dt="string")
-            cmds.setAttr(tr + '.' + attr_name, e=True, channelBox=True)
-        cmds.setAttr(tr + '.' + attr_name, repr(sorted(values)), type="string")
-    return to_bake
-
-
 def get_bake_range(messager, start=-1, end=-1):
     '''
     Returns the start, end, step and nb frames that would be baked.
@@ -137,6 +104,8 @@ def export_alembic_cache(alembic_path, objects=None, set_names=None, progress_vi
 
     cmds.select(objects, replace=True)
 
+    utils.set_export_extra_attributes(objects)
+
     if with_cams:
         cams = [cam for cam in cmds.ls(type='camera')
                 if cam.replace('Shape', '') not in ('front', 'persp', 'side', 'top',)]
@@ -158,7 +127,7 @@ def export_alembic_cache(alembic_path, objects=None, set_names=None, progress_vi
         jobArgs.append('-frameRelativeSample -%s -frameRelativeSample 0 -frameRelativeSample %s' % (samples, samples))
 
     jobArgs += [
-        '-pythonPerFrameCallback %s' % (cb_script,),
+        '-pythonPerFrameCallback {}'.format(cb_script),
         '-selection',
         '-dataFormat ogawa',
         '-writeVisibility',
@@ -174,7 +143,7 @@ def export_alembic_cache(alembic_path, objects=None, set_names=None, progress_vi
     messager("Bake of %d objects" % len(cmds.ls(sl=True)))
     cmds.AbcExport(jobArg=args, verbose=False, file=alembic_path)
 
-    messager('Bake done in %s' % (alembic_path,))
+    messager('Bake done in {}'.format(alembic_path))
     return objects
 
 
@@ -207,22 +176,25 @@ def export_gpu_cache(alembic_path, objects=None, set_names=None, start=-1, end=-
 
     if not objects:
         messager("Export All")
-        objects = cmds.listRelatives(cmds.ls(["*::*", "*"], geometry=True), p=True, fullPath=True) or []
-    messager("Export %s objects" % len(objects))
+        objects = cmds.listRelatives(cmds.ls("::*", geometry=True), p=True, fullPath=True) or []
     try:
         os.makedirs(os.path.dirname(alembic_path))
     except OSError:
         pass
 
-    objects += cmds.listRelatives(objects, shapes=True, fullPath=True) or []
+    objects += cmds.listRelatives(objects, allDescendents=True, fullPath=True) or []
 
     if alembic_path.endswith(".abc"):
         alembic_path = alembic_path[:-4]
 
-    cmds.gpuCache(objects, startTime=start, endTime=end, saveMultipleFiles=False, optimize=True,
-                  optimizationThreshold=40000, writeUVs=True, writeMaterials=True, dataFormat="ogawa",
-                  directory=os.path.dirname(alembic_path),
-                  fileName=os.path.basename(alembic_path))
+    messager("Export %s objects" % len(objects))
+    cmds.select(objects)
+    cmds.gpuCache(
+        objects, startTime=start, endTime=end, saveMultipleFiles=False, optimize=True,
+        optimizationThreshold=40000, writeUVs=True, writeMaterials=True, dataFormat="ogawa",
+        directory=os.path.dirname(alembic_path),
+        fileName=os.path.basename(alembic_path)
+    )
 
 
 def import_alembic_cache(cache_path, cache_namespace, root_path, messager=None):
@@ -304,7 +276,7 @@ def bake_static_cache(bksn_static_set_name, bksn_set_name, static_cache, message
     This bakes the static part of an asset to lighten up the shot bake.
     /!\ Returns True if there some shapes were found to bake.
     '''
-    from .utils import ensure_alembic_loaded, get_shapes, list_set_content
+    from .utils import ensure_alembic_loaded, get_shapes, list_set_content, set_export_extra_attributes
 
     ensure_alembic_loaded(messager)
 
@@ -334,9 +306,12 @@ def bake_static_cache(bksn_static_set_name, bksn_set_name, static_cache, message
 
     cmds.select(shapes, replace=True)
 
+    set_export_extra_attributes(shapes)
+
     cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=static_cache)
 
     messager('Static Bake done in %s' % (static_cache,))
+
 
 def bake_all_bksn(bksn_static_set_name, bksn_set_name, cache_path, messager):
     """ Bake all stuff that are in BKSN and BKSN STATIC
@@ -346,14 +321,14 @@ def bake_all_bksn(bksn_static_set_name, bksn_set_name, cache_path, messager):
     :param messager:
     :return:
     """
-    from .utils import ensure_alembic_loaded, get_shapes, list_set_content
+    from .utils import ensure_alembic_loaded, get_shapes, list_set_content, set_export_extra_attributes
 
     ensure_alembic_loaded(messager)
 
     start, end, step = 1, 1, 1
 
-    static_shapes = get_shapes(list_set_content(bksn_static_set_name), messager)
-    bake_shapes = get_shapes(list_set_content(bksn_set_name), messager)
+    static_shapes = set(get_shapes(list_set_content(bksn_static_set_name), messager))
+    bake_shapes = set(get_shapes(list_set_content(bksn_set_name), messager))
 
     shapes = list(static_shapes | bake_shapes)  # Set union between static and normal bksn shapes
 
@@ -371,11 +346,21 @@ def bake_all_bksn(bksn_static_set_name, bksn_set_name, cache_path, messager):
         '-autoSubd',
         '-uv',
         '-attr vrayUserAttributes',
-        '-attrPrefix smks_',
+        '-attrPrefix smks_'
     ]
 
     cmds.select(shapes, replace=True)
 
+    set_export_extra_attributes(shapes)
+
     cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=cache_path)
 
-    messager('Static Bake done in %s' % (cache_path,))
+    messager('Static Bake done in {}'.format(cache_path))
+
+
+def reload_gpu_caches():
+    """
+    Reload all gpu caches
+    """
+    for cache in cmds.ls(type="gpuCache"):
+        cmds.gpuCache(cache, e=True, refresh=True)

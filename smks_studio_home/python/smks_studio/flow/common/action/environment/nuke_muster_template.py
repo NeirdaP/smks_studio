@@ -7,33 +7,51 @@ import MTemplateAPI
 ''' Import Python base lib modules '''
 import os.path
 import re
+import os
+import sys
+
 
 ''' Get the template manager singleton '''
 manager = MTemplateAPI.MManager.getUniqueClass()
+
+
 SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
 DEFAULT_PYTHON_DIR = r"I:\bin\PythonMuster"
+LOCAL_PYTHON_DIR = r"C:\software\PythonMuster"
 
 
 def install_python_environment(job=None):
-    import os
-    import sys
+    """
+    install python environment to run kabaret and add smks_studio to modules path
+    :param MClientAPI.MJob job:
+    :return: smks_studio path
+    """
 
-    system_python_dir = os.getenv("PYTHON3DIR", DEFAULT_PYTHON_DIR)
-    virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
-    if not os.path.isdir(virtual_env_path):
-        virtual_env_path = os.path.join(DEFAULT_PYTHON_DIR, "maya_env", "Scripts")
-    activate_this = os.path.join(virtual_env_path, "activate_this.py")
-    exec(open(activate_this).read(), {'__file__': activate_this})
+    if not os.getenv("VIRTUAL_ENV"):  # if virtualenv has not been already installed
+        # get python directory and use maya_env virtualenv (without qt)
+        system_python_dir = LOCAL_PYTHON_DIR if os.path.isdir(LOCAL_PYTHON_DIR) else DEFAULT_PYTHON_DIR
+        virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
+        if not os.path.isdir(virtual_env_path):
+            virtual_env_path = os.path.join(DEFAULT_PYTHON_DIR, "maya_env", "Scripts")
 
-    smks_path =  r"P:\DEV\dev\smks_studio\smks_studio_home\python"
+        # activate_this is a python script coming from virtualenv which activate the environment
+        activate_this = os.path.join(virtual_env_path, "activate_this.py")
+        if not os.path.isfile(activate_this):
+            print("Cannot find %s !" % activate_this)
+            return ""
+
+        exec(open(activate_this).read(), {'__file__': activate_this})
+
+    # install smks_studio path, if the job attribute SMKS_PYTHON_PATH is activated, then use it for
+    # the installation --> useful for debugging
+    smks_path = SMKS_PYTHON_PATH
     if job and job.attributeIsEnabled("SMKS_PYTHON_PATH"):
-        smks_python_path = job.attributeGetString("SMKS_PYTHON_PATH")
-        if smks_python_path and os.path.isdir(smks_python_path):
-            smks_path = smks_python_path
-            for path in list(sys.path):
-                if 'smks_studio' in path:
-                    sys.path.remove(path)
-            sys.path.append(smks_path)
+        if os.path.isdir(job.attributeGetString("SMKS_PYTHON_PATH")):
+            smks_path = job.attributeGetString("SMKS_PYTHON_PATH")
+        for path in list(sys.path):
+            if 'smks_studio' in path:
+                sys.path.remove(path)
+        sys.path.append(smks_path)
     return smks_path
 
 
@@ -130,8 +148,8 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         self.session = None
 
         MTemplateAPI.MTemplate.__init__(self)
-        self.setID(4099)
-        self.setName("SMKS Nuke TEST")
+        self.setID(4096)
+        self.setName("SMKS Nuke")
         self.setIconFilename("nuke.png")
         self.setDescription("Nuke render")
         self.setTemplateLogic(MTemplateAPI.kTemplateMultiframe)
@@ -165,16 +183,62 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         self.addMapping("NUKEFILENAME", "job_file")
 
         ''' Additional flags '''
-        customFlags = MTemplateAPI.MTemplateItemString("CUSTOM_FLAGS","Custom flags","Specify additional flags to concatenate to the command line","",1,0,0)
-        env_oid_item = MTemplateAPI.MTemplateItemString("ENV_OID", "Environment oid", "Specify the Environment oid", "0", 1, 0, 0)
-        cluster_args_item = MTemplateAPI.MTemplateItemString("KABARET_CLUSTER_ARGS", "Cluster arguments",
-                                                             "Specify the arguments to send to cluster", "0", 1, 0, 0)
-        smks_path = MTemplateAPI.MTemplateItemString("SMKS_PYTHON_PATH","smks_studio path","Specify smks_studio module path", SMKS_PYTHON_PATH,1,0,0)
+        customFlags = MTemplateAPI.MTemplateItemString("CUSTOM_FLAGS",
+                                                       "Custom flags",
+                                                       "Specify additional flags to concatenate to the command line",
+                                                       "",
+                                                       1, 0, 0)
+
+        env_oid_item = MTemplateAPI.MTemplateItemString("ENV_OID",
+                                                        "Environment oid",
+                                                        "Specify the Environment oid",
+                                                        "0",
+                                                        1, 0, 0)
+
+        cluster_args_item = MTemplateAPI.MTemplateItemString("KABARET_CLUSTER_ARGS",
+                                                             "Cluster arguments",
+                                                             "Specify the arguments to send to cluster",
+                                                             "0",
+                                                             1, 0, 0)
+
+        smks_path = MTemplateAPI.MTemplateItemString("SMKS_PYTHON_PATH",
+                                                     "smks_studio path",
+                                                     "Specify smks_studio module path",
+                                                     SMKS_PYTHON_PATH,
+                                                     1, 0, 0)
+
+        output_basename = MTemplateAPI.MTemplateItemString("NUKE_OUTPUT_BASENAME",
+                                                           "output_basename",
+                                                           "output_basename",
+                                                           "",
+                                                           1, 0, 0)
+
+        smks_folder_oid = MTemplateAPI.MTemplateItemString("SMKS_FOLDER_OID",
+                                                           "smks_folder_oid",
+                                                           "smks_folder_oid",
+                                                           "",
+                                                           1, 0, 0)
+
+        start_callback_oid = MTemplateAPI.MTemplateItemString("START_CALLBACK_OID",
+                                                              "Start callback oid",
+                                                              "Start callback oid",
+                                                              "",
+                                                              1, 0, 0)
+
+        end_callback_oid = MTemplateAPI.MTemplateItemString("END_CALLBACK_OID",
+                                                            "End callback oid",
+                                                            "End callback oid",
+                                                            "",
+                                                            1, 0, 0)
 
         self.addSubmissionAdditionalItem("Custom flags",customFlags)
         self.addSubmissionItem(env_oid_item)
         self.addSubmissionItem(cluster_args_item)
         self.addSubmissionItem(smks_path)
+        self.addSubmissionItem(output_basename)
+        self.addSubmissionItem(smks_folder_oid)
+        self.addSubmissionItem(start_callback_oid)
+        self.addSubmissionItem(end_callback_oid)
 
         ''' Windows support '''
         self.platformWindows.setPlatformEnabled(True)

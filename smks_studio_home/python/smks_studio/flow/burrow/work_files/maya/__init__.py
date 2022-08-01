@@ -19,6 +19,7 @@ def repath_broken_textures(job, messager=None):
     import tempfile
     import shutil
     from smks_studio.utils.file import is_image
+    from smks_studio.flow.burrow.products.images import TexturesFolder
 
     from smks_studio.flow.burrow.project.asset.actors import repair_texture_path
     from smks_studio.utils.file import compute_smart_path, make_smart_path
@@ -56,7 +57,7 @@ def repath_broken_textures(job, messager=None):
                                             ignore=lambda dir, files:
                                             [f for f in files if
                                              not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
-                            print("COPY !", path, copy_dir)
+
                             output.file.do_publish("Auto Publish", True)
                             shutil.rmtree(path)
                             shutil.copytree(copy_dir, path,
@@ -64,9 +65,9 @@ def repath_broken_textures(job, messager=None):
                                             [f for f in files if
                                              not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
                         else:
-                            textures_path = output.get_direct_read_path("lo")
+                            textures_path = output.get_direct_read_path(TexturesFolder.LOW_DIR)
                             if not os.path.isdir(textures_path) or not os.listdir(textures_path):
-                                output.generate_multi_resolutions(asynchrone=False)
+                                output.generate_multi_resolutions(asynchronous=False, optimize_images=True)
 
                             if asset.name() not in asset_textures:
                                 asset_textures[asset.name()] = dict()
@@ -104,9 +105,19 @@ class BuildMayaWorkJob(MayaLocalJob):
     do_validate = flow.BoolParam()
     publish_message = flow.Param()
 
+    def get_environment_namespace(self):
+        try:
+            return "Maya", self._work.get_environment_namespace()
+        except Exception as e:
+            logging.getLogger("kabaret.smks_studio.job").debug(str(e))
+            return "Maya"
+
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
         self._work.build(self, worker)
+
+    def title(self):
+        return "Make {} Job".format(self._work.type_name())
 
 
 class FakeMayaWorker(FakeWorker):
@@ -174,6 +185,9 @@ class RepathTexturesGroup(flow.Object):
 class MayaWork(Work):
 
     _maya_context = flow.Child(MayaContext)
+
+    def get_environment_namespace(self):
+        return self._task.get_environment_namespace()
 
     with flow.group("Special"):
         repath_jobs = flow.Child(RepathTexturesGroup)
@@ -287,6 +301,7 @@ class MayaWork(Work):
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import shading
+        from maya import cmds
 
         input_path = input.get_direct_read_path()
 
@@ -303,10 +318,17 @@ class MayaWork(Work):
             input = input.product.get()
 
         if isinstance(input, Product) or isinstance(input, VersionableInput):
-            if ext in ('.ma', '.mb', '.abc'):
+            if ext in ('.ma', '.mb', '.abc', '.fbx'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
-                    maya_utils.add_reference(input_path, namespace=namespace, loaded=enabled,
+                    if ext == '.fbx':
+                        cmds.loadPlugin('fbxmaya.mll')
+                    new_nodes = maya_utils.add_reference(input_path, namespace=namespace, loaded=enabled,
                                              messager=worker.message)
+                    new_objects = cmds.ls(new_nodes)
+                    if ext in ('.abc', '.fbx'):
+                        maya_utils.apply_pipeline_scale(new_objects, ext,
+                                                        input.export_origin.get(),
+                                                        input.scale_info.get())
                     reference = input_path
             elif enabled:
                 if isinstance(input, SceneDescriptionJson):
@@ -316,7 +338,7 @@ class MayaWork(Work):
                     reference = input_path
 
         elif enabled and ext in ('.mb', '.ma', '.fbx', '.abc') and input_path != main_source_path:
-            # for files not handled by smks_studio (which is not versioned)
+            # For files not handled by smks_studio (which is not versioned)
             try:
                 maya_utils.import_file(input_path, preserve_references=False, messager=worker.message)
             except Exception as e:
@@ -377,7 +399,7 @@ class MayaWork(Work):
             self.pre_configure_scene(job, worker)
             if source_path and os.path.isfile(source_path):
                 try:
-                    maya_utils.import_file(source.path(), preserve_references=True, messager=worker.message)
+                    maya_utils.import_file(source_path, preserve_references=True, messager=worker.message)
                 except Exception as e:
                     worker.message(str(e))
 

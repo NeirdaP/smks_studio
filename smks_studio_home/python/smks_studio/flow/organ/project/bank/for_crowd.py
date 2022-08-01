@@ -138,12 +138,12 @@ class ForCrowd(AssetTask):
     build_golaem_files_jobs = flow.Child(InitForCrowdSceneJobs).ui(hidden=True)
     tools = flow.Child(ForCrowdContext).ui(hidden=True)
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return "Crowd"
 
     @classmethod
     def departments(cls):
-        from smks_studio.flow.common.user import UserDepartments
+        from smks_kabaret.flow.user import UserDepartments
         return [UserDepartments.SETUP]
 
     def make_for_crowd(self, worker, for_crowd_scene, after_reap_script):

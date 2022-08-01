@@ -142,6 +142,7 @@ class AddAssetConnectAction(AssetConnectAction):
             self._assets.add_asset(connectable)
         self._assets.touch()
 
+
 class Assets(flow.Map):
 
     ICON = ('icons.flow', 'assets')

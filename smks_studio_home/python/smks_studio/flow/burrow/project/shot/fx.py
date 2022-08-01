@@ -5,9 +5,9 @@ from kabaret import flow
 
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.lighting import LightingTask
-from smks_studio.flow.burrow.products.blender import BlenderProduct
-from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
-from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
+from smks_studio.flow.burrow.work_files.houdini import HoudiniFXWork
+from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor
+
 
 class InitRenderAction(flow.Action):
     _product = flow.Parent()
@@ -34,16 +34,19 @@ class FXTask(LightingTask):
     TYPENAME = 'FX'
     ICON = 'fxs'
 
-    def available_product_types(self):
-        return [BlenderProduct, FXRenderProduct]
-
     @classmethod
     def departments(cls):
-        from smks_studio.flow.common.user import UserDepartments
+        from smks_kabaret.flow.user import UserDepartments
         return [UserDepartments.FX]
 
     def make_folder_key(self, name):
         return name.replace('.', '').replace('-', '_')
+
+    def get_default_work_type(self):
+        return HoudiniFXWork
+
+    def available_work_types(self):
+        return [HoudiniFXWork]
 
     def get_folder(self, basename, create=True):
         """
@@ -62,17 +65,6 @@ class FXTask(LightingTask):
                 raise KeyError("There is no folder with name %r" % basename)
         return render.folder
 
-    def on_validate(self, product):
-        import shutil
+    def enabled_casting_actor_types(self):
 
-        if isinstance(product, FXCacheProduct):
-            next_task = self.get_shot().get_task_of_type(LightingTask, create=True, strict=True)
-            work = next_task.get_work_of_type(FXCacheWork, create=True)
-            work.main_source.set(product)
-            work_path = work.file_path()
-            product_path = product.get_direct_read_path()
-
-            shutil.copytree(product_path, work_path, dirs_exist_ok=True)
-
-            work.file.do_publish('Copy cache from %s' % product.basename.get(), True)
-        return super(FXTask, self).on_validate(product)
+        return [MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor]

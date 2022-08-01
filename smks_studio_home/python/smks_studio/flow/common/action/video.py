@@ -11,6 +11,7 @@ import platform
 import subprocess
 
 from kabaret import flow
+from kabaret.app import resources
 
 from .edit_action import EditAction, ExtensionBasedEditAction
 
@@ -317,7 +318,7 @@ class AddExportPresetConnectAction(flow.ConnectAction):
         if not connectable:
             return None
         return 'Add {}\n here'.format(
-            ', '.join([ '"'+o.name()+'"' for o in connectable])
+            ', '.join(['"'+o.name()+'"' for o in connectable])
         )
 
     def run(self, objects, urls):
@@ -334,6 +335,11 @@ class ConversionPresets(flow.Map):
         return ConversionParameters
 
     def add_preset_from_drag_and_drop(self, source_preset):
+        """
+        This method add a source preset to the map. Especially use for the drag & drop function.
+        :param source_preset:
+        :return:
+        """
         name = source_preset.name()
         if name in self.mapped_names():
             return
@@ -345,7 +351,8 @@ class ConversionPresets(flow.Map):
             if issubclass(type(source_relation), flow.Param):
                 attribute = getattr(preset, source_relation.name)
                 source_attribute = getattr(source_preset, source_relation.name)
-                attribute.set(source_attribute.get())
+                if source_attribute.get():
+                    attribute.set(source_attribute.get())
 
 
 class ConvertVideo(object):
@@ -550,7 +557,7 @@ class ConvertVideo(object):
                     "{text_parameter}" \
                    "'{stream_label}"
         return base_cmd.format(
-            stream_label=stream_label, font=font, font_size=font_size, x=x, y=y,
+            stream_label=stream_label, font=font.replace(":", "\\:"), font_size=font_size, x=x, y=y,
             font_color=font_color, text_parameter=text_filter_parameter
         )
 
@@ -760,7 +767,7 @@ class ConvertVideo(object):
                                                output_audio_codec="", output_audio_samples="",
                                                audio_sampling_frequency=0, audio_bits_rate=0,
                                                double_audio=False, sounds=None, layer=None,
-                                               gamma=None, supa_burnin=None,
+                                               gamma=None, supa_burnin=None, burnin_logo=None,
                                                verbose=False, working_directory=""):
         """
         Build a list of command arguments (including the executable) to execute ffmpeg for
@@ -1008,7 +1015,8 @@ class ConvertVideo(object):
         args = [cls.executable(), '-hide_banner']
 
         if not verbose:
-            args += ["-loglevel", "error"]
+            args += ["-loglevel", "warning"]
+            args += ["-stats"]
 
         if not sounds:
             sounds = []
@@ -1086,8 +1094,11 @@ class ConvertVideo(object):
         if sounds:
             filter = ''
             nb_sounds = len(sounds)
-            mixout = ''.join('[a%d]' % (input_id + id) for id in range(nb_sounds)) + \
-                     "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds, nb_sounds + 1)
+            audio_output_names = ''.join('[a{}]'.format(input_id + id) for id in range(nb_sounds))
+            mixout = audio_output_names + \
+                     "amix=inputs={}:duration=longest".format(nb_sounds) + \
+                     audio_output_names + ";" + \
+                     audio_output_names + "volume={}[]".format(nb_sounds + 1, nb_sounds + 1)
             for sound in sounds:
                 sound_path = sound["path"]
                 if working_directory:
@@ -1113,7 +1124,6 @@ class ConvertVideo(object):
 
             filter += mixout
             maps += ['-filter_complex', filter]
-            # maps += ['-map', '[mixout]']
             maps += ['-metadata:s:a', 'language=fra']
 
         args += maps
@@ -1198,6 +1208,7 @@ class ConvertVideo(object):
         This function sightly differ from convert meth:`ConvertVideo.method`,
         it is more specific to images sequence and have therefore some specific parameters
         """
+
         command_args = ConvertVideo.build_sequence_conversion_command_args(
             pattern, start, destination_path,
             output_video_format, frame_rate, duration,
@@ -1218,10 +1229,10 @@ class ConvertVideo(object):
 
     @classmethod
     def convert_multi_sequences(cls, sequences, destination_path, output_video_format, duration=0,
-                         resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="",
-                         output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
-                         output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
-                         double_audio=False, sounds=None, layer=None, gamma=None):
+                                resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="",
+                                output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
+                                output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
+                                double_audio=False, sounds=None, layer=None, gamma=None):
         import shutil
         from smks_studio.utils import file as file_utils
 
@@ -1259,7 +1270,7 @@ class ConvertVideo(object):
                 for file in os.listdir(seq_dir):
                     if file_utils.is_audio(file):
                         file_utils.copy_file(os.path.join(seq_dir, file), cwd,
-                                         if_exists_behavior=file_utils.UPDATE_IF_EXISTS, logger=logger.debug)
+                                             if_exists_behavior=file_utils.UPDATE_IF_EXISTS, logger=logger.debug)
                 sound['path'] = os.path.basename(sound['path'])
         else:
             cwd = os.path.dirname(cls.executable())
@@ -1414,6 +1425,8 @@ class ConvertVideo(object):
 
 class ConversionPreset(flow.values.ChoiceValue):
 
+    DEFAULT = ""
+
     def choices(self):
         try:
             admin = self.root().project().admin
@@ -1439,7 +1452,14 @@ class ConversionPreset(flow.values.ChoiceValue):
         return None
 
     def default(self):
-        return self.choices()[0]
+        if self.choices():
+            return self.choices()[0]
+
+    def get(self):
+        value = super(ConversionPreset, self).get()
+        if not value:
+            return self.default()
+        return value
 
 
 class ConvertVideoAction(EditAction):

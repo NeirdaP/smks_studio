@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pythonPanelDocument>
+  <!-- This file contains definitions of Python interfaces and the
+ interfaces menu.  It should not be hand-edited when it is being
+ used by the application.  Note, that two definitions of the
+ same interface or of the interfaces menu are not allowed
+ in a single file. -->
+  <interface name="kabaret_context" label="Kabaret Context" icon="MISC_python" showNetworkNavigationBar="false" help_url="">
+    <script><![CDATA[def onCreateInterface():
+    from smks_studio.flow.common.dcc_scripts.houdini.gui import kabaret_gui
+    from smks_studio.flow.common.dcc_scripts.houdini.process import startup
+    session = startup._SESSION
+    view = session.find_view()
+    window = kabaret_gui.HoudiniDock(view)
+    
+    return window]]></script>
+    <includeInToolbarMenu menu_position="100" create_separator="false"/>
+    <help><![CDATA[]]></help>
+  </interface>
+</pythonPanelDocument>

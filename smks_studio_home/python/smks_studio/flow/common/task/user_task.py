@@ -10,14 +10,6 @@ import time
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction
-
-from smks_studio.flow.common.user import UserType
-
-from . import Task
-from .tasks import Tasks
-from ..user import User
-
 
 class AskReview(flow.Action):
 

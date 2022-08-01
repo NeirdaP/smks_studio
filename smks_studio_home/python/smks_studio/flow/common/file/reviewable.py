@@ -389,6 +389,7 @@ class ReviewableFolder(Folder):
         return invalid
 
     def update_products_list(self):
+        import math
         from smks_studio.utils.file import is_image, file_size
         from smks_studio.flow.common.file import seq_matcher
         from collections import OrderedDict
@@ -397,14 +398,15 @@ class ReviewableFolder(Folder):
         files = []
 
         vs_system = self.root().project().versioning_system()
-        root = vs_system.get_direct_read_path(self)
+        root = self.get_direct_read_path()
         items = []
 
         try:
             items = os.listdir(root)
             if not items:
                 raise Exception("No images found")
-        except:
+        except Exception as e:
+            print(e)
             root = self.path()
             items = os.listdir(root)
 
@@ -422,19 +424,20 @@ class ReviewableFolder(Folder):
         frames = []
         warnings = []
 
-        total_size = 0
+        sizes = []
 
         for i, file in enumerate(sorted(files)):
             basename = os.path.basename(file)
             if is_image(file):
                 size = file_size(file)
-                if size < 10000:
+                if size < 100000:
                     warnings.append("%s weights %sKo !" % (file, size / 1000))
                 else:
-                    total_size += size
+                    sizes.append(size)
                 if i > 5:
-                    average_size = total_size / (i+1)
-                    if size < average_size * 0.5:
+                    average_size = sum(sizes) / (i+1)
+                    variance = math.sqrt(sum(pow(size-average_size, 2) for size in sizes) / (i+1))
+                    if size+variance*0.5 < average_size * 0.5:
                         warnings.append("%s weights %sKo !" % (file, size / 1000))
                 match = matcher.search(file)
                 if match:
@@ -512,8 +515,11 @@ class ReviewableFolder(Folder):
             if default_layer in render_layers:
                 render_layer = default_layer
                 break
+
         for layer in render_layers:
-            if '.rgba' in layer:
+            # Tweak to get layer "All", we should find a cleaner way but...
+            # fuck it for now
+            if '.rgba' in layer or layer.endswith("All"):
                 render_layer = layer
                 break
         if render_layer:

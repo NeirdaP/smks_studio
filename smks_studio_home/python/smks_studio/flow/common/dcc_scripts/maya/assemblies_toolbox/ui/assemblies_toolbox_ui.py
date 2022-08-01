@@ -16,19 +16,29 @@ class Ui_MainWindow(object):
     def setupUi(self, MainWindow):
         if MainWindow.objectName():
             MainWindow.setObjectName("MainWindow")
-        MainWindow.resize(300, 270)
-        MainWindow.setMinimumSize(QtCore.QSize(300, 270))
-        MainWindow.setMaximumSize(QtCore.QSize(300, 270))
+        MainWindow.resize(300, 310)
+        MainWindow.setMinimumSize(QtCore.QSize(300, 310))
+        MainWindow.setMaximumSize(QtCore.QSize(300, 310))
         self.centralwidget = QtWidgets.QWidget(MainWindow)
         self.centralwidget.setObjectName("centralwidget")
         self.verticalLayout = QtWidgets.QVBoxLayout(self.centralwidget)
         self.verticalLayout.setObjectName("verticalLayout")
+
+        self.l_helpTool = QtWidgets.QLabel(self.centralwidget)
+        self.l_helpTool.setObjectName("l_helpTool")
+        self.l_warning = QtWidgets.QLabel(self.centralwidget)
+        self.l_warning.setObjectName("l_warning")
+        self.l_warning.setFont(QtGui.QFont("Times", weight=QtGui.QFont.Bold))
+
+        self.verticalLayout.addWidget(self.l_helpTool)
+        self.verticalLayout.addWidget(self.l_warning)
+
         self.formLayout_2 = QtWidgets.QFormLayout()
         self.formLayout_2.setObjectName("formLayout_2")
         self.l_operateOn = QtWidgets.QLabel(self.centralwidget)
         self.l_operateOn.setObjectName("l_operateOn")
 
-        self.formLayout_2.setWidget(0,QtWidgets.QFormLayout.LabelRole, self.l_operateOn)
+        self.formLayout_2.setWidget(0, QtWidgets.QFormLayout.LabelRole, self.l_operateOn)
 
         self.horizontalLayout = QtWidgets.QHBoxLayout()
         self.horizontalLayout.setObjectName("horizontalLayout")
@@ -109,6 +119,9 @@ class Ui_MainWindow(object):
     def retranslateUi(self, MainWindow):
         _translate = QtCore.QCoreApplication.translate
         MainWindow.setWindowTitle(_translate("MainWindow", "Actor Manager", None))
+        self.l_helpTool.setText(_translate("MainWindow", "Help : select an asset element and choose\n"
+                                                         " the new actor you want\n", None))
+        self.l_warning.setText(_translate("MainWindow", "WARNING : it must be a reference\n", None))
         self.l_operateOn.setText(_translate("MainWindow", "Operate on", None))
         self.rb_selection.setText(_translate("MainWindow", "Selection", None))
         self.rb_all.setText(_translate("MainWindow", "All", None))

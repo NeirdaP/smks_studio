@@ -18,6 +18,12 @@ ENV_VAR_MATCHER = None
 
 
 def is_image(file):
+    """
+    Check if the given file is an image by checking the extension
+    :param (str) file: File name with its extension
+    :return: True if the file is an image
+    :rtype: bool
+    """
     return any(file[-6:].lower().endswith(ext) for ext in IMG_EXTS)
 
 
@@ -83,6 +89,24 @@ def file_modification_date(path):
         return stat.st_mtime
 
 
+def file_author(path):
+    """
+    http://stackoverflow.com/a/39501288/1709587
+    """
+
+    import os
+    import platform
+
+    if not os.path.exists(path):
+        return ""
+    if platform.system() == 'Windows':
+        raise NotImplementedError("Not implemented for windows")
+    else:
+        import pwd
+        stat = os.stat(path)
+        return pwd.getpwuid(stat.st_uid).pw_name
+
+
 def file_size(path):
     """
     http://stackoverflow.com/a/39501288/1709587
@@ -101,14 +125,14 @@ def file_size(path):
         return stat.st_size
 
 
-def copy_file(source, destination_folder, destination_name='',
+def copy_file(source, destination, destination_name='',
               if_exists_behavior=REPLACE_IF_EXISTS, logger=None,
               ensure_dir_exists=True, skip_pattern=None):
     """
     Copy a source file into a folder
 
     :param (str) source: Source path
-    :param (str) destination_folder: Destination folder path
+    :param (str) destination: Destination folder/file path
     :param (str) destination_name: Optional destination file name (otherwise it will take the source file name)
     :param (int) if_exists_behavior: REPLACE_IF_EXISTS, UPDATE_IF_EXISTS, RENAME_IF_EXISTS : Behavior if the folder already exists
     :param logger: Function that permit to treat messages
@@ -122,10 +146,14 @@ def copy_file(source, destination_folder, destination_name='',
     if logger is None:
         logger = _void_logger
 
-    if not destination_name:
-        destination_name = os.path.basename(source)
+    if os.path.isdir(destination):
+        if not destination_name:
+            destination_name = os.path.basename(source)
+        destination_folder = destination
+        destination = os.path.join(destination, destination_name)
+    else:
+        destination_folder = os.path.dirname(destination)
 
-    destination = os.path.join(destination_folder, destination_name)
     do_it = False
     if os.path.exists(destination):
         if if_exists_behavior == REPLACE_IF_EXISTS:
@@ -150,10 +178,9 @@ def copy_file(source, destination_folder, destination_name='',
             except OSError:
                 pass
 
-        with open(destination, 'w'):
-            pass
-
         if not skip_pattern or not fnmatch.fnmatch(os.path.basename(source), skip_pattern):
+            with open(destination, 'w'):
+                pass
             shutil.copy2(source, destination)
     else:
         logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
@@ -194,12 +221,9 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
         # logger("Copying %s -> %s (%d files)" % (os.path.abspath(root), os.path.abspath(new_root), len(files))
         # logger("\tRoot: %s, Relative Dir: %s" % (os.path.abspath(root), relative_dir))
         do_it = False
-        if os.path.exists(new_root):
-            if if_exists_behavior == REPLACE_IF_EXISTS:
+        if if_exists_behavior != REPLACE_IF_EXISTS and os.path.exists(new_root):
+            if if_exists_behavior == UPDATE_IF_EXISTS:
                 do_it = True
-            elif if_exists_behavior == UPDATE_IF_EXISTS:
-                if abs(file_modification_date(source) - file_modification_date(destination_folder)) > 50:
-                    do_it = True
             elif if_exists_behavior == RENAME_IF_EXISTS:
                 new_root_name = relative_dir + "_%d" if relative_dir else "%d"
                 i = 2
@@ -207,7 +231,10 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
                     i = i + 1
                 do_it = True
         else:
-            os.makedirs(new_root)
+            try:
+                os.makedirs(new_root)
+            except OSError:
+                pass
             do_it = True
         if do_it:
             for j, file in enumerate(files):
@@ -393,6 +420,14 @@ def get_frame_id(frame_path):
     raise ValueError("Cannot find frame id")
 
 
+def get_frame_id_and_padding(frame_path):
+    matcher = seq_matcher()
+    match = matcher.search(frame_path)
+    if match:
+        return int(match.group(2)), len(match.group(2))
+    raise ValueError("Cannot find frame id")
+
+
 def get_app_data_folder(subfolder=''):
     import platform
 
@@ -439,6 +474,21 @@ def open_file_manager(filepath):
 
 
 def make_smart_path(path, environ=None, path_key_suffix="_PATH"):
+    """
+    Replaces some parts of the path with matching environment variables (with $)
+
+    Example:
+    path = "P:/all_projects/YoloProject/my_asset.ma"
+    env = {"PROJECTS_ROOT_PATH": "P:/all_projects", "PROJECT_BASENAME_PATH": "YoloProject"}
+    smart_path = make_smart_path(path, env)
+    print(smart_path)  >>> "$PROJECT_ROOT_PATH/$PROJECT_BASENAME_PATH/my_asset.ma"
+
+    :param path:
+    :param environ: Environment dict if None it will use current system environment (os.environ)
+    :param path_key_suffix: Suffix of the environment variables to use for the reformatted path
+    :return: Reformatted path
+    :rtype: str
+    """
     if environ is None:
         environ = os.environ
     path = path.replace('\\', '/')
@@ -520,6 +570,14 @@ def find_common_dirs(files, depth_lower_limit=3):
         if ok:
             commons.append(root)
     return commons
+
+
+def get_user_folder(folder=""):
+    try:
+        user_path = os.environ["USERPROFILE"]
+    except KeyError:
+        user_path = os.path.expanduser('~')
+    return os.path.join(user_path, folder)
 
 
 def get_user_disk():

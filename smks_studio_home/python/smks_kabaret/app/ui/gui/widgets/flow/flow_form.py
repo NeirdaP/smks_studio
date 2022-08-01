@@ -179,7 +179,7 @@ class SmksParamField(ParamField):
 
         else:
             self.setText(0, '')
-            self.setIcon(0, self._get_config_icon())
+            # self.setIcon(0, self._get_config_icon())
             self.setItemWidget(0, widget)
 
         self._editor.update()

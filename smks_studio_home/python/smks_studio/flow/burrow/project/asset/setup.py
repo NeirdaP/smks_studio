@@ -7,6 +7,7 @@ from kabaret import flow
 
 from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
 
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
@@ -18,14 +19,17 @@ from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDes
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
+from .asset_task import AssetInputs, AssetProductTask
 
-from .asset_task import AssetProductTask, AssetInputs
 from ...products.maya.attributes_json import AttributesJsonProduct
 from ...work_files.maya.setup import MayaSetupWork
 
 
 class MayaModAlembic(MayaAlembicBaked):
     FAMILY = 'MeshExport'
+
+    export_origin = flow.Param("Maya").ui(editable=False)
+    scale_info = flow.Param(0.1).ui(editable=False)
 
 
 class SetupProduct(MayaProduct):
@@ -83,12 +87,13 @@ class SetupProduct(MayaProduct):
 
     def _process_scene(self, job, worker):
         import maya.cmds as cmds
+        from third_party.smks_core.utils.maya.animation import remove_all_anim_curves
         from smks_studio.flow.common.dcc_scripts.maya import shading
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.utils.file import compute_smart_path, make_smart_path
         utils.reap_references(worker.message)
 
-
+        worker.message("Process Shaders")
         textures_path_cache = dict()
         for texture_attr, path in shading.textures_path():
             path = compute_smart_path(path)
@@ -97,14 +102,14 @@ class SetupProduct(MayaProduct):
                 cmds.delete(texture_attr.split('.', 1)[0])
                 continue
             if not os.path.exists(path):
+                worker.message("Repath {}".format(path))
                 path = self.find_texture_path(path, textures_path_cache, worker.message) or path
             cmds.setAttr(texture_attr, make_smart_path(path), type="string")
 
         # self.delete_non_deformer_history(worker)
         self.set_bksn()
-        utils.fix_broken_shader()
-        utils.reap_references(worker.message)
-        utils.save_scene(self.file.path())
+        utils.fix_broken_shader(worker.message)
+        remove_all_anim_curves()  # temporary solution, must be driven with a parameter
 
     def set_bksn(self):
 
@@ -117,7 +122,6 @@ class SetupProduct(MayaProduct):
 
         if not cmds.objExists(bksn_name):
             bksn_objects = self._get_all_bksn_objects([geo_group])
-
             maya_utils.add_objects_to_set(bksn_objects, bksn_name)
 
     def _get_all_bksn_objects(self, grps):
@@ -149,9 +153,15 @@ class SetupProduct(MayaProduct):
 
         return obj_list
 
+
 class ForSetupInput(VersionableInput):
 
     source = flow.Connection(Product)
+
+    _maya_context = flow.Child(MayaContext)
+
+    def get_context_node(self):
+        return self._maya_context
 
     def _injection_provider(cls, slot_name, default_type):
         return MayaBinaryScene
@@ -159,10 +169,16 @@ class ForSetupInput(VersionableInput):
     def get_build_input_job_type(self):
         return BuildMayaWorkJob
 
+    def is_ref_valid(self):
+        if self.source.get():
+            return True
+        else:
+            return False
+
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
         self.initialize(do_publish=True, do_validate=True)
 
     def _ingest_source(self, worker, source, is_update):
@@ -173,15 +189,24 @@ class ForSetupInput(VersionableInput):
 
         if ext in ('.mb', '.ma', '.fbx', '.abc'):
             nodes = maya_utils.import_file(input_path, preserve_references=False)
-            maya_utils.clean_transforms(maya_utils.ls("|*"))
+
+            # If it is an FBX we need to freeze transform the rotation and scale
+            maya_utils.apply_transforms(maya_utils.ls("|*"))
             maya_utils.remove_transforms(maya_utils.ls("*"))
-            maya_utils.clean_transforms(maya_utils.ls("*"))
+            maya_utils.apply_transforms(maya_utils.ls("*"))
+
+            maya_utils.apply_pipeline_scale(maya_utils.ls("*"), ext,
+                                            source.export_origin.get(),
+                                            source.scale_info.get())
+
+            maya_utils.apply_transforms(maya_utils.ls("*"))
+
         maya_utils.conform_objects_names(messager=worker.message)
 
     def _ingest_input(self, worker, main_source_path, input):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
-        from  smks_studio.flow.common.dcc_scripts.maya import shading
+        from smks_studio.flow.common.dcc_scripts.maya import shading
 
         input_path = input.get_direct_read_path()
 
@@ -209,8 +234,6 @@ class ForSetupInput(VersionableInput):
             raise RuntimeError("No source found for building this input !")
 
         self._ingest_source(worker, source, is_update)
-        for input in self._task.inputs.mapped_items():
-            self._ingest_input(worker, source.get_direct_read_path(), input)
 
         self.configure_scene(job, worker)
 
@@ -221,33 +244,29 @@ class ForSetupInput(VersionableInput):
 
 
 class AddForSetupInput(SmksAction):
-
+    from smks_studio.flow.burrow.project.asset.asset_task import TaskChoice
     _inputs = flow.Parent()
     _tasks = flow.Parent(3)
 
-    source = flow.Connection(Product)
+    source_task = flow.Param('', TaskChoice)
 
     DEFAULT_MESSAGE = "Add ForSetup Input:"
     OK = "Add"
 
-    def allow_context(self, context):
-        from .lookdev import LookdevTask
-        from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        lookdev = self._tasks.get_task_of_type(LookdevTask)
-        if lookdev:
-            fbx = lookdev.get_product_of_type(BlenderModellingFBX)
-            if fbx:
-                self.source.set(fbx)
-        return super(AddForSetupInput, self).allow_context(context)
-
     def run(self, button):
+        from ...products.cross_dcc.modelling import ModAlembic
+        from ...products.blender.modelling import BlenderModellingFBX
+
         if button is self.CANCEL:
             return
-        if not self.source.get():
-            self.set_error_message("Please set a valid source !")
-            return
+
         input = self._inputs.add("ForSetup", ForSetupInput)
-        input.source.set(self.source.get())
+        source_task = self.source_task.get_task()
+
+        for product in source_task.products.mapped_items():
+            if isinstance(product, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
+                input.source.set(product)
+                break
         input.initialize(do_publish=True, do_validate=True)
         self._inputs.touch()
 
@@ -256,12 +275,12 @@ class SetupInputs(AssetInputs):
     add_for_setup_input = flow.Child(AddForSetupInput)
 
 
+
 class SetupTask(AssetProductTask):
     USE_ASSET_CASTING = True
     TYPENAME = 'Setup'
     ICON = 'setup'
 
-    _asset = flow.Parent()
     inputs = copy_child(AssetProductTask.inputs, SetupInputs)
 
     def __init__(self, parent, name):
@@ -280,7 +299,7 @@ class SetupTask(AssetProductTask):
             MayaLayoutActor, MayaGPUActor
         ]
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return "Anim"
 
     def available_work_types(self):
@@ -296,19 +315,63 @@ class SetupTask(AssetProductTask):
         return SetupProduct
 
     def on_validate(self, product):
-        super(SetupTask, self).on_validate(product)
         from .actors import ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor
+
+        super(SetupTask, self).on_validate(product)
 
         if isinstance(product, MayaSetupWork):
             asset_description = self.products.get_product_of_type(MayaAssetDescription, create=True)
             if not asset_description.main_source.get():
                 asset_description.main_source.set(product)
                 asset_description.generate(force=True, do_publish=True, do_validate=True)
-            asset_description = self.products.get_product_of_type(SetupProduct, create=True)
-            if not asset_description.main_source.get():
-                asset_description.main_source.set(product)
-                asset_description.generate(force=True, do_publish=True, do_validate=True)
+            self.ensure_product_from_work(product, SetupProduct, wait_timeout=2)
+
+            # Todo: Create Maya Mod Alembic if exists
+            # Todo: Add main_source of the product when adding product to put it on main source
+            # Todo: Add tool-tip to explain that if the main_source is validate it will init the file
 
         if isinstance(product, SetupProduct):
             actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
             actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
+        self.works.touch()
+
+
+class MayaFacialWork(MayaSetupWork):
+    FAMILY = 'Facial'
+    pass
+
+
+class FacialTask(AssetProductTask):
+    USE_ASSET_CASTING = True
+    TYPENAME = 'Facial'
+    ICON = 'facial'
+
+    @classmethod
+    def enabled_casting_actor_types(cls):
+        from .actors import (
+            MayaGPUActor, MayaGeoActor, MayaLayoutActor, MayaAnimActor
+        )
+        return [
+            MayaAnimActor, MayaGeoActor, MayaLayoutActor, MayaGPUActor
+        ]
+
+    def get_environment_namespace(self):
+        return "Anim"
+
+    def available_work_types(self):
+        return [MayaFacialWork]
+
+    def get_default_work_type(self, for_basename=''):
+        return MayaFacialWork
+
+    def available_product_types(self):
+        return [SetupProduct]
+
+    def get_default_product_type(self):
+        return SetupProduct
+
+    def on_validate(self, product):
+        super(FacialTask, self).on_validate(product)
+
+        if isinstance(product, MayaSetupWork):
+            self.ensure_product_from_work(product, MayaProduct)

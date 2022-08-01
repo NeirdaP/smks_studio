@@ -17,7 +17,6 @@ from smks_kabaret.flow import SmksAction, SmksRelative
 
 from .shot_task import ShotTask
 from .render import RenderFolders, RenderFolder, RenderChoice, LayerChoice
-from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.file.nuke import NukeScript
 from smks_studio.flow.muster import submit as muster_submit
@@ -473,7 +472,6 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
             script_object, vrak_object, render_folders, project_path,
             settings_dict, environment, muster_template_params, inherit_previous_render
     ):
-        from smks_studio.flow.muster import Muster
 
         version = settings_dict['version']
         render_node_names = settings_dict['render.render_node_names']
@@ -739,7 +737,7 @@ class NukeRenderLocalJob(NukeLocalJob):
     a job in dispatcher
     """
 
-    _comp = flow.Parent(2)
+    _comp = flow.Parent(2)  # type: Comp
 
     nodes = flow.Param([], NukeWriteNodesChoices)  # type: NukeWriteNodesChoices
     version = flow.Param("")
@@ -748,12 +746,12 @@ class NukeRenderLocalJob(NukeLocalJob):
         from smks_studio.flow.common.dcc_scripts.nuke import utils
         worker.set_log_filename(self.get_log_filename())
 
-        script_object = self._comp.script  # type: NukeScript
+        script_object = self._comp.script
 
         read_path = script_object.get_direct_read_path()
 
         worker.message("Opening {}".format(read_path))
-        utils.open_scene(script_object.get_direct_read_path())
+        utils.open_scene(read_path)
 
         start, end = self._comp.get_shot().get_montage().get_range()
 
@@ -1147,7 +1145,7 @@ class Comp(ShotTask):
     open_comp = flow.Child(OpenNukeScriptAction).ui(hidden=True)
     open_render = flow.Child(OpenRenderShortcut).ui(hidden=True)
 
-    script = flow.Child(NukeShotTaskScript)
+    script = flow.Child(NukeShotTaskScript)  # type: NukeShotTaskScript
     init_jobs = flow.Child(InitializeJobs).ui(hidden=True)
 
     # You can activate the automatic muster submit on validation
@@ -1194,7 +1192,7 @@ class Comp(ShotTask):
 
     @classmethod
     def departments(cls):
-        from smks_studio.flow.common.user import UserDepartments
+        from smks_kabaret.flow.user import UserDepartments
         return [UserDepartments.FX]
 
     def get_work_file(self):
