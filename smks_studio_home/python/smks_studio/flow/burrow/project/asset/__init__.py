@@ -157,7 +157,7 @@ class PackValue(flow.values.ChoiceValue):
 
     def choices(self):
         project = self.root().project()
-        packs = ["{}".format(project.name())]
+        packs = [project.name()]
         for film in project.films.mapped_names():
             packs.append(film)
 
