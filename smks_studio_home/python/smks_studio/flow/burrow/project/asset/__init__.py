@@ -1584,11 +1584,12 @@ class Assets(Tasks):
         return columns
     
     def _fill_row_cells(self, row, task):
+        from smks_studio.utils import color
         super(Assets, self)._fill_row_cells(row, task)
         if task.connected.get():
-            message = "<font color=green>Yes<font/>"
+            message = "<font color={}>Yes<font/>".format(color.VALID_COLOR)
         else:
-            message = "<font color=gray>No<font/>"
+            message = "<font color={}>No<font/>".format(color.SECONDARY_COLOR)
         row["Pack"] = task.pack.get()
         row["Connected"] = message
 
