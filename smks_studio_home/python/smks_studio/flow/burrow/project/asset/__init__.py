@@ -152,20 +152,20 @@ class ChangeAssetTypeAction(ChangeTaskTypeAction):
 
 
 class PackValue(flow.values.ChoiceValue):
+    parent = flow.Parent()
     ICON = "package"
 
     def choices(self):
         project = self.root().project()
-        packs = ["Main Pack"]
+        packs = ["{}".format(project.name())]
         for film in project.films.mapped_names():
             packs.append(film)
 
         return packs
 
-
 class ChangePack(SmksAction):
     _asset = flow.Parent()
-    pack = flow.Param("", PackValue)
+    pack = flow.Param("", PackValue).ui(tooltip="")
 
     ICON = "package"
 
@@ -228,7 +228,7 @@ class Asset(TasksGroupTask):
     source_name = flow.Param('').ui(hidden=True)
     ingest = flow.Child(IngestAction).ui(hidden=True)
     status = flow.Param("").ui(hidden=True)
-    pack = flow.Param("Main Pack").ui(hidden=True)
+    pack = flow.Param("").ui(hidden=True)
     connected = flow.BoolParam(False).ui(hidden=True)
 
     sources = flow.Child(AssetSourcesFolder)
@@ -250,6 +250,7 @@ class Asset(TasksGroupTask):
 
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
+        self.pack.set_default_value(self.root().project().name())
         try:
             self.tasks.get_mapped("Product_Creation")
         except flow.MappedNameError:
@@ -269,10 +270,11 @@ class Asset(TasksGroupTask):
         self.connected.set(False)
 
     def change_pack(self, pack_name):
+        project = self.root().project()
         self.pack.set(pack_name)
         if self.is_asset_connected():
-            prod_tracker = self.root().project().production_tracker_client()
-            if pack_name == "Main Pack":
+            prod_tracker = project.production_tracker_client()
+            if pack_name == project.name():
                 pack_name = None
             prod_tracker.change_pack(self.name(), pack_name)
 
@@ -1528,7 +1530,10 @@ class MakeUbiDelivery(CopyAssetsAction):
 class AddAsset(AddTask):
 
     pack = flow.Param("", PackValue)
-    connect_to_prod_tracker = flow.Param(True, SendToProdTrackerValue)
+    connect_to_prod_tracker = flow.Param(True, SendToProdTrackerValue).ui(tooltip="Ensure asset exists "
+                                                                                  "in production tracker, "
+                                                                                  "and links it to the "
+                                                                                  "corresponding asset in kabaret")
 
     def run(self, button):
         super(AddAsset, self).run(button)

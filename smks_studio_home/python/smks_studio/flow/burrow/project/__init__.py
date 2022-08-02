@@ -478,7 +478,7 @@ class BurrowProject(SmksProject):
     open = flow.Child(Launchers).ui(hidden=True)
 
     products = flow.Child(ProductsReferences).ui(hidden=True)
-    assets = flow.Child(Assets).ui(expanded=True, show_filter=True, columns_width=(25, 20, 10, 20),
+    assets = flow.Child(Assets).ui(expanded=True, show_filter=True, columns_width=(25, 8, 8, 15, 15, 8),
                                    default_height=250, auto_fit=False)
 
     films = flow.Child(Films).ui(expanded=True, show_filter=True)
