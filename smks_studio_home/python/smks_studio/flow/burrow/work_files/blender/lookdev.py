@@ -1062,9 +1062,6 @@ class BlenderLookdevWork(BlenderWork):
         if not handled:
             super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
-    def configure_scene(self, worker, source_path):
-        super(BlenderLookdevWork, self).configure_scene(worker, source_path)
-
     def load(self):
         import bpy
         if not bpy.app.background:
