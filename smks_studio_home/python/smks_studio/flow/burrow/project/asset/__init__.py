@@ -1579,12 +1579,18 @@ class Assets(Tasks):
     def columns(self):
         columns = super(Assets, self).columns()
         columns.append("Pack")
+        columns.append("Connected")
+
         return columns
     
     def _fill_row_cells(self, row, task):
         super(Assets, self)._fill_row_cells(row, task)
-
+        if task.connected.get():
+            message = "<font color=green>Yes<font/>"
+        else:
+            message = "<font color=gray>No<font/>"
         row["Pack"] = task.pack.get()
+        row["Connected"] = message
 
     def mapped_type(cls):
         return Asset
