@@ -84,6 +84,16 @@ class ActorProductChoice(flow.values.ChoiceValue):
             return None
         return self._choices[value]
 
+    def set_actor_type(self, actor_type):
+        """
+        :param type[smks_studio.flow.supa_nexus.dpa.file.product.Product] actor_type:
+        """
+        self.compute_choices()
+        for name, type in self._choices.items():
+            if type is actor_type:
+                self.set(name)
+                return
+
     def set_from_path(self, path):
         from ..asset.actors import ActorizationTask
         asset = self._input.asset.get()
@@ -109,7 +119,7 @@ class AssetActorInput(BaseInput):
 
     asset = SmksConnection(flow.Object)
     cast_id = flow.Param()
-    actor = flow.Param("", ActorProductChoice)
+    actor = flow.Param("", ActorProductChoice)  # type: ActorProductChoice
     version = flow.Param("VALID")
     overridable = flow.BoolParam(False)
 

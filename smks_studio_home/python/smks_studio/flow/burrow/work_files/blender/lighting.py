@@ -1390,10 +1390,6 @@ class BlenderLightingWork(BlenderWork):
     def on_validate(self, file):
         super(BlenderLightingWork, self).on_validate(file)
         return dict(next_action=self.dispatcher.submit.oid())
-    
-    def pre_build_work(self):
-        super(BlenderLightingWork, self).pre_build_work()
-        anim_task = None
 
     def get_context_node(self):
         return self._context
@@ -1478,6 +1474,7 @@ class BlenderLightingWork(BlenderWork):
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         import bpy
+        worker.set_progress(0, 100, "Initialize")
 
         self.update_task_inputs()
         self.configure_keyshot()
@@ -1491,20 +1488,15 @@ class BlenderLightingWork(BlenderWork):
         if main_source:
             source_path = main_source.file_path()
 
-        self.pre_configure_scene(job, worker, source_path, work_path, is_update)
-
-        if not is_update:
-            self.configure_scene(job, worker, source_path)
-
-        worker.set_progress(0, 100, "Initialize")
-
         if not is_update or not os.path.isfile(work_path):
             blender_utils.remove_all()
             if os.path.isfile(source_path) and source_path.endswith('.blend'):
                 bpy.ops.wm.open_mainfile(filepath=source_path)
-            self._init_blender_settings()
         else:
             bpy.ops.wm.open_mainfile(filepath=work_path)
+
+        if not is_update:
+            self.pre_configure_scene(worker, source_path)
 
         blender_utils.create_collection(self.default_collection_name(), suffix=False)
 
@@ -1724,12 +1716,8 @@ class BlenderLightingWork(BlenderWork):
                 and not self._shot.name() in product.get_direct_read_path():
             self.ingest_keyshot(worker, input=input)
 
-    def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
-        pass
-
-    def configure_scene(self, job, worker, source_path):
-        job.set_progress(60, 100, "Configure scene")
-        super(BlenderLightingWork, self).configure_scene(worker, source_path)
+    def pre_configure_scene(self, worker, source_path):
+        super(BlenderLightingWork, self).pre_configure_scene(worker, source_path)
         self.create_view_layers()  # Maybe wrong name for this function
 
     def configure_blender(self, scene=None):
@@ -1833,14 +1821,15 @@ class BlenderLightingWork(BlenderWork):
                 asset_root["actor_resolution"] = actor_res
 
     def ingest_anim_baked(self, input, worker):
-        from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
+        from smks_studio.flow.common.dcc_scripts.blender import utils
         from smks_studio.flow.common.dcc_scripts.blender.alembic import assign_alembic_to_objects, have_alembic
 
         namespace = input.namespace.get()
-        product = input.product.get()
+        product = input.product.get()  # type: ActorAnimBaked
 
-        asset_collection = get_root_from_reference(namespace, get_type="collection")
+        asset_collection = utils.get_root_from_reference(namespace, get_type="collection")
         abc_filepath = product.get_direct_read_path()
+        scale = 0.1 / product.scale_info.get()
 
         if not asset_collection:
             worker.warning("%s : cannot find collection" % namespace)
@@ -1887,6 +1876,11 @@ class BlenderLightingWork(BlenderWork):
             abc_filepath,
             is_match=matching_func,
             mode="constraint")
+
+        if int(scale) != 1:
+            roots = utils.get_roots_from_collection(asset_collection)
+            for root in roots:
+                root.scale = (scale, scale, scale)
 
     def ingest_layout_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
@@ -2124,19 +2118,6 @@ class BlenderConfoAnimWork(BlenderLightingWork):
 
     def get_default_actor_resolution(self):
         return "Actor Render MD"
-
-    def configure_scene(self, job, worker, source_path):
-        job.set_progress(70, 100, "Configure scene")
-        self.configure_blender()
-
-        """
-        from smks_studio.flow.burrow.products.images.render import BlenderRenderProduct
-        import bpy
-        render_product = self._task.get_product_of_type(BlenderRenderProduct, create=True)
-        vs_system = self.root().project().versioning_system()
-        render_product.ensure_version_exists(version, in_repo=True)
-        bpy.data.scene.render.filepath = render_product.folder.path_basename() + ".####"
-        """
 
     def render_blast(self, job, worker):
         import bpy
