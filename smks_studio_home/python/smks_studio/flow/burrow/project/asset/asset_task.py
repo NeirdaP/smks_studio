@@ -152,6 +152,9 @@ class AddGeometryInput(SmksAction):
     source_task = flow.Param('', TaskChoice).watched()  # type: TaskChoice
     geometry = flow.Param('', GeometryOutputChoice)  # type: GeometryOutputChoice
     namespace = flow.Param('')
+    replace_current_input = flow.BoolParam(True).watched("If checked, the "
+                                                         "current geometry input"
+                                                         "will be replaced by this new one")
 
     DEFAULT_MESSAGE = "Add Geometry Input from the choosen task :"
     OK = "Add"
@@ -168,16 +171,24 @@ class AddGeometryInput(SmksAction):
                     id_number += 1
             self.namespace.set("{}{:03d}".format(task_name, id_number))
 
-
-
     def run(self, button):
+        from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
+        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
+
         if button is self.CANCEL:
             return
+
+        replace = self.replace_current_input.get()
+        mod_types = (MayaModAlembic, ModAlembic, BlenderModellingFBX)
 
         # Check if the input already exists
         for object_input in self._inputs.mapped_items():
             if isinstance(object_input, ProductRefInput):
-                if object_input.product.get() == self.geometry.get_output():
+                product = object_input.product.get()
+                if replace and isinstance(product, mod_types):
+                    self._inputs.remove(object_input.name())
+                elif product == self.geometry.get_output():
                     self.message.set("{} <br/> <font color='orange'>  "
                                      "<b> Output {} already exists in your"
                                      "task inputs</b></font>".format(self.DEFAULT_MESSAGE,
