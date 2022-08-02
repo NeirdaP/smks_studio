@@ -4,6 +4,8 @@ Asset Module
 import os
 import logging
 
+import gazu.task
+
 from kabaret import flow
 from smks_kabaret import flow as smks_flow
 
@@ -149,6 +151,42 @@ class ChangeAssetTypeAction(ChangeTaskTypeAction):
     USER_RESTRICTION = UserType.SUP
 
 
+class PackValue(flow.values.ChoiceValue):
+    parent = flow.Parent()
+    ICON = "package"
+
+    def choices(self):
+        project = self.root().project()
+        packs = [project.name()]
+        for film in project.films.mapped_names():
+            packs.append(film)
+
+        return packs
+
+
+class ChangePack(SmksAction):
+    from smks_kabaret.flow import SmksRelative
+    _asset = flow.Parent()
+    _assets = flow.Parent(2)
+    pack = SmksRelative()
+
+    ICON = "package"
+
+    def get_child_relative_oid(self, relation):
+        if relation is ChangePack.pack:
+            # be sure to use correctly class attributes cause it refer to the Relation
+            return self._assets.add_task.pack.oid()
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        else:
+            self._asset.change_pack(self.pack.get())
+            self._asset.root().project().assets.touch()
+
+
 class Asset(TasksGroupTask):
     """
     Asset Object
@@ -197,11 +235,14 @@ class Asset(TasksGroupTask):
     source_name = flow.Param('').ui(hidden=True)
     ingest = flow.Child(IngestAction).ui(hidden=True)
     status = flow.Param("").ui(hidden=True)
+    pack = flow.Param("").ui(hidden=True)
+    connected = flow.BoolParam(False).ui(hidden=True)
 
     sources = flow.Child(AssetSourcesFolder)
     casting = flow.Child(Casting).ui(show_filter=True)
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
 
+    change_pack_action = flow.Child(ChangePack).ui(label="Change Pack")
     open_mod = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Mod")
     open_surfacing = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Surfacing")
     open_lookdev = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Lookdev")
@@ -216,6 +257,7 @@ class Asset(TasksGroupTask):
 
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
+        self.pack.set_default_value(self.root().project().name())
         try:
             self.tasks.get_mapped("Product_Creation")
         except flow.MappedNameError:
@@ -224,6 +266,24 @@ class Asset(TasksGroupTask):
             self.tasks.remove("Product_Creation")
         if not self.tasks.has_mapped_name(ActorizationTask.TYPENAME):
             self.get_task_of_type(ActorizationTask, create=True)
+
+    def is_asset_connected(self):
+        return self.connected.get()
+
+    def set_connected(self):
+        self.connected.set(True)
+
+    def set_disconnected(self):
+        self.connected.set(False)
+
+    def change_pack(self, pack_name):
+        project = self.root().project()
+        self.pack.set(pack_name)
+        if self.is_asset_connected():
+            prod_tracker = project.production_tracker_client()
+            if pack_name == project.name():
+                pack_name = None
+            prod_tracker.change_pack(self.name(), pack_name)
 
     def get_child_relative_oid(self, relation):
         task = ""
@@ -1476,10 +1536,23 @@ class MakeUbiDelivery(CopyAssetsAction):
 
 class AddAsset(AddTask):
 
-    connect_to_prod_tracker = flow.Param(True, SendToProdTrackerValue)
-    
+    pack = flow.Param("", PackValue).ui(tooltip="Define specific pack for this asset, \n"
+                                                "for now, existing packs corresponds to movies,\n"
+                                                "set it to the name of the project if you don't want "
+                                                "to assign it to a specific pack")
+
+    connect_to_prod_tracker = flow.Param(True, SendToProdTrackerValue).ui(tooltip="Ensure asset exists "
+                                                                                  "in production tracker, "
+                                                                                  "and links it to the "
+                                                                                  "corresponding asset in kabaret")
+
     def run(self, button):
         super(AddAsset, self).run(button)
+
+        # Add to pack
+        asset = self.get_tasks().get_mapped(self.task_name.get())
+        asset.pack.set(self.pack.get())
+
         # Connect to prod tracker
         if self.connect_to_prod_tracker.get() and self.root().project().admin.production_tracker.is_enabled():
             project = self.root().project()
@@ -1494,7 +1567,9 @@ class AddAsset(AddTask):
             asset_type_name = self.task_type.get()
             prod_tracker_asset_type_name = prod_tracker_task_types[asset_type_name]
 
-            prod_tracker.ensure_asset_exists(self.task_name.get(), prod_tracker_asset_type_name)
+            prod_tracker.ensure_asset_exists(self.task_name.get(), prod_tracker_asset_type_name,
+                                             episode_name=self.pack.get())
+            asset.set_connected()
 
 
 class Assets(Tasks):
@@ -1516,6 +1591,23 @@ class Assets(Tasks):
     with flow.group("Delivery"):
         make_delivery = flow.Child(MakeAnimaDelivery)
         make_ubi_delivery = flow.Child(MakeUbiDelivery)
+
+    def columns(self):
+        columns = super(Assets, self).columns()
+        columns.append("Pack")
+        columns.append("Connected")
+
+        return columns
+    
+    def _fill_row_cells(self, row, task):
+        from smks_studio.utils import color
+        super(Assets, self)._fill_row_cells(row, task)
+        if task.connected.get():
+            message = "<font color={}>Yes<font/>".format(color.VALID_COLOR)
+        else:
+            message = "<font color={}>No<font/>".format(color.SECONDARY_COLOR)
+        row["Pack"] = task.pack.get()
+        row["Connected"] = message
 
     def mapped_type(cls):
         return Asset
