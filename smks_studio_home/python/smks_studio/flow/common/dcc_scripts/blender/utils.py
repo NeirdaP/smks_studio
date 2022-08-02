@@ -1054,6 +1054,47 @@ def get_root_object(root=None):
     return root
 
 
+def get_root_objects(objects):
+    """
+    :param list[bpy.types.Object] objects:
+    :return: set of blender objects which are roots of given objects
+    :rtype: set[bpy.types.Object]
+    """
+    if not objects:
+        objects = bpy.data.objects[0]
+    roots = set()
+
+    for o in objects:
+        parent = o
+        while parent.parent:
+            parent = parent.parent
+        roots.add(parent)
+
+    return roots
+
+
+def get_roots_from_collection(collection):
+    """
+    :param bpy.types.Collection collection:
+    :return: object which are directly under the given collection, if it haves
+    only collections as children, then it tries to find the first roots objets
+    :rtype: list[bpy.types.Object]
+    """
+    roots = []
+    to_visit = [collection]  # list[bpy.types.Collection]
+
+    while not roots and to_visit:
+        new_cols = []
+
+        for col in to_visit:
+            roots += [o for o in col.objects if not o.parent]
+            new_cols += col.children
+
+        to_visit = new_cols
+
+    return roots
+
+
 def conform_names(objects):
     for object in objects:
         object.name = object.name.rsplit(':', 1)[-1]
