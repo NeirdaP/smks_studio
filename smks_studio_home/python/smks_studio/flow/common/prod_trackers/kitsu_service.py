@@ -117,6 +117,7 @@ class KitsuService(KabaretSession):
         except Exception as e:
             logger.debug("Failed to update prod tracker id of asset '{}': {}".format(asset_name, e))
         else:
+            kabaret_asset.connected.set(True)
             logger.debug("Successfully updated prod tracker id of asset '{}'".format(asset_name))
 
     def get_kabaret_asset_from_kitsu_asset(self, asset):
@@ -132,6 +133,7 @@ class KitsuService(KabaretSession):
         kitsu_project_name = project["name"]
         kabaret_project_name = self.get_kabaret_project_name_from_kitsu_project_name(kitsu_project_name)
         kabaret_project = self.get_kabaret_project_from_name(kabaret_project_name)
+        return kabaret_project
 
     def get_kabaret_project_from_name(self, project_name):
         return self.get_actor("Flow").get_project_root(project_name).project()
@@ -252,12 +254,15 @@ class KitsuService(KabaretSession):
 
     def check_if_burrow_project(self, project):
         """
+        Check if given kitsu project dict is a burrow project
         :param project: Kitsu project dict
-        :return: True or False
+        :return: True or False, returns False if no project corresponds in kabaret
         :rtype: bool
         """
         from smks_studio.flow.burrow.project import BurrowProject
         kabaret_project_name = self.get_kabaret_project_name_from_kitsu_project_name(project["name"])
+        if not kabaret_project_name:
+            return False
         kabaret_project = self.get_kabaret_project_from_name(kabaret_project_name)
         return isinstance(kabaret_project, BurrowProject)
 
@@ -274,6 +279,7 @@ class KitsuService(KabaretSession):
         # We don't use the simpler gazu.task.all_tasks_for_project(project) as the returned infos are not sufficient
 
         for project in burrow_projects:
+
             for task in gazu.task.all_tasks_for_project(project):
                 task = gazu.task.get_task(task["id"])
                 # Set status
@@ -281,6 +287,20 @@ class KitsuService(KabaretSession):
 
                 # Set task id
                 self.set_task_id_from_kitsu_task(task)
+
+            for asset in gazu.asset.all_assets_for_project(project):
+                kabaret_project = self.get_kabaret_project_from_kitsu_project(project)
+                try:
+                    kabaret_asset = kabaret_project.assets.get_mapped(asset["name"])
+                except MappedNameError:
+                    logger.debug("Could not find asset '{}' in '{}' project".format(asset["name"],
+                                                                                    kabaret_project.name()))
+                    continue
+
+                kabaret_asset.set_prod_tracker_id(asset["id"])
+                kabaret_asset.connected.set(True)
+                logger.debug("Successfully connected asset '{}' from '{}' project".format(kabaret_asset.name(),
+                                                                                          kabaret_project.name()))
 
     def set_task_id_from_kitsu_task(self, task):
         logger = logging.getLogger("kitsu_service")
@@ -373,7 +393,12 @@ class KitsuService(KabaretSession):
             raise TaskNotFoundError("Entity Type '{}' is not supported".format(task_type["for_entity"]))
 
     def get_kabaret_project_name_from_kitsu_project_name(self, name):
-
+        """
+        Gets the kabaret project name from kitsu project name
+        :param str name: name of the kitsu project
+        :return: name of the corresponding kabaret project, or None if nothing is found
+        :rtype: str or NoneType
+        """
         flow_actor = self.get_actor('Flow')
         kabaret_project_names = [name for name, info in flow_actor.get_projects_info()]
         project_names = dict()
@@ -392,7 +417,7 @@ class KitsuService(KabaretSession):
 
             project_names[kitsu_project_name] = kabaret_project_name
 
-        return project_names[name]
+        return project_names.get(name)
 
     def get_all_asset_type_names(self):
         return [asset_type["name"] for asset_type in gazu.asset.all_asset_types()]
@@ -414,7 +439,7 @@ class KitsuService(KabaretSession):
         kabaret_logger.addHandler(logging.NullHandler())
 
         # Update Kabaret from Kitsu
-        #self.update_smks_from_kitsu()
+        self.update_smks_from_kitsu()
         event_client = gazu.events.init()
 
         # Connect events
