@@ -69,7 +69,7 @@ class MakeProductJobs(SingleRunningJobs):
         return super(MakeProductJobs, self).add(name, object_type)
 
 
-class UpdateProductAction(SmksAction):
+class GenerateProductAction(SmksAction):
 
     ICON = 'build'
 
@@ -93,6 +93,15 @@ class UpdateProductAction(SmksAction):
         if button is self.CANCEL:
             return
         self._product.generate(force=self.force.get(), do_publish=self.publish.get(), do_validate=self.validate.get())
+
+    def _fill_ui(self, ui):
+        if ui.get("label") is None:
+            path = self._product.file.path()
+            if os.path.isfile(path):
+                ui["label"] = "Re-Generate..."
+            else:
+                ui["label"] = "Generate..."
+        super(GenerateProductAction, self)._fill_ui(ui)
 
 
 class AvailableProductType(flow.values.ChoiceValue):
@@ -194,7 +203,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     main_source = SmksConnection(flow.Object)
     file = flow.Child(Versionable).injectable(inherit_default=False).ui(expanded=True)
     validate_last_version = SmksRelative(default_type=flow.Action)
-    update_action = flow.Child(UpdateProductAction).ui(label="Update...")
+    generate_action = flow.Child(GenerateProductAction)
     copy_read_path = flow.Child(CopyReadPath)
 
     with flow.group("More Actions"):

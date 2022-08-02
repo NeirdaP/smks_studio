@@ -143,7 +143,7 @@ class SmksObjectType(flow.object.ObjectType):
                 relations.extend(base_relations)
 
         relation_index = len(relations)
-        relations_doc = ['\n:Relation:']
+        relations_doc = []  # ['\n:Relation:']
         relations_by_type = dict()
 
         for name, o in class_dict.items():
@@ -162,7 +162,7 @@ class SmksObjectType(flow.object.ObjectType):
                 relations_by_type[type].append(o)
 
         for type, rels in relations_by_type.items():
-            relations_doc.append("\n- %s" % type)
+            relations_doc.append("\n{}s\n".format(type))
             for rel in rels:
                 try:
                     rel.__doc__ = '{}\n:py:class:`{}.{}`'.format(rel.__doc__ or "",
@@ -170,8 +170,9 @@ class SmksObjectType(flow.object.ObjectType):
                                                      rel.related_type.__name__)
                 except AttributeError:
                     pass
+                # relations_doc.append("\t- {}: Yolo".format(rel.name))
 
-        class_dict["__doc__"] = class_dict.get("__doc__", '') + "\n".join(relations_doc) + '\n'
+        class_dict["__doc__"] = class_dict.get("__doc__", '').strip() + "\n".join(relations_doc) + '\n'
 
         instance = super(SmksObjectType, cls).__new__(cls, class_name, bases, class_dict)
         return instance
@@ -213,7 +214,7 @@ class EditMonkeyPatch(flow.Action):
         ui["tooltip"] = self.__doc__
 
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -328,8 +329,9 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
     """
     USER_RESTRICTION = None
 
-    with flow.group("Tech"):
-        monkey_patch = indexed_relation(flow.Child(EditMonkeyPatch), 50).ui(label="Monkey Patch...")
+    # not used for now
+    # with flow.group("Tech"):
+    #     monkey_patch = indexed_relation(flow.Child(EditMonkeyPatch), 50).ui(label="Monkey Patch...")
 
     help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
 
@@ -431,7 +433,7 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         return self.summary()
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
 
         ui['icon'] = self.ICON
         if self.USER_RESTRICTION and not ui.get("hidden"):
@@ -460,7 +462,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
                                                                    tooltip='')
 
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
 
         if context and 'sub' in context.rsplit('.', 1)[-1]:
             return False
@@ -716,10 +718,10 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
                 del self._mng.children[name]
             if self._mapped_types.get_key(name) != qualified_type_name:
                 self._mapped_types.set_key(name, qualified_type_name)
-            
+
     def get_mapped_type(self, mapped_name):
         return self._mng.qualified_type_name_to_type(self._mapped_types.get_key(mapped_name.replace(' ', '_')))
-    
+
     def _get_mapped_item_type(self, mapped_name):
         object_qualified_type_name = self._mapped_types.get_key(mapped_name)
         if not object_qualified_type_name:
@@ -770,8 +772,25 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
             return self._mapped_names.get_range(first, last)
         return self._mapped_names.get()
 
+    def mapped_items(self, page_num=0, page_size=None):
+        """
+        Override to make items loading faster (does not check each name availability)
+        """
+        names = self.mapped_names(page_num, page_size)
+        ret = []
+        for name in names:
+            try:
+                ret.append(self._mng.get_existing_child(name))
+            except flow.MissingChildError:
+                pass  # not yet instanced
+            else:
+                continue
+            object_type = self._get_mapped_item_type(name)
+            ret.append(self._create_child(name, object_type))
+        return ret
+
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
 
         ui['icon'] = self.ICON
         if self.USER_RESTRICTION and not ui.get("hidden"):
@@ -884,14 +903,14 @@ class SmksRelative(flow.Relative):
     get_child_relative_oid should take this relation as parameter and
     should return the oid of the referenced object (this oid can be relative to itself)
 
->>>class MyFlowObject(flow.Object):
->>>     child = flow.Child(CustomObject)
->>>     mirror = SmksRelative()
->>>
->>>     def get_child_relative_oid(self, relation):
->>>         if relation is MyFlowObject.mirror:
->>>             # be sure to use correctly class attributes cause it refer to the Relation
->>>             return self.child.real_action.oid()
+    class MyFlowObject(flow.Object):
+         child = flow.Child(CustomObject)
+         mirror = SmksRelative()
+
+         def get_child_relative_oid(self, relation):
+             if relation is MyFlowObject.mirror:
+                 # be sure to use correctly class attributes cause it refer to the Relation
+                 return self.child.real_action.oid()
     """
     _cache_dict = dict()
 
@@ -911,11 +930,12 @@ class SmksRelative(flow.Relative):
 
         try:
             self._relative_oid = owner.get_child_relative_oid(self)
-        except (AttributeError, TypeError):
+        except (AttributeError, NotImplementedError) as e:
             import traceback
             traceback.print_exc()
             raise NotImplementedError("Please implements get_child_relative_oid in {}\n"
-                                      "def get_child_relative_oid(self, relation): -> str".format(owner))
+                                      "def get_child_relative_oid(self, relation): -> str\n"
+                                      "({})".format(owner, e))
         if self._cached:
             self._cache_dict[oid] = self._relative_oid
         return self._relative_oid
@@ -932,3 +952,4 @@ class SmksRelative(flow.Relative):
             if value:
                 ui[key] = value
         return ui
+

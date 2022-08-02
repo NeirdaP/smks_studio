@@ -1060,30 +1060,45 @@ class ExistingActorsChoices(flow.values.MultiChoiceValue):
         return super(ExistingActorsChoices, self).get() or []
 
     def get_actors(self):
+        """
+        :rtype: list[BlenderActor|MayaActor]
+        """
         return [self._task.outputs.get_mapped(name) for name in self.get()]
 
 
-class BuildActorsAction(SmksAction):
+class GenerateActorsAction(SmksAction):
+    """
+    Submit several Actors generations.
+
+    Select which actors to generate.
+    """
+
     ICON = "actor"
 
     _task = flow.Parent()
 
-    actors = flow.Param(None, ExistingActorsChoices)
+    actors = flow.Param(None, ExistingActorsChoices)  # type: ExistingActorsChoices
+    force = flow.BoolParam(True)
 
     DEFAULT_MESSAGE = "Build Actors:"
     OK = "Build"
 
     def __init__(self, parent, name):
-        super(BuildActorsAction, self).__init__(parent, name)
+        super(GenerateActorsAction, self).__init__(parent, name)
         self._thread = None
 
-    def process(self, actors):
+    def process(self, actors, force):
         import time
+
+        logger = logging.getLogger("kabaret.smks_studio.actors")
         for actor in actors:
             time.sleep(1)
             if not self._thread:
                 break
-            actor.generate(do_publish=True, do_validate=True).wait(1)
+            try:
+                actor.generate(do_publish=True, do_validate=True, force=force).wait(2)
+            except RuntimeError as e:
+                logger.error("Cannot Generate {}:{}".format(actor.name(), e))
 
     def run(self, button):
         import threading
@@ -1093,7 +1108,9 @@ class BuildActorsAction(SmksAction):
             thread = self._thread
             self._thread = None
             thread.join()
-        self._thread = threading.Thread(target=self.process, args=[self.actors.get_actors()])
+        self._thread = threading.Thread(target=self.process, args=[
+            self.actors.get_actors(), self.force.get()
+        ])
         self._thread.start()
 
 
@@ -1211,7 +1228,7 @@ class ActorizationTask(AssetProductTask):
     outputs = copy_child(AssetProductTask.outputs, ActorOutputs).ui(expanded=True)
 
     add_actors_action = flow.Child(AddActorsAction).ui(label="Add Actors...")
-    build_actors_action = flow.Child(BuildActorsAction).ui(label="Build Actors...")
+    generate_actors_action = flow.Child(GenerateActorsAction).ui(label="Generate Actors...")
     sanity_check_jobs = flow.Child(ActorSanityCheckJobs)
     alembic_from_double_export = flow.BoolParam().ui(icon="actor", tooltip="This option allow to make a double alembic export by geocache "
                                                                            "before exporting meshes into the Maya GPU Actor")

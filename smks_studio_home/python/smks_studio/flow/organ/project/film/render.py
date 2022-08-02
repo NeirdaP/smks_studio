@@ -7,13 +7,14 @@ import contextlib
 import logging
 
 import kabaret.flow as flow
+from smks_kabaret.flow.user import UserType
 
 from smks_kabaret.flow import SmksAction
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.render_folder import RenderFolder
-from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer
+from smks_studio.flow.common.action.images import PDPlayer
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
 from smks_studio.flow.muster import submit as muster_submit
@@ -180,12 +181,52 @@ class ValidateAllRenderFolders(SmksAction):
         for layer in self._render_folders.mapped_items():
             layer.do_validate_last_version()
 
+
+class AddRenderLayerAction(SmksAction):
+    USER_RESTRICTION = UserType.TD
+    DEFAULT_MESSAGE = "Add manually a new layer:"
+
+    _folders = flow.Parent()
+    _shot = flow.Parent(3)
+
+    layer_name = flow.Param("RGB").watched()
+    new_folder_name = flow.Param("").ui(editor="label", label="")
+
+    OK = "Add"
+
+    def get_buttons(self):
+        file = self._folders.get_working_file()
+        new_folder_name = self._folders.make_folder_name(
+            file.path_basename(), self.layer_name.get()
+        )
+        self.new_folder_name.set("New folder name:\n{}".format(new_folder_name))
+        return super(AddRenderLayerAction, self).get_buttons()
+
+    def child_value_changed(self, child_value):
+        file = self._folders.get_working_file()
+        new_folder_name = self._folders.make_folder_name(
+            file.path_basename(), self.layer_name.get()
+        )
+        self.new_folder_name.set("New folder name:\n{}".format(new_folder_name))
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        file = self._folders.get_working_file()
+        new_folder_name = self._folders.make_folder_name(
+            file.path_basename(), self.layer_name.get()
+        )
+        self._folders.add_folder(new_folder_name)
+        self._folders.touch()
+
+
 class RenderFolders(flow.Map, FolderMixin):
     ICON = 'folder'
 
     render = flow.Parent()
 
     explore = flow.Child(ExploreRenderLayersAction)
+    add_layer = flow.Child(AddRenderLayerAction)
     open_render = flow.Child(OpenRenderLayer).ui(hidden=True)
     send_to_prod_tracker = flow.Child(SendToProdTrackerAction)
     validate_all_layers = flow.Child(ValidateAllRenderFolders)
@@ -224,6 +265,9 @@ class RenderFolders(flow.Map, FolderMixin):
             if f.startswith(prefix):
                 self.add_folder(f)
 
+    def get_working_file(self):
+        return self.render.scene
+
     def make_key(self, name):
         return 'F_' + name.replace('.', '').replace('-', '_')
 
@@ -241,6 +285,14 @@ class RenderFolders(flow.Map, FolderMixin):
             if create:
                 return self.add_folder(basename)
             raise KeyError("There is no folder with name %r" % basename)
+
+    def get_folder_from_scene_name_and_render_name(self, scene_basename, render_name, create=False):
+        basename = self.make_folder_name(scene_basename, render_name)
+        return self.get_folder(basename, create)
+
+    def make_folder_name(self, scene_basename, render_name):
+        basename = scene_basename.split('.', 1)[0].split('=', 1)[-1] + '-Render_' + render_name
+        return basename
 
     def has_mapped_name(self, name):
         if not name.startswith('F_'):
@@ -378,7 +430,7 @@ class RenderSubmitAction(muster_submit.SubmitAction):
     sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
     image_settings = flow.Child(muster_submit.ImageSettingsGroup)
 
-    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, LightingVersionChoice)
+    version = flow.Param(muster_submit.SubmitVersion.get_default_value(), LightingVersionChoice)
 
     def __init__(self, parent, name):
         super(RenderSubmitAction, self).__init__(parent, name)

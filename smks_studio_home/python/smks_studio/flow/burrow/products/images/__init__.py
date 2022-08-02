@@ -22,9 +22,6 @@ from smks_studio.flow.common.prod_trackers import InvalidIDError
 from smks_studio.flow.common.task.tasks import AddTask
 
 
-SUPA_LOGO = r"L:\IMAGESBANK\_SUPA_LOGO\SUPAMONKS-LOGO_white-BGBlack.png"
-
-
 class GenerateMultiResolutions(SmksAction):
     _product = flow.Parent()
 
@@ -343,7 +340,7 @@ class TexturesFolder(ReviewableFolder):
 class TexturesFolderProduct(FolderProduct):
     FAMILY = 'Textures'
 
-    update_action = flow.Child(flow.Action).ui(hidden=True)
+    generate_action = flow.Child(flow.Action).ui(hidden=True)
     generate_multi_resolutions_action = flow.Child(GenerateMultiResolutions).ui(label="Generate Multi Resolutions...")
     files_list = flow.HashParam().ui(hidden=True)
 
@@ -622,6 +619,7 @@ class SendToProdTracker(ProdTrackerAction):
         from smks_studio.utils.file import is_image, get_sequence_pattern, get_frame_id
         from smks_studio.utils.file import is_image, get_sequence_pattern, get_frame_id_and_padding
         from smks_studio.utils.file import copy_file, copy_folder
+        from kabaret.app import resources
         folder = self._product.folder
         product = folder.default_product(force_update=True)
         if not product:
@@ -641,7 +639,6 @@ class SendToProdTracker(ProdTrackerAction):
 
         start = product[2]
         duration = product[3] - product[2] + 1
-        self._fill_missing_frames(product)
         return source_path, start, duration
 
     def get_sounds(self):
@@ -834,23 +831,21 @@ class SendAssetToProdTracker(SendToProdTracker):
         )
         if timecode:
             # Timecode
-            filter += "," + ConvertVideo.generate_drawtext_filter(
+            filter += "," + ConvertVideo.generate_timecode_drawtext_filter(
                 font=font_bold,
                 x="w-300",
                 y="h-35",
                 font_size=18,
                 font_color="white",
-                frame_rate=fps
             )
         # Current frame number
-        filter += "," + ConvertVideo.generate_drawtext_filter(
+        filter += "," + ConvertVideo.generate_frame_drawtext_filter(
+            start_number=start_frame,
             font=font_bold,
             x="w-tw-40",
             y="h-56",
             font_size=24,
             font_color="white",
-            text="%{frame_num}",
-            start_number=start_frame
         )
         # Start-End frame
         filter += "," + ConvertVideo.generate_drawtext_filter(
@@ -995,22 +990,20 @@ class SendShotToProdTracker(SendToProdTracker):
         )
         if timecode:
             # Timecode
-            filter += "," + ConvertVideo.generate_drawtext_filter(
+            filter += "," + ConvertVideo.generate_timecode_drawtext_filter(
                 font=font_bold,
                 x="w-300",
                 y="h-35",
                 font_size=18,
                 font_color="white",
-                frame_rate=fps
             )
         # Current frame number
-        filter += "," + ConvertVideo.generate_drawtext_filter(
+        filter += "," + ConvertVideo.generate_frame_drawtext_filter(
             font=font_bold,
             x="w-tw-40",
             y="h-56",
             font_size=24,
             font_color="white",
-            text="%{frame_num}",
             start_number=start_frame
         )
         # Start-End frame

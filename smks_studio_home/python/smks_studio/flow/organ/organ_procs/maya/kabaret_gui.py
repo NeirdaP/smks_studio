@@ -11,10 +11,11 @@ from qtpy import QtCore, QtWidgets
 
 from kabaret.app.ui.gui.widgets.main_window import MainWindowManager
 
-from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView as _FlowContextView, FlowView
+from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
 from kabaret.app.ui.gui.widgets.flow.flow_view import CustomPageHost, FlowDialogView
 
 from smks_kabaret.app.ui.gui.widgets.flow.flow_form import SmksFlowForm, SmksActionField
+from smks_kabaret.app.ui.gui.widgets.flow.flow_view import SmksFlowContextView
 
 
 def exec_instruction(instruction_string, locals):
@@ -278,11 +279,7 @@ class MayaFlowPage(QtWidgets.QWidget):
                 item.on_touch_event(oid=oid)
 
 
-class MayaFlowContextView(_FlowContextView):
-
-    @classmethod
-    def view_type_name(cls):
-        return FlowView.view_type_name()
+class MayaFlowContextView(SmksFlowContextView):
 
     def build_top(self, top_parent, top_layout, header_parent, header_layout):
         pass

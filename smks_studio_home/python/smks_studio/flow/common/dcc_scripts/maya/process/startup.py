@@ -74,7 +74,7 @@ def install_kabaret_ui_client():
     from smks_kabaret.flow.actors import SmksFlow  # ugly should have its own package
 
     from smks_studio.flow.common.dcc_scripts.maya.gui.kabaret_gui import MayaFlowContextView, MayaWindowManager
-    from smks_studio.flow.common.user import UserType
+    from smks_kabaret.flow.user import UserType
 
     global _SESSION
 
@@ -472,6 +472,7 @@ def show_kabaret_context(*args):
 
 def restart_and_show_kabaret(*args):
     import sys
+    import smks_studio.flow
     from smks_studio.utils.python import rreload
     from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
 
@@ -487,16 +488,10 @@ def restart_and_show_kabaret(*args):
             del view
 
         _SESSION.cmds.Flow.flush_projects()
-
-        del _SESSION.kabaret_context
-
         del _SESSION
         _SESSION = None
 
-        for module in sorted(sys.modules, key=lambda x: (x.count('.'), x)):
-            if module.count('.') < 3:
-                continue
-            if "smks_studio.flow." in module and not any(m in module for m in ("supalib", "supa_nexus", "common.user")):
-                del sys.modules[module]
+        rreload(smks_studio.flow)
 
     return show_kabaret_context()
+

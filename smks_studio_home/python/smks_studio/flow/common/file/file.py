@@ -6,7 +6,6 @@ import os
 import getpass
 import logging
 import functools
-import shutil
 
 from threading import Thread
 
@@ -20,7 +19,6 @@ except ImportError:
 # lib imports
 
 import kabaret.flow as flow
-from kabaret.app import resources
 
 from smks_kabaret.values import UserValue
 from smks_kabaret.flow import SmksAction, SmksConnection
@@ -767,7 +765,7 @@ class Dependencies(flow.Object):
     package_jobs = flow.Child(PackageJobs).ui(hidden=True)
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -1038,7 +1036,7 @@ class OverridePathAction(SmksAction):
     new_path = flow.Param('').ui(editor='path')
 
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
 
         if not super(OverridePathAction, self).allow_context(context):
             return False
@@ -1082,7 +1080,7 @@ class InjectFileAction(SmksAction):
     OK = 'Inject !'
 
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
 
         if not super(InjectFileAction, self).allow_context(context):
             return False
@@ -1701,7 +1699,11 @@ class File(Versionable, FileMixin):
                 os.makedirs(os.path.dirname(original_path))
             except OSError:
                 pass
-            shutil.copy2(local_path, original_path)
+            with open(original_path, 'w'):  # allow lock
+                pass
+            write_path = self.get_direct_write_path(in_repo=True)
+            shutil.copy2(local_path, write_path)
+
         if remove_local:
             self.trash_local()
 
@@ -1743,7 +1745,8 @@ class ExploreFolderEditAction(ExploreEditAction):
 
 class CreateNewVersionAction(SmksAction):
     """
-    Create a new version of the folder and also add it to versioning if it's not already done
+    Ask to the versioning to create a new named version and copy the path
+    of the new directory to the clipboard
     """
 
     _task = flow.Parent(2)
@@ -1756,8 +1759,17 @@ class CreateNewVersionAction(SmksAction):
         return bool(self._folder.is_versioned())
 
     def run(self, button):
+        from smks_studio.utils import clipboard
+        self._folder.add_to_versioning()
         version = self._folder.compute_new_version()
-        self._folder.create_new_version(version, False)
+        path = self._folder.create_new_version(version, False)
+        logging.getLogger("kabaret.smks_studio.file").info(
+            "New folder {} has been created\nIt has been copied to the clipboard".format(
+                os.path.basename(path)
+            )
+        )
+        clipboard.copy(path)
+        self._task.touch()
 
 
 class Folder(Versionable, FolderMixin):

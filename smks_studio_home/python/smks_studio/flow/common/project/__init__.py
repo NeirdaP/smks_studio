@@ -4,7 +4,7 @@
 
 import os
 import logging
-import getpass
+import subprocess
 
 import kabaret.flow as flow
 
@@ -12,14 +12,14 @@ from smks_kabaret.flow import SmksObject, SmksAction
 from smks_kabaret.values import UserValue
 
 from smks_studio.flow.supalib.browser import LibraryView, OpenLibraryBrowserAction
-from ..user import UserType
+from smks_kabaret.flow.user import UserType
 
 from ..monkey_patch import MonkeyPatch
 
 from ..file.path import FolderMixin
 from ..browsing.browser import Browser
 from .environment_manager import EnvironmentManager
-from ..user import ReferencedUsers
+from smks_kabaret.flow.user import ReferencedUsers
 
 
 class Supalib(SmksObject):
@@ -92,6 +92,16 @@ class ProjectTeam(ReferencedUsers):
 
     def add_user(self, user):
         user.working_projects.add_project(self._project)
+
+    def mapped_items(self, page_num=0, page_size=None):
+        """
+        Override to make items loading faster (does not check each name availability)
+        """
+        names = self.mapped_names(page_num, page_size)
+        ret = []
+        for name in names:
+            ret.append(self.references[name])
+        return ret
 
 
 class ActivatePushPullModeAction(SmksAction):
@@ -241,3 +251,31 @@ class SmksProject(SmksObject, FolderMixin):
 
     def get_default_bank(self):
         return None
+
+    def init_folders(self, progress_visitor=None):
+        """
+        Use the template folder configured in cross-project settings to
+        create and fill project folder
+        :param progress_visitor: not used for now, need a refactor of
+        copy_folder progression first
+        """
+        from smks_studio.utils.file import copy_folder, UPDATE_IF_EXISTS
+
+        project_folder = self.path()
+        settings = self.root().session().cmds.Flow.get_global_settings()
+        template_path = settings["project_folder_template"]
+        logger = logging.getLogger("kabaret.smks_studio.project")
+        logger.info("Copying template folder\nprogress:0")
+        try:
+            copy_folder(template_path, project_folder, if_exists_behavior=UPDATE_IF_EXISTS,
+                    logger=logger.info, skip_pattern=".versa,VERSIONS")
+        except Exception as e:
+            logging.error("Error when initializing project folder:\n".format(str(e)))
+        else:
+            # Change folder rights
+            rights_bat = os.path.join(
+                os.environ["SMKS_STUDIO_ROOT"], "bin", "set_project_folder_rights.bat"
+            )
+            # do not execute this for now, wait for IT
+            # subprocess.check_call(["cmd", "/C", rights_bat, project_folder])
+            logging.getLogger("kabaret.smks_studio.burrow").info("Project initialization completed")

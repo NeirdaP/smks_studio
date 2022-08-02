@@ -3,6 +3,7 @@ Admin module
 """
 
 # lib imports
+import logging
 import os
 
 # kabaret.flow imports
@@ -61,7 +62,7 @@ class InitializeProject(flow.Action):
         return True
 
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -102,17 +103,13 @@ class InitializeProject(flow.Action):
             resource.init_resource.run('')
 
     def run(self, button):
+        import threading
+
         if button != self.OK:
             return
-        for directory in self._get_folders().values():
-            try:
-                os.makedirs(directory)
-            except OSError:
-                pass
 
-        self.init_common_resources()
-
-        self.message.set('Project initialization completed')
+        # self.init_common_resources()
+        threading.Thread(target=self.root().project().init_folders).start()
 
 
 class ChooseImageAction(flow.Action):
@@ -284,7 +281,7 @@ class Admin(SmksObject):
     asset_types = flow.Child(AssetTypes)
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

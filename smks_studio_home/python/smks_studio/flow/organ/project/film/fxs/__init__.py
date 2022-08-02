@@ -610,7 +610,7 @@ class Fxs(ShotTask, FolderMixin):
 
     @classmethod
     def departments(cls):
-        from smks_studio.flow.common.user import UserDepartments
+        from smks_kabaret.flow.user import UserDepartments
 
         return [UserDepartments.SIMU, UserDepartments.FX]
 

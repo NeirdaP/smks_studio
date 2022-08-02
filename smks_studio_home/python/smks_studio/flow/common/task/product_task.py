@@ -4,11 +4,9 @@ Module which describe a task using DPA system (product/conso)
 """
 import os
 import shutil
-import logging
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_kabaret import flow as smks_flow
 
 
@@ -17,7 +15,6 @@ from smks_studio.flow.supa_nexus.dpa.file.input import Inputs
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Works
 
 from smks_studio.flow.common.file.path import FileMixin, FolderMixin
-from smks_studio.flow.common.user import UserType, AssignedUser
 from smks_studio.flow.common.task.status import SmksTaskStatusChoice
 from . import Task
 from smks_kabaret.flow import indexed_relation

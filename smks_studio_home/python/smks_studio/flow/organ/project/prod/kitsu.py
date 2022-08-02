@@ -46,7 +46,8 @@ class KitsuClient(ProdTrackerClient):
             self.project_name.set(self.root().project().name())
         self.project = dict()
         self._task_types = dict()
-        self._status = dict()
+        self._all_status = dict()
+        self._project_status = dict()
         self._status_by_name = dict()
         self._status_by_short_name = dict()
         self._asset_type = dict()
@@ -529,19 +530,47 @@ class KitsuClient(ProdTrackerClient):
     def update_shot_metadata(self, shot, **metadata):
         gazu.shot.update_shot_data(shot, metadata)
 
-    def _update_status(self):
-        self._status = dict()
-        self._status_by_name = dict()
-        self._status_by_short_name = dict()
+    def _update_status(self, force_update=False):
+        """
+        Sync intern Kabaret dicts from kitsu infos
+        This function is made to avoid requesting kitsu too much
+        :param bool force_update: if True, clear Gazu and KitsuClient cache and reload status
+        from Kitsu server
+        """
+        if not self._project_status or force_update:
+            gazu.project.get_project.clear_cache()
+            self._all_status = dict()
+            self._project_status = dict()
+            self._status_by_name = dict()
+            self._status_by_short_name = dict()
+        else:
+            return
 
         # Only the function get_project return the project status but just the ID
-        project_status = gazu.project.get_project(self.project['id'])['task_statuses']
+        project_statuses = gazu.project.get_project(self.project['id'])['task_statuses']
 
-        for status_id in project_status:
-            status = gazu.task.get_task_status(status_id)
-            self._status[status['id']] = status
-            self._status_by_short_name[status['short_name']] = status
-            self._status_by_name[status['name']] = status
+        # If there are no status restriction in the settings it will be empty
+        if not project_statuses:
+            project_statuses = gazu.task.all_task_statuses()  # Return a list of dict
+            for status in project_statuses:
+                self._project_status[status['id']] = status
+                self._all_status[status['id']] = status
+                self._status_by_short_name[status['short_name']] = status
+                self._status_by_name[status['name']] = status
+        else:
+            for status_id in project_statuses:
+                status = gazu.task.get_task_status(status_id)
+                self._project_status[status['id']] = status
+                self._status_by_short_name[status['short_name']] = status
+                self._status_by_name[status['name']] = status
+
+            project_statuses = gazu.task.all_task_statuses()
+            for status in project_statuses:
+                self._all_status[status['id']] = status
+
+    def get_project_status(self, force_update=False):
+        self._update_status(force_update)
+        return self._project_status
 
     @handle_route_error
     def set_task_status(self, task_id, status):
@@ -559,7 +588,7 @@ class KitsuClient(ProdTrackerClient):
     def get_status_by_name(self, name):
         self._update_status()
         name = name.lower()
-        for status in self._status.values():
+        for status in self._project_status.values():
             if status["name"].lower() == name or status["short_name"].lower() == name:
                 return status
         return None
@@ -568,9 +597,9 @@ class KitsuClient(ProdTrackerClient):
     def get_task_status(self, task):
         if not isinstance(task, dict):
             task = gazu.client.get("/data/tasks/%s" % task)
-        if task['task_status_id'] not in self._status:
+        if task['task_status_id'] not in self._project_status:
             self._update_status()
-        return self._status[task['task_status_id']]['short_name'].upper()
+        return self._project_status[task['task_status_id']]['short_name'].upper()
 
     @handle_route_error
     def get_task_assigned_user(self, task):

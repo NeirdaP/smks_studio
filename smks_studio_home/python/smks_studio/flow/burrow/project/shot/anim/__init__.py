@@ -306,7 +306,6 @@ class ImportPrevizAction(SmksAction):
                     if not input_path.endswith('.ma') or not "Camera" in input_path:
                         continue
 
-                    print("Import camera %s" % input)
                     ns = 'UBI_CAM_{0}'.format(shot.name())
                     cmds.namespace(set=':')
                     utils.import_file(input_path, namespace=ns, parent=parent[0] if isinstance(parent, list) else parent)
@@ -361,22 +360,21 @@ class UpdateRangeClientAction(flow.Action):
 
 
 class SaveRangeClientAction(flow.Action):
-    _OK_BUTT = 'Save Ranges to Montage'
+    OK = 'Save Ranges in Kabaret'
 
     _anim = flow.Parent(2)
 
     def get_buttons(self):
         self.message.set('This will update the Montage range to match the scene playback range.')
-        return [self._OK_BUTT, 'Cancel']
+        return [self.OK]
 
     def run(self, button):
-        if button != self._OK_BUTT:
-            return
         from smks_studio.flow.common.dcc_scripts.maya.utils import get_range
 
         montage = self._anim.get_montage()
         first, last = get_range()
         montage.set_scene_range(first, last)
+        print(first, last)
         return self.get_result(close=True)
 
 
@@ -428,6 +426,7 @@ class AnimSupaSave(SupaSaveClientAction):
     """
     We override supa save as we need to specify what status task to change as Anim has multiple task trackers
     """
+    _work = flow.Parent(2)
     task = indexed_relation(SmksRelative(), 5)
     send_blast = indexed_relation(SmksRelative(), 5)
 
@@ -861,7 +860,6 @@ class AnimPublishAction(PublishAll):
                                                                                     create=True).send_to_prod_tracker
             send_blast_action.task_status.set(self.status.get())
             send_blast_action.anim_type.set(self.task.get())
-            send_blast_action.conversion_preset.set("H264_1920_1080")
             send_blast_action.publish_message.set(self.publish_message.get())
 
             send_blast_action.run(send_blast_action.OK)

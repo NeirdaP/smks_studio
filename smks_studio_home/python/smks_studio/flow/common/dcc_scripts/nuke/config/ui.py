@@ -255,8 +255,11 @@ def _init_session():
 
 
 def uninit_session():
-    session = get_session()
-    session.close()
+    global _SESSION
+    if _SESSION is not None:
+        del _SESSION
+        _SESSION = None
+
 
 
 def get_context_oid():

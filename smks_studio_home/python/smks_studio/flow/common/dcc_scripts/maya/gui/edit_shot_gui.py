@@ -1428,7 +1428,8 @@ class CastingList(QtWidgets.QListWidget):
 
         try:
             import maya.cmds as cmds
-        except ImportError:
+            len(cmds.fileInfo(query=True))  # handle completion kit
+        except (ImportError, TypeError):
             pass
         else:
             from ..utils import list_objects_in_namespace

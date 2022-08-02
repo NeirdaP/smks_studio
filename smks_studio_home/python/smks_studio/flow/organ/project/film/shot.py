@@ -5,15 +5,14 @@ Shot Module
 import os
 import logging
 
-import kabaret.flow as flow
-
 # smks_studio.flow.organ imports
 from kabaret import flow as flow
 from smks_studio.flow.common.file.versioning import PublishFilesAction
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
-from smks_studio.flow.common.user import UserType
+from smks_kabaret.flow.user import UserType
+from smks_studio.flow.common.settings.montage import Montage
 from smks_studio.flow.organ.project.bank.asset import DepartmentsChoices
 
 
@@ -36,60 +35,6 @@ from .shot_summaries import Summaries
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
 from smks_studio.utils.flow_utils import SyncWithDiskAction, ActionMirror
-
-
-class Montage(SmksObject):
-
-    _shot = flow.Parent()
-
-    ICON = 'edit'
-
-    index = flow.Param(0).ui(hidden=True)
-    first = flow.Param(1)
-    fade_in = flow.Param(0).ui(hidden=True)
-    last = flow.Param(100)
-    fade_out = flow.Param(0).ui(hidden=True)
-    nb_frames = flow.Computed()
-    with flow.group("simulation"):
-        simulation_preroll = flow.Param(None)
-    
-    def child_value_changed(self, child_value):
-        if child_value in (self.first, self.last):
-            self.nb_frames.touch()
-            return
-        super(Montage, self).child_value_changed(child_value)
-            
-    def compute_child_value(self, child_value):
-        if child_value is self.nb_frames:
-            self.nb_frames.set(self.get_nb_frames())
-            
-    def get_nb_frames(self):
-        return int(self.last.get() or 0)-int(self.first.get() or 0)+1
-
-    def get_scene_range(self):
-        first = self._shot.get_settings().global_settings.shots_start_frame.get()
-        if first is None:
-            first = self.first.get()
-            last = self.last.get()
-        else:
-            last = first + self.nb_frames.get() - 1
-        return int(first), int(last)
-
-    def get_range_with_preroll(self):
-        first, last = self.get_scene_range()
-        preroll = self.simulation_preroll.get()
-        if not preroll:
-            preroll = self._shot.get_settings().global_settings.simulation_preroll.get()
-        print(first-preroll, last)
-        return first-preroll, last
-
-    def set_scene_range(self, first, last):
-        start_frame = self._shot.get_settings().global_settings.shots_start_frame.get()
-        if start_frame:
-            first = first - start_frame
-            last = last - start_frame
-        self.first.set(first)
-        self.last.set(last)
 
 
 class ImageSourceFolder(Browser):
@@ -140,7 +85,6 @@ class GenericShot(SmksObject, FolderMixin):
     ICON = 'shot'
 
     sequence = flow.Parent(2).ui(hidden=True)
-
 
     explore = flow.Child(ExploreEditAction).ui(hidden=True)
     montage = flow.Child(Montage)
@@ -405,6 +349,7 @@ class Shot(GenericShot):
     grab_from_shot = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
 
+
     def _sync_with_disk(self, logger, recursive=False):
         self.casting._sync_with_disk(logger, self.anim.scene.path())
         self.lighting._sync_with_disk(logger, recursive)
@@ -460,6 +405,12 @@ class Shot(GenericShot):
         print(self.bake.archive.path())
         print(self.lighting.scene.path())
 
+    def get_film(self):
+        """
+        :rtype: smks_studio.flow.organ.project.film.Film
+        """
+        return self.sequence.film
+
 
 class PrintShot(GenericShot):
     montage = flow.Child(Montage)
@@ -502,7 +453,7 @@ class CreateShotAction(SmksAction):
     DEFAULT_MESSAGE = "Create a new Shot. Don't use special characters it can cause some problems"
 
     def get_buttons(self):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         current_user = self.root().session().cmds.Flow.current_user()
 
         buttons = super(CreateShotAction, self).get_buttons()

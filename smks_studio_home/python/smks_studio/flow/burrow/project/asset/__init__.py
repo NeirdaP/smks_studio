@@ -3,8 +3,8 @@ Asset Module
 """
 import os
 import logging
-import csv
-import contextlib
+
+import gazu.task
 
 from kabaret import flow
 from smks_kabaret import flow as smks_flow
@@ -12,7 +12,7 @@ from smks_kabaret import flow as smks_flow
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.common.file import copy_folder
 from smks_kabaret.values.choices import SmksMultiChoice
-from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, SmksConnection
+from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection
 
 from smks_studio.utils.flow_utils import ActionMirror
 
@@ -146,9 +146,38 @@ class AssetSourcesFolder(Browser):
         return self.asset.path()+'/'+self.name()
 
 class ChangeAssetTypeAction(ChangeTaskTypeAction):
-    from smks_studio.flow.common.user import UserType
+    from smks_kabaret.flow.user import UserType
 
     USER_RESTRICTION = UserType.SUP
+
+
+class PackValue(flow.values.ChoiceValue):
+    ICON = "package"
+
+    def choices(self):
+        project = self.root().project()
+        packs = ["Main Pack"]
+        for film in project.films.mapped_names():
+            packs.append(film)
+
+        return packs
+
+
+class ChangePack(SmksAction):
+    _asset = flow.Parent()
+    pack = flow.Param("", PackValue)
+
+    ICON = "package"
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        else:
+            self._asset.change_pack(self.pack.get())
+            self._asset.root().project().assets.touch()
 
 
 class Asset(TasksGroupTask):
@@ -199,11 +228,14 @@ class Asset(TasksGroupTask):
     source_name = flow.Param('').ui(hidden=True)
     ingest = flow.Child(IngestAction).ui(hidden=True)
     status = flow.Param("").ui(hidden=True)
+    pack = flow.Param("Main Pack").ui(hidden=True)
+    connected = flow.BoolParam(False).ui(hidden=True)
 
     sources = flow.Child(AssetSourcesFolder)
     casting = flow.Child(Casting).ui(show_filter=True)
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
 
+    change_pack_action = flow.Child(ChangePack).ui(label="Change Pack")
     open_mod = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Mod")
     open_surfacing = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Surfacing")
     open_lookdev = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Lookdev")
@@ -226,6 +258,23 @@ class Asset(TasksGroupTask):
             self.tasks.remove("Product_Creation")
         if not self.tasks.has_mapped_name(ActorizationTask.TYPENAME):
             self.get_task_of_type(ActorizationTask, create=True)
+
+    def is_asset_connected(self):
+        return self.connected.get()
+
+    def set_connected(self):
+        self.connected.set(True)
+
+    def set_disconnected(self):
+        self.connected.set(False)
+
+    def change_pack(self, pack_name):
+        self.pack.set(pack_name)
+        if self.is_asset_connected():
+            prod_tracker = self.root().project().production_tracker_client()
+            if pack_name == "Main Pack":
+                pack_name = None
+            prod_tracker.change_pack(self.name(), pack_name)
 
     def get_child_relative_oid(self, relation):
         task = ""
@@ -558,7 +607,6 @@ class SyncFromProdTracker(ProdTrackerAction):
 
     def synchronize_from_prod_tracker(self, prod_tracker_assets, only_missing=True):
         import time
-        import getpass
 
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.prod_tracker')
@@ -988,11 +1036,9 @@ class MakeUbiDelivery(CopyAssetsAction):
         """
 
         import logging
-        from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
         from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor, BlenderActorRenderHI, \
             BlenderActorRenderLO, BlenderActorRenderMD, MayaLayoutActor, MayaGPUActor, SceneDescriptionActor
         from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
-        from smks_studio.flow.burrow.products.images.render import RenderProduct
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
         logger = logging.getLogger("kabaret.smks_studio")
 
@@ -1481,10 +1527,16 @@ class MakeUbiDelivery(CopyAssetsAction):
 
 class AddAsset(AddTask):
 
+    pack = flow.Param("", PackValue)
     connect_to_prod_tracker = flow.Param(True, SendToProdTrackerValue)
-    
+
     def run(self, button):
         super(AddAsset, self).run(button)
+
+        # Add to pack
+        asset = self.get_tasks().get_mapped(self.task_name.get())
+        asset.pack.set(self.pack.get())
+
         # Connect to prod tracker
         if self.connect_to_prod_tracker.get() and self.root().project().admin.production_tracker.is_enabled():
             project = self.root().project()
@@ -1499,7 +1551,9 @@ class AddAsset(AddTask):
             asset_type_name = self.task_type.get()
             prod_tracker_asset_type_name = prod_tracker_task_types[asset_type_name]
 
-            prod_tracker.ensure_asset_exists(self.task_name.get(), prod_tracker_asset_type_name)
+            prod_tracker.ensure_asset_exists(self.task_name.get(), prod_tracker_asset_type_name,
+                                             episode_name=self.pack.get())
+            asset.set_connected()
 
 
 class Assets(Tasks):
@@ -1521,6 +1575,22 @@ class Assets(Tasks):
     with flow.group("Delivery"):
         make_delivery = flow.Child(MakeAnimaDelivery)
         make_ubi_delivery = flow.Child(MakeUbiDelivery)
+
+    def columns(self):
+        columns = super(Assets, self).columns()
+        columns.append("Pack")
+        columns.append("Connected")
+
+        return columns
+    
+    def _fill_row_cells(self, row, task):
+        super(Assets, self)._fill_row_cells(row, task)
+        if task.connected.get():
+            message = "<font color=green>Yes<font/>"
+        else:
+            message = "<font color=gray>No<font/>"
+        row["Pack"] = task.pack.get()
+        row["Connected"] = message
 
     def mapped_type(cls):
         return Asset
@@ -1586,7 +1656,6 @@ class Assets(Tasks):
         return self.settings
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserDepartments, UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

@@ -4,14 +4,13 @@ Tasks stuff
 
 import os
 import logging
-import random
 
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksAction
 from smks_kabaret.utils import find_attr_in_parents
 
-from smks_studio.flow.common.user import UserType, AssignedUser
+from smks_kabaret.flow.user import UserType, AssignedUser
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from .status import SmksTaskStatusChoice
@@ -28,7 +27,7 @@ class SetTaskStatusAction(flow.action.ChoiceValueSetAction):
     PROD_TRACKER_STATUS = ''
 
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -238,6 +237,11 @@ class RemoveTask(SmksAction):
     def needs_dialog(self):
         return False
 
+    def _fill_ui(self, ui):
+        super(RemoveTask, self)._fill_ui(ui)
+        if not ui.get("label"):
+            ui["label"] = "Remove {}".format(self._task.title())
+
     def run(self, button):
         if button is self.CANCEL:
             return
@@ -299,7 +303,10 @@ class Task(SmksObject, FolderMixin):
 
     _thumbnail = flow.Child(TaskThumbnail)
 
-    status = flow.Param(TaskStatusValue.default(), TaskStatusValue).ui(hidden=True)
+    status = flow.Param(
+        TaskStatusValue.default(), TaskStatusValue
+    ).ui(hidden=True)   # type: TaskStatusValue
+
     explore = flow.Child(ExploreTaskAction).ui(hidden=True)
     assigned = flow.Child(AssignedUser).ui(hidden=True)
 

@@ -1,16 +1,16 @@
 """
-Pyperclip
+module fetch from https://github.com/asweigart/pyperclip/blob/master/src/pyperclip/__init__.py
 
 A cross-platform clipboard module for Python, with copy & paste functions for plain text.
 By Al Sweigart al@inventwithpython.com
 BSD License
 
 Usage:
-  import pyperclip
-  pyperclip.copy('The text to be copied to the clipboard.')
-  spam = pyperclip.paste()
+  import clipboard
+  clipboard.copy('The text to be copied to the clipboard.')
+  spam = clipboard.paste()
 
-  if not pyperclip.is_available():
+  if not clipboard.is_available():
     print("Copy functionality unavailable!")
 
 On Windows, no additional modules are needed.

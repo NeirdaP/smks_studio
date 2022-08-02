@@ -17,7 +17,7 @@ try:
     import maya.cmds as cmds
     import maya.mel as mel
     import maya.OpenMaya as OpenMaya
-except ImportError as e:
+except (ImportError, SyntaxError) as e:
     logging.getLogger("kabaret.smks_studio.maya").error(
         "Cannot import cmds ! You should use this module in Maya", exc_info=True
     )
@@ -399,9 +399,12 @@ def open_scene(scene_filename, maya_settings=None, messager=None, **kwargs):
             messager('Current Scene is already {}'.format(scene_filename))
     except Exception as e:
         import traceback
-        message = str(e)
+        if hasattr(e, 'message'):
+            message = e.message
+        else:
+            message = str(e)
         if "Unrecognized" in message:
-            raise
+            raise RuntimeError("Cannot open {}: {}".format(scene_filename, message))
         messager(traceback.format_exc())
     cmds.file(rename=os.path.abspath(scene_filename))
     if maya_settings is not None:
@@ -960,19 +963,10 @@ def ensure_is_casted(bank_name, asset_type, asset_name, ref_index,
     if not os.path.exists(for_anim_scene):
         raise ValueError("The For Anim scene does not exist on disk: %s" % (for_anim_scene,))
 
-    if namespace.exists(ref_namespace):
-        messager('=> Skipped, (namespace %r already exists)' % (ref_namespace,))
-        new_nodes = list_objects_in_namespace(ref_namespace, messager)
-    else:
-        with namespace.context(':'):
-            new_nodes = maya.cmds.file(
-                for_anim_scene,
-                reference=True,
-                type="mayaAscii",
-                namespace=ref_namespace,
-                returnNewNodes=True,
-            )
-        messager('=> Added.')
+    new_nodes = ensure_reference(
+        for_anim_scene, ref_namespace, reload=True, messager=messager
+    )
+    messager('=> Added.')
 
     # find the root dag objectslib of the referenced scene:
     roots = set()
@@ -1120,7 +1114,8 @@ def unload_reference(ref, messager=None):
         try:
             ref_scene_path = cmds.referenceQuery(node, filename=True)
         except Exception as e:
-            messager("ERROR when unloading %r: %r" % (node, e))
+            import traceback
+            messager("ERROR: Cannot find {}: {}".format(node, e))
             return
     cmds.file(ref_scene_path, unloadReference=node)
 
@@ -2544,6 +2539,31 @@ def retarget_attribute_path(maya_object, attribute, new_path,
 
     cmds.setAttr(maya_attribute, new_path, type="string")
     return new_path
+
+
+def clean_unused_references():
+    """
+    Remove all unloaded refs and unknown refs
+    """
+    deleted = []
+    for ref in cmds.ls(rf=True):
+        try:
+            loaded = cmds.referenceQuery(ref, isLoaded=True)
+        except RuntimeError:
+            loaded = False
+
+        if loaded:
+            continue
+
+        try:
+            ref_path = cmds.referenceQuery(ref, filename=True)
+        except RuntimeError:
+            cmds.delete(ref)  # unknown refs
+        else:
+            cmds.file(ref_path, removeReference=True)
+        deleted.append(ref)
+
+    return deleted
 
 
 def repath_paths(to_replace_path, replacing_path):

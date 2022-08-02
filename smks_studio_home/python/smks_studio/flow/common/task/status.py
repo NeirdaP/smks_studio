@@ -6,7 +6,7 @@ from kabaret import flow as flow
 from smks_kabaret.flow import SmksObject
 from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.common.prod_trackers import InvalidIDError
-from smks_studio.flow.common.user import UserType
+from smks_kabaret.flow.user import UserType
 
 
 class SmksTaskStatusChoice(SmksChoiceValue):

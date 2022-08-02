@@ -38,6 +38,7 @@ class ProjectKitsuTypeChoices(flow.values.ChoiceValue):
     def get_type(self):
         return self.CHOICES[self.get()]
 
+
 class CreateKitsuProject(flow.Action):
     """
     Action button that create Kitsu project with a choice value
@@ -50,6 +51,7 @@ class CreateKitsuProject(flow.Action):
                          " Kabaret function has been made around TV Show </i>")
 
     def __init__(self, parent, name):
+        super(CreateKitsuProject, self).__init__(parent, name)
         production_tracker = self.root().project().admin.production_tracker.system
         if production_tracker.get() == production_tracker.KITSU:
             self.project_name.set(self.root().project().production_tracker_client().project_name.get())
@@ -138,10 +140,13 @@ class KitsuClient(ProdTrackerClient):
             self._token.set(gazu.log_in(self.login.get(), self._password.get()))
 
         self.project = gazu.project.get_project_by_name(self.project_name.get())
+        self.project = gazu.project.get_project(self.project["id"])
+
         if not self.project:
             raise ConnectionError("Cannot find project %s in Kitsu" % self.project_name.get())
         else:
             self._update_status()
+        # self.clean_assets_task()
 
         gazu.cache.enable()
 
@@ -154,6 +159,30 @@ class KitsuClient(ProdTrackerClient):
 
     def is_connected(self):
         return bool(self.project)
+
+    def change_pack(self, asset_name, pack_name):
+        """
+        Changes the pack of the given asset to the given pack/episode
+        :param str asset_name: name of the asset
+        :param str pack_name: name of the pack/episode
+        """
+        asset = gazu.asset.get_asset_by_name(self.project, asset_name)
+        if pack_name:
+            episode = self.ensure_episode_exists(pack_name)
+            source_id = episode["id"]
+        else:
+            source_id = None
+
+        asset["source_id"] = source_id
+        gazu.asset.update_asset(asset)
+
+    def clean_assets_task(self):
+        for asset in gazu.asset.all_assets_for_project(self.project):
+            for task in gazu.task.all_tasks_for_asset(asset):
+                t = gazu.task.get_task_type(task["task_type_id"])
+                if t["for_entity"].lower() != "asset":
+                    gazu.task.remove_task(task)
+                    print("Removing", task)
 
     def find_user(self, email='', full_name=''):
         """ Get kitsu user info from email of full_name
@@ -220,6 +249,9 @@ class KitsuClient(ProdTrackerClient):
             shot = self.get_shot(shot_id)
         except (AttributeError, KeyError):
             raise InvalidIDError("Cannot find shot id {} in Kitsu".format(shot_id))
+
+        is_keyshot = False
+        keyshot_override_param = ""
         try:
             is_keyshot = shot["data"].get("keyshot")
             keyshot_override_param = shot["data"].get("keyshot_override")
@@ -228,8 +260,10 @@ class KitsuClient(ProdTrackerClient):
 
         # Search for keyshot in the sequence, it will take the first one
         if not is_keyshot == "Yes" and not keyshot_override_param:
-            keyshot_id = self.find_sequence_keyshot(sequence_name=shot['sequence_name'],
-                                                     episode_name=shot['episode_name'])
+            keyshot_id = self.find_sequence_keyshot(
+                sequence_name=shot['sequence_name'],
+                episode_name=shot['episode_name']
+            )
             if not keyshot_id:
                 return None
             keyshot_name = self.get_shot(keyshot_id)['name']
@@ -820,8 +854,8 @@ class KitsuClient(ProdTrackerClient):
         :param int frame_in: start frame of shot
         :param int frame_out: end frame of shot
         :param metadata: Noce
-        :return: Shot Id
-        :rtype: str
+        :return: Shot dict
+        :rtype: dict
         """
 
         episode = gazu.shot.get_episode_by_name(self.project, episode_name)
@@ -868,24 +902,40 @@ class KitsuClient(ProdTrackerClient):
                     self.logger.debug("Cannot find \"%s\" task type" % task)
                 else:
                     gazu.task.new_task(shot, task_type)
-        return shot["id"]
+        return shot
+
+    def ensure_episode_exists(self, episode_name):
+        """
+        Ensure episode esists in prod tracker, if not, creates it
+        :param str episode_name: name of the episode
+        :return: episode dict
+        :rtype: dict
+        """
+        episode = gazu.shot.get_episode_by_name(self.project, episode_name)
+        if episode:
+            return episode
+        else:
+            episode = gazu.shot.new_episode(self.project, episode_name)
+            return episode
 
     def ensure_asset_exists(self,
                             asset_name,
                             asset_type_name,
-                            tasks=None):
+                            tasks=None,
+                            episode_name=None):
         """
         Ensure asset exists in prod tracker, if not, creates it
         :param str asset_name: name of the asset
         :param str asset_type_name: type name of the asset, e.g : Prop
         :param list(str) tasks: name of tasks to create
-        :return: Shot Id
-        :rtype: str
+        :param str episode_name: name of the episode to assign the asset to (Pack)
+        :return: asset dict
+        :rtype: dict
         """
         asset = gazu.asset.get_asset_by_name(self.project, asset_name)
 
         if asset:
-            return asset["id"]
+            return asset
         asset_type = gazu.asset.get_asset_type_by_name(asset_type_name)
         if not asset_type:
             self.logger.debug("Cannot find asset type '{}' in kitsu".format(asset_type_name))
@@ -893,7 +943,8 @@ class KitsuClient(ProdTrackerClient):
             asset_type = asset_types[0]
             self.logger.debug("Using asset type '{}' instead for asset '{}'".format(asset_type, asset_name))
 
-        asset = gazu.asset.new_asset(self.project, asset_type, asset_name)
+        episode = self.ensure_episode_exists(episode_name)
+        asset = gazu.asset.new_asset(self.project, asset_type, asset_name, episode=episode)
 
         if tasks is None:
             tasks_ids = gazu.project.get_project(self.project["id"])["task_types"]
@@ -904,7 +955,7 @@ class KitsuClient(ProdTrackerClient):
                     task_type = gazu.task.get_task_type(task_id)
                 except gazu.exception.RouteNotFoundException:
                     continue
-                if not task_type.get("for_shots"):
+                if task_type.get("for_entity") == "Asset":
                     gazu.task.new_task(asset, task_type)
 
         else:
@@ -915,7 +966,7 @@ class KitsuClient(ProdTrackerClient):
                 else:
                     gazu.task.new_task(task, task_type)
 
-        return asset["id"]
+        return asset
 
     def update_shot_range(self, shot, frame_in, frame_out):
         if not shot.get('nb_frames'):

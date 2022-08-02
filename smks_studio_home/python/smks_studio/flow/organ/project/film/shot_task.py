@@ -88,6 +88,12 @@ class ShotTask(Task):
     def get_shot(self):
         return self.shot
 
+    def get_task(self):
+        """
+        for MayaContextTools
+        """
+        return self
+
     def get_film_seq_shot_dept(self):
         shot = self.shot
         seq = shot.sequence
@@ -135,6 +141,9 @@ class ShotTask(Task):
         return self.shot.montage
 
     def get_shot(self):
+        """
+        :rtype: smks_studio.flow.organ.project.film.shot.Shot
+        """
         return self.shot
 
     def is_workcase(self):

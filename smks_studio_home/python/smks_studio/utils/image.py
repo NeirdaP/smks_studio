@@ -1,8 +1,6 @@
 import os
+from kabaret.app import resources
 from smks_studio.utils.file import is_image
-
-
-SUPA_LOGO = r"L:\IMAGESBANK\_SUPA_LOGO\SUPAMONKS-PICTO_whitesmall.png"
 
 
 def default_progress_visitor(message, progress):
@@ -189,7 +187,7 @@ def burn_text(src_path, text, dst_path, bottom_text='', font="verdana", size_fon
     # Add Supamonks Logo
     if sum(supa_logo_size) > 0.001:
         # LOGO SUPAMONKS
-        logo = QtGui.QImage(SUPA_LOGO)
+        logo = QtGui.QImage(resources.get("icons.flow", "supa_logo_small"))
         size = [int(supa_logo_size[0] * image.width()), int(supa_logo_size[1] * image.height())]
         size[1] = int(size[0] * logo.height() / logo.width())
         logo_scaled = logo.scaled(size[0], size[1], QtCore.Qt.KeepAspectRatio)

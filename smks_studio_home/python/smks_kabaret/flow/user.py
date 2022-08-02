@@ -298,7 +298,8 @@ class UserType(flow.values.ChoiceValue):
     ARTIST, LEAD_ARTIST, TD, PROD, \
     TECH, SUP, OTHER = 'Artist', 'Lead Artist', 'TD', 'Prod', 'Tech', 'Sup', 'Other'
 
-    CHOICES = collections.OrderedDict([
+    CHOICES = collections.OrderedDict()
+    CHOICES.update([
         (OTHER, 0),
         (ARTIST, 1),
         (LEAD_ARTIST, 2),
@@ -542,7 +543,7 @@ class RefreshAction(flow.Action):
 
 class User(flow.Object):
 
-    _profile_picture = flow.Param("L:/IMAGESBANK/_SUPA_LOGO/SUPAMONKS-PICTO_black.png")
+    _profile_picture = flow.Param("")
     _full_name = flow.Param("")
     _email = flow.Param("")
     edit_info = flow.Child(EditUserInfoAction)
@@ -598,9 +599,11 @@ class User(flow.Object):
             super(User, self).compute_child_value(child_value)
 
     def picture(self):
+        from kabaret.app import resources
+
         picture = self._profile_picture.get()
         if not picture or not os.path.isfile(picture):
-            picture = self._profile_picture._default_value
+            picture = resources.get("icons.flow", "supa_logo_small")
         return picture
 
     def info(self):
