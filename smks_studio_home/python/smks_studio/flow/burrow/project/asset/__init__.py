@@ -163,12 +163,19 @@ class PackValue(flow.values.ChoiceValue):
 
         return packs
 
+
 class ChangePack(SmksAction):
+    from smks_kabaret.flow import SmksRelative
     _asset = flow.Parent()
-    pack = flow.Param("", PackValue).ui(tooltip="")
+    _assets = flow.Parent(2)
+    pack = SmksRelative()
 
     ICON = "package"
 
+    def get_child_relative_oid(self, relation):
+        if relation is ChangePack.pack:
+            # be sure to use correctly class attributes cause it refer to the Relation
+            return self._assets.add_task.pack.oid()
     def needs_dialog(self):
         return True
 
@@ -1529,7 +1536,11 @@ class MakeUbiDelivery(CopyAssetsAction):
 
 class AddAsset(AddTask):
 
-    pack = flow.Param("", PackValue)
+    pack = flow.Param("", PackValue).ui(tooltip="Define specific pack for this asset, \n"
+                                                "for now, existing packs corresponds to movies,\n"
+                                                "set it to the name of the project if you don't want "
+                                                "to assign it to a specific pack")
+
     connect_to_prod_tracker = flow.Param(True, SendToProdTrackerValue).ui(tooltip="Ensure asset exists "
                                                                                   "in production tracker, "
                                                                                   "and links it to the "
