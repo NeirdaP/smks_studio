@@ -85,6 +85,12 @@ class File(_VrayValueWrapper):
         return len(self._args[0]) > 0
 
 
+class Folder(File):
+
+    def get_editor_type(self):
+        return 'VRAK_FolderDialog'
+
+
 class AColor(_VrayValueWrapper): 
 
     def __init__(self, r, g, b=None, a=None):

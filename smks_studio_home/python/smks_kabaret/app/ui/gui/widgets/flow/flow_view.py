@@ -1,3 +1,4 @@
+import os
 import six
 
 from qtpy import QtWidgets, QtGui, QtCore  # those import are also to ease custom page dev
@@ -245,6 +246,34 @@ class SmksFlowView(FlowView):
                     self._cautioned = True
                 else:
                     raise
+
+
+class SmksFlowContextView(SmksFlowView):
+
+    @classmethod
+    def get_context_oid(cls):
+        return os.environ.get('KABARET_CONTEXT_OID')
+
+    @classmethod
+    def view_type_name(cls):
+        return 'Context'
+
+    def __init__(
+        self, session, view_id=None, hidden=False, area=None,
+    ):
+        self._context_oid = self.get_context_oid()
+        super(SmksFlowContextView, self).__init__(
+            session, view_id=view_id, hidden=hidden, area=area,
+            oid=self._context_oid, root_oid=self._context_oid
+        )
+
+        self.set_view_title("Kabaret Context")
+
+    def create_view(self, oid=None):
+        if oid is None:
+            oid = self.get_context_oid()
+        self.duplicate_view(oid=oid)
+
 
 
 class SmksFlowOnePage(FlowPage):

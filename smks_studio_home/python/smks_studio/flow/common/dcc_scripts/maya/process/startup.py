@@ -139,6 +139,9 @@ def install_kabaret_ui_client():
             'max'
         )
 
+        REMINDER_LONG_DELAY = 6000
+        REMINDER_SHORT_DELAY = 3000
+
         @classmethod
         def file_modification_date(cls, path):
             """
@@ -177,39 +180,51 @@ def install_kabaret_ui_client():
 
             from qtpy import QtCore
 
+            DISABLE_REMINDER_BTN = "Do Not Ask For This Session"
+            SAVE_LATER_BTN = "Later"
+
             file_path = cmds.file(q=True, sn=True)
             if file_path:
                 self.last_save = max(self.last_save, self.file_modification_date(file_path))
 
             if cmds.file(q=True, modified=True) and (time.time() - self.last_reminder_time) > delay:
                 if self.last_save > self.last_reminder_time:
-                    print("Reset")
                     self.last_reminder_time = time.time()
                     self.call_save_reminder(0)
                     return
                 if not next_reminder:
-                    buttons = ['Save']
+                    save_btn = "Save"
+                    buttons = [save_btn]
                 else:
-                    buttons = ['Later', "Let's Save Bro"]
+                    save_btn = "Let's Save Bro"
+                    buttons = [DISABLE_REMINDER_BTN, SAVE_LATER_BTN, save_btn]
 
                 try:
-                    button = cmds.confirmDialog(title='Save Reminder', message="<h3>%s</h3>" % message,
-                                                 button=buttons,
-                                                 defaultButton=buttons[-1], cancelButton='Later', dismissString='Later')
+                    button = cmds.confirmDialog(title='Save Reminder',
+                                                message="<h3>%s</h3>" % message,
+                                                messageAlign="center",
+                                                button=buttons,
+                                                defaultButton=buttons[-1], cancelButton='Later',
+                                                dismissString='Later')
                 except:
                     import traceback
                     traceback.print_exc()
-                    QtCore.QTimer.singleShot(36000, functools.partial(self.save_reminder, delay, message, next_reminder))
+                    QtCore.QTimer.singleShot(
+                        self.REMINDER_SHORT_DELAY,
+                        functools.partial(self.save_reminder, delay, message, next_reminder)
+                    )
                     return
                 self.last_reminder_time = time.time()
-                if not next_reminder or button == buttons[-1]:
+                if button == save_btn:
                     cmds.file(save=True, type="mayaAscii")
                     self.last_save = time.time()
                     self.call_save_reminder(0)
-                else:
-                    QtCore.QTimer.singleShot(72000, next_reminder)
+                elif button != DISABLE_REMINDER_BTN:
+                    QtCore.QTimer.singleShot(self.REMINDER_LONG_DELAY, next_reminder)
             else:
-                QtCore.QTimer.singleShot(72000, functools.partial(self.save_reminder, delay, message, next_reminder))
+                QtCore.QTimer.singleShot(self.REMINDER_LONG_DELAY,
+                                         functools.partial(self.save_reminder, delay, message,
+                                                           next_reminder))
 
         def call_save_reminder(self, reminder_number):
             import functools
@@ -224,11 +239,14 @@ def install_kabaret_ui_client():
                 if self.last_save < self.last_reminder_time:
                     self.save_last_reminder()
             if reminder_number >= len(self.SAVE_DELAYS):
-                self.save_reminder(self.SAVE_DELAYS[-1] + (reminder_number-len(self.SAVE_DELAYS)) * self.SAVE_DELAYS[0],
-                                   self.SAVE_MESSAGES[-1],
-                                   functools.partial(self.call_save_reminder, reminder_number + 1))
+                self.save_reminder(
+                    self.SAVE_DELAYS[-1] + (reminder_number - len(self.SAVE_DELAYS)) *
+                    self.SAVE_DELAYS[0],
+                    self.SAVE_MESSAGES[-1],
+                    functools.partial(self.call_save_reminder, reminder_number + 1))
             else:
-                self.save_reminder(self.SAVE_DELAYS[reminder_number], self.SAVE_MESSAGES[reminder_number],
+                self.save_reminder(self.SAVE_DELAYS[reminder_number],
+                                   self.SAVE_MESSAGES[reminder_number],
                                    functools.partial(self.call_save_reminder, reminder_number + 1))
 
         def save_last_reminder(self):

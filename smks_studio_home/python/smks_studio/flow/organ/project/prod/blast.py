@@ -2,6 +2,7 @@ import tempfile
 import logging
 import glob
 import json
+from time import strftime, gmtime
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
@@ -16,7 +17,7 @@ class AnimChoiceOption(flow.values.ChoiceValue):
     """
     BLOCKING, SPLINE, POLISH, NORMAL_ANIM = 'Blocking', 'Spline', 'Polish anim', 'Normal'
     CHOICES = [BLOCKING, SPLINE, POLISH]
-    DEFAULT = NORMAL_ANIM
+    DEFAULT = BLOCKING
 
     _task = flow.Parent(3)
 
@@ -94,7 +95,7 @@ class SendToProdTrackerAction(SmksAction):
                                             AnimChoiceOption.NORMAL_ANIM
     _task = flow.Parent(2)
     _tasks = flow.Parent(3)
-    _product = flow.Parent()
+    _product = flow.Parent()  # type: OrganPlayBlastGroup|RenderFolders
     _film = flow.Parent(5)
     _sequence = flow.Parent(3)
     _film_for_shot = flow.Parent(7)
@@ -152,8 +153,159 @@ class SendToProdTrackerAction(SmksAction):
         id = prod_tracker.get_task_by_episode_sequence_shot_name(task_name, film_name, sequence_name, shot_name)["id"]
         return id
 
-    def _get_task_prod_tracker_id(self):  # Use this function at first but if it's null => search with the function by_name
+    # Use this function at first but if it's null => search with the function by_name
+    def _get_task_prod_tracker_id(self):
         return self._task._prod_tracker_id.get()  # TO CHECK IF IT'S A LAYER OR NOT BEFORE
+
+    def generate_supa_burnin_command(self, date, version, user, fps, start_frame,
+                                     end_frame, camera_name=None, camera_lens=None,
+                                     timecode=False):
+        """
+        WARNING: you need to define the output manually at the end of the command
+
+        Generates a supa burnin according to parameters. It add two topdown black cartouche
+        where we put some white text to describe rendered images.
+        you can see an example here smks_studio_home/docs/source/images/supa_burnin_example.png
+
+        It use drawtext filter of ffmpeg
+        """
+        from kabaret.app import resources
+        from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
+        from smks_studio.flow.organ.project.film.layout import Layout
+
+        project_name = self.root().project().name()
+        if isinstance(self._task, Layout):
+            film_name = self._film.name()
+            sequence_name = self._sequence.name()
+            shot_name = "SEQ"
+            task_name = "Layout"
+        else:
+
+            film_name = self._film_for_shot.name()
+            sequence_name = self._film.name()
+            shot_name = self._sequence.name()
+            task_name = "Anim"
+
+        # Replace "\\" by "/" and ":" by "\:" for FFMPEG syntax
+        font_bold = resources.get("font", "Montserrat-Bold.ttf").replace("\\", "/").replace(":", "\\:")
+        font_extrabold = resources.get("font", "Montserrat-ExtraBold.ttf").replace("\\", "/").replace(":", "\\:")
+
+        # Padding
+        # So there are y padding at the top and h-ih-y a the bottom
+        filter = "[0:v]pad=w=iw:h=140+ih:x=0:y=70:color=black[vid]"
+        # Date
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text=date,
+            font=font_bold,
+            font_size=15,
+            x=40,
+            y=11
+        )
+        # Version
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text="Version\\: {}".format(version),
+            font=font_bold,
+            x=40,
+            y=28,
+            font_size=15,
+            font_color="white"
+        )
+        # Username
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text="User\\: {}".format(user),
+            font=font_bold,
+            x=40,
+            y=47,
+            font_size=15,
+            font_color="white"
+        )
+        # Project name
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text=project_name,
+            font=font_extrabold,
+            x="(w/2)-(tw/2)",
+            y=13,
+            font_size=21,
+            font_color="white"
+        )
+        # Task name
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text=task_name,
+            font=font_bold,
+            x="(w/2)-(tw/2)",
+            y=39,
+            font_size=18,
+            font_color="white"
+        )
+        # Frame rate
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text="FPS\\: {}".format(fps),
+            font=font_bold,
+            x="w-w/4",
+            y="h-40",
+            font_size=18,
+            font_color="white"
+        )
+        if timecode:
+            # Timecode
+            filter += "," + ConvertVideo.generate_timecode_drawtext_filter(
+                font=font_bold,
+                x="w-300",
+                y="h-35",
+                font_size=18,
+                font_color="white",
+            )
+        # Current frame number
+        filter += "," + ConvertVideo.generate_frame_drawtext_filter(
+            start_number=start_frame,
+            font=font_bold,
+            x="w-tw-40",
+            y="h-56",
+            font_size=24,
+            font_color="white",
+        )
+        # Start-End frame
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text="{start_frame}-{end_frame}".format(start_frame=start_frame, end_frame=end_frame),
+            font=font_bold,
+            x="w-tw-40",
+            y="h-35",
+            font_size=18,
+            font_color="white",
+        )
+        # Sequence name, shot name
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text="{} {}".format(sequence_name, shot_name),
+            font=font_bold,
+            x="40",
+            y="h-45",
+            font_size=30,
+            font_color="white",
+        )
+        if camera_lens:
+            # Camera lens
+            filter += "," + ConvertVideo.generate_drawtext_filter(
+                text="Lens\\: {}".format(camera_lens),
+                font=font_bold,
+                x="w-300",
+                y="40",
+                font_size=18,
+                font_color="white",
+            )
+        # Camera name
+        if camera_name:
+            filter += "," + ConvertVideo.generate_drawtext_filter(
+                text="Camera\\: {}".format(camera_name),
+                font=font_bold,
+                x="w-300",
+                y="15",
+                font_size=18,
+                font_color="white"
+            )
+        # Scale and overlay of the logo : it must been set as the 2nd input
+        # Here we intentionaly remove the ouput to permit to choose the name after
+        filter += ",[1:v]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
+        return filter
 
     def send_to_prod_tracker(self, project, prod_tracker_id, force=False, preset=None):
         """
@@ -244,6 +396,22 @@ class SendToProdTrackerAction(SmksAction):
             if ext == "exr":
                 parameters["layer"] = ""
                 parameters["gamma"] = 2.2
+
+            versions = list(filter(
+                lambda version: version != "HEAD",
+                self._product.get_working_file().get_valid_versions()
+            ))
+            if not versions:
+                version = "V00?"
+            else:
+                version = versions[-1]
+
+            parameters["supa_burnin"] = self.generate_supa_burnin_command(
+                date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
+                version=version,
+                user=self.root().session().cmds.Flow.current_user()['full_name'],
+                fps=fps, start_frame=start, end_frame=start+duration-1
+            )
 
             movie_path = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
             sounds = self.get_sounds()
@@ -368,14 +536,14 @@ class SendToProdTrackerAction(SmksAction):
         :param product_name: Optional argument to get a specific folder
         :return: tuple (sequence directory, start frame, duration)
         """
-        from smks_studio.utils.file import get_sequence_pattern, get_frame_id, is_image
+        from smks_studio.utils.file import get_sequence_pattern
         from smks_studio.flow.organ.project.film.render import RenderFolders
-        from smks_studio.utils.image import burn_text
-        import shutil
         import os
 
+        product = None
+
         if not isinstance(self._product, RenderFolders):
-            folder = self._product.folder #Change folder
+            folder = self._product.folder  # Change folder
         else:
             folder = self._product
         if not product_name:
@@ -396,51 +564,8 @@ class SendToProdTrackerAction(SmksAction):
         source_dir, source_pattern = os.path.split(source_path)
         start = product[2]
         duration = product[3] - product[2] + 1
-        meta_files = glob.glob1(source_dir, "*.meta")
-        meta_file = os.path.join(source_dir, meta_files[0]) if meta_files else ''
 
-        logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
-        camera = 'unknown'
-        lens = 'unknown'
-        user = 'unknown'
-
-        data = dict()
-        if os.path.exists(meta_file):
-            with open(meta_file) as fp:
-                data = json.load(fp)
-            camera = data.get("camera", camera)
-            lens = data.get("camera_focal", lens)
-            user = data.get("user", user)
-
-        frames_info = data.get('frame_data', dict())
-
-        burned_path = tempfile.mkdtemp(suffix="BURNED")
-        logger = logging.getLogger("kabaret.smks_studio.images")
-        logger.info("Burning metadata\nprogress:0")
-        max = len(os.listdir(source_dir))
-
-        for i, file in enumerate(sorted(os.listdir(source_dir))):
-            logger.info("Burning metadata\nprogress:%s" % (100 * i / max))
-            dst = os.path.join(burned_path, file)
-            src = os.path.join(source_dir, file)
-            shutil.copyfile(src, dst)
-            if is_image(file):
-                try:
-                    frame = get_frame_id(file)
-                except ValueError:
-                    continue
-                frame_info = frames_info.get(str(frame)) or frames_info.get(frame, dict())
-
-                info = [
-                    "Shot:%s" % self._task.get_shot().name(), "Start:%s" % start,
-                    "Frame:%s" % frame, "End:%s" % (start+duration-1),
-                    "Camera:%s" % frame_info.get('camera', camera),
-                    "Lens:%s" % frame_info.get('camera_focal', lens), 'User:%s' % user
-                ]
-                burn_text(dst, '\n'.join(info), dst, align_x='right', size_font=18)
-        logger.info("Burning metadata\nprogress:100")
-
-        return os.path.join(burned_path, source_pattern), start, duration
+        return os.path.join(source_dir, source_pattern), start, duration
 
     def get_sounds(self):
         import glob
@@ -537,9 +662,9 @@ class SendToProdTrackerAction(SmksAction):
                                                                         (self._task.name(),
                                                                          image_folder))
                 except Exception as e:
-                    import traceback
-                    traceback.print_exc()
-                    logging.getLogger("kabaret.smks_studio.image").error(str(e))
+                    logging.getLogger("kabaret.smks_studio.image").error(
+                        "Cannot send to prod tracker !\n{}".format(str(e))
+                    )
 
         else:
             self.send_sequence_to_split_to_prod_tracker(task_name, film_name, sequence_name, shot_name)
@@ -558,3 +683,6 @@ class OrganPlayBlastGroup(PlayBlastGroup):
 
     def __init__(self, parent, name):
         super(OrganPlayBlastGroup, self).__init__(parent, name)
+
+    def get_working_file(self):
+        return self._task.scene
