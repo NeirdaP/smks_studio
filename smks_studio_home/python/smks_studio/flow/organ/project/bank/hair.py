@@ -9,7 +9,7 @@ import kabaret.flow as flow
 
 from .asset_task import AssetTask, MayaTaskScene
 from smks_studio.flow.common.event_log import EventLog
-from smks_studio.flow.common.action.maya_client_actions import MayaContext, OpenLibraryBrowserAction, SupaSaveClientAction
+from smks_studio.flow.common.action.maya_client_actions import MayaContext, OpenLibraryBrowserAction, MayaSupaSaveClientAction
 
 from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.common.file.versioning import PublishAll
@@ -111,7 +111,7 @@ class MayaContextTools(MayaContext):
 
     ICON = 'maya_tools'
 
-    supa_save = flow.Child(SupaSaveClientAction)
+    supa_save = flow.Child(MayaSupaSaveClientAction)
     open_library = flow.Child(OpenLibraryBrowserAction)
 
 

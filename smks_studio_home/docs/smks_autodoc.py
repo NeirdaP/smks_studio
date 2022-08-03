@@ -32,6 +32,7 @@ SRC_PATH = "source"
 
 CAP_MATCHER = re.compile('[A-Z][^A-Z]*')
 
+
 def make_header(module_name, manual_path=""):
     doc = ""
     if manual_path:
@@ -98,11 +99,15 @@ class ClassDoc(Doc):
             fp.write(
 """
 %s
+
+.. inheritance-diagram:: %s
+   
 .. autoclass:: %s
    :members:
    :show-inheritance:
    :no-undoc-members:\n
-""" % (header, self._ref))
+""" % (header, self._ref, self._ref)
+            )
 
 
 class ModuleDoc(Doc):
@@ -110,24 +115,38 @@ class ModuleDoc(Doc):
     def __init__(self, module):
         super(ModuleDoc, self).__init__(module.__name__)
         self.module = module
-        self.members = {}
+        self.modules = {}
         self.classes = {}
+        self.functions = {}
 
-    def add_classe(self, class_):
+    def __hash__(self):
+        return hash(self.rst_path())
+
+    def add_class(self, class_):
         member = ClassDoc(class_)
         self.classes[member.name] = member
         return member
 
+    def add_function(self, function_name, function):
+        self.functions[function_name] = function
+
     def all_classes(self):
         classes = list(self.classes.values())
-        for member in self.members.values():
+        for member in self.modules.values():
             if isinstance(member, ModuleDoc):
                 classes = classes + list(member.all_classes())
         return classes
 
+    def modules_hierarchy_as_dict(self):
+        children = dict()
+        for member in self.modules.values():
+            if isinstance(member, ModuleDoc):
+                children.update(member.modules_hierarchy_as_dict())
+        return dict({self: children})
+
     def add_module(self, module):
         member = ModuleDoc(module)
-        self.members[member.name] = member
+        self.modules[member.name] = member
         return member
 
     def make(self, root_path):
@@ -151,33 +170,42 @@ Module %s
 #######%s
 
 .. automodule:: %s
-   :show-inheritance:\n
-""" % (header, self.name, len(self.name) * '#', self.name)
+    :members: %s
+    :show-inheritance:\n
+""" % (header, self.name, len(self.name) * '#', self.name, ','.join(list(self.classes)+list(self.functions)))
             )
 
-            if self.members:
-                fp.write(self.make_fake_tree("Modules", self.members.values(), root_path))
+            if self.modules:
+                fp.write(self.make_fake_tree("Modules", self.modules.values(), root_path))
 
             if self.classes:
                 fp.write(self.make_fake_tree("Classes", self.classes.values(), root_path))
 
         dir, base = os.path.split(path)
         classes_path = os.path.join(dir, os.path.splitext(base)[0] + '_classes.rst')
+        modules_path = os.path.join(dir, os.path.splitext(base)[0] + '_modules.rst')
+
+        class_title = "{} Classes Index".format(self.name)
+        modules_title = "{} Modules Index".format(self.name)
 
         with open(classes_path, "w") as fp:
             fp.write("""
-%s
+%s 
 %s\n
-Classes Index
--------------\n
-""" % (self.name, '=' * len(self.name)))
+""" % (class_title, '=' * len(class_title)))
             fp.write(self.make_toc_tree("", sorted(self.all_classes(), key=lambda x: x.name), root_path))
 
+        with open(modules_path, "w") as fp:
+            fp.write("""
+%s
+%s\n
+""" % (modules_title, '=' * len(modules_title)))
+            fp.write(self.make_modules_tree("", self.modules_hierarchy_as_dict(), root_path))
+
     def make_toc_tree(self, toc_name, doc_items, root_path):
-        result = ["""
-.. toctree::%s
-   :maxdepth: 1\n
-""" % (("\n:caption: %s\n" % toc_name) if toc_name else "")
+        result = [
+            "\n.. toctree::%s\n"
+            "\t:maxdepth: 1\n" % (("\n:caption: %s\n" % toc_name) if toc_name else "")
         ]
 
         self_rst_path = self.rst_path().rsplit('/', 1)[0] + '/'
@@ -212,6 +240,32 @@ Classes Index
 
                     result.append(" * :doc:`./%s`" % rst_path)
             return '\n'.join(result) + '\n'
+
+    def make_modules_tree(self, tree_name, modules_tree, root_path, level=0):
+        if tree_name:
+            result = ["\n%s\n%s\n" % (tree_name, '*' * len(tree_name))]
+        else:
+            result = []
+
+        self_rst_path = self.rst_path().rsplit('/', 1)[0] + '/'
+        rst_path_len = len(self_rst_path)
+        for module_doc, children in modules_tree.items():
+            rst_path = module_doc.rst_path()
+            if not os.path.exists(os.path.join(root_path, rst_path)):
+                continue
+            if rst_path.startswith(self_rst_path):
+                rst_path = rst_path[rst_path_len:]
+            else:
+                rst_path = '/' + rst_path
+
+            if rst_path.endswith('.rst'):
+                rst_path = rst_path[:-4]
+
+            module_path = module_doc.module.__name__.rsplit('.', 1)[0]
+            result.append("{} * {}. :doc:`./{}`".format('\t'*level, module_path, rst_path))
+            result.append(self.make_modules_tree("", children, root_path, level+1))
+
+        return '\n'.join(result) + '\n'
 
     def rst_path(self):
         basename = os.path.basename(self.module.__file__).rsplit('.', 1)[0]
@@ -270,6 +324,8 @@ def main(argv):
                 item_path = os.path.join(module_path, sub_item)
                 if not os.path.isdir(item_path):
                     continue
+                if "__init__.py" not in os.listdir(item_path):
+                    continue
                 package = True
 
             sub_module_name = "%s.%s" % (current_module.__name__, sub_item)
@@ -285,8 +341,16 @@ def main(argv):
                         if member_name.startswith('_'):
                             continue
                         member = getattr(sub_module, member_name)
-                        if inspect.isclass(member) and member.__module__.startswith(sub_module.__name__):
-                            sub_doc.add_classe(member)
+                        try:
+                            member.__module__
+                        except AttributeError:
+                            continue
+                        if member.__module__.startswith(sub_module.__name__):
+                            if inspect.isclass(member):
+                                sub_doc.add_class(member)
+                            elif inspect.isfunction(member):
+                                sub_doc.add_function(member_name, member)
+                        
                     if package:
                         modules_queue.put(sub_doc)
 

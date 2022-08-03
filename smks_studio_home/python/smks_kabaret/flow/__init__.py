@@ -103,9 +103,8 @@ class HelpAction(flow.Action):
             if self._parent.HELP_LINK is not None:
                 return True
         except AttributeError:
-            return False
-        else:
-            return bool(self._parent.__doc__)
+            pass
+        return False
 
     def doc_link(self):
         class_ = self._parent.__class__
@@ -143,7 +142,7 @@ class SmksObjectType(flow.object.ObjectType):
                 relations.extend(base_relations)
 
         relation_index = len(relations)
-        relations_doc = ['\n:Relation:']
+        relations_doc = []  # ['\n:Relation:']
         relations_by_type = dict()
 
         for name, o in class_dict.items():
@@ -162,15 +161,16 @@ class SmksObjectType(flow.object.ObjectType):
                 relations_by_type[type].append(o)
 
         for type, rels in relations_by_type.items():
-            relations_doc.append("\n- %s" % type)
+            relations_doc.append("\n{}s\n".format(type))
             for rel in rels:
                 try:
                     relations_doc.append("\t- %s: :py:class:`%s.%s`" %
                                          (rel.name, rel.related_type.__module__, rel.related_type.__name__))
                 except AttributeError:
                     relations_doc.append("\t- %s" % rel.name)
+                # relations_doc.append("\t- {}: Yolo".format(rel.name))
 
-        class_dict["__doc__"] = class_dict.get("__doc__", '') + "\n".join(relations_doc) + '\n'
+        class_dict["__doc__"] = class_dict.get("__doc__", '').strip() + "\n".join(relations_doc) + '\n'
 
         instance = super(SmksObjectType, cls).__new__(cls, class_name, bases, class_dict)
         return instance
@@ -327,8 +327,9 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
     """
     USER_RESTRICTION = None
 
-    with flow.group("Tech"):
-        monkey_patch = indexed_relation(flow.Child(EditMonkeyPatch), 50).ui(label="Monkey Patch...")
+    # not used for now
+    # with flow.group("Tech"):
+    #     monkey_patch = indexed_relation(flow.Child(EditMonkeyPatch), 50).ui(label="Monkey Patch...")
 
     help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
 
@@ -361,6 +362,22 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
 
     def __repr__(self):
         return "%s <%s>" % (self.__class__.__name__, self.name())
+
+    def __hash__(self):
+        """
+        Process a unique id from oid (Object ID)
+        """
+        import hashlib
+        hash_object = hashlib.md5(self.oid().encode())
+        return int(hash_object.hexdigest(), 16)
+
+    def hex_hash(self):
+        """
+        Process a unique id from oid (Object ID) as string
+        """
+        import hashlib
+        hash_object = hashlib.md5(self.oid().encode())
+        return hash_object.hexdigest()
 
     def unit_test(self):
         """
@@ -439,6 +456,8 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     USER_RESTRICTION = None
 
     help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
+    message = flow.SessionParam().ui(editor='label', wrap=True).ui(editable=False, label='',
+                                                                   tooltip='')
 
     def allow_context(self, context):
         from smks_studio.flow.common.user import UserType
@@ -509,7 +528,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         import inspect
         for class_ in inspect.getmro(self.__class__)[:-1]:
             if class_.__doc__:
-                return class_.__doc__
+                return class_.__doc__.split('\n:')[0]
 
     def set_error_message(self, message):
         """
@@ -562,7 +581,7 @@ class AddItemAction(flow.Action):
 class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
     USER_RESTRICTION = None
 
-    add_action = flow.Child(AddItemAction)
+    add_action = flow.Child(AddItemAction)  # type: AddItemAction
 
     with flow.group("Tech"):
         monkey_patch = flow.Child(EditMonkeyPatch).ui(label="Monkey Patch...")
@@ -582,6 +601,9 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
                 except Exception:
                     import traceback
                     traceback.print_exc()
+
+    def _item_cmp(self, name1, name2):
+        return name1.__cmp__(name2)
 
     def allow_default_add_action(self):
         return False
@@ -694,10 +716,10 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
                 del self._mng.children[name]
             if self._mapped_types.get_key(name) != qualified_type_name:
                 self._mapped_types.set_key(name, qualified_type_name)
-            
+
     def get_mapped_type(self, mapped_name):
         return self._mng.qualified_type_name_to_type(self._mapped_types.get_key(mapped_name.replace(' ', '_')))
-    
+
     def _get_mapped_item_type(self, mapped_name):
         object_qualified_type_name = self._mapped_types.get_key(mapped_name)
         if not object_qualified_type_name:
@@ -747,6 +769,23 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
             last = first + page_size - 1
             return self._mapped_names.get_range(first, last)
         return self._mapped_names.get()
+
+    def mapped_items(self, page_num=0, page_size=None):
+        """
+        Override to make items loading faster (does not check each name availability)
+        """
+        names = self.mapped_names(page_num, page_size)
+        ret = []
+        for name in names:
+            try:
+                ret.append(self._mng.get_existing_child(name))
+            except flow.MissingChildError:
+                pass  # not yet instanced
+            else:
+                continue
+            object_type = self._get_mapped_item_type(name)
+            ret.append(self._create_child(name, object_type))
+        return ret
 
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType
@@ -821,8 +860,15 @@ def _smks_ref(ref_type):
             if self.source_object is None or self.source_object.oid() != source_oid:
                 if source_oid is None:
                     return None
+                project_name = source_oid.split('/', 2)[1]
+                project = self.root().project()
+                if project.name() == project_name:
+                    root = self
+                else:
+                    # Cross Project reference
+                    root = self.root().session().get_actor('Flow').get_project_root(project_name)
                 try:
-                    self.source_object = self._mng.get_object(source_oid)
+                    self.source_object = root._mng.get_object(source_oid)
                 except (flow.MissingChildError, flow.MissingRelationError):
                     logging.getLogger("kabaret.smks_studio.flow").warning("The reference %s does not exist anymore" %
                                                                           source_oid)
@@ -838,6 +884,7 @@ def _smks_ref(ref_type):
                 if self._ref_type is not None and not isinstance(source_object, self._ref_type):
                     raise flow.RefSourceTypeError('This is not a %s' % self._ref_type.__name__)
             return source_object
+
     return SmksRef
 
 
@@ -853,19 +900,31 @@ class SmksRelative(flow.Relative):
     Implements get_child_relative_oid in parent to make this relation works
     get_child_relative_oid should take this relation as parameter and
     should return the oid of the referenced object (this oid can be relative to itself)
-    """
 
-    def __init__(self, cached=True):
+    class MyFlowObject(flow.Object):
+         child = flow.Child(CustomObject)
+         mirror = SmksRelative()
+
+         def get_child_relative_oid(self, relation):
+             if relation is MyFlowObject.mirror:
+                 # be sure to use correctly class attributes cause it refer to the Relation
+                 return self.child.real_action.oid()
+    """
+    _cache_dict = dict()
+
+    def __init__(self, cached=True, default_type=flow.Object):
         """
         :param cached: if True, store once the relative oid and will not recompute the
         get_child_relative_oid from parent
         """
         super(SmksRelative, self).__init__(None)
         self._cached = cached
+        self.related_type = default_type
 
     def get_relative_oid(self, owner):
-        if self._relative_oid and self._cached:
-            return self._relative_oid
+        oid = '{}/{}'.format(owner.oid(), self.name)
+        if oid in self._cache_dict and self._cached:
+            return self._cache_dict[oid]
 
         try:
             self._relative_oid = owner.get_child_relative_oid(self)
@@ -874,4 +933,19 @@ class SmksRelative(flow.Relative):
             traceback.print_exc()
             raise NotImplementedError("Please implements get_child_relative_oid in {}\n"
                                       "def get_child_relative_oid(self, relation): -> str".format(owner))
+        if self._cached:
+            self._cache_dict[oid] = self._relative_oid
         return self._relative_oid
+
+    def get_ui(self, of=None):
+        ui = dict()
+        if of is not None:
+            related = self.__get__(of)
+            if related:
+                if not ui.get('icon'):
+                    ui['icon'] = related.ICON
+                related._fill_ui(ui)
+        for key, value in self._ui.items():
+            if value:
+                ui[key] = value
+        return ui

@@ -5,7 +5,7 @@ from kabaret import flow
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 from smks_studio.utils.flow_utils import ActionMirror
 
-from smks_studio.flow.common.action.maya_client_actions import MayaContext, SupaSaveClientAction
+from smks_studio.flow.common.action.maya_client_actions import MayaContext, MayaSupaSaveClientAction
 
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.jobs.local_job import GoToLastJobAction
@@ -226,7 +226,7 @@ class ApplyCastingAction(SmksAction):
             return self.get_result(close=False)
 
 
-class CFXSupaSaveClientAction(SupaSaveClientAction):
+class CFXMayaSupaSaveClientAction(MayaSupaSaveClientAction):
 
     def _get_publish_action(self):
         return self._task.cfx.publish
@@ -236,7 +236,7 @@ class CFXSceneTools(MayaContext):
     playblast_manager = flow.Child(ShowCFXPlayBlastManager).ui(label='PlayBlast Manager')
     apply_casting = flow.Child(ApplyCastingAction)
     create_cfx_export_set = flow.Child(CreateCFXExportSetAction)
-    supa_save = flow.Child(CFXSupaSaveClientAction)
+    supa_save = flow.Child(CFXMayaSupaSaveClientAction)
 
 
 class CFXPlayBlastGroup(OrganPlayBlastGroup):
