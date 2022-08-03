@@ -1,6 +1,6 @@
-# """
-#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-# """
+"""
+Blender Work classes
+"""
 import functools
 import json
 import os
@@ -129,6 +129,11 @@ class BlenderWork(Work):
 
     def update_is_available(self):
         return True
+
+    def pre_build_work(self):
+        super(BlenderWork, self).pre_build_work()
+        project = self.root().project()
+        json_file = self._task.inputs.add_input_from_file(project.common_resources.render_settings)
 
     def update(self, **kwargs):
         try:
@@ -364,8 +369,10 @@ class BlenderWork(Work):
         print("\t({})".format(bpy.context.scene.render.frame_path()))
 
     def configure_blender(self, scene=None):
+        """
+        Configure Blender settings, especially rendering settings
+        """
         import bpy
-        from smks_studio.flow.common.dcc_scripts.blender.lighting import apply_render_settings_from_json_file
         if not scene:
             scene = bpy.context.scene or bpy.data.scenes[0]
         self.configure_blender_render_from_project(scene)
@@ -374,19 +381,18 @@ class BlenderWork(Work):
         # Old copy pasta, maybe we need to clean it because it's already done
         scene.view_layers[0].name = "All"
 
-        project = self.root().project()
-        json_file = self._task.inputs.add_input_from_file(project.common_resources.render_settings)
-        apply_render_settings_from_json_file(json_file.path(), create_comp_tree=False)
-
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.utils.file import is_image
 
-        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+        from smks_studio.flow.supa_nexus.dpa.file.input import (
+            ProductRefInput, VersionableRefInput
+        )
 
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender import assignment
         from smks_studio.flow.common.dcc_scripts.blender import alembic
+        from smks_studio.flow.common.dcc_scripts.blender.lighting import apply_render_settings_from_json_file
 
         input_path = input.file_path()
         ext = os.path.splitext(input_path)[1]
@@ -416,13 +422,17 @@ class BlenderWork(Work):
                                                    library_override=True,
                                                    messager=worker.message)
             blender_utils.load_external_scene_markers(input_path)
-        elif ext == '.json' and not isinstance(input, ProductRefInput):
-            try:
-                return assignment.make_shader_from_json(input_path, material_prefix=prefix)
-            except Exception as e:
-                import traceback
-                worker.warning("Error when reading %s: %s" % (os.path.basename(input_path), e))
-                traceback.print_exc()
+        elif ext == '.json':
+            if isinstance(input, VersionableRefInput) \
+                    and "render" in input.file.get().name():
+                apply_render_settings_from_json_file(input_path, create_comp_tree=False)
+            else:
+                try:
+                    return assignment.make_shader_from_json(input_path, material_prefix=prefix)
+                except Exception as e:
+                    import traceback
+                    worker.warning("Error when reading %s: %s" % (os.path.basename(input_path), e))
+                    traceback.print_exc()
         elif is_image(input_path):
             blender_utils.add_image(input_path)
         elif isinstance(input, ProductRefInput):
@@ -431,16 +441,11 @@ class BlenderWork(Work):
                 texture_path = product.folder.get_direct_read_path()
                 blender_utils.add_images(texture_path)
 
-    def _init_blender_settings(self):
-        import bpy
-
-        bpy.context.scene.sequence_editor.use_cache_final = False
-        bpy.context.scene.sequence_editor.use_cache_raw = True
-        bpy.context.preferences.system.memory_cache_limit = 12288
-        bpy.context.preferences.filepaths.use_relative_paths = False
-        bpy.context.scene.sequence_editor.proxy_storage = 'PROJECT'
-
-    def configure_scene(self, worker, source_path):
+    def pre_configure_scene(self, worker, source_path):
+        """
+        Called when building scene to configure some settings of the scene or
+        in blender
+        """
         self.configure_blender()
 
     def default_namespace(self):
@@ -497,19 +502,19 @@ class BlenderWork(Work):
             blender_utils.remove_all()
             if os.path.isfile(source_path) and source_path.endswith('.blend'):
                 bpy.ops.wm.open_mainfile(filepath=source_path)
-            self._init_blender_settings()
         else:
             bpy.ops.wm.open_mainfile(filepath=work_path)
 
+        if not is_update:
+            self.pre_configure_scene(worker, source_path)
+
         default_collection = blender_utils.create_collection(self.default_collection_name())
+
         max_inputs = len(self._task.inputs)
         for i, input in enumerate(self._task.inputs.mapped_items()):
             job.set_progress(10 + (i/max_inputs) * 75, 100, "Handle input %s" % input.file_path())
             blender_utils.set_active_collection(default_collection.name)
             self._ingest_input(worker, source_path, input, is_update)
-
-        if not is_update:
-            self.configure_scene(worker, source_path)
 
         blender_utils.set_active_collection(default_collection.name)
 
