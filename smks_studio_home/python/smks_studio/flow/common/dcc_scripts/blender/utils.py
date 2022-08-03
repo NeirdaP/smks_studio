@@ -760,7 +760,7 @@ def create_collection(collectionName, parent=None, objects=None, suffix=True):
     """
     Create a collection if doesn't exists
     :param str collectionName: the collection name to create.
-    :param bpy.types.Object parent: a collection to link inside
+    :param bpy.types.Collection parent: a collection to link inside
     :rtype: bpy.types.Collection
     """
     if suffix and not collectionName.rsplit('.', 1)[-1].startswith('0'):
