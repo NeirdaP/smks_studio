@@ -2,12 +2,6 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
-import tempfile
-import shutil
-import glob
-import json
-import datetime
-import logging
 
 from kabaret import flow
 
@@ -61,6 +55,23 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
     TODO: Split sequence's blast to related shots in prod tracker
     """
 
+    def send_to_prod_tracker(self,
+                             prod_tracker_task_id,
+                             preset=None,
+                             status=None,
+                             comment=""):
+
+        super(SendLayoutBlastToProdTracker, self).send_to_prod_tracker(prod_tracker_task_id,
+                                                                     preset,
+                                                                     status,
+                                                                     comment)
+        sequence = self._task.get_shot()
+        film = sequence.get_film()
+        self.send_sequence_to_split_to_prod_tracker(self._task.name(),
+                                                    film.name(),
+                                                    sequence.name(),
+                                                    preset)
+
     def get_prod_tracker_task_id(self):
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
@@ -83,11 +94,13 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
         import tempfile
         import os
         import logging
+        from time import strftime, gmtime
         # Get all relative shots name and start/end frame and loop over it
 
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
-        preset = self.conversion_preset.get_preset()
+        if not preset:
+            preset = self.conversion_preset.get_preset()
         fps = project.get_settings().image.frame_rate.get()
         source_path = self.get_product_images_info()[0]
         start_sequence = self.get_product_images_info()[1]  # Or get it from shots_start_frame from film settings
@@ -107,8 +120,8 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                                                                           shot_name)
             if not prod_tracker_id:
                 logging.getLogger('kabaret.smks_studio.settings').warning(
-                    "Any {} has been found for {}_{}_{}".format(task_name, film_name, sequence_name, shot_name))
-
+                    "'{}' was not found for {}_{}_{}".format(task_name, film_name, sequence_name, shot_name))
+                continue
             movie_path = ''
 
             data = {}
@@ -146,8 +159,20 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
 
             movie_path = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
             sounds = self.get_sounds()
+
+            try:
+                version = self._product.get_valid_versions()[1]
+            except IndexError:
+                version = self._product.get_valid_versions()[0]
+            user_name = self.root().session().cmds.Flow.current_user()['full_name']
+            supa_burnin = self.generate_supa_burnin_command(date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
+                                                            version=version,
+                                                            user=user_name,
+                                                            fps=fps,
+                                                            start_frame=start,
+                                                            end_frame=start+duration-1)
             ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, format,
-                                          sounds=sounds, **parameters)
+                                          sounds=sounds, supa_burnin=supa_burnin, **parameters)
 
             status_name = self.task_status.get()
 
