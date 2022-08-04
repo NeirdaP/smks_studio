@@ -203,7 +203,9 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
 
     utils.open_scene(layout_scene, None, messager)
     if original_first is None or original_last is None:
-        original_first, original_last = utils.get_range(messager)
+        original_first, original_last = utils.get_range()
+
+    messager("\t Original scene: {} -> {}".format(original_first, original_last))
     duration = last - first
     shift_value = start_frame_to_keep = end_frame_to_keep = 0
 
@@ -223,8 +225,8 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
 
     if shots_start_frame:
         shift_value = shots_start_frame - first
-        start_frame_to_keep = int(original_first - duration + shift_value)
-        end_frame_to_keep = int(original_last + duration - shift_value)
+        start_frame_to_keep = int(original_first - duration)
+        end_frame_to_keep = int(original_last + duration)
 
         shift_time(start_frame_to_keep, end_frame_to_keep, shift_value, messager)
 
@@ -248,7 +250,10 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
         pass
 
     if shift_value:
-        shift_time(start_frame_to_keep-duration, end_frame_to_keep + duration, -shift_value, messager)
+        shift_time(
+            start_frame_to_keep-duration, end_frame_to_keep + duration + shift_value,
+            -shift_value, messager
+        )
     utils.set_range(original_first, original_last, messager)
 
 
