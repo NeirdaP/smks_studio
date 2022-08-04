@@ -139,8 +139,8 @@ def install_kabaret_ui_client():
             'max'
         )
 
-        REMINDER_LONG_DELAY = 6000
-        REMINDER_SHORT_DELAY = 3000
+        REMINDER_LONG_DELAY = 72000
+        REMINDER_SHORT_DELAY = 36000
 
         @classmethod
         def file_modification_date(cls, path):
