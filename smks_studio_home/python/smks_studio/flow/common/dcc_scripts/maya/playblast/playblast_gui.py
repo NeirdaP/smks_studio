@@ -1,10 +1,14 @@
 import time
+
 import traceback
 import logging
 import os
 
+from datetime import datetime
+
 from qtpy import QtCore
 from qtpy import QtGui, QtWidgets
+from smks_studio.utils import color
 
 # from . import cmds
 from . import playblast_manager
@@ -719,41 +723,72 @@ class PlayBlastParams(CtrlWidget):
         return ret
 
 
-class PlayBlastHistory(QtWidgets.QListWidget):
+class PlayBlastHistory(QtWidgets.QTableWidget):
     class Error(Exception):
         pass
     
-    def __init__(self, playblastpanel):
-        super(PlayBlastHistory, self).__init__(playblastpanel)
-        self.playblast_panel = playblastpanel
+    def __init__(self, session, oid, playblast_panel):
+        super(PlayBlastHistory, self).__init__(playblast_panel)
+        self.session = session
+        self.oid = oid
+        self.playblast_panel = playblast_panel
+        self.rows_data = dict()
 
-        self.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
+        self.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
+        self.setSelectionBehavior(QtWidgets.QTableWidget.SelectRows)
+        self.setEditTriggers(QtWidgets.QTableWidget.NoEditTriggers)
 
-        self.setFont(QtGui.QFont('Courier', 9))
-        
-        self.setContextMenuPolicy( QtCore.Qt.CustomContextMenu)
+        self.setFont(QtGui.QFont('Verdana', 9))
+        self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+
+        self.setColumnCount(5)
+
+        self.header = self.horizontalHeader()
+        self.header.setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
+        self.setHorizontalHeaderLabels(["User", "Range", "Date", "Time", "Resolution"])
+        self.resize(600, 600)
         self.connect(
             self, QtCore.SIGNAL('customContextMenuRequested(QPoint)'),
             self.on_popup
         )
-        
+
+    def mousePressEvent(self, event):
+
+        super(PlayBlastHistory, self).mousePressEvent(event)
+        mouse_pos = event.pos()
+        index = self.indexAt(mouse_pos)
+        item = self.item(index.row(), index.column())
+        blast = self.get_blast_from_item(item)
+        self.playblast_panel.open_sequence(blast)
+
+    def mouseReleaseEvent(self, event):
+        super(PlayBlastHistory, self).mouseReleaseEvent(event)
+
+        mouse_pos = event.pos()
+        index = self.indexAt(mouse_pos)
+        item = self.item(index.row(), index.column())
+        blast = self.get_blast_from_item(item)
+        self.playblast_panel.open_sequence(blast)
+
+    def mouseDoubleClickEvent(self, event):
+        if event.button() == QtCore.Qt.LeftButton:
+            item = self.itemAt(event.pos())
+            blast = self.get_blast_from_item(item)
+            self.on_view_sequence(blast)
+
     def on_popup(self, pos):
         item = self.itemAt(pos)
         menu = QtWidgets.QMenu(self)
 
         if item is not None:
-            blast = self._blast_from_item(item)
-            
-            if blast.has_mov:
-                menu.addAction(
-                    'Play Movie',
-                    lambda _blast=blast: self.on_play_movie(_blast)
-                )
+            blast = self.get_blast_from_item(item)
+
             if blast.has_seq:
                 menu.addAction(
-                    'View Sequence',
+                    "Open in Pd Player",
                     lambda _blast=blast: self.on_view_sequence(_blast)
                 )
+
             menu.addSeparator()
             
             menu.addAction(
@@ -761,47 +796,7 @@ class PlayBlastHistory(QtWidgets.QListWidget):
                 lambda _blast=blast: self.on_explore(_blast)
             )
             menu.addSeparator()
-            
-            blast_range = (blast.start, blast.end)
-            menu.addAction(
-                'Use Range %s->%s' % blast_range,
-                lambda _range=blast_range: self.playblast_panel.param_panel.set_range(*_range)
-            )
 
-            size = (blast.width, blast.height)
-            menu.addAction(
-                'Use Size %sx%s' % size,
-                lambda _size=size: self.playblast_panel.param_panel.set_size(*_size)
-            )
-            
-            menu.addAction(
-                'Use Scale %.2f' % blast.scale,
-                lambda scale=blast.scale: self.playblast_panel.param_panel.set_scale(scale)
-            )
-
-            menu.addSeparator()
-            more_menu = QtWidgets.QMenu('Actions', menu)
-            action = more_menu.addAction(
-                'Extract images', 
-                lambda _blast=blast: self.on_extract_blast_images(_blast)
-            )
-            action.setEnabled(blast.has_mov)
-            action = more_menu.addAction(
-                'Blast missing range', 
-                lambda _blast=blast: self.on_blast_missing_range(_blast)
-            )
-            action.setEnabled(blast.can_publish)
-            action = more_menu.addAction(
-                'Make movie', 
-                lambda _blast=blast: self.on_make_blast_movie(_blast)
-            )
-            action.setEnabled(blast.has_seq)
-            menu.addMenu(more_menu)
-            menu.addSeparator() 
-            
-            menu.addAction('Delete selected blasts', self.on_delete_selected)
-            menu.addSeparator()
-            
             if blast.can_publish:
                 menu.addAction(
                     'Publish (This will publish the scene too)',
@@ -825,7 +820,6 @@ class PlayBlastHistory(QtWidgets.QListWidget):
             menu.addSeparator()
             
         menu.addAction('Refresh', self.on_refresh)
-        
         global_pos = self.mapToGlobal(pos)
         menu.exec_(global_pos)
 
@@ -834,14 +828,21 @@ class PlayBlastHistory(QtWidgets.QListWidget):
     
     def on_delete_selected(self):
         for item in self.selectedItems():
-            blast = self._blast_from_item(item)
+            blast = self.get_blast_from_item(item)
             blast.delete()
         self.on_refresh()
         
-    def _blast_from_item(self, item):
-        if not hasattr(item, '_blast'):
-            raise self.Error('No blast infos on item.')
-        return item._blast
+    def get_blast_from_item(self, item):
+
+        print(item)
+        try:
+            blast = self.rows_data.get(item.row())
+        except AttributeError:
+            if not hasattr(item, "_blast"):
+                raise self.Error('No blast infos on item.')
+            else:
+                blast = item._blast
+        return blast
     
     def add_entry(self, blast):
         blast_type = '['
@@ -860,9 +861,29 @@ class PlayBlastHistory(QtWidgets.QListWidget):
         )
         if blast.published_version:
             display += ' (=> %s)' % blast.published_version
-            
-        item = QtWidgets.QListWidgetItem(display, self)
-        item._blast = blast
+
+        user_item = QtWidgets.QTableWidgetItem(blast.user)
+        range_item = QtWidgets.QTableWidgetItem("{} -> {}".format(blast.start, blast.end))
+        resolution_item = QtWidgets.QTableWidgetItem("{}x{}".format(blast.width, blast.height))
+        date_item = QtWidgets.QTableWidgetItem(datetime.fromtimestamp(blast.timestamp).strftime("%d/%m/%Y"))
+        time_item = QtWidgets.QTableWidgetItem(datetime.fromtimestamp(blast.timestamp).strftime("%H:%M:%S"))
+
+        for item in [user_item, range_item, resolution_item, date_item, time_item]:
+            item.setTextAlignment(QtCore.Qt.AlignCenter)
+
+        row_count = self.rowCount()
+        self.setRowCount(row_count + 1)
+        vertical_header_labels = [str(index+1) for index in range(row_count + 1)]
+        vertical_header_labels.reverse()
+        self.setVerticalHeaderLabels(vertical_header_labels)
+        row_index = self.rowCount() - 1
+        self.setItem(row_index, 0, user_item)
+        self.setItem(row_index, 1, range_item)
+        self.setItem(row_index, 2, date_item)
+        self.setItem(row_index, 3, time_item)
+        self.setItem(row_index, 4, resolution_item)
+
+        self.rows_data[row_index] = blast
 
     def on_refresh(self):
         try:
@@ -873,7 +894,11 @@ class PlayBlastHistory(QtWidgets.QListWidget):
             )
             return
         
-        self.clear()
+        self.setRowCount(0)
+
+        # Sort by date
+        history.sort(key=lambda x: x.timestamp)
+        history.reverse()
         for blast in history:
             self.add_entry(blast)
     
@@ -917,6 +942,10 @@ class PlayBlastHistory(QtWidgets.QListWidget):
             )
 
     def on_publish(self, blast):
+
+        publish_window = PublishWindow(self.session, self.oid, self.playblast_panel, blast, self)
+        publish_window.show()
+        """
         can_publish, check_message = self.playblast_panel.manager.check_blast(blast)
         if check_message:
             if can_publish:
@@ -964,11 +993,246 @@ class PlayBlastHistory(QtWidgets.QListWidget):
                 str(err)
             )
         self.on_refresh()
+        """
+
+
+class StatusComboBox(QtWidgets.QComboBox):
+
+    def __init__(self, statuses, statuses_colors, parent=None):
+        from smks_kabaret.app.ui.gui.widgets.editors.smks_choice_editor import ComboBoxItemDelegate
+        super(StatusComboBox, self).__init__(parent)
+        self.addItems(statuses)
+        for i, status in enumerate(statuses):
+            status_color = statuses_colors.get(status)
+            self.setItemData(i, status_color, QtCore.Qt.BackgroundRole)
+
+        self.setItemDelegate(ComboBoxItemDelegate())
+
+    def paintEvent(self, event):
+        from smks_kabaret.app.ui.gui.widgets.editors.smks_choice_editor import draw_text
+        # Initialize options with app settings
+        painter = QtWidgets.QStylePainter(self)
+        option = QtWidgets.QStyleOptionComboBox()
+        option.initFrom(self)
+        self.initStyleOption(option)
+
+        # Text Margin
+        text_margin = 10
+
+        # Draw combo box
+        painter.drawComplexControl(QtWidgets.QStyle.CC_ComboBox, option)
+
+        # Get background color
+        text_background_color = self.currentData(QtCore.Qt.BackgroundRole)
+
+        draw_text(painter, option, self.currentText(), text_background_color, text_margin)
+
+    def sizeHint(self):
+        return QtCore.QSize(100, 35)
+
+
+class PublishWindow(QtWidgets.QDialog):
+
+    def __init__(self, session, oid, playblast_panel, blast, parent=None):
+        from smks_studio.utils import color
+        super(PublishWindow, self).__init__(parent)
+        self.playblast_panel = playblast_panel
+        self.blast = blast
+        self.setWindowTitle("Supa Publish")
+        comment_label = QtWidgets.QLabel("Comment")
+        self.comment_line_edit = QtWidgets.QLineEdit()
+
+        validate_label = QtWidgets.QLabel("Validate")
+        self.validate_bool = QtWidgets.QCheckBox()
+
+        status_label = QtWidgets.QLabel("Status")
+        work = session.get_actor("Flow").get_object(oid)
+
+        status_choices = work.publish.status.choices()
+        color_choices = work.publish.status.colors()
+        status_combo_box = StatusComboBox(status_choices, color_choices)
+
+        button_layout = QtWidgets.QHBoxLayout()
+        self.cancel_button = QtWidgets.QPushButton("Cancel")
+        self.publish_button = QtWidgets.QPushButton("Publish")
+        self.publish_button.setStyleSheet("background-color: {};".format(color.VALID_COLOR))
+        self.publish_button.clicked.connect(self.publish)
+        main_layout = QtWidgets.QVBoxLayout()
+
+        grid_layout = QtWidgets.QGridLayout()
+        grid_layout.addWidget(comment_label, 0, 0)
+        grid_layout.addWidget(self.comment_line_edit, 0, 1)
+
+        grid_layout.addWidget(validate_label, 1, 0)
+        grid_layout.addWidget(self.validate_bool, 1, 1)
+
+        grid_layout.addWidget(status_label, 2, 0)
+        grid_layout.addWidget(status_combo_box, 2, 1)
+
+        button_layout.addWidget(self.cancel_button)
+        button_layout.addWidget(self.publish_button)
+
+        main_layout.addLayout(grid_layout)
+        main_layout.addLayout(button_layout, 0)
+        self.setLayout(main_layout)
+
+    def publish(self):
+        message = self.comment_line_edit.text()
+        if not message:
+            QtWidgets.QMessageBox.critical(
+                self, 'Supa Blast - Publish', 'You must give a publish message!',
+            )
+            return
+
+        try:
+            self.playblast_panel.manager.publish_blast(self.blast, message, self.validate_bool.isChecked())
+        except playblast_manager.PlayblastError as err:
+            traceback.print_exc()
+            QtWidgets.QMessageBox.information(
+                self, 'Supa Blast - Publish',
+                str(err)
+            )
+
+
+class TimeSlider(QtWidgets.QSlider):
+    def __init__(self, player_panel, parent=None):
+        super(TimeSlider, self).__init__(parent)
+        self.player_panel = player_panel
+        self.setOrientation(QtCore.Qt.Horizontal)
+        self.setRange(0, 0)
+        self.sliderMoved.connect(self.player_panel.time_slider_moved)
+
+    def mousePressEvent(self, event):
+        super(TimeSlider, self).mousePressEvent(event)
+        self.player_panel.time_slider_moved()
+
+
+class PlayerPanel(QtWidgets.QWidget):
+
+    def __init__(self, parent=None):
+        super(PlayerPanel, self).__init__(parent)
+        self.playing = False
+        self.image_files = []
+
+        self.player = QtWidgets.QLabel()
+        self.pixmap = QtGui.QPixmap()
+        self.player.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Preferred)
+        self.player.setPixmap(self.pixmap)
+        self.sequence_dir = QtCore.QDir()
+        self.player_frame_rate = 25
+        self.time_line = QtCore.QTimeLine()
+        self.time_line.setEasingCurve(QtCore.QEasingCurve.Linear)
+        self.time_line.frameChanged.connect(self.frame_changed)
+        self.time_line.finished.connect(self.finished)
+        self.time_line.setUpdateInterval(int(1000/self.player_frame_rate))
+
+        self.frame_count = QtWidgets.QLabel()
+        self.play_button = QtWidgets.QPushButton()
+        self.play_button.setEnabled(False)
+        self.play_button.setIcon(self.style().standardIcon(QtWidgets.QStyle.SP_MediaPlay))
+        self.play_button.clicked.connect(self.play)
+
+        self.time_slider = TimeSlider(self)
+
+        self.error_label = QtWidgets.QLabel()
+        self.error_label.setSizePolicy(QtWidgets.QSizePolicy.Preferred,
+                                       QtWidgets.QSizePolicy.Maximum)
+
+        # Create layouts to place inside widget
+        control_layout = QtWidgets.QHBoxLayout()
+        control_layout.setContentsMargins(0, 0, 0, 0)
+        control_layout.addWidget(self.play_button)
+        control_layout.addWidget(self.time_slider)
+
+        layout = QtWidgets.QVBoxLayout()
+        layout.addWidget(self.player)
+        layout.addWidget(self.frame_count)
+        layout.addLayout(control_layout)
+        layout.addWidget(self.error_label)
+
+        # Set widget to contain window contents
+        self.setLayout(layout)
+        self.resize(600, 600)
+
+    def load_frame(self, file_path):
+        """
+        Loads the frame from the given path in the player while keeping scale correctly
+        :param str file_path: file path of the frame
+        """
+        self.pixmap.load(file_path)
+        pixmap = self.pixmap.scaled(self.player.width(), self.player.height(), QtCore.Qt.KeepAspectRatio)
+        self.player.setPixmap(pixmap)
+
+    def resizeEvent(self, event):
+        pixmap = self.pixmap.scaled(self.player.width(), self.player.height(), QtCore.Qt.KeepAspectRatio)
+        self.player.setPixmap(pixmap)
+
+    def finished(self):
+        self.time_line.setPaused(True)
+        self.time_line.setStartFrame(1)
+        self.play_button.setIcon(self.style().standardIcon(QtWidgets.QStyle.SP_MediaPlay))
+
+        self.playing = False
+
+    def frame_changed(self):
+        self.set_slider_position(self.time_line.currentFrame())
+        current_image = self.image_files[self.time_line.currentFrame()-1]
+        self.load_frame(current_image.filePath())
+        self.frame_count.setText(str(self.time_line.currentFrame()))
+
+    def open_sequence(self, blast):
+        self.sequence_dir.setPath(blast.seq_path())
+        self.player_frame_rate = blast.frame_rate
+        self.time_line.setUpdateInterval(int(1000/self.player_frame_rate))
+        self.image_files = [image for image in self.sequence_dir.entryInfoList() if image.isFile()
+                            and image.suffix() in ["png", "jpg", "jpeg"]]
+        self.load_frame(self.image_files[0].filePath())
+        self.time_line.setCurrentTime(1)
+        self.frame_count.setText("1")
+        self.play_button.setEnabled(True)
+        self.duration_changed(len(self.image_files))
+
+    def play(self):
+        if not self.playing:
+
+            self.play_button.setIcon(self.style().standardIcon(QtWidgets.QStyle.SP_MediaPause))
+            if self.time_line.currentFrame() == self.time_line.endFrame():
+                self.time_line.setCurrentTime(0)
+            self.time_line.resume()
+            self.playing = True
+        else:
+            self.time_line.setPaused(True)
+            self.play_button.setIcon(self.style().standardIcon(QtWidgets.QStyle.SP_MediaPlay))
+            self.playing = False
+
+    def time_slider_moved(self):
+        import math
+        current_frame = self.time_slider.sliderPosition()
+        current_time = math.floor(float(current_frame) / self.player_frame_rate * 1000)
+        self.time_line.setCurrentTime(current_time)
+
+    def duration_changed(self, duration):
+        self.time_slider.setRange(1, duration)
+        self.time_line.setFrameRange(1, len(self.image_files))
+        self.time_line.setDuration(int(float(duration) / self.player_frame_rate * 1000))
+
+    def set_slider_position(self, position):
+        if self.playing:
+            self.time_line.setPaused(True)
+            self.time_slider.setSliderPosition(position)
+            self.time_line.resume()
+        else:
+            self.time_slider.setSliderPosition(position)
+
+    def handle_error(self):
+        self.play_button.setEnabled(False)
+        self.error_label.setText("Error: " + self.mediaPlayer.errorString())
 
 
 class PlayBlastPanel(QtWidgets.QWidget):
 
-    def __init__(self, parent, montage_range_value, play_sequence_action, play_movie_action,
+    def __init__(self, parent, session, oid, montage_range_value, play_sequence_action, play_movie_action,
                  publish_blast_action, default_camera, local_path, scene_path):
         super(PlayBlastPanel, self).__init__(parent, QtCore.Qt.Window)
 
@@ -976,30 +1240,41 @@ class PlayBlastPanel(QtWidgets.QWidget):
             montage_range_value, play_sequence_action, play_movie_action,
             publish_blast_action, default_camera, local_path, scene_path
         )
-
+        self.session = session
+        self.oid = oid
         self.setWindowTitle('Supa Blast')
         self.setLayout(QtWidgets.QVBoxLayout())
         splitter = QtWidgets.QSplitter(self)
         self.layout().addWidget(splitter)
 
         self.param_panel = PlayBlastParams(self)
+        self.scroll_param_panel = QtWidgets.QScrollArea()
+        self.scroll_param_panel.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOn)
+        self.scroll_param_panel.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        self.scroll_param_panel.setWidget(self.param_panel)
 
-        self.history_panel = PlayBlastHistory(self)
+        self.player_panel = PlayerPanel()
+        self.tab_widget = QtWidgets.QTabWidget()
 
-        splitter.addWidget(self.param_panel)
+        self.tab_widget.addTab(self.player_panel, "Player")
+        self.tab_widget.addTab(self.scroll_param_panel, "Settings")
+
+        self.history_panel = PlayBlastHistory(self.session, self.oid, self)
+
+        splitter.addWidget(self.tab_widget)
         splitter.addWidget(self.history_panel)
 
-        close, blast_seq, blast_mov = self.param_panel._add_buttons(
-            self, 'Close', 'Blast Sequence', 'Blast Movie'
+        close, blast_seq = self.param_panel._add_buttons(
+            self, "Close", "Blast"
         )
+        blast_seq.setStyleSheet("background-color: {};".format(color.VALID_COLOR))
         self.connect(blast_seq, QtCore.SIGNAL('clicked(bool)'), self.on_blast_seq)
-        self.connect(blast_mov, QtCore.SIGNAL('clicked(bool)'), self.on_blast_mov)
         self.connect(close, QtCore.SIGNAL('clicked(bool)'), self.hide)
 
         self.history_panel.on_refresh()
 
-        splitter.setStretchFactor(1, 2)
-        self.resize(self.param_panel.minimumWidth()+900, self.minimumHeight())
+        self.resize(self.player_panel.width() + self.history_panel.width(), self.player_panel.height())
+        splitter.setSizes([600, 600])
 
     def refresh(self):
         self.history_panel.on_refresh()
@@ -1072,8 +1347,11 @@ class PlayBlastPanel(QtWidgets.QWidget):
         print(params)
         self.blast(params, asynchronous=self.param_panel.asynchronous.isChecked())
 
+    def open_sequence(self, blast):
+        self.player_panel.open_sequence(blast)
 
-def show_panel(montage_range_value, play_sequence_action, play_movie_action,
+
+def show_panel(session, oid, montage_range_value, play_sequence_action, play_movie_action,
                publish_blast_action, default_camera,
                local_path, scene_path):
     from .. import utils
@@ -1081,7 +1359,7 @@ def show_panel(montage_range_value, play_sequence_action, play_movie_action,
         mw = utils.get_main_window("PlayBlast Panel creation aborted.")
 
         panel = PlayBlastPanel(
-            mw, montage_range_value, play_sequence_action, play_movie_action,
+            mw, session, oid, montage_range_value, play_sequence_action, play_movie_action,
             publish_blast_action, default_camera, local_path, scene_path
         )
         panel.show()
