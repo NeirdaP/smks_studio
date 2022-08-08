@@ -1,6 +1,7 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import glob
 import os
 import logging
 from collections import OrderedDict
@@ -111,19 +112,28 @@ class BlenderActor(BlenderProduct):
                 else:
                     break
 
+        images_dict = dict()
+
         for image in bpy.data.images:
+            # Check for UDIMs
+            images_dict[image.filepath] = glob.glob(image.filepath.replace("<UDIM>", "*"))
+
+        for image in bpy.data.images:
+
             if not image.filepath or image.is_library_indirect:
                 # Render Result and Viewer Node stock some images without filepath
                 # And imported turn images must not be repath
                 continue
-            if not os.path.exists(image.filepath):
-                if TexturesFolder.HIGH_DIR in image.filepath:
-                    # Here we don't allow the generation of the actor if it's a texture inside a resolution folder
-                    raise RuntimeError("Used resolution texture {} that doesn't exists".format(image.filepath))
-                else:
-                    # There are a node using an un-existing texture but it can be intentional
-                    worker.warning("Used texture {} doesn't exists".format(image.filepath))
-                    continue
+
+            for image_path in images_dict[image.filepath]:
+                if not os.path.exists(image_path):
+                    if TexturesFolder.HIGH_DIR in image_path:
+                        # Here we don't allow the generation of the actor if it's a texture inside a resolution folder
+                        raise RuntimeError("Used resolution texture {} that doesn't exists".format(image_path))
+                    else:
+                        # There are a node using an un-existing texture but it can be intentional
+                        worker.warning("Used texture {} doesn't exists".format(image_path))
+                        continue
 
             new_path = image.filepath.replace('\\', '/')
             if '/hi/' not in new_path:
@@ -132,10 +142,14 @@ class BlenderActor(BlenderProduct):
             else:  # Condition for old asset with older texture folder name
                 new_path = new_path.replace("/hi/", "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
                     .replace("/lo/", "/{}/".format(self.TEXTURES_MAP_QUALITY))
-            if not os.path.exists(new_path):
-                raise RuntimeError("There is no image into {} folder resolution texture for {}.<br/>"
-                                   "Please validate your texture folder to generate other "
-                                   "resolutions".format(self.TEXTURES_MAP_QUALITY, new_path))
+
+            # Check for UDIMs
+            new_paths = glob.glob(new_path.replace("<UDIM>", "*"))
+            for path in new_paths:
+                if not os.path.exists(path):
+                    raise RuntimeError("There is no image into {} folder resolution texture for {}.<br/>"
+                                       "Please validate your texture folder to generate other "
+                                       "resolutions".format(self.TEXTURES_MAP_QUALITY, path))
             else:
                 image.filepath = new_path
 
