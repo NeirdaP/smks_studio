@@ -10,7 +10,7 @@ class ComboBoxItemDelegate(QtWidgets.QItemDelegate):
     This will add a colored round rectangle to the text
     if it finds a color in the QtCore.Qt.BackgroundRole for this item
     """
-    def __init__(self, parent):
+    def __init__(self, parent=None):
         super(ComboBoxItemDelegate, self).__init__(parent)
 
     def paint(self, painter, option, index):
