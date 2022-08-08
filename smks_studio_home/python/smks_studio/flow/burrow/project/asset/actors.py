@@ -145,13 +145,14 @@ class BlenderActor(BlenderProduct):
 
             # Check for UDIMs
             new_paths = glob.glob(new_path.replace("<UDIM>", "*"))
+
             for path in new_paths:
                 if not os.path.exists(path):
                     raise RuntimeError("There is no image into {} folder resolution texture for {}.<br/>"
                                        "Please validate your texture folder to generate other "
                                        "resolutions".format(self.TEXTURES_MAP_QUALITY, path))
-            else:
-                image.filepath = new_path
+
+            image.filepath = new_path
 
     def ensure_objects_are_freezed(self, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils
