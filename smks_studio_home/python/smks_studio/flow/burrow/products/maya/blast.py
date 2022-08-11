@@ -62,14 +62,15 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                              comment=""):
 
         super(SendLayoutBlastToProdTracker, self).send_to_prod_tracker(prod_tracker_task_id,
-                                                                     preset,
-                                                                     status,
-                                                                     comment)
+                                                                       preset,
+                                                                       status,
+                                                                       comment)
         sequence = self._task.get_shot()
         film = sequence.get_film()
         self.send_sequence_to_split_to_prod_tracker(self._task.name(),
                                                     film.name(),
                                                     sequence.name(),
+                                                    status,
                                                     preset)
 
     def get_prod_tracker_task_id(self):
@@ -84,11 +85,8 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                                                                    sequence.name(),
                                                                    shot_name)
 
-    def send_sequence_to_split_to_prod_tracker(self, task_name, film_name, sequence_name, preset=None):
-        """
-        Not used anymore, but we might need to split the sequence's blast in the future, so we keep it here.
-        Will need some refacto tho.
-        """
+    def send_sequence_to_split_to_prod_tracker(self, task_name, film_name, sequence_name, status=None, preset=None):
+
         import glob
         import json
         import tempfile
@@ -108,6 +106,7 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
         directory = os.path.dirname(source_path)
         meta_files = glob.glob1(directory, "*.meta")
         meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
+        logger = logging.getLogger("kabaret.smks_studio")
 
         for shot in self._shot.shots.mapped_items():
 
@@ -116,16 +115,20 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
             last = shot.montage.last.get() + start_sequence - 1
             duration = (last - start) + 1  # Take in count the first frame
 
-            prod_tracker_id = self._get_prod_tracker_shot_task_id_by_name(task_name, film_name, sequence_name,
+            prod_tracker_id = self._get_prod_tracker_shot_task_id_by_name(task_name,
+                                                                          film_name,
+                                                                          sequence_name,
                                                                           shot_name)
             if not prod_tracker_id:
-                logging.getLogger('kabaret.smks_studio.settings').warning(
-                    "'{}' was not found for {}_{}_{}".format(task_name, film_name, sequence_name, shot_name))
+                logger.warning("'{}' was not found for '{} - {} - {}'".format(task_name,
+                                                                              film_name,
+                                                                              sequence_name,
+                                                                              shot_name))
                 continue
-            movie_path = ''
+            movie_path = ""
 
             data = {}
-            logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
+            logger.debug("Loading meta: %r" % meta_file)
             if os.path.exists(meta_file):
                 with open(meta_file) as fp:
                     data = json.load(fp)
@@ -136,11 +139,11 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
             format = 'mp4'
             if preset:
                 parameters = preset.get_parameters()
-                if parameters.get('output_video_format'):
-                    format = parameters['output_video_format']
-                    del parameters['output_video_format']
-                if parameters.get('frame_rate'):
-                    del parameters['frame_rate']
+                if parameters.get("output_video_format"):
+                    format = parameters["output_video_format"]
+                    del parameters["output_video_format"]
+                if parameters.get("frame_rate"):
+                    del parameters["frame_rate"]
             else:
                 parameters = dict()
                 if movie_path.endswith('.mov'):
@@ -174,9 +177,12 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
             ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, format,
                                           sounds=sounds, supa_burnin=supa_burnin, **parameters)
 
-            status_name = self.task_status.get()
-
-            prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name)
+            if status:
+                task_status = status
+            else:
+                # Get the current smks task status if no status is given
+                task_status = self.task_status.get_status()
+            prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=task_status)
 
 
 class BlastVideo(Video):
@@ -229,6 +235,9 @@ class MayaAnimBlastProduct(MayaProduct):
 
     def get_shot(self):
         return self._shot
+
+    def get_task(self):
+        return self._task
 
     def get_scene(self):
         work = self.main_source.get() or self._task.default_work()

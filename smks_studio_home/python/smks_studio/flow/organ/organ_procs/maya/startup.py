@@ -86,8 +86,10 @@ def install_kabaret_ui_client():
                          "https://gph.is/1K3j1tM", "https://gph.is/17a18SE"]
 
         REMINDER_BLACK_LIST = (
-            'llt',
-            'max'
+            "llt",
+            "max",
+            "rbandet",
+            "simonk",
         )
 
         @classmethod
@@ -237,6 +239,7 @@ def install_kabaret_ui_client():
             timer.start(self.tick_every_ms)
 
             current_user = getpass.getuser()
+            print(current_user)
             if current_user not in self.REMINDER_BLACK_LIST:
                 self.call_save_reminder(0)
             clean_maya_covid()

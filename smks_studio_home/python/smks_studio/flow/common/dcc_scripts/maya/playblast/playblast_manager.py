@@ -411,7 +411,7 @@ class BlastInfos(object):
         return os.path.join(self.path, 'MOV', self.movie_name())
     
     def seq_pattern(self, frame_pattern='*'):
-        return os.path.basename(os.path.dirname(self.path))+('.%s.png' % frame_pattern)
+        return os.path.basename(os.path.dirname(self.path))+('.%s.jpg' % frame_pattern)
 
     def seq_meta_file_path(self):
         filename = self.seq_pattern().split('.', 1)[0] + '.meta'
@@ -1246,7 +1246,7 @@ class PlayBlastManager(object):
 
             else:
                 format = 'image'
-                compression = 'png'
+                compression = 'jpg'
                 if not os.path.exists(dir):
                     os.makedirs(dir)
 
@@ -1393,24 +1393,45 @@ class PlayBlastManager(object):
                 return False, warning
         return True, warning
 
-    def publish_blast(self, blast, publish_message, validate):
+    def publish_layout_blast(self, blast, publish_message, status, validate):
+        action_params = {
+            "publish_message": publish_message,
+            "status": status,
+            "task_type": None,
+            "validate": validate,
+            "blast_path": blast.seq_path(),
+            "blast_pattern": blast.seq_pattern(),
+            "meta_file": blast.meta_file,
+            "sounds_files": blast.sounds_files,
+            "scene_file": blast.scene_path,
+        }
+
+        self.publish_blast(blast, action_params)
+
+    def publish_anim_blast(self, blast, publish_message, status, task_type, validate):
+        action_params = {
+            "publish_message": publish_message,
+            "status": status,
+            "task_type": task_type,
+            "validate": validate,
+            "blast_path": blast.seq_path(),
+            "blast_pattern": blast.seq_pattern(),
+            "meta_file": blast.meta_file,
+            "sounds_files": blast.sounds_files,
+            "scene_file": blast.scene_path,
+        }
+
+        self.publish_blast(blast, action_params)
+
+    def publish_blast(self, blast, action_params):
+
         maya = self._get_maya()
         maya.cmds.file(save=True)
 
-        action_prms = {
-            'publish_message': publish_message,
-            'validate': validate,
-            'blast_path': blast.seq_path(),
-            'blast_pattern': blast.seq_pattern(),
-            'meta_file': blast.meta_file,
-            'sounds_files': blast.sounds_files,
-            'scene_file': blast.scene_path,
-        }
-
-        blast.published_version = '(publish in progress)'
+        blast.published_version = "Publish in progress"
         blast.write_info(allow_overwrite=True)
         try:
-            info = self.publish_blast_action.run(blast_info=action_prms)
+            info = self.publish_blast_action.run(blast_info=action_params)
             published_version = info['version']
 
             blast.published_version = published_version
