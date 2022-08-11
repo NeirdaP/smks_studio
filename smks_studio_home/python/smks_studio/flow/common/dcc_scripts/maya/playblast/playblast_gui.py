@@ -3,6 +3,7 @@ import time
 import traceback
 import logging
 import os
+import math
 
 from datetime import datetime
 
@@ -12,7 +13,8 @@ from smks_studio.utils import color
 
 # from . import cmds
 from . import playblast_manager
-
+from smks_studio.flow.burrow.project.shot.anim import AnimTask
+from kabaret.app import resources
 
 # from smks.appli.common.view import AntiSlotCrash
 # from smks.appli.common.w.ctrlwidget import CtrlWidget
@@ -740,33 +742,23 @@ class PlayBlastHistory(QtWidgets.QTableWidget):
 
         self.setFont(QtGui.QFont('Verdana', 9))
         self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+        self.setStyleSheet("selection-background-color: {};".format(color.INFO_COLOR))
 
         self.setColumnCount(5)
 
         self.header = self.horizontalHeader()
         self.header.setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
-        self.setHorizontalHeaderLabels(["User", "Range", "Date", "Time", "Resolution"])
+        self.setHorizontalHeaderLabels(["User", "Range", "Date", "Time", "Published"])
         self.resize(600, 600)
+
+        self.itemSelectionChanged.connect(self.selection_changed)
         self.connect(
             self, QtCore.SIGNAL('customContextMenuRequested(QPoint)'),
             self.on_popup
         )
 
-    def mousePressEvent(self, event):
-
-        super(PlayBlastHistory, self).mousePressEvent(event)
-        mouse_pos = event.pos()
-        index = self.indexAt(mouse_pos)
-        item = self.item(index.row(), index.column())
-        blast = self.get_blast_from_item(item)
-        self.playblast_panel.open_sequence(blast)
-
-    def mouseReleaseEvent(self, event):
-        super(PlayBlastHistory, self).mouseReleaseEvent(event)
-
-        mouse_pos = event.pos()
-        index = self.indexAt(mouse_pos)
-        item = self.item(index.row(), index.column())
+    def selection_changed(self):
+        item = self.selectedItems()[0]
         blast = self.get_blast_from_item(item)
         self.playblast_panel.open_sequence(blast)
 
@@ -783,43 +775,41 @@ class PlayBlastHistory(QtWidgets.QTableWidget):
         if item is not None:
             blast = self.get_blast_from_item(item)
 
+            if blast.can_publish:
+                menu.addAction(
+                    "Publish (Publishes the scene and sends to prod tracker too)",
+                    lambda _blast=blast: self.on_publish(_blast)
+                )
+            elif blast.published_version:
+                action = menu.addAction(
+                    "Cannot Publish (Already published in {})".format(blast.published_version),
+                )
+                action.setEnabled(False)
+            else:
+                action = menu.addAction("Cannot Publish (Not the latest blast)")
+                action.setEnabled(False)
+
+            menu.addSeparator()
+
             if blast.has_seq:
                 menu.addAction(
                     "Open in Pd Player",
                     lambda _blast=blast: self.on_view_sequence(_blast)
                 )
 
-            menu.addSeparator()
-            
             menu.addAction(
                 'Explore',
                 lambda _blast=blast: self.on_explore(_blast)
             )
             menu.addSeparator()
 
-            if blast.can_publish:
-                menu.addAction(
-                    'Publish (This will publish the scene too)',
-                    lambda _blast=blast: self.on_publish(_blast)
-                )
-            elif blast.published_version:
-                action = menu.addAction(
-                    'Cannot Publish (Already published in %s)' % blast.published_version,
-                )
-                action.setEnabled(False)
-            elif not blast.has_seq:
-                action = menu.addAction(
-                    'Cannot Publish (Only Seq Blasts can be published)',
-                )
-                action.setEnabled(False)
-            elif not os.path.isfile(blast.scene_path):
-                action = menu.addAction(
-                    'Cannot Publish (this blast has been made asynchronously)',
-                )
-                action.setEnabled(False)
+
             menu.addSeparator()
-            
+            menu.addAction("Delete", self.on_delete_selected)
+            menu.addSeparator()
+
         menu.addAction('Refresh', self.on_refresh)
+
         global_pos = self.mapToGlobal(pos)
         menu.exec_(global_pos)
 
@@ -827,14 +817,33 @@ class PlayBlastHistory(QtWidgets.QTableWidget):
         self._infos_from_item(self.currentItem())
     
     def on_delete_selected(self):
-        for item in self.selectedItems():
+
+        self.setStyleSheet("selection-background-color: {};".format(color.ERROR_COLOR))
+        message_box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Critical,
+                                            "Delete Blast",
+                                            "Are you sure you want to delete this blast?",
+                                            )
+
+        delete_button = QtWidgets.QPushButton("Delete")
+        delete_button.setStyleSheet("background-color: {};".format(color.ERROR_COLOR))
+
+        cancel_button = QtWidgets.QPushButton("Cancel")
+
+        message_box.addButton(cancel_button, QtWidgets.QMessageBox.RejectRole)
+        message_box.addButton(delete_button, QtWidgets.QMessageBox.ApplyRole)
+        message_box.setDefaultButton(cancel_button)
+        result = message_box.exec_()
+
+        self.setStyleSheet("selection-background-color: {};".format(color.INFO_COLOR))
+        print(result)
+        if result:
+            item = self.selectedItems()[0]
             blast = self.get_blast_from_item(item)
             blast.delete()
-        self.on_refresh()
-        
+            self.on_refresh()
+
     def get_blast_from_item(self, item):
 
-        print(item)
         try:
             blast = self.rows_data.get(item.row())
         except AttributeError:
@@ -864,11 +873,17 @@ class PlayBlastHistory(QtWidgets.QTableWidget):
 
         user_item = QtWidgets.QTableWidgetItem(blast.user)
         range_item = QtWidgets.QTableWidgetItem("{} -> {}".format(blast.start, blast.end))
-        resolution_item = QtWidgets.QTableWidgetItem("{}x{}".format(blast.width, blast.height))
+        published_info = "No"
+        published_color = color.SECONDARY_COLOR
+        if blast.published_version:
+            published_info = blast.published_version
+            published_color = color.INFO_COLOR
+        published_item = QtWidgets.QTableWidgetItem(published_info)
+        published_item.setTextColor(published_color)
         date_item = QtWidgets.QTableWidgetItem(datetime.fromtimestamp(blast.timestamp).strftime("%d/%m/%Y"))
         time_item = QtWidgets.QTableWidgetItem(datetime.fromtimestamp(blast.timestamp).strftime("%H:%M:%S"))
 
-        for item in [user_item, range_item, resolution_item, date_item, time_item]:
+        for item in [user_item, range_item, published_item, date_item, time_item]:
             item.setTextAlignment(QtCore.Qt.AlignCenter)
 
         row_count = self.rowCount()
@@ -881,7 +896,7 @@ class PlayBlastHistory(QtWidgets.QTableWidget):
         self.setItem(row_index, 1, range_item)
         self.setItem(row_index, 2, date_item)
         self.setItem(row_index, 3, time_item)
-        self.setItem(row_index, 4, resolution_item)
+        self.setItem(row_index, 4, published_item)
 
         self.rows_data[row_index] = blast
 
@@ -943,8 +958,8 @@ class PlayBlastHistory(QtWidgets.QTableWidget):
 
     def on_publish(self, blast):
 
-        publish_window = PublishWindow(self.session, self.oid, self.playblast_panel, blast, self)
-        publish_window.show()
+        PublishWindow(self.session, self.oid, self.playblast_panel, blast, self)
+
         """
         can_publish, check_message = self.playblast_panel.manager.check_blast(blast)
         if check_message:
@@ -1039,18 +1054,51 @@ class PublishWindow(QtWidgets.QDialog):
         self.playblast_panel = playblast_panel
         self.blast = blast
         self.setWindowTitle("Supa Publish")
+        self.kabaret_task = session.get_actor("Flow").get_object(oid).get_task()
+        self.resize(200, 200)
+        can_publish, check_message = self.playblast_panel.manager.check_blast(blast)
+        if check_message:
+            if can_publish:
+                self.playblast_panel.history_panel.setStyleSheet(
+                    "selection-background-color: {};".format(color.WARNING_COLOR))
+                button = QtWidgets.QMessageBox.warning(
+                    self, "Supa Blast - Publish", "{} \nDo you still want to publish ?".format(check_message),
+                    QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.Yes
+                )
+
+                self.playblast_panel.history_panel.setStyleSheet(
+                    "selection-background-color: {};".format(color.INFO_COLOR))
+
+                if button == QtWidgets.QMessageBox.No:
+                    return
+
+            else:
+                QtWidgets.QMessageBox.critical(
+                    self, 'Supa Blast - Publish', '<h3>' + check_message +
+                                                  '</h3><h4>Blast Publishing cancelled',
+                    QtWidgets.QMessageBox.Ok
+                )
+                return
+
+        info_label = QtWidgets.QLabel("This will publish the current "
+                                      "scene and the blast,\n "
+                                      "then send the blast to production tracker".format(color.INFO_COLOR))
+        info_label.setAlignment(QtCore.Qt.AlignCenter)
+
         comment_label = QtWidgets.QLabel("Comment")
         self.comment_line_edit = QtWidgets.QLineEdit()
 
         validate_label = QtWidgets.QLabel("Validate")
+        validate_label.setToolTip("Validate scene and send to next department")
         self.validate_bool = QtWidgets.QCheckBox()
+        self.validate_bool.setToolTip("Validate scene and send to next department")
 
         status_label = QtWidgets.QLabel("Status")
         work = session.get_actor("Flow").get_object(oid)
 
         status_choices = work.publish.status.choices()
         color_choices = work.publish.status.colors()
-        status_combo_box = StatusComboBox(status_choices, color_choices)
+        self.status_combo_box = StatusComboBox(status_choices, color_choices)
 
         button_layout = QtWidgets.QHBoxLayout()
         self.cancel_button = QtWidgets.QPushButton("Cancel")
@@ -1067,14 +1115,24 @@ class PublishWindow(QtWidgets.QDialog):
         grid_layout.addWidget(self.validate_bool, 1, 1)
 
         grid_layout.addWidget(status_label, 2, 0)
-        grid_layout.addWidget(status_combo_box, 2, 1)
+        grid_layout.addWidget(self.status_combo_box, 2, 1)
+
+        task = work.get_task()
+        if isinstance(task, AnimTask):
+            task_type_label = QtWidgets.QLabel("Task")
+            self.task_type_combo_box = QtWidgets.QComboBox()
+            self.task_type_combo_box.addItems(work.publish.task.choices())
+            grid_layout.addWidget(task_type_label, 3, 0)
+            grid_layout.addWidget(self.task_type_combo_box, 3, 1)
 
         button_layout.addWidget(self.cancel_button)
         button_layout.addWidget(self.publish_button)
 
+        main_layout.addWidget(info_label)
         main_layout.addLayout(grid_layout)
         main_layout.addLayout(button_layout, 0)
         self.setLayout(main_layout)
+        self.show()
 
     def publish(self):
         message = self.comment_line_edit.text()
@@ -1084,14 +1142,32 @@ class PublishWindow(QtWidgets.QDialog):
             )
             return
 
-        try:
-            self.playblast_panel.manager.publish_blast(self.blast, message, self.validate_bool.isChecked())
-        except playblast_manager.PlayblastError as err:
-            traceback.print_exc()
-            QtWidgets.QMessageBox.information(
-                self, 'Supa Blast - Publish',
-                str(err)
-            )
+        if isinstance(self.kabaret_task, AnimTask):
+            try:
+                self.playblast_panel.manager.publish_anim_blast(self.blast, message,
+                                                                self.status_combo_box.currentText(),
+                                                                self.task_type_combo_box.currentText(),
+                                                                self.validate_bool.isChecked())
+            except playblast_manager.PlayblastError as err:
+                traceback.print_exc()
+                QtWidgets.QMessageBox.information(
+                    self, 'Supa Blast - Publish',
+                    str(err)
+                )
+        else:
+            try:
+                self.playblast_panel.manager.publish_layout_blast(self.blast, message,
+                                                                  self.status_combo_box.currentText(),
+                                                                  self.validate_bool.isChecked())
+            except playblast_manager.PlayblastError as err:
+                traceback.print_exc()
+                QtWidgets.QMessageBox.information(
+                    self, 'Supa Blast - Publish',
+                    str(err)
+                )
+
+        self.playblast_panel.history_panel.on_refresh()
+        self.close()
 
 
 class TimeSlider(QtWidgets.QSlider):
@@ -1111,48 +1187,87 @@ class PlayerPanel(QtWidgets.QWidget):
 
     def __init__(self, parent=None):
         super(PlayerPanel, self).__init__(parent)
+
         self.playing = False
+        self.blast = None
         self.image_files = []
+        self.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Preferred)
 
         self.player = QtWidgets.QLabel()
-        self.pixmap = QtGui.QPixmap()
-        self.player.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
-        self.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Preferred)
+        self.player.setStyleSheet("background-color: black;")
+        self.player.setAlignment(QtCore.Qt.AlignCenter)
+        self.player.setSizePolicy(QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.MinimumExpanding)
+        self.player.setMinimumSize(100, 100)
+
+        icon = resources.get_icon(("icons.flow", "supa_prod"))
+        pixmap = icon.pixmap(QtCore.QSize(int(self.player.width() / 2), int(self.player.height())))
+        image = pixmap.toImage()
+        x = - self.player.width() / 2 + pixmap.width() / 2
+        y = - self.player.height() / 2 + pixmap.height() / 2
+        resized_image = image.copy(x, y, self.player.width(), self.player.height())
+        pixmap = pixmap.fromImage(resized_image)
+        self.pixmap = pixmap
+
         self.player.setPixmap(self.pixmap)
+
         self.sequence_dir = QtCore.QDir()
+
         self.player_frame_rate = 25
+
         self.time_line = QtCore.QTimeLine()
         self.time_line.setEasingCurve(QtCore.QEasingCurve.Linear)
         self.time_line.frameChanged.connect(self.frame_changed)
         self.time_line.finished.connect(self.finished)
         self.time_line.setUpdateInterval(int(1000/self.player_frame_rate))
 
-        self.frame_count = QtWidgets.QLabel()
+        self.frame_count = QtWidgets.QPushButton()
+        self.frame_count.setSizePolicy(QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Minimum)
+        self.frame_count.setStyleSheet("background-color: '{}'".format(color.INFO_COLOR))
+        self.frame_count.setText("1")
+        self.frame_count.setEnabled(False)
+        self.frame_count.setCheckable(True)
+        self.frame_count.clicked.connect(self.set_frame_count)
+
         self.play_button = QtWidgets.QPushButton()
-        self.play_button.setEnabled(False)
         self.play_button.setIcon(self.style().standardIcon(QtWidgets.QStyle.SP_MediaPlay))
         self.play_button.clicked.connect(self.play)
+
+        self.next_frame_button = QtWidgets.QPushButton()
+        self.next_frame_button.setIcon(self.style().standardIcon(QtWidgets.QStyle.SP_MediaSeekForward))
+        self.next_frame_button.setCheckable(False)
+        self.next_frame_button.pressed.connect(self.move_next_frame)
+
+        self.previous_frame_button = QtWidgets.QPushButton()
+        self.previous_frame_button.setIcon(self.style().standardIcon(QtWidgets.QStyle.SP_MediaSeekBackward))
+        self.previous_frame_button.setCheckable(False)
+        self.previous_frame_button.pressed.connect(self.move_previous_frame)
+
+        self.disable_control_buttons()
 
         self.time_slider = TimeSlider(self)
 
         self.error_label = QtWidgets.QLabel()
         self.error_label.setSizePolicy(QtWidgets.QSizePolicy.Preferred,
                                        QtWidgets.QSizePolicy.Maximum)
+        self.error_label.setAlignment(QtCore.Qt.AlignCenter)
 
         # Create layouts to place inside widget
-        control_layout = QtWidgets.QHBoxLayout()
+        control_layout = QtWidgets.QGridLayout()
         control_layout.setContentsMargins(0, 0, 0, 0)
-        control_layout.addWidget(self.play_button)
-        control_layout.addWidget(self.time_slider)
+        control_layout.addWidget(self.frame_count, 0, 0)
+        control_layout.addWidget(self.play_button, 1, 0)
+        control_layout.addWidget(self.previous_frame_button, 1, 1)
+        control_layout.addWidget(self.next_frame_button, 1, 2)
+        control_layout.addWidget(self.time_slider, 1, 3)
 
-        layout = QtWidgets.QVBoxLayout()
-        layout.addWidget(self.player)
-        layout.addWidget(self.frame_count)
-        layout.addLayout(control_layout)
-        layout.addWidget(self.error_label)
+        self.player_layout = QtWidgets.QVBoxLayout()
+        self.player_layout.addWidget(self.player)
+        self.player_layout.addWidget(self.error_label)
+
+        self.player_layout.addLayout(control_layout)
 
         # Set widget to contain window contents
-        self.setLayout(layout)
+        self.setLayout(self.player_layout)
         self.resize(600, 600)
 
     def load_frame(self, file_path):
@@ -1179,19 +1294,36 @@ class PlayerPanel(QtWidgets.QWidget):
         self.set_slider_position(self.time_line.currentFrame())
         current_image = self.image_files[self.time_line.currentFrame()-1]
         self.load_frame(current_image.filePath())
-        self.frame_count.setText(str(self.time_line.currentFrame()))
+        self.set_frame_count()
+
+    def set_frame_count(self):
+        if self.frame_count.isChecked():
+            current_frame = str(self.time_line.currentFrame())
+            tooltip = "Sequence frame\n" \
+                      "Click to switch to Shot frame"
+        else:
+            current_frame = str(self.time_line.currentFrame() + self.blast.start - 1)
+            tooltip = "Shot frame\n" \
+                      "Click to switch to Sequence frame"
+        self.frame_count.setText(current_frame)
+        self.frame_count.setToolTip(tooltip)
 
     def open_sequence(self, blast):
+        self.blast = blast
         self.sequence_dir.setPath(blast.seq_path())
         self.player_frame_rate = blast.frame_rate
         self.time_line.setUpdateInterval(int(1000/self.player_frame_rate))
         self.image_files = [image for image in self.sequence_dir.entryInfoList() if image.isFile()
                             and image.suffix() in ["png", "jpg", "jpeg"]]
-        self.load_frame(self.image_files[0].filePath())
-        self.time_line.setCurrentTime(1)
-        self.frame_count.setText("1")
-        self.play_button.setEnabled(True)
-        self.duration_changed(len(self.image_files))
+        if not self.image_files:
+            self.handle_error("No image found for this playblast")
+        else:
+            self.load_frame(self.image_files[0].filePath())
+            self.time_line.setCurrentTime(1)
+            self.set_frame_count()
+            self.enable_control_buttons()
+            self.duration_changed(len(self.image_files))
+            self.error_label.clear()
 
     def play(self):
         if not self.playing:
@@ -1207,10 +1339,30 @@ class PlayerPanel(QtWidgets.QWidget):
             self.playing = False
 
     def time_slider_moved(self):
-        import math
         current_frame = self.time_slider.sliderPosition()
-        current_time = math.floor(float(current_frame) / self.player_frame_rate * 1000)
-        self.time_line.setCurrentTime(current_time)
+        self.move_to_frame(current_frame)
+
+    def move_to_frame(self, frame):
+        target_time = math.floor(float(frame) / self.player_frame_rate * 1000)
+        self.time_line.setCurrentTime(target_time)
+
+    def move_next_frame(self):
+        current_frame = self.time_slider.sliderPosition()
+        target_frame = current_frame + 1
+        self.move_to_frame(target_frame)
+
+    def move_previous_frame(self):
+        current_frame = self.time_slider.sliderPosition()
+        target_frame = current_frame - 1
+        self.move_to_frame(target_frame)
+
+    def disable_control_buttons(self):
+        for button in [self.play_button, self.previous_frame_button, self.next_frame_button, self.frame_count]:
+            button.setEnabled(False)
+
+    def enable_control_buttons(self):
+        for button in [self.play_button, self.previous_frame_button, self.next_frame_button, self.frame_count]:
+            button.setEnabled(True)
 
     def duration_changed(self, duration):
         self.time_slider.setRange(1, duration)
@@ -1225,9 +1377,19 @@ class PlayerPanel(QtWidgets.QWidget):
         else:
             self.time_slider.setSliderPosition(position)
 
-    def handle_error(self):
-        self.play_button.setEnabled(False)
-        self.error_label.setText("Error: " + self.mediaPlayer.errorString())
+    def handle_error(self, error_message):
+        self.disable_control_buttons()
+        self.error_label.setText(error_message)
+
+        icon = self.player.style().standardIcon(QtWidgets.QStyle.SP_DialogCancelButton)
+        pixmap = icon.pixmap(QtCore.QSize(int(self.player.width()/2), int(self.player.height())))
+        image = pixmap.toImage()
+        x = - self.player.width() / 2 + pixmap.width() / 2
+        y = - self.player.height() / 2 + pixmap.height() / 2
+        resized_image = image.copy(x, y, self.player.width(), self.player.height())
+        pixmap = pixmap.fromImage(resized_image)
+        self.pixmap = pixmap
+        self.player.setPixmap(self.pixmap)
 
 
 class PlayBlastPanel(QtWidgets.QWidget):
@@ -1276,6 +1438,13 @@ class PlayBlastPanel(QtWidgets.QWidget):
         self.resize(self.player_panel.width() + self.history_panel.width(), self.player_panel.height())
         splitter.setSizes([600, 600])
 
+    def keyPressEvent(self, event):
+        super(PlayBlastPanel, self).keyPressEvent(event)
+        if event.key() == QtCore.Qt.Key_Left:
+            self.player_panel.move_previous_frame()
+        elif event.key() == QtCore.Qt.Key_Right:
+            self.player_panel.move_next_frame()
+            
     def refresh(self):
         self.history_panel.on_refresh()
 
