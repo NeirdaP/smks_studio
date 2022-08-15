@@ -16,6 +16,13 @@ from . import playblast_manager
 from smks_studio.flow.burrow.project.shot.anim import AnimTask
 from kabaret.app import resources
 
+TEXT_COLOR = color.LIGHT_YELLOW
+HIGHLIGHT_COLOR = color.INFO_COLOR
+PRIMARY_COLOR = color.BLACK_ROCK
+SECONDARY_COLOR = color.MIDNIGHT_EXPRESS
+TERTIARY_COLOR = color.VALHALLA
+LIGHTER_COLOR = color.GUN_POWDER
+
 # from smks.appli.common.view import AntiSlotCrash
 # from smks.appli.common.w.ctrlwidget import CtrlWidget
 # from smks.appli.modules.actions.actions_model import ExploreAction
@@ -168,7 +175,6 @@ class CtrlWidget(QtWidgets.QWidget):
         le = QtWidgets.QLineEdit(str(min_value), parent)
         le.setValidator(QtGui.QIntValidator(min_value, max_value, parent))
         le.setMinimumWidth(self._CTRL_W)
-        le.setMaximumWidth(self._CTRL_W)
         layout.addWidget(le)
         sl = QtWidgets.QSlider(QtCore.Qt.Horizontal, parent)
         sl.setMinimum(min_value)
@@ -192,7 +198,6 @@ class CtrlWidget(QtWidgets.QWidget):
         le = QtWidgets.QLineEdit(parent)
         le.setValidator(QtGui.QIntValidator(parent))
         le.setMinimumWidth(self._CTRL_W)
-        le.setMaximumWidth(self._CTRL_W)
         layout.addWidget(le)
         tool_butt = self._add_tools(parent, layout, *tools)
         layout.addStretch(10)
@@ -207,7 +212,6 @@ class CtrlWidget(QtWidgets.QWidget):
         layout.addWidget(lb)
         cb = QtWidgets.QCheckBox(parent)
         cb.setMinimumWidth(self._CTRL_W)
-        cb.setMaximumWidth(self._CTRL_W)
         layout.addWidget(cb)
         tool_butt = self._add_tools(parent, layout, *tools)
         layout.addStretch(10)
@@ -346,7 +350,6 @@ class PlayBlastParams(CtrlWidget):
     def __init__(self, parent):
         super(PlayBlastParams, self).__init__(parent)
         self.playblast_panel = parent
-        
         self.scale_options = (
             ('Full', 1.0),
             ('50%', 0.5),
@@ -421,9 +424,9 @@ class PlayBlastParams(CtrlWidget):
             ),
             ('All', playblast_manager.ALL_DISPLAY_TYPES),
         )
-
         self.hud_options = PlayBlastHUDParams()
-        self.display_options = [ display_option_type() for display_option_type in playblast_manager.ALL_DISPLAY_OPTION_TYPES ]
+        self.display_options = [display_option_type()
+                                for display_option_type in playblast_manager.ALL_DISPLAY_OPTION_TYPES]
 
         self.default_scale_config_index = 0
         self.default_bg_color_index = 5
@@ -435,11 +438,11 @@ class PlayBlastParams(CtrlWidget):
 
     def _build_controls(self):
         self.setLayout(QtWidgets.QVBoxLayout())
+        group = self._add_group("Video")
+        self.use_sequencer = self._add_bool(group, "Use Sequencer")
 
-        self.use_sequencer = self._add_bool(self, "Use Sequencer")
-
-        self.camera = self._add_combo(self, 'Camera')
-        self.sound = self._add_combo(self, 'Sound')
+        self.camera = self._add_combo(group, 'Camera')
+        self.sound = self._add_combo(group, 'Sound')
 
         group = self._add_group('Range')
         self.start, self.range_tools = self._add_int(
@@ -725,6 +728,26 @@ class PlayBlastParams(CtrlWidget):
         return ret
 
 
+class HistoryPanel(QtWidgets.QWidget):
+    
+    def __init__(self, session, oid, playblast_panel):
+        super(HistoryPanel, self).__init__(playblast_panel)
+        self.playblast_history = PlayBlastHistory(session, oid, playblast_panel)
+        layout = QtWidgets.QVBoxLayout()
+
+        blast_button = QtWidgets.QPushButton("Blast")
+        blast_button.setStyleSheet("background-color: {}".format(HIGHLIGHT_COLOR))
+        blast_button.clicked.connect(playblast_panel.on_blast_seq)
+
+        layout.addWidget(self.playblast_history)
+        layout.addWidget(blast_button)
+
+        self.setLayout(layout)
+
+    def on_refresh(self):
+        self.playblast_history.on_refresh()
+
+
 class PlayBlastHistory(QtWidgets.QTableWidget):
     class Error(Exception):
         pass
@@ -735,14 +758,14 @@ class PlayBlastHistory(QtWidgets.QTableWidget):
         self.oid = oid
         self.playblast_panel = playblast_panel
         self.rows_data = dict()
-
+        self.setAlternatingRowColors(True)
         self.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
         self.setSelectionBehavior(QtWidgets.QTableWidget.SelectRows)
         self.setEditTriggers(QtWidgets.QTableWidget.NoEditTriggers)
-
+        self.setFocusPolicy(QtCore.Qt.NoFocus)
         self.setFont(QtGui.QFont('Verdana', 9))
         self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
-        self.setStyleSheet("selection-background-color: {};".format(color.INFO_COLOR))
+        #self.setStyleSheet("selection-background-color: {};".format(TERTIARY_COLOR))
 
         self.setColumnCount(5)
 
@@ -877,7 +900,7 @@ class PlayBlastHistory(QtWidgets.QTableWidget):
         published_color = color.SECONDARY_COLOR
         if blast.published_version:
             published_info = blast.published_version
-            published_color = color.INFO_COLOR
+            published_color = HIGHLIGHT_COLOR
         published_item = QtWidgets.QTableWidgetItem(published_info)
         published_item.setTextColor(published_color)
         date_item = QtWidgets.QTableWidgetItem(datetime.fromtimestamp(blast.timestamp).strftime("%d/%m/%Y"))
@@ -1192,7 +1215,6 @@ class PlayerPanel(QtWidgets.QWidget):
         self.blast = None
         self.image_files = []
         self.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Preferred)
-
         self.player = QtWidgets.QLabel()
         self.player.setStyleSheet("background-color: black;")
         self.player.setAlignment(QtCore.Qt.AlignCenter)
@@ -1222,7 +1244,6 @@ class PlayerPanel(QtWidgets.QWidget):
 
         self.frame_count = QtWidgets.QPushButton()
         self.frame_count.setSizePolicy(QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Minimum)
-        self.frame_count.setStyleSheet("background-color: '{}'".format(color.INFO_COLOR))
         self.frame_count.setText("1")
         self.frame_count.setEnabled(False)
         self.frame_count.setCheckable(True)
@@ -1286,7 +1307,11 @@ class PlayerPanel(QtWidgets.QWidget):
     def finished(self):
         self.time_line.setPaused(True)
         self.time_line.setStartFrame(1)
-        self.play_button.setIcon(self.style().standardIcon(QtWidgets.QStyle.SP_MediaPlay))
+        play_icon = self.style().standardIcon(QtWidgets.QStyle.SP_MediaPlay)
+        pixmap = play_icon.pixmap(QtCore.QSize())
+        pixmap = pixmap.fill(QtGui.QColor(255, 0, 0))
+        image = pixmap.toImage()
+        self.play_button.setIcon(image)
 
         self.playing = False
 
@@ -1299,12 +1324,12 @@ class PlayerPanel(QtWidgets.QWidget):
     def set_frame_count(self):
         if self.frame_count.isChecked():
             current_frame = str(self.time_line.currentFrame())
-            tooltip = "Sequence frame\n" \
-                      "Click to switch to Shot frame"
-        else:
-            current_frame = str(self.time_line.currentFrame() + self.blast.start - 1)
             tooltip = "Shot frame\n" \
                       "Click to switch to Sequence frame"
+        else:
+            current_frame = str(self.time_line.currentFrame() + self.blast.start - 1)
+            tooltip = "Sequence frame\n" \
+                      "Click to switch to Shot frame"
         self.frame_count.setText(current_frame)
         self.frame_count.setToolTip(tooltip)
 
@@ -1320,10 +1345,10 @@ class PlayerPanel(QtWidgets.QWidget):
         else:
             self.load_frame(self.image_files[0].filePath())
             self.time_line.setCurrentTime(1)
-            self.set_frame_count()
             self.enable_control_buttons()
             self.duration_changed(len(self.image_files))
             self.error_label.clear()
+            self.set_frame_count()
 
     def play(self):
         if not self.playing:
@@ -1402,6 +1427,124 @@ class PlayBlastPanel(QtWidgets.QWidget):
             montage_range_value, play_sequence_action, play_movie_action,
             publish_blast_action, default_camera, local_path, scene_path
         )
+        self.setStyleSheet("QWidget{{"
+                           "background-color: {primary};"
+                           "border 0px solid transparent"
+                           "}}"
+                           
+                           "QComboBox{{"
+                           "background-color: {lighter};"
+                           "}}" 
+                           
+                           "QToolTip{{"
+                           "background-color: {primary};"
+                           "color: {text};"
+                           "}}"
+                           
+                           "QPushButton{{"
+                           "color: {text};"
+                           "background-color: {lighter};"
+                           "}}"
+                           
+                           "QPushButton:disabled{{"
+                           "background-color: {tertiary};"
+                           "}}"
+                           
+                           "QPushButton:pressed{{"
+                           "background-color: {secondary};"
+                           "}}"
+                           
+                           "QTableView{{"
+                           "color: {text};"
+                           "alternate-background-color: {secondary}"
+                           "}}"
+                           
+                           "QSlider::groove:horizontal{{"
+                           "height: 6px;"
+                           "border-radius:4px;"
+                           "}}"
+                           
+                           "QSlider::handle:horizontal{{"
+                           "background-color: {text};"
+                           "margin: -10px 0px;"
+                           "width: 8px;"
+                           "height: 10px;"
+                           "border-radius: 4px;"
+                           "}}"
+                           
+                           "QSlider::add-page:horizontal{{"
+                           "border-radius: 4px;"
+                           "background: {secondary};"
+                           "margin: 0.5px;"
+                           "}}"
+                           
+                           "QSlider::sub-page:horizontal{{"
+                           "border-radius: 4px;"
+                           "background: {text};"
+                           "margin: 0.5px;"
+                           "}}"
+                           
+                           "QLineEdit{{"
+                           "background-color: {lighter};"
+                           "}}"
+                           
+                           "QGroupBox QLabel{{"
+                           "background-color: transparent;"
+                           "}}"
+                           
+                           "QGroupBox QCheckBox{{"
+                           "background-color: transparent;"
+                           "}}"
+                           
+                           "QCheckBox::indicator{{"
+                           "background-color: {lighter};"
+                           "}}"
+                           
+                           "QGroupBox{{"
+                           "background-color: {tertiary};"
+                           "border: 0px solid transparent;"
+                           "}}"
+                           
+                           "QGroupBox::title{{"
+                           "font-weight: bold;"
+                           "padding-top: -7px;"
+                           "padding-left: 5px;"
+                           "}}"
+                           
+                           
+                            
+                           "QTabWidget{{"
+                           "background-color: {secondary};"
+                           "}}"
+                           
+                           "QTabWidget::pane{{"
+                           "background: {primary};"
+                           "}}"
+                           
+                           "QTabBar::tab{{"
+                           "background-color: {secondary};"
+                           "}}"
+                           
+                           "QTabBar::tab:selected{{"
+                           "background-color: {primary};"
+                           "}}"
+                           
+                           "QScrollBar::sub-page:vertical, QScrollBar::add-page:vertical{{"
+                           "background-color: {secondary}"
+                           "}}"
+                           
+                           "QScrollBar{{"
+                           "background-color: {text}"
+                           "}}".format(
+                                       primary=PRIMARY_COLOR,
+                                       secondary=SECONDARY_COLOR,
+                                       tertiary=TERTIARY_COLOR,
+                                       text=TEXT_COLOR,
+                                       highlight=HIGHLIGHT_COLOR,
+                                       lighter=LIGHTER_COLOR
+                                       )
+                           )
+
         self.session = session
         self.oid = oid
         self.setWindowTitle('Supa Blast')
@@ -1411,6 +1554,8 @@ class PlayBlastPanel(QtWidgets.QWidget):
 
         self.param_panel = PlayBlastParams(self)
         self.scroll_param_panel = QtWidgets.QScrollArea()
+        self.scroll_param_panel.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.scroll_param_panel.setWidgetResizable(True)
         self.scroll_param_panel.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOn)
         self.scroll_param_panel.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
         self.scroll_param_panel.setWidget(self.param_panel)
@@ -1421,22 +1566,17 @@ class PlayBlastPanel(QtWidgets.QWidget):
         self.tab_widget.addTab(self.player_panel, "Player")
         self.tab_widget.addTab(self.scroll_param_panel, "Settings")
 
-        self.history_panel = PlayBlastHistory(self.session, self.oid, self)
+        self.history_panel = HistoryPanel(self.session, self.oid, self)
 
         splitter.addWidget(self.tab_widget)
         splitter.addWidget(self.history_panel)
-
-        close, blast_seq = self.param_panel._add_buttons(
-            self, "Close", "Blast"
-        )
-        blast_seq.setStyleSheet("background-color: {};".format(color.VALID_COLOR))
-        self.connect(blast_seq, QtCore.SIGNAL('clicked(bool)'), self.on_blast_seq)
-        self.connect(close, QtCore.SIGNAL('clicked(bool)'), self.hide)
 
         self.history_panel.on_refresh()
 
         self.resize(self.player_panel.width() + self.history_panel.width(), self.player_panel.height())
         splitter.setSizes([600, 600])
+
+        self.resize(1280, 720)
 
     def keyPressEvent(self, event):
         super(PlayBlastPanel, self).keyPressEvent(event)
@@ -1532,5 +1672,6 @@ def show_panel(session, oid, montage_range_value, play_sequence_action, play_mov
             publish_blast_action, default_camera, local_path, scene_path
         )
         panel.show()
+
     except RuntimeError as e:
         raise e
