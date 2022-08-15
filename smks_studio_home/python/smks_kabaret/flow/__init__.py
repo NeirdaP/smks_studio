@@ -337,6 +337,9 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
 
     def __init__(self, parent, name):
         super(SmksObject, self).__init__(parent, name)
+        # self._execute_monkey_patch()
+
+    def _execute_monkey_patch(self):
         try:
             monkey_override = self.root().project().get_object_monkey_patch(self)
         except Exception as e:
