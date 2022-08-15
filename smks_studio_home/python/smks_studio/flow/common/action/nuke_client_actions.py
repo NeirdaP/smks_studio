@@ -270,7 +270,6 @@ class NukeContextTools(flow.Object):
     def get_library(self):
         return self.library
 
-
     def on_nuke_load(self):
         """
         Run on_nuke_load from Works and add Blender Colorspace settings if it is set in the Film Settings
