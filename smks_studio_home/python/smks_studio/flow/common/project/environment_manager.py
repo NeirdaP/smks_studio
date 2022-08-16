@@ -29,13 +29,11 @@ class EnvironmentsMap(flow.DynamicMap):
         'Blender': BlenderEnvironments,
         'Maya': MayaEnvironments,
         'Nuke': NukeEnvironments,
-        'Mari': MariEnvironments,
         'AfterEffects': AfterEffectsEnvironments,
         'Photoshop': PhotoshopEnvironments,
-        'Vrak': VrakEnvironments,
-        'ZBrush': ZBrushEnvironment,
         'Substance': SubstanceEnvironments,
         'Houdini': HoudiniEnvironments,
+        'Vrak': VrakEnvironments,
     }
 
     def __init__(self, parent, name):
