@@ -618,6 +618,7 @@ class MayaPlugins(PluginEnvironments):
 
 class MayaEnvironments(EditorEnvironments):
 
+    ICON = "maya"
     NAMESPACE = "Maya"
 
     create_environment = flow.Child(AddMayaEnvironment)

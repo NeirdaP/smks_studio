@@ -45,6 +45,7 @@ class AddNukeEnvironment(flow.Action):
 
 class NukeEnvironments(EditorEnvironments):
 
+    ICON = "nuke"
     NAMESPACE = "Nuke"
 
     create_environment = flow.Child(AddNukeEnvironment)

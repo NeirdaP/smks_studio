@@ -536,7 +536,7 @@ class SendToProdTrackerAction(SmksAction):
         :param product_name: Optional argument to get a specific folder
         :return: tuple (sequence directory, start frame, duration)
         """
-        from smks_studio.utils.file import get_sequence_pattern
+        from smks_studio.utils.file import get_ffmpeg_sequence_pattern
         from smks_studio.flow.organ.project.film.render import RenderFolders
         import os
 
@@ -560,7 +560,7 @@ class SendToProdTrackerAction(SmksAction):
                 raise RuntimeError("Cannot find images !")
             product = product[0]
 
-        source_path = get_sequence_pattern(product[1])
+        source_path = get_ffmpeg_sequence_pattern(product[1])
         source_dir, source_pattern = os.path.split(source_path)
         start = product[2]
         duration = product[3] - product[2] + 1

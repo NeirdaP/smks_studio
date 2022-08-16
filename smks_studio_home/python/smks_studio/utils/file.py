@@ -408,15 +408,31 @@ def get_nuke_sequence_pattern(frame_path):
     return frame_path
 
 
-def get_sequence_pattern(frame_path):
+def get_wildcard_sequence_pattern(frame_path):
     """
-    :return: a wildcard path which retrieve all frames/images similar to the given path
+    :return: a wildcard pattern which retrieve all frames/images similar to the given path
 
         .. code-block: python
             print(get_sequence_pattern("my/sequence/path/frame.001.png"))
             # result: my/sequence/path/frame.*.png
 
         see https://docs.python.org/3/library/fnmatch.html
+    :rtype: str
+    """
+    matcher = seq_matcher()
+    return matcher.sub(r'*.', frame_path)
+
+
+def get_ffmpeg_sequence_pattern(frame_path):
+    """
+    This function make a pattern from a image path which can be used by ffmpeg
+    to retrieve the sequence
+    :return: a pattern path which retrieve all frames/images similar to the given path
+
+        .. code-block: python
+            print(get_sequence_pattern("my/sequence/path/frame.001.png"))
+            # result: my/sequence/path/frame.%03d.png
+
     :rtype: str
     """
     matcher = seq_matcher()
