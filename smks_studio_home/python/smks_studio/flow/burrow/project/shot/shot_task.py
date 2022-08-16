@@ -344,7 +344,7 @@ class BABGroup(Video):
 
     def build(self, burn_in_options=None, size_font=15, logo_ratio=0.05, conversion_preset=None, max_threads=5):
         import threading
-        from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern, file_modification_date
+        from smks_studio.utils.file import get_ffmpeg_sequence_pattern, get_sequence_glob_pattern, file_modification_date
 
         from smks_studio.utils.image import burn_text, is_image
         from smks_studio.utils.file import get_frame_id
@@ -415,7 +415,7 @@ class BABGroup(Video):
                     pass
 
             if shot_images:
-                source_path = get_sequence_pattern(shot_images[1])
+                source_path = get_ffmpeg_sequence_pattern(shot_images[1])
                 start = shot_images[2]
                 duration = shot_images[3] - shot_images[2] + 1
 

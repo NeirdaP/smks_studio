@@ -632,8 +632,8 @@ class SendToProdTracker(ProdTrackerAction):
         """
         import shutil
         import tempfile
-        from smks_studio.utils.file import is_image, get_sequence_pattern, get_frame_id
-        from smks_studio.utils.file import is_image, get_sequence_pattern, get_frame_id_and_padding
+        from smks_studio.utils.file import is_image, get_ffmpeg_sequence_pattern, get_frame_id
+        from smks_studio.utils.file import is_image, get_ffmpeg_sequence_pattern, get_frame_id_and_padding
         from smks_studio.utils.file import copy_file, copy_folder
         from kabaret.app import resources
         folder = self._product.folder
@@ -651,7 +651,7 @@ class SendToProdTracker(ProdTrackerAction):
 
         product_basename = os.path.basename(product[1])
         tmp_product_path = "{}/{}".format(tmp_folder_path, product_basename)
-        source_path = get_sequence_pattern(tmp_product_path)
+        source_path = get_ffmpeg_sequence_pattern(tmp_product_path)
 
         start = product[2]
         duration = product[3] - product[2] + 1
