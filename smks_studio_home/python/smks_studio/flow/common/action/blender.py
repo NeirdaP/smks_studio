@@ -125,7 +125,6 @@ class BlenderContext(SmksObject):
 
             bpy.app.handlers.render_init.append(render_handler)
 
-
     def load_addons(self):
         """
         Load add ons inside the Blender Add On Folder

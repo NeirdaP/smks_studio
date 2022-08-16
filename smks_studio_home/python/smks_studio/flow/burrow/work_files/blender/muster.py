@@ -528,7 +528,7 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
             )
             # do not rerender these frames
             first += 1
-            last += 1
+            last -= 1
 
         if not custom_frames:
             frames = muster.format_frames_value_from_range(first, last, step)
