@@ -62,6 +62,7 @@ class MakeMayaProductJob(MayaLocalJob):
     def title(self):
         return "Make {} Job".format(self._product.type_name())
 
+
 class SynchroCastingJob(MayaLocalJob):
     _product = flow.Parent(2)
 
