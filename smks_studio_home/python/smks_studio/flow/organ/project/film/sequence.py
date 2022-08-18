@@ -10,6 +10,7 @@ import logging
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, indexed_relation
+from smks_kabaret.utils import copy_param
 from smks_studio.flow.common.file.file import File
 
 from smks_studio.flow.common.user import UserType
@@ -546,6 +547,8 @@ class SequenceBABPDPlayer(BABPDPlayer):
 
 
 class SequenceMontage(Montage):
+
+    first = copy_param(Montage.first).ui(editable=False)
 
     def get_scene_range(self):
         return self.first.get(), self.last.get()

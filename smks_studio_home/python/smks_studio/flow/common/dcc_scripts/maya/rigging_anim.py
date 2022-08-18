@@ -278,11 +278,13 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                 ))
 
     if shots_start_frame:
-        offset_value = shots_start_frame - first
+        # destination - start
+        offset_value = shots_start_frame - (original_first + first - 1)
         start_frame_to_keep = int(original_first - duration)
         end_frame_to_keep = int(original_last + duration)
 
-        offset_time(start_frame_to_keep, end_frame_to_keep, offset_value, messager)
+        if offset_value != 0:
+            offset_time(start_frame_to_keep, end_frame_to_keep, offset_value, messager)
 
         utils.set_range(shots_start_frame, shots_start_frame + duration, messager)
     else:
