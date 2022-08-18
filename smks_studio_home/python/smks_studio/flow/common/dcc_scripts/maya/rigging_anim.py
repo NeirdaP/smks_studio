@@ -83,9 +83,17 @@ def offset_keyframes(first, last, time_offset, messager):
     first, last, time_offset = int(first), int(last), int(time_offset)
     for attr in animated_attributes(first, last):
         try:
-            cmds.keyframe(attr, edit=True, relative=True, timeChange=time_offset, time=(first, last))
+            cmds.keyframe(attr, edit=True, relative=True, timeChange=time_offset, time=(first, last), option="segmentOver")
         except Exception as e:
-            messager("\t Cannot offest %s: %s" % (attr, e))
+            messager("\t Cannot offest %s: %s\t\tTrying another way..." % (attr, e))
+            object, attr = attr.rsplit('.', 1)
+            try:
+                cmds.cutKey(object, attribute=attr, time=(first, last), option="keys")
+                cmds.pasteKey(object, attribute=attr, time=(first+time_offset, last+time_offset), option="replace")
+            except Exception as e2:
+                messager("\t\tFailed: %s" % e2)
+            else:
+                messager("\t\tSucceed.")
 
 
 def add_to_bksn(objects, bksn_set_name, messager=None):
@@ -167,7 +175,7 @@ def init_setup_with_body_template(maya_settings, body_template, setup_filename, 
     utils.save_scene()
 
 
-def offset_animation_range(start, end, time_offset, messager=None):
+def offset_time(start, end, time_offset, messager=None):
     """
     Offsets animation and simulation times by time_offset into the given range.
     Also offsets Alembic Bake, Particle Simulation (nParticle), Point Emitter
@@ -249,7 +257,9 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
 
     utils.open_scene(layout_scene, None, messager)
     if original_first is None or original_last is None:
-        original_first, original_last = utils.get_range(messager)
+        original_first, original_last = utils.get_range()
+
+    messager("\t Original scene: {} -> {}".format(original_first, original_last))
     duration = last - first
     offset_value = start_frame_to_keep = end_frame_to_keep = 0
 
@@ -268,10 +278,14 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                 ))
 
     if shots_start_frame:
-        offset_value = shots_start_frame - first
-        start_frame_to_keep = int(original_first - duration + offset_value)
-        end_frame_to_keep = int(original_last + duration - offset_value)
-        offset_animation_range(start_frame_to_keep, end_frame_to_keep, offset_value, messager)
+        # destination - start
+        offset_value = shots_start_frame - (original_first + first - 1)
+        start_frame_to_keep = int(original_first - duration)
+        end_frame_to_keep = int(original_last + duration)
+
+        if offset_value != 0:
+            offset_time(start_frame_to_keep, end_frame_to_keep, offset_value, messager)
+
         utils.set_range(shots_start_frame, shots_start_frame + duration, messager)
     else:
         utils.set_range(first, last, messager)
@@ -289,8 +303,16 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                     messager("Cannot remove %s: %s" % (object, e))
         utils.save_copy(anim_scene, messager)
 
+    try:
+        cmds.undo()
+    except RuntimeError:  # There are no more commands to undo.
+        pass
+
     if offset_value:
-        offset_animation_range(start_frame_to_keep - duration, end_frame_to_keep + duration, -offset_value, messager)
+        offset_time(
+            start_frame_to_keep - duration, end_frame_to_keep + duration + offset_value,
+            -offset_value, messager
+        )
     utils.set_range(original_first, original_last, messager)
 
 

@@ -487,35 +487,41 @@ class CreateManyShots(flow.Action):
     
     _shots = flow.Parent()
 
-    first = flow.Param(1).watched()
-    last = flow.Param(1).watched()
+    first = flow.Param(10).watched()
+    count = flow.Param(10).watched()
     first_frame = flow.Param(1).watched()
     duration = flow.Param(100).watched()
-    step = flow.Param(1).watched()
-    prefix = flow.Param('P').watched()
-    padding = flow.Param(3).watched()
-    
+    step = flow.Param(10).watched()
+    format = flow.Param('SH####').watched()
+
     shot_names = flow.Computed()
 
     def allow_context(self, context):
         return True
 
     def child_value_changed(self, child_value):
-        if child_value in (self.prefix, self.padding, self.first, self.last, self.step):
+        if child_value in (self.format, self.first, self.count, self.step):
             self.shot_names.touch()
             
     def _compute_shot_names(self):
+        import re
         try:
             first = int(self.first.get())
-            last = int(self.last.get())
+            count = int(self.count.get())
             step = int(self.step.get())
-            padding = int(self.padding.get())
         except:
-            raise ValueError('Could not get first, last, step and/or padding, please use integers!')
-        prefix = self.prefix.get()
+            raise ValueError('Could not get first, count, step and/or padding, please use integers!')
+        shot_format = self.format.get()
+        format_regex = re.compile(r"#+")
+
+        hashtags = format_regex.search(shot_format)
+        shot_format = shot_format[:hashtags.start()] + \
+                      "{{0:0{}d}}".format(len(hashtags.group())) + \
+                      shot_format[hashtags.end():]
+
         return [
-            str('%s%s' % (prefix, str(i).zfill(padding)))  # !!! str() because cannot use unicode in **kwargs :/
-            for i in range(first, last+1, step)
+            shot_format.format(i)
+            for i in range(first, first+count*step, step)
         ]
     
     def compute_child_value(self, child_value):
@@ -526,18 +532,14 @@ class CreateManyShots(flow.Action):
     
     def update_shot_names(self):
         MAX_LEN = 100
+        HALF = int(MAX_LEN/2)
         names = ', '.join(self._compute_shot_names())
-        try:
-            names[MAX_LEN]
-        except IndexError:
-            pass
-        else:
-            names = names[:MAX_LEN]+'...'
+        if len(names) > MAX_LEN:
+            names = names[:HALF]+'...'+names[-HALF:]
         self.shot_names.set(names)
 
     def get_buttons(self):
-        self.message.set("BE-FUCKING-WARE, I WONT CLEAN UP YOUR MESS!!! "
-                         "Don't use special characters in shot names it can cause some problems")
+        self.message.set("Create many shots with these configurations:")
         self.update_shot_names()
         return ['Create Shots']
     
