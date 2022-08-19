@@ -1202,9 +1202,8 @@ class ShotStatusLine(QtWidgets.QHBoxLayout):
 
     def add_remaining_shots(self):
         """
-        Sets the text of the given line edit with the remaining shots
+        Sets the text of the shot status line edit with the remaining shots
         (Shots that are already in other shots line edits are ignored)
-        :param QLineEdit line_edit: line edit to add remaining shots
         """
         include_shots = self.line_edit.text().split(", ")
         remaining_shots = self.publish_window.get_available_shots(include_shots=include_shots)
