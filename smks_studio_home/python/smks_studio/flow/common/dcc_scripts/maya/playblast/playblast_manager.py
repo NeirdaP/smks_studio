@@ -1393,10 +1393,11 @@ class PlayBlastManager(object):
                 return False, warning
         return True, warning
 
-    def publish_layout_blast(self, blast, publish_message, status, validate):
+    def publish_layout_blast(self, blast, publish_message, shots_by_status, status, validate):
         action_params = {
             "publish_message": publish_message,
             "status": status,
+            "shots_by_status": shots_by_status,
             "task_type": None,
             "validate": validate,
             "blast_path": blast.seq_path(),
@@ -1412,6 +1413,7 @@ class PlayBlastManager(object):
         action_params = {
             "publish_message": publish_message,
             "status": status,
+            "shots_by_status": None,
             "task_type": task_type,
             "validate": validate,
             "blast_path": blast.seq_path(),
