@@ -67,11 +67,34 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                                                                        comment)
         sequence = self._task.get_shot()
         film = sequence.get_film()
+        shots = sequence.shots.mapped_items()
+        shots_by_status = dict()
+        shots_by_status[status] = shots
         self.send_sequence_to_split_to_prod_tracker(self._task.name(),
                                                     film.name(),
                                                     sequence.name(),
-                                                    status,
+                                                    shots_by_status,
                                                     preset)
+
+    def send_to_prod_tracker_by_status(self,
+                                       prod_tracker_task_id,
+                                       status,
+                                       shots_by_status,
+                                       preset=None,
+                                       comment=""):
+
+        sequence = self._task.get_shot()
+        film = sequence.get_film()
+        super(SendLayoutBlastToProdTracker, self).send_to_prod_tracker(prod_tracker_task_id,
+                                                                       preset,
+                                                                       status,
+                                                                       comment)
+
+        self.send_sequence_to_split_to_prod_tracker(self._task.name(),
+                                                    film.name(),
+                                                    sequence.name(),
+                                                    shots_by_status=shots_by_status,
+                                                    preset=preset)
 
     def get_prod_tracker_task_id(self):
         project = self.root().project()
@@ -85,7 +108,12 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                                                                    sequence.name(),
                                                                    shot_name)
 
-    def send_sequence_to_split_to_prod_tracker(self, task_name, film_name, sequence_name, status=None, preset=None):
+    def send_sequence_to_split_to_prod_tracker(self,
+                                               task_name,
+                                               film_name,
+                                               sequence_name,
+                                               shots_by_status,
+                                               preset=None):
 
         import glob
         import json
@@ -108,81 +136,88 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
         meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
         logger = logging.getLogger("kabaret.smks_studio")
 
-        for shot in self._shot.shots.mapped_items():
+        shots_map = self._shot.shots
+        for status, shots in shots_by_status.items():
+            for shot in shots:
 
-            shot_name = shot.name()
-            start = shot.montage.first.get() + start_sequence - 1  # Ex: 1 + 1001 - 1 = 1001
-            last = shot.montage.last.get() + start_sequence - 1
-            duration = (last - start) + 1  # Take in count the first frame
+                if not shots_map.has_mapped_name(shot):
+                    continue
+                shot = shots_map.get_mapped(shot)
 
-            prod_tracker_id = self._get_prod_tracker_shot_task_id_by_name(task_name,
-                                                                          film_name,
-                                                                          sequence_name,
-                                                                          shot_name)
-            if not prod_tracker_id:
-                logger.warning("'{}' was not found for '{} - {} - {}'".format(task_name,
+                shot_name = shot.name()
+                start = shot.montage.first.get() + start_sequence - 1  # Ex: 1 + 1001 - 1 = 1001
+                last = shot.montage.last.get() + start_sequence - 1
+                duration = (last - start) + 1  # Take in count the first frame
+
+                prod_tracker_id = self._get_prod_tracker_shot_task_id_by_name(task_name,
                                                                               film_name,
                                                                               sequence_name,
-                                                                              shot_name))
-                continue
-            movie_path = ""
+                                                                              shot_name)
+                if not prod_tracker_id:
+                    logger.warning("'{}' was not found for '{} - {} - {}'".format(task_name,
+                                                                                  film_name,
+                                                                                  sequence_name,
+                                                                                  shot_name))
+                    continue
+                movie_path = ""
 
-            data = {}
-            logger.debug("Loading meta: %r" % meta_file)
-            if os.path.exists(meta_file):
-                with open(meta_file) as fp:
-                    data = json.load(fp)
-                fps = data.get("frame_rate", fps)
-            if data:
-                duration = min(data.get('frame_count'), duration)
+                data = {}
+                logger.debug("Loading meta: %r" % meta_file)
+                if os.path.exists(meta_file):
+                    with open(meta_file) as fp:
+                        data = json.load(fp)
+                    fps = data.get("frame_rate", fps)
+                if data:
+                    duration = min(data.get('frame_count'), duration)
 
-            format = 'mp4'
-            if preset:
-                parameters = preset.get_parameters()
-                if parameters.get("output_video_format"):
-                    format = parameters["output_video_format"]
-                    del parameters["output_video_format"]
-                if parameters.get("frame_rate"):
-                    del parameters["frame_rate"]
-            else:
-                parameters = dict()
-                if movie_path.endswith('.mov'):
-                    parameters["output_video_format"] = "mov"
-                    parameters["output_pixel_format"] = "yuv422p"
-                    parameters["output_video_codec"] = "prores"
-                    parameters["output_encode_mode"] = "veryslow"
+                format = 'mp4'
+                if preset:
+                    parameters = preset.get_parameters()
+                    if parameters.get("output_video_format"):
+                        format = parameters["output_video_format"]
+                        del parameters["output_video_format"]
+                    if parameters.get("frame_rate"):
+                        del parameters["frame_rate"]
                 else:
-                    parameters["output_pixel_format"] = "yuv420p"
-                    parameters["output_video_codec"] = "libx264"
+                    parameters = dict()
+                    if movie_path.endswith('.mov'):
+                        parameters["output_video_format"] = "mov"
+                        parameters["output_pixel_format"] = "yuv422p"
+                        parameters["output_video_codec"] = "prores"
+                        parameters["output_encode_mode"] = "veryslow"
+                    else:
+                        parameters["output_pixel_format"] = "yuv420p"
+                        parameters["output_video_codec"] = "libx264"
 
-            ext = source_path.split(".")[-1]
-            if ext == "exr":
-                parameters["layer"] = ""
-                parameters["gamma"] = 2.2
+                ext = source_path.split(".")[-1]
+                if ext == "exr":
+                    parameters["layer"] = ""
+                    parameters["gamma"] = 2.2
 
-            movie_path = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
-            sounds = self.get_sounds()
+                movie_path = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
+                sounds = self.get_sounds()
 
-            try:
-                version = self._product.get_valid_versions()[1]
-            except IndexError:
-                version = self._product.get_valid_versions()[0]
-            user_name = self.root().session().cmds.Flow.current_user()['full_name']
-            supa_burnin = self.generate_supa_burnin_command(date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
-                                                            version=version,
-                                                            user=user_name,
-                                                            fps=fps,
-                                                            start_frame=start,
-                                                            end_frame=start+duration-1)
-            ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, format,
-                                          sounds=sounds, supa_burnin=supa_burnin, **parameters)
+                try:
+                    version = self._product.get_valid_versions()[1]
+                except IndexError:
+                    version = self._product.get_valid_versions()[0]
+                user_name = self.root().session().cmds.Flow.current_user()['full_name']
+                supa_burnin = self.generate_supa_burnin_command(date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
+                                                                version=version,
+                                                                user=user_name,
+                                                                fps=fps,
+                                                                start_frame=start,
+                                                                end_frame=start+duration-1)
+                ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, format,
+                                              sounds=sounds, supa_burnin=supa_burnin, **parameters)
 
-            if status:
-                task_status = status
-            else:
-                # Get the current smks task status if no status is given
-                task_status = self.task_status.get_status()
-            prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=task_status)
+                if status:
+                    task_status = status
+                else:
+                    # Get the current smks task status if no status is given
+                    task_status = self.task_status.get_status()
+
+                prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=task_status)
 
 
 class BlastVideo(Video):
