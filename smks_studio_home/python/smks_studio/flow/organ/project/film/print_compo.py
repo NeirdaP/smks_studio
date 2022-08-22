@@ -324,7 +324,7 @@ class ShotTaskPSDocument(PhotoshopDocument):
         return os.path.join(os.path.dirname(dirname), "__dependencies__")
 
     def available_inputs(self):
-        from smks_studio.utils.file import get_sequence_pattern
+        from smks_studio.utils.file import get_ffmpeg_sequence_pattern
         shot = self._shot_task.shot
 
         result = dict()
@@ -335,7 +335,7 @@ class ShotTaskPSDocument(PhotoshopDocument):
 
         for key, value in products.items():
             if value[2] < value[3]:
-                path_pattern = get_sequence_pattern(value[1])
+                path_pattern = get_ffmpeg_sequence_pattern(value[1])
                 for i in range(value[2], value[3]+1):
                     new_key = "%s_%d" % (key, i)
                     new_path = path_pattern % i

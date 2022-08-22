@@ -651,7 +651,7 @@ class SendToProdTracker(ProdTrackerAction):
 
         product_basename = os.path.basename(product[1])
         tmp_product_path = "{}/{}".format(tmp_folder_path, product_basename)
-        source_path = get_sequence_pattern(tmp_product_path)
+        source_path = get_ffmpeg_sequence_pattern(tmp_product_path)
 
         start = product[2]
         duration = product[3] - product[2] + 1

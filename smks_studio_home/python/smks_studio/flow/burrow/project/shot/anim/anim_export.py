@@ -219,6 +219,7 @@ class AssetAnimBakedJob(MayaLocalJob):
             maya_utils.load_reference(namespace)
 
             meshes = maya_utils.list_set_content("{}:{}".format(namespace, bake.get_bksn_name(asset_name)))
+            worker.message("Content {}:{}".format(bake.get_bksn_name(asset_name), len(meshes)))
             meshes = maya_utils.get_shapes(meshes, worker.message)
             roots = maya_utils.roots_of(meshes)
 
@@ -641,6 +642,7 @@ class MayaPreBakeProduct(MayaAnimProduct):
                     product.file.do_publish(message, validate)
                     product.file.touch()
             self.do_publish(message, validate)
+        self.synchronize_casting_from_scene()
 
 
 class ForAfterEffectsProduct(MayaAnimProduct):

@@ -220,6 +220,18 @@ def repath_paths(to_replace_path, replacing_path):
         node['file'].setValue(new_path.replace('\\', '/'))
 
 
+def set_enum_value(nuke_knob, value, case_sensitive=False):
+    if not case_sensitive:
+        value = value.upper()
+    for enum_item in reversed(nuke_knob.values()):
+        if (case_sensitive and value in enum_item) \
+                or (not case_sensitive and value in enum_item.upper()):
+            enum_item = enum_item.split('\t', 1)[0]
+            nuke_knob.setValue(enum_item)
+            return enum_item
+    raise ValueError("Cannot find {} in {}".format(value, nuke_knob))
+
+
 def set_blender_filmic_colorspace():
     """
     Set colorspace for matching with Blender

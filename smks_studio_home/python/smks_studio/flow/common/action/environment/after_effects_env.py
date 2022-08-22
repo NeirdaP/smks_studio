@@ -44,6 +44,7 @@ class AddAfterEffectsEnvironment(flow.Action):
 
 class AfterEffectsEnvironments(EditorEnvironments):
 
+    ICON = "after_effects"
     NAMESPACE = "AfterEffects"
 
     create_environment = flow.Child(AddAfterEffectsEnvironment)
@@ -54,6 +55,7 @@ class AfterEffectsEnvironments(EditorEnvironments):
 
 class PhotoshopEnvironments(EditorEnvironments):
 
+    ICON = "photoshop"
     NAMESPACE = "Photoshop"
 
     create_environment = flow.Child(AddAfterEffectsEnvironment)

@@ -8,6 +8,7 @@ from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJo
 
 
 class SplitJob(MayaLocalJob):
+
     _split_group = flow.Parent(2)
     _sequence = flow.Parent(3)
     split_only_shots = flow.Param(None).ui(editable=False)
@@ -139,3 +140,6 @@ class SplitGroup(SmksObject):
 
     submit = flow.Child(SubmitSplitAction)
     jobs = flow.Child(SplitJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
+
+    def get_environment_namespace(self):
+        return "Anim"

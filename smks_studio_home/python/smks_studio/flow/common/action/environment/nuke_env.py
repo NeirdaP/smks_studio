@@ -45,6 +45,7 @@ class AddNukeEnvironment(flow.Action):
 
 class NukeEnvironments(EditorEnvironments):
 
+    ICON = "nuke"
     NAMESPACE = "Nuke"
 
     create_environment = flow.Child(AddNukeEnvironment)
@@ -119,7 +120,8 @@ class NukeEnvironment(Environment):
         return "TheFoundry/Nuke"
 
     def executable_name(self):
-        return 'nuke%s.exe' % self.version.get().split('v',1)[0]
+        version = str(self.version.get())
+        return 'nuke{}.exe'.format(version.split('v', 1)[0])
 
     def setup_project_tools_path(self):
         self._env['SMKS_PROJECT_TOOLS_PATH'] = str(self.project_tools_path.get())
@@ -171,13 +173,17 @@ class NukeEnvironment(Environment):
         import smks_studio.flow.common.dcc_scripts.nuke
         import third_party.nuke_tools.nuke
 
-        td_tools_script_path = self.td_tools_script_path.get()
-        NUKE_PATH = [os.path.dirname(smks_studio.flow.common.dcc_scripts.nuke.__file__),
-                     td_tools_script_path]
+        smks_path = os.path.dirname(smks_studio.flow.common.dcc_scripts.nuke.__file__)
+        NUKE_PATH = [smks_path]
+
         if self.use_local_tools.get():
-            NUKE_PATH += [os.path.dirname(third_party.nuke_tools.nuke.__file__)]
+            NUKE_PATH.append(str(os.path.dirname(third_party.nuke_tools.nuke.__file__)))
+        else:
+            td_tools_script_path = self.td_tools_script_path.get()
+            NUKE_PATH.append(str(td_tools_script_path))
+
         if self.project_tools_path.get():
-            NUKE_PATH += [str(self.project_tools_path.get())]
+            NUKE_PATH.append(str(self.project_tools_path.get()))
 
         self._env['NUKE_PATH'] = ';'.join(NUKE_PATH).replace('\\', '/')
 

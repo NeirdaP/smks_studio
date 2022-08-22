@@ -235,10 +235,6 @@ class Sequence(TasksGroupTask):
     TYPENAME = "Sequence"
     TASK_TYPES = {
         "Layout": LayoutTask,
-        "Confo_Layout": LayoutTask,
-        "Camera": CameraTask,
-        "Animation": AnimTask,
-        "Confo_anim": ConfoAnimTask,
         "Lighting": LightingTask,
         "Compositing": CompTask
     }
@@ -256,7 +252,7 @@ class Sequence(TasksGroupTask):
 
     index = flow.Param(0).ui(hidden=True)
     montage = flow.Child(Montage)
-    status = flow.Child(ShotStatus)
+    status = flow.Child(ShotStatus).ui(hidden=True)
 
     casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)

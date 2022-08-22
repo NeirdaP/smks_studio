@@ -1,10 +1,12 @@
-# """
-#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-# """
+"""
+Standalones software
+List Action which run software without specific files or environment
+"""
 import os
 import logging
 
 from kabaret import flow
+from smks_kabaret.utils import copy_param, copy_child
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.action.edit_action import EditAction
@@ -435,16 +437,21 @@ class OpenVideoConverter(ConvertVideoAction):
     source_sound = flow.Param("").ui(editor='path', mode='r', filters="*.mp3; *.wav; *.m4a; *.flac; *.aac",
                                      placeholder="Sound File")
 
-    conversion_preset = ConvertVideoAction.conversion_preset
-    export_path = ConvertVideoAction.export_path
-    export_name = ConvertVideoAction.export_name
+    conversion_preset = copy_param(ConvertVideoAction.conversion_preset, keep_order=False)
+    export_path = copy_param(ConvertVideoAction.export_path, keep_order=False)
+    export_name = copy_param(ConvertVideoAction.export_name, keep_order=False)
+    verbose = copy_param(ConvertVideoAction.verbose, keep_order=False)
+    parameters = copy_child(ConvertVideoAction.parameters, keep_order=False)
 
     def allow_context(self, context):
         return True
 
     def source_path(self):
-        return self.source.get()
+        from smks_studio.utils.file import get_ffmpeg_sequence_pattern
+        source = self.source.get()
+        if os.path.isfile(source):
+            return get_ffmpeg_sequence_pattern(source)
+        return source
 
     def sound_path(self):
         return self.source_sound.get()
-
