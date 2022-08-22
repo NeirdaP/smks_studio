@@ -67,7 +67,7 @@ class _DisplayOption(object):
         raise NotImplementedError()
 
     def build_controls(self, ctrl_widget, parent):
-        self.w = ctrl_widget._add_check(parent, self.name())
+        self.w = ctrl_widget.add_check(parent, self.name())
         self.w.stateChanged.connect(self._on_control_change)
         self.update_controls()
 

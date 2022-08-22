@@ -138,7 +138,7 @@ class SmksChoiceEditor(ChoiceValueEditor):
         self.initStyleOption(option)
 
         # Text Margin
-        text_margin = 10
+        text_margin = 12
 
         # Draw combo box
         painter.drawComplexControl(QtWidgets.QStyle.CC_ComboBox, option)

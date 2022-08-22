@@ -1294,7 +1294,7 @@ class CreateAdditionalBksnClientAction(flow.Action):
 
 class ShowPlayBlastManager(flow.Action):
 
-    ICON = 'sequence'
+    ICON = "supa_prod"
 
     _anim = flow.Parent(2)
 
