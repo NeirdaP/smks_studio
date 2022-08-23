@@ -448,16 +448,16 @@ class PlayBlastParams(CtrlWidget):
     def _setup_and_connect(self):
         self.use_sequencer.stateChanged.connect(self._use_sequencer_changed)
 
-        self.range_tools.actions["Load Selected Time Range"].connect(self.on_set_range_from_selection)
-        self.self.range_tools.actions["Load Anim Range"].connect(self.on_set_range_from_anim)
-        self.range_tools.actions["Load Playback Range"].connect(self.on_set_range_from_playback)
-        self.self.range_tools.actions["Load Montage Range"].connect(self.on_set_range_from_montage_range)
-        self.size_tools.actions["Load Render Settings"].connect(self.on_set_range_from_render_setting)
+        self.range_tools.actions["Load Selected Time Range"].triggered.connect(self.on_set_range_from_selection)
+        self.range_tools.actions["Load Anim Range"].triggered.connect(self.on_set_range_from_anim)
+        self.range_tools.actions["Load Playback Range"].triggered.connect(self.on_set_range_from_playback)
+        self.range_tools.actions["Load Montage Range"].triggered.connect(self.on_set_range_from_montage_range)
+        self.size_tools.actions["Load Render Settings"].triggered.connect(self.on_set_range_from_render_setting)
         
         self.scale_combo.addItems([n for n, v in self.scale_options])
         self.bg_color.setEnabled(False)
         for n, v in self.bg_color_options:
-            self.bg_color_tools.actions[n].connect(lambda b, col=v: self.on_set_bg_color(col))
+            self.bg_color_tools.actions[n].triggered.connect(lambda b, col=v: self.on_set_bg_color(col))
 
         if not self.playblast_panel.manager.sequencer_is_available():
             self.use_sequencer.setEnabled(True)
@@ -963,7 +963,7 @@ class SelectShotsWindow(QtWidgets.QDialog):
         self.setLayout(layout)
 
         self.shot_list = QtWidgets.QListWidget()
-        self.shot_list.setEditTriggers(QtWidgets.QTableWidget.NoEditTriggers)
+        self.shot_list.setEditTriggers(QtWidgets.QListWidget.NoEditTriggers)
         self.shot_list.setAlternatingRowColors(True)
         self.shot_list.setFocusPolicy(QtCore.Qt.NoFocus)
         self.shot_list.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
@@ -1041,7 +1041,6 @@ class SelectShotsWindow(QtWidgets.QDialog):
         """
         Triggered when Cancel button is pressed
         Closes this window
-        :return:
         """
         self.close()
 
@@ -1592,12 +1591,12 @@ class PlayerPanel(QtWidgets.QWidget):
         self.time_line.finished.connect(self.finished)
         self.time_line.setUpdateInterval(int(1000/self.player_frame_rate))
 
-        self.frame_count = QtWidgets.QPushButton()
-        self.frame_count.setSizePolicy(QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Minimum)
-        self.frame_count.setText("1")
-        self.frame_count.setEnabled(False)
-        self.frame_count.setCheckable(True)
-        self.frame_count.clicked.connect(self.set_frame_count)
+        self.current_frame_display_button = QtWidgets.QPushButton()
+        self.current_frame_display_button.setSizePolicy(QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Minimum)
+        self.current_frame_display_button.setText("1")
+        self.current_frame_display_button.setEnabled(False)
+        self.current_frame_display_button.setCheckable(True)
+        self.current_frame_display_button.clicked.connect(self.refresh_frame_count_display)
 
         self.play_button = QtWidgets.QPushButton()
         self.play_button.setIcon(resources.get_icon(("icons.flow", "play_midnight")))
@@ -1626,7 +1625,7 @@ class PlayerPanel(QtWidgets.QWidget):
         # Create layouts to place inside widget
         control_layout = QtWidgets.QGridLayout()
         control_layout.setContentsMargins(0, 0, 0, 0)
-        control_layout.addWidget(self.frame_count, 0, 0)
+        control_layout.addWidget(self.current_frame_display_button, 0, 0)
         control_layout.addWidget(self.play_button, 1, 0)
         control_layout.addWidget(self.previous_frame_button, 1, 1)
         control_layout.addWidget(self.next_frame_button, 1, 2)
@@ -1678,22 +1677,22 @@ class PlayerPanel(QtWidgets.QWidget):
         self.set_slider_position(self.time_line.currentFrame())
         current_image = self.image_files[self.time_line.currentFrame()-1]
         self.load_frame(current_image.filePath())
-        self.set_frame_count()
+        self.refresh_frame_count_display()
 
-    def set_frame_count(self):
+    def refresh_frame_count_display(self):
         """
         Sets the frame count from the current frame of self.time_line
         """
-        if self.frame_count.isChecked():
+        if self.current_frame_display_button.isChecked():
             current_frame = str(self.time_line.currentFrame())
             tooltip = "Shot frame\n" \
-                      "Click to switch to Sequence frame"
+                      "Click to switch to Montage frame"
         else:
             current_frame = str(self.time_line.currentFrame() + self.blast.start - 1)
-            tooltip = "Sequence frame\n" \
+            tooltip = "Montage frame\n" \
                       "Click to switch to Shot frame"
-        self.frame_count.setText(current_frame)
-        self.frame_count.setToolTip(tooltip)
+        self.current_frame_display_button.setText(current_frame)
+        self.current_frame_display_button.setToolTip(tooltip)
 
     def open_sequence(self, blast):
         """
@@ -1714,7 +1713,7 @@ class PlayerPanel(QtWidgets.QWidget):
             self.enable_control_buttons()
             self.duration_changed(len(self.image_files))
             self.error_label.clear()
-            self.set_frame_count()
+            self.refresh_frame_count_display()
 
     def play(self):
         """
@@ -1774,7 +1773,7 @@ class PlayerPanel(QtWidgets.QWidget):
         Disables the control buttons (play, previous frame, next frame)
         Used when first opening the playblast manager, when no blast is selected
         """
-        for button in [self.play_button, self.previous_frame_button, self.next_frame_button, self.frame_count]:
+        for button in [self.play_button, self.previous_frame_button, self.next_frame_button, self.current_frame_display_button]:
             button.setEnabled(False)
 
     def enable_control_buttons(self):
@@ -1782,7 +1781,7 @@ class PlayerPanel(QtWidgets.QWidget):
         Enables the control buttons (play, previous frame, next frame)
         Used when opening a blast in the player
         """
-        for button in [self.play_button, self.previous_frame_button, self.next_frame_button, self.frame_count]:
+        for button in [self.play_button, self.previous_frame_button, self.next_frame_button, self.current_frame_display_button]:
             button.setEnabled(True)
 
     def duration_changed(self, duration):
