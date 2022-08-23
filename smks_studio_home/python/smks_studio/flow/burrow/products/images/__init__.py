@@ -632,7 +632,7 @@ class SendToProdTracker(ProdTrackerAction):
         import shutil
         import tempfile
         from kabaret.app import resources
-        from smks_studio.utils.file import is_image, get_sequence_pattern, get_frame_id
+        from smks_studio.utils.file import is_image, get_ffmpeg_sequence_pattern, get_frame_id
         from smks_studio.utils.file import copy_file, copy_folder
         SUPA_LOGO = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
 
