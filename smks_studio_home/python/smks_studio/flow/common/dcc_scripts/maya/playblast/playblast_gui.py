@@ -61,7 +61,7 @@ class CtrlWidget(QtWidgets.QWidget):
     
     def make_field_lb(self, label, parent):
         lb = QtWidgets.QLabel(label, parent)
-        lb.setAlignment(QtCore.Qt.AlignCenter|QtCore.Qt.AlignRight)
+        lb.setAlignment(QtCore.Qt.AlignCenter | QtCore.Qt.AlignRight)
         lb.setMinimumWidth(self._LABEL_W)
         return lb
     
@@ -80,7 +80,7 @@ class CtrlWidget(QtWidgets.QWidget):
         tool_butt = QtWidgets.QToolButton(parent)
         tool_butt.setPopupMode(tool_butt.InstantPopup)
         layout.addWidget(tool_butt)
-        tool_butt._actions = {}
+        tool_butt.actions = {}
         for tool in tools:
             if tool is None:
                 a = QtWidgets.QAction(tool_butt)
@@ -89,7 +89,7 @@ class CtrlWidget(QtWidgets.QWidget):
                 continue
             a = QtWidgets.QAction(tool, tool_butt)
             tool_butt.addAction(a)
-            tool_butt._actions[tool] = a
+            tool_butt.actions[tool] = a
         return tool_butt
     
     def add_combo(self, parent, label, *tools):
@@ -140,14 +140,12 @@ class CtrlWidget(QtWidgets.QWidget):
         sl = QtWidgets.QSlider(QtCore.Qt.Horizontal, parent)
         sl.setMinimum(min_value)
         sl.setMaximum(max_value)
-        sl.wheelEvent = lambda e: None # disable wheel event
-        sl.connect(
-            sl, 
-            QtCore.SIGNAL("valueChanged(int)"),
-            lambda v: (
-                le.setText(str(v)), le.emit(QtCore.SIGNAL("textEdited(const QString&)"), str(v))
-            )
-        )
+        sl.wheelEvent = lambda e: None  # disable wheel event
+        sl.valueChanged.connect(lambda v: (le.setText(str(v)),
+                                           le.emit(QtCore.SIGNAL("textEdited(const QString&)"),
+                                                   str(v))
+                                           )
+                                )
         layout.addWidget(sl)
         parent.layout().addLayout(layout)
         return le, sl
@@ -255,30 +253,28 @@ class PlayBlastHUDParams(object):
         self.hud_foreground = parent.add_combo(self.group, "Text Color")
         self.safe_zone = parent.add_bool(self.group, "Safe Zone")
 
-    def _setup_and_connect(self):
+    def setup_and_connect(self):
         if self.parent:
             self.hud_size.addItems(self.hud_size_values)
             self.font_size.addItems(self.font_size_values)
             self.hud_background.addItems([key for key, value in self.hud_background_values])
             self.hud_foreground.addItems([key for key, value in self.hud_foreground_values])
 
-            self.parent.connect(self.hud_background, QtCore.SIGNAL("currentIndexChanged(int)"),
-                                self.on_background_changed)
-            self.parent.connect(self.hud_foreground, QtCore.SIGNAL("currentIndexChanged(int)"),
-                                self.on_foreground_changed)
+            self.hud_background.currentIndexChanged.connect(self.on_background_changed)
+            self.hud_foreground.currentIndexChanged.connect(self.on_foreground_changed)
 
     def on_background_changed(self, index):
         self.hud_background.setStyleSheet(
-            "color: %(col)s;"%{
-                "col": QtGui.QColor(*[i*255 for i in self.hud_background_values[index][1]]).name()
-            }
+            "color: {col};".format(
+                col=QtGui.QColor(*[i*255 for i in self.hud_background_values[index][1]]).name()
+            )
         )
 
     def on_foreground_changed(self, index):
         self.hud_foreground.setStyleSheet(
-            "color: %(col)s;"%{
-                "col": QtGui.QColor(*[i*255 for i in self.hud_foreground_values[index][1]]).name()
-            }
+            "color: {col};".format(
+                col=QtGui.QColor(*[i*255 for i in self.hud_foreground_values[index][1]]).name()
+            )
         )
 
     def set_defaults(self):
@@ -302,7 +298,7 @@ class PlayBlastParams(CtrlWidget):
     class ParamError(Exception):
         def __init__(self, param_name):
             super(PlayBlastParams.ParamError, self).__init__(
-                "The value for the %r parameter is not valid."%param_name
+                "The value for the {} parameter is not valid.".format(param_name)
             )
     
     _LABEL_W = 100
@@ -423,7 +419,7 @@ class PlayBlastParams(CtrlWidget):
         group = self.add_group("Display")
         self.bg_color, self.bg_color_tools = self.add_int(
             group, "BG Color",
-            *[ n for n, v in self.bg_color_options ]
+            *[n for n, v in self.bg_color_options]
         )
         self.display_combo = self.add_combo(group, "Config")
 
@@ -438,7 +434,7 @@ class PlayBlastParams(CtrlWidget):
         self.supa_distord_compatible = self.add_bool(group, "Supa Distord Compatible")
 
         reset_butt, = self.add_buttons(self, "Reset Options")
-        self.connect(reset_butt, QtCore.SIGNAL("clicked(bool)"), self.set_defaults)
+        reset_butt.clicked.connect(self.set_defaults)
 
         self.layout().addStretch(10)
 
@@ -450,34 +446,16 @@ class PlayBlastParams(CtrlWidget):
     def _setup_and_connect(self):
         self.use_sequencer.stateChanged.connect(self._use_sequencer_changed)
 
-        self.connect(
-            self.range_tools._actions["Load Selected Time Range"], QtCore.SIGNAL("triggered(bool)"),
-            self.on_set_range_from_selection
-        )
-        self.connect(
-            self.range_tools._actions["Load Anim Range"], QtCore.SIGNAL("triggered(bool)"),
-            self.on_set_range_from_anim
-        )
-        self.connect(
-            self.range_tools._actions["Load Playback Range"], QtCore.SIGNAL("triggered(bool)"),
-            self.on_set_range_from_playback
-        )
-        self.connect(
-            self.range_tools._actions["Load Montage Range"], QtCore.SIGNAL("triggered(bool)"),
-            self.on_set_range_from_montage_range
-        )
-        self.connect(
-            self.size_tools._actions["Load Render Settings"], QtCore.SIGNAL("triggered(bool)"),
-            self.on_set_range_from_render_setting
-        )
+        self.range_tools.actions["Load Selected Time Range"].connect(self.on_set_range_from_selection)
+        self.self.range_tools.actions["Load Anim Range"].connect(self.on_set_range_from_anim)
+        self.range_tools.actions["Load Playback Range"].connect(self.on_set_range_from_playback)
+        self.self.range_tools.actions["Load Montage Range"].connect(self.on_set_range_from_montage_range)
+        self.size_tools.actions["Load Render Settings"].connect(self.on_set_range_from_render_setting)
         
-        self.scale_combo.addItems([ n for n, v in self.scale_options ])
+        self.scale_combo.addItems([n for n, v in self.scale_options])
         self.bg_color.setEnabled(False)
         for n, v in self.bg_color_options:
-            self.connect(
-                self.bg_color_tools._actions[n], QtCore.SIGNAL("triggered(bool)"),
-                lambda b, col=v: self.on_set_bg_color(col)
-            )
+            self.bg_color_tools.actions[n].connect(lambda b, col=v: self.on_set_bg_color(col))
 
         if not self.playblast_panel.manager.sequencer_is_available():
             self.use_sequencer.setEnabled(True)
@@ -485,9 +463,9 @@ class PlayBlastParams(CtrlWidget):
         self.camera.addItems(self.playblast_panel.manager.get_available_cameras())
         self.sound.addItems(["*", ""] + self.playblast_panel.manager.get_available_audios())
 
-        self.display_combo.addItems([ n for n, v in self.display_configs ])
+        self.display_combo.addItems([n for n, v in self.display_configs])
 
-        self.hud_options._setup_and_connect()
+        self.hud_options.setup_and_connect()
 
     def set_defaults(self):
         self.set_default_range()
@@ -588,9 +566,7 @@ class PlayBlastParams(CtrlWidget):
     
     def on_set_bg_color(self, v):
         self.bg_color.setStyleSheet(
-            "color: %(col)s; background-color: %(col)s; "%{
-                "col": QtGui.QColor(*[i*255 for i in v]).name()
-            }
+            "color: {col}; background-color: {col}; ".format(col=QtGui.QColor(*[i*255 for i in v]).name())
         )
         self.bg_color.setText(",".join([str(i) for i in v]))
 
@@ -612,24 +588,24 @@ class PlayBlastParams(CtrlWidget):
         
         try:
             ret["supa_distord_compatible"] = self.supa_distord_compatible.isChecked()
-        except:
+        except Exception:
             raise self.ParamError("supa distord compatible")
 
         try:
             ret["start"] = int(self.start.text())
-        except:
+        except Exception:
             raise self.ParamError("Start Frame")
         
         try:
             ret["end"] = int(self.end.text())
-        except:
+        except Exception:
             raise self.ParamError("End Frame")
 
         ret["use_sequencer"] = self.use_sequencer.isChecked()
 
         try:
             ret["camera"] = self.camera.currentText()
-        except Exception as e:
+        except Exception:
             raise self.ParamError("Camera")
 
         sound = self.sound.currentText()
@@ -645,44 +621,44 @@ class PlayBlastParams(CtrlWidget):
         
         try:
             ret["width"] = int(self.width.text())
-        except:
+        except Exception:
             raise self.ParamError("Width")
         
         try:
             ret["height"] = int(self.height.text())
-        except:
+        except Exception:
             raise self.ParamError("Height")
         
         try:
             ret["scale"] = self.scale_options[self.scale_combo.currentIndex()][1]
-        except:
+        except Exception:
             raise self.ParamError("Scale")
         
         try:
             ret["bg_color"] = [float(i) for i in self.bg_color.text().split(",")]
-        except:
+        except Exception:
             raise self.ParamError("BG Color")
         
         try:
             ret["display_types"] = self.display_configs[self.display_combo.currentIndex()][1]
-        except:
+        except Exception:
             raise self.ParamError("Display Config")
         
         try:
             ret["display_options"] = [
                 (display_option.__class__.__name__, display_option.active) for display_option in self.display_options
             ]
-        except:
+        except Exception:
             raise self.ParamError("Display Options")
 
         try:
             ret["display_grid"] = self.display_grid.isChecked()
-        except:
+        except Exception:
             raise self.ParamError("Display Options")
 
         try:
             ret["hud_options"] = self.hud_options.get_params()
-        except:
+        except Exception:
             raise self.ParamError("Display Options")
 
         return ret
@@ -748,10 +724,7 @@ class PlayblastHistory(QtWidgets.QTableWidget):
         self.resize(600, 600)
 
         self.itemSelectionChanged.connect(self.selection_changed)
-        self.connect(
-            self, QtCore.SIGNAL("customContextMenuRequested(QPoint)"),
-            self.on_popup
-        )
+        self.customContextMenuRequested.connect(self.on_popup)
 
     def selection_changed(self):
         """
@@ -1001,7 +974,6 @@ class StatusComboBox(QtWidgets.QComboBox):
 
         draw_text(painter, option, self.currentText(), text_background_color, text_margin)
 
-
     def sizeHint(self):
         return QtCore.QSize(100, 35)
 
@@ -1152,7 +1124,6 @@ class ShotStatusLine(QtWidgets.QHBoxLayout):
             self.combo_box.setCurrentIndex(default_index)
         self.status = self.combo_box.currentText()
         self.combo_box.currentTextChanged.connect(self.status_changed)
-
 
         self.line_edit = ClickableLineEdit()
         self.line_edit.setReadOnly(True)
@@ -1310,7 +1281,7 @@ class PublishWindow(QtWidgets.QDialog):
             else:
                 QtWidgets.QMessageBox.critical(
                     self, "SupaBlast Manager - Publish", "<h3>" + check_message +
-                                                  "</h3><h4>Blast Publishing cancelled",
+                          "</h3><h4>Blast Publishing cancelled",
                     QtWidgets.QMessageBox.Ok
                 )
                 return
@@ -1323,7 +1294,7 @@ class PublishWindow(QtWidgets.QDialog):
         info_label.setStyleSheet("background-color: {};"
                                  "color: {};"
                                  "padding: 3px;".format(TERTIARY_COLOR,
-                                                    HIGHLIGHT_COLOR))
+                                                        HIGHLIGHT_COLOR))
 
         comment_label = QtWidgets.QLabel("Comment")
         comment_label.setToolTip("Comment of the publish")
