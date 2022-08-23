@@ -82,8 +82,6 @@ class GotoCaseAction(SmksAction):
     @classmethod
     def ensure_case_lighting(cls, shot):
         if not os.path.exists(shot.lighting.scene.path()):
-            shot.lighting.on_validate_options.submit_render.set(False)
-            shot.comp.on_validate_options.submit_render.set(False)
             shot.anim.initialize.submit_for_workcase()
 
     def get_existing_case(self):
