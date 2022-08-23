@@ -9,6 +9,8 @@ from datetime import datetime
 
 from qtpy import QtCore
 from qtpy import QtGui, QtWidgets
+
+from qt_utils.combo_box import ColoredComboBox
 from smks_studio.utils import color
 
 from . import playblast_manager
@@ -941,43 +943,6 @@ class PlayblastHistory(QtWidgets.QTableWidget):
         PublishWindow(self.session, self.oid, self.playblast_panel, blast)
 
 
-class StatusComboBox(QtWidgets.QComboBox):
-
-    def __init__(self, statuses, statuses_colors, parent=None):
-        from smks_kabaret.app.ui.gui.widgets.editors.smks_choice_editor import ComboBoxItemDelegate
-        super(StatusComboBox, self).__init__(parent)
-
-        self.addItems(statuses)
-        for i, status in enumerate(statuses):
-            status_color = statuses_colors.get(status)
-            self.setItemData(i, status_color, QtCore.Qt.BackgroundRole)
-
-        self.setItemDelegate(ComboBoxItemDelegate())
-
-    def paintEvent(self, event):
-        from smks_kabaret.app.ui.gui.widgets.editors.smks_choice_editor import draw_text
-        # Initialize options with app settings
-        painter = QtWidgets.QStylePainter(self)
-        option = QtWidgets.QStyleOptionComboBox()
-        option.initFrom(self)
-
-        self.initStyleOption(option)
-
-        # Text Margin
-        text_margin = 12
-
-        # Draw combo box
-        painter.drawComplexControl(QtWidgets.QStyle.CC_ComboBox, option)
-
-        # Get background color
-        text_background_color = self.currentData(QtCore.Qt.BackgroundRole)
-
-        draw_text(painter, option, self.currentText(), text_background_color, text_margin)
-
-    def sizeHint(self):
-        return QtCore.QSize(100, 35)
-
-
 class SelectShotsWindow(QtWidgets.QDialog):
 
     """
@@ -1116,7 +1081,7 @@ class ShotStatusLine(QtWidgets.QHBoxLayout):
 
         self.publish_window = publish_window
 
-        self.combo_box = StatusComboBox(statuses, colors)
+        self.combo_box = ColoredComboBox(statuses, colors)
         self.combo_box.setMinimumWidth(80)
         self.combo_box.setToolTip("Shot status")
         self.combo_box.setSizePolicy(QtWidgets.QSizePolicy.Maximum, QtWidgets.QSizePolicy.Maximum)
@@ -1315,7 +1280,7 @@ class PublishWindow(QtWidgets.QDialog):
             label.setAlignment(QtCore.Qt.AlignCenter)
         self.status_choices = self.work.publish.status.choices()
         self.color_choices = self.work.publish.status.colors()
-        self.status_combo_box = StatusComboBox(self.status_choices, self.color_choices)
+        self.status_combo_box = ColoredComboBox(self.status_choices, self.color_choices)
 
         button_layout = QtWidgets.QHBoxLayout()
         self.cancel_button = QtWidgets.QPushButton("Cancel")
