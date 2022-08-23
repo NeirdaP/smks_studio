@@ -42,6 +42,26 @@ def remove_keys(first, last, messager):
     cmds.cutKey(time=(first, last), option='keys')
 
 
+def remove_objects_animation_keys(objects, first=None, last=None, messager=None):
+    """
+    Remove all keyframes of the given objects in the given range. To remove
+    all keyframes, set first and last to None (default behavior)
+    :param list[str] objects: list of objects of which keyframes must be removed
+    :param first: first frame to take
+    :param last: last frame to take
+    """
+    if not messager:
+        messager = utils.print_message
+    messager('Remove keys from {} to {} of {} objects'.format(
+        first, last, len(objects))
+    )
+
+    time = ()
+    if first is not None and last is not None:
+        time = (first, last)
+    cmds.cutKey(objects, time=time, option='keys')
+
+
 def animated_attributes(first, last):
     attributes = set()
     for object in cmds.ls(["*", "*::*"], transforms=True):
@@ -57,15 +77,23 @@ def animated_attributes(first, last):
     return attributes
 
 
-def shift_keys(first, last, time_shift, messager):
-    messager('Shift keys from %r to %r by %r' % (first, last, time_shift))
+def offset_keyframes(first, last, time_offset, messager):
+    messager('Offset keys from %r to %r by %r' % (first, last, time_offset))
 
-    first, last, time_shift = int(first), int(last), int(time_shift)
+    first, last, time_offset = int(first), int(last), int(time_offset)
     for attr in animated_attributes(first, last):
         try:
-            cmds.keyframe(attr, edit=True, relative=True, timeChange=time_shift, time=(first, last))
+            cmds.keyframe(attr, edit=True, relative=True, timeChange=time_offset, time=(first, last), option="segmentOver")
         except Exception as e:
-            messager("\t Cannot shift %s: %s" % (attr, e))
+            messager("\t Cannot offest %s: %s\t\tTrying another way..." % (attr, e))
+            object, attr = attr.rsplit('.', 1)
+            try:
+                cmds.cutKey(object, attribute=attr, time=(first, last), option="keys")
+                cmds.pasteKey(object, attribute=attr, time=(first+time_offset, last+time_offset), option="replace")
+            except Exception as e2:
+                messager("\t\tFailed: %s" % e2)
+            else:
+                messager("\t\tSucceed.")
 
 
 def add_to_bksn(objects, bksn_set_name, messager=None):
@@ -147,21 +175,27 @@ def init_setup_with_body_template(maya_settings, body_template, setup_filename, 
     utils.save_scene()
 
 
-def shift_time(start, end, time_shift, messager=None):
+def offset_time(start, end, time_offset, messager=None):
+    """
+    Offsets animation and simulation times by time_offset into the given range.
+    Also offsets Alembic Bake, Particle Simulation (nParticle), Point Emitter
+    :param start:
+    :param end:
+    """
     messager = messager or utils.print_message
 
     if has_keyframes(start, end):
         try:
-            shift_keys(start, end, time_shift, messager)
+            offset_keyframes(start, end, time_offset, messager)
         except RuntimeError as e:
             messager("ERROR: %r" % e)
 
     for node in (cmds.ls(type="AlembicNode") + cmds.ls(type="audio")):
         offset_value = cmds.getAttr('{0}.offset'.format(node))
-        camera_offset = offset_value + time_shift
+        camera_offset = offset_value + time_offset
         cmds.setAttr('{0}.offset'.format(node), camera_offset)
 
-    to_shift = []
+    to_offset = []
 
     for particule in cmds.ls(type="nParticle"):
         attribute = "%s.startFrame" % particule
@@ -169,7 +203,7 @@ def shift_time(start, end, time_shift, messager=None):
         while connection and 'animCurve' not in cmds.objectType(connection[0].split('.')[0]):
             attribute = connection[0]
             connection = cmds.listConnections(attribute, s=True, d=False, plugs=True)
-        to_shift.append(attribute)
+        to_offset.append(attribute)
 
     for particule in cmds.ls(type="pointEmitter"):
         attribute = "%s.rate" % particule
@@ -179,33 +213,55 @@ def shift_time(start, end, time_shift, messager=None):
             connection = cmds.listConnections(attribute.split('.output')[0].split('.outColor')[0], s=True, d=False,
                                               plugs=True)
         if 'frame' in attribute.lower():
-            to_shift.append(attribute)
+            to_offset.append(attribute)
 
-    for attribute in to_shift:
+    for attribute in to_offset:
         keyframes = cmds.keyframe(attribute, q=True, valueChange=True, timeChange=True)
         if keyframes:
             for i in range(int(len(keyframes) / 2)):
                 key_i = i * 2
                 time, value = keyframes[key_i], keyframes[key_i + 1]
-                cmds.keyframe(attribute, e=True, time=(time, time), valueChange=value + time_shift)
+                cmds.keyframe(attribute, e=True, time=(time, time), valueChange=value + time_offset)
         else:
-            cmds.setAttr(attribute, cmds.getAttr(attribute) + time_shift)
+            cmds.setAttr(attribute, cmds.getAttr(attribute) + time_offset)
 
 
 def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                  references, original_first=None, original_last=None,
-                 to_delete=None, messager=None):
+                 to_delete=None, split_visitor=None, messager=None):
+    """
+    Cut a scene according to given range and send it to a new scene.
+    The animations are shifted to bring the given range to the start of the scene.
+    It Also unloads references that are not used.
+
+    :param layout_scene: source scene file to split
+    :param anim_scene: destination scene
+    :param shots_start_frame: start frame
+    :param first: start frame to take
+    :param last: last frame to take
+    :param dict[str, bool] references: dict of reference to keep
+    :param original_first: first frame of the layout
+    :param original_last: last frame of the layout
+    :param to_delete: additional objects to delete
+    :param split_visitor: additional process to execute before saving new scene
+    :param messager: messager printer
+    :return:
+    """
+
     messager = messager or utils.print_message
 
     messager(
-        'Spliting %s for %r [%s->%s] (start_override: %r)' % (layout_scene, anim_scene, first, last, shots_start_frame))
+        'Spliting %s for %r [%s->%s] (start_override: %r)' % (layout_scene, anim_scene, first, last, shots_start_frame)
+    )
     messager(' references: %r' % references)
 
     utils.open_scene(layout_scene, None, messager)
     if original_first is None or original_last is None:
-        original_first, original_last = utils.get_range(messager)
+        original_first, original_last = utils.get_range()
+
+    messager("\t Original scene: {} -> {}".format(original_first, original_last))
     duration = last - first
-    shift_value = start_frame_to_keep = end_frame_to_keep = 0
+    offset_value = start_frame_to_keep = end_frame_to_keep = 0
 
     for namespace, to_load in references.items():
         if not to_load:
@@ -222,11 +278,13 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                 ))
 
     if shots_start_frame:
-        shift_value = shots_start_frame - first
-        start_frame_to_keep = int(original_first - duration + shift_value)
-        end_frame_to_keep = int(original_last + duration - shift_value)
+        # destination - start
+        offset_value = shots_start_frame - (original_first + first - 1)
+        start_frame_to_keep = int(original_first - duration)
+        end_frame_to_keep = int(original_last + duration)
 
-        shift_time(start_frame_to_keep, end_frame_to_keep, shift_value, messager)
+        if offset_value != 0:
+            offset_time(start_frame_to_keep, end_frame_to_keep, offset_value, messager)
 
         utils.set_range(shots_start_frame, shots_start_frame + duration, messager)
     else:
@@ -247,8 +305,11 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     except RuntimeError:  # There are no more commands to undo.
         pass
 
-    if shift_value:
-        shift_time(start_frame_to_keep-duration, end_frame_to_keep + duration, -shift_value, messager)
+    if offset_value:
+        offset_time(
+            start_frame_to_keep - duration, end_frame_to_keep + duration + offset_value,
+            -offset_value, messager
+        )
     utils.set_range(original_first, original_last, messager)
 
 

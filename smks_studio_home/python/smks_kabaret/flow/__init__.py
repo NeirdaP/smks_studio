@@ -335,6 +335,7 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
 
     def __init__(self, parent, name):
         super(SmksObject, self).__init__(parent, name)
+        self._logger = None
         try:
             monkey_override = self.root().project().get_object_monkey_patch(self)
         except Exception as e:
@@ -370,6 +371,14 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         import hashlib
         hash_object = hashlib.md5(self.oid().encode())
         return int(hash_object.hexdigest(), 16)
+
+    @property
+    def logger(self):
+        if not self._logger:
+            self._logger = logging.getLogger(
+                "kabaret." + self.__module__
+            )
+        return self._logger
 
     def hex_hash(self):
         """
