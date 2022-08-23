@@ -82,6 +82,15 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                                        shots_by_status,
                                        preset=None,
                                        comment=""):
+        """
+        Sends layout to prod tracker, then splits it and sends it to prod tracker
+        from a dict of statuses containing shots
+        :param dict or str prod_tracker_task_id: prod tracker task id from kitsu
+        :param str status: status of the layout
+        :param dict shots_by_status: {status: [shots])}
+        :param preset: conversion preset
+        :param comment: Comment to add to the layout
+        """
 
         sequence = self._task.get_shot()
         film = sequence.get_film()
@@ -114,6 +123,15 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                                                sequence_name,
                                                shots_by_status,
                                                preset=None):
+
+        """
+        Splits to prod tracker with a dict of statuses containing shots
+        :param str task_name: name of the task
+        :param str film_name: name of the film
+        :param str sequence_name: name of the sequence
+        :param dict shots_by_status: {status: [shots])}
+        :param preset: conversion preset
+        """
 
         import glob
         import json
