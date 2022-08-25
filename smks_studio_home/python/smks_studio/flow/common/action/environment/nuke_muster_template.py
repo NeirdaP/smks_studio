@@ -391,8 +391,10 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
             del self.session
             self.session = None
         if exitCode != 0:
-            return MTemplateAPI.MTemplateError(exitCode, "Exit code %d different from expected 0 value" % exitCode,
-                                               MTemplateAPI.MTemplateError.kTemplateErrorTypeWarning)
+            return MTemplateAPI.MTemplateError(
+                exitCode, "Exit code %d different from expected 0 value" % exitCode,
+                MTemplateAPI.MTemplateError.kTemplateErrorTypeWarning
+            )
 
         return MTemplateAPI.MTemplateError()
 

@@ -1,0 +1,354 @@
+import logging
+import os
+import json
+import sys
+
+from kabaret import flow
+from smks_kabaret.flow import SmksAction
+
+from .. import Dispatcher
+
+
+class OpenMonitor(SmksAction):
+
+    ICON = "deadline"
+
+    _deadline = flow.Parent()
+
+    def run(self, button):
+        import subprocess
+        bin_folder = os.path.join(self._deadline.client_path.get(), "bin")
+        subprocess.Popen([os.path.join(bin_folder, "deadlinelauncher"), "-monitor"],
+                         cwd=bin_folder)
+
+
+class Deadline(Dispatcher):
+
+    ICON = "deadline"
+
+    repository_path = flow.Param(r"\\supadispatch\C$\DeadlineRepository10")
+    client_path = flow.Computed()
+    open_monitor = flow.Child(OpenMonitor)
+
+    def compute_child_value(self, child_value):
+        if child_value is self.client_path:
+            install_paths = [
+                os.getenv("PROGRAMFILES"), os.getenv("PROGRAMFILES(X86)"),
+                "C:\\software", "C:\\", "E:\\", "I:\\bin"
+            ]
+            for install_path in install_paths:
+                if os.path.isdir(os.path.join(install_path, "Thinkbox", "Deadline10", "bin")):
+                    self.client_path.set(os.path.join(install_path, "Thinkbox", "Deadline10"))
+                    return
+            self.client_path.set("Cannot Find Deadline Client !")
+
+    def check_connection(self):
+        return len(os.listdir(self.repository_path.get())) > 0
+
+    def fetch_pools(self, update=False):
+        """
+        in Deadline we use "groups" to dispatch job, the Deadline "pools"
+        are used to prioritize workers over projects
+        :param update:
+        """
+        from .deadline_command import fetch_groups
+        return [g.upper() for g in fetch_groups(self.client_path.get())]
+
+    def ensure_pool_exists(self, pool):
+        """
+        Create pool if not exists
+        """
+        from .deadline_command import ensure_pool_exists
+        return ensure_pool_exists(self.client_path.get(), pool)
+
+    def get_jobs_paths(self, jobs_ids):
+        from .deadline_command import get_jobs_names
+        return [
+            "{}/{}".format(self.root().project().name(), name)
+            for name in get_jobs_names(self.client_path.get(), jobs_ids)
+        ]
+
+    def get_api_path(self):
+        return os.path.join(self.repository_path.get(), "api", "python")
+
+    def install_api(self):
+        path = self.get_api_path()
+        if path not in sys.path:
+            self.logger.debug("Installing Deadline API from {}".format(path))
+            sys.path.append(path)
+
+        import Deadline
+
+        return Deadline
+
+    def make_job_files(
+        self, plugin_name, job_name, source_file, destination_path,
+        frames, pool, group, job_path, department, priority, job_env,
+        job_specific_params, paused=True
+    ):
+        """
+        https://docs.thinkboxsoftware.com/products/deadline/10.1/1_User%20Manual/manual/manual-submission.html
+        """
+        import tempfile
+        job_info_file = tempfile.NamedTemporaryFile(suffix="job_info.job", delete=False).name
+        plugin_info_file = tempfile.NamedTemporaryFile(suffix="plugin_info.job", delete=False).name
+
+        content = [
+            "Plugin={}\n".format(plugin_name),
+            "Name={}\n".format(job_name),
+            "SceneFile={}\n".format(source_file),
+            "OutputDirectory0={}\n".format(destination_path),
+            "Frames={}\n".format(frames),
+            "Pool={}\n".format(pool),
+            "Department={}\n".format(department),
+            "Group={}\n".format(group.lower()),
+            "Priority={}\n".format(priority),
+            "ExtraInfo0={}\n".format('/'.join(job_path))
+        ]
+
+        if paused:
+            content.append("InitialStatus=Suspended\n")
+
+        for i, key_value in enumerate(job_env.items()):
+            content.append("EnvironmentKeyValue{}={}={}\n".format(i, key_value[0], key_value[1]))
+
+        with open(job_info_file, 'w') as fp:
+            fp.writelines(content)
+
+        content = []
+
+        for key, value in job_specific_params.items():
+            content.append("{}={}\n".format(key, value))
+
+        with open(plugin_info_file, 'w') as fp:
+            fp.writelines(content)
+
+        return job_info_file, plugin_info_file
+
+    def get_job_name(self, project_name, scene_path, version, cam_name, render_name):
+        scene_name = os.path.basename(scene_path).split('=')[-1]
+        return '%s %s (%s) %s' % (
+            project_name,
+            scene_name,
+            "Render " + version,
+            render_name
+        )
+
+    def submit_blender_render_job(
+            self, template_id, dept, asset_name,
+            scene_object, render_folders, render_basename, version, engine, cam_name,
+            frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
+            environment, template_params, layers=None, pools='SUPA_ALL', priority=1,
+            packet_size=5, paused=True, job_folder_path=[], job_name_suffix=''
+    ):
+        from .deadline_command import submit_jobs
+        import json
+
+        logger = logging.getLogger('kabaret.smks_studio.deadline')
+        messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
+
+        # Muster API in no unicode compatible :/
+        dept = str(dept)
+        group = pools
+
+        cam_name = str(cam_name)
+        format = str(format)
+
+        scene_oid = str(scene_object.oid())
+
+        project_name = str(self.root().project().name())
+        vs_system = self.root().project().versioning_system()
+        pool = project_name
+
+        # Set the version on the files we render:
+        messager("Getting scene\nprogress:10")
+        try:
+            valid_version = scene_object.get_valid_versions()[1]  # first is HEAD
+        except IndexError:
+            logger.error("Cannot send this scene in Muster, there is no VALID versions !")
+            return
+
+        scene_path = str(scene_object.get_version_path(version=valid_version, in_repo=True))
+
+        vs_system.add_version_to_version(scene_object, "RENDER_" + version, vs_system.get_valid_version())
+
+        scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0].split('=', 1)[-1]
+
+        # Blender render options are limited so we defined env variables which will be handled
+        # by smks_studio.flow.burrow.work_files.blender.lighting.LightingContext
+        jobs = []
+        global_job_env = environment.get_env(scene_object.get_context_node(), for_rendering=True)
+        global_job_env['SMKS_BLENDER_RENDER_FORMAT'] = str(format)
+        global_job_env['SMKS_BLENDER_RENDER_WIDTH'] = str(image_width)
+        global_job_env['SMKS_BLENDER_RENDER_HEIGHT'] = str(image_height)
+        global_job_env['SMKS_BLENDER_RENDER_FPS'] = str(fps)
+        global_job_env['SMKS_BLENDER_RENDER_ENGINE'] = engine
+        global_job_env['SMKS_BLENDER_RENDER_CAM'] = cam_name
+        global_job_env['SMKS_BLENDER_RENDER_SETTINGS_OVERRIDE'] = json.dumps(settings_override)
+        global_job_env['SMKS_BLENDER_USE_SCENE_SETTINGS'] = str(use_scene_settings)
+        global_job_env['SMKS_BLENDER_RENDER_METADATA'] = "Version : {}".format(valid_version)
+
+        if not layers:
+            layers = ['']
+
+        job_group = ""
+        if job_folder_path:
+            job_path = job_folder_path
+        else:
+            job_path = [self.root().project().name()]
+
+        kabaret_args = json.dumps(self.root().session().cmds.Cluster.get_connection_info())
+
+        for layer in layers:
+            messager("Configure Job for %s %s\nprogress:%r" % (cam_name, layer, 20))
+
+            destination_folder = render_folders.ensure_version_exists(version, in_repo=True)
+            job_name = self.get_job_name('', scene_path, version, '', layer) + \
+                                 job_name_suffix
+
+            job_env = global_job_env.copy()
+            job_env['SMKS_BLENDER_RENDER_LAYER'] = str(layer)
+
+            job = self.make_job_files(
+                "SmksBlender", job_name, scene_path, destination_folder, frames,
+                pool, group, job_path, dept, priority, job_env, dict(
+                    SceneFile=scene_path,
+                    OutputDirPath=destination_folder,
+                    OutputFilename=render_basename,
+                    KabaretClusterArgs=kabaret_args,
+                    EnvOID=environment.oid() if environment else ''
+                ),
+                paused
+            )
+            jobs.append(job)
+
+        messager("Submitting jobs\nprogress:%r" % 70)
+        self.ensure_pool_exists(pool)
+        jobs_id = submit_jobs(self.client_path.get(), jobs)
+
+        messager("Submitted\nprogress:100")
+        return jobs_id
+
+    def submit_nuke_job(self, template_id, dept, project_tools_path, script_object, render_folders,
+                        version, render_node_names, first, last, step, image_extension, environment,
+                        template_params, width, height, color_space="", pools='SUPA_ALL',
+                        priority=1, packet_size=5, paused=True, all_in_one=False,
+                        job_path_method=Dispatcher.JOB_PATH_METHOD.DEPARTMENT_BY_TASK):
+        from .deadline_command import submit_jobs
+        import smks_studio.flow.common.dcc_scripts.nuke.py_render.out_config as out_config
+
+        logger = logging.getLogger('kabaret.smks_studio.deadline')
+        messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
+
+        # Muster API in no unicode compatible :/
+        dept = str(dept)
+        group = str(pools)
+
+        scene_oid = str(script_object.oid())
+
+        project_name = str(self.root().project().name())
+        vs_system = self.root().project().versioning_system()
+        pool = project_name
+
+        # Set the version on the files we render:
+        messager("Getting scene\nprogress:10")
+        try:
+            valid_version = script_object.get_valid_versions()[1]  # first is HEAD
+        except IndexError:
+            logger.error("Cannot send this scene in Muster, there is no VALID versions !")
+            return
+
+        scene_path = str(script_object.get_version_path(version=valid_version, in_repo=True))
+
+        vs_system.add_version_to_version(script_object, "RENDER_" + version,
+                                         vs_system.get_valid_version())
+
+        script_basename = os.path.split(scene_path)[-1].split('.', 1)[0].split('=', 1)[-1]
+
+        # Blender render options are limited so we defined env variables which will be handled
+        # by smks_studio.flow.burrow.work_files.blender.lighting.LightingContext
+        jobs = []
+        global_job_env = environment.get_env(script_object.get_context_node(), for_rendering=True)
+        global_job_env['SMKS_RENDER_OUT_WIDTH'] = str(width)
+        global_job_env['SMKS_RENDER_OUT_HEIGHT'] = str(height)
+        global_job_env['SMKS_RENDER_OUT_CONFIG_NAME'] = image_extension
+        global_job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
+
+        frames = self.format_frames_value_from_range(first, last, step)
+
+        job_group = ""
+        if job_path_method == self.JOB_PATH_METHOD.DEPARTMENT_BY_TASK:
+            job_path = self.job_folder_path(project_name, dept, script_object)
+        else:
+            job_path = self.job_folder_path_task_by_department(project_name, dept, script_basename)
+
+        kabaret_args = json.dumps(self.root().session().cmds.Cluster.get_connection_info())
+        i = 0
+        max = len(render_node_names)
+
+        render_images = dict()
+        for render_node_name in render_node_names:
+            messager("Configure Job for %r\nprogress:%r" % (render_node_name, 20 + i * 50 / max))
+
+            output_folder = render_folders.get_folder_from_scene_name_and_render_name(
+                script_basename, render_node_name, True
+            )
+            img_basename = os.path.basename(output_folder.path())
+
+            destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
+            image_name = os.path.join(destination_folder, img_basename) + '.%04d'
+            if image_extension:
+                image_name += '.' + out_config.get_config_extension(image_extension)
+            render_images[render_node_name] = image_name
+            i += 1
+
+        messager("Configure Jobs\nprogress:80")
+        if all_in_one:
+            job_env = global_job_env.copy()
+            job_name = self.get_job_name(project_name, script_basename, version, '', 'ALL-IN-ONE')
+            destination_folder = render_folders.path()
+
+            for render_node_name, image_name in render_images.items():
+                render_env_var = 'SMKS_RENDER_OUT_PATH_{}'.format(render_node_name)
+                job_env[render_env_var] = image_name.replace('=', self.EQ_TOKEN)
+
+            job = self.make_job_files(
+                "SmksNuke", job_name, scene_path, destination_folder, frames,
+                pool, group, job_path, dept, priority, job_env, dict(
+                    SceneFile=scene_path,
+                    KabaretClusterArgs=kabaret_args,
+                    EnvOID=environment.oid() if environment else ''
+                ),
+                paused
+            )
+            jobs.append(job)
+        else:
+            for render_node_name, image_name in render_images.items():
+                destination_folder = os.path.dirname(image_name)
+
+                job_env = global_job_env.copy()
+                render_env_var = 'SMKS_RENDER_OUT_PATH_{}'.format(render_node_name)
+                job_env[render_env_var] = image_name.replace('=', self.EQ_TOKEN)
+
+                job_name = self.get_job_name(project_name, script_basename, version, '', render_node_name)
+                # img_basename = script_basename + '-Render_' + render_node_name
+                # output_folder = render_folders.get_folder(img_basename, True)
+
+                job = self.make_job_files(
+                    "SmksNuke", job_name, scene_path, destination_folder, frames,
+                    pool, group, job_path, dept, priority, job_env, dict(
+                        SceneFile=scene_path,
+                        KabaretClusterArgs=kabaret_args,
+                        WriteNode=render_node_name,
+                        EnvOID=environment.oid() if environment else ''
+                    ),
+                    paused
+                )
+                jobs.append(job)
+
+        messager("Submitting jobs\nprogress:%r" % 70)
+        self.ensure_pool_exists(pool)
+        jobs_id = submit_jobs(self.client_path.get(), jobs)
+
+        messager("Submitted\nprogress:100")
+        return jobs_id

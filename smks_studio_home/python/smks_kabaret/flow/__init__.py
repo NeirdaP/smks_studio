@@ -380,8 +380,9 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
     @property
     def logger(self):
         if not self._logger:
+            module = self.__module__
             self._logger = logging.getLogger(
-                "kabaret." + self.__module__
+                "kabaret." + module
             )
         return self._logger
 
@@ -472,6 +473,19 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
     message = flow.SessionParam().ui(editor='label', wrap=True).ui(editable=False, label='',
                                                                    tooltip='')
+
+    def __init__(self, parent, name):
+        super(SmksAction, self).__init__(parent, name)
+        self._logger = None
+
+    @property
+    def logger(self):
+        if not self._logger:
+            module = self.__module__
+            self._logger = logging.getLogger(
+                "kabaret." + module
+            )
+        return self._logger
 
     def allow_context(self, context):
         from smks_kabaret.flow.user import UserType

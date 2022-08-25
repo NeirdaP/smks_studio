@@ -3,7 +3,7 @@
 from smks_kabaret.flow import SmksObject
 
 from smks_studio.flow.supalib.browser import OpenLibraryBrowserAction, get_default_library
-from smks_studio.flow.muster import OpenMusterConsoleAction
+from smks_studio.flow.common.dispatcher.muster import OpenMusterConsoleAction
 
 from smks_studio.flow.common.action.standalones import *
 

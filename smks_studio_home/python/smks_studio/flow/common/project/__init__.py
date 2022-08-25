@@ -145,6 +145,9 @@ class SmksProject(SmksObject, FolderMixin):
     def production_tracker_client(self, auto_connect=False):
         return None
 
+    def dispatcher(self):
+        return None
+
     def versioning_system(self):
         """
         :rtype: smks_studio.flow.common.file.versioning.VersioningSystem
