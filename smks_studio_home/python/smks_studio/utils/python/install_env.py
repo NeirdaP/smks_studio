@@ -114,7 +114,6 @@ def install_maya_python_environment():
             big_print("WARNING:", e)
 
 
-
 def install_blender_environment():
     python_dir = get_effective_python_dir()
     try:
