@@ -284,7 +284,7 @@ class BakeAssetAnimGroup(SmksObject):
 
 class BakeAssetJobSettingsGroup(muster_submit.JobSettingsGroup):
 
-    ICON = 'muster'
+    ICON = 'deadline'
 
     pool = flow.Param("MID", muster_submit.PoolValue)
     paused = flow.Param(False, muster_submit.PausedValue).ui(editor='bool')

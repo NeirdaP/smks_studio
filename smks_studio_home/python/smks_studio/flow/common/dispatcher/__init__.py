@@ -81,14 +81,14 @@ class Dispatcher(SmksObject):
             process_time = process_time + sleep_time
             return_code = process.poll()
             if return_code is not None:
-                logging.getLogger('kabaret.smks_studio.muster').debug(
+                logging.getLogger('kabaret.smks_studio.dispatcher').debug(
                     "Process terminate with code %r" % return_code)
                 return
-            logging.getLogger('kabaret.smks_studio.muster').debug(
+            logging.getLogger('kabaret.smks_studio.dispatcher').debug(
                 "Process is running since %ds" % process_time)
 
         if process and process.poll() is None:
-            logging.getLogger('kabaret.smks_studio.muster').error(
+            logging.getLogger('kabaret.smks_studio.dispatcher').error(
                 "Process %r too long, killing it" % process)
             process.terminate()
             time.sleep(2)
@@ -183,7 +183,8 @@ class Dispatcher(SmksObject):
             first, last, step, image_extension,
             environment, template_params, width, height, color_space="",
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True, all_in_one=False,
-            job_path_method=JOB_PATH_METHOD.DEPARTMENT_BY_TASK
+            job_path_method=JOB_PATH_METHOD.DEPARTMENT_BY_TASK,
+            render_start_callback_oid="", render_end_callback_oid=""
     ):
         """
         Submit Nuke job
@@ -239,7 +240,8 @@ class Dispatcher(SmksObject):
             scene_object, render_folders, render_basename, version, engine, cam_name,
             frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
             environment, template_params, layers=None, pools='SUPA_ALL', priority=1,
-            packet_size=5, paused=True, job_folder_path=[], job_name_suffix=''
+            packet_size=5, paused=True, job_folder_path=[], job_name_suffix='',
+            render_start_callback_oid="", render_end_callback_oid=""
     ):
         """
         Submit Blender rendering job

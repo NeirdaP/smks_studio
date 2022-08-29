@@ -337,7 +337,7 @@ class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
                     vrak_object, render_folders, project_path, settings_dict, environment,
                     job_specific_params, inherit_previous_render):
-        from smks_studio.flow.common.dispatcher.muster import Muster
+        from smks_studio.flow.common.dispatcher import Dispatcher
         version = settings_dict['version']
         render_node_names = settings_dict['render.render_node_names']
         all_in_one = settings_dict['render.all_in_one']
@@ -363,7 +363,7 @@ class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
             width=width, height=height, color_space=color_space, environment=environment,
             template_params=job_specific_params,
             pools=pools, priority=priority, packet_size=packet_size, paused=paused,
-            all_in_one=all_in_one, job_path_method=Muster.JOB_PATH_METHOD.TASK_BY_DEPARTMENT
+            all_in_one=all_in_one, job_path_method=Dispatcher.JOB_PATH_METHOD.TASK_BY_DEPARTMENT
         )
         self._task.inputs.touch()
         return job_ids
@@ -375,7 +375,7 @@ class SubmitCompRenderMirror(ActionMirror):
 
     def __init__(self, parent, name):
         super(SubmitCompRenderMirror, self).__init__(parent, name)
-        self.set_mirrored_action(self._task.muster.submit)
+        self.set_mirrored_action(self._task.dispatcher.submit)
 
 
 class TemplatesChoices(SmksMultiChoice):
@@ -431,8 +431,8 @@ class NukeWork(Work):
 
     initialize_action = flow.Child(InitializeNukeAction).ui(label="Initialize...")
 
-    muster = flow.Child(CompDispatcherGroup)
-    muster_submit = SmksRelative(default_type=flow.Action)
+    dispatcher = flow.Child(CompDispatcherGroup)
+    dispatcher_submit = SmksRelative(default_type=flow.Action)
 
     tools = flow.Child(NukeContextTools).ui(hidden=True)
 
@@ -441,7 +441,7 @@ class NukeWork(Work):
 
     def get_child_relative_oid(self, relation):
         if relation is NukeWork.muster_submit:
-            return self.muster.submit.oid()
+            return self.dispatcher.submit.oid()
         return super(NukeWork, self).get_child_relative_oid(relation)
 
     def __init__(self, parent, name):
@@ -451,7 +451,7 @@ class NukeWork(Work):
 
     def on_validate(self, file):
         super(NukeWork, self).on_validate(file)
-        return dict(next_action=self.muster.submit.oid())
+        return dict(next_action=self.dispatcher.submit.oid())
 
     def pre_build_work(self):
         from smks_studio.flow.burrow.project.shot.comp import CompTask

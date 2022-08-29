@@ -19,7 +19,7 @@ from kabaret import flow
 from smks_studio.flow.common.action.blender import BlenderContext
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, RunJobAction
 from smks_studio.flow.common.jobs.blender_job import BlenderJob
-from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRenderMirror, LookdevContextMusterGroup, LookdevMusterGroup
+from smks_studio.flow.burrow.work_files.blender.dispatcher import SubmitBlenderRenderMirror, LookdevContextDispatcherGroup, LookdevDispatcherGroup
 from smks_studio.flow.common.action.blender import SupaSaveAction
 from smks_studio.flow.common.file.blender import BlenderRenderSet
 
@@ -586,6 +586,7 @@ class FixTextureAction(SmksAction):
                                                                      "please valid your texture folder")
                 image.filepath = new_filepath
 
+
 class LookdevContext(BlenderContext):
 
     _work = flow.Parent()
@@ -601,27 +602,32 @@ class LookdevContext(BlenderContext):
         reload_opened_asset = flow.Child(ReloadOpenedAsset)
         publish_selected_asset = flow.Child(PublishSelectedAssetsAction)
 
-    with flow.group("Muster"):
-        muster = flow.Child(LookdevContextMusterGroup)
-        submit_muster = flow.Child(SubmitBlenderRenderMirror)
+    with flow.group("Dispatcher"):
+        dispatcher = flow.Child(LookdevContextDispatcherGroup)
+        submit_dispatcher = flow.Child(SubmitBlenderRenderMirror)
+
     with flow.group("Check"):
         repath_broken_texture = flow.Child(FixTextureAction)
         sanity_checks = flow.Child(SanityChecks)
         QA = flow.Child(BlenderQARun).ui(label='QA')
+
     with flow.group("Settings"):
         init_settings = flow.Child(InitSettingsAction)
         render_layers_settings = flow.Child(RenderLayersIOAction)
-    add_to_shot_casting = flow.Child(SynchronizeShotCasting)
 
+    add_to_shot_casting = flow.Child(SynchronizeShotCasting)
 
     def __init__(self, parent, name):
         super(LookdevContext, self).__init__(parent, name)
         self.file = self._work.file
+        print("Coin Coin")
 
     def load(self):
         import bpy
         from bpy.app.handlers import persistent
         super(LookdevContext, self).load()
+
+        print("Pouet Pouet")
 
         if not os.environ.get("SMKS_BLENDER_USE_SCENE_SETTINGS", "True") == "True":
             if not bpy.app.background:
@@ -924,7 +930,7 @@ class LookdevQATests(QATest):
 class BlenderLookdevWork(BlenderWork):
 
     _context = flow.Child(LookdevContext)
-    muster = flow.Child(LookdevMusterGroup)
+    dispatcher = flow.Child(LookdevDispatcherGroup)
     rescale_jobs = flow.Child(RescaleJobsGroup).ui(hidden=True)
     repath_jobs = flow.Child(RepathTexturesGroup).ui(hidden=True)
 

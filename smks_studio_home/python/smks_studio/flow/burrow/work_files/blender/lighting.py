@@ -14,8 +14,8 @@ from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActor
 
 from smks_studio.flow.burrow.work_files.blender import BlenderWork, InitSettingsAction
 from smks_studio.flow.common.action.blender import BlenderContext
-from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRenderMirror, ConfoAnimContextMusterGroup, \
-    ConfoAnimMusterGroup, LightingContextMusterGroup, LightingMusterGroup
+from smks_studio.flow.burrow.work_files.blender.dispatcher import SubmitBlenderRenderMirror, ConfoAnimContextDispatcherGroup, \
+    ConfoAnimDispatcherGroup, LightingContextDispatcherGroup, LightingDispatcherGroup
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderMD,\
     BlenderActorRenderLO, BlenderActorRenderProxy, BlenderActor, SceneDescriptionActor
 
@@ -1157,9 +1157,9 @@ class LightingContext(BlenderContext):
         import_fx = flow.Child(ImportFxAction)
         use_fx_locally = flow.Child(UseFxLocallyAction)
 
-    with flow.group("Muster"):
-        muster = flow.Child(LightingContextMusterGroup)
-        submit_muster = flow.Child(SubmitBlenderRenderMirror)
+    with flow.group("Dispatcher"):
+        dispatcher = flow.Child(LightingContextDispatcherGroup)
+        submit_dispatcher = flow.Child(SubmitBlenderRenderMirror)
 
     with flow.group("Utils"):
         switch_actors = flow.Child(ShowActorsManager)
@@ -1342,7 +1342,7 @@ class ConfoAnimContext(LightingContext):
         correct_smoke = flow.Child(CorrectSmokeAction)
         hall_anim_lights_ctrl = flow.Child(CreateCtrlForAnimLight)
 
-    muster = flow.Child(ConfoAnimContextMusterGroup)
+    dispatcher = flow.Child(ConfoAnimContextDispatcherGroup)
     local_blast = flow.Child(ConfoAnimLocalBlastAction)
 
 
@@ -1373,7 +1373,7 @@ class BlenderLightingWork(BlenderWork):
     _shot = flow.Parent(4)
     _task = flow.Parent(2)
     _context = flow.Child(LightingContext)
-    muster = flow.Child(LightingMusterGroup)
+    dispatcher = flow.Child(LightingDispatcherGroup)
 
     # add_blender_cache = flow.Child(AddBlenderCache)
     muster_submit = SmksRelative(default_type=flow.Action)
@@ -1384,12 +1384,12 @@ class BlenderLightingWork(BlenderWork):
 
     def get_child_relative_oid(self, relation):
         if relation is BlenderLightingWork.muster_submit:
-            return self.muster.submit.oid()
+            return self.dispatcher.submit.oid()
         return super(BlenderLightingWork, self).get_child_relative_oid(relation)
 
     def on_validate(self, file):
         super(BlenderLightingWork, self).on_validate(file)
-        return dict(next_action=self.muster.submit.oid())
+        return dict(next_action=self.dispatcher.submit.oid())
     
     def pre_build_work(self):
         super(BlenderLightingWork, self).pre_build_work()
@@ -2120,7 +2120,7 @@ class BlenderLightingWork(BlenderWork):
 
 class BlenderConfoAnimWork(BlenderLightingWork):
     _context = flow.Child(ConfoAnimContext)
-    muster = flow.Child(ConfoAnimMusterGroup)
+    dispatcher = flow.Child(ConfoAnimDispatcherGroup)
 
     def get_default_actor_resolution(self):
         return "Actor Render MD"

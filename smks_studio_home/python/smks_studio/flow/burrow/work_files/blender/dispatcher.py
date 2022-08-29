@@ -9,7 +9,7 @@ from kabaret import flow
 from smks_kabaret.flow import SmksAction
 from smks_studio.utils.flow_utils import ActionMirror
 
-from smks_studio.flow.common.dispatcher import submit as muster_submit
+from smks_studio.flow.common.dispatcher import submit as dispatcher_submit
 from smks_studio.flow.common.dispatcher.render_jobs import RenderJobs
 
 from smks_studio.flow.common.action.environment import MusterTemplate
@@ -35,13 +35,13 @@ def get_view_layers_in_blender(result_flag=None):
     return layers
 
 
-class EngineValue(muster_submit.SettingValue):
+class EngineValue(dispatcher_submit.SettingValue):
 
     def get_default_value(self):
         return self.root().project().settings.rendering.blender_farm.engine.get()
 
 
-class FormatValue(muster_submit.SettingValue):
+class FormatValue(dispatcher_submit.SettingValue):
 
     def _fill_ui(self, ui):
         if not ui.get("placeholder"):
@@ -198,7 +198,7 @@ class LayerChoices(flow.values.MultiChoiceValue):
         return self._choices_value.get()
 
 
-class RenderSettingsGroup(muster_submit.DispatcherSettingsGroup):
+class RenderSettingsGroup(dispatcher_submit.DispatcherSettingsGroup):
 
     _main_settings = flow.Parent()
 
@@ -224,14 +224,14 @@ class RenderSettingsGroup(muster_submit.DispatcherSettingsGroup):
         return self._main_settings.get_blender_scene()
 
 
-class SequenceSettingsGroup(muster_submit.DispatcherSettingsGroup):
+class SequenceSettingsGroup(dispatcher_submit.DispatcherSettingsGroup):
 
     ICON = 'sequence'
 
-    first = flow.Param("", muster_submit.FirstFrameValue)
-    last = flow.Param("", muster_submit.LastFrameValue)
-    step = flow.Param(1, muster_submit.StepFrameValue)
-    custom_frames = flow.Param("", muster_submit.CustomFramesValue)
+    first = flow.Param("", dispatcher_submit.FirstFrameValue)
+    last = flow.Param("", dispatcher_submit.LastFrameValue)
+    step = flow.Param(1, dispatcher_submit.StepFrameValue)
+    custom_frames = flow.Param("", dispatcher_submit.CustomFramesValue)
 
     def parameters(self):
         return dict([
@@ -245,19 +245,19 @@ class SequenceSettingsGroup(muster_submit.DispatcherSettingsGroup):
         return int(self.last.resolved()) - int(self.first.resolved())
 
 
-class CheckFramesJobValue(muster_submit.SettingValue):
+class CheckFramesJobValue(dispatcher_submit.SettingValue):
 
     def get_unset_value(self):
         return self._default_value
 
 
-class PausedValue(muster_submit.SettingValue):
+class PausedValue(dispatcher_submit.SettingValue):
 
     def get_unset_value(self):
         return self._default_value
 
 
-class PacketSizeValue(muster_submit.PacketSizeValue):
+class PacketSizeValue(dispatcher_submit.PacketSizeValue):
 
     def get_unset_value(self):
         return self._default_value
@@ -269,12 +269,12 @@ class MusterTemplateSettings(MusterTemplate):
         self.set(self._default_value)
 
 
-class JobSettingsGroup(muster_submit.JobSettingsGroup):
+class JobSettingsGroup(dispatcher_submit.JobSettingsGroup):
 
     _submit = flow.Parent(1)
 
     template = flow.Param(None, MusterTemplate)
-    pool = flow.Param(["GPU"], muster_submit.MultiPoolValue)
+    pool = flow.Param(["GPU"], dispatcher_submit.MultiPoolValue)
     packet_size = flow.Param(1, PacketSizeValue)
     paused = flow.Param(False, PausedValue).ui(editor='bool')
     check_frames_job = flow.Param(True, CheckFramesJobValue).ui(editor='bool', tooltip='Create an additionnal Muster job with only the first, middle and last frame with a high priority.')
@@ -298,7 +298,7 @@ class JobSettingsGroup(muster_submit.JobSettingsGroup):
 
 
 class GpuJobSettingsGroup(JobSettingsGroup):
-    pool = flow.Param("GPU", muster_submit.PoolValue)
+    pool = flow.Param("GPU", dispatcher_submit.PoolValue)
 
 
 class SubmitBlenderRenderMirror(ActionMirror):
@@ -308,7 +308,7 @@ class SubmitBlenderRenderMirror(ActionMirror):
 
     def __init__(self, parent, name):
         super(SubmitBlenderRenderMirror, self).__init__(parent, name)
-        self.set_mirrored_action(self._work.muster.submit)
+        self.set_mirrored_action(self._work.dispatcher.submit)
 
     def needs_dialog(self):
         return True
@@ -328,7 +328,7 @@ class SubmitBlenderRenderMirror(ActionMirror):
         vs_system = self.root().project().versioning_system()
         if self.publish_n_validate.get():
             if self._work.file.can_publish()[0]:
-                self._work.file.do_publish("Publish before submitting muster", True)
+                self._work.file.do_publish("Publish before submitting dispatcher", True)
             elif not vs_system.is_validated(self._work.file):
                 self._work.file.validate_last_version.run('')
 
@@ -346,7 +346,7 @@ class DoPublishValue(flow.values.BoolValue):
             ui["tooltip"] += "\nIt's already published and validated"
 
 
-class SubmitBlenderRender(muster_submit.SubmitAction):
+class SubmitBlenderRender(dispatcher_submit.SubmitAction):
     _work = flow.Parent(2)
     _dispatcher_group = flow.Parent()
     publish_n_validate = flow.BoolParam(True, DoPublishValue)
@@ -354,9 +354,9 @@ class SubmitBlenderRender(muster_submit.SubmitAction):
     render_settings = flow.Child(RenderSettingsGroup)
     job_settings = flow.Child(JobSettingsGroup)  # type: JobSettingsGroup
     sequence_settings = flow.Child(SequenceSettingsGroup)
-    image_settings = flow.Child(muster_submit.ImageSettingsGroup)
+    image_settings = flow.Child(dispatcher_submit.ImageSettingsGroup)
 
-    version = flow.Param(muster_submit.SubmitVersion.get_default_value(), muster_submit.SubmitVersion)
+    version = flow.Param(dispatcher_submit.SubmitVersion.get_default_value(), dispatcher_submit.SubmitVersion)
     use_scene_settings = flow.BoolParam(True)
 
     def get_blender_scene(self):
@@ -407,6 +407,7 @@ class SubmitBlenderRender(muster_submit.SubmitAction):
     def get_work(self):
         return self._work
 
+
 class GoToRenderSettingsAction(flow.Action):
     render = flow.Parent()
 
@@ -417,7 +418,7 @@ class GoToRenderSettingsAction(flow.Action):
         return self.get_result(goto=self.render.submit.oid())
 
 
-class BlenderDispatcherGroup(muster_submit.DispatcherSubmitGroup):
+class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
 
     _asset = flow.Parent(5)
     _task = flow.Parent(3)
@@ -543,7 +544,7 @@ class BlenderDispatcherGroup(muster_submit.DispatcherSubmitGroup):
         return jobs_ids
 
 
-class LookdevLastFrameValue(muster_submit.MontageValue):
+class LookdevLastFrameValue(dispatcher_submit.MontageValue):
     _work = flow.Parent(3)
 
     def get_montage(self):
@@ -559,7 +560,7 @@ class LookdevLastFrameValue(muster_submit.MontageValue):
         return 100
 
 
-class LookdevFirstFrameValue(muster_submit.MontageValue):
+class LookdevFirstFrameValue(dispatcher_submit.MontageValue):
     _work = flow.Parent(3)
 
     def get_montage(self):
@@ -581,7 +582,7 @@ class SubmitLoodevRender(SubmitBlenderRender):
     sequence_settings = flow.Child(LookdevSequenceSettingsGroup)
 
 
-class LookdevMusterGroup(BlenderDispatcherGroup):
+class LookdevDispatcherGroup(BlenderDispatcherGroup):
     """
     TODO: you did shit man, why did you do this ! little scumbag.
     Stop to be a dev
@@ -589,7 +590,7 @@ class LookdevMusterGroup(BlenderDispatcherGroup):
     submit = flow.Child(SubmitLoodevRender)
     
     def get_settings(self):
-        return super(LookdevMusterGroup, self).get_settings()
+        return super(LookdevDispatcherGroup, self).get_settings()
 
     def get_dept(self):
         return 'Lookdev'
@@ -598,25 +599,25 @@ class LookdevMusterGroup(BlenderDispatcherGroup):
         return None
 
 
-class LookdevContextMusterGroup(LookdevMusterGroup):
+class LookdevContextDispatcherGroup(LookdevDispatcherGroup):
     _asset = flow.Parent(6)
     _task = flow.Parent(4)
     _work = flow.Parent(2)
 
 
-class LightingMusterGroup(BlenderDispatcherGroup):
+class LightingDispatcherGroup(BlenderDispatcherGroup):
 
     def get_dept(self):
         return 'Lighting'
 
 
-class LightingContextMusterGroup(LightingMusterGroup):
+class LightingContextDispatcherGroup(LightingDispatcherGroup):
     _asset = flow.Parent(6)
     _task = flow.Parent(4)
     _work = flow.Parent(2)
 
 
-class ConfoAnimMusterGroup(BlenderDispatcherGroup):
+class ConfoAnimDispatcherGroup(BlenderDispatcherGroup):
     with flow.group("Settings"):
         job_settings = flow.Child(GpuJobSettingsGroup)
 
@@ -624,7 +625,7 @@ class ConfoAnimMusterGroup(BlenderDispatcherGroup):
         return 'Confo_anim'
 
 
-class ConfoAnimContextMusterGroup(ConfoAnimMusterGroup):
+class ConfoAnimContextDispatcherGroup(ConfoAnimDispatcherGroup):
 
     _asset = flow.Parent(6)
     _task = flow.Parent(4)

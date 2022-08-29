@@ -14,8 +14,6 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksMap, SmksObject, SmksAction
 
-from smks_studio.flow.common.dispatcher.muster import Muster
-
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.settings import BaseSettings
 from smks_studio.flow.common.settings.image import (
