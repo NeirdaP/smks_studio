@@ -1,6 +1,8 @@
 import logging
 import os
 import json
+import time
+
 import sys
 
 from kabaret import flow
@@ -17,9 +19,12 @@ class OpenMonitor(SmksAction):
 
     def run(self, button):
         import subprocess
+        import os
         bin_folder = os.path.join(self._deadline.client_path.get(), "bin")
-        subprocess.Popen([os.path.join(bin_folder, "deadlinelauncher"), "-monitor"],
-                         cwd=bin_folder)
+
+        environ = dict((key, value) for key, value in os.environ.items() if 'py' not in key.lower())
+        subprocess.Popen(["deadlinemonitor"], cwd=bin_folder, shell=True, env=environ)
+        time.sleep(2)
 
 
 class Deadline(Dispatcher):
@@ -28,7 +33,7 @@ class Deadline(Dispatcher):
 
     repository_path = flow.Param(r"\\supadispatch\C$\DeadlineRepository10")
     client_path = flow.Computed()
-    open_monitor = flow.Child(OpenMonitor)
+    open_monitor = flow.Child(OpenMonitor).ui(label="Open Deadline Monitor")
 
     def compute_child_value(self, child_value):
         if child_value is self.client_path:
@@ -84,14 +89,26 @@ class Deadline(Dispatcher):
     def make_job_files(
         self, plugin_name, job_name, source_file, destination_path,
         frames, pool, group, job_path, department, priority, job_env,
-        job_specific_params, paused=True
+        job_specific_params, job_start_callback_oid, job_end_callback_oid,
+        paused=True
     ):
         """
         https://docs.thinkboxsoftware.com/products/deadline/10.1/1_User%20Manual/manual/manual-submission.html
         """
         import tempfile
+
+        import smks_studio
+        from . import job_start_callback_script
+        from . import job_end_callback_script
+
         job_info_file = tempfile.NamedTemporaryFile(suffix="job_info.job", delete=False).name
         plugin_info_file = tempfile.NamedTemporaryFile(suffix="plugin_info.job", delete=False).name
+
+        current_repo_path = os.path.dirname(smks_studio.__file__)
+        server_repo_path = os.path.abspath(self.root().project().smks_repo_path.get())
+
+        pre_script = job_start_callback_script.__file__.replace(current_repo_path, server_repo_path)
+        post_script = job_end_callback_script.__file__.replace(current_repo_path, server_repo_path)
 
         content = [
             "Plugin={}\n".format(plugin_name),
@@ -103,7 +120,11 @@ class Deadline(Dispatcher):
             "Department={}\n".format(department),
             "Group={}\n".format(group.lower()),
             "Priority={}\n".format(priority),
-            "ExtraInfo0={}\n".format('/'.join(job_path))
+            "ExtraInfo0={}\n".format('/'.join(job_path)),
+            "ExtraInfoKeyValue0=job_start_callback_oid={}\n".format(job_start_callback_oid),
+            "ExtraInfoKeyValue1=job_end_callback_oid={}\n".format(job_end_callback_oid),
+            "PreJobScript={}\n".format(pre_script),
+            "PostJobScript={}\n".format(post_script),
         ]
 
         if paused:
@@ -119,6 +140,10 @@ class Deadline(Dispatcher):
 
         for key, value in job_specific_params.items():
             content.append("{}={}\n".format(key, value))
+
+        content.append("SmksPythonPath={}\n".format(
+            server_repo_path
+        ))
 
         with open(plugin_info_file, 'w') as fp:
             fp.writelines(content)
@@ -139,7 +164,8 @@ class Deadline(Dispatcher):
             scene_object, render_folders, render_basename, version, engine, cam_name,
             frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
             environment, template_params, layers=None, pools='SUPA_ALL', priority=1,
-            packet_size=5, paused=True, job_folder_path=[], job_name_suffix=''
+            packet_size=5, paused=True, job_folder_path=[], job_name_suffix='',
+            render_start_callback_oid="", render_end_callback_oid=""
     ):
         from .deadline_command import submit_jobs
         import json
@@ -233,7 +259,8 @@ class Deadline(Dispatcher):
                         version, render_node_names, first, last, step, image_extension, environment,
                         template_params, width, height, color_space="", pools='SUPA_ALL',
                         priority=1, packet_size=5, paused=True, all_in_one=False,
-                        job_path_method=Dispatcher.JOB_PATH_METHOD.DEPARTMENT_BY_TASK):
+                        job_path_method=Dispatcher.JOB_PATH_METHOD.DEPARTMENT_BY_TASK,
+                        render_start_callback_oid="", render_end_callback_oid=""):
         from .deadline_command import submit_jobs
         import smks_studio.flow.common.dcc_scripts.nuke.py_render.out_config as out_config
 
