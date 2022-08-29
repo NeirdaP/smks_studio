@@ -39,7 +39,7 @@ class NukeScript(File):
 
     ICON = 'nuke'
 
-    nuke_edit = flow.Child(NukeEdit).ui(label='Open in Nuke')
+    nuke_edit = flow.Child(NukeEdit).ui(label='Open in Nuke')  # type: NukeEdit
 
     def path_extension(self):
         return 'nk'
@@ -51,6 +51,13 @@ class NukeScript(File):
     def type_name(cls):
         from smks_studio.utils.python.string import titlelized
         return titlelized(cls.__name__)
+
+    def get_context_node(self):
+        from smks_kabaret.utils import find_attr_in_parents
+        get_context_node = find_attr_in_parents(self, "get_context_node")
+        if get_context_node:
+            return get_context_node()
+        return None
 
     def render_local(self, render_folders, write_nodes, start, end, version, settings=None,
                      progression_visitor=None):

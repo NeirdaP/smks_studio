@@ -2,14 +2,14 @@
 
 
     Synopsis:
-        Subclass the MusterSubmitGroup() class and add settings to it.
+        Subclass the DispatcherSubmitGroup() class and add settings to it.
         The settgins must be a subclass of SubmitSettings() (or at least
         have a as_dict() method)
 
-        Implement all the needed methods in your MusterSubmitGroup() subclass:
+        Implement all the needed methods in your DispatcherSubmitGroup() subclass:
             get_settings(), get_shot(), get_render_file_object(), get_output_folder_object(),
             get_dept(), and _submit_job()
-        The _submit_job must use the muster passed as argument to submit a job
+        The _submit_job must use the dispatcher passed as argument to submit a job
         and return the jobId.
 
     See an example in the Lighting Render task...
@@ -31,6 +31,20 @@ from smks_kabaret.flow import SmksObject, SmksAction
 
 from smks_studio.flow.common.action.environment import Environment
 from smks_studio.flow.common.file.versioning import VersionChoice
+
+
+class Dispatcher_MIXIN(object):
+
+    def __init__(self, *args, **kwargs):
+        super(Dispatcher_MIXIN, self).__init__(*args, **kwargs)
+        self._icon = ""
+
+    def _fill_ui(self, ui):
+        super(Dispatcher_MIXIN, self)._fill_ui(ui)
+        if not self._icon:
+            self._icon = self.root().project().dispatcher().ICON
+        ui["icon"] = self._icon
+
 
 #
 #    SETTING VALUE (value that have a default and can reset)
@@ -72,8 +86,8 @@ class SettingValue(flow.values.Value):
     def reset(self):
         self.do_use_default()
 
-    def get_muster_group(self):
-        return self._parent.get_muster_group()
+    def get_dispatcher_group(self):
+        return self._parent.get_dispatcher_group()
 
     def do_use_default(self):
         self.set(self.get_unset_value())
@@ -100,7 +114,7 @@ class CamNamesValue(SettingValue):
 
     def get_default_value(self):
         v = ['AnimBake:CAM']
-        shot = self.get_muster_group().get_shot()
+        shot = self.get_dispatcher_group().get_shot()
         if shot is not None:
             v = ' '.join(shot.casting.get_render_camera_names())
         return v
@@ -133,7 +147,7 @@ class ImageSettingsValue(SettingValue):
     _parent = flow.Parent()
 
     def get_image_settings(self):
-        return self._parent.get_muster_group().get_image_settings()
+        return self._parent.get_dispatcher_group().get_image_settings()
 
     def get_image_setting(self, image_settings):
         raise NotImplementedError()
@@ -160,8 +174,8 @@ class ColorSpaceValue(flow.values.ChoiceValue):
     def reset(self):
         self.do_use_default()
 
-    def get_muster_group(self):
-        return self._parent.get_muster_group()
+    def get_dispatcher_group(self):
+        return self._parent.get_dispatcher_group()
 
     def do_use_default(self):
         self.set(self.get_unset_value())
@@ -179,7 +193,7 @@ class ColorSpaceValue(flow.values.ChoiceValue):
         return v
 
     def get_image_settings(self):
-        return self._parent.get_muster_group().get_image_settings()
+        return self._parent.get_dispatcher_group().get_image_settings()
 
     def get_default_value(self):
         return self.get_image_setting(self.get_image_settings())
@@ -216,10 +230,10 @@ class PaddingValue(ImageSettingsValue):
 class MontageValue(SettingValue):
 
     def get_montage(self):
-        return self.get_muster_group().get_montage()
+        return self.get_dispatcher_group().get_montage()
 
     def get_shot_settings(self):
-        return self.get_muster_group().get_shot_settings()
+        return self.get_dispatcher_group().get_shot_settings()
 
     def get_montage_value(self, montage):
         raise NotImplementedError()
@@ -301,14 +315,14 @@ class PoolValue(flow.values.ChoiceValue):
         return 'SUPA_ALL'
 
     def update_pool_list(self):
-        muster = self.root().project().muster
-        self.__class__.POOL_LIST = muster.fetch_pools(True)
+        dispatcher = self.root().project().dispatcher()
+        self.__class__.POOL_LIST = dispatcher.fetch_pools(True)
         self.set(self.get())
 
     def choices(self):
         if not self.__class__.POOL_LIST:
-            muster = self.root().project().muster
-            self.__class__.POOL_LIST = muster.fetch_pools(False)
+            dispatcher = self.root().project().dispatcher()
+            self.__class__.POOL_LIST = dispatcher.fetch_pools(False)
         return self.__class__.POOL_LIST
 
     def reset(self):
@@ -331,14 +345,14 @@ class MultiPoolValue(flow.values.MultiChoiceValue):
         return ['SUPA_ALL']
 
     def update_pool_list(self):
-        muster = self.root().project().muster
-        self.__class__.POOL_LIST = muster.fetch_pools(True)
+        dispatcher = self.root().project().dispatcher()
+        self.__class__.POOL_LIST = dispatcher.fetch_pools(True)
         self.set(self.get())
 
     def choices(self):
         if not self.__class__.POOL_LIST:
-            muster = self.root().project().muster
-            self.__class__.POOL_LIST = muster.fetch_pools(False)
+            dispatcher = self.root().project().dispatcher()
+            self.__class__.POOL_LIST = dispatcher.fetch_pools(False)
         return self.__class__.POOL_LIST
 
     def reset(self):
@@ -353,10 +367,10 @@ class SubmitVersion(VersionChoice):
     _parent = flow.Parent()
 
     def get_versionable(self):
-        return self.get_muster_group().get_render_file_object()
+        return self.get_dispatcher_group().get_render_file_object()
 
-    def get_muster_group(self):
-        return self._parent.get_muster_group()
+    def get_dispatcher_group(self):
+        return self._parent.get_dispatcher_group()
 
     def set_new_version(self):
         self.reset()
@@ -367,18 +381,6 @@ class SubmitVersion(VersionChoice):
             # if new version it will be added with the submission
             self._versions.insert(0, version)
         return version
-
-
-        if value not in self._versions:
-            try:  # use first render versions and if not available, use work file versions
-                value = self.get_muster_group().get_render_folders().compute_new_version()
-            except AttributeError:
-                value = self.get_muster_group().get_render_file_object().compute_new_version()
-            self._versions.insert(0, value)
-
-        if '(' in value:
-            return value.split('(', 1)[0].strip()
-        return value
 
 
 class SaveDefaultChoicesAction(flow.Action):
@@ -587,18 +589,18 @@ class VrakRenderLayerValue(flow.values.Value):
 #    SETTINGS GROUPS
 #
 #
-class SettingsGroup(SmksObject):
+class DispatcherSettingsGroup(SmksObject):
 
     ICON = 'settings'
 
     _parent = flow.Parent()
 
     def __init__(self, parent, name):
-        super(SettingsGroup, self).__init__(parent, name)
+        super(DispatcherSettingsGroup, self).__init__(parent, name)
         self._parameters = dict()
 
-    def get_muster_group(self):
-        return self._parent.get_muster_group()
+    def get_dispatcher_group(self):
+        return self._parent.get_dispatcher_group()
 
     def _with_namespace(self, namespace, d):
         if namespace is None:
@@ -644,7 +646,7 @@ class SettingsGroup(SmksObject):
             self.set(param, value)
 
 
-class ImageSettingsGroup(SettingsGroup):
+class ImageSettingsGroup(DispatcherSettingsGroup):
 
     width = flow.Param('', WidthValue).ui(placeholder='Film resolution by default')
     height = flow.Param('', HeightValue).ui(placeholder='Film resolution by default')
@@ -675,10 +677,10 @@ class ExtensionValue(SettingValue, flow.values.ChoiceValue):
         return [''] + ImageExtensionValue.CHOICES
 
     def get_default_value(self):
-        return self.get_muster_group().get_default_extension()
+        return self.get_dispatcher_group().get_default_extension()
 
 
-class SequenceSettingsGroup(SettingsGroup):
+class SequenceSettingsGroup(DispatcherSettingsGroup):
 
     ICON = 'sequence'
 
@@ -699,7 +701,7 @@ class SequenceSettingsGroup(SettingsGroup):
         return int(self.last.resolved()) - int(self.first.resolved())
 
 
-class VrakSettingsGroup(SettingsGroup):
+class VrakSettingsGroup(DispatcherSettingsGroup):
 
     update_eids_from_vrak = flow.Child(UpdateEidsFromVrakAction)
 
@@ -737,9 +739,7 @@ class VrakRenderSettingsGroup(VrakSettingsGroup):
         return settings_dict
 
 
-class JobSettingsGroup(SettingsGroup):
-
-    ICON = 'muster'
+class JobSettingsGroup(DispatcherSettingsGroup):
 
     pool = flow.Param("SUPAFARM", PoolValue)
     priority = flow.Param(1, PriorityValue)
@@ -777,46 +777,34 @@ class ResetAllSettingsAction(flow.Action):
             return
         self._settings.reset()
 
-#
-#
-#    THE SUBMIT ACTION
-#
-#
-class OpenMuster(flow.Action):
 
-    CANCEL, OK = 'Close', 'Open Muster'
+class OpenDispatcher(SmksAction):
 
-    def __init__(self, parent, name):
-        super(OpenMuster, self).__init__(parent, name)
-        project = self.root().project()
-        self._muster = project.muster
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        return [self.CANCEL, self.OK]
+    CANCEL, OK = 'Nope', 'Open Dispatcher'
+    DEFAULT_MESSAGE = "Jobs has been submitted." \
+                      "Do you want to Open the Dispatcher to check your jobs ?"
 
     def run(self, button):
         if button == self.CANCEL:
             return
-        return self._muster.open_console.run('')
+        try:
+            return self.root().project().dispatcher().open_monitor.run('')
+        except AttributeError:
+            return self.root().project().dispatcher().open_console.run('')
 
 
-class SubmitAction(SmksAction):
+class SubmitAction(Dispatcher_MIXIN, SmksAction):
 
-    ICON = 'muster'
-
-    _muster_group = flow.Parent()
-    _open_muster = flow.Child(OpenMuster)
+    _dispatcher_group = flow.Parent()
+    _open_dispatcher = flow.Child(OpenDispatcher)
 
     reset_all_settings = flow.Child(ResetAllSettingsAction)
     inherit_previous_render = flow.BoolParam(False)
 
     CANCEL, OK, DRAFT = 'Cancel', 'Submit', 'Submit Draft'
 
-    def get_muster_group(self):
-        return self._muster_group
+    def get_dispatcher_group(self):
+        return self._dispatcher_group
 
     def get_buttons(self):
         self.message.set('Submit a render job to Muster:')
@@ -845,26 +833,30 @@ class SubmitAction(SmksAction):
         return True
 
     def process(self, button):
-        import logging
-
         try:
             if button == self.DRAFT:
                 with self.configure_draft():
-                    job_ids = self._muster_group.do_submit(self.inherit_previous_render.get())
+                    job_ids = self._dispatcher_group.do_submit(self.inherit_previous_render.get())
             else:
-                job_ids = self._muster_group.do_submit(self.inherit_previous_render.get())
+                job_ids = self._dispatcher_group.do_submit(self.inherit_previous_render.get())
         except RuntimeError as e:
-            logging.getLogger("kabaret.smks_studio.muster").error("%s\nNothing has been submitted !" % e)
+            self.logger.error("%s\nNothing has been submitted !" % e)
             return
-        self._muster_group.jobs.touch()
+        self._dispatcher_group.jobs.touch()
         if job_ids:
-            job_paths = self._muster_group.get_muster().get_jobs_paths(job_ids)
+            job_paths = self._dispatcher_group.get_dispatcher().get_jobs_paths(job_ids)
             job_paths = [path.rsplit('/', 1)[-1] for path in job_paths]
-            job_paths = [
-                "{}) <font style=\"font-size:10pt;\"><b>{}</b></font>".format(*path.rsplit(')', 1))
-                for path in job_paths
-            ]
-            logging.getLogger('kabaret.smks_studio.muster').info(
+            if ')' in job_paths[0]:
+                job_paths = [
+                    "{}) <font style=\"font-size:10pt;\"><b>{}</b></font>".format(*path.rsplit(')', 1))
+                    for path in job_paths
+                ]
+            else:
+                job_paths = [
+                    "<font style=\"font-size:10pt;\"><b>{}</b></font>".format(path)
+                    for path in job_paths
+                ]
+            self.logger.info(
                 "Following jobs has been submitted:\n"
                 "<ul style=\"color: #a4e4bb;\">"
                 "{}"
@@ -874,7 +866,7 @@ class SubmitAction(SmksAction):
                 )
             )
         else:
-            logging.getLogger("kabaret.smks_studio.muster").error("Nothing has been submitted !")
+            self.logger.error("Nothing has been submitted !")
 
     def run(self, button):
         import threading
@@ -883,18 +875,16 @@ class SubmitAction(SmksAction):
 
         threading.Thread(target=self.process, args=[button]).start()
         time.sleep(5)
-        self._open_muster.message.set("Would you open Muster Console ?")
+        self._open_dispatcher.message.set("Would you open the Dispatcher ?")
 
-        return self.get_result(next_action=self._open_muster.oid())
+        return self.get_result(next_action=self._open_dispatcher.oid())
 
 
 #
 #    SUBMIT GROUP (and job map)
 #
 
-class MusterJob(flow.Object):
-    ICON = 'muster8'
-
+class DispatcherJob(SmksObject, Dispatcher_MIXIN):
     job_id = flow.Param().ui(editable=False)
     timestamp = flow.Param().ui(editor='datetime').ui(editable=False)
     user = flow.Param().ui(editable=False)
@@ -942,20 +932,20 @@ class SetNbJobDisplayAction_ALL(_SetNbJobDisplayAction):
     NB = -1
 
 
-class MusterJobs(flow.Map):
+class DispatcherJobs(flow.Map, Dispatcher_MIXIN):
 
-    _muster_group = flow.Parent()
+    _dispatcher_group = flow.Parent()
 
     @classmethod
     def mapped_type(cls):
-        return MusterJob
+        return DispatcherJob
 
     @staticmethod
     def nice_setting_name(setting_name):
         return setting_name.split('.', 1)[-1].replace('_', ' ').title()
 
     def columns(self):
-        return ['ID', 'Created', 'By', ]+[ self.nice_setting_name(i) for i in self._muster_group.get_setting_names_for_job_row() ]
+        return ['ID', 'Created', 'By', ]+[self.nice_setting_name(i) for i in self._dispatcher_group.get_setting_names_for_job_row()]
 
     def rows(self):
         page_num = self.current_page_num()
@@ -966,7 +956,7 @@ class MusterJobs(flow.Map):
         return rows
 
     def _fill_row_cells(self, row, item):
-        setting_cols = self._muster_group.get_setting_names_for_job_row()
+        setting_cols = self._dispatcher_group.get_setting_names_for_job_row()
         ts = item.timestamp.get()
         row.update(dict(
             ID=item.job_id.get(),
@@ -984,14 +974,12 @@ class MusterJobs(flow.Map):
 
     def add(self, id, object_type=None):
         job_entry_name = 'Job%s' % id
-        return super(MusterJobs, self).add(job_entry_name)
+        return super(DispatcherJobs, self).add(job_entry_name)
 
 
-class MusterSubmitGroup(flow.Object):
+class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
 
-    ICON = 'muster8'
-
-    jobs = flow.Child(MusterJobs)
+    jobs = flow.Child(DispatcherJobs)
 
     def get_project_name(self):
         return self.root().project().name()
@@ -1001,7 +989,7 @@ class MusterSubmitGroup(flow.Object):
 
     def get_settings(self):
         '''
-        Must return an instance of MusterSubmitSettings
+        :rtype: DispatcherSettingsGroup
         '''
         raise NotImplementedError()
 
@@ -1074,8 +1062,7 @@ class MusterSubmitGroup(flow.Object):
         :return: callback oid
         :rtype: str
         """
-        logger = logging.getLogger("kabaret.smks_studio.muster")
-        logger.debug("No render start callback given")
+        self.logger.debug("No render start callback given")
         return ""
 
     def get_on_render_end_callback_oid(self):
@@ -1084,8 +1071,7 @@ class MusterSubmitGroup(flow.Object):
         :return: callback oid
         :rtype: str
         """
-        logger = logging.getLogger("kabaret.smks_studio.muster")
-        logger.debug("No render end callback given")
+        self.logger.debug("No render end callback given")
         return ""
 
     def get_maya_settings(self):
@@ -1100,15 +1086,18 @@ class MusterSubmitGroup(flow.Object):
     def get_project_path(self):
         return self.get_maya_settings().get_maya_project_path()
 
-    def get_muster(self):
+    def get_dispatcher(self):
         project = self.root().project()
-        return project.muster
+        try:
+            return project.dispatcher()
+        except (AttributeError, TypeError):
+            return project.muster
 
     def do_submit(self, inherit_previous_render):
         import logging
         import json
 
-        muster = self.get_muster()
+        dispatcher = self.get_dispatcher()
         project_name = self.get_project_name()
         project_tools_path = self.get_project_tools_path()
         dept = self.get_dept()
@@ -1128,11 +1117,9 @@ class MusterSubmitGroup(flow.Object):
             "END_CALLBACK_OID": ("string", self.get_on_render_end_callback_oid())
         }
 
-        job_ids = self._submit_job(
-            muster, project_name, project_tools_path, dept,
-            scene_object, vrak_object, render_folders, project_path,
-            settings, environment, template_params, inherit_previous_render
-        )
+        job_ids = self._submit_job(dispatcher, project_name, project_tools_path, dept, scene_object,
+                                   vrak_object, render_folders, project_path, settings, environment,
+                                   template_params, inherit_previous_render)
 
         for job_id in job_ids:
             job = self.jobs.add(job_id)
@@ -1140,11 +1127,12 @@ class MusterSubmitGroup(flow.Object):
         return job_ids
 
     def _submit_job(
-            self, muster, project_name, project_tools_path, dept,
+            self, dispatcher, project_name, project_tools_path, dept,
             scene_object, vrak_object, render_folders, project_path,
-            settings_dict, environment, muster_template_params, inherit_previous_render
+            settings_dict, environment, job_specific_params,
+            inherit_previous_render
         ):
         '''
-        Must call muster.submit_***() and return the id of the created job
+        Must call dispatcher.submit_***() and return the id of the created job
         '''
         raise NotImplementedError()

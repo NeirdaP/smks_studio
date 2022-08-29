@@ -17,7 +17,7 @@ from smks_studio.flow.common.file.render_folder import RenderFolder
 from smks_studio.flow.common.action.images import PDPlayer
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
-from smks_studio.flow.muster import submit as muster_submit
+from smks_studio.flow.common.dispatcher import submit as muster_submit
 from smks_studio.flow.organ.project.prod.blast import SendToProdTrackerAction
 
 
@@ -436,7 +436,7 @@ class RenderSubmitAction(muster_submit.SubmitAction):
         super(RenderSubmitAction, self).__init__(parent, name)
 
     def get_shot(self):
-        return self._muster_group.render.shot
+        return self._dispatcher_group.render.shot
 
     def get_montage(self):
         return self.get_shot().montage
@@ -481,7 +481,7 @@ class RenderSubmitAction(muster_submit.SubmitAction):
             raise error
 
 
-class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
+class LightingDispatcherSubmit(muster_submit.DispatcherSubmitGroup):
 
     render = flow.Parent()
 
@@ -522,11 +522,9 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
     def get_environment(self, scene_object):
         return scene_object.maya_edit.get_environment()
 
-    def _submit_job(
-            self, muster, project_name, project_tools_path, dept,
-            scene_object, vrak_object, render_folders, maya_project_path,
-            settings_dict, environment, muster_template_params, inherit_previous_render
-    ):
+    def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
+                    vrak_object, render_folders, project_path, settings_dict, environment,
+                    job_specific_params, inherit_previous_render):
         version = settings_dict['version']
         render_eids = settings_dict['render.vrak_render_eids']
         cam_names = settings_dict['render.cam_names'].split(' ')
@@ -545,23 +543,23 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
         template_id = int(environment.muster_template.get_template_id())
 
         if template_id < 5:  # Mental Ray
-            job_ids = muster.submit_mental_ray_job(
+            job_ids = dispatcher.submit_mental_ray_job(
                 template_id, dept, project_tools_path,
-                scene_object, render_folders, version, maya_project_path,
+                scene_object, render_folders, version, project_path,
                 cam_names=cam_names, render_layers=[vrak_render_layer],
                 first=first, last=last, step=step, image_extension=image_extension,
                 image_width=image_width, image_height=image_height, environment=environment,
-                template_params=muster_template_params, pools=pools, priority=priority,
+                template_params=job_specific_params, pools=pools, priority=priority,
                 packet_size=packet_size, paused=paused, inherit_previous_render=inherit_previous_render
             )
         else:
-            job_ids = muster.submit_vray_job(
+            job_ids = dispatcher.submit_vray_job(
                 template_id, dept, project_tools_path,
-                scene_object, vrak_object, render_folders, version, maya_project_path,
+                scene_object, vrak_object, render_folders, version, project_path,
                 render_eids, cam_names=cam_names, vrak_render_layer=vrak_render_layer,
                 first=first, last=last, step=step, image_extension=image_extension,
                 image_width=image_width, image_height=image_height, environment=environment,
-                template_params=muster_template_params, pools=pools, priority=priority,
+                template_params=job_specific_params, pools=pools, priority=priority,
                 packet_size=packet_size, paused=paused, inherit_previous_render=inherit_previous_render
             )
         return job_ids

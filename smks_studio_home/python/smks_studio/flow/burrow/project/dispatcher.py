@@ -26,8 +26,8 @@ class DispatcherTaskMixin(object):
         :param int job_id: dispatcher's job id
         """
         from smks_studio.utils import color
-        muster = self.root().project().muster
-        MClientAPI, session = muster.install_muster_api()
+        muster = self.root().project().dispatcher()
+        MClientAPI, session = muster.install_api()
 
         # Get the job's dispatcher
         job = MClientAPI.MJob()

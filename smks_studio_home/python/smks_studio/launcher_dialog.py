@@ -147,12 +147,17 @@ class LauncherDialog(QtWidgets.QDialog):
 
         if actions:
             groups = dict()
-            for action_oid in actions:
-                id, group, name, info = self.session.cmds.Flow.get_object_info(action_oid)
 
+            if not isinstance(actions, list):
+                actions = self.session.cmds.Flow.get_object_actions(actions)
+            else:
+                actions = [self.session.cmds.Flow.get_object_info(oid) for oid in actions]
+
+            for id, group, name, info in actions:
                 if group not in groups:
                     groups[group] = []
                 groups[group].append(info)
+
             for group, actions in groups.items():
                 group_box = QtWidgets.QGroupBox(self)
                 group_box.setTitle(group)
@@ -163,8 +168,9 @@ class LauncherDialog(QtWidgets.QDialog):
 
                 main_layout.addWidget(group_box)
                 for action_info in actions:
-                    enabled = action_info.get('ui', {}).get('enabled', True)
-                    icon_name = action_info.get('action_icon') or 'action'
+                    ui_info = action_info.get('ui', {})
+                    enabled = ui_info.get('enabled', True)
+                    icon_name = ui_info.get('icon') or action_info.get('action_icon') or 'action'
                     if isinstance(icon_name, six.string_types):
                         if os.path.isfile(icon_name):
                             icon_path = icon_name
