@@ -18,29 +18,49 @@ def _rreload_module(root, module, visited):
     if module_name in visited:
         return
 
-    visited[module_name] = module
-    for module_item_name in dir(module):
-        module_item = getattr(module, module_item_name)
-        imported_class = None
+    print("/!\\ R-Reload of {} /!\\".format(module_name))
 
-        if inspect.isclass(module_item):
+    visited[module_name] = module
+
+    # reload all extern modules first
+    for module_child_name in dir(module):
+        module_child = getattr(module, module_child_name)
+        ext_module = None
+        ext_module_name = None
+
+        if inspect.isclass(module_child):
             # get imported class to
             # reset them because reload() does not do that
             # and get its module to reload it too
-            if module_item.__module__ == module_name:
+            if module_child.__module__ == module_name:
                 continue
-            imported_class = module_item.__name__
-            module_item_name = module_item.__module__
-            module_item = sys.modules[module_item_name]
+            ext_module_name = module_child.__module__
+            ext_module = sys.modules[ext_module_name]
 
-        if isinstance(module_item, ModuleType):
-            if module_item_name.startswith(root.__name__):
-                _rreload_module(root, module_item, visited)
-            if imported_class:
-                # reset imported class because reload() does not do that
-                imported_class = getattr(sys.modules[module_item.__name__], imported_class)
+        if isinstance(module_child, ModuleType):
+            # do not reload sub_modules, reload it afterward (rreload do it)
+            if not module_child.__name__.startswith(module.__name__):
+                ext_module_name = module_child.__name__
+                ext_module = module_child
+
+        if ext_module and ext_module_name.startswith(root.__name__):
+            _rreload_module(root, ext_module, visited)
+
+    for module_child_name in dir(module):
+        class_ = getattr(module, module_child_name)
+
+        if inspect.isclass(class_):
+            # reset imported class because reload() does not do that
+            extern_module_name = class_.__module__
+            if extern_module_name == module_name:
+                setattr(module, class_.__name__, None)
+                del class_
+            else:
+                imported_class = getattr(sys.modules[extern_module_name], class_.__name__)
+                print("\t\tReset {} on {}".format(imported_class, module_name))
                 setattr(module, imported_class.__name__, imported_class)
 
+    print("\t\tReload {}".format(module_name))
     reload(module)
 
 
@@ -66,7 +86,7 @@ def rreload(module):
             to_reload.add(sub_module.__name__)
 
     visited = dict()
-    for sub_module in to_reload:
+    for sub_module in sorted(to_reload, key=lambda x: -len(x)):
         _rreload_module(module, sys.modules[sub_module], visited)
 
 
@@ -168,8 +188,9 @@ def profiling(profile_file=None):
         import io
 
     if not profile_file:
-        profile_file = os.path.join("./.profiling",
-                                    "%s_%s_.log" % (getpass.getuser(), int(time.time())))
+        profile_file = os.path.join("./.profiling", "%s_%s.log" % (getpass.getuser(), int(time.time())))
+    elif not profile_file.endswith('.log'):
+        profile_file += "_%s_%s.log" % (getpass.getuser(), int(time.time()))
 
     profile_file = os.path.abspath(profile_file)
     try:

@@ -5,6 +5,7 @@ import maya.cmds #@UnresolvedImport
 
 from . import ent
 
+
 def set_path_namespace(path, new_namespace):
     '''
     Change the namespace of the given path.
@@ -18,6 +19,7 @@ def set_path_namespace(path, new_namespace):
             this = new_namespace+':'+this
         ret.append(this)
     return '|'.join(ret)
+
 
 def set_current(namespace):
     '''
@@ -47,6 +49,7 @@ def set_current(namespace):
                 )
         maya.cmds.namespace(set=ns)
 
+
 @contextlib.contextmanager
 def context(namespace):
     '''
@@ -74,6 +77,7 @@ def context(namespace):
         # restore previous context
         maya.cmds.namespace(set=restore_namespace)
 
+
 def exists(namespace):
     '''
     Returns True if the given /!\ABSOLUTE/!\ namespace exists.
@@ -84,6 +88,7 @@ def exists(namespace):
     with context(':'):
         ret = namespace in maya.cmds.namespaceInfo(recurse=True, listNamespace=True, absoluteName=True)
     return ret
+
 
 def dependency_nodes(namespace):
     '''

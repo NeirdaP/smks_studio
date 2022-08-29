@@ -55,45 +55,55 @@ class CustomPluginEnvironment(PluginEnvironment):
     plugin_version = flow.Param('')
     plugin_module = flow.Param('module.mll')
 
-    def _install_plugin(self, maya_version):
-        plugin_version = str(self.plugin_version.get())
-        plugin_root = os.path.join(self.plugin_root.get(), plugin_version)
+    def __init__(self, parent, name):
+        super(CustomPluginEnvironment, self).__init__(parent, name)
+        self._plugin_version = str(self.plugin_version.get())
+        self._plugin_root = os.path.join(self.plugin_root.get(), self._plugin_version)
 
-        def get_path(filename):
-            path = os.path.join(plugin_root, filename)
-            if not os.path.exists(path):
-                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
-                return ''
-            return path.replace('\\', '/')
+    def get_path(self, filename):
+        path = os.path.join(self._plugin_root, filename)
+        if not os.path.exists(path):
+            logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
+            return ''
+        return path.replace('\\', '/')
 
-        self.add_environment_path('PYTHONPATH', get_path('python'))
-        self.add_environment_path('XBMLANGPATH', get_path('icons'))
-        self.add_environment_path('MAYA_SCRIPT_PATH', get_path('scripts'))
-        self.add_environment_path('PYTHONPATH', get_path('scripts'))
-        sys.path.append(get_path('scripts'))
-
+    def _get_mll_paths(self, maya_version):
+        module_filename = self.plugin_module.get()
         paths = [
-            get_path(self.plugin_module.get()),
-            get_path("plugin/%s/win64/" % maya_version + self.plugin_module.get()),
-            get_path("plugin/win64/%s/" % maya_version + self.plugin_module.get()),
-            get_path("plug-ins/win64/%s/" % maya_version + self.plugin_module.get()),
-            get_path("plug-ins/maya%s_win/" % maya_version + self.plugin_module.get()),
-            get_path("plug-ins/" + self.plugin_module.get()),
-            get_path("plugins/" + self.plugin_module.get()),
-            get_path("plugin/" + self.plugin_module.get()),
+            self.get_path(module_filename),
+            self.get_path("plugin/{}/win64/{}".format(maya_version, module_filename)),
+            self.get_path("plugin/win64/{}/".format(maya_version, module_filename)),
+            self.get_path("plug-ins/win64/{}/".format(maya_version, module_filename)),
+            self.get_path("plug-ins/maya{}_win/".format(maya_version, module_filename)),
+            self.get_path("plug-ins/{}/{}".format(maya_version, module_filename)),
+            self.get_path("plug-ins/" + module_filename),
+            self.get_path("plugins/" + module_filename),
+            self.get_path("plugin/" + module_filename),
         ]
-        for path in paths:
-            if path:
-                logging.getLogger('kabaret.organ.maya').info("Plugin found: %r" % path)
-                self.add_environment_path('MAYA_MODULE_PATH', os.path.dirname(path))
-                self.add_environment_path('MAYA_PLUG_IN_PATH', os.path.dirname(path))
+        return filter(lambda x: bool(x), paths)
+
+    def _install_plugin(self, maya_version):
+        self._plugin_version = str(self.plugin_version.get())
+        self._plugin_root = os.path.join(self.plugin_root.get(), self._plugin_version)
+
+        self.add_environment_path('PYTHONPATH', self.get_path('python'))
+        self.add_environment_path('XBMLANGPATH', self.get_path('icons'))
+        self.add_environment_path('MAYA_SCRIPT_PATH', self.get_path('scripts'))
+        self.add_environment_path('PYTHONPATH', self.get_path('scripts'))
+        sys.path.append(self.get_path('scripts'))
+
+        for path in self._get_mll_paths(maya_version):
+            logging.getLogger('kabaret.organ.maya').info("Plugin found: %r" % path)
+            self.add_environment_path('MAYA_MODULE_PATH', os.path.dirname(path))
+            self.add_environment_path('MAYA_PLUG_IN_PATH', os.path.dirname(path))
 
     def _load_plugin(self, maya_version):
         plugin_version = str(self.plugin_version.get())
         plugin_root = os.path.join(self.plugin_root.get(), plugin_version)
+        module_filename = self.plugin_module.get()
 
-        if self.plugin_module.get():
-            self.load_plugin(self.plugin_module.get())
+        if module_filename:
+            self.load_plugin(module_filename)
 
             userSetup = os.path.join(plugin_root, 'scripts/userSetup.py')
             if userSetup and os.path.isfile(userSetup):
@@ -106,36 +116,17 @@ class CustomPluginEnvironment(PluginEnvironment):
                     traceback.print_exc()
 
     def status(self, maya_version):
-        plugin_version = str(self.plugin_version.get())
-        plugin_root = os.path.join(self.plugin_root.get(), plugin_version)
+        self._plugin_version = str(self.plugin_version.get())
+        self._plugin_root = os.path.join(self.plugin_root.get(), self._plugin_version)
+        module_filename = self.plugin_module.get()
 
-        if not plugin_root or not os.path.exists(plugin_root):
-            return False, "Cannot find %r" % plugin_root
+        if not self._plugin_root or not os.path.exists(self._plugin_root):
+            return False, "Cannot find %r" % self._plugin_root
 
-        def get_path(filename):
-            path = os.path.join(plugin_root, filename)
-            if not os.path.exists(path):
-                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
-                return ''
-            return path
-
-        paths = [
-            get_path(self.plugin_module.get()),
-            get_path("plugin/%s/win64/" % maya_version + self.plugin_module.get()),
-            get_path("plugin/win64/%s/" % maya_version + self.plugin_module.get()),
-            get_path("plug-ins/win64/%s/" % maya_version + self.plugin_module.get()),
-            get_path("plug-ins/maya%s_win/" % maya_version + self.plugin_module.get()),
-            get_path("plug-ins/" + self.plugin_module.get()),
-        ]
-        ok = False
-        path = ''
-        for path in paths:
-            if path:
-                ok = True
-                break
-        if not path or not ok:
-            return False, "Cannot find %r or scripts folder" % self.plugin_module.get()
-        return True, "Ready (Directory: %s)" % path
+        paths = list(self._get_mll_paths(maya_version))
+        if not paths:
+            return False, "Cannot find %r or scripts folder" % module_filename
+        return True, "Ready (Directory: %s)" % paths[0]
 
     def copy(self, other_env):
         super(CustomPluginEnvironment, self).copy(other_env)
@@ -632,6 +623,7 @@ class MayaPlugins(PluginEnvironments):
 
 class MayaEnvironments(EditorEnvironments):
 
+    ICON = "maya"
     NAMESPACE = "Maya"
 
     create_environment = flow.Child(AddMayaEnvironment)

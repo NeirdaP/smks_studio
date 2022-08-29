@@ -3,13 +3,30 @@ import logging
 from kabaret import flow
 
 
-def copy_child(relation, override_type=None):
+def copy_child(relation, override_type=None, keep_order=True):
     if not override_type:
         override_type = relation.related_type
     clone = flow.Child(override_type).ui(**relation._ui)
-    clone.id = relation.id
-    clone.index = relation.index
+    if keep_order:
+        clone.id = relation.id
+        clone.index = relation.index
     return clone
+
+
+def copy_param(relation, override_type=None, keep_order=True):
+    """
+    :param flow.Param relation:
+    :param flow.Object override_type:
+    :param keep_order: keep the relation order/index of this param
+    """
+    if not override_type:
+        override_type = relation.related_type
+    clone = flow.Param(relation.get_default_value(), override_type).ui(**relation._ui)
+    if keep_order:
+        clone.id = relation.id
+        clone.index = relation.index
+    return clone
+
 
 def print_time(message=''):
     """
@@ -141,7 +158,7 @@ class SyncWithDiskAction(ParentLoggedFuncAction):
 class OnValidateOptions(flow.Object):
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

@@ -71,10 +71,10 @@ class HouScene(FxFile):
 
 @FxFileChoice.register
 class AEComp(FxFile):
-    ICON = 'afterfx'
+    ICON = 'after_effects'
     NAME = 'After Effect'
 
-    # open = flow.Child(AfterFXEdit)
+    # open = flow.Child(AfterEffectsEdit)
 
     def path_extension(self):
         return 'aep'
@@ -610,7 +610,7 @@ class Fxs(ShotTask, FolderMixin):
 
     @classmethod
     def departments(cls):
-        from smks_studio.flow.common.user import UserDepartments
+        from smks_kabaret.flow.user import UserDepartments
 
         return [UserDepartments.SIMU, UserDepartments.FX]
 

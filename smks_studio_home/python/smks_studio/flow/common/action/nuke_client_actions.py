@@ -11,6 +11,7 @@ from smks_studio.utils.python import get_call_script
 
 from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
     ShadersList, ImagesList, ImportFileAction
+from smks_kabaret.flow import SmksRelative
 
 
 def nuke_supa_save(publish_action, publish_message_value, also_validate):
@@ -43,15 +44,6 @@ class NukeToolActionScript(flow.Action):
 
     def needs_dialog(self):
         return False
-
-    def get_pyscript(self, func, *args, **kwargs):
-        def_script, call_script = get_call_script(
-            func,
-            [], None, None,
-            *args,
-            **kwargs
-        )
-        return def_script+'/n'+call_script
 
 
 class SupaSaveAction(SupaSaveClientAction):
@@ -268,7 +260,8 @@ class NukeLibraryView(LibraryView):
 
 
 class NukeContextTools(flow.Object):
-    _parent = flow.Parent()
+    _work = flow.Parent()
+    _task = flow.Parent(4)
 
     library = flow.Child(NukeLibraryView).ui(hidden=True)
     open_library = flow.Child(OpenLibraryBrowserAction)
@@ -278,7 +271,10 @@ class NukeContextTools(flow.Object):
         return self.library
 
     def on_nuke_load(self):
+        """
+        Run on_nuke_load from Works and add Blender Colorspace settings if it is set in the Film Settings
+        """
         try:
-            self._parent.on_nuke_load()
+            self._work.on_nuke_load()
         except AttributeError as e:
             print(e)

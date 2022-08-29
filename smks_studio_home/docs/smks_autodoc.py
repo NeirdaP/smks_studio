@@ -105,7 +105,7 @@ class ClassDoc(Doc):
 .. autoclass:: %s
    :members:
    :show-inheritance:
-   :no-undoc-members:\n
+   :undoc-members:\n
 """ % (header, self._ref, self._ref)
             )
 

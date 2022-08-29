@@ -11,7 +11,7 @@ from smks_kabaret.flow import SmksAction
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
 from smks_studio.flow.common.event_log import EventLog
-from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, OrganLocalJob
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, PythonLocalJob
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 from smks_studio.flow.common.file.versioning import PublishAll
 
@@ -29,7 +29,7 @@ from .anim_bake import RumbaInputs
 from ..prod.blast import OrganPlayBlastGroup
 
 
-class InitRumbaSceneJob(OrganLocalJob):
+class InitRumbaSceneJob(PythonLocalJob):
     _anim = flow.Parent(2)
     validate = flow.Param(False).ui(editor="bool", editable=False)
     override = flow.Param(False)
@@ -971,7 +971,7 @@ class RumbaSubmitInitializeAction(SubmitInitializeAction):
     Keep this action available but hide it for users
     """
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

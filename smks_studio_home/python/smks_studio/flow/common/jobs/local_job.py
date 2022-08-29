@@ -62,6 +62,7 @@ import kabaret.flow as flow
 
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from smks_kabaret.flow import SmksAction, SmksObject
+from smks_studio.utils.color import WARNING_COLOR
 
 
 class LocalJobLogEditAction(TextEditorsAction):
@@ -106,7 +107,7 @@ class StopJobAction(flow.Action):
 
 class LocalJob(SmksObject):
     '''
-    Subclass this and implement the get_log_filename() and _build_script() methods.
+    Subclass this and implement the get_log_filename() and run_job() methods.
     (and _get_worker_client_executable too)
     '''
 
@@ -194,7 +195,10 @@ class LocalJob(SmksObject):
 
     def title(self):
         from smks_studio.utils.python.string import titlelized
-        return titlelized(self.__class__.__name__).replace(" Job", "")
+        return titlelized(self.__class__.__name__)
+
+    def sub_title(self):
+        return "from {}".format(self._parent.name())
 
     def get_environment_namespace(self):
         raise NotImplementedError()
@@ -248,6 +252,10 @@ class LocalJob(SmksObject):
         return log_path
 
     def get_script(self):
+        """
+        Historically implemented to send code to a WorkerSession
+        you should rather implement run_job to define the Job behavior
+        """
         try:
             return self._build_script()
         except Exception as err:
@@ -266,6 +274,10 @@ class LocalJob(SmksObject):
         )
 
     def _build_script(self):
+        """
+        Historically implemented to send code to a WorkerSession
+        you should rather implement run_job to define the Job behavior
+        """
         return "worker.job.run_job(worker);"
 
     def run_job(self, worker):
@@ -340,10 +352,9 @@ class LocalJob(SmksObject):
         if not self.is_running():
             return
         self.status.set(self.ERROR_STATUS)
-        self.message.set('Error: %s' % (message,))
+        self.message.set('Error: {}'.format(message))
 
     def finish(self):
-
         '''
         This will be called by the worker if the job script ran w/o error.
         '''
@@ -353,8 +364,12 @@ class LocalJob(SmksObject):
         warnings = self.warnings.get()
 
         if warnings:
-            self.message.set("Job Finished with %d warning(s):\n\t-%s"
-                             % (len(warnings), "\n\t-".join(warnings)))
+            warnings = [
+                w.replace("WARNING", "<font color={}>WARN</font>".format(WARNING_COLOR))
+                for w in warnings
+            ]
+            self.message.set("Job Finished with %d warning(s):\n * %s"
+                             % (len(warnings), "\n * ".join(warnings)))
         else:
             self.message.set('Job Finished without error.')
 
@@ -382,34 +397,42 @@ class LocalJob(SmksObject):
             content="progress:100"
         )))
 
+        message = self.message.get().split('\nInternal', 1)
+        message[0] = "<b>{}</b>".format(message[0])
+        message = ('\nInternal'.join(message)).replace('\n', '<br/>')
+        date = datetime.datetime.fromtimestamp(self.timestamp.get()).strftime('%Hh%M')
+        content = ''
+
         if self.status.get() == self.ERROR_STATUS:
             type = 'error'
-            status = '<b><font color="#F05656">ERROR</font></b>'
+            status = "<b><font color='#F05656'>ERROR</font></b>"
         elif self.warnings.get():
-            type='warning'
-            status = '<b><font color="#FFA700">DONE</font></b>'
+            type = 'warning'
+            status = '<b><font color="{}">DONE</font></b>'.format(WARNING_COLOR)
         elif not self.notify_end.get():
             self._parent.touch()
             return
         elif self.status.get() == self.DONE_STATUS:
             type = 'info'
             status = '<b><font color="#5F8">DONE</font></b>'
+            message = ''
         else:
             type = 'info'
             status = '<b>%s</b>' % self.status.get()
 
-        message = self.message.get().split('\nInternal', 1)
-        message[0] = '<b>%s</b>' % message[0]
-        message = ('\nInternal'.join(message)).replace('\n', '<br/>')
+        content = "The job <strong>{}</strong> started at {} ended with status " \
+                  "{} {}\n" \
+                  "<small>oid: {}</small>".format(
+            self.title().replace(" Job", ""), date,
+            status, "\n\nMessage: {}".format(message) if message else "",
+            self._parent.oid()
+        )
 
         self.root().session().publish(message=json.dumps(dict(
             user=getpass.getuser(),
             type=type,
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
-            content="The job <b>%s</b> from %s ended with status %s<br/><br/>Message: %s" % (
-                self.title(), self._mng.parent.oid(),
-                status, message
-            )
+            content=content
         )))
         self._parent.touch()
 
@@ -423,7 +446,7 @@ class LocalJob(SmksObject):
             time.sleep(1)
             i = i + 1
         if i >= 5:
-            self.status.set(OrganLocalJob.CANCELLED_STATUS)
+            self.status.set(PythonLocalJob.CANCELLED_STATUS)
             self.kill()
             if isinstance(self._jobs, SingleRunningJobs):
                 if self._jobs.running_job.get() == self:
@@ -468,13 +491,13 @@ class LocalJob(SmksObject):
                 if elapsed > timeout > 0:
                     break
 
-        while self.status.get() not in (OrganLocalJob.DONE_STATUS, OrganLocalJob.ERROR_STATUS,
-                                        OrganLocalJob.CANCELLED_STATUS):
+        while self.status.get() not in (PythonLocalJob.DONE_STATUS, PythonLocalJob.ERROR_STATUS,
+                                        PythonLocalJob.CANCELLED_STATUS):
             time.sleep(1)
             elapsed = elapsed + 1
             if elapsed > timeout > 0:
                 return
-        if raise_error and self.status.get() in (OrganLocalJob.ERROR_STATUS, OrganLocalJob.CANCELLED_STATUS):
+        if raise_error and self.status.get() in (PythonLocalJob.ERROR_STATUS, PythonLocalJob.CANCELLED_STATUS):
             raise RuntimeError("Job ends with error: %s" % self.message.get())
 
     def summary(self):
@@ -634,7 +657,7 @@ class ShowFormattedLog(SmksAction):
         os.startfile(tmp_file.name)
 
 
-class OrganLocalJob(LocalJob):
+class PythonLocalJob(LocalJob):
 
     def submit(self):
         import os
@@ -678,7 +701,8 @@ class MayaLocalJob(LocalJob):
     def get_environment_namespace(self):
         try:
             return "Maya", self._task.get_environment_namespace()
-        except:
+        except Exception as e:
+            logging.getLogger("kabaret.smks_studio.job").debug(str(e))
             return "Maya"
 
     def submit(self):
@@ -712,6 +736,27 @@ class NukeLocalJob(LocalJob):
         command_args = [env.get_editor(), '-V', '2', '-t',
                         os.path.abspath(worker.__file__).replace('\\', '/').replace('.pyc', '.py'), self.oid()]
 
+        return self._create_process(command_args)
+
+
+class HoudiniLocalJob(LocalJob):
+    """
+    Houdini Job
+    """
+
+    _parent = flow.Parent(3)
+    _task = flow.Parent(2)
+
+    def get_environment_namespace(self):
+        try:
+            return "Houdini", self._task.get_environment_namespace()
+        except:
+            return "Houdini"
+
+    def submit(self):
+        import smks_studio.flow.common.jobs.worker.houdini_worker as worker
+        env = self.root().project().get_environment(self.get_environment_namespace())
+        command_args = [env.get_hython(), "-m", worker.__name__, self.oid()]
         return self._create_process(command_args)
 
 
@@ -767,10 +812,11 @@ class Jobs(flow.Map):
         '''
         raise NotImplementedError()
 
-    def create_job(self, show_console=False, force=False):
+    def create_job(self, show_console=False, force=False, job_type=None):
         """
-        :type show_console: bool
-        :type force: bool
+        :param bool show_console:
+        :param bool force:
+        :param type job_type: the type of the new job, should be a class inheriting from LocalJob
         :rtype: smks_studio.flow.common.jobs.local_job.LocalJob
         """
         import time
@@ -782,7 +828,7 @@ class Jobs(flow.Map):
         user = getpass.getuser()
         job_name = '%s_%s_%s' % (self._task_job.name(), time_str, user)
 
-        job = self.add(job_name)
+        job = self.add(job_name, object_type=job_type)
         job.user.set(user)
         job.timestamp.set(timestamp)
         job.show_console.set(show_console)
@@ -932,7 +978,13 @@ class SingleRunningJobs(Jobs):
     running_job = flow.relations.Connection(LocalJob).ui(editable=False)
     stop_current_job = flow.Child(StopCurrentJobAction)
 
-    def create_job(self, show_console=False, force=False):
+    def create_job(self, show_console=False, force=False, job_type=None):
+        """
+        :param bool show_console:
+        :param bool force:
+        :param type job_type: the type of the new job, should be a class inheriting from LocalJob
+        :rtype: smks_studio.flow.common.jobs.local_job.LocalJob
+        """
         if not self.ALLOW_MULTIPLE_RUNNING and not force and self.running_job.get()\
                 and self.running_job.get().is_running():
             raise RuntimeError("Cannot run a new Job when another is currently running")
@@ -983,8 +1035,8 @@ class SingleRunningJobs(Jobs):
     def locked(self):
         current_job = self.running_job.get()
         if current_job:
-            return current_job.status.get() not in (OrganLocalJob.DONE_STATUS, OrganLocalJob.ERROR_STATUS,
-                                                   OrganLocalJob.CANCELLED_STATUS)
+            return current_job.status.get() not in (PythonLocalJob.DONE_STATUS, PythonLocalJob.ERROR_STATUS,
+                                                    PythonLocalJob.CANCELLED_STATUS)
         return False
 
     def summary(self):

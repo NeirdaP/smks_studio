@@ -16,6 +16,7 @@
 
 '''
 # lib imports
+import logging
 import time
 import os
 import getpass
@@ -184,7 +185,12 @@ class ColorSpaceValue(flow.values.ChoiceValue):
         return self.get_image_setting(self.get_image_settings())
 
     def get_image_setting(self, image_settings):
-        return image_settings.color_space.rendering_space.get()
+        """
+        Get the active rendering_space
+        :param image_settings: Image
+        :return: Return the rendering color space of the image_settings settings if the color_space is active
+        """
+        return image_settings.color_space.rendering_space.get() if image_settings.color_space.active.get() else ''
 
 
 class WidthValue(ImageSettingsValue):
@@ -361,6 +367,18 @@ class SubmitVersion(VersionChoice):
             # if new version it will be added with the submission
             self._versions.insert(0, version)
         return version
+
+
+        if value not in self._versions:
+            try:  # use first render versions and if not available, use work file versions
+                value = self.get_muster_group().get_render_folders().compute_new_version()
+            except AttributeError:
+                value = self.get_muster_group().get_render_file_object().compute_new_version()
+            self._versions.insert(0, value)
+
+        if '(' in value:
+            return value.split('(', 1)[0].strip()
+        return value
 
 
 class SaveDefaultChoicesAction(flow.Action):
@@ -667,14 +685,14 @@ class SequenceSettingsGroup(SettingsGroup):
     first = flow.Param('', FirstFrameValue).ui(placeholder='Montage settings by default')
     last = flow.Param('', LastFrameValue).ui(placeholder='Montage settings by default')
     step = flow.Param('', StepFrameValue)
-    extension = flow.Param('', ExtensionValue).ui(placeholder='Film settings by default')
+    # extension = flow.Param('', ExtensionValue).ui(placeholder='Film settings by default')
 
     def parameters(self):
         return dict([
             (self.first.name(), self.first),
             (self.last.name(), self.last),
             (self.step.name(), self.step),
-            (self.extension.name(), self.extension),
+            # (self.extension.name(), self.extension),
         ])
 
     def duration(self):
@@ -828,6 +846,7 @@ class SubmitAction(SmksAction):
 
     def process(self, button):
         import logging
+
         try:
             if button == self.DRAFT:
                 with self.configure_draft():
@@ -839,7 +858,21 @@ class SubmitAction(SmksAction):
             return
         self._muster_group.jobs.touch()
         if job_ids:
-            logging.getLogger("kabaret.smks_studio.muster").info("Jobs %s have been submitted." % job_ids)
+            job_paths = self._muster_group.get_muster().get_jobs_paths(job_ids)
+            job_paths = [path.rsplit('/', 1)[-1] for path in job_paths]
+            job_paths = [
+                "{}) <font style=\"font-size:10pt;\"><b>{}</b></font>".format(*path.rsplit(')', 1))
+                for path in job_paths
+            ]
+            logging.getLogger('kabaret.smks_studio.muster').info(
+                "Following jobs has been submitted:\n"
+                "<ul style=\"color: #a4e4bb;\">"
+                "{}"
+                "</ul>".format(
+                    ''.join("<li style=\"margin-bottom:20px;\">{}</li>".format(path)
+                            for path in job_paths)
+                )
+            )
         else:
             logging.getLogger("kabaret.smks_studio.muster").error("Nothing has been submitted !")
 
@@ -1035,6 +1068,26 @@ class MusterSubmitGroup(flow.Object):
         '''
         raise NotImplementedError()
 
+    def get_on_render_start_callback_oid(self):
+        """
+        Must return the callback oid launched when render starts
+        :return: callback oid
+        :rtype: str
+        """
+        logger = logging.getLogger("kabaret.smks_studio.muster")
+        logger.debug("No render start callback given")
+        return ""
+
+    def get_on_render_end_callback_oid(self):
+        """
+        Return the callback oid launched when render ends
+        :return: callback oid
+        :rtype: str
+        """
+        logger = logging.getLogger("kabaret.smks_studio.muster")
+        logger.debug("No render end callback given")
+        return ""
+
     def get_maya_settings(self):
         parent = self._mng.parent
         while parent:
@@ -1052,6 +1105,7 @@ class MusterSubmitGroup(flow.Object):
         return project.muster
 
     def do_submit(self, inherit_previous_render):
+        import logging
         import json
 
         muster = self.get_muster()
@@ -1066,10 +1120,12 @@ class MusterSubmitGroup(flow.Object):
         environment = self.get_environment(scene_object)
 
         template_params = {
-            'KABARET_CLUSTER_ARGS':
-                ('string', json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
-            'ENV_OID': ('string', environment.oid() if environment else ''),
-            'JOBS_OID': ('string', self.jobs.oid()),
+            "KABARET_CLUSTER_ARGS":
+                ("string", json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
+            "ENV_OID": ("string", environment.oid() if environment else ""),
+            "JOBS_OID": ("string", self.jobs.oid()),
+            "START_CALLBACK_OID": ("string", self.get_on_render_start_callback_oid()),
+            "END_CALLBACK_OID": ("string", self.get_on_render_end_callback_oid())
         }
 
         job_ids = self._submit_job(

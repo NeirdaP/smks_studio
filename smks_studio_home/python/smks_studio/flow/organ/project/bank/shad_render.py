@@ -293,7 +293,7 @@ class ShadRender(AssetTask):
 
     @classmethod
     def departments(cls):
-        from smks_studio.flow.common.user import UserDepartments
+        from smks_kabaret.flow.user import UserDepartments
         return [UserDepartments.SHADING]
 
     def unit_test(self):
@@ -309,7 +309,7 @@ class ShadRender(AssetTask):
         logger.debug(self.goto_work_case.message.get())
         self.root().session().cmds.Flow.call(result["goto"]+'/lighting', 'unit_test', [], {})
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return "Lighting"
 
     def summary(self):

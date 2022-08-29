@@ -10,10 +10,11 @@ import logging
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, indexed_relation
+from smks_kabaret.utils import copy_param
 from smks_studio.flow.common.file.file import File
 
-from smks_studio.flow.common.user import UserType
-from smks_studio.flow.common.user import UserDepartments
+from smks_kabaret.flow.user import UserType
+from smks_kabaret.flow.user import UserDepartments
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.file.vrak import VrakStage
@@ -547,8 +548,10 @@ class SequenceBABPDPlayer(BABPDPlayer):
 
 class SequenceMontage(Montage):
 
+    first = copy_param(Montage.first).ui(editable=False)
+
     def get_scene_range(self):
-        return self.first.get(), self.last.get()
+        return int(self.first.get()), int(self.last.get())
 
     def set_scene_range(self, first, last):
         self.first.set(first)
@@ -591,6 +594,12 @@ class Sequence(SmksObject, FolderMixin):
     def get_casting(self):
         return self.casting
 
+    def get_sequence(self):
+        """
+        compatibility with Shot class
+        """
+        return self
+
     def get_casting_info(self, base_casting=None):
         '''
         Return a dict of:
@@ -623,8 +632,7 @@ class Sequence(SmksObject, FolderMixin):
 
         path = base + '_shots_casting' + ext
         with open(path, 'wb') as csvfile:
-            csv_writer = csv.writer(csvfile, delimiter=';',
-                                    quotechar='|', quoting=csv.QUOTE_MINIMAL)
+            csv_writer = csv.writer(csvfile, delimiter=';', quotechar='|', quoting=csv.QUOTE_MINIMAL)
             csv_writer.writerow(['Shots', 'Casting'])
             for shot in self.shots.mapped_items():
                 csv_writer.writerow([shot.name()] + shot.casting.mapped_names())
@@ -660,7 +668,7 @@ class CreateSequenceAction(SmksAction):
     DEFAULT_MESSAGE = "Create a new sequence:"
 
     def get_buttons(self):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         current_user = self.root().session().cmds.Flow.current_user()
 
         buttons = super(CreateSequenceAction, self).get_buttons()

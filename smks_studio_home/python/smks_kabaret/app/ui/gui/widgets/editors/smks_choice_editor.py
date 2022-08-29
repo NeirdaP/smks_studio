@@ -1,0 +1,116 @@
+from qtpy import QtWidgets, QtCore
+import logging
+from kabaret.app.ui.gui.widgets.editors.choice_value import ChoiceValueEditor
+
+from qt_utils.item_delegate import ColoredItemDelegate
+from qt_utils.utils import draw_text
+
+
+class SmksChoiceEditor(ChoiceValueEditor):
+    """
+    Implemented to avoid the Choice Value to return None if the value is not changed by the user before
+    running the action.
+    """
+
+    def __init__(self, parent, options):
+        self._choice_colors = None
+        super(SmksChoiceEditor, self).__init__(parent, options)
+        self.setItemDelegate(ColoredItemDelegate(self))
+
+    def apply(self):
+        """
+        Applies the value returned by self.get_edited_value() using
+        the setter used on last configure() call.
+        """
+        if self._setter is None:
+            raise Exception('Value cannot be edited. (no setter configured)')
+        try:
+            self._setter(self.get_edited_value())
+        except Exception as err:
+            import traceback
+            traceback.print_exc()
+            self.show_exception(err)
+        else:
+            self._show_applied()
+
+    def update(self):
+        '''
+        Must be implemnented to show the value returned by self.fetch_value()
+        Your code should call self._on_updated() at the end.
+        '''
+        value, choices = self.fetch_value()  # this is because needs_choices() returns True
+
+        if self._sorted:
+            choices.sort()
+
+        self.clear()
+        choice_undefined = True
+        for i, choice in enumerate(choices):
+            if choice is None:
+                label = ''
+
+            else:
+                label = str(choice)
+
+            try:
+                icon_ref = self._choice_icons[choice]
+            except KeyError:
+                icon = self.get_icon_for(label)
+            else:
+                icon = self.get_icon_by_ref(icon_ref)
+
+            if icon is not None:
+                self.addItem(icon, label)
+            else:
+                self.addItem(label)
+            try:
+                color = self._choice_colors.get(choice)
+            except IndexError:
+                color = None
+            self.setItemData(i, label, QtCore.Qt.DisplayRole)
+            self.setItemData(i, color, QtCore.Qt.BackgroundRole)
+
+            if choice == value:
+                self.setCurrentIndex(i)
+                choice_undefined = False
+
+        if choice_undefined and self.currentText() in choices:
+            self.apply()
+            logger = logging.getLogger("kabaret")
+            logger.debug("Warning : Default value has been set automatically. \n"
+                         "You should define the default value")
+
+    def apply_options(self, options):
+        super(SmksChoiceEditor, self).apply_options(options)
+        self._choice_colors = options.get("choice_colors") or dict()
+
+    def _show_applied(self):
+        super(SmksChoiceEditor, self)._show_applied()
+
+    def paintEvent(self, event):
+
+        # Initialize options with app settings
+        painter = QtWidgets.QStylePainter(self)
+        option = QtWidgets.QStyleOptionComboBox()
+        option.initFrom(self)
+        self.initStyleOption(option)
+
+        # Text Margin
+        text_margin = 12
+
+        # Draw combo box
+        painter.drawComplexControl(QtWidgets.QStyle.CC_ComboBox, option)
+
+        # Get background color
+        text_background_color = self.currentData(QtCore.Qt.BackgroundRole)
+
+        draw_text(painter, option, self.currentText(), text_background_color, text_margin)
+
+    def sizeHint(self):
+        return QtCore.QSize(100, 35)
+
+
+
+
+
+

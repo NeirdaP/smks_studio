@@ -3,10 +3,16 @@ if __name__ == '__main__':
     import logging
     import os
 
+    from worker_utils import install_smks_studio
+    install_smks_studio()
+
     logger = logging.getLogger('kabaret.worker.blender')
 
     for path in os.getenv("PYTHONPATH", "").split(";"):
+        if path in sys.path:
+            break  # sys.path already contains PYTHONPATH path
         sys.path.append(path)
+
     from smks_studio.utils.python.install_env import install_blender_environment
 
     logger.debug("-" * 6 + " SMKS INITIALISATION " + "-" * 6)

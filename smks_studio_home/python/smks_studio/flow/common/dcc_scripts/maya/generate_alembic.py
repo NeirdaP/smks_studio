@@ -3,6 +3,7 @@ Create a clean asset hierarchy from ingest asset and export it to alembic for lo
 """
 
 import os
+import shutil
 import tempfile
 from shutil import rmtree
 
@@ -10,21 +11,97 @@ from maya import cmds, mel
 from . import utils
 
 
-def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0, scale=1.0):
+def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0, scale=1.0, messager=None):
     """
     Export an alembic
-
     :param alembic_filepath: alembic output filepath
     :param root: object from with alembic meshes is exported
     :param objects_list: all objects to export
     :param start: first frame
     :param end: last frame
     :param scale: scale to apply before to export
+    :param messager: visitor function to handle messages of this export
     """
-
     from smks_studio.flow.common.dcc_scripts.maya.utils import ensure_alembic_loaded
 
-    ensure_alembic_loaded()
+    if not root and not objects_list:
+        raise ValueError("There is no objects to bake")
+
+    utils.set_export_extra_attributes(objects_list)
+
+    messager = messager if messager else utils.print_message
+
+    ensure_alembic_loaded(messager)
+
+    if not os.path.exists(os.path.dirname(alembic_filepath)):
+        os.makedirs(os.path.dirname(alembic_filepath))
+    tmp_path = tempfile.NamedTemporaryFile(suffix='.abc', delete=False).name
+
+    if not start or not end:
+        start = cmds.playbackOptions(min=True, q=True)
+        end = cmds.playbackOptions(max=True, q=True)
+
+    if int(scale) != 1:
+        if root:
+            messager("Rescale of {} with scale value {}".format(root, scale))
+            cmds.setAttr("%s.scaleX" % root, scale)
+            cmds.setAttr("%s.scaleY" % root, scale)
+            cmds.setAttr("%s.scaleZ" % root, scale)
+            utils.apply_transforms([root])
+        else:
+            all_obj = cmds.ls("|*|")
+            messager("Rescale {}".format(all_obj))
+
+            locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
+
+            cmds.select(objects_list, replace=True)
+            for ob in all_obj:
+                if ob not in objects_list:
+                    cmds.parent(ob, locator)
+
+            cmds.setAttr("%s.scaleX" % locator, scale)
+            cmds.setAttr("%s.scaleY" % locator, scale)
+            cmds.setAttr("%s.scaleZ" % locator, scale)
+
+    cmd = "-file %s -frameRange %s %s -uvWrite -worldSpace -writeVisibility" % (tmp_path, start, end)
+    cmd += ' -attrPrefix smks_'
+
+    if root:
+        messager("Bake of {} from {} to {}".format(root, start, end))
+        cmd += " -root %s" % root
+    else:
+        messager("Bake of {} objects from {} to {}".format(len(objects_list), start, end))
+        cmds.select(objects_list, replace=True)
+        cmd += " -selection"
+
+    messager("Execute {}".format(cmd))
+    cmds.AbcExport(j=cmd)
+    messager("Copy to file {}".format(alembic_filepath))
+    shutil.copyfile(tmp_path, alembic_filepath)
+    os.remove(tmp_path)
+
+
+def export_animated_alembic(alembic_filepath, roots, start=0, end=0, scale=1.0,
+                            messager=None):
+    """
+    Export an alembic
+    :param alembic_filepath: alembic output filepath
+    :param roots: all objects roots to export
+    :param start: first frame
+    :param end: last frame
+    :param scale: scale to apply before to export
+    :param messager: visitor function to handle messages of this export
+    """
+    from smks_studio.flow.common.dcc_scripts.maya.utils import (
+        ensure_alembic_loaded, get_shapes
+    )
+
+    messager = messager if messager else utils.print_message
+
+    objects_list = get_shapes(roots)
+    utils.set_export_extra_attributes(objects_list)
+
+    ensure_alembic_loaded(messager)
 
     if not os.path.exists(os.path.dirname(alembic_filepath)):
         os.makedirs(os.path.dirname(alembic_filepath))
@@ -32,45 +109,85 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
     if not start or not end:
         start = cmds.playbackOptions(min=True, q=True)
         end = cmds.playbackOptions(max=True, q=True)
+    cmds.select(objects_list, replace=True)
 
-    if int(scale) != 1 and root:
-        cmds.select(root, hi=True)
-        utils.clean_transforms(cmds.ls(sl=True))
-        cmds.setAttr("%s.scaleX" % root, scale)
-        cmds.setAttr("%s.scaleY" % root, scale)
-        cmds.setAttr("%s.scaleZ" % root, scale)
-        utils.clean_transforms(cmds.ls(sl=True))
+    cmd = "-file {} -frameRange {} {} -uvWrite " \
+          "-worldSpace -writeVisibility".format(alembic_filepath, start, end)
+    cmd += ' -attrPrefix smks_'
 
-    if int(scale) != 1 and objects_list:
-        all = cmds.ls("|*|")
-
+    if int(scale) != 1:
         locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
 
-        for ob in all:
-            if ob not in objects_list:
-                cmds.parent(ob, locator)
+        new_objects = []
+        for ob in roots:
+            new_objects += cmds.parent(ob, locator)
 
         cmds.setAttr("%s.scaleX" % locator, scale)
         cmds.setAttr("%s.scaleY" % locator, scale)
         cmds.setAttr("%s.scaleZ" % locator, scale)
-
-    cmd = "-file %s -frameRange %s %s -uvWrite -worldSpace -writeVisibility" % (alembic_filepath, start, end)
-
-    if root:
-        cmd += " -root %s" % root
-
-    if objects_list :
-        cmds.select(objects_list)
+        utils.apply_transforms([locator])
+        cmd += " -root {}".format(locator)
+    else:
         cmd += " -selection"
 
+    messager("Bake of {} objects from {} to {}".format(len(cmds.ls(sl=True)), start, end))
+    messager("Execute {}".format(cmd))
+    cmds.AbcExport(j=cmd)
+
+
+def export_static_alembic(alembic_filepath, objects_list, scale=1.0, messager=None):
+    """
+    Export an alembic
+    :param alembic_filepath: alembic output filepath
+    :param objects_list: all shapes to export
+    :param scale: scale to apply before to export
+    :param messager: visitor function to handle messages of this export
+    """
+    from smks_studio.flow.common.dcc_scripts.maya.utils import ensure_alembic_loaded
+
+    messager = messager if messager else utils.print_message
+
+    ensure_alembic_loaded(messager)
+
+    if not os.path.exists(os.path.dirname(alembic_filepath)):
+        os.makedirs(os.path.dirname(alembic_filepath))
+
+    objects_roots = utils.get_shapes_transforms(cmds.listRelatives(objects_list, p=True, f=True))
+
+    utils.delete_history(objects_roots, True)
+    utils.delete_history(cmds.ls(cmds.listRelatives(objects_roots, allDescendents=True, f=True), True))
+
+    locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
+    new_roots = []
+    for object_root in objects_roots:
+        new_roots += cmds.parent(object_root, locator)
+
+    cmds.setAttr("%s.scaleX" % locator, scale)
+    cmds.setAttr("%s.scaleY" % locator, scale)
+    cmds.setAttr("%s.scaleZ" % locator, scale)
+
+    utils.apply_transforms([locator])
+    new_roots = cmds.parent(new_roots, world=True)
+
+    objects_list = new_roots + cmds.ls(cmds.listRelatives(new_roots, allDescendents=True, f=True),
+                           shapes=True, l=True)
+
+    messager("Static Bake of {} objects".format(len(objects_list)))
+    cmds.select(objects_list, replace=True)
+
+    utils.set_export_extra_attributes(objects_list)
+    cmd = " -file %s -frameRange 1 1 -uvWrite -worldSpace -writeVisibility " \
+          " -selection" % alembic_filepath
+    cmd += ' -attrPrefix smks_'
+
+    messager("Execute {}".format(cmd))
     cmds.AbcExport(j=cmd)
 
 
 def export_transforms(parents, alembic_path, scale=1.0, messager=None):
     """
-    Export an alembic with just transforms animation
-
-    :param parent: parents list of the transforms you want to export
+    Export an alembic with just transforms animation (useful for ActorLayout)
+    :param parents: parents list of the transforms you want to export
     :param alembic_path: alembic output filepath
     :param scale : a scale value to apply before export
     """
@@ -96,7 +213,7 @@ def export_transforms(parents, alembic_path, scale=1.0, messager=None):
                 if loc == [0, 0, 0]:
                     parent = child
         else:
-            messager("%s : no c_fly child found, ensure the actor type is correct " % namespace)
+            messager("%s : no c_fly_anim child found, ensure the actor type is correct " % namespace)
 
         locator = cmds.spaceLocator(name=namespace + ':locator')[0]
         cmds.parentConstraint(parent, locator)
@@ -112,16 +229,19 @@ def export_transforms(parents, alembic_path, scale=1.0, messager=None):
     cmds.delete(locators)
 
 
-def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0):
+def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0, root_name="ROOT", messager=None):
     """
     Export an alembic with just transforms animation
-
+    :param root_name: Locator name that will parent the export
+    :param messager: Messager function
     :param camera: camera transform you want to export
     :param alembic_filepath: alembic output filepath
     :param start: first frame
     :param end: last frame
     :param scale : a scale value to apply before export
     """
+
+    messager = utils.print_message if messager is None else messager
 
     if cmds.objectType(camera) == "camera":
         cam_shape = camera
@@ -130,9 +250,10 @@ def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0):
         cam_shape = cmds.listRelatives(camera, children=True)[0]
 
     # if camera don't have key, or is not abc and parent is not a root cam
-    if (not cmds.keyframe(camera, q=True) or not any(map(lambda nd: cmds.nodeType(nd) == "AlembicNode", cmds.listConnections(camera) or []))) \
+    if (not cmds.keyframe(camera, q=True) or
+        not any(map(lambda nd: cmds.nodeType(nd) == "AlembicNode", cmds.listConnections(camera) or []))) \
             and not any(map(lambda nd: nd == "CM", cmds.listRelatives(camera, parent=True) or [])):
-
+        messager("Unlock camera {}".format(camera))
         parent = cmds.listRelatives(camera, parent=True)
         if parent:
             parent = parent[0]
@@ -141,86 +262,80 @@ def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0):
             cmds.parentConstraint(parent, camera)
             cmds.scaleConstraint(parent, camera)
 
-    try:
-        cmds.parent(camera, world=True)
-    except:
-        pass
+    cmds.parent(camera, world=True)
 
-    export_alembic(alembic_filepath, objects_list=[cam_shape], start=start, end=end, scale=scale)
+    messager("Export camera {}".format(camera))
+    double_alembic_export([cam_shape],
+                          alembic_filepath,
+                          start=start, end=end,
+                          scale=scale,
+                          root_name=root_name,
+                          messager=messager)
 
 
-def double_alembic_export(asset, alembic_path, start=None, end=None, scale=1.0):
+def double_alembic_export(objects_list, alembic_path, start=None, end=None, scale=1.0, root_name="ROOT", messager=None):
     """
     Export an alembic and remove all hierarchy transforms
+    :param root_name: Locator name that will be the parent of the alembic
     :param asset: the namespace of the asset to export
     :param alembic_path: alembic output filepath
     :param start: first frame
     :param end: last frame
     :param scale: scale to apply before to export
     """
-
-    from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
     from smks_studio.flow.common.dcc_scripts.maya.utils import ensure_alembic_loaded
 
-    ensure_alembic_loaded()
+    messager = messager if messager else utils.print_message
 
-    bksn = get_bksn_name(asset)
-    if not bksn:
-        raise Exception("BKSN not found for %s" % asset)
-
+    ensure_alembic_loaded(messager)
     if not start or not end:
         start = cmds.playbackOptions(min=True, q=True)
         end = cmds.playbackOptions(max=True, q=True)
 
-    bksn_list = []
-    for mesh in cmds.sets(bksn, q=True):
-        bksn_list += cmds.listRelatives(mesh, shapes=True, f=True)
-
     # export temp abc
-    temp_filepath = os.path.join(tempfile.gettempdir(), "RR", "abc", "from_maya_%s.abc" % bksn)
-    export_alembic(temp_filepath, objects_list=bksn_list, start=start, end=end)
+    temp_filepath = os.path.join(tempfile.gettempdir(), "abc_", "smks_from_maya_.abc")
+    messager("Temporary bake export into {}".format(temp_filepath))
+    export_alembic(temp_filepath, objects_list=objects_list, start=start, end=end, messager=messager)
 
     # import temp abc and rescale it
-    root_loc = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
+    root_loc = cmds.spaceLocator(name=root_name, absolute=True, position=[0, 0, 0])[0]
     cmds.AbcImport(temp_filepath, m="import", reparent=root_loc)
-    export_alembic(alembic_path, root=root_loc, start=start, end=end, scale=scale)
+    export_alembic(alembic_path, root=root_loc, start=start, end=end, scale=scale, messager=messager)
 
     cmds.select(root_loc, hi=True)
     cmds.delete()
 
 
-def double_alembic_export_by_geocache(asset, alembic_path, start=1, end=1, scale=1):
-    from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
+def double_alembic_export_by_geocache(objects_list, roots, alembic_path, start=1, end=1,
+                                      scale=1, messager=None):
+    """
+    Exports maya objects into an alembic file using geo caches
+    It export first the objects into maya geo caches (mcx) then it
+    reimport it and remove all animations and constraints to bake them.
+    It allows to scale and apply transforms before baking.
+    """
+    messager = messager if messager else utils.print_message
 
-    utils.reap_reference(asset.split(":")[0], rmv_namespace=False)
+    if not objects_list:
+        raise RuntimeError("No objects to bake !")
 
-    bksn = get_bksn_name(asset)
+    messager("Exporting Geo caches of {} meshes".format(len(objects_list)))
+    temp_file = utils.export_mcx_cache(objects_list, start_frame=start, end_frame=end)
+    messager("Exported to {}".format(temp_file))
 
-    bksn_list = []
-    for mesh in cmds.listRelatives(bksn, children=True, fullPath=True):
-        if cmds.listRelatives(mesh, parent=True, fullPath=True)[0] in bksn_list:
-            continue
-        bksn_list.append(cmds.listRelatives(mesh, parent=True, fullPath=True)[0])
+    for root in roots:
+        messager("Deleting History of {}".format(root))
+        # utils.delete_history([root], remove_connections=True, constraints=True, icn=True)
+        utils.unlock_transforms(root, remove_connections=True, recursive=True)
+        utils.apply_transforms([root])
+        utils.remove_transforms([root])
 
-    temp_file = utils.export_mcx_cache(bksn_list, start_frame=start, end_frame=end)
+    objects_list = cmds.ls(cmds.listRelatives(roots, allDescendents=True, f=True),
+                           shapes=True, l=True)
 
-    root_loc = cmds.spaceLocator(name='ROOT_%s' % asset, absolute=True, position=[0, 0, 0])[0]
-
-    asset_list = []
-    for mesh in bksn_list:
-        asset_reparent = cmds.parent(mesh, root_loc)[0]
-        asset_list.append(asset_reparent)
-
-    utils.delete_history(asset_list, remove_connections=True, constraints=True, icn=True)
-    utils.clean_transforms(asset_list)
-    utils.remove_transforms(asset_list)
-
-    shape_list = [shape for asset in asset_list for shape in cmds.listRelatives(asset, shapes=True, fullPath=True)]
-    utils.import_mcx_cacheList(shape_list, temp_file)
-    export_alembic(alembic_path, root=root_loc, start=start, end=end, scale=scale)
-
-    cmds.select(root_loc, hi=True)
-    cmds.delete()
+    utils.import_mcx_cacheList(objects_list, temp_file)
+    export_animated_alembic(alembic_path, roots=roots,
+                            start=start, end=end, scale=scale, messager=messager)
 
 
 def error_warning(message='', raiseError=False):
@@ -299,32 +414,6 @@ def delete_history(asset):
     cmds.delete(asset, constructionHistory=True)
 
 
-def reset_transforms(asset):
-    """
-    Freeze transforms and force pivots to 0.
-    For some reasons it works with the mel FreezeTransformations; but not with the python makeIdentity
-    :param asset: asset name
-    :type asset: string
-    """
-    # delete_history(asset)
-
-    cmds.makeIdentity(
-        asset,
-        apply=True,
-        translate=True,
-        rotate=True,
-        scale=True,
-        normal=True,
-        preserveNormals=True
-    )
-
-    cmds.xform(asset, zeroTransformPivots=True)
-    cmds.xform(asset, zeroTransformPivots=True, worldSpace=True)
-
-    # cmds.select(asset, replace=True)
-    # mel.eval("FreezeTransformations;")
-
-
 def unlock_assets_from_list(assetList):
     """
     CLeaning process on every asset from the input list.
@@ -385,7 +474,7 @@ def get_frame_range_from_playback_options():
     return int(rangeMin), int(rangeMax)
 
 
-def export_alembic_to_path(path, assetGroup, animated=False):
+def export_alembic_to_path(path, asset_group, object_list, animated=False):
     """
     export alembic with the following options :
     - UV write (-uvWrite)
@@ -404,16 +493,18 @@ def export_alembic_to_path(path, assetGroup, animated=False):
 
     ensure_alembic_loaded()
     if animated is True:
-        rangeMin, rangeMax = get_frame_range_from_playback_options()
+        range_min, range_max = get_frame_range_from_playback_options()
     else:
-        rangeMin = rangeMax = 1
+        range_min = range_max = 1
 
+    utils.set_export_extra_attributes(object_list)
     command = 'AbcExport -j "-frameRange {0} {1} -worldSpace -uvWrite -wholeFrameGeo -writeVisibility -autoSubd -writeUVSets -dataFormat ogawa -root |{2} -file {3}";'.format(
-        rangeMin,
-        rangeMax,
-        assetGroup,
+        range_min,
+        range_max,
+        asset_group,
         path.replace('\\', '/')
         )
+    command += ' -attrPrefix smks_'
 
     mel.eval(command)
 
@@ -440,7 +531,7 @@ def unlockChildrenOf(root, filters=None):
                 continue
         delete_history(mesh)
         unlock_assets_from_list([mesh])
-        reset_transforms(mesh)
+        utils.apply_transforms(mesh)
 
 
 def generateAlembic(asset_name, objects, path):
@@ -467,25 +558,9 @@ def generateAlembic(asset_name, objects, path):
     for mesh in get_group_children(assetGroup, allDescendents=False):
         if 'specu' in str(mesh):
             delete_history(mesh)
-            reset_transforms(mesh)
+            utils.apply_transforms(mesh)
         unlock_assets_from_list([mesh])
         utils.unlock_transforms(mesh)
-        reset_transforms(mesh)
+        utils.apply_transforms([mesh])
 
-    export_alembic_to_path(path, assetGroup)
-    """
-    # unlock_assets_from_list(get_group_children())
-
-    assetGroup = create_asset_group(asset_name)
-    # unlock_assets_from_list(meshList)
-
-    move_geo(meshList, assetGroup)
-
-    for mesh in get_group_children(assetGroup, allDescendents=False):
-        # utils.unlock_transforms(mesh)
-        reset_transforms(mesh)
-
-    export_alembic_to_path(path, assetGroup)
-    """
-
-
+    export_alembic_to_path(path, assetGroup, object_list=meshList)

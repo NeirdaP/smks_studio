@@ -45,6 +45,7 @@ class AddNukeEnvironment(flow.Action):
 
 class NukeEnvironments(EditorEnvironments):
 
+    ICON = "nuke"
     NAMESPACE = "Nuke"
 
     create_environment = flow.Child(AddNukeEnvironment)
@@ -80,10 +81,12 @@ class NukeEnvironment(Environment):
     DEFAULT_VERSION = "10.5v5"
 
     muster_template = flow.Param("Nuke", MusterTemplate)
-    script_root_path = flow.Param("")
+    use_local_tools = flow.BoolParam(True).ui(tooltip="This option will use tools from the repo https://gitlab.com/smks/nuke_tools \n "
+                                                      "It will load the plugin quickly. If you want to add more tools in it, please \n"
+                                                      "Look at the notion documentation : https://www.notion.so/supamonks/Optimize-nuke-tools-loading-50fb2766a2a64ea0baf132398a8081d8#88ad92472b5844a097a1d0414320962b")
+    td_tools_script_path = CustomizableParam("T:/TOOLZ/SCRIPT/_NUKE")
     additionnal_python_path = CustomizableParam([])
     project_tools_path = flow.Computed()
-    nuke_project_tools_path = flow.Computed()
     license_server = flow.Param('4101@supafarm01')
     neat_license_server = flow.Param('25053@supafarm01')
     rsmb_license_server = flow.Param('supafarm01')
@@ -99,9 +102,6 @@ class NukeEnvironment(Environment):
         if child_value is self.project_tools_path:
             project = self.root().project()
             self.project_tools_path.set(project.get_tools_path().replace('\\', '/'))
-        elif child_value is self.nuke_project_tools_path:
-            project = self.root().project()
-            self.nuke_project_tools_path.set(os.path.join(project.get_tools_path(), "NUKE").replace('\\', '/'))
         elif child_value is self.user_away_path:
             project = self.root().project()
             self.user_away_path.set(project.get_user_away_path().replace('\\', '/'))
@@ -109,20 +109,21 @@ class NukeEnvironment(Environment):
             super(NukeEnvironment, self).compute_child_value(child_value)
 
     def update_paths(self):
-        if not self.script_root_path.get():
-            self.script_root_path.set("T:/TOOLZ/SCRIPT/_NUKE")
+        if not self.td_tools_script_path.get():
+            self.td_tools_script_path.set("T:/TOOLZ/SCRIPT/_NUKE")
 
     def install_folder_name(self):
         return "TheFoundry/Nuke"
 
     def executable_name(self):
-        return 'nuke%s.exe' % self.version.get().split('v',1)[0]
+        version = str(self.version.get())
+        return 'nuke{}.exe'.format(version.split('v', 1)[0])
 
     def setup_project_tools_path(self):
         self._env['SMKS_PROJECT_TOOLS_PATH'] = str(self.project_tools_path.get())
 
     def setup_nuke_project_path(self):
-        self._env['SMKS_NUKE_PROJECT_TOOLS'] = str(self.nuke_project_tools_path.get())
+        pass
 
     def setup_python_path(self):
         import sys
@@ -166,10 +167,19 @@ class NukeEnvironment(Environment):
         self._env['NUKE_NUM_THREAD'] = "%NUMBER_OF_PROCESSORS%"
 
         import smks_studio.flow.common.dcc_scripts.nuke
-        script_root_path = self.script_root_path.get()
-        NUKE_PATH = [os.path.dirname(smks_studio.flow.common.dcc_scripts.nuke.__file__), script_root_path]
+        import third_party.nuke_tools.nuke
+
+        smks_path = os.path.dirname(smks_studio.flow.common.dcc_scripts.nuke.__file__)
+        NUKE_PATH = [smks_path]
+
+        if self.use_local_tools.get():
+            NUKE_PATH.append(str(os.path.dirname(third_party.nuke_tools.nuke.__file__)))
+        else:
+            td_tools_script_path = self.td_tools_script_path.get()
+            NUKE_PATH.append(str(td_tools_script_path))
+
         if self.project_tools_path.get():
-            NUKE_PATH += [str(self.project_tools_path.get())]
+            NUKE_PATH.append(str(self.project_tools_path.get()))
 
         self._env['NUKE_PATH'] = ';'.join(NUKE_PATH).replace('\\', '/')
 
@@ -179,7 +189,7 @@ class NukeEnvironment(Environment):
         self.setup_project_tools_path()
 
         # This is to let the TD install their shit. (see smks_studio.flow.common.dcc_scripts.nuke.startup.generic_init())
-        self._env['SUPA_TOOLS_ROOT'] = self.script_root_path.get()
+        self._env['SUPA_TOOLS_ROOT'] = self.td_tools_script_path.get()
         self.log_env()
         super(NukeEnvironment, self).setup(context, for_rendering)
 

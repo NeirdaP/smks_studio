@@ -1,16 +1,13 @@
-import logging
 import os
 import getpass
 
 from qtpy.QtGui import QCursor
-from qtpy.QtWidgets import QMenu, QHBoxLayout, QLabel, QPushButton, QApplication
+from qtpy.QtWidgets import QLabel, QPushButton, QApplication
 
 try:
     from importlib import reload
 except ImportError:
     from imp import reload
-
-from kabaret import flow
 
 from kabaret.app import resources
 from kabaret.app.ui.gui.styles import StylesManager
@@ -152,7 +149,7 @@ class SmksSessionToolBar(SessionToolBar):
         super(SmksSessionToolBar, self).resizeEvent(event)
 
     def init_btns(self):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
 
         size = self.height() * 0.8
 
@@ -223,7 +220,7 @@ class SmksSessionToolBar(SessionToolBar):
         self.load_settings_action.setText("Load Settings...")
         self.reset_settings_action.setText("Reset Settings")
 
-        if getpass.getuser() in ('firegreen', 'steev', 'abouchafra'):
+        if getpass.getuser() in ("firegreen", "steev", "abouchafra", "rbandet"):
             self.menu.addAction(self.show_color_dialog_action)
             self.menu.addAction(self.change_profile_action)
             self.menu.addAction(self.change_style_action)
@@ -487,7 +484,7 @@ class SmksSessionToolBar(SessionToolBar):
 
     def open_message_dialog(self):
         from qtpy.QtWidgets import QDialog, QVBoxLayout, QFormLayout, QDialogButtonBox, QLineEdit, QTextEdit
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
 
         dialog = QDialog(self.parentWidget())
         dialog.setWindowTitle('Send a message to Kabaret user(s)')

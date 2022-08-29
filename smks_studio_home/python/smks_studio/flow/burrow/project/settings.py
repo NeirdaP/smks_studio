@@ -41,6 +41,7 @@ class CompExtensionValue(flow.values.ChoiceValue):
         import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
         return out_config.get_config_extension(self.get())
 
+
 class CompoRenderSettings(SmksObject):
     ICON = 'settings'
 
@@ -109,7 +110,7 @@ class Settings(BaseSettings):
         return result_dict
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

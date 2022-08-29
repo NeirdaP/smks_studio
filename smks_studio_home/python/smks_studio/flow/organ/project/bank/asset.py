@@ -414,10 +414,10 @@ class FxFileChoice(flow.values.ChoiceValue):
 
 @FxFileChoice.register
 class AEComp(FxFile):
-    ICON = 'afterfx'
+    ICON = 'after_effects'
     NAME = 'After Effect'
 
-    # open = flow.Child(AfterFXEdit)
+    # open = flow.Child(AfterEffectsEdit)
 
     def path_extension(self):
         return 'aep'
@@ -753,12 +753,14 @@ class OpenModMirrorAction(ActionMirror):
         super(OpenModMirrorAction, self).__init__(parent, name)
         self.set_mirrored_action(self._asset.mod.open_mod)
 
+
 class OpenSetupMirrorAction(ActionMirror):
     _asset = flow.Parent()
 
     def __init__(self, parent, name):
         super(OpenSetupMirrorAction, self).__init__(parent, name)
         self.set_mirrored_action(self._asset.setup.open_setup)
+
 
 class Asset(SmksObject, FolderMixin):
     """
@@ -784,7 +786,6 @@ class Asset(SmksObject, FolderMixin):
     open_mod = flow.Child(OpenModMirrorAction).ui(hidden=True, label="Open Modelisation")
     open_setup = flow.Child(OpenSetupMirrorAction).ui(hidden=True, label="Open Setup")
 
-
     with flow.group("Actors"):
         shad_anim = flow.Child(ShadAnim)
         shad_render = flow.Child(ShadRender)
@@ -797,6 +798,9 @@ class Asset(SmksObject, FolderMixin):
     grab_from_asset = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_asset = flow.Child(RemoveAssetAction).ui(hidden=True)
+
+    def get_bksn_set_name(self):
+        return self.asset_config.get_bksn_set_name()
 
     def compute_child_value(self, child_value):
         if child_value == self.thumbnail:
@@ -996,7 +1000,7 @@ class BakableAssetConfig(AssetConfig):
 
     def _update_bksn_static_set_name(self):
         self.bksn_static_set_name.set(
-            '%s_BKSN_STATIC' % (self.asset.name(),)
+            '%s_BKSN_STATIC' % self.asset.name()
         )
 
     def get_bksn_set_name(self):
@@ -1053,7 +1057,6 @@ You can use some special tokens:
     %(AssetName)s -> the asset's name
     %(BankName)s -> the bank's name
     %(AssetType)s -> the asset's type 
-    
 '''
     _cam = flow.Parent()
 

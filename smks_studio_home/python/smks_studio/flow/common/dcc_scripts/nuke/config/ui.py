@@ -8,6 +8,7 @@
 '''
 
 import os, logging
+import sys
 
 from qtpy import QtCore, QtWidgets
 
@@ -254,8 +255,11 @@ def _init_session():
 
 
 def uninit_session():
-    session = get_session()
-    session.close()
+    global _SESSION
+    if _SESSION is not None:
+        del _SESSION
+        _SESSION = None
+
 
 
 def get_context_oid():
@@ -310,9 +314,11 @@ def install_kabaret():
         session.start()
     except:
         import traceback
-        logging.getLogger('kabaret.organ.nuke').error(traceback.format_exc())
+        logging.getLogger('kabaret.context.nuke').error(traceback.format_exc())
         raise
-
+    sys.stdin.flush()
+    sys.stdout.flush()
+    sys.stderr.flush()
 
 def generic_init():
     install_kabaret()

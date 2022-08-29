@@ -7,7 +7,10 @@ try:
     import bpy
     from bpy_types import Collection
 except ImportError:
-    logging.getLogger("kabaret.smks_studio.blender").warning("Cannot import bpy ! You should use this module in Blender")
+    import traceback
+    logging.getLogger("kabaret.smks_studio.blender").debug(traceback.format_exc())
+    logging.getLogger("kabaret.smks_studio.blender").warning("Cannot import bpy ! "
+                                                             "You should use this module in Blender")
     bpy = None
 
 logger = logging.getLogger('kabaret.smks_studio.blender')
@@ -16,9 +19,15 @@ logger = logging.getLogger('kabaret.smks_studio.blender')
 def print_message(text, *args):
     logger.debug(text, *args)
 
-
+ADDON_FOLDER = 'T:\TOOLZ\SCRIPT\Blender\Addon'
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
 blender_id_suffix_regex = re.compile(r"\.(\d{3})$")
+
+
+REPLACE_IF_EXISTS = 1
+UPDATE_IF_EXISTS = 2
+RENAME_IF_EXISTS = 3
+SKIP_IF_EXISTS = 4
 
 
 def get_pattern_from_sequence_directory(source_path):
@@ -74,7 +83,6 @@ def set_render_settings(gpu=True, cpu=False, tile_size=256):
     https://blender.stackexchange.com/questions/187962/blender-2-82-does-not-appear-to-be-using-gpu
     """
 
-
     preferences = bpy.context.preferences
     cycles_preferences = preferences.addons["cycles"].preferences
     cuda_devices, opencl_devices = cycles_preferences.get_devices()
@@ -94,10 +102,13 @@ def set_render_settings(gpu=True, cpu=False, tile_size=256):
     cycles_preferences.compute_device_type = "CUDA"
 
     for scene in bpy.data.scenes:
-        scene.render.tile_x = tile_size
-        scene.render.tile_y = tile_size
+        try:
+            scene.render.tile_x = tile_size
+            scene.render.tile_y = tile_size
+            scene.cycles.tile_order = 'CENTER'
+        except AttributeError:  # Blender 3.0 does not use tiles anymore
+            pass
         scene.render.engine = 'CYCLES'
-        scene.cycles.tile_order = 'CENTER'
         scene.cycles.device = 'GPU'
     return activated
 
@@ -111,7 +122,7 @@ def apply_settings(settings):
         scene.render.resolution_y = settings.get('height', 540)
         scene.render.image_settings.file_format = 'FFMPEG'
         scene.render.image_settings.color_mode = 'RGB'
-        scene.render.use_placeholder = True
+        scene.render.use_placeholder = False
         scene.render.ffmpeg.format = 'QUICKTIME'
         try:  # Writing to ID classes in this context is not allowed, ¯\_(-.-)_/¯
             scene.render.ffmpeg.codec = 'H264'
@@ -145,6 +156,89 @@ def import_media(images, proxy_res=(50, 100,), notify_progress=None):
 
     bpy.context.scene.frame_end = frame_end
     notify_progress("Images Imported", 100)
+
+
+def find_object_unique_name(object_name, add_first_increment=False):
+    """
+    Find a unique object name by incrementing it if already exists.
+    This function imitate the behavior of Blender with 3 digits. (001, 002, etc.)
+    :param object_name: Original basic basename
+    :param add_first_increment:
+    :return:
+    """
+    import bpy
+    unique_name = object_name
+
+    if add_first_increment:
+        num = 1
+        unique_name = '{}.{:03d}'.format(object_name, num)
+    else:
+        num = 0
+
+    try:
+        bpy.data.objects[unique_name]
+    except KeyError:
+        return unique_name
+
+    while True:
+        num += 1
+        unique_name = '{}.{:03d}'.format(object_name, num)
+        try:
+            bpy.data.objects[unique_name]
+        except KeyError:
+            return unique_name
+
+
+def compute_vectors_mean(vector_list):
+    """
+    :param vector_list: List of Vector in 3 dimension. Each vector need to have attributes x, y and z.
+    :return: Tuple of the mean vector from all the vector list : (x,y,z)
+    :rtype: (float, float, float)
+    """
+    import mathutils
+    result = sum((v for v in vector_list), start=mathutils.Vector())  # Start with vector (0, 0, 0)
+    return result / len(vector_list)
+
+
+def select_vertices(mesh, vertices_list):
+    """
+    Select all vertices with similar index of a mesh with a given vertices list.
+    Warning : It will also deselect previous selection
+    :param mesh: mesh object
+    :param vertices_list: list of vertices or list of index [int]
+    :return: list of  selected index vertices
+    :rtype: (list)
+    """
+    import bpy
+    import bmesh
+    selected_vertices = []
+    # Here we use BMesh because data.vertices not allow to really select index.
+    bm = bmesh.new()  # Create an empty BMesh
+    bm.from_mesh(mesh)
+
+    # To deselect vertices you need to deselect faces(polygons) and edges at first
+    for edge in bm.edges:
+        edge.select = False
+    for face in bm.faces:
+        face.select = False
+
+    for vertex in bm.verts:
+        vertex.select = False
+        for selected_vertex in vertices_list:
+
+            # Handle different types of given list
+            if type(selected_vertex) == int:
+                selected_vertex_index = selected_vertex
+            else:
+                selected_vertex_index = selected_vertex.index
+
+            if vertex.index == selected_vertex_index:
+                vertex.select = True
+                selected_vertices.append(vertex.index)
+                break
+
+    bm.to_mesh(bpy.context.object.data)
+    return selected_vertices
 
 
 def list_dependencies_path():
@@ -258,12 +352,20 @@ def get_id(id):
     try:
         int_id = int(re.findall(r"\d+$", id)[0])
     except Exception as e:
-        print("Cannot find id number in %s: %s" % (id, e))
+        print("Cannot find id number in {}: {}".format(id, e))
 
     return int_id
 
 
 def kill_instances():
+    """
+    Make all collection/objects local ,select it and then make real instance
+    Todo: check this function and document it properly
+    """
+    try:
+        bpy.ops.object.mode_set(mode='OBJECT')  # Operators needs to be in object mode
+    except RuntimeError:
+        logging.getLogger('kabaret.smks_studio.blender').debug("Context already in object mode")
     for col in bpy.data.collections:
         col.make_local()
         select(col.objects)
@@ -277,14 +379,16 @@ def kill_instances():
     bpy.ops.object.make_single_user(type='SELECTED_OBJECTS', object=True, obdata=True)
 
 
-
-
 def get_library(filepath):
-    all_lib = list(filter(lambda lib: lib.filepath == filepath, bpy.data.libraries))
-    if all_lib:
-        return all_lib[0]
-    else:
-        return None
+    filepath = os.path.normpath(filepath)
+    for library in bpy.data.libraries:
+        if os.path.normpath(library.filepath) == os.path.normpath(filepath):
+            return library
+    return None
+
+
+def get_current_scene_path():
+    return bpy.data.filepath
 
 
 def make_images_local(lib):
@@ -315,9 +419,10 @@ def clone_collection(collection):
     return collection
 
 
-def import_external_scene(filepath, collection_pattern, id=None, link=True, instanciate=True, destination=None):
+def import_external_scene(filepath, collection_pattern, id=None, link=True,
+                          instanciate=True, destination=None, with_worlds=False):
     """
-        import external collection
+        Import external collection
 
         Args:
             filepath (str): Blender filepath to import
@@ -326,53 +431,63 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True, inst
             instanciate (bool): to import a collection instance (Default is Trye)
             id (str): the id of the collection, usefull to numerotate (Default is None)
             destination (blender scene or collection): the scene to link the collection (Default is None)
-
+            with_worlds (bool): Also imports blender's worlds objects
         Returns:
             list: all collections or collection instances imported
         """
-
     if not destination:
         destination = bpy.context.scene.collection
 
     # if lib already exists for instance collection, use the already linked collection
     current_lib = get_library(filepath)
-
     if current_lib:
-        print("already in blender")
-        external_cols = [user for user in current_lib.users_id if isinstance(user, bpy.types.Collection) if
-                     fnmatch.fnmatch(user.name, collection_pattern)]
+        external_cols = [user for user in current_lib.users_id if isinstance(user, bpy.types.Collection) if fnmatch.fnmatch(user.name, collection_pattern)]
         if not link:
             external_cols = [clone_collection(col) for col in external_cols]
-    else:
+
+    external_worlds = None
+
+    #  External cols can be empty because orphan_purge can clean things inside the unused library but keeping it
+    if not current_lib or not external_cols:
         with bpy.data.libraries.load(filepath=filepath, link=link) as (data_src, data_dst):
             data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
+            data_dst.worlds = data_src.worlds
 
         current_lib = get_library(filepath)
+        external_worlds = data_dst.worlds
         external_cols = data_dst.collections
 
+    imported = []
     for col in external_cols:
-
+        # Don't import the collection if it's inside another collection
+        # (as it will already be imported with the parent collection)
+        if get_collection_parent(col):
+            continue
         if not id:
             id = col.name
         int_id = get_id(id)
         collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
-
         if instanciate:
             instance = bpy.data.objects.new(collection_name, None)
             instance.instance_type = "COLLECTION"
             instance.instance_collection = col
-
             destination.objects.link(instance)
+            imported.append(instance)
         else:
             destination.children.link(col)
             col.name = collection_name
-
+            imported.append(col)
             for child in col.children:
                 child.make_local()
                 child.name = child.name.rsplit('.', 1)[0] + ".%03d" % int_id
+                child["reference_id"] = id
+                imported.append(child)
 
             # make local object and drived materials + rename by id
             if not link:
+                if not current_lib:
+                    current_lib = get_library(filepath)
+
                 for obj in col.all_objects:
                     obj.select_set(True)
                 bpy.ops.object.make_local(type='SELECT_OBDATA_MATERIAL')
@@ -383,9 +498,15 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True, inst
             for obj in col.all_objects:
                 obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
 
-    # remove_corresponding lib if not used
-    if not current_lib.users_id:
+    if with_worlds:
+        bpy.context.scene.world = external_worlds[0]
+
+    # Remove_corresponding lib if not used
+    if current_lib and not current_lib.users_id:
         bpy.data.libraries.remove(current_lib)
+    return imported
+
+
 
 
 def reference_external_scene(blender_path, library_override=False, collection_pattern='*',
@@ -411,14 +532,17 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
     if not messager:
         messager = print_message
 
-    if not os.path.isfile(blender_path):
-        messager("Wrong filepath %s" % blender_path)
-        return
+    bpy.data.orphans_purge()
 
     messager("Reference %s" % blender_path)
+    if not os.path.isfile(blender_path):
+        messager("ERROR: Wrong filepath %s" % blender_path)
+        return
 
     cols = set()
     imported = []
+
+    existing_collections = set(col.name for col in bpy.data.collections if not col.library)
 
     if not destination:
         destination = bpy.context.scene.collection
@@ -448,32 +572,40 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
         if not id:
             id = col.name
         int_id = get_id(id)
+        original_name = col.name
         collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
 
-        print("Search for %s" % collection_name)
-        try:
-            instance = bpy.data.objects[collection_name]
-        except KeyError:
-            pass
-
-        if not instance:
-            for object in bpy.data.objects:
-                if object.instance_type != "COLLECTION":
-                    continue
-                try:
-                    if object["reference_id"] == id:
-                        instance = object
-                except KeyError:
-                    pass
+        if collection_name in existing_collections:
+            messager("Collection {} already exists".format(collection_name))
+            continue
 
         if instanciate:
+            print("Search for %s" % collection_name)
+            try:
+                instance = bpy.data.objects[collection_name]
+            except KeyError:
+                pass
 
+            if not instance:
+                for object in bpy.data.objects:
+                    if object.instance_type != "COLLECTION":
+                        continue
+                    try:
+                        if object["reference_id"] == id:
+                            instance = object
+                            break
+                    except KeyError:
+                        pass
+            else:
+                print("FOUND {}".format(instance))
+
+            print("INSTANTIATE {} with {}".format(collection_name, col.name))
             if not instance or instance.instance_type != "COLLECTION":
                 instance = bpy.data.objects.new(collection_name, None)
                 instance.instance_type = "COLLECTION"
 
             try:
-                existing_collection = bpy.data.collections[col.name]
+                existing_collection = bpy.data.collections[collection_name]
             except KeyError:
                 pass
             else:
@@ -484,6 +616,7 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
                         instance.rotation_quaternion = root[0].rotation_quaternion
 
             instance.instance_collection = col
+            instance["original_name"] = original_name
             instance["reference_id"] = id
 
             try:
@@ -494,14 +627,16 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
             cols.add(instance)
 
         else:
+            col.name = collection_name
+            print("LINK Collection {}".format(col))
             destination.children.link(col)
 
             col.make_local()
-            col.name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
 
             for child in col.children:
                 child.make_local()
                 child.name = child.name.rsplit('.', 1)[0] + ".%03d" % int_id
+                child["reference_id"] = id
 
             # make local object and drived materials + rename by id
             for obj in col.all_objects:
@@ -512,11 +647,6 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
             for obj in col.all_objects:
                 from .lighting import switch_material_slot
                 obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
-                # for slot in obj.material_slots:
-                #     mat = slot.material
-                #     if has_driver(mat):
-                #         switch_material_slot(obj, mat, make_local=True)
-                #         mat.name = re.sub(r"\.\d+$", ".%03d" % int_id, mat.name)
 
             cols.add(col)
 
@@ -535,6 +665,18 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
 
 
 def append_blender_objects(blender_path, id=None, collection_pattern='*', suffix=True, destination=None, messager=None):
+    """
+    Append blender collection from a given blender file
+    # Todo: Maybe add option skip_exists
+    :param blender_path: Blender file path
+    :param id:
+    :param collection_pattern: Collection pattern search in the blender file
+    :param suffix:
+    :param destination: Collection destination of the append collection
+    :param messager:
+    :return: List of imported objects
+    :rtype: list[str]
+    """
     import fnmatch
     import shutil
     import tempfile
@@ -614,26 +756,12 @@ def load_external_scene_markers(blender_path, destination_scene=None):
                     print(e)
 
 
-def import_alembic(alembic_path, namespace=""):
-    if namespace:
-        collection = create_collection(namespace)
-        set_active_collection(collection.name)
-        bpy.ops.wm.alembic_import(filepath=alembic_path, relative_path=False)
-    else:
-        collection = bpy.context.collection
-    bpy.ops.wm.alembic_import(filepath=alembic_path, relative_path=False)
-    return collection.all_objects
-
-
 def create_collection(collectionName, parent=None, objects=None, suffix=True):
     """
     Create a collection if doesn't exists
-
-    Args:
-        collectionName (str): the collection name to create.
-        parent (blender object): a collection to link inside
-    Returns:
-        blender object: the collection
+    :param str collectionName: the collection name to create.
+    :param bpy.types.Object parent: a collection to link inside
+    :rtype: bpy.types.Collection
     """
     if suffix and not collectionName.rsplit('.', 1)[-1].startswith('0'):
         collectionName += '.001'
@@ -783,7 +911,6 @@ def find_objects(pattern):
 
 
 def get_root_from_reference(reference_id, get_type="object"):
-
     id = get_id(reference_id)
     basename = reference_id.split("_id")[0]
     asset_root = r"^[^_]+_%s:ROOT.%03d" % (basename, id)
@@ -796,9 +923,8 @@ def get_root_from_reference(reference_id, get_type="object"):
 
     for element in all:
 
-        if element.get("reference_id"):
-            if element["reference_id"] == reference_id:
-                return element
+        if element.get("reference_id") == reference_id:
+            return element
 
         elif re.findall(asset_collection, element.name):
             return element
@@ -824,6 +950,19 @@ def get_asset_roots(asset_name, get_type="object"):
     return roots
 
 
+def force_absolute_path(override_save=False):
+    """
+    Change relative paths (for textures mainly) into absolute paths and
+    force Blender to use absolute paths
+    :param override_save: if True, configure Blender to force absolute path
+    before saving
+    """
+    bpy.context.preferences.filepaths.use_relative_paths = False
+    bpy.ops.file.make_paths_absolute()
+    if override_save:
+        bpy.app.handlers.save_pre.append(force_absolute_path)
+
+
 def save_scene(filepath=None, messager=None):
     """
     save scene as new version.
@@ -831,9 +970,9 @@ def save_scene(filepath=None, messager=None):
     """
     if messager:
         messager("Save %s" % (filepath or bpy.data.libraries[0].filepath))
+
     bpy.context.preferences.filepaths.save_version = 0
-    bpy.context.preferences.filepaths.use_relative_paths = False
-    bpy.ops.file.make_paths_absolute()
+    force_absolute_path()
 
     if filepath:
         bpy.ops.wm.save_as_mainfile(filepath=filepath, relative_remap=False)
@@ -897,6 +1036,11 @@ def clean_transforms(objects):
         object.scale = (1, 1, 1)
 
 
+def freeze_transforms(objects, location=True, rotation=True, scale=True):
+    select(objects, replace=True)
+    bpy.ops.object.transform_apply(location=location, rotation=rotation, scale=scale)
+
+
 def reset_transforms():
     """
     reset selected object translate, rotate and scale transforms
@@ -907,6 +1051,7 @@ def reset_transforms():
 
 
 def remove_all():
+    # Todo: Check if we also clean all orphan data etc.
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj)
     for collection in list(bpy.data.collections):
@@ -954,6 +1099,50 @@ def export_alembic(destination_file, objects_to_export, start=-1, end=-1, export
                               end=end, selected=True)
 
 
+def apply_pipeline_scale(objects, ext, export_origin, scale_info, apply_transform=True):
+    """
+    Apply the proper scale considering the export origin and the scale that has already been applied.
+    Also see : https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
+    :param apply_transform: Apply transforms (freeze transform for Maya guys)
+    :param list objects: Objects imported which the scale will be apply
+    :param str ext: Extension of the import (can be .abc, .fbx)
+    :param str export_origin: Origin of the export (can be "Maya", "Blender", "Houdini"
+    :param scale_info: Scale that has already been applied
+    :return: Tuple of the scale and the list of objects
+    :rtype: (float,list)
+    """
+    if ext == ".abc":
+        if export_origin == "Maya":
+            scale = 0.1 * (1 / scale_info)
+        else:
+            scale = 1 / scale_info
+    if ext == ".fbx":
+        if export_origin == "Maya":
+            scale = 10 * (1 / scale_info)
+        else:
+            scale = 1 / scale_info
+
+    apply_scale(object_list=objects, scale=(scale, scale, scale), apply_transform=apply_transform)
+    return scale, objects
+
+
+def apply_scale(object_list, scale, apply_transform=False):
+    """
+    Apply scale on all object of a list (and optionally apply the transform like the 'freeze transform' in Maya)
+    :param object_list: List of object that will be scale
+    :param (float,float,float) scale: Scale vector (x,y,z)
+    :param (bool) apply_transform: Option that will apply definitively the scale
+    :return: The object_list
+    """
+    for object in object_list:
+        object.select_set(True)  # Select all object for operator apply transform
+        object.scale = scale
+    if apply_transform:
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+
+    return object_list
+
+
 def export_fbx(destination_file, objects_to_export, export_hierarchy=True, scale=0.01):
     if export_hierarchy:
         for o in objects_to_export:
@@ -968,6 +1157,21 @@ def export_fbx(destination_file, objects_to_export, export_hierarchy=True, scale
                              use_selection=True,
                              use_custom_props=True,
                              bake_anim=False)
+
+
+def select_collection(collection_name):
+    """
+    Different than set_active_collection function.
+    This function will select nothing if the collection doesn't exist.
+    :param (str) collection_name: Collection that will be select.
+    :return: True if it has found the collection, and false if not.
+    """
+    # Todo:  Investigate why it not select the collection properly
+    for collection in bpy.context.view_layer.layer_collection.children:
+        if collection.name == collection_name:
+            bpy.context.view_layer.active_layer_collection = collection
+            return True
+    return False
 
 
 def list_controllers(collection_pattern='*', get_hierarchy=False):
@@ -995,8 +1199,9 @@ def list_controllers(collection_pattern='*', get_hierarchy=False):
 def set_maya_name_attribute(meshes):
     from smks_studio.flow.common.dcc_scripts.maya.naming import conform_object_name
     for mesh in meshes:
+        # ForSetup:CTRL_BBKing_Arm.01 -> c_BBKing_Arm
         maya_name = conform_object_name(mesh.name.rsplit(':', 1)[-1].split('.', 1)[0])
-        mesh["initial_name"] = maya_name
+        mesh["initial_name"] = maya_name.rsplit('.', 1)[0]
         mesh["maya_name"] = mesh["initial_name"]
 
 
@@ -1026,17 +1231,124 @@ def reset_normals(objects):
 
 
 def get_camera(names):
+    """
+    Return the first camera found in the scene that match with names list or name
+    :param names: Names of the camera to found in the scene
+    :type names: (list/str)
+    :return: Blender camera object
+    """
     import fnmatch
-
     if not isinstance(names, list):
         names = [names]
 
     for name in names:
         for obj in bpy.data.objects:
             if obj.type == "CAMERA":
-                camera = obj.data
+                camera = obj
                 if fnmatch.fnmatch(camera.name, name):
                     return obj
+    raise ValueError("Cannot find camera for names {}".format(names))
+
+
+def get_file_outputs_as_dict():
+    """
+    Analyse compositing graph node and make a dict from OutputFile nodes describing all layers to
+    get/write in the images
+    :return: a dict associating Output nodes with theirs layers and properties
+    result["File Output"] = dict(
+        layers=dict(<image_layer>: <render_layer>),
+        properties=dict(<prop_key>: <prop_value>)
+    )
+    :rtype: dict[str, dict]
+    """
+    outputs = dict()
+    for node in bpy.context.scene.node_tree.nodes:
+        if not isinstance(node, bpy.types.CompositorNodeOutputFile):
+            continue
+        layers = dict()
+        view_layer = None
+
+        # input has not valid name, we need to zip with layer_slots
+        for input, layer in zip(node.inputs.values(), node.layer_slots.values()):
+            if input.links:
+                link = input.links[0]
+                layers[layer.name] = link.from_socket.name
+                view_layer = link.from_socket.node
+
+        properties = dict()
+        # list properties of format
+        for attr in dir(node.format):
+            value = getattr(node.format, attr)
+
+            if not attr.startswith('_') and type(value) in (bool, str, int, float,):
+                if not node.format.is_property_readonly(attr):
+                    properties[attr] = value
+
+        outputs[node.name] = dict(layers=layers,
+                                  properties=properties,
+                                  view_layer=view_layer.layer if view_layer else "")
+    return outputs
+
+
+def set_file_outputs_from_dict(file_outputs):
+    """
+    create file output nodes and connect them to the RenderLayers node
+    from a dict generated by :py:func:`get_file_outputs_as_dict`
+    :param dict[str, dict] file_outputs: file_outputs["File Output"] = dict(
+        layers=dict(<image_layer>: <render_layer>),
+        properties=dict(<prop_key>: <prop_value>)
+    )
+    """
+    logger = logging.getLogger('kabaret.smks_studio.blender')
+
+    scene = bpy.context.scene
+    render_layers = None
+
+    to_remove = []
+    scene.use_nodes = True
+    for node in scene.node_tree.nodes:
+        if isinstance(node, bpy.types.CompositorNodeOutputFile):
+            to_remove.append(node)
+        if isinstance(node, bpy.types.CompositorNodeRLayers):
+            to_remove.append(node)
+
+    for node in to_remove:
+        scene.node_tree.nodes.remove(node)
+
+    for output_name, output_data in file_outputs.items():
+        node = scene.node_tree.nodes.new("CompositorNodeOutputFile")
+        node.name = output_name
+        node.layer_slots.clear()
+
+        view_layer = output_data.get("view_layer", "Master")
+        render_layers = scene.node_tree.nodes.get(view_layer + "_Pass")
+        if not render_layers:
+            render_layers = scene.node_tree.nodes.new("CompositorNodeRLayers")
+        render_layers.name = view_layer+"_Pass"
+        render_layers.label = view_layer+"_Pass"
+        render_layers.layer = view_layer
+
+        for i, layer in enumerate(output_data['layers'].items()):
+            file_layer, render_layer = layer
+            node.layer_slots.new(file_layer)
+            try:
+                scene.node_tree.links.new(render_layers.outputs[render_layer], node.inputs[i])
+            except KeyError:
+                logger.warning("Cannot find Render Layer {} ({})".format(render_layer, file_layer))
+
+        node.format.file_format = output_data['properties']['file_format']
+        for key, value in output_data['properties'].items():
+            setattr(node.format, key, value)
+
+
+def get_user_cameras():
+    cameras = []
+
+    for obj in bpy.data.objects:
+        if obj.type == "CAMERA":
+            cameras.append(obj)
+
+    return cameras
 
 
 def set_active_camera(camera):
@@ -1093,6 +1405,26 @@ def compare_transformations(transform_1, transform_2, epsilon=0.01):
     return True
 
 
+def get_viewports_shading_type():
+    shading_type_list = []
+    for area in bpy.context.screen.areas:
+        if area.type == 'VIEW_3D':
+            shading_type_list.append(area.spaces[0].shading.type)
+    return shading_type_list
+
+
+def set_viewports_shading_type(shading_type_list):
+    """
+    Set viewports to shading type specify in a list.
+    This function can be useful with the function get_viewports_shading_type.
+    :param [str] shading_type_list: Must be 'RENDERED', 'MATERIAL', 'SOLID' or 'WIREFRAME'.
+    The list must be at least longer than
+    """
+    for area in bpy.context.screen.areas:
+        if area.type == 'VIEW_3D':
+            area.spaces[0].shading.type = shading_type_list.pop(0)
+
+
 def hide_collection(collection):
     """
     :param bpy.types.Collection collection:
@@ -1103,6 +1435,10 @@ def hide_collection(collection):
 
 
 def remove_all_in_collection(collection):
+    """
+    Remove the given collection and all its children
+    :param collection: Collection to delete
+    """
     for obj in collection.all_objects:
         bpy.data.objects.remove(obj)
     for child in collection.children:
@@ -1318,12 +1654,10 @@ def exclude_from_view_layers(view_layers):
         for obj in selection:
             try:
                 bpy.data.collections[exclude_col_name].objects.link(obj)
-
             except:
                 continue
             try:
                 bpy.data.collections[view_layer].objects.unlink(obj)
-
             except:
                 continue
 
@@ -1332,4 +1666,37 @@ def exclude_from_view_layers(view_layers):
         exclude_lc.exclude = True
 
 
+def remove(to_delete, trash=True):
+    if not isinstance(to_delete, (list, set)):
+        to_delete = [to_delete]
 
+    if trash:
+        trash_collection = create_collection("_TRASH.001")
+        for object in to_delete:
+            object.name = "_" + object.name
+            for object_collection in list(object.users_collection):
+                object_collection.objects.unlink(object)
+            trash_collection.objects.link(object)
+        for layer in bpy.context.scene.view_layers:
+            try:
+                layer.layer_collection.children['_TRASH.001'].exclude = True
+            except KeyError:
+                pass
+    else:
+        for obj in to_delete:
+            bpy.data.objects.remove(obj)
+
+
+def get_asset_transforms(blender_asset):
+    import math
+
+    radian_to_degrees = 180.0/math.pi
+    btranslation = list(blender_asset.matrix_world.to_translation())
+    brotation = [r*radian_to_degrees for r in list(blender_asset.matrix_world.to_euler('XZY'))]
+    bscale = list(blender_asset.matrix_world.to_scale())
+
+    return {
+        'translation': [btranslation[0], btranslation[1], btranslation[2]],
+        'rotation': [brotation[0], brotation[1], brotation[2]],
+        'scale': [bscale[0], bscale[1], bscale[2]],
+    }

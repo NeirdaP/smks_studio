@@ -57,7 +57,7 @@ class CastedTask(Task):
     def get_image_settings(self):
         return self.get_settings().image
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return self.name().title()
 
 
@@ -103,7 +103,7 @@ class CastedTaskMayaScene(MayaScene):
         return get_casted_path_basename(self)
 
     def get_environment_namespace(self):
-        return self._casted_asset_task.env_namespace()
+        return self._casted_asset_task.get_environment_namespace()
 
 
 class CastedTaskFolder(Folder):

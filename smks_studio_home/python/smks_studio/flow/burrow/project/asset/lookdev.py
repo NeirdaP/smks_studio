@@ -1,18 +1,19 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import os
 from kabaret import flow
 
 from smks_studio.flow.burrow.products.blender import BlenderProduct
 
 from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
-from smks_studio.flow.burrow.products.images.render import RenderProduct
+from smks_studio.flow.burrow.products.images.render import BlenderLookdevRenderProduct
+from smks_studio.flow.burrow.products.blender.attributes_json import BlenderAttributesJsonProduct
 from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
 from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
 from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
 from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-
-from .asset_task import AssetProductTask
+from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
 
 
 class LookdevBlenderProduct(BlenderProduct):
@@ -30,18 +31,24 @@ class LookdevBlenderProduct(BlenderProduct):
         utils.remove_all()
 
         if main_source:
-            utils.append_blender_objects(main_source.get_direct_read_path(),
+            imported = utils.append_blender_objects(main_source.get_direct_read_path(),
                                          collection_pattern="*%s*:MODEL*" % self._asset.name(),
                                          messager=worker.message)
-        utils.save_scene(filepath=self.file.working_path(), messager=worker.message)
 
         vs_system = self.root().project().versioning_system()
         version = vs_system.get_next_version(self.file)
+        default_namespace = self.default_namespace()
+
         for object in bpy.data.objects:
             if ("%s:ROOT" % self._asset.name()) in object.name:
                 object["Lookdev_Version"] = version
                 utils.set_maya_name_attribute([object])
+            if ":" not in object.name:
+                object.name = default_namespace + object.name
+            if '.' not in object.name:
+                object.name = object.name + '.001'
 
+        utils.save_scene(filepath=self.file.working_path(), messager=worker.message)
         job.set_progress(80, 100, "Publishing Product")
         try:
             message = job.publish_message.get()
@@ -54,8 +61,7 @@ class LookdevBlenderProduct(BlenderProduct):
             self.file.do_publish(message, job.do_validate.get())
 
 
-class LookdevTask(AssetProductTask):
-
+class LookdevTask(AssetDispatcherTask):
     ICON = "lookdev"
 
     _asset = flow.Parent(2)
@@ -65,6 +71,8 @@ class LookdevTask(AssetProductTask):
 
     def __init__(self, parent, name):
         from . import SetTask
+        from smks_studio.flow.burrow.project.asset import CharTask
+
         super(LookdevTask, self).__init__(parent, name)
 
         if not len(self.works.mapped_names()):
@@ -77,12 +85,17 @@ class LookdevTask(AssetProductTask):
                 lookdev_set = self.inputs.get_mapped(self.LOOKDEV_INPUT)
             except flow.MappedNameError:
                 project = self.root().project()
-                lookdev_set = self.inputs.add_input_from_file(project.common_resources.lookdev_render_set,
+                if isinstance(self._asset, CharTask):
+                    render_settings = project.common_resources.lookdev_render_set_character
+                else:
+                    render_settings = project.common_resources.lookdev_render_set
+                lookdev_set = self.inputs.add_input_from_file(render_settings,
                                                               self.LOOKDEV_INPUT)
             lookdev_set.namespace.set("Lookdev Set")
             if len(self.outputs.mapped_names()) < 2:
                 self.get_product_of_type(LookdevBlenderProduct, create=True)
-                self.get_product_of_type(BlenderModellingFBX, create=True)
+                # Didn't create the FBX Modelling automatically, it will be reimplement with templates
+                # self.get_product_of_type(BlenderModellingFBX, create=True)
 
     @classmethod
     def enabled_casting_actor_types(cls):
@@ -109,37 +122,55 @@ class LookdevTask(AssetProductTask):
             return LookdevBlenderProduct
 
     def available_product_types(self):
-        return [BlenderFBXforSubstance, BlenderModellingFBX, RenderProduct, LookdevBlenderProduct, BlenderSceneDescription]
+        return [BlenderFBXforSubstance, BlenderModellingFBX, BlenderLookdevRenderProduct,
+                LookdevBlenderProduct, BlenderSceneDescription, BlenderAttributesJsonProduct]
 
-    def on_validate(self, product):
+    def _create_lookdev_outputs(self, from_work):
+        self.ensure_product_from_work(from_work, LookdevBlenderProduct, wait_timeout=7)
+        self.ensure_product_from_work(from_work, BlenderModellingFBX, wait_timeout=8)
+
+    def on_validate(self, validated):
+        import threading
         from . import SetTask
-        super(LookdevTask, self).on_validate(product)
         from .actors import (
             ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaGPUActor,
-            MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderLO, SceneDescriptionActor
+            MayaAnimActor,
+            BlenderActorRenderHI,
+            BlenderActorRenderMD,
+            BlenderActorRenderLO,
+            BlenderActorRenderMDLO,
+            BlenderActorRenderMDHI
+            , SceneDescriptionActor
         )
 
+        super(LookdevTask, self).on_validate(validated)
         if isinstance(self._asset, SetTask):
-            if isinstance(product, BlenderLookdevWork):
-                new_product = self.outputs.get_product_of_type(BlenderSceneDescription, create=True)
-                if not new_product.main_source.get():
-                    new_product.main_source.set(product)
-                    new_product.generate(do_publish=True, do_validate=True)
-            if isinstance(product, BlenderSceneDescription):
+            if isinstance(validated, BlenderLookdevWork):
+                self.ensure_product_from_work(validated, BlenderSceneDescription, wait_timeout=2)
+            if isinstance(validated, BlenderSceneDescription):
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-                new_product = actor_task.outputs.get_product_of_type(SceneDescriptionActor, create=True)
-                if not new_product.main_source.get():
-                    new_product.main_source.set(product)
-                    new_product.generate(do_publish=True, do_validate=True)
+                actor_task.ensure_product_from_work(validated, SceneDescriptionActor, wait_timeout=2)
         else:
-            if isinstance(product, BlenderLookdevWork):
-                asset_description = self.products.get_product_of_type(BlenderAssetDescription, create=True)
-                if not asset_description.main_source.get():
-                    asset_description.main_source.set(product)
-                    asset_description.generate(force=True, do_publish=True, do_validate=True)
-            elif isinstance(product, BlenderModellingFBX):
+            if isinstance(validated, BlenderLookdevWork):
+                thread = threading.Thread(target=self._create_lookdev_outputs, args=[validated])
+                thread.start()
+            elif isinstance(validated, LookdevBlenderProduct):
+                self.ensure_product_from_work(validated, BlenderAssetDescription)
+                actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
+                actor_task.add_actors([BlenderActorRenderHI,
+                                       BlenderActorRenderLO,
+                                       BlenderActorRenderMDLO,
+                                       BlenderActorRenderMDHI,
+                                       BlenderActorRenderMD])
+            """ # We don't use the modeling of Blender anymore but maybe it will be used with futur template
+            elif isinstance(validated, BlenderModellingFBX):
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
                 actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
-            elif isinstance(product, LookdevBlenderProduct):
-                actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-                actor_task.add_actors([BlenderActorRenderHI, BlenderActorRenderLO])
+            """
+        self.works.touch()
+
+    def get_output_basename(self, job):
+
+        output_file = job.attributeGetString("BLENDEROUTPUTFILE")
+        basename = os.path.splitext(output_file)[0]
+        return basename

@@ -11,11 +11,36 @@ class BlenderJob(LocalJob):
     BACKGROUND = True
 
     _parent = flow.Parent(3)
+    _task = flow.Parent(2)
 
     def get_environment_namespace(self):
-        return "Blender"
+        try:
+            return "Blender", self._task.get_environment_namespace()
+        except AttributeError:
+            return "Blender"
+
+    def get_environment_dict(self):
+        from .worker import worker
+
+        env = self.root().project().get_environment(self.get_environment_namespace())
+        env_dict = os.environ.copy()
+        if env:
+            env_dict = env.get_env(self, base_environment=env_dict)
+
+        python_path = [
+            os.path.dirname(worker.__file__)
+        ]
+
+        env_dict["PYTHONPATH"] = ';'.join(python_path)
+        return env_dict
 
     def get_blender_exe(self):
+        env = self.root().project().get_environment(self.get_environment_namespace())
+        try:
+            return env.get_editor()
+        except Exception:
+            import traceback
+            traceback.print_exc()
         return BlenderEdit.get_default_executable('')
 
     def get_blender(self):
@@ -23,7 +48,7 @@ class BlenderJob(LocalJob):
 
         blender_dir = os.path.join(os.path.dirname(executable))
         for element in os.listdir(blender_dir):
-            if element.startswith("2."):
+            if element.startswith("2.") or element.startswith("3."):
                 blender_dir = os.path.join(blender_dir, element)
                 break
         return executable, blender_dir
@@ -50,7 +75,8 @@ class BlenderJob(LocalJob):
         command_args.append("--debug-python")
         if template:
             command_args += ["--app-template", template]
-        command_args = command_args + ["--python", blender_worker.__file__.replace(".pyc", ".py"), "--",  self.oid()]
+        command_args = command_args + ["--python-use-system-env", "--python",
+                                       blender_worker.__file__.replace(".pyc", ".py"), "--",  self.oid()]
         return self._create_process(command_args)
 
 

@@ -5,15 +5,13 @@ Shot Module
 import os
 import logging
 
-import kabaret.flow as flow
-
 # smks_studio.flow.organ imports
 from kabaret import flow as flow
 from smks_studio.flow.common.file.versioning import PublishFilesAction
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
-from smks_studio.flow.common.user import UserType
+from smks_kabaret.flow.user import UserType
 from smks_studio.flow.common.settings.montage import Montage
 from smks_studio.flow.organ.project.bank.asset import DepartmentsChoices
 
@@ -318,7 +316,7 @@ class CrowdShot(SmksObject, FolderMixin):
                            })
         return caches
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return "Crowd"
 
     def get_settings(self):
@@ -455,7 +453,7 @@ class CreateShotAction(SmksAction):
     DEFAULT_MESSAGE = "Create a new Shot. Don't use special characters it can cause some problems"
 
     def get_buttons(self):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         current_user = self.root().session().cmds.Flow.current_user()
 
         buttons = super(CreateShotAction, self).get_buttons()
@@ -489,35 +487,41 @@ class CreateManyShots(flow.Action):
     
     _shots = flow.Parent()
 
-    first = flow.Param(1).watched()
-    last = flow.Param(1).watched()
+    first = flow.Param(10).watched()
+    count = flow.Param(10).watched()
     first_frame = flow.Param(1).watched()
     duration = flow.Param(100).watched()
-    step = flow.Param(1).watched()
-    prefix = flow.Param('P').watched()
-    padding = flow.Param(3).watched()
-    
+    step = flow.Param(10).watched()
+    format = flow.Param('SH####').watched()
+
     shot_names = flow.Computed()
 
     def allow_context(self, context):
         return True
 
     def child_value_changed(self, child_value):
-        if child_value in (self.prefix, self.padding, self.first, self.last, self.step):
+        if child_value in (self.format, self.first, self.count, self.step):
             self.shot_names.touch()
             
     def _compute_shot_names(self):
+        import re
         try:
             first = int(self.first.get())
-            last = int(self.last.get())
+            count = int(self.count.get())
             step = int(self.step.get())
-            padding = int(self.padding.get())
         except:
-            raise ValueError('Could not get first, last, step and/or padding, please use integers!')
-        prefix = self.prefix.get()
+            raise ValueError('Could not get first, count, step and/or padding, please use integers!')
+        shot_format = self.format.get()
+        format_regex = re.compile(r"#+")
+
+        hashtags = format_regex.search(shot_format)
+        shot_format = shot_format[:hashtags.start()] + \
+                      "{{0:0{}d}}".format(len(hashtags.group())) + \
+                      shot_format[hashtags.end():]
+
         return [
-            str('%s%s' % (prefix, str(i).zfill(padding)))  # !!! str() because cannot use unicode in **kwargs :/
-            for i in range(first, last+1, step)
+            shot_format.format(i)
+            for i in range(first, first+count*step, step)
         ]
     
     def compute_child_value(self, child_value):
@@ -528,18 +532,14 @@ class CreateManyShots(flow.Action):
     
     def update_shot_names(self):
         MAX_LEN = 100
+        HALF = int(MAX_LEN/2)
         names = ', '.join(self._compute_shot_names())
-        try:
-            names[MAX_LEN]
-        except IndexError:
-            pass
-        else:
-            names = names[:MAX_LEN]+'...'
+        if len(names) > MAX_LEN:
+            names = names[:HALF]+'...'+names[-HALF:]
         self.shot_names.set(names)
 
     def get_buttons(self):
-        self.message.set("BE-FUCKING-WARE, I WONT CLEAN UP YOUR MESS!!! "
-                         "Don't use special characters in shot names it can cause some problems")
+        self.message.set("Create many shots with these configurations:")
         self.update_shot_names()
         return ['Create Shots']
     

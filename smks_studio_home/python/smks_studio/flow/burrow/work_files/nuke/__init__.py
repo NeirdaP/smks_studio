@@ -5,8 +5,12 @@ import os
 import contextlib
 
 from kabaret import flow
+
+from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_kabaret.utils import copy_child
+
+from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
 
 from smks_studio.flow.common.jobs.local_job import NukeLocalJob
 from smks_studio.flow.common.file.nuke import NukeScript
@@ -34,6 +38,9 @@ class BuildNukeWorkJob(NukeLocalJob):
             return self._work.file.nuke_edit._get_executable('')
         except:
             return super(BuildNukeWorkJob, self).get_nuke_exe()
+
+    def title(self):
+        return "Make {} Job".format(self._work.type_name())
 
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
@@ -144,31 +151,34 @@ class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
         NukeRenderNodeNamesSettingsValue.get_default(),
         NukeRenderNodeNamesSettingsValue
     )
+    all_in_one = flow.Param(False, muster_submit.SettingValue).ui(editor="bool")\
+        .ui(label="Render in One Job", tooltip="If checked, all write nodes will be "
+                                               "processed in the same job. Otherwise one job "
+                                               "per node will be submitted")
 
     def reset(self):
         self.render_node_names.set(NukeRenderNodeNamesSettingsValue.get_default())
+        self.all_in_one.set(False)
 
     def as_dict(self, namespace=None):
         if namespace is None:
             namespace = 'render'
         return self._with_namespace(namespace, dict(
             render_node_names=[str(i) for i in self.render_node_names.get()],  # avoid unicodes !!!
+            all_in_one=self.all_in_one.get()
         ))
 
 
 class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
     pool = flow.Param('NUKE', muster_submit.PoolValue)
-    all_in_one = flow.Param(True, muster_submit.SettingValue).ui(editor="bool")
     paused = flow.Param(False, muster_submit.PausedValue).ui(editor="bool")
 
     def reset(self):
         super(NukeJobSettingsGroup, self).reset()
         self.pool.set('NUKE')
-        self.all_in_one.set(True)
 
     def parameters(self):
         parameters = super(NukeJobSettingsGroup, self).parameters()
-        parameters[self.all_in_one.name()] = self.all_in_one
         return parameters
 
 
@@ -196,7 +206,7 @@ class CompExtensionSettingsValue(muster_submit.SettingValue, CompExtensionValue)
 
 
 class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
-    extension = flow.Param('', CompExtensionSettingsValue).ui(placeholder='Film settings by default')
+    # extension = flow.Param('', CompExtensionSettingsValue).ui(placeholder='Film settings by default')
 
     set_default = flow.Child(muster_submit.SetDefaultValueAction)
 
@@ -205,7 +215,7 @@ class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
             (self.first.name(), self.first),
             (self.last.name(), self.last),
             (self.step.name(), self.step),
-            (self.extension.name(), self.extension),
+            # (self.extension.name(), self.extension),
         ])
 
 
@@ -257,14 +267,9 @@ You can change the following Job parameters:
 
     @contextlib.contextmanager
     def configure_draft(self):
-        """
-        Context which override render settings for configuring a draft render
-        for instance, it configure steps to render only 1/10 frames
-        The context should restore the configuration before quitting
-        """
         current_job = self.job_settings.values()
         current_seq = self.sequence_settings.values()
-        self.sequence_settings.step.set(max(int(self.sequence_settings.duration() * 0.1), 1))
+        self.sequence_settings.step.set(int(self.sequence_settings.duration() * 0.1))
         self.job_settings.packet_size.set(1)
         error = None
         try:
@@ -316,7 +321,7 @@ class CompMusterGroup(muster_submit.MusterSubmitGroup):
         return self._task
 
     def get_default_extension(self):
-        return self.root().project().get_settings().compositing.format.get()
+        return self._task.get_settings().compo_render.extension.get()
 
     def get_environment(self, scene_object):
         return scene_object.nuke_edit.get_environment()
@@ -324,18 +329,25 @@ class CompMusterGroup(muster_submit.MusterSubmitGroup):
     def get_project_path(self):
         return ''
 
+    def get_on_render_start_callback_oid(self):
+        return "{}/on_render_start".format(self._task.oid())
+
+    def get_on_render_end_callback_oid(self):
+        return "{}/on_render_end".format(self._task.oid())
+
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
             script_object, vrak_object, render_folders, project_path,
-            settings_dict, environment, muster_template_params
+            settings_dict, environment, muster_template_params, inherit_previous_render
     ):
         from smks_studio.flow.muster import Muster
         version = settings_dict['version']
         render_node_names = settings_dict['render.render_node_names']
+        all_in_one = settings_dict['render.all_in_one']
         first = settings_dict['sequence.first']
         last = settings_dict['sequence.last']
         step = settings_dict['sequence.step']
-        image_extension = settings_dict['sequence.extension']
+        image_extension = ""  # settings_dict['sequence.extension'] --> let artist configure
         width = settings_dict['image.width']
         height = settings_dict['image.height']
         color_space = settings_dict['image.color_space']
@@ -343,7 +355,6 @@ class CompMusterGroup(muster_submit.MusterSubmitGroup):
         priority = settings_dict['job.priority']
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
-        all_in_one = settings_dict['job.all_in_one']
 
         template_id = int(environment.muster_template.get_template_id())
 
@@ -397,13 +408,11 @@ class TemplatesChoices(SmksMultiChoice):
         self.update_choices()
         return [self._choices[template] for template in self.get()]
 
-    def _fill_ui(self, ui):
-        ui["hidden"] = not self._action.get_shot().is_master_shot()
-
 
 class InitializeNukeAction(InitializeAction):
     _task = flow.Parent(3)
-    templates = flow.Param([], TemplatesChoices)
+
+    templates = flow.Param([], TemplatesChoices).ui(hidden=True)  # Maybe we need to implement it in another way
 
     def run(self, button):
         if button is self.CANCEL:
@@ -426,11 +435,17 @@ class NukeWork(Work):
     initialize_action = flow.Child(InitializeNukeAction).ui(label="Initialize...")
 
     muster = flow.Child(CompMusterGroup)
-    with flow.group("More Actions"):
-        muster_submit = flow.Child(SubmitCompRenderMirror)
+    muster_submit = SmksRelative(default_type=flow.Action)
 
-    with flow.group("Settings"):
-        use_keyshot = flow.BoolParam(True)
+    tools = flow.Child(NukeContextTools).ui(hidden=True)
+
+    def get_nuke_context(self):
+        return self.tools
+
+    def get_child_relative_oid(self, relation):
+        if relation is NukeWork.muster_submit:
+            return self.muster.submit.oid()
+        return super(NukeWork, self).get_child_relative_oid(relation)
 
     def __init__(self, parent, name):
         super(NukeWork, self).__init__(parent, name)
@@ -446,19 +461,16 @@ class NukeWork(Work):
 
         super(NukeWork, self).pre_build_work()
         # TODO: should be in a subclass of NukeWork (ShotNukeWork)
-        if self.use_keyshot.get():
-            try:
-                keyshot = self._asset.get_key_shot()
-            except RuntimeError as e:
-                pass
-            else:
-                if keyshot:
-                    keyshot_comp = keyshot.get_task_of_type(CompTask)
-                    keyshot_comp = keyshot_comp.default_work()
-                    if keyshot_comp:
-                        self.main_source.set(keyshot_comp)
+        try:
+            keyshot = self._asset.get_keyshot()
+        except RuntimeError as e:
+            pass
         else:
-            self.main_source.set(None)
+            if keyshot and keyshot is not self.get_task().get_shot():
+                keyshot_comp = keyshot.get_task_of_type(CompTask)
+                keyshot_comp = keyshot_comp.default_work()
+                if keyshot_comp:
+                    self.main_source.set(keyshot_comp)
 
     def _injection_provider(self, slot_name, default_type):
         return NukeScript
@@ -497,21 +509,41 @@ class NukeWork(Work):
         y = backdrop.ypos() + backdrop['bdheight'].getValue() + margins[1]
         return x, y
 
+    def on_nuke_load(self):
+        """
+        Call by NukeContextTools
+        """
+        pass
+
     def get_image_settings(self):
         return self._asset.get_settings().image.as_dict()
 
     def configure_nuke_script(self, worker):
+        from smks_studio.flow.common.dcc_scripts.nuke.utils import set_enum_value
         import nuke
         first, last = self._asset.montage.get_scene_range()
         image_settings = self.get_image_settings()
+        root = nuke.root()
 
         project_format = '%d %d project_format' % (image_settings.get("width"), image_settings.get("height"))
         nuke.addFormat(project_format)
-        nuke.root()["format"].setValue("project_format")
-        nuke.root()["fps"].setValue(25)
-        nuke.root()["first_frame"].setValue(first)
-        nuke.root()["last_frame"].setValue(last)
-        nuke.root()["lock_range"].setValue(True)
+        root["format"].setValue("project_format")
+        root["fps"].setValue(25)
+        root["first_frame"].setValue(first)
+        root["last_frame"].setValue(last)
+        root["lock_range"].setValue(True)
+        root["colorManagement"].setValue('OCIO')
+        root["OCIO_config"].setValue('custom')
+        root["customOCIOConfigPath"].setValue(
+            'L:/OCIO/filmic-blender-dev-extra/config_02.ocio')
+
+        set_enum_value(root["workingSpaceLUT"], "Linear")
+        set_enum_value(root["monitorLut"], "sRGB EOTF")
+        set_enum_value(root["int8Lut"], "sRGB EOTF")
+        set_enum_value(root["int16Lut"], "sRGB EOTF")
+        set_enum_value(root["logLut"], "Filmic Log")
+        set_enum_value(root["floatLut"], "Linear")
+
         return first, last
 
     def build(self, job, worker):
@@ -527,6 +559,7 @@ class NukeWork(Work):
         main_source = self.main_source.get()
         main_source_path = ''
         main_read = None
+        settings = self.get_task().get_settings_dict()
 
         worker.set_progress(0, 100, 'Initializing Compo.')
 
@@ -547,8 +580,6 @@ class NukeWork(Work):
             except OSError:
                 pass
             nuke.scriptSave(comp_script)
-
-        print("MAIN READ", main_read)
 
         first, last = self.configure_nuke_script(worker)
         nodes = dict()
@@ -594,7 +625,7 @@ class NukeWork(Work):
         nuke.scriptSaveAs(comp_script, overwrite=True)
 
         job.set_progress(70, 100, "Build Outputs")
-        self.build_write_nodes(is_update, origin_pos, max_y, worker)
+        self.build_write_nodes(is_update, origin_pos, max_y, settings, worker)
         self.configure_read_nodes(main_read, is_update, origin_pos, max_y, worker)
 
         job.set_progress(75, 100, "Saving")
@@ -603,11 +634,21 @@ class NukeWork(Work):
             job.set_progress(80, 100, "Publishing")
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
 
-    def build_write_nodes(self, is_update, origin_pos, max_y, worker):
+    def build_write_nodes(self, is_update, origin_pos, max_y, settings, worker):
+        """
+        :param is_update:
+        :param origin_pos:
+        :param max_y:
+        :param dict settings: settings dict, expected keys:
+         * sequence.extension -> output format (png, exr, ...)
+        :param smks_studio.flow.common.jobs.worker.worker.WorkerSession worker:
+        """
         import nuke  # @UnresolvedImport
         import os
 
         from smks_studio.flow.common.dcc_scripts.nuke import utils, smks_nodes
+        from smks_studio.flow.common.dcc_scripts.nuke.py_render.out_config import OutConfig
+
         from smks_studio.flow.burrow.project.shot.comp import CompTask
 
         write_node = None
@@ -651,7 +692,10 @@ class NukeWork(Work):
             worker.message("Making Output")
             write_node = nuke.nodes.Write(name="Output")
             smks_nodes.configure_write_node(write_node)
-            write_node["file_type"].setValue("png")
+            print(settings)
+            config = OutConfig.get_config(settings.get("sequence.extension"))
+            config.apply(write_node)
+
             write_node.setInput(0, out_dot)
 
             write_node['ypos'].setValue(max_y + self.NODE_MARGINS[0] * 6)
@@ -665,8 +709,10 @@ class NukeWork(Work):
             worker.message("Making OutputEXR")
             colorspace = nuke.nodes.Colorspace(name="ColorspaceREC709")
             colorspace["channels"].setValue("rgb")
-            colorspace["colorspace_in"].setValue("linear")
-            colorspace["colorspace_out"].setValue("rec709")
+
+            utils.set_enum_value(colorspace["colorspace_in"], "linear")
+            utils.set_enum_value(colorspace["colorspace_out"], "rec709")
+
             colorspace.setInput(0, out_dot)
 
             write_node = nuke.nodes.Write(name="OutputEXR")
@@ -684,7 +730,7 @@ class NukeWork(Work):
         smks_nodes.configure_write_node(write_node)
         write_node["file_type"].setValue("exr")
         write_node["channels"].setValue("rgba")
-        write_node["colorspace"].setValue("linear")
+        utils.set_enum_value(write_node["colorspace"], "linear")
         write_node["compression"].setValue("none")
 
         max_y = max(max_y, write_node['ypos'].getValue())

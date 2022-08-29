@@ -10,10 +10,10 @@ from smks_studio.flow.common.action.environment import EditorEnvironments, Custo
 from smks_studio.flow.common.action.environment.maya_env import MayaEnvironments
 from smks_studio.flow.common.action.environment.blender_env import BlenderEnvironments
 from smks_studio.flow.common.action.environment.nuke_env import NukeEnvironments, MariEnvironments
-from smks_studio.flow.common.action.environment.afterfx_env import AfterFXEnvironments, PhotoshopEnvironments
+from smks_studio.flow.common.action.environment.after_effects_env import AfterEffectsEnvironments, PhotoshopEnvironments
 from smks_studio.flow.common.action.environment.vrak_env import VrakEnvironments
 from smks_studio.flow.common.action.environment.substance_env import SubstanceEnvironments
-
+from smks_studio.flow.common.action.environment.houdini_env import HoudiniEnvironments
 
 class ZBrushEnvironment(CustomEnvironments):
     EXECUTABLE_FOLDER = 'pixologic/ZBrush'
@@ -29,12 +29,11 @@ class EnvironmentsMap(flow.DynamicMap):
         'Blender': BlenderEnvironments,
         'Maya': MayaEnvironments,
         'Nuke': NukeEnvironments,
-        'Mari': MariEnvironments,
-        'AfterFX': AfterFXEnvironments,
+        'AfterEffects': AfterEffectsEnvironments,
         'Photoshop': PhotoshopEnvironments,
-        'Vrak': VrakEnvironments,
-        'ZBrush': ZBrushEnvironment,
         'Substance': SubstanceEnvironments,
+        'Houdini': HoudiniEnvironments,
+        'Vrak': VrakEnvironments,
     }
 
     def __init__(self, parent, name):
@@ -184,13 +183,13 @@ class EnvironmentManager(SmksObject):
 
     add_custom_environment = flow.Child(AddCustomEnvironment)
     remove_custom_environment = flow.Child(RemoveCustomEnvironment).ui(hidden=True)
-    environments = flow.Child(EnvironmentsMap)
+    environments = flow.Child(EnvironmentsMap).ui(expanded=True)
 
     def get_environment(self, environment_name):
         return self.environments.get_environment(environment_name)
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

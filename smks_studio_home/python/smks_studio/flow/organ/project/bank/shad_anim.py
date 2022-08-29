@@ -442,7 +442,7 @@ class ShadAnim(AssetTask):
         log = flow.Child(EventLog).ui(hidden=True)
         last_job = flow.Child(GoToLastUpdateJobAction).ui(hidden=True)
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return "Anim"
 
     def _execute_script_lines(self, script_lines, locals, globals):
@@ -544,8 +544,6 @@ class ShadAnim(AssetTask):
                 worker.message("Error when creating Rumba node: \n%s" % traceback.format_exc())
 
     def export_vrscene(self, bksn_static_set_name, bksn_set_name, asset_name, worker):
-        from smks_studio.flow.common.dcc_scripts.maya.bake import import_gpu_cache
-        from smks_studio.flow.common.dcc_scripts.maya.utils import add_objects_to_set
         from smks_studio.flow.common.dcc_scripts.maya.utils import set_vray_selection_attributes
         from smks_studio.flow.common.dcc_scripts.maya.lighting import ensure_vray_loaded
         from smks_studio.flow.common.dcc_scripts.maya.utils import list_set_content
@@ -696,5 +694,5 @@ class ShadAnim(AssetTask):
 
     @classmethod
     def departments(cls):
-        from smks_studio.flow.common.user import UserDepartments
+        from smks_kabaret.flow.user import UserDepartments
         return [UserDepartments.SETUP]

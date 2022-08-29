@@ -4,10 +4,21 @@
 import os
 import json
 import logging
+from kabaret import flow
 from smks_studio.flow.burrow.work_files.maya import MayaWork
+from smks_studio.flow.burrow.project.asset.mod import MayaModContext
+
+
+class MayaSetupContext(MayaModContext):
+    pass
 
 
 class MayaSetupWork(MayaWork):
+    asset = flow.Parent(4).ui(hidden=True)
+    _maya_context = flow.Child(MayaSetupContext)
+
+    def get_valid_versions(self):
+        return self.file.get_valid_versions()
 
     def post_configure_scene(self, worker, is_update):
         import maya.cmds as cmds

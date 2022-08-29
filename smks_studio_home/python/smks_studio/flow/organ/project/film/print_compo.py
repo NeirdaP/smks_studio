@@ -17,7 +17,7 @@ from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.file.photoshop import PhotoshopDocument
 
-from smks_studio.flow.common.jobs.local_job import OrganLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.jobs.local_job import PythonLocalJob, SingleRunningJobs, RunJobAction
 
 # smks_studio.flow.organ imports
 from smks_studio.utils.flow_utils import ActionMirror
@@ -214,7 +214,7 @@ class AddInputInCompAction(InitializeCompAction):
         self.inputs.set([])
 
 
-class InitCompJob(OrganLocalJob):
+class InitCompJob(PythonLocalJob):
     inputs = flow.Param([], CompInputChoices).ui(editable=False)
     keep_open = flow.Param(False).ui(editor='bool', editable=False)
     reset = flow.Param(False).ui(editor='bool', editable=False)
@@ -324,7 +324,7 @@ class ShotTaskPSDocument(PhotoshopDocument):
         return os.path.join(os.path.dirname(dirname), "__dependencies__")
 
     def available_inputs(self):
-        from smks_studio.utils.file import get_sequence_pattern
+        from smks_studio.utils.file import get_ffmpeg_sequence_pattern
         shot = self._shot_task.shot
 
         result = dict()
@@ -335,7 +335,7 @@ class ShotTaskPSDocument(PhotoshopDocument):
 
         for key, value in products.items():
             if value[2] < value[3]:
-                path_pattern = get_sequence_pattern(value[1])
+                path_pattern = get_ffmpeg_sequence_pattern(value[1])
                 for i in range(value[2], value[3]+1):
                     new_key = "%s_%d" % (key, i)
                     new_path = path_pattern % i
@@ -375,5 +375,5 @@ class PrintComp(ShotTask):
 
     @classmethod
     def departments(cls):
-        from smks_studio.flow.common.user import UserDepartments
+        from smks_kabaret.flow.user import UserDepartments
         return [UserDepartments.FX, UserDepartments.LIGHTING]

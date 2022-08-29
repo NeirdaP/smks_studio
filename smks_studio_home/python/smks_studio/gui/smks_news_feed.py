@@ -475,7 +475,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._update_timer.timeout.connect(self._player_update)
         self._manage_news_action.triggered.connect(self.open_news_manager)
 
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = session.cmds.Flow.current_user()
         except AttributeError:

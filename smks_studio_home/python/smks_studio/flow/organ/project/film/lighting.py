@@ -20,7 +20,7 @@ from smks_studio.flow.common.file.vrak import VrakStage
 from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.jobs.local_job import GoToLastJobAction, MayaLocalJob,\
                                                     Jobs, RunJobAction, SingleRunningJobs
-from smks_studio.flow.muster.submit import VrakRenderEidsValue, UpdateEidsFromVrakAction
+from smks_studio.flow.muster.submit import UpdateEidsFromVrakAction
 from smks_studio.utils.process import watch_process
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 
@@ -520,7 +520,7 @@ class ExportToShadRender(flow.Action):
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.utils import print_message
-        from smks_core.utils.maya import dependencies_of, dependent_of
+        from smks_core.utils.maya import dependencies_of
 
         if button == self.CANCEL:
             return
@@ -1827,7 +1827,7 @@ class Lighting(ShotTask):
 
     @classmethod
     def departments(cls):
-        from smks_studio.flow.common.user import UserDepartments
+        from smks_kabaret.flow.user import UserDepartments
         return [UserDepartments.LIGHTING, UserDepartments.SHADING]
 
     def get_work_file(self):

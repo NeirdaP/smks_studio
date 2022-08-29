@@ -6,12 +6,13 @@ import os
 import logging
 
 from kabaret import flow
-from smks_kabaret.flow import SmksAction
+from kabaret.flow import MappedNameError
+from smks_kabaret.flow import SmksAction, SmksRelative
 
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 
-from smks_studio.flow.burrow.work_files.blender import BlenderWork
+from smks_studio.flow.burrow.work_files.blender import BlenderWork, InitSettingsAction
 from smks_studio.flow.common.action.blender import BlenderContext
 from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRenderMirror, ConfoAnimContextMusterGroup, \
     ConfoAnimMusterGroup, LightingContextMusterGroup, LightingMusterGroup
@@ -47,30 +48,34 @@ class SelectAsset(flow.Action):
         return False
 
 
-class UpdateInputsAction(flow.Action):
+class UpdateInputsAction(SmksAction):
     _task = flow.Parent(4)
     _work = flow.Parent(2)
 
-    selected_assets = flow.BoolParam(False)
-    only_missing = flow.BoolParam(True)
-    extra_rig = flow.BoolParam(False)
-    camera = flow.BoolParam(False)
-    apply_set_dress = flow.BoolParam(False)
-    alembic = flow.BoolParam(False)
+    DEFAULT_MESSAGE = "Import asset that are not in the scene and update all assets"
+    # selected_assets = flow.BoolParam(False)
+    # only_missing = flow.BoolParam(True)
+    # extra_attributes = flow.BoolParam(False)
+    # camera = flow.BoolParam(False)
+    # apply_set_dress = flow.BoolParam(False)
+    # alembic = flow.BoolParam(False)
 
     def needs_dialog(self):
         return True
 
     def run(self, button):
 
+        if button == self.CANCEL:
+            return
+
         logger = logging.getLogger("kabaret.smks_studio.blender")
 
-        self._work.update(only_missing=self.only_missing.get(),
-                          extra_attributes=self.extra_rig.get(),
-                          camera=self.camera.get(),
-                          scene_description=self.apply_set_dress.get(),
-                          selected_assets=self.selected_assets.get(),
-                          alembic=self.alembic.get())
+        self._work.update(only_missing=True,
+                          extra_attributes=True,
+                          camera=True,
+                          scene_description=True,
+                          selected_assets=False,
+                          alembic=False)
 
         logger.info("Update Ended")
 
@@ -303,7 +308,7 @@ class CorrectSmokeAction(flow.Action):
                 frame_start_emission_min = bpy.context.scene.frame_start
                 frame_end_emission_max = bpy.context.scene.frame_end
 
-            print("Bake the animation from " ,str(int(frame_start_emission_min)), " to ", str(int(frame_end_emission_max)) )
+            print("Bake the animation from ", str(int(frame_start_emission_min)), " to ", str(int(frame_end_emission_max)) )
             bpy.ops.nla.bake(frame_start=frame_start_emission_min, frame_end=frame_end_emission_max, visual_keying=True, clear_constraints=True, clear_parents=True, bake_types={'OBJECT'})
 
 
@@ -502,6 +507,75 @@ class SwitchToActorProxy(SwitchActorAction):
         return BlenderActorRenderProxy.type_name()
 
 
+class ImportFxAction(SmksAction):
+    """
+    This action imports all found FX (only .vdb within sub-directories/ .abc within the root) in the valid cache folder
+    of the 'read-only' server.
+    """
+
+    _shot = flow.Parent(6)
+
+    DEFAULT_MESSAGE = "Import .vdb and .abc from valid cache folder"
+
+    def import_all_fx(self):
+
+        from smks_studio.flow.burrow.project.shot.fx import FXTask
+        from smks_studio.flow.common.dcc_scripts.blender.utils import find_collection, select_collection
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import create_cache_file
+        import bpy
+
+        fx_task = self._shot.get_task_of_type(FXTask)
+        fx_work = fx_task.get_default_work()
+        root = fx_work.cache.get_valid_read_path()
+
+        bpy.ops.outliner.orphans_purge()
+
+        # Create collection FX
+        if not find_collection("FX"):
+            fx_collection = bpy.data.collections.new("FX")
+            bpy.context.scene.collection.children.link(fx_collection)
+
+        # Select FX collection
+        select_collection("FX")
+
+        for object in os.listdir(root):
+            object_path = os.path.normpath(os.path.join(root, object))  # Blender needs normpath for reading
+            if os.path.isdir(object_path):
+                for file in os.listdir(object_path):
+                    # Import the first vdb found
+                    if not os.path.splitext(file)[1] == ".vdb":
+                        continue
+                    filepath = os.path.join(object_path, file)
+
+                    bpy.ops.object.volume_import(filepath=filepath, directory=object_path,
+                                                 relative_path=False, align='WORLD', location=(0, 0, 0),
+                                                 scale=(1, 1, 1), rotation=(0, 0, 0))
+                    bpy.context.selected_objects[0].data.is_sequence = True
+                    bpy.context.selected_objects[0].data.frame_duration = len(
+                        os.listdir(object_path))  # Not important if there are too much frame
+                    break
+
+            else:
+                extension = os.path.splitext(object_path)[1]
+                if not extension == ".abc":
+                    logging.getLogger("kabaret.smks_studio.blender").info(
+                        "{} object not imported because '{}' not supported".format(object_path, extension))
+                    continue
+                bpy.ops.wm.alembic_import(filepath=object_path, as_background_job=False)
+
+                split_name = os.path.splitext(object)
+                bpy.context.object.name = split_name[0]
+                bpy.context.object.data.name = split_name[0]
+
+    def run(self, button):
+        import threading
+
+        if button == self.CANCEL:
+            return
+
+        threading.Thread(target=self.import_all_fx()).start()
+
+
 class ShowActorsManager(flow.Object):
 
     _asset = flow.Parent(6)
@@ -517,22 +591,131 @@ class ShowActorsManager(flow.Object):
         switch_to_proxy = flow.Child(SwitchToActorProxy)
 
 
-class ConstraintsObjects(flow.Action):
+class ConstraintsObjectAction(SmksAction):
+    """
+    Action which creates a duplication of the selected object and set to edit mode automatically.
+    And then create an empty that are constraint to the select vertices. This is useful when the
+    selected object have some Transform Cache constraint or Mesh Sequence Cache modifier because it
+    permit to select vertices in an easier way.
+    """
+
+    FIRST_STEP, SECOND_STEP = "1.Select Mode", "2.Apply Constraint"
+
+    main_info = flow.StringParam("Select an object and press 'Select Mode' then ").ui(editor="label")
+    main_info2 = flow.StringParam("select 1 or 3 points and press 'Apply Constraint' "
+                                  "to create the Empty").ui(editor="label")
 
     def needs_dialog(self):
-        return False
+        return True
+
+    def get_buttons(self):
+        return [self.FIRST_STEP, self.SECOND_STEP, self.CANCEL]
+
+    @staticmethod
+    def select_mode():
+        import bpy
+        logger = logging.getLogger("kabaret.smks_studio.blender")
+        original_obj = bpy.context.object
+
+        if not original_obj.type == 'MESH':
+            logger.warning("Selected object isn't a mesh")
+            return
+        if bpy.context.mode == 'EDIT_MESH':
+            logger.warning("You are already in Edit mode, please select a mesh in object mode")
+            return
+        bpy.ops.object.duplicate_move()
+        duplicate_obj = bpy.context.object
+        duplicate_obj['original_name'] = original_obj.name
+
+        # Blender will crash if it haven't a constraint or mesh sequence cache to apply (Blender 3.0.0)
+        # See https://developer.blender.org/T96032 for more info => Will be resolve for futur Blender versions
+        try:
+            bpy.context.object.modifiers['MeshSequenceCache']
+        except KeyError:
+            pass
+        else:
+            bpy.ops.object.modifier_apply(modifier="MeshSequenceCache")
+
+        try:
+            bpy.context.object.constraints['Transform Cache']
+        except KeyError:
+            pass
+        else:
+            bpy.ops.constraint.apply(constraint="Transform Cache")
+        bpy.ops.object.mode_set(mode='EDIT')
+
+    def create_empty(self, parent_mesh_name, offset_position=(0, 0, 0)):
+        """
+        Create empty named : Empty_[Original_Mesh_Name]  and its custom properties.
+        :param offset_position:
+        :param (str) parent_mesh_name: Name of the parent mesh
+        :return: Name of the empty
+        :rtype: (str)
+        """
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender.utils import find_object_unique_name
+
+        bpy.ops.object.empty_add(type='PLAIN_AXES', align='WORLD', location=offset_position,
+                                 rotation=(0, 0, 0))
+
+        empty = bpy.context.object
+
+        # Scale cannot be create with scale : https://developer.blender.org/T93288 ,it will be change in Blender 3.1
+        empty.scale = (0.1, 0.1, 0.1)
+
+        base_name = 'Empty_{}'.format(parent_mesh_name)
+        empty_name = find_object_unique_name(base_name, add_first_increment=True)
+
+        empty.name = empty_name
+        empty["parent_mesh"] = parent_mesh_name
+        return empty_name
+
+    def apply_constraint(self):
+        import bpy
+        import bmesh
+        from smks_studio.flow.common.dcc_scripts.blender.utils import select_vertices, compute_vectors_mean
+        logger = logging.getLogger("kabaret.smks_studio.blender")
+
+        bpy.ops.object.mode_set(mode='OBJECT')
+        selected_vertices = set()
+
+        for vertex in bpy.context.object.data.vertices:
+            if vertex.select:
+                selected_vertices.add(vertex)
+
+        if not (len(selected_vertices) == 1 or len(selected_vertices) == 3):
+            logger.warning("Number of vertices must be 1 or 3")
+            bpy.ops.object.mode_set(mode='EDIT')
+            return
+
+        original_name = bpy.context.object['original_name']
+        bpy.ops.object.delete()
+
+        bpy.context.view_layer.objects.active = bpy.data.objects[original_name]
+        selected_index_vertices = select_vertices(bpy.context.object.data, selected_vertices)
+
+        vertices_position = [vertex.co for vertex in bpy.context.object.data.vertices
+                             if vertex.index in selected_index_vertices]
+
+        mean_vector_position = compute_vectors_mean(vertices_position)
+
+        self.create_empty(original_name, offset_position=mean_vector_position)  # Empty is now selected
+
+        bpy.context.view_layer.objects.active = bpy.data.objects[original_name]
+
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.object.vertex_parent_set()  # Empty is already selected and the mesh is active
+        bpy.ops.object.mode_set(mode='OBJECT')
 
     def run(self, button):
-        import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-
-        source = bpy.context.object
-        empty = bpy.context.selected_objects[0]
-
-        if source.type == "MESH" and any([v.select for v in source.data.vertices]):
-            bpy.ops.object.vertex_parent_set()
-        else:
-            utils.copy_position(source, empty)
+        if button == self.CANCEL:
+            return
+        elif button == self.FIRST_STEP:
+            self.select_mode()
+            return self.get_result(close=False)
+        elif button == self.SECOND_STEP:
+            self.apply_constraint()
+            return self.get_result(close=False)
 
 
 class LockAssetForExport(SmksAction):
@@ -558,7 +741,7 @@ class LockAssetForExport(SmksAction):
         asset_obj_lists = set()
 
         if not utils.selected_objects():
-            logger.info("You don't have selected object")
+            logger.warning("You don't have selected object")
         else:
             for obj in utils.selected_objects():
                 asset_col = next(col for col in utils.get_collections_hierarchy(obj) if col.get("reference_id"))
@@ -659,10 +842,10 @@ class AddDisplacement(flow.Action):
 
         logger.info("End of process")
 
+
 class RenderSettingJsonExport(flow.Action):
 
-    EXPORT_JSON_RENDER_SETTINGS, IMPORT_JSON_RENDER_SETTINGS, CANCEL = "Copy", "Import", "Cancel"
-    i = []
+    IMPORT_JSON_RENDER_SETTINGS, CANCEL = "Import", "Cancel"
 
     path_destination = flow.Param(r"C:\my_render_settings.json")
 
@@ -670,49 +853,8 @@ class RenderSettingJsonExport(flow.Action):
         return True
 
     def get_buttons(self):
-        button = [self.EXPORT_JSON_RENDER_SETTINGS, self.IMPORT_JSON_RENDER_SETTINGS, self.CANCEL]
+        button = [self.IMPORT_JSON_RENDER_SETTINGS, self.CANCEL]
         return button
-
-    def export_render_setting(self):
-        import bpy
-        import inspect
-        import json
-
-        scn_out = bpy.context.scene
-        scn_render = bpy.context.scene.render
-        settings_output = inspect.getmembers(scn_out, lambda option_out: not (inspect.isroutine(option_out))) # get the current scene for OUTPUT settings
-        settings_render = inspect.getmembers(scn_render, lambda option_render: not (inspect.isroutine(option_render))) # get the current scene for RENDER settings
-        primitive_types = {int, str, float, bool}
-
-        new_setting_output = dict()
-        new_setting_render = dict()
-
-        for option_out in settings_output:
-            if not type(option_out[1]) in primitive_types:
-                continue
-            elif option_out[0].startswith('_'):
-                continue
-            elif scn_out.is_property_readonly(option_out[0]):
-                continue
-            else:
-                new_setting_output.update({option_out})
-
-        for option_render in settings_render:
-            if not type(option_render[1]) in primitive_types:
-                continue
-            elif option_render[0].startswith('_'):
-                continue
-            elif scn_render.is_property_readonly(option_render[0]):
-                continue
-            else:
-                new_setting_render.update({option_render})
-
-        # Writing Json File
-        setting = dict()
-        setting["output"] = new_setting_output
-        setting["render"] = new_setting_render
-        with open(self.path_destination.get(), 'w', encoding='utf-8') as f:
-            json.dump(setting, f, ensure_ascii=False, indent=4)
 
     def import_render_setting(self):
         import json
@@ -727,58 +869,312 @@ class RenderSettingJsonExport(flow.Action):
             setattr(bpy.context.scene.render, section, value)
 
     def run(self, button):
-        if button == self.EXPORT_JSON_RENDER_SETTINGS:
-            self.export_render_setting()
-        elif button == self.IMPORT_JSON_RENDER_SETTINGS:
+        if button == self.IMPORT_JSON_RENDER_SETTINGS:
             self.import_render_setting()
         elif button == self.CANCEL:
             return
 
 
+class RenderLayersIOAction(SmksAction):
+
+    DEFAULT_MESSAGE = "Export or Import layers from project settings\n" \
+                      "It checks all FileOutput nodes from the compositing or" \
+                      "create them\n" \
+                      "Layers file:{}"
+    EXPORT, IMPORT = "Export Layers", "Import Layers"
+
+    def get_buttons(self):
+        render_layers = self.root().project().common_resources.render_layers
+        self.message.set(self.DEFAULT_MESSAGE.format(render_layers.path()))
+        return [self.CANCEL, self.EXPORT, self.IMPORT]
+
+    def export_layers(self):
+        import json
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        file_outputs = utils.get_file_outputs_as_dict()
+        render_layers = self.root().project().common_resources.render_layers
+        render_layers.add_to_versioning()
+        with open(render_layers.path(), 'w') as layers_file:
+            json.dump(file_outputs, layers_file, indent=4)
+        render_layers.publish.publish_message.set(
+            "Exported from {}".format(utils.get_current_scene_path())
+        )
+        return self.get_result(next_action=render_layers.publish.oid())
+
+    def import_layers(self):
+        import json
+        from smks_studio.flow.common.dcc_scripts.blender.utils import set_file_outputs_from_dict
+        render_layers = self.root().project().common_resources.render_layers
+
+        with open(render_layers.get_direct_read_path(), 'r') as layers_file:
+            file_outputs = json.load(layers_file)
+
+        set_file_outputs_from_dict(file_outputs)
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        if button == self.EXPORT:
+            return self.export_layers()
+        else:
+            return self.import_layers()
+
+
+class ImportLightingKeyshot(SmksAction):
+    """
+    Action which get the Keyshot lighting (that can be specify manually)
+    """
+
+    _shot = flow.Parent(6)
+    _task = flow.Parent(4)
+
+    OK = "Import collection LT from Keyshot"
+
+    main_info = flow.StringParam("Import the collection 'LT' (Lighting) from keyshot").ui(editor="label")
+
+    with flow.group("Search option"):
+        info_one = flow.StringParam("Search keyshot with the nomenclature bellow :").ui(editor="label")
+        info_two = flow.StringParam("SHOT or SEQ:SHOT or FILM:SEQ:SHOT").ui(editor="label")  # See with Lam if it's correct
+        keyshot_name = flow.Param("")
+
+    def needs_dialog(self):
+        return True
+
+    @classmethod
+    def find_relative_shot(cls, shot, relative_shot_name):
+        """
+        Search for a shot relatively to a given one using the nomenclature "SHOT_NAME" or "SEQUENCE_NAME:SHOT_NAME" or
+        "FILM_NAME:SEQUENCE_NAME:SHOT_NAME".
+        e.g: For an original shot in the project RR, in a film called Mission
+        :param shot:  Original shot object
+        :type shot: smks_studio.flow.burrow.project.shot.Shot
+        :param str relative_shot_name:  Relative shot name with the nomenclature above
+        :return: The relative shot
+        :rtype: `smks_studio.flow.burrow.project.shot.Shot`
+        """
+        relative_shot_split_name = relative_shot_name.split(":")
+        logger = logging.getLogger('kabaret.smks_studio.blender')
+        if len(relative_shot_split_name) == 1:  # Search in the current sequence
+            try:
+                relative_shot = shot._sequence.shots.get_mapped(relative_shot_name)
+            except MappedNameError:
+                logger.info("{} not found in sequence {}".format(relative_shot_name, shot._sequence.name()))
+                return
+
+        elif len(relative_shot_split_name) == 2:  # Search in the current film (e.g: SEQUENCE:SHOT)
+            try:
+                keyshot_sequence = shot._film.sequences.get_mapped(relative_shot_split_name[0])
+            except MappedNameError:
+                logger.info("{} sequence not found in film {}".format(relative_shot_split_name[0], shot._film.name()))
+                return
+            try:
+                relative_shot = keyshot_sequence.shots.get_mapped(relative_shot_name.split(":")[1])
+            except MappedNameError:
+                logger.info("{} not found in sequence {}".format(relative_shot_split_name[1], keyshot_sequence.name()))
+                return
+
+        elif len(relative_shot_split_name) == 3:  # Search in the current film (e.g: FILM:SEQUENCE:SHOT)
+            try:
+                relative_shot_film = shot.root().project().films.get_mapped(relative_shot_split_name[0])
+            except MappedNameError:
+                logger.info("{} film not found in project {}".format(relative_shot_split_name[0], shot.root().project().name()))
+                return
+            try:
+                relative_shot_sequence = relative_shot_film.sequences.get_mapped(relative_shot_split_name[1])
+            except MappedNameError:
+                logger.info("{} sequence not found in film {}".format(relative_shot_split_name[1], relative_shot_film.name()))
+                return
+            try:
+                relative_shot = relative_shot_sequence.shots.get_mapped(relative_shot_split_name[2])
+            except MappedNameError:
+                logger.info("{} not found in sequence {}".format(relative_shot_split_name[2], relative_shot_sequence.name()))
+                return
+
+        return relative_shot
+
+
+    def run(self, button):
+
+        if button == self.CANCEL:
+            return
+
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        logger = logging.getLogger('kabaret.smks_studio.blender')
+
+        if blender_utils.find_collection("LT"):
+            logger.info("Collection LT already exists in your scene. Skip adding LT collection from keyshot {}. ".format(keyshot.name()))
+            return
+
+        # If old objects was named similarly, we need to clean orphan for avoiding automatic name increment
+        bpy.ops.outliner.orphans_purge()
+        keyshot_name = self.keyshot_name.get()
+        if not keyshot_name:
+            keyshot = self._shot.get_keyshot()
+            if keyshot is self._shot:
+                logger.info("Please specify a shot name, this shot has no master except himself")
+        else:
+            keyshot = self.find_relative_shot(self._shot, keyshot_name)
+            if keyshot is None:
+                return
+        try:
+            keyshot_task = keyshot.get_task(self._task.name())  # Or hardcode "Lighting"
+        except MappedNameError:
+            logger.info("{} task not find in keyshot {}-{}-{}".format(
+                self._task.name(), keyshot._film.name(), keyshot._sequence.name(), keyshot.name()))
+            return
+
+        work = keyshot_task.default_work()
+        work_file = work.get_direct_read_path()
+
+        blender_utils.append_blender_objects(work_file, collection_pattern="LT", suffix=False)
+
+class UseFxLocallyAction(SmksAction):
+    """
+    Action that permit to use FX locally. It will pull all the FX locally and change the path of each of them.
+    If the users save the scene, the path will switch to server and switch again locally.
+    """
+
+    _context = flow.Parent()
+    _work = flow.Parent(2)
+    _sequence = flow.Parent(8)
+    _shot = flow.Parent(6)
+
+    def changed_fx_to_server_path(self, scene, variables):
+        """
+        Change all fx stored in fx_changed_list in server mode
+        :param scene: *We needed for save_pre and save_post blender API function*
+        :param variables: *We needed for save_pre and save_post blender API function*
+        """
+
+        for key, value in self._context._fx_changed_list.items():
+            if not value[3]:  # Fx already in server mode
+                continue
+            value[0].filepath = value[1]
+            value[3] = False
+
+    def changed_fx_to_local_path(self, scene, variables):
+        """
+        Change all fx stored in fx_changed_list in local mode
+        :param scene: *We needed for save_pre and save_post blender API function*
+        :param variables: *We needed for save_pre and save_post blender API function*
+        """
+        for key, value in self._context._fx_changed_list.items():
+            if value[3]:  # Fx already in local mode
+                continue
+            value[0].filepath = value[2]
+            value[3] = True
+
+    def needs_dialog(self):
+        # Todo verify update
+        return False
+
+    def launch_fx_copy_process(self, fx_write_server_path, fx_destination_path):
+        import subprocess
+        import smks_studio.utils.python.copy_tree_process as copy_tree_process
+
+        qt_env = os.environ.copy()
+        python_path = os.path.join(os.getenv("PYTHONDIR"), "python")
+
+        process = subprocess.Popen([python_path, copy_tree_process.__file__, fx_write_server_path, fx_destination_path],
+                                   env=qt_env,
+                                   stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE)
+        # out, err = process.communicate() # Useful for debug the copy_tree_process
+        process.wait()
+
+    def run(self, button):
+        import bpy
+        from smks_studio.flow.burrow.project.shot.fx import FXTask
+        logger = logging.getLogger('kabaret.smks_studio.blender')
+
+
+        try:
+            fx_col = bpy.data.collections['FX']
+        except KeyError:
+            logger.info("There is no 'FX' collection")
+            return
+
+        fx_task = self._shot.get_task_of_type(FXTask)
+        fx_work = fx_task.get_default_work()
+        fx_write_server_path = fx_work.cache.get_valid_write_path()
+        fx_read_server_path = fx_work.cache.get_valid_read_path()
+        fx_destination_path = os.path.normpath(r'C:\Local_FX_Lighting\{}\{}\{}'.format(self._shot._film.name(),
+                                                                                       self._sequence.name(),
+                                                                                       self._shot.name()))
+
+        self.launch_fx_copy_process(fx_write_server_path, fx_destination_path)
+
+        # Switching all path of vdb volumes and abc to local
+        for vdb in bpy.data.volumes:
+            original_vdb_path = vdb.filepath
+
+            try:
+                fx_infos = self._context._fx_changed_list[vdb.name]
+            except KeyError:
+                vdb.filepath = original_vdb_path.replace(fx_read_server_path, fx_destination_path)
+                self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
+            else:
+                vdb.filepath = fx_infos[2]
+
+        for obj in fx_col.all_objects:
+            try:
+                fx_cache = obj.modifiers["MeshSequenceCache"].cache_file
+            except KeyError:  # Probably a VDB, maybe check it to warn a problem
+                pass
+            else:
+                original_abc_path = os.path.normpath(fx_cache.filepath)
+                destination_abc_path = original_abc_path.replace(fx_read_server_path, fx_destination_path)
+
+                try:
+                    fx_infos = self._context._fx_changed_list[obj.name]
+                except KeyError:
+                    fx_cache.filepath = destination_abc_path
+                    self._context._fx_changed_list[obj.name] = [fx_cache, original_abc_path, destination_abc_path, True]
+                else:
+                    fx_cache.filepath = fx_infos[2]
+
+        # For switch to server path before saving
+        if self.changed_fx_to_server_path not in bpy.app.handlers.save_pre:
+            bpy.app.handlers.save_pre.append(self.changed_fx_to_server_path)
+
+        # For switching again to local path after saving
+        if self.changed_fx_to_local_path not in bpy.app.handlers.save_post:
+            bpy.app.handlers.save_post.append(self.changed_fx_to_local_path)
+
+
 class LightingContext(BlenderContext):
 
     _work = flow.Parent()
+    _shot = flow.Parent(2)
 
     update_inputs = flow.Child(UpdateInputsAction)
     synchro_casting = flow.Child(SynchronizeCasting)
-    switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
-    
+    import_lighting_keyshot = flow.Child(ImportLightingKeyshot)
+
+    with flow.group("FX"):
+        import_fx = flow.Child(ImportFxAction)
+        use_fx_locally = flow.Child(UseFxLocallyAction)
+
     with flow.group("Muster"):
         muster = flow.Child(LightingContextMusterGroup)
         submit_muster = flow.Child(SubmitBlenderRenderMirror)
 
     with flow.group("Utils"):
-        constraints_objects = flow.Child(ConstraintsObjects)
-        add_displace_to_Nebulous_Hall_Archi = flow.Child(AddDisplacement)
-        lock_asset_for_export = flow.Child(LockAssetForExport)
-        fix_canopy_damaged = flow.Child(FixCanopyDamaged)
+        switch_actors = flow.Child(ShowActorsManager)
+        constraints_objects = flow.Child(ConstraintsObjectAction)
+        # lock_asset_for_export = flow.Child(LockAssetForExport)  # check if relevant
+
+    with flow.group("Settings"):
+        init_settings = flow.Child(InitSettingsAction)
         render_settings_json_export = flow.Child(RenderSettingJsonExport)
+        render_layers_settings = flow.Child(RenderLayersIOAction)
 
     def __init__(self, parent, name):
         super(LightingContext, self).__init__(parent, name)
         self.file = self._work.file
-
-    def load(self):
-        import bpy
-        from bpy.app.handlers import persistent
-        super(LightingContext, self).load()
-
-        if not os.environ.get("SMKS_BLENDER_USE_SCENE_SETTINGS", "True") == "True":
-            if not bpy.app.background:
-                self._work.apply_blender_settings()
-            else:
-                @persistent
-                def load_handler(scene):
-                    self._work.apply_blender_settings(scene)
-                bpy.app.handlers.render_init.append(load_handler)
-
-        else:
-            bpy.context.scene.render.use_persistent_data = False
-
-        if not bpy.app.background:
-            session = self.root().session()
-            session.create_view(bl_space_type="VIEW_3D")
+        self._fx_changed_list = dict()
 
 
 class ConfoAnimLocalBlastAction(SmksAction):
@@ -806,7 +1202,6 @@ class ConfoAnimLocalBlastAction(SmksAction):
         i = 0
         while i < 2000:
             time.sleep(2)
-            print("Watching %s" % source)
             if file_modification_date(source) > init_time and ConvertVideo.is_valid_video(source):
                 break
             i += 1
@@ -896,7 +1291,7 @@ class ConfoAnimLocalBlastAction(SmksAction):
                             space.region_3d.view_perspective = 'CAMERA'
                             space.camera = camera
 
-                        override = {'window': window, 'screen': screen, 'area': area, 'camera': camera}
+                        override = {'window': window, 'scontcreen': screen, 'area': area, 'camera': camera}
                         bpy.ops.render.opengl(override, 'INVOKE_DEFAULT', animation=True, view_context=True)
                         break
             threading.Thread(target=self.watch_render, args=[tmp_destination, render_movie]).start()
@@ -971,23 +1366,34 @@ class AddBlenderCache(SmksAction):
 
 
 class BlenderLightingWork(BlenderWork):
+    """
+    TODO: check ingest input of Actor Attributes
+    """
 
     _shot = flow.Parent(4)
+    _task = flow.Parent(2)
     _context = flow.Child(LightingContext)
     muster = flow.Child(LightingMusterGroup)
 
-    add_blender_cache = flow.Child(AddBlenderCache)
-
-    with flow.group("More Actions"):
-        muster_submit = flow.Child(SubmitBlenderRenderMirror)
+    # add_blender_cache = flow.Child(AddBlenderCache)
+    muster_submit = SmksRelative(default_type=flow.Action)
 
     def __init__(self, parent, name):
         super(BlenderLightingWork, self).__init__(parent, name)
         self.list_changed_elements = []
 
+    def get_child_relative_oid(self, relation):
+        if relation is BlenderLightingWork.muster_submit:
+            return self.muster.submit.oid()
+        return super(BlenderLightingWork, self).get_child_relative_oid(relation)
+
     def on_validate(self, file):
         super(BlenderLightingWork, self).on_validate(file)
         return dict(next_action=self.muster.submit.oid())
+    
+    def pre_build_work(self):
+        super(BlenderLightingWork, self).pre_build_work()
+        anim_task = None
 
     def get_context_node(self):
         return self._context
@@ -1015,11 +1421,66 @@ class BlenderLightingWork(BlenderWork):
 
         set_back_alembic_to_valid(self.list_changed_elements)
 
-    def build(self, job, worker):
+    def check_n_configure_contraints_empty(self):
+        """
+        Check all the empty with the custom attribute "parent_mesh" and
+         reconnect the vertex parent if it is not the case.
+        :param worker: Worker function
+        """
         import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        from smks_studio.flow.common.dcc_scripts.blender.utils import select_vertices
 
+        for object in bpy.data.objects:
+            if object.type == "EMPTY":
+
+                try:
+                    # Custom attribute of class `ConstraintsObjectAction`
+                    connected_mesh_name = object["parent_mesh"]
+                except KeyError:
+                    continue
+
+                if object.parent.name == connected_mesh_name:
+                    continue  # Empty already had his parent
+
+                selected_vertices = set()
+                for vertex in object.parent_vertices:
+                    # Parent_vertices will have 3 index. So when it's not used it's 0 by default.
+                    # It will be a problem for the zeroth vertex is selected.
+                    if vertex == 0:
+                        continue
+                    selected_vertices.add(vertex)
+
+                bpy.context.view_layer.objects.active = bpy.data.objects[connected_mesh_name]
+                currently_selected_index_vertices = select_vertices(bpy.context.object.data, selected_vertices)
+
+                if len(currently_selected_index_vertices) < len(selected_vertices):
+                    logging.getLogger("kabaret.smks_studio.blender").warning("Problem occured with the mesh {}. Some vertices hasn't been found to "
+                                "parent the empty {}", connected_mesh_name, object.name)
+                    continue
+
+                bpy.ops.object.mode_set(mode='EDIT')
+                bpy.data.objects[object.name].select_set(True)
+                bpy.ops.object.vertex_parent_set()  # Parent the selection to the selected vertices of the active object
+                bpy.ops.object.mode_set(mode='OBJECT')
+
+    def configure_keyshot(self):
+        if type(self) is BlenderLightingWork:
+            # Add Keyshot to the inputs
+            keyshot_product = self._shot.get_keyshot_task_product(self._task)
+            if keyshot_product:
+                self._task.inputs.add_input_from_product(keyshot_product)
+                self._task.inputs.touch()
+
+    def update_task_inputs(self):
         self._task.inputs.update_from_casting()
+        self._task.inputs.add_anim_inputs.add_anim_inputs()
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        import bpy
+
+        self.update_task_inputs()
+        self.configure_keyshot()
 
         is_update = job.update.get()
         self.file.add_to_versioning()
@@ -1035,20 +1496,49 @@ class BlenderLightingWork(BlenderWork):
         if not is_update:
             self.configure_scene(job, worker, source_path)
 
+        worker.set_progress(0, 100, "Initialize")
+
+        if not is_update or not os.path.isfile(work_path):
+            blender_utils.remove_all()
+            if os.path.isfile(source_path) and source_path.endswith('.blend'):
+                bpy.ops.wm.open_mainfile(filepath=source_path)
+            self._init_blender_settings()
+        else:
+            bpy.ops.wm.open_mainfile(filepath=work_path)
+
+        blender_utils.create_collection(self.default_collection_name(), suffix=False)
+
+        # Ingest inputs
+        max_inputs = len(self._task.inputs)
+        for i, ipt in enumerate(self._task.inputs.mapped_items()):
+            worker.set_progress((i / max_inputs) * 75, 100, "Handle input {} {}/{}".format(
+                ipt.file_path(), i, max_inputs))
+            try:
+                self._ingest_input(worker, source_path, ipt, is_update)
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                raise RuntimeError("Input {} is not valid: {}".format(ipt.name(), e))
+
+        self.post_configure_scene(job, worker)
+
         job.set_progress(80, 100, "Saving")
-        # par defaut, blender met les paths en relatives. On retire cette option dans les preferences
-
         blender_utils.save_scene(work_path)
-
-        # self.post_configure_scene(job, worker)
 
         if job.do_publish.get():
             job.set_progress(90, 100, "Publishing")
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
 
     def update(self, **kwargs):
+        """
+        Update the scene.
+        Kwargs can be :
+            only_missing, extra_attributes, camera, scene_description, selected_assets, alembic
+        :param kwargs:
+        :return:
+        """
         from smks_studio.flow.common.dcc_scripts.blender.alembic import update_if_has_alembic
-
+        logger = logging.getLogger("kabaret.smks_studio.blender")
         try:
             import bpy
         except:
@@ -1065,10 +1555,11 @@ class BlenderLightingWork(BlenderWork):
             if main_source:
                 source_path = main_source.file_path()
 
-            self._task.inputs.update_from_casting()
+            self.update_task_inputs()
+            self.configure_keyshot()
 
             missing_assets = []
-            to_update = []
+            to_ingest = []
             asset_col_lists = set()
             if kwargs.get("selected_assets"):
                 for obj in utils.selected_objects():
@@ -1079,69 +1570,72 @@ class BlenderLightingWork(BlenderWork):
                     missing_assets.append(asset_col.get("reference_id"))
                     utils.remove_all_in_collection(asset_col)
 
-            for i in range(5):
-                bpy.data.orphans_purge()
-
             errors = []
-            for input in self._task.inputs.mapped_items():
-
-                namespace = input.namespace.get()
-
-                # GET PRODUCT
-                if isinstance(input, AssetActorInput):
-                    product = input.actor.get_actor()
-                elif isinstance(input, ProductRefInput):
-                    product = input.product.get()
+            for obj_input in self._task.inputs.mapped_items():
+                namespace = obj_input.namespace.get()
+                # Get Product
+                if isinstance(obj_input, AssetActorInput):
+                    product = obj_input.actor.get_actor()
+                elif isinstance(obj_input, ProductRefInput):
+                    product = obj_input.product.get()
                 else:
                     continue
 
                 if (kwargs.get("extra_attributes") and isinstance(product, (ActorsAttributesJsonProduct,
                                                                             BlenderActorsAttributesJsonProduct))):
-                    to_update.append(input)
+                    to_ingest.append(obj_input)
                 elif kwargs.get("scene_description") and isinstance(product, SceneDescriptionJson):
-                    to_update.append(input)
-                elif kwargs.get("camera") and isinstance(product, CameraBaked):
-                    to_update.append(input)
+                    to_ingest.append(obj_input)
+                elif kwargs.get("camera") and isinstance(product, (CameraBaked, CameraAttributesJsonProduct)):
+                    to_ingest.append(obj_input)
 
                 if kwargs.get("only_missing"):
-                    if isinstance(product, BlenderActor) and not utils.get_root_from_reference(namespace, get_type="collection"):
+                    if isinstance(product, BlenderActor) and not utils.get_root_from_reference(namespace, get_type="object"):
                         missing_assets.append(namespace)
                     elif namespace == "keyshot":
                         missing_assets.append(namespace)
 
                 if missing_assets:
-                    if "," in namespace and any(sub_namespace in list(namespace.split(", ")) for sub_namespace in missing_assets):
-                        to_update.append(input)
+                    if "," in namespace and \
+                            any(sub_namespace in list(namespace.split(", ")) for sub_namespace in missing_assets):
+                        to_ingest.append(obj_input)
                     elif namespace in missing_assets:
-                        to_update.append(input)
+                        to_ingest.append(obj_input)
 
-            for input in to_update:
+            bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
+            # Ingest inputs
+            for obj_input in to_ingest:
                 try:
-                    self._ingest_input(FakeBlenderWorker(), source_path, input, True)
+                    self._ingest_input(FakeBlenderWorker(), source_path, obj_input, True)
                 except Exception as e:
-                    errors.append("%s -> %s" % (input, e))
+                    import traceback
+                    traceback.print_exc()
+                    errors.append("%s -> %s" % (obj_input, e))
 
-
-                # Checking if this asset object are locked what ever the asset type #
-                namespace = input.namespace.get()
+                # Checking if this asset object are locked what ever the asset type
+                namespace = obj_input.namespace.get()
                 root_name = utils.get_root_from_reference(namespace)
 
-                # GET PRODUCT
-                if isinstance(input, AssetActorInput):
-                    product = input.actor.get_actor()
-                elif isinstance(input, ProductRefInput):
-                    product = input.product.get()
+                # Get Product
+                if isinstance(obj_input, AssetActorInput):
+                    product = obj_input.actor.get_actor()
+                elif isinstance(obj_input, ProductRefInput):
+                    product = obj_input.product.get()
                 else:
-                    return
+                    logger.info("Input object {} isn't an AssetActor or a ProductRef".format(obj_input))
+                    continue
 
+                if not root_name:
+                    logger.debug('No root founded for input object {}'.format(obj_input))
+                    continue
                 try:
-                    if root_name['lock_asset'] == 1 and isinstance(product, MayaActorAnimBaked) or \
-                            isinstance(product, MayaActorLayoutBaked):
-                        print('This element is locked and cannot be modified')
+                    if root_name['lock_asset'] == 1 and \
+                            (isinstance(product, MayaActorAnimBaked) or isinstance(product, MayaActorLayoutBaked)):
+                        logger.info('Input object {} is locked and cannot be modified'.format(obj_input))
                         continue
-                except:
-                    pass
-
+                except KeyError:
+                    logger.debug('Input object {} has no root attribute lock_asset'.format(obj_input))
+                    continue
 
                 if kwargs.get("alembic"):
                     namespace = input.namespace.get()
@@ -1154,25 +1648,24 @@ class BlenderLightingWork(BlenderWork):
                     if self.get_back_changed_alembic_to_valid not in bpy.app.handlers.save_pre:
                         bpy.app.handlers.save_pre.append(self.get_back_changed_alembic_to_valid)
 
+            self.check_n_configure_contraints_empty()
+
             if errors:
-                logging.getLogger("kabaret.smks_studio.blender").warning("Errors happened during input update:\n-%s" %
+                logging.getLogger("kabaret.smks_studio.blender").info("Errors happened during input update:\n-%s" %
                                                                        "\n-".join(errors))
         else:
             super(BlenderWork, self).update(**kwargs)
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender import fx as blender_fx
-
-        print("\n")
 
         if not input.enabled.get():
             return
 
         namespace = input.namespace.get()
 
-        # GET PRODUCT
+        # Get product
         if isinstance(input, AssetActorInput):
             product = input.actor.get_actor()
         elif isinstance(input, ProductRefInput):
@@ -1180,19 +1673,24 @@ class BlenderLightingWork(BlenderWork):
         else:
             return
 
+        worker.message("Ingesting input {} {} {}".format(input, input.namespace.get(), product))
+
         if product is None:
             self._task.inputs.remove(input.name())
 
         elif isinstance(product, BlenderActor):
-            if not isinstance(product, BlenderSceneDescription):
-                pass
             self.ingest_actor_render(input, worker)
 
         elif isinstance(product, SceneDescriptionJson):
+            if isinstance(input, AssetActorInput):  # For asset of type Set
+                asset = input.asset.get()
+            else:
+                asset = None
             product.read_and_apply(BlenderSceneDescription,
-                                 sd_version=input.version.get(),
-                                 asset_visitor=None,
-                                 id_matching=self._shot.sd_id_matching())
+                                   sd_version=input.version.get(),
+                                   asset_visitor=None,
+                                   id_matching=self._shot.scene_description_id_matching(asset),
+                                   messager=worker.message)
 
         elif isinstance(product, MayaActorAnimBaked):
             self.ingest_anim_baked(input, worker)
@@ -1201,15 +1699,11 @@ class BlenderLightingWork(BlenderWork):
             self.ingest_layout_baked(input, worker)
 
         elif isinstance(product, CameraBaked):
-            if is_update:
-                cam = blender_utils.get_camera(self._shot.get_cameras())
-                if cam:
-                    bpy.data.objects.remove(cam)
-            self.ingest_camera(input, worker)
+            self.ingest_camera(input, worker, is_update=is_update)
 
         elif isinstance(product, ActorsAttributesJsonProduct) or \
                 isinstance(product, BlenderActorsAttributesJsonProduct):
-            product.read_and_apply()
+            product.read_and_apply(messager=worker.message)
 
             # particles set
             for col in bpy.data.collections:
@@ -1225,83 +1719,66 @@ class BlenderLightingWork(BlenderWork):
                         blender_fx.set_attributes_on_particles(ctrl[0], objects=emitters)
                         blender_fx.bake_particles(emitters)
 
+        # Very weak condition but allow to drag and drop blend file into the input as Keyshot
         elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend"\
                 and not self._shot.name() in product.get_direct_read_path():
             self.ingest_keyshot(worker, input=input)
 
-        """
-        elif isinstance(product, CameraDistanceJsonProduct) and not is_update:
-            actors = [act for act in self._task.inputs.mapped_items() if isinstance(act, AssetActorInput)]
-            camera_json = next(ipt.product.get() for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
-                              and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
-
-            focal_animation = camera_json.get_value("focalLength")
-            max_focal = max(focal_animation.values())
-
-            #product.read_and_apply(worker, actors, focal=max_focal, blender=True)
-        """
-
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
-        import bpy
-
-        job.set_progress(0, 100, "Copy Confo")
-        bpy.ops.wm.open_mainfile(filepath=source_path)
-
-        self.remove_environment()
-
-        job.set_progress(30, 100, "Ingest keyShot")
-        self.ingest_keyshot(worker)
+        pass
 
     def configure_scene(self, job, worker, source_path):
         job.set_progress(60, 100, "Configure scene")
         super(BlenderLightingWork, self).configure_scene(worker, source_path)
-        self.create_view_layers()
+        self.create_view_layers()  # Maybe wrong name for this function
 
-    def post_configure_scene(self, job, worker):
-        return
-
-    def apply_blender_settings(self, scene=None):
-        from smks_studio.flow.common.dcc_scripts.blender.lighting import apply_render_settings
-        super(BlenderLightingWork, self).apply_blender_settings()
+    def configure_blender(self, scene=None):
+        """
+        configure render settings from the project render settings within CommonResource
+        :param bpy.types.Scene scene: blender scene to configure
+        """
+        import bpy
+        super(BlenderLightingWork, self).configure_blender()
 
         first, last = self._shot.montage.get_scene_range()
 
-
-
         if not scene:
-            import bpy
             scene = bpy.context.scene
 
         scene.view_layers[0].name = "All"
         scene.frame_start = first
         scene.frame_end = last
-        # Set frame to the 1001
-        scene.frame_set(1001)
 
-        if not isinstance(self, BlenderConfoAnimWork):
-            project = self.root().project()
-            json_file = self._task.inputs.add_input_from_file(project.common_resources.render_settings)
-            apply_render_settings(json_file.path(), create_comp_tree=False)
+        scene.frame_set(first)
 
     def is_actor_anim(self, namespace):
-        from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
+        """
+        :param namespace: Namespace of the object
+        :return: True if the actor is an Actor Anim, False if it is a GPU/Layout Actor or the namespace isn't found
+        :rtype: bool
+        """
+        from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
+        from smks_studio.flow.burrow.project.shot.anim import AnimTask
 
-        for ipt in self._task.inputs.mapped_names():
-            if "%s_%s" % (namespace, MayaActorAnimBaked.FAMILY) in ipt:
-                return True
-        return False
+        anim_inputs = self._shot.get_task_of_type(AnimTask).inputs
+        try:
+            # Get in "hard code" the type of the actor in the input of the Animation task
+            return anim_inputs.get_mapped(namespace).actor.get() == MayaAnimActor.type_name()
+        except flow.MappedNameError:
+            raise RuntimeError("Namespace {} isn't found in the AnimTask inputs".format(namespace))
 
     def ingest_actor_render(self, input, worker):
+        from smks_studio.flow.burrow.project.asset import MattePaintingTask
         from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, append_blender_objects, \
             import_external_scene, get_root_from_reference, find_layer_collection, replace_drivers
-
+        logger = logging.getLogger("kabaret.smks_studio.blender")
         namespace = input.namespace.get()
         actor_res = input.actor.get()
         worker.message("%s : ingest actor render" % namespace)
 
         actor_input = input.actor.get_actor()
         asset = input.asset.get()
-        if asset.ASSET_SHORT_TYPE == "MT":
+        if asset.ASSET_SHORT_TYPE == MattePaintingTask.ASSET_SHORT_TYPE:
             input.actor.set(BlenderActorRenderHI.type_name())
 
         root_col = create_collection(self.default_collection_name(), suffix=False)
@@ -1313,27 +1790,47 @@ class BlenderLightingWork(BlenderWork):
             worker.warning("%s : invalid filepath" % namespace)
             return
 
-        is_anim = self.is_actor_anim(namespace)
-
-        import_external_scene(actor_filepath,
-                              id=namespace,
-                              instanciate=not is_anim,
-                              link=not is_anim,
-                              collection_pattern=asset_col_pattern,
-                              destination=asset_type_col)
-
+        try:
+            is_anim = self.is_actor_anim(namespace)
+        except RuntimeError:
+            worker.warning("Cannot find anim for {}".format(namespace))
+            is_anim = False
+        try:
+            import_external_scene(actor_filepath,
+                                  id=namespace,
+                                  instanciate=not is_anim,
+                                  link=not is_anim,
+                                  collection_pattern=asset_col_pattern,
+                                  destination=asset_type_col)
+        except OSError as e:
+            logger.warning(e)
+            return
         asset_col = get_root_from_reference(namespace, get_type="collection")
+        print("Found collection of {} {}".format(namespace, asset_col))
         if is_anim:
+            if not asset_col:
+                worker.warning(
+                    "Import of %s failed: cannot find neither root nor collection" % namespace
+                )
+                return
             asset_col["reference_id"] = namespace
             asset_col["actor_resolution"] = actor_res
 
-        asset_root = get_root_from_reference(namespace, get_type="object")
-        if asset_root:
-            asset_root["reference_id"] = namespace
-            asset_root["actor_resolution"] = actor_res
-        elif not asset_col:
-            worker.warning("Import of %s failed: cannot find neither root nor collection" % namespace)
-            return
+            referenced = []
+            for asset_object in asset_col.all_objects:
+                if not asset_object.parent:
+                    referenced.append(asset_object.name)
+                    asset_object["reference_id"] = namespace
+
+            if len(referenced) > 5:
+                worker.message("{} roots have been imported".format(len(referenced)))
+            else:
+                worker.message("{} have been imported".format(', '.join(referenced)))
+        else:
+            asset_root = get_root_from_reference(namespace, get_type="object")
+            if asset_root:
+                asset_root["reference_id"] = namespace
+                asset_root["actor_resolution"] = actor_res
 
     def ingest_anim_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
@@ -1349,15 +1846,31 @@ class BlenderLightingWork(BlenderWork):
             worker.warning("%s : cannot find collection" % namespace)
             return
 
-        if have_alembic(asset_collection.all_objects):
+        if not self.is_actor_anim(namespace):
             return
 
         worker.message("%s : apply ActorAnimBaked into %s" % (namespace, asset_collection))
 
         def matching_func(obj, abc_obj_path):
             from fnmatch import fnmatch
-            path = abc_obj_path.path.lower().replace("_", "").replace("-", "")
-            maya_name = "*%sShape*" % obj["maya_name"].lower().replace("_", "").replace("-", "")
+
+            # e.g /ROOT1/Entrance_id1:PR_BB_King_socle_msh/PR_BB_King_socle_mshShapeDeformed
+            # we want to check Entrance_id1:PR_BB_King_socle_msh
+            path = abc_obj_path.path
+            path = path.rsplit('/', 2)
+
+            if len(path) < 2:
+                return False
+
+            path = path[-2]
+            if ':' not in path:
+                return False
+            obj_namespace, path = path.split(':', 1)
+            if obj_namespace != namespace:
+                return False
+
+            maya_name = "%s" % obj["maya_name"].lower().replace("_", "").replace("-", "")
+            path = path.lower().replace("_", "").replace("-", "")
             return fnmatch(path, maya_name)
 
         obj_to_assign = [obj for obj in asset_collection.all_objects if obj.type in ("CURVE", "MESH")]
@@ -1367,7 +1880,8 @@ class BlenderLightingWork(BlenderWork):
             abc_filepath,
             is_match=matching_func,
             mode="modifier",
-            read_data={"VERT"})
+            read_data={"VERT"}
+        )
         assign_alembic_to_objects(
             obj_to_assign,
             abc_filepath,
@@ -1389,39 +1903,74 @@ class BlenderLightingWork(BlenderWork):
 
             if root:
                 worker.message("%s : apply actorLayoutBaked" % sub_namespace)
-                if not have_alembic(root):
+                if not self.is_actor_anim(sub_namespace):
                     asset_roots.append(root)
             else:
-                worker.warning("%s : cannot find root" % sub_namespace)
+                worker.warning("Sub namespace %s : Cannot find root for ingest layout baked" % sub_namespace)
+
+        def match(obj, abc_obj_path):
+            return abc_obj_path.path == "/%s:locator" % obj["reference_id"]
 
         assign_alembic_to_objects(
             asset_roots,
             abc_filepath,
-            is_match=lambda obj, abc_obj_path: abc_obj_path.path == "/%s:locator" % obj["reference_id"],
+            is_match=match,
             mode="constraint",
-            scale=1)
+            scale=1
+        )
 
-    def ingest_camera(self, input, worker):
+    def ingest_camera(self, input, worker, is_update=False):
         from smks_studio.flow.burrow.products.maya.attributes_json import CameraAttributesJsonProduct
-
-        from smks_studio.flow.common.dcc_scripts.blender.alembic import import_alembic
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import import_alembic, SKIP_IF_EXISTS
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_camera, create_collection,\
-            set_active_collection
+            set_active_collection, get_user_cameras
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        import bpy
+        old_cam = None
+
+        if is_update:
+            try:
+                old_cam = blender_utils.get_camera(self._shot.get_cameras())
+            except ValueError as error:
+                worker.message(error)
+            else:
+                old_cam.name = "old_cam"
+                bpy.ops.outliner.orphans_purge()  # Delete camera cache file
 
         product = input.product.get()
+        product_path = product.get_direct_read_path()
+        ext = os.path.splitext(product_path)[-1]
 
         root_col = create_collection(self.default_collection_name(), suffix=False)
         cam_col = create_collection("CM", suffix=False, parent=root_col)
         set_active_collection(cam_col.name)
-        import_alembic(product.get_direct_read_path(), scale=0.1, set_frame_range=False)
+        imported = import_alembic(alembic_path=product_path,
+                                  namespace="",
+                                  if_exists_behavior=SKIP_IF_EXISTS,
+                                  set_frame_range=False)
+        blender_utils.apply_pipeline_scale(imported, ext, product.export_origin.get(),
+                                           product.scale_info.get(), apply_transform=False)
+        for obj in imported:
+            if obj.type != "CAMERA":
+                blender_utils.remove(obj)
 
         camera_json = next(ipt for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
                        and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
 
+        try:
+            camera = get_camera(self._shot.get_cameras())
+        except ValueError:
+            camera = get_user_cameras()[0]
+
         if camera_json:
             product = camera_json.product.get()
-            camera = get_camera(self._shot.get_cameras())
             product.read_and_apply(camera)
+
+        if is_update and old_cam:
+            camera.data = old_cam.data
+            bpy.data.objects.remove(old_cam)
+
+        return camera
 
     def ingest_keyshot(self, worker, input=None):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
@@ -1430,13 +1979,13 @@ class BlenderLightingWork(BlenderWork):
 
         if not input:
             for input in self._task.inputs.mapped_items():
-
                 if isinstance(input, ProductRefInput):
                     if input.product.get() is None:
                         self._task.inputs.remove(input.name())
 
-                    elif os.path.splitext(input.product.get().get_direct_read_path())[-1] == ".blend"\
+                    elif os.path.splitext(input.product.get().get_direct_read_path())[-1] == ".blend" \
                             and not self._shot.name() in input.product.get().get_direct_read_path():
+                        # Could be better
                         product = input.product.get()
         else:
             product = input.product.get()
@@ -1445,8 +1994,9 @@ class BlenderLightingWork(BlenderWork):
             worker.warning("KeyShot not found in inputs")
             return
 
-        for col_name in ("MT", "LT"):
+        for col_name in ("MT", "LT"):  # Matte Painting and Lighting collection
             if blender_utils.find_collection(col_name):
+                worker.message("Skip adding {} collection from keyshot. (Collection already exists)".format(col_name))
                 continue
 
             root_col = blender_utils.create_collection(self.default_collection_name(), suffix=False)
@@ -1467,6 +2017,7 @@ class BlenderLightingWork(BlenderWork):
         protected_col_names = root_col_names + lighting_col_names
 
         view_layers = bpy.context.scene.view_layers
+        view_layers_name = set(v.name for v in view_layers)
         main_view_layer = view_layers.get("All")
 
         for view_layer in view_layers:
@@ -1477,25 +2028,31 @@ class BlenderLightingWork(BlenderWork):
 
             if view_layer.name == "Master":
                 master_col = new_col
-                for obj in blender_utils.find_collection(self.default_collection_name()).all_objects:
 
-                    # get only meshes and instances
-                    if obj.type != "MESH" and not (obj.type == 'EMPTY' and obj.is_instancer):
-                        continue
+                try:
+                    all_objects = blender_utils.find_collection(self.default_collection_name()).all_objects
+                except AttributeError:
+                    pass
+                else:
+                    for obj in all_objects:
+                        # get only meshes and instances
+                        if obj.type != "MESH" and not (obj.type == 'EMPTY' and obj.is_instancer):
+                            continue
+                        # do not evaluated object in viewLayers or in lighting_col
+                        hierarchy_collections = blender_utils.get_collections_hierarchy(obj)
+                        hierarchy_collections_name = set(col.name for col in hierarchy_collections)
 
-                    # do not evaluated object in viewLayers or in lighting_col
-                    hierarchy_collections = blender_utils.get_collections_hierarchy(obj)
-                    if any(col_name in [col.name for col in hierarchy_collections] for col_name in lighting_col_names) or \
-                            any(col_name in [col.name for col in hierarchy_collections] for col_name in [v.name for v in view_layers]):
-                        continue
+                        if any(col_name in hierarchy_collections_name for col_name in lighting_col_names) or \
+                                any(col_name in hierarchy_collections_name for col_name in view_layers_name):
+                            continue
 
-                    for used_col in obj.users_collection:
-                        try:
-                            if not blender_utils.find_layer_collection(used_col.name,
-                                                                       view_layer=main_view_layer).exclude:
-                                master_col.objects.link(obj)
-                        except:
-                            pass
+                        for used_col in obj.users_collection:
+                            try:
+                                if not blender_utils.find_layer_collection(used_col.name,
+                                                                           view_layer=main_view_layer).exclude:
+                                    master_col.objects.link(obj)
+                            except:
+                                pass
 
             elif view_layer.name == "Glass":
                 glass_col = new_col
@@ -1537,19 +2094,22 @@ class BlenderLightingWork(BlenderWork):
                 if view_layer.name == "Glass" and layer_col.name in to_affect_col:
                     set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
 
-    def remove_environment(self):
+    def remove_confo_environment(self):
+        """
+        Remove "MT" collection if there are no Actor Anim asset inside it. And remove all worlds
+        """
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender.utils import remove_all_in_collection
 
         for world in bpy.data.worlds:
             bpy.data.worlds.remove(world)
 
-        # remove MT collection if is not actor anim
+        # Remove MT collection if is not actor anim
         mt_col = bpy.data.collections.get("MT")
         if mt_col:
             keep = False
             for child in mt_col.children:
-                namespace = child.get("reference_id")
+                namespace = child.get("reference_id")  # Check the root of each Asset
                 if self.is_actor_anim(namespace):
                     keep = True
                 else:
@@ -1565,35 +2125,9 @@ class BlenderConfoAnimWork(BlenderLightingWork):
     def get_default_actor_resolution(self):
         return "Actor Render MD"
 
-    def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-        import bpy
-
-        job.set_progress(0, 100, "Initialize")
-
-        if not is_update or not os.path.isfile(work_path):
-            blender_utils.remove_all()
-            if os.path.isfile(source_path) and source_path.endswith('.blend'):
-                bpy.ops.wm.open_mainfile(filepath=source_path)
-            self._init_blender_settings()
-        else:
-            bpy.ops.wm.open_mainfile(filepath=work_path)
-
-        blender_utils.create_collection(self.default_collection_name(), suffix=False)
-
-        max_inputs = len(self._task.inputs)
-        for i, input in enumerate(self._task.inputs.mapped_items()):
-            job.set_progress((i / max_inputs) * 75, 100, "Handle input %s %s/%s" % (input.file_path(), i, max_inputs))
-            try:
-                self._ingest_input(worker, source_path, input, is_update)
-            except Exception as e:
-                import traceback
-                traceback.print_exc()
-                raise RuntimeError("Input %s is not valid: %s" % (input.name(), e))
-
     def configure_scene(self, job, worker, source_path):
         job.set_progress(70, 100, "Configure scene")
-        self.apply_blender_settings()
+        self.configure_blender()
 
         """
         from smks_studio.flow.burrow.products.images.render import BlenderRenderProduct
@@ -1604,19 +2138,21 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         bpy.data.scene.render.filepath = render_product.folder.path_basename() + ".####"
         """
 
-    def post_configure_scene(self, job, worker):
+    def render_blast(self, job, worker):
         import bpy
-        from smks_studio.flow.burrow.products.images.render import BlenderRenderProduct
+        from smks_studio.flow.burrow.products.images.render import BlenderLightingRenderProduct
 
-        job.set_progress(70, 100, "Rendering preview")
-
-        render_product = self._task.get_product_of_type(BlenderRenderProduct, create=True)
+        render_product = self._task.get_product_of_type(BlenderLightingRenderProduct, create=True)
         bpy.context.scene.render.filepath = render_product.folder.path() + ".####"
 
         bpy.ops.render.render(animation=True)
 
-    def apply_blender_settings(self, scene=None):
-        super(BlenderConfoAnimWork, self).apply_blender_settings()
+    def build(self, job, worker):
+        super(BlenderConfoAnimWork, self).build(job, worker)
+        # self.render_blast(job, worker)
+
+    def configure_blender(self, scene=None):
+        super(BlenderConfoAnimWork, self).configure_blender()
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
@@ -1636,7 +2172,11 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         scene.render.use_simplify = True
         scene.render.simplify_subdivision = 3
 
-        camera = blender_utils.get_camera(self._shot.get_cameras())
+        try:
+            camera = blender_utils.get_camera(self._shot.get_cameras())
+        except ValueError:
+            #camera = blender_utils.get_user_cameras()[0]
+            camera = None
         if camera:
             blender_utils.set_active_camera(camera)
             camera.data.dof.use_dof = False

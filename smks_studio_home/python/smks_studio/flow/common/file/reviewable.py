@@ -109,7 +109,7 @@ class ExportSequenceAction(ConvertVideoAction):
         return buttons
 
     def _get_command_args(self, button):
-        from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern
+        from smks_studio.utils.file import get_ffmpeg_sequence_pattern, get_sequence_glob_pattern
         from datetime import datetime
         import glob
 
@@ -130,7 +130,7 @@ class ExportSequenceAction(ConvertVideoAction):
         duration = product[3] - product[2]
         working_dir = os.path.dirname(source_pattern)
         if len(images) >= duration:
-            source_pattern = get_sequence_pattern(product[1])
+            source_pattern = get_ffmpeg_sequence_pattern(product[1])
             args = ConvertVideo.build_sequence_conversion_command_args(source_pattern, start,
                                                                        export_path,
                                                                        duration=duration,
@@ -155,7 +155,7 @@ class ExportSequenceAction(ConvertVideoAction):
 
     def color_spaced_run(self):
         import subprocess
-        from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern
+        from smks_studio.utils.file import get_ffmpeg_sequence_pattern, get_sequence_glob_pattern
         from datetime import datetime
         import tempfile
         import glob
@@ -174,7 +174,7 @@ class ExportSequenceAction(ConvertVideoAction):
             parameters = dict()
 
         product = self._folder.default_product()
-        source_path = get_sequence_pattern(product[1])
+        source_path = get_ffmpeg_sequence_pattern(product[1])
         glob_path = get_sequence_glob_pattern(product[1])
         converted_source_path = os.path.join(export_converted_path, os.path.basename(source_path))
         start = product[2]
@@ -389,6 +389,7 @@ class ReviewableFolder(Folder):
         return invalid
 
     def update_products_list(self):
+        import math
         from smks_studio.utils.file import is_image, file_size
         from smks_studio.flow.common.file import seq_matcher
         from collections import OrderedDict
@@ -397,14 +398,15 @@ class ReviewableFolder(Folder):
         files = []
 
         vs_system = self.root().project().versioning_system()
-        root = vs_system.get_direct_read_path(self)
+        root = self.get_direct_read_path()
         items = []
 
         try:
             items = os.listdir(root)
             if not items:
                 raise Exception("No images found")
-        except:
+        except Exception as e:
+            print(e)
             root = self.path()
             items = os.listdir(root)
 
@@ -422,19 +424,20 @@ class ReviewableFolder(Folder):
         frames = []
         warnings = []
 
-        total_size = 0
+        sizes = []
 
         for i, file in enumerate(sorted(files)):
             basename = os.path.basename(file)
             if is_image(file):
                 size = file_size(file)
-                if size < 10000:
+                if size < 100000:
                     warnings.append("%s weights %sKo !" % (file, size / 1000))
                 else:
-                    total_size += size
+                    sizes.append(size)
                 if i > 5:
-                    average_size = total_size / (i+1)
-                    if size < average_size * 0.5:
+                    average_size = sum(sizes) / (i+1)
+                    variance = math.sqrt(sum(pow(size-average_size, 2) for size in sizes) / (i+1))
+                    if size+variance*0.5 < average_size * 0.5:
                         warnings.append("%s weights %sKo !" % (file, size / 1000))
                 match = matcher.search(file)
                 if match:
@@ -512,8 +515,11 @@ class ReviewableFolder(Folder):
             if default_layer in render_layers:
                 render_layer = default_layer
                 break
+
         for layer in render_layers:
-            if '.rgba' in layer:
+            # Tweak to get layer "All", we should find a cleaner way but...
+            # fuck it for now
+            if '.rgba' in layer or layer.endswith("All"):
                 render_layer = layer
                 break
         if render_layer:

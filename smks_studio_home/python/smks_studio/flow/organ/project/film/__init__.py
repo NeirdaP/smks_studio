@@ -10,7 +10,7 @@ from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 from smks_studio.utils.flow_utils import SyncWithDiskAction
 
 # smks_studio.flow.organ imports
-from smks_studio.flow.common.user import UserType
+from smks_kabaret.flow.user import UserType
 from smks_studio.flow.common.file.file import File
 
 from smks_studio.flow.common.file.path import FolderMixin
@@ -25,8 +25,6 @@ from ..bank import FilmBank
 
 from .shared_vrak import SharedVraks
 from .sequence import Sequences, PrintSequences, RumbaSequences
-from smks_studio.flow.organ.project.bank.crowd_asset_sim import CrowdAssetSim
-from ..bank.crowd_asset_sim_map import AddCrowdSimAction
 from ..shared.crowd import CrowdSettings
 
 
@@ -322,7 +320,7 @@ class CreateFilmAction(SmksAction):
     DEFAULT_MESSAGE = "Create new film:"
 
     def get_buttons(self):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
             if UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST):
@@ -388,7 +386,7 @@ class Films(SmksMap, FolderMixin):
     project = flow.Parent()
 
     create_film = flow.Child(CreateFilmAction)
-    change_film_type = flow.Child(ChangeFilmTypeAction)
+    _change_film_type = flow.Child(ChangeFilmTypeAction)  # Seems to be obsolete so I hide it
 
     sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
 
@@ -430,7 +428,7 @@ class Films(SmksMap, FolderMixin):
         logger('Done syncing', self.oid(), '(recursive=%r)'%(recursive,))
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserDepartments, UserType
+        from smks_kabaret.flow.user import UserDepartments, UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

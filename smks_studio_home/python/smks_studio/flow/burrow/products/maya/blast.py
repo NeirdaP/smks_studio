@@ -2,12 +2,6 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
-import tempfile
-import shutil
-import glob
-import json
-import datetime
-import logging
 
 from kabaret import flow
 
@@ -19,71 +13,229 @@ from smks_studio.flow.common.file.video import Video
 
 from ..images import SendToProdTracker
 from . import MakeMayaProductJob, MayaProduct
+from smks_kabaret.flow import SmksRelative
+from smks_studio.flow.common.action.video import ConvertVideo
+from smks_studio.flow.burrow.products.images import SendShotToProdTracker
 
 
-class SendBlastToProdTracker(SendToProdTracker):
+class SendAnimBlastToProdTracker(SendShotToProdTracker):
 
+    _task = flow.Parent(3)
     _blast = flow.Parent()
-    burn_in = flow.BoolParam(True)
+    anim_type = SmksRelative()
 
-    def get_product_images_info(self):
-        from smks_studio.utils.image import burn_text, is_image
-        from smks_studio.utils.file import get_frame_id, file_modification_date
+    def get_child_relative_oid(self, relation):
+        if relation is SendAnimBlastToProdTracker.anim_type:
+            try:
+                return self._task.get_default_work().publish.task.oid()
+            except AttributeError:
+                return None  # publish action has no task parameter
+        return super(SendAnimBlastToProdTracker, self).get_child_relative_oid(relation)
 
-        source_path, start, duration = super(SendBlastToProdTracker, self).get_product_images_info()
-        source_dir, source_pattern = os.path.split(source_path)
-        if not self.burn_in.get() or not os.path.isdir(source_dir):
-            return source_path, start, duration
+    def get_prod_tracker_task_id(self):
+        prod_tracker = self.root().project().production_tracker_client()
+        shot = self._task.get_shot()
+        sequence = shot.get_sequence()
+        film = sequence.get_film()
 
-        meta_files = glob.glob1(source_dir, "*.meta")
-        meta_file = os.path.join(source_dir, meta_files[0]) if meta_files else ''
+        task_id = prod_tracker.get_task_by_episode_sequence_shot_name(self.anim_type.get(),
+                                                                      film.name(),
+                                                                      sequence.name(),
+                                                                      shot.name())
 
-        logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
-        camera = 'unknown'
-        lens = 'unknown'
-        user = 'unknown'
+        return task_id
 
-        data = dict()
-        if os.path.exists(meta_file):
-            with open(meta_file) as fp:
-                data = json.load(fp)
-            camera = data.get("camera", camera)
-            lens = data.get("camera_focal", lens)
-            user = data.get("user", user)
+    def get_task(self):
+        return self._task
 
-        frames_info = data.get('frame_data', dict())
 
-        burned_path = tempfile.mkdtemp(suffix="BURNED")
-        logger = logging.getLogger("kabaret.smks_studio.images")
-        logger.info("Burning metadata\nprogress:0")
-        max = len(os.listdir(source_dir))
-        for i, file in enumerate(sorted(os.listdir(source_dir))):
-            logger.info("Burning metadata\nprogress:%s" % (100 * i / max))
-            dst = os.path.join(burned_path, file)
-            src = os.path.join(source_dir, file)
-            shutil.copyfile(src, dst)
-            if is_image(file):
-                try:
-                    frame = get_frame_id(file)
-                except ValueError:
+class SendLayoutBlastToProdTracker(SendShotToProdTracker):
+    """
+    Sends layout blast to prod tracker
+    TODO: Split sequence's blast to related shots in prod tracker
+    """
+
+    def send_to_prod_tracker(self,
+                             prod_tracker_task_id,
+                             preset=None,
+                             status=None,
+                             comment=""):
+
+        super(SendLayoutBlastToProdTracker, self).send_to_prod_tracker(prod_tracker_task_id,
+                                                                       preset,
+                                                                       status,
+                                                                       comment)
+        sequence = self._task.get_shot()
+        film = sequence.get_film()
+        shots = sequence.shots.mapped_items()
+        shots_by_status = dict()
+        shots_by_status[status] = shots
+        self.send_sequence_to_split_to_prod_tracker(self._task.name(),
+                                                    film.name(),
+                                                    sequence.name(),
+                                                    shots_by_status,
+                                                    preset)
+
+    def send_to_prod_tracker_by_status(self,
+                                       prod_tracker_task_id,
+                                       status,
+                                       shots_by_status,
+                                       preset=None,
+                                       comment=""):
+        """
+        Sends layout to prod tracker, then splits it and sends it to prod tracker
+        from a dict of statuses containing shots
+        :param dict or str prod_tracker_task_id: prod tracker task id from kitsu
+        :param str status: status of the layout
+        :param dict shots_by_status: {status: [shots])}
+        :param preset: conversion preset
+        :param comment: Comment to add to the layout
+        """
+
+        sequence = self._task.get_shot()
+        film = sequence.get_film()
+        super(SendLayoutBlastToProdTracker, self).send_to_prod_tracker(prod_tracker_task_id,
+                                                                       preset,
+                                                                       status,
+                                                                       comment)
+
+        self.send_sequence_to_split_to_prod_tracker(self._task.name(),
+                                                    film.name(),
+                                                    sequence.name(),
+                                                    shots_by_status=shots_by_status,
+                                                    preset=preset)
+
+    def get_prod_tracker_task_id(self):
+        project = self.root().project()
+        prod_tracker = project.production_tracker_client()
+        shot_name = self.root().project().admin.production_tracker.sequence_name.get()
+        sequence = self._task.get_shot()
+        film = sequence.get_film()
+
+        return prod_tracker.get_task_by_episode_sequence_shot_name(self._task.name(),
+                                                                   film.name(),
+                                                                   sequence.name(),
+                                                                   shot_name)
+
+    def send_sequence_to_split_to_prod_tracker(self,
+                                               task_name,
+                                               film_name,
+                                               sequence_name,
+                                               shots_by_status,
+                                               preset=None):
+
+        """
+        Splits to prod tracker with a dict of statuses containing shots
+        :param str task_name: name of the task
+        :param str film_name: name of the film
+        :param str sequence_name: name of the sequence
+        :param dict shots_by_status: {status: [shots])}
+        :param preset: conversion preset
+        """
+
+        import glob
+        import json
+        import tempfile
+        import os
+        import logging
+        from time import strftime, gmtime
+        # Get all relative shots name and start/end frame and loop over it
+
+        project = self.root().project()
+        prod_tracker = project.production_tracker_client()
+        if not preset:
+            preset = self.conversion_preset.get_preset()
+        fps = project.get_settings().image.frame_rate.get()
+        source_path = self.get_product_images_info()[0]
+        start_sequence = self.get_product_images_info()[1]  # Or get it from shots_start_frame from film settings
+
+        directory = os.path.dirname(source_path)
+        meta_files = glob.glob1(directory, "*.meta")
+        meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
+        logger = logging.getLogger("kabaret.smks_studio")
+
+        shots_map = self._shot.shots
+        for status, shots in shots_by_status.items():
+            for shot in shots:
+
+                if not shots_map.has_mapped_name(shot):
                     continue
-                frame_info = frames_info.get(str(frame)) or frames_info.get(frame, dict())
-                date = datetime.datetime.fromtimestamp(file_modification_date(src)).strftime('%Y/%m/%d %Hh%M')
+                shot = shots_map.get_mapped(shot)
 
-                info = [
-                    "Shot:%s" % self._blast._shot.name(), "Start:%s" % start,
-                    "Frame:%s" % frame, "End:%s" % (start+duration-1),
-                    "Camera:%s" % frame_info.get('camera', camera),
-                    "Lens:%s" % frame_info.get('camera_focal', lens), 'User:%s' % user
-                ]
-                burn_text(dst, '\n'.join(info), dst, align_x='right', size_font=18)
-        logger.info("Burning metadata\nprogress:100")
+                shot_name = shot.name()
+                start = shot.montage.first.get() + start_sequence - 1  # Ex: 1 + 1001 - 1 = 1001
+                last = shot.montage.last.get() + start_sequence - 1
+                duration = (last - start) + 1  # Take in count the first frame
 
-        return os.path.join(burned_path, source_pattern), start, duration
+                prod_tracker_id = self._get_prod_tracker_shot_task_id_by_name(task_name,
+                                                                              film_name,
+                                                                              sequence_name,
+                                                                              shot_name)
+                if not prod_tracker_id:
+                    logger.warning("'{}' was not found for '{} - {} - {}'".format(task_name,
+                                                                                  film_name,
+                                                                                  sequence_name,
+                                                                                  shot_name))
+                    continue
+                movie_path = ""
 
+                data = {}
+                logger.debug("Loading meta: %r" % meta_file)
+                if os.path.exists(meta_file):
+                    with open(meta_file) as fp:
+                        data = json.load(fp)
+                    fps = data.get("frame_rate", fps)
+                if data:
+                    duration = min(data.get('frame_count'), duration)
 
-class BlastFolder(ReviewableFolder):
-    pass
+                format = 'mp4'
+                if preset:
+                    parameters = preset.get_parameters()
+                    if parameters.get("output_video_format"):
+                        format = parameters["output_video_format"]
+                        del parameters["output_video_format"]
+                    if parameters.get("frame_rate"):
+                        del parameters["frame_rate"]
+                else:
+                    parameters = dict()
+                    if movie_path.endswith('.mov'):
+                        parameters["output_video_format"] = "mov"
+                        parameters["output_pixel_format"] = "yuv422p"
+                        parameters["output_video_codec"] = "prores"
+                        parameters["output_encode_mode"] = "veryslow"
+                    else:
+                        parameters["output_pixel_format"] = "yuv420p"
+                        parameters["output_video_codec"] = "libx264"
+
+                ext = source_path.split(".")[-1]
+                if ext == "exr":
+                    parameters["layer"] = ""
+                    parameters["gamma"] = 2.2
+
+                movie_path = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
+                sounds = self.get_sounds()
+
+                try:
+                    version = self._product.get_valid_versions()[1]
+                except IndexError:
+                    version = self._product.get_valid_versions()[0]
+                user_name = self.root().session().cmds.Flow.current_user()['full_name']
+                supa_burnin = self.generate_supa_burnin_command(date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
+                                                                version=version,
+                                                                user=user_name,
+                                                                fps=fps,
+                                                                start_frame=start,
+                                                                end_frame=start+duration-1)
+                ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, format,
+                                              sounds=sounds, supa_burnin=supa_burnin, **parameters)
+
+                if status:
+                    task_status = status
+                else:
+                    # Get the current smks task status if no status is given
+                    task_status = self.task_status.get_status()
+
+                prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=task_status)
 
 
 class BlastVideo(Video):
@@ -102,7 +254,7 @@ class MakeBlastProductJob(MakeMayaProductJob):
     update_prod_tracker = flow.BoolParam(True)
 
 
-class MayaBlastProduct(MayaProduct):
+class MayaAnimBlastProduct(MayaProduct):
     FAMILY = "Blast"
 
     ICON = 'sequence'
@@ -112,7 +264,7 @@ class MayaBlastProduct(MayaProduct):
 
     play = flow.Child(BlastPlayAction)
     _publish_blast = flow.Child(PublishBlastAction)
-    send_to_prod_tracker = flow.Child(SendBlastToProdTracker)
+    send_to_prod_tracker = flow.Child(SendAnimBlastToProdTracker)
 
     movie = flow.Child(BlastVideo)
 
@@ -120,22 +272,25 @@ class MayaBlastProduct(MayaProduct):
         auto_send_to_prod_tracker = flow.BoolParam(True)
 
     def __init__(self, parent, name):
-        super(MayaBlastProduct, self).__init__(parent, name)
+        super(MayaAnimBlastProduct, self).__init__(parent, name)
         self.folder = self.file
 
     def get_main_exr_layer(self):
         return ""
 
-    def get_make_product_job_type(self):
+    def get_make_product_job_type(self, for_source):
         return MakeBlastProductJob
 
     def _injection_provider(self, slot_name, default_type):
         if default_type is Versionable:
             return ReviewableFolder
-        return super(MayaBlastProduct, self)._injection_provider(slot_name, default_type)
+        return super(MayaAnimBlastProduct, self)._injection_provider(slot_name, default_type)
 
     def get_shot(self):
         return self._shot
+
+    def get_task(self):
+        return self._task
 
     def get_scene(self):
         work = self.main_source.get() or self._task.default_work()
@@ -148,7 +303,7 @@ class MayaBlastProduct(MayaProduct):
         except AttributeError:
             pass
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
         return
 
     def _blast(self, job, worker, camera, sounds, blast_path, scene_path, start, end, width, height):
@@ -184,7 +339,7 @@ class MayaBlastProduct(MayaProduct):
         from smks_studio.flow.burrow.project.asset.actors import MayaGPUActor, MayaGPUCacheActor, MayaLayoutActor
 
         source = self.main_source.get() or self.get_scene()
-        product_file = self.file.path()
+        destination_path = self.file.path()
 
         STEPS = 4
 
@@ -194,10 +349,12 @@ class MayaBlastProduct(MayaProduct):
         cmds.optionVar(iv=('gpuCacheBackgroundReading', False))
         cmds.optionVar(iv=('gpuCacheBackgroundReadingAuto', False))
 
+        source_path = source.get_direct_read_path()
+
         if source:
-            maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+            maya_utils.open_scene(source_path, self.get_maya_settings(), worker.message)
         else:
-            maya_utils.open_new_scene(product_file, self.get_maya_settings(), worker.message)
+            maya_utils.open_new_scene(destination_path, self.get_maya_settings(), worker.message)
         cmds.optionVar(iv=('gpuCacheBackgroundReading', False))
         cmds.optionVar(iv=('gpuCacheBackgroundReadingAuto', False))
 
@@ -257,12 +414,14 @@ class MayaBlastProduct(MayaProduct):
         local_path = os.path.join(tempfile.mkdtemp(), os.path.basename(anim_scene.path()).split('.', 1)[0])
         os.makedirs(local_path)
         worker.message("Blast into %s" % local_path)
-        worker.message("Camera: %s, Sounds: %r" % (camera, sounds))
+        worker.message("\tRange: {} {}".format(first, last))
+        worker.message("\tCamera: %s, Sounds: %r" % (camera, sounds))
         self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first-2, first+5, width*0.5, height*0.5)
         blast = self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first-5, last, width, height)
         blast.start = first
         blast.end = last
-        worker.message("Blast path: %s" % blast.path)
+
+        worker.message("Blast path: {}".format(blast.path))
 
         # Create Folder in server + version it
         vs_system = self.root().project().versioning_system()
@@ -292,8 +451,16 @@ class MayaBlastProduct(MayaProduct):
                 worker.message(sounds_files)
 
         # COPY
-        to_copy = [os.path.join(src_path, file) for file in glob.glob1(src_path, src_pattern)
-                   if first <= get_frame_id(file) <= last] + sounds_files
+        to_copy = []
+        for file in glob.glob1(src_path, src_pattern):
+            try:
+                frame_id = get_frame_id(file)
+            except ValueError:
+                frame_id = 0
+            if first <= frame_id <= last:
+                to_copy.append(os.path.join(src_path, file))
+        to_copy += sounds_files
+
         for copy_file in to_copy:
             worker.message('Copying %s -> %s' % (copy_file, dst))
             shutil.copy(copy_file, dst)
@@ -330,12 +497,14 @@ class MayaBlastProduct(MayaProduct):
         import threading
         import time
 
-        print("ON VALIDATE")
-
-        if rvs_file is self.folder and self.auto_send_to_prod_tracker.get():
-            self.send_to_prod_tracker.force.set(True)
-            self.send_to_prod_tracker.run('')
+        if rvs_file is self.folder:
             time.sleep(2)
             threading.Thread(target=self.update_products).start()
             time.sleep(2)
-            super(MayaBlastProduct, self).on_validate(rvs_file)
+            super(MayaAnimBlastProduct, self).on_validate(rvs_file)
+
+
+class MayaLayoutBlastProduct(MayaAnimBlastProduct):
+
+    send_to_prod_tracker = flow.Child(SendLayoutBlastToProdTracker)
+

@@ -202,13 +202,15 @@ class MusterTemplate(flow.values.ChoiceValue):
 
     CHOICES = {
         None:None,
-        'Maya Mental Ray': 1,
-        'Maya VRay': 2048,
-        'Maya 2018 VRay': 2048,
-        'Nuke': 4096,
-        'Blender': 2045,
-        'BlenderUI': 4097,
-        'Bash': 42
+        "Maya Mental Ray": 1,
+        "Maya VRay": 2048,
+        "Maya 2018 VRay": 2048,
+        "Nuke": 4096,
+        "Blender": 2045,
+        "Blender Test": 44449,
+        "BlenderUI": 4097,
+        "Bash": 42
+
     }
 
     @classmethod
@@ -363,7 +365,9 @@ class Environment(flow.Object):
             pass
         else:
             return exe
-        raise RuntimeError("Cannot find executable")
+        raise RuntimeError("Cannot find {} executable".format(
+            self.__class__.__name__.replace("Environment", ""))
+        )
 
     def get_env(self, context, for_rendering=False, base_environment=None):
         if base_environment:

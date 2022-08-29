@@ -1,34 +1,40 @@
-# """
-#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-# """
+"""
+Asset Module
+"""
 import os
 import logging
-import csv
-import contextlib
+
+import gazu.task
 
 from kabaret import flow
+from smks_kabaret import flow as smks_flow
 
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.common.file import copy_folder
 from smks_kabaret.values.choices import SmksMultiChoice
-from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, SmksConnection
+from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection
 
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.settings.project_settings import Settings
-
+from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 
-from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE
+from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE, ChangeTaskTypeAction
 from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssetsAction
 from smks_studio.flow.common.task import UpdateFromProdTracker
+from smks_studio.flow.common.task.tasks import AddTask
+
+from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
 
 from ..casting import Casting
 
 from .asset_task import AssetProductTask
 from .ingest import IngestTask
-from .setup import SetupTask
+from .mod import ModTask
+from .setup import SetupTask, FacialTask
+from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .surfacing import SurfacingTask
 from .lookdev import LookdevTask
 from .actors import ActorizationTask
@@ -55,6 +61,8 @@ class IngestAction(ActionMirror):
 
 
 class AssetTasks(Tasks):
+
+    _asset = flow.Parent()
 
     def columns(self):
         return ["Title"]
@@ -115,6 +123,7 @@ class AssetAssignedUser(AssignedUser):
             else:
                 self.set(user)
 
+
 class OpenAssetProdTracker(OpenProdTracker):
 
     def run(self, button):
@@ -125,16 +134,92 @@ class OpenAssetProdTracker(OpenProdTracker):
 
         os.startfile(prod_tracker.get_asset_link(id))
 
+
+class AssetSourcesFolder(Browser):
+
+    """
+    Copied from smks_studio.flow.organ.project.bank.asset.AssetSourcesFolder
+    """
+    asset = flow.Parent()
+
+    def get_root_path(self):
+        return self.asset.path()+'/'+self.name()
+
+class ChangeAssetTypeAction(ChangeTaskTypeAction):
+    from smks_kabaret.flow.user import UserType
+
+    USER_RESTRICTION = UserType.SUP
+
+
+class PackValue(flow.values.ChoiceValue):
+    parent = flow.Parent()
+    ICON = "package"
+
+    def choices(self):
+        project = self.root().project()
+        packs = [project.name()]
+        for film in project.films.mapped_names():
+            packs.append(film)
+
+        return packs
+
+
+class ChangePack(SmksAction):
+    from smks_kabaret.flow import SmksRelative
+    _asset = flow.Parent()
+    _assets = flow.Parent(2)
+    pack = SmksRelative()
+
+    ICON = "package"
+
+    def get_child_relative_oid(self, relation):
+        if relation is ChangePack.pack:
+            # be sure to use correctly class attributes cause it refer to the Relation
+            return self._assets.add_task.pack.oid()
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        else:
+            self._asset.change_pack(self.pack.get())
+            self._asset.root().project().assets.touch()
+
+
 class Asset(TasksGroupTask):
+    """
+    Asset Object
+
+    You create a task of these types:
+     * :py:class:`smks_studio.flow.burrow.project.asset.ingest.IngestTask`
+     * :py:class:`smks_studio.flow.burrow.project.asset.setup.SetupTask`
+     * :py:class:`smks_studio.flow.burrow.project.asset.mod.ModTask`
+     * :py:class:`smks_studio.flow.burrow.project.asset.setup.FacialTask`
+     * :py:class:`smks_studio.flow.burrow.project.asset.surfacing.SurfacingTask`
+     * :py:class:`smks_studio.flow.burrow.project.asset.actors.ActorizationTask`
+    """
+
     ICON = "asset"
 
     TASK_TYPES = {
         "Ingest": IngestTask,
         "Setup": SetupTask,
-        "Rig_body": SetupTask,
+        "Mod": ModTask,
+        "Facial": FacialTask,
         "Surfacing": SurfacingTask,
         "Lookdev": LookdevTask,
         "Actorize": ActorizationTask,
+    }
+
+    TASKS_ORDER = {
+        IngestTask: 1,
+        SetupTask: 50,
+        FacialTask: 51,
+        ModTask: 20,
+        SurfacingTask: 40,
+        LookdevTask: 45,
+        ActorizationTask: 100,
     }
 
     PREDEFINED_TASKS = ["Actors"]
@@ -148,18 +233,31 @@ class Asset(TasksGroupTask):
 
     assigned = copy_child(TasksGroupTask.assigned, AssetAssignedUser)
     source_name = flow.Param('').ui(hidden=True)
-    status = copy_child(TasksGroupTask.status, AssetStatus)
     ingest = flow.Child(IngestAction).ui(hidden=True)
+    status = flow.Param("").ui(hidden=True)
+    pack = flow.Param("").ui(hidden=True)
+    connected = flow.BoolParam(False).ui(hidden=True)
 
+    sources = flow.Child(AssetSourcesFolder)
     casting = flow.Child(Casting).ui(show_filter=True)
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
 
+    change_pack_action = flow.Child(ChangePack).ui(label="Change Pack")
+    open_mod = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Mod")
+    open_surfacing = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Surfacing")
+    open_lookdev = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Lookdev")
+    open_setup = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Setup")
+
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenAssetProdTracker)
-        sync_from_prod_tracker = flow.Child(UpdateFromProdTracker)
+        _sync_from_prod_tracker = flow.Child(UpdateFromProdTracker)
+
+    with flow.group("Tech"):
+        change_type = flow.Child(ChangeAssetTypeAction)
 
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
+        self.pack.set_default_value(self.root().project().name())
         try:
             self.tasks.get_mapped("Product_Creation")
         except flow.MappedNameError:
@@ -168,6 +266,56 @@ class Asset(TasksGroupTask):
             self.tasks.remove("Product_Creation")
         if not self.tasks.has_mapped_name(ActorizationTask.TYPENAME):
             self.get_task_of_type(ActorizationTask, create=True)
+
+    def is_asset_connected(self):
+        return self.connected.get()
+
+    def set_connected(self):
+        self.connected.set(True)
+
+    def set_disconnected(self):
+        self.connected.set(False)
+
+    def change_pack(self, pack_name):
+        project = self.root().project()
+        self.pack.set(pack_name)
+        if self.is_asset_connected():
+            prod_tracker = project.production_tracker_client()
+            if pack_name == project.name():
+                pack_name = None
+            prod_tracker.change_pack(self.name(), pack_name)
+
+    def get_child_relative_oid(self, relation):
+        task = ""
+        if relation is Asset.open_mod:
+            task = self.get_task_of_type(task_type=ModTask)
+        elif relation is Asset.open_surfacing:
+            task = self.get_task_of_type(task_type=SurfacingTask)
+        elif relation is Asset.open_setup:
+            task = self.get_task_of_type(task_type=SetupTask)
+        elif relation is Asset.open_lookdev:
+            task = self.get_task_of_type(task_type=LookdevTask)
+
+        if not task:
+            # Beware to return Super if there are get_child_relative_oid in a parent
+            return None
+        relative = None
+        try:
+            if task.default_work():
+                relative = task.default_work().edit
+            else:
+                pass
+                # Todo :Add work
+        except AttributeError:
+            pass
+        return relative.oid() if relative else None
+
+    def get_task_order(self, task):
+        return self.TASKS_ORDER.get(task.__class__, 50)
+
+    def get_bksn_set_name(self):
+        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
+        return get_bksn_name(self.name())
 
     def casting_modified(self, items, type):
         """
@@ -185,6 +333,9 @@ class Asset(TasksGroupTask):
 
     def available_task_types(self):
         return dict((task.TYPENAME, task) for task in self.TASK_TYPES.values())
+
+    def get_task_type_priority(self):
+        pass
 
     def files_prefix(self):
         return '%s_%s' % (self.ASSET_SHORT_TYPE, self.name())
@@ -266,6 +417,15 @@ class Asset(TasksGroupTask):
             else:
                 item.import_sub_casting(only_missing=True)
 
+    def get_maya_settings_dict(self):
+        return self.get_settings().get_maya_settings_dict()
+
+    def get_settings(self):
+        return self._assets.get_settings()
+
+    def get_settings_dict(self):
+        return self._assets.get_settings().as_dict()
+
 
 class LibraryTask(Asset):
     ICON = "prop"
@@ -325,10 +485,10 @@ class CharTask(Asset):
 class SetTask(Asset):
     ICON = "set"
 
-    ASSET_TYPE = 'Background'
-    ASSET_SHORT_TYPE = 'BG'
-    FOLDER = 'BGS'
-    LONG_TYPE = 'sets'
+    ASSET_TYPE = 'Set'
+    ASSET_SHORT_TYPE = 'ST'
+    FOLDER = 'SETS'
+    LONG_TYPE = 'Sets'
 
     TYPENAME = ASSET_TYPE
 
@@ -355,13 +515,26 @@ class SetTask(Asset):
                         break
 
 
-class CamTask(Asset):
+class CameraAsset(Asset):
     ASSET_TYPE = 'Cam'
-    ASSET_SHORT_TYPE = 'CAM'
+    ASSET_SHORT_TYPE = 'CM'
     FOLDER = 'CAMS'
     LONG_TYPE = 'Camera'
 
     TYPENAME = ASSET_TYPE
+
+    make_cam_jobs = flow.Child(MakeCameraJobs).ui(hidden=True)
+    make_cam_action = flow.Child(SubmitMakeCameraJob).ui(label="Initialise Camera")
+    cam_object_name = flow.Param("")
+
+    def generate_maya_cam(self):
+        init_job = self.make_cam_jobs.create_job(force=True)
+        init_job.submit()
+        return init_job
+
+    def get_maya_cam_actor(self):
+        from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
+        return self.get_task_of_type(ActorizationTask, create=True).get_product_of_type(MayaAnimActor, create=True)
 
 
 class GlobalSettings(SmksObject):
@@ -397,10 +570,15 @@ class AssetsSettings(Settings):
 
 
 class GoToSettings(flow.Action):
+    # Todo: Maybe hiding it for Artists
     _assets = flow.Parent()
 
     def run(self, button):
-        return self.get_result(goto=self._assets.settings)
+        return self.get_result(goto=self._assets.settings.oid())
+
+    def needs_dialog(self):
+        return False
+
 
 
 class SyncFromProdTracker(ProdTrackerAction):
@@ -423,7 +601,7 @@ class SyncFromProdTracker(ProdTrackerAction):
         "Characters": CharTask,
         "Sets": SetTask,
         "Environment": SetTask,
-        "Cams": CamTask,
+        "Cams": CameraAsset,
     }
 
     def __init__(self, parent, name):
@@ -438,7 +616,6 @@ class SyncFromProdTracker(ProdTrackerAction):
 
     def synchronize_from_prod_tracker(self, prod_tracker_assets, only_missing=True):
         import time
-        import getpass
 
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.prod_tracker')
@@ -560,7 +737,7 @@ class IngestAssets(SmksAction):
             try:
                 ingest = asset.get_task("Ingest")
             except flow.MappedNameError:
-                pass
+                logger.debug("No Ingest Task for %s" % asset_name)
             else:
                 source_folder = self.get_ingest_folder_for_asset(asset)
                 ingest.ingest_folder.source_folder.set(source_folder)
@@ -755,7 +932,7 @@ class MakeUbiDelivery(CopyAssetsAction):
     REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
 
     def __init__(self, parent, name):
-        super(MakeUbiDelivery, self).__init__(parent, name)
+        super().__init__(parent, name)
 
     def get_different_texture_levels(self, texture_path, list_path):
         """
@@ -868,11 +1045,9 @@ class MakeUbiDelivery(CopyAssetsAction):
         """
 
         import logging
-        from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
         from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor, BlenderActorRenderHI, \
             BlenderActorRenderLO, BlenderActorRenderMD, MayaLayoutActor, MayaGPUActor, SceneDescriptionActor
         from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
-        from smks_studio.flow.burrow.products.images.render import RenderProduct
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
         logger = logging.getLogger("kabaret.smks_studio")
 
@@ -981,7 +1156,7 @@ class MakeUbiDelivery(CopyAssetsAction):
         """
         Download inside the given folder all the Reference preview and Lookdev preview of an asset and return paths
         """
-
+        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
         to_copy = []
         if self.output_files.reference_previews_from_kitsu.get():
             try:
@@ -1013,7 +1188,7 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         if self.output_files.render_previews_from_kitsu.get():
             try:
-                lookdev_task = asset.get_task("Lookdev")
+                lookdev_task = asset.get_task_of_type(LookdevTask)
             except flow.MappedNameError:
                 pass
             else:
@@ -1108,7 +1283,7 @@ class MakeUbiDelivery(CopyAssetsAction):
             asset = self._assets.get_mapped(asset_name)
             asset.status.update_from_prod_tracker()
             try:
-                asset.sync_with_prod_tracker.run("")
+                asset._sync_with_prod_tracker.run("")
             except:
                 logger.warning("%s not found in kitsu" % asset_name)
 
@@ -1359,21 +1534,83 @@ class MakeUbiDelivery(CopyAssetsAction):
         #  logger.removeHandler()
 
 
+class AddAsset(AddTask):
+
+    pack = flow.Param("", PackValue).ui(tooltip="Define specific pack for this asset, \n"
+                                                "for now, existing packs corresponds to movies,\n"
+                                                "set it to the name of the project if you don't want "
+                                                "to assign it to a specific pack")
+
+    connect_to_prod_tracker = flow.Param(True, SendToProdTrackerValue).ui(tooltip="Ensure asset exists "
+                                                                                  "in production tracker, "
+                                                                                  "and links it to the "
+                                                                                  "corresponding asset in kabaret")
+
+    def run(self, button):
+        super(AddAsset, self).run(button)
+
+        # Add to pack
+        asset = self.get_tasks().get_mapped(self.task_name.get())
+        asset.pack.set(self.pack.get())
+
+        # Connect to prod tracker
+        if self.connect_to_prod_tracker.get() and self.root().project().admin.production_tracker.is_enabled():
+            project = self.root().project()
+            prod_tracker = self.root().project().production_tracker_client()
+            asset_types = project.admin.asset_types
+            prod_tracker_task_types = {PropTask.TYPENAME: asset_types.prop.get(),
+                                       MattePaintingTask.TYPENAME: asset_types.matte_painting.get(),
+                                       CharTask.TYPENAME: asset_types.character.get(),
+                                       SetTask.TYPENAME: asset_types.set.get(),
+                                       CameraAsset.TYPENAME: asset_types.camera.get()}
+
+            asset_type_name = self.task_type.get()
+            prod_tracker_asset_type_name = prod_tracker_task_types[asset_type_name]
+
+            prod_tracker.ensure_asset_exists(self.task_name.get(), prod_tracker_asset_type_name,
+                                             episode_name=self.pack.get())
+            asset.set_connected()
+
+
 class Assets(Tasks):
     ICON = 'bank'
     TYPENAME = "Bank Production"
 
     settings = flow.Child(AssetsSettings)
-    default_cam = SmksConnection(CamTask)
+    default_cam = SmksConnection(CameraAsset)
+
+    display_limits = flow.Param(30)
 
     edit_settings = flow.Child(GoToSettings)
     ingest = flow.Child(IngestAssets)
-    add_task = copy_child(Tasks.add_task).ui(label="Add Asset")  # Redefine to override the label
-    sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(label="Synchronize From Prod Tracker")
+    add_task = flow.Child(AddAsset).ui(label="Add Asset")
+    _sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(label="Synchronize From Prod Tracker")
+
+    _prod_tracker_id = flow.Param()
 
     with flow.group("Delivery"):
         make_delivery = flow.Child(MakeAnimaDelivery)
         make_ubi_delivery = flow.Child(MakeUbiDelivery)
+
+    def columns(self):
+        columns = super(Assets, self).columns()
+        columns.append("Pack")
+        columns.append("Connected")
+
+        return columns
+    
+    def _fill_row_cells(self, row, task):
+        from smks_studio.utils import color
+        super(Assets, self)._fill_row_cells(row, task)
+        if task.connected.get():
+            message = "<font color={}>Yes<font/>".format(color.VALID_COLOR)
+        else:
+            message = "<font color={}>No<font/>".format(color.SECONDARY_COLOR)
+        row["Pack"] = task.pack.get()
+        row["Connected"] = message
+
+    def mapped_type(cls):
+        return Asset
 
     def _filter_item(self, item_name, filters, extra_filters):
         for filter in filters:
@@ -1403,34 +1640,51 @@ class Assets(Tasks):
             MattePaintingTask.TYPENAME: MattePaintingTask,
             CharTask.TYPENAME: CharTask,
             SetTask.TYPENAME: SetTask,
-            CamTask.TYPENAME: CamTask,
+            CameraAsset.TYPENAME: CameraAsset,
         }
 
-    def get_default_cam(self):
+    def get_default_cam(self, create=True):
+        """
+        Gets the default asset camera (first CameraAsset founded in the bank if not defined)
+        and creates a Camera Asset named "Camera" if the 'create' option is True.
+        :param create: Option that creates the camera if it doesn't exists
+        :return: Camera asset
+        :rtype: CameraAsset
+        """
+        from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
         cam = self.default_cam.get()
-        if cam:
-            return cam
-        for asset in self.mapped_items():
-            if isinstance(asset, CamTask):
-                self.default_cam.set(asset)
-                return asset
-        raise RuntimeError("There is no default camera in banks !")
+        if not cam:
+            for asset in self.mapped_items():
+                if isinstance(asset, CameraAsset):
+                    self.default_cam.set(asset)
+                    cam = asset
+                    break
+            if not cam:
+                cam = self.add("Camera", CameraAsset)
+        if create:
+            actor = cam.get_task_of_type(ActorizationTask)
+            if actor:
+                product = actor.get_product_of_type(MayaAnimActor)
+                if not product or not os.path.exists(product.path()):
+                    cam.generate_maya_cam()
+        return cam
 
     def get_settings(self):
         return self.settings
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserDepartments, UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
             return
+        if not ui.get('page_size'):
+            ui["page_size"] = self.display_limits.get()
         #   Was useful to expend the map for specific UserType
-        #if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST):
+        # if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST):
         #    ui['expanded'] = True
         #    return
-        #asset_departments = (UserDepartments.MOD, UserDepartments.SHADING, UserDepartments.SETUP)
-        #ui['expanded'] = any(dpt in current_user['departments'] for dpt in asset_departments)
+        # asset_departments = (UserDepartments.MOD, UserDepartments.SHADING, UserDepartments.SETUP)
+        # ui['expanded'] = any(dpt in current_user['departments'] for dpt in asset_departments)
 
     def object_from_path(self, path):
         from kabaret import flow
@@ -1455,3 +1709,4 @@ class Assets(Tasks):
                     if result:
                         return result
         return None
+

@@ -172,9 +172,9 @@ class RenderFolderMRViewer(MrViewer):
     _open_with = flow.Parent()
 
     def _get_edited_path(self, button):
-        from smks_studio.utils.file import get_sequence_pattern
+        from smks_studio.utils.file import get_ffmpeg_sequence_pattern
         path = self._open_with.get_images()[1]
-        return get_sequence_pattern(path)
+        return get_ffmpeg_sequence_pattern(path)
 
     def get_environment_dict(self, button, for_rendering=False):
         env_dict = super(RenderFolderMRViewer, self).get_environment_dict(button, for_rendering)
@@ -261,13 +261,23 @@ class OpenRenderWith(SmksAction):
         if self.player.get() == PlayerProgramChoice.MR_VIEWER:
             return self._mr_viewer.run('')
 
+
 class ValidateLastVersionNoDialogAction(ValidateLastVersionAction):
     """
-    Overide of the ValidateLastVersionAction to permit to select multiple layers and validate them in one action
+    Override of the ValidateLastVersionAction to permit to select multiple layers and validate them in one action
     """
+
+    _folder = flow.Parent()
 
     def needs_dialog(self):
         return False
+
+    def run(self, button):
+        if self._folder.can_publish()[0]:
+            self._folder.do_publish("Publish from Validate", True)
+        else:
+            self._folder.do_validate_last_version()
+        self._folder.touch()
 
 
 class CreateNewRenderVersionAction(SmksAction):
@@ -423,4 +433,3 @@ class RenderFolder(ReviewableFolder):
 
     def get_extension(self):
         return self.render.render.settings.sequence_settings.extension.resolved()
-

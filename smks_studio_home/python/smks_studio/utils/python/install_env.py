@@ -1,5 +1,6 @@
 from __future__ import print_function
 
+import sys
 
 SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
 DEFAULT_PYTHON_DIR = r"I:\bin\PythonKBR"
@@ -93,7 +94,17 @@ def install_python_environment(env_name=QT_ENV):
 
 
 def install_maya_python_environment():
+    try:
+        import shiboken2
+        import shibokensupport.typing27 as typing27
+    except ImportError:
+        typing27 = None
+    else:
+        # if shiboken is available use it as typing module to avoid two
+        # typing modules which involve troubles
+        sys.modules["typing"] = typing27
     python_dir = get_effective_python_dir()
+
     try:
         install_environment(python_dir, CORE_ENV)
     except RuntimeError as e:
@@ -103,7 +114,19 @@ def install_maya_python_environment():
             big_print("WARNING:", e)
 
 
+
 def install_blender_environment():
+    python_dir = get_effective_python_dir()
+    try:
+        install_environment(python_dir, CORE_ENV)
+    except RuntimeError:
+        try:
+            install_environment(python_dir, NO_QT_ENV)
+        except RuntimeError as e:
+            big_print("WARNING:", e)
+
+
+def install_houdini_python_environment():
     python_dir = get_effective_python_dir()
     try:
         install_environment(python_dir, CORE_ENV)

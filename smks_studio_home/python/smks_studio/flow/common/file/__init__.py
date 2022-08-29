@@ -121,7 +121,6 @@ def copy_file(source, destination_folder, destination_name=None,
 
 def copy_folder(source, destination_folder, destination_name=None, if_exists_behavior=REPLACE_IF_EXISTS,
                 logger=None):
-    import shutil
     import os
 
     if logger is None:

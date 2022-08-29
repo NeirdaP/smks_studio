@@ -675,7 +675,7 @@ class PlayBlastParams(CtrlWidget):
             raise self.ParamError('Display Config')
         
         try:
-            ret['display_options'] = [ (display_option.__class__.__name__, display_option.active) for display_option in self.display_options ]
+            ret['display_options'] = [(display_option.__class__.__name__, display_option.active) for display_option in self.display_options]
         except:
             raise self.ParamError('Display Options')
 
@@ -1049,7 +1049,7 @@ class PlayBlastPanel(QtWidgets.QWidget):
 def show_panel(montage_range_value, play_seq_action,
                play_movie_action, play_bab_action, explore_action,
                publish_blast_action, default_camera, local_path, scene_path):
-    from . import utils
+    from smks_studio.flow.common.dcc_scripts.maya import utils
     try:
         mw = utils.get_main_window("PlayBlast Panel creation aborted.")
 

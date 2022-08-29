@@ -9,7 +9,7 @@ from smks_kabaret.values.user_value import CustomizableParam, CustomizableValue
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, SmksConnection
 
 # smks_studio.flow.organ imports
-from smks_studio.flow.common.user import UserDepartments
+from smks_kabaret.flow.user import UserDepartments
 
 from smks_studio.flow.common.file.file import Folder
 from smks_studio.flow.common.file.path import FolderMixin
@@ -18,7 +18,7 @@ from smks_studio.flow.organ.project.shared.crowd import CrowdSettings
 
 from .asset import Asset, Char, Prop, Set, LightSet, Cam, _CrossProjectAssetRef_
 from .shared_vsl import SharedVSL
-from ..settings import ImageSettings, Settings, MayaUnits
+from ..settings import ImageSettings, Settings
 
 from smks_studio.utils.flow_utils import SyncWithDiskAction
 
@@ -38,7 +38,7 @@ class _CreateAssetAction(SmksAction):
     CANCEL, OK, OK_GOTO = 'Cancel', 'Create', 'Create and Open'
 
     def get_buttons(self):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         current_user = self.root().session().cmds.Flow.current_user()
         if UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST):
             self.message.set("<font color='orange'><b>Please ask your lead before creating an asset !</b></orange>")
@@ -305,7 +305,7 @@ class RemoveAssetsAction(SmksAction):
     CANCEL, OK = 'Cancel', 'Go for it man !'
 
     def allow_context(self, context):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -505,7 +505,7 @@ class BankReport(InGridConfig):
 class SupValue(CustomizableValue):
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserType
+        from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -826,7 +826,7 @@ class Banks(SmksMap, FolderMixin):
         logger('Done syncing', self.oid(), '(recursive=%r)'%(recursive,))
 
     def _fill_ui(self, ui):
-        from smks_studio.flow.common.user import UserDepartments, UserType
+        from smks_kabaret.flow.user import UserDepartments, UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:

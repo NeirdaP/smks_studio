@@ -427,7 +427,7 @@ class SendToProdTrackerAction(SmksAction):
 
         status_name = prod_tracker._status_by_short_name[self.task_status.get()]['name']
 
-        return prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name, sequence_image_folder=directory)
+        return prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name)
 
     def send_sequence_to_split_to_prod_tracker(self, task_name, film_name, sequence_name, force=False, preset=None):
 
@@ -511,7 +511,7 @@ class SendToProdTrackerAction(SmksAction):
                         parameters["output_video_codec"] = "libx264"
 
                 ext = source_path.split(".")[-1]
-                if ext == "exr":
+                if ext == ".exr":
                     parameters["layer"] = ""
                     parameters["gamma"] = 2.2
 
@@ -536,7 +536,7 @@ class SendToProdTrackerAction(SmksAction):
         :param product_name: Optional argument to get a specific folder
         :return: tuple (sequence directory, start frame, duration)
         """
-        from smks_studio.utils.file import get_sequence_pattern
+        from smks_studio.utils.file import get_ffmpeg_sequence_pattern
         from smks_studio.flow.organ.project.film.render import RenderFolders
         import os
 
@@ -560,7 +560,7 @@ class SendToProdTrackerAction(SmksAction):
                 raise RuntimeError("Cannot find images !")
             product = product[0]
 
-        source_path = get_sequence_pattern(product[1])
+        source_path = get_ffmpeg_sequence_pattern(product[1])
         source_dir, source_pattern = os.path.split(source_path)
         start = product[2]
         duration = product[3] - product[2] + 1
@@ -658,7 +658,7 @@ class SendToProdTrackerAction(SmksAction):
                 # Then upload it with right status and check if it works with layer maybe add a parameter for it
                 try:
                     self.send_to_prod_tracker(project, id, force=self.force.get(), preset=preset)
-                    logging.getLogger("kabaret.smks_studio.image").info("%s:%s has been sended to prod tracker !" %
+                    logging.getLogger("kabaret.smks_studio.image").info("%s:%s has been sent to prod tracker !" %
                                                                         (self._task.name(),
                                                                          image_folder))
                 except Exception as e:
@@ -686,3 +686,4 @@ class OrganPlayBlastGroup(PlayBlastGroup):
 
     def get_working_file(self):
         return self._task.scene
+
