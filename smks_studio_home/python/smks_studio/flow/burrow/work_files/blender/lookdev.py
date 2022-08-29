@@ -429,6 +429,7 @@ class ReloadOpenedAsset(SmksAction):
         if open_asset_list:
             logging.getLogger('kabaret.smks_studio.blender').info("Open assets has been updated")
 
+
 class LookdevSupaSaveAction(SupaSaveAction):
     """
     Override of classic SupaSave, switch to valid files all the libraries that point into the working file.
@@ -483,6 +484,7 @@ class LookdevSupaSaveAction(SupaSaveAction):
             lib = value[0]
             work_path = value[1]
             lib.filepath = work_path
+
 
 class PublishSelectedAssetsAction(SmksAction):
 
