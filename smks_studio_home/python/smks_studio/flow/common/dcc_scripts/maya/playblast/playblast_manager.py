@@ -67,7 +67,7 @@ class _DisplayOption(object):
         raise NotImplementedError()
 
     def build_controls(self, ctrl_widget, parent):
-        self.w = ctrl_widget._add_check(parent, self.name())
+        self.w = ctrl_widget.add_check(parent, self.name())
         self.w.stateChanged.connect(self._on_control_change)
         self.update_controls()
 
@@ -271,7 +271,8 @@ class BlastInfos(object):
         'meta_file',
         'sounds_files',
         'use_sequencer',
-        'display_grid'
+        'display_grid',
+        "frame_rate"
     )
 
     @classmethod
@@ -306,7 +307,7 @@ class BlastInfos(object):
     @classmethod
     def create(cls, blast_path, scene_path, type, camera, sounds,
                start, end, width, height, scale, bg_color,
-               supa_distord_compatible, display_types, display_options, hud_options,
+               supa_distord_compatible, display_types, display_options, hud_options, frame_rate,
                use_sequencer=False, display_grid=False):
         path = blast_path
         timestamp = time.time()
@@ -345,7 +346,7 @@ class BlastInfos(object):
         blast.has_mov = False
         blast.has_seq = False
         blast.seq_disk_range = (-1, -1)
-        
+        blast.frame_rate = frame_rate
         blast.write_info()
         return blast
         
@@ -367,7 +368,7 @@ class BlastInfos(object):
         self.published_version = None
         self.seq_disk_range = (-1, -1)
         self.use_sequencer = self.supa_distord_compatible = self.has_mov = self.has_seq = self.display_grid = False
-
+        self.frame_rate=25
         self.reset()
 
     def reset(self):
@@ -389,6 +390,7 @@ class BlastInfos(object):
         self.has_mov = False
         self.has_seq = False
         self.scene_path = ''
+        self.frame_rate = 25
         self.sounds_files = None
         self.meta_file = None
         self.display_grid = False
@@ -409,7 +411,7 @@ class BlastInfos(object):
         return os.path.join(self.path, 'MOV', self.movie_name())
     
     def seq_pattern(self, frame_pattern='*'):
-        return os.path.basename(os.path.dirname(self.path))+('.%s.png' % frame_pattern)
+        return os.path.basename(os.path.dirname(self.path))+('.%s.jpg' % frame_pattern)
 
     def seq_meta_file_path(self):
         filename = self.seq_pattern().split('.', 1)[0] + '.meta'
@@ -648,11 +650,12 @@ class PlayBlastManager(object):
         :param display_grid: Show the grid inside the blast
         :return: the created blast info (see BlastInfo)
         """
+        from smks_studio.flow.common.dcc_scripts.maya.utils import get_maya_frame_rate
         scene_name = self._assert_current_scene()
         blast = BlastInfos.create(self.local_path, scene_name, type, camera, sounds,
                                   start, end, width, height, scale, bg_color,
                                   supa_distord_compatible, display_types,
-                                  display_options, hud_options, use_sequencer, display_grid=display_grid)
+                                  display_options, hud_options, get_maya_frame_rate(), use_sequencer, display_grid=display_grid)
         logging.getLogger('kabaret.organ.playblast').debug('Blast Created: %s', blast.path)
         self._do_blast(type, blast)
         return blast
@@ -691,7 +694,7 @@ class PlayBlastManager(object):
             blasts = [(
                 path, type, blast.camera, blast.sounds, blast.start, blast.end, blast.display_types,
                 blast.bg_color, blast.supa_distord_compatible, blast.display_options,
-                blast.hud_options, blast.width, blast.height, blast.scale
+                blast.hud_options, blast.display_grid, blast.width, blast.height, blast.scale
             )]
         self._make_meta_data_file(blast)
         for blast in blasts:
@@ -1243,7 +1246,7 @@ class PlayBlastManager(object):
 
             else:
                 format = 'image'
-                compression = 'png'
+                compression = 'jpg'
                 if not os.path.exists(dir):
                     os.makedirs(dir)
 
@@ -1390,25 +1393,47 @@ class PlayBlastManager(object):
                 return False, warning
         return True, warning
 
-    def publish_blast(self, blast, publish_message, validate):
+    def publish_layout_blast(self, blast, publish_message, shots_by_status, status, validate):
+        action_params = {
+            "publish_message": publish_message,
+            "status": status,
+            "shots_by_status": shots_by_status,
+            "task_type": None,
+            "validate": validate,
+            "blast_path": blast.seq_path(),
+            "blast_pattern": blast.seq_pattern(),
+            "meta_file": blast.meta_file,
+            "sounds_files": blast.sounds_files,
+            "scene_file": blast.scene_path,
+        }
+
+        self.publish_blast(blast, action_params)
+
+    def publish_anim_blast(self, blast, publish_message, status, task_type, validate):
+        action_params = {
+            "publish_message": publish_message,
+            "status": status,
+            "shots_by_status": None,
+            "task_type": task_type,
+            "validate": validate,
+            "blast_path": blast.seq_path(),
+            "blast_pattern": blast.seq_pattern(),
+            "meta_file": blast.meta_file,
+            "sounds_files": blast.sounds_files,
+            "scene_file": blast.scene_path,
+        }
+
+        self.publish_blast(blast, action_params)
+
+    def publish_blast(self, blast, action_params):
+
         maya = self._get_maya()
         maya.cmds.file(save=True)
 
-        action_prms = {
-            'publish_message': publish_message,
-            'validate': validate,
-            'blast_path': blast.seq_path(),
-            'blast_pattern': blast.seq_pattern(),
-            'meta_file': blast.meta_file,
-            'sounds_files': blast.sounds_files,
-            'scene_file': blast.scene_path,
-        }
-
-        blast.published_version = '(publish in progress)'
+        blast.published_version = "Publish in progress"
         blast.write_info(allow_overwrite=True)
         try:
-            info = self.publish_blast_action.run(blast_info=action_prms)
-
+            info = self.publish_blast_action.run(blast_info=action_params)
             published_version = info['version']
 
             blast.published_version = published_version

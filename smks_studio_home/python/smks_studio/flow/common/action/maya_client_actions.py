@@ -1294,7 +1294,7 @@ class CreateAdditionalBksnClientAction(flow.Action):
 
 class ShowPlayBlastManager(flow.Action):
 
-    ICON = 'sequence'
+    ICON = "supa_prod"
 
     _anim = flow.Parent(2)
 
@@ -1351,7 +1351,7 @@ class ShowPlayBlastManager(flow.Action):
                     default_camera = maya_cams[0]
                     break
 
-        playblast_gui.show_panel(
+        playblast_gui.show_panel(self.root().session(), self._anim.oid(),
             self.montage_range, self._play_sequence, self._play_mov,
             self.get_publish_blast_action(),
             default_camera, local_path, scene_path
