@@ -950,6 +950,19 @@ def get_asset_roots(asset_name, get_type="object"):
     return roots
 
 
+def force_absolute_path(override_save=False):
+    """
+    Change relative paths (for textures mainly) into absolute paths and
+    force Blender to use absolute paths
+    :param override_save: if True, configure Blender to force absolute path
+    before saving
+    """
+    bpy.context.preferences.filepaths.use_relative_paths = False
+    bpy.ops.file.make_paths_absolute()
+    if override_save:
+        bpy.app.handlers.save_pre.append(force_absolute_path)
+
+
 def save_scene(filepath=None, messager=None):
     """
     save scene as new version.
@@ -957,9 +970,9 @@ def save_scene(filepath=None, messager=None):
     """
     if messager:
         messager("Save %s" % (filepath or bpy.data.libraries[0].filepath))
+
     bpy.context.preferences.filepaths.save_version = 0
-    bpy.context.preferences.filepaths.use_relative_paths = False
-    bpy.ops.file.make_paths_absolute()
+    force_absolute_path()
 
     if filepath:
         bpy.ops.wm.save_as_mainfile(filepath=filepath, relative_remap=False)
