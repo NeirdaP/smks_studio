@@ -288,9 +288,9 @@ class CommonResources(SmksObject, FolderMixin):
                 continue
             if issubclass(child.related_type, Versionable):
                 file = getattr(self, child.name)
-                if not file.can_publish()[0]:
-                    continue
-                file.do_publish(message, also_validate)
+                if not file.is_versioned() or file.can_publish()[0]:
+                    file.do_publish(message, also_validate)
+                    file.touch()
 
     def get_anim_bank_folder_path(self, create=True):
         path = self.library.anim.path()
