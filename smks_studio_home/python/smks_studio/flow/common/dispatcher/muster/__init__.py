@@ -325,15 +325,24 @@ class Muster(Dispatcher):
             logging.error(str(e))
             raise
 
-    def submit_vray_job(
-            self,
-            template_id, dept, project_tools_path,
-            scene_object, vrak_object, render_folders, version, maya_project_path,
-            render_eids, cam_names, vrak_render_layer,
-            first, last, step, image_extension, image_width, image_height, environment,
-            template_params, pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
-            inherit_previous_render=False
+    def make_base_muster_params(
+        self, environment, job_start_callback_oid, job_end_callback_oid
     ):
+        import json
+        kabaret_args = json.dumps(self.root().session().cmds.Cluster.get_connection_info())
+        return {
+            "KABARET_CLUSTER_ARGS": ("string", kabaret_args),
+            "ENV_OID": ("string", environment.oid() if environment else ""),
+            "START_CALLBACK_OID": ("string", job_start_callback_oid),
+            "END_CALLBACK_OID": ("string", job_end_callback_oid)
+        }
+
+    def submit_vray_job(self, template_id, dept, project_tools_path, scene_object, vrak_object,
+                        render_folders, version, maya_project_path, render_eids, cam_names,
+                        vrak_render_layer, first, last, step, image_extension, image_width,
+                        image_height, environment, pools='SUPA_ALL', priority=1, packet_size=5,
+                        paused=True, inherit_previous_render=False, job_start_callback_oid="",
+                        job_end_callback_oid=""):
         from . import maya_render_vrak_hooker
         from .worker import submit_job
 
@@ -396,10 +405,9 @@ class Muster(Dispatcher):
                 )
                 jobs.append(target)
                 i += 1
-        specific_params = {
-            'MAYADIGITS': ('int', 1)
-        }
-        specific_params.update(template_params)
+        specific_params = self.make_base_muster_params(
+            environment, job_start_callback_oid, job_end_callback_oid
+        )
         jobs_id = []
         i = 0
 
@@ -424,9 +432,10 @@ class Muster(Dispatcher):
             template_id, dept, project_tools_path,
             scene_object, render_folders, version, maya_project_path,
             cam_names, render_layers, first, last, step, image_extension,
-            image_width, image_height, environment, template_params,
+            image_width, image_height, environment,
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
-            inherit_previous_render=False
+            inherit_previous_render=False,
+            job_start_callback_oid="", job_end_callback_oid=""
     ):
         from .worker import submit_job
 
@@ -472,10 +481,9 @@ class Muster(Dispatcher):
                     cam_name,
                 )
                 jobs.append(job)
-        specific_params = {
-            'MAYADIGITS': ('int', 1)
-        }
-        specific_params.update(template_params)
+        specific_params = self.make_base_muster_params(
+            environment, job_start_callback_oid, job_end_callback_oid
+        )
 
         jobs_id = []
         i = 0
@@ -500,9 +508,10 @@ class Muster(Dispatcher):
             script_object, render_folders, version,
             render_node_names,
             first, last, step, image_extension,
-            environment, template_params, width, height, color_space="",
+            environment, width, height, color_space="",
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True, all_in_one=False,
-            job_path_method=Dispatcher.JOB_PATH_METHOD.DEPARTMENT_BY_TASK
+            job_path_method=Dispatcher.JOB_PATH_METHOD.DEPARTMENT_BY_TASK,
+            job_start_callback_oid="", job_end_callback_oid=""
     ):
         from .worker import submit_job
 
@@ -660,8 +669,9 @@ class Muster(Dispatcher):
             self, template_id, dept, asset_name,
             scene_object, render_folders, render_basename, version, engine, cam_name,
             frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
-            environment, template_params, layers=None, pools='SUPA_ALL', priority=1,
-            packet_size=5, paused=True, job_folder_path=[], job_name_suffix=''
+            environment, layers=None, pools='SUPA_ALL', priority=1,
+            packet_size=5, paused=True, job_folder_path=[], job_name_suffix='',
+            job_start_callback_oid="", job_end_callback_oid=""
     ):
         from .worker import submit_job
         import json
@@ -729,11 +739,13 @@ class Muster(Dispatcher):
 
             jobs.append(target)
 
-        specific_params = {
+        specific_params = self.make_base_muster_params(
+            environment, job_start_callback_oid, job_end_callback_oid
+        )
+        specific_params.update({
             'MAYADIGITS': ('int', 1),
             'BLENDEROUTPUTFILE': ('string', str(render_basename))
-        }
-        specific_params.update(template_params)
+        })
 
         messager("Submitting jobs\nprogress:%r" % 70)
         jobs_id = self.run_mpython(

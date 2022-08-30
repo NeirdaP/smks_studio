@@ -480,7 +480,7 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
                     vrak_object, render_folders, project_path, settings_dict, environment,
-                    job_specific_params, inherit_previous_render):
+                    inherit_previous_render,  job_start_callback_oid, job_end_callback_oid):
         version = settings_dict['version']
         use_scene_settings = settings_dict['use_scene_settings']
         first = settings_dict['sequence.first']
@@ -517,12 +517,17 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
 
             jobs_ids += dispatcher.submit_blender_render_job(
                 template_id, dept, self._asset.name(),
-                scene_object, render_folders, render_basename, version, "", "",
-                frames, frame_rate, image_width, image_height, format, use_scene_settings,
-                settings_override, environment, job_specific_params,
-                layers=layers, pools='GPU', priority=10,
-                packet_size=1, paused=False, job_folder_path=job_folder_path,
-                job_name_suffix=' CHECK FRAMES'
+                scene_object, render_folders,
+                render_basename, version, "", "",
+                frames, frame_rate, image_width,
+                image_height, format,
+                use_scene_settings, settings_override,
+                environment, layers=layers, pools='GPU',
+                priority=10, packet_size=1, paused=False,
+                job_folder_path=job_folder_path,
+                job_name_suffix=' CHECK FRAMES',
+                job_start_callback_oid=job_start_callback_oid,
+                job_end_callback_oid=job_end_callback_oid
             )
             # do not rerender these frames
             first += 1
@@ -535,11 +540,15 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
 
         jobs_ids += dispatcher.submit_blender_render_job(
             template_id, dept, self._asset.name(),
-            scene_object, render_folders, render_basename, version, "", "",
-            frames, frame_rate, image_width, image_height, format, use_scene_settings,
-            settings_override, environment, job_specific_params, layers=layers,
-            pools=pools, priority=priority,
-            packet_size=packet_size, paused=paused
+            scene_object, render_folders,
+            render_basename, version, "", "", frames,
+            frame_rate, image_width, image_height,
+            format, use_scene_settings,
+            settings_override, environment,
+            layers=layers, pools=pools, priority=priority,
+            packet_size=packet_size, paused=paused,
+            job_start_callback_oid=job_start_callback_oid,
+            job_end_callback_oid=job_end_callback_oid
         )
         return jobs_ids
 

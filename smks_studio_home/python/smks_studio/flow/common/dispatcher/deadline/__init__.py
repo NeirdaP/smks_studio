@@ -31,7 +31,7 @@ class Deadline(Dispatcher):
 
     ICON = "deadline"
 
-    repository_path = flow.Param(r"\\supadispatch\C$\DeadlineRepository10")
+    repository_path = flow.Param(r"\\supa-dispatch\deadlinerepository10")
     client_path = flow.Computed()
     open_monitor = flow.Child(OpenMonitor).ui(label="Open Deadline Monitor")
 
@@ -105,7 +105,10 @@ class Deadline(Dispatcher):
         plugin_info_file = tempfile.NamedTemporaryFile(suffix="plugin_info.job", delete=False).name
 
         current_repo_path = os.path.dirname(smks_studio.__file__)
-        server_repo_path = os.path.abspath(self.root().project().smks_repo_path.get())
+        server_repo_path = os.path.join(
+            os.path.abspath(self.root().project().smks_repo_path.get()),
+            "smks_studio_home", "python", "smks_studio"
+        )
 
         pre_script = job_start_callback_script.__file__.replace(current_repo_path, server_repo_path)
         post_script = job_end_callback_script.__file__.replace(current_repo_path, server_repo_path)
@@ -159,14 +162,13 @@ class Deadline(Dispatcher):
             render_name
         )
 
-    def submit_blender_render_job(
-            self, template_id, dept, asset_name,
-            scene_object, render_folders, render_basename, version, engine, cam_name,
-            frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
-            environment, template_params, layers=None, pools='SUPA_ALL', priority=1,
-            packet_size=5, paused=True, job_folder_path=[], job_name_suffix='',
-            render_start_callback_oid="", render_end_callback_oid=""
-    ):
+    def submit_blender_render_job(self, template_id, dept, asset_name, scene_object, render_folders,
+                                  render_basename, version, engine, cam_name, frames, fps,
+                                  image_width, image_height, format, use_scene_settings,
+                                  settings_override, environment, layers=None,
+                                  pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
+                                  job_folder_path=[], job_name_suffix='', job_start_callback_oid="",
+                                  job_end_callback_oid=""):
         from .deadline_command import submit_jobs
         import json
 
@@ -244,7 +246,7 @@ class Deadline(Dispatcher):
                     KabaretClusterArgs=kabaret_args,
                     EnvOID=environment.oid() if environment else ''
                 ),
-                paused
+                job_start_callback_oid, job_end_callback_oid, paused
             )
             jobs.append(job)
 
@@ -257,10 +259,10 @@ class Deadline(Dispatcher):
 
     def submit_nuke_job(self, template_id, dept, project_tools_path, script_object, render_folders,
                         version, render_node_names, first, last, step, image_extension, environment,
-                        template_params, width, height, color_space="", pools='SUPA_ALL',
+                        width, height, color_space="", pools='SUPA_ALL',
                         priority=1, packet_size=5, paused=True, all_in_one=False,
                         job_path_method=Dispatcher.JOB_PATH_METHOD.DEPARTMENT_BY_TASK,
-                        render_start_callback_oid="", render_end_callback_oid=""):
+                        job_start_callback_oid="", job_end_callback_oid=""):
         from .deadline_command import submit_jobs
         import smks_studio.flow.common.dcc_scripts.nuke.py_render.out_config as out_config
 
@@ -346,7 +348,7 @@ class Deadline(Dispatcher):
                     KabaretClusterArgs=kabaret_args,
                     EnvOID=environment.oid() if environment else ''
                 ),
-                paused
+                job_start_callback_oid, job_end_callback_oid, paused
             )
             jobs.append(job)
         else:
@@ -369,7 +371,7 @@ class Deadline(Dispatcher):
                         WriteNode=render_node_name,
                         EnvOID=environment.oid() if environment else ''
                     ),
-                    paused
+                    job_start_callback_oid, job_end_callback_oid, paused
                 )
                 jobs.append(job)
 

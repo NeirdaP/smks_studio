@@ -142,8 +142,8 @@ class Dispatcher(SmksObject):
             scene_object, vrak_object, render_folders, version, maya_project_path,
             render_eids, cam_names, vrak_render_layer,
             first, last, step, image_extension, image_width, image_height, environment,
-            template_params, pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
-            inherit_previous_render=False
+            pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
+            inherit_previous_render=False, job_start_callback_oid="", job_end_callback_oid=""
     ):
         """
         Submit Maya Vray Rendering job
@@ -165,12 +165,13 @@ class Dispatcher(SmksObject):
         :param image_width:
         :param image_height:
         :param environment:
-        :param template_params:
         :param pools:
         :param priority:
         :param packet_size:
         :param paused:
         :param inherit_previous_render:
+        :param job_start_callback_oid:
+        :param job_end_callback_oid:
         :return: list of jobs ids
         """
         raise NotImplementedError()
@@ -181,10 +182,10 @@ class Dispatcher(SmksObject):
             script_object, render_folders, version,
             render_node_names,
             first, last, step, image_extension,
-            environment, template_params, width, height, color_space="",
+            environment, width, height, color_space="",
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True, all_in_one=False,
             job_path_method=JOB_PATH_METHOD.DEPARTMENT_BY_TASK,
-            render_start_callback_oid="", render_end_callback_oid=""
+            job_start_callback_oid="", job_end_callback_oid=""
     ):
         """
         Submit Nuke job
@@ -200,7 +201,6 @@ class Dispatcher(SmksObject):
         :param step:
         :param image_extension:
         :param environment:
-        :param template_params:
         :param width:
         :param height:
         :param color_space:
@@ -210,6 +210,8 @@ class Dispatcher(SmksObject):
         :param paused:
         :param all_in_one:
         :param job_path_method:
+        :param job_end_callback_oid:
+        :param job_start_callback_oid:
         :return: list of jobs ids
         """
         raise NotImplementedError()
@@ -239,9 +241,9 @@ class Dispatcher(SmksObject):
             self, template_id, dept, asset_name,
             scene_object, render_folders, render_basename, version, engine, cam_name,
             frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
-            environment, template_params, layers=None, pools='SUPA_ALL', priority=1,
+            environment, layers=None, pools='SUPA_ALL', priority=1,
             packet_size=5, paused=True, job_folder_path=[], job_name_suffix='',
-            render_start_callback_oid="", render_end_callback_oid=""
+            job_start_callback_oid="", job_end_callback_oid=""
     ):
         """
         Submit Blender rendering job
@@ -262,7 +264,6 @@ class Dispatcher(SmksObject):
         :param use_scene_settings:
         :param settings_override:
         :param environment:
-        :param template_params:
         :param layers:
         :param pools:
         :param priority:
@@ -270,6 +271,8 @@ class Dispatcher(SmksObject):
         :param paused:
         :param job_folder_path:
         :param job_name_suffix:
+        :param job_end_callback_oid:
+        :param job_start_callback_oid:
         :return: list of jobs ids
         """
         raise NotImplementedError()

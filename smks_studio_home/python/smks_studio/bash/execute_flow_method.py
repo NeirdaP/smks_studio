@@ -14,11 +14,14 @@ if __name__ == '__main__':
 
     try:
         import kabaret
+        import gazu
     except ImportError:
         install_python_environment()
 
     from kabaret.app.session import KabaretSession
     from qtpy import QtCore
+
+    from kabaret.flow_button_pages import button_home
 
     class BashKabaretSession(KabaretSession):
         def _create_actors(self):

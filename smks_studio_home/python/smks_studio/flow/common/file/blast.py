@@ -533,7 +533,7 @@ class BlastSubmitJobs(muster_submit.DispatcherSubmitGroup):
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
                     vrak_object, render_folders, project_path, settings_dict, environment,
-                    job_specific_params, inherit_previous_render):
+                    inherit_previous_render,  job_start_callback_oid, job_end_callback_oid):
 
         pools = settings_dict['job.pool']
         priority = settings_dict['job.priority']

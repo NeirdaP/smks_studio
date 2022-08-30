@@ -336,7 +336,7 @@ class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
                     vrak_object, render_folders, project_path, settings_dict, environment,
-                    job_specific_params, inherit_previous_render):
+                    inherit_previous_render,  job_start_callback_oid, job_end_callback_oid):
         from smks_studio.flow.common.dispatcher import Dispatcher
         version = settings_dict['version']
         render_node_names = settings_dict['render.render_node_names']
@@ -355,16 +355,16 @@ class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
 
         template_id = int(environment.muster_template.get_template_id())
 
-        job_ids = dispatcher.submit_nuke_job(
-            template_id, dept, project_tools_path,
-            scene_object, render_folders, version,
-            render_node_names=render_node_names,
-            first=first, last=last, step=step, image_extension=image_extension,
-            width=width, height=height, color_space=color_space, environment=environment,
-            template_params=job_specific_params,
-            pools=pools, priority=priority, packet_size=packet_size, paused=paused,
-            all_in_one=all_in_one, job_path_method=Dispatcher.JOB_PATH_METHOD.TASK_BY_DEPARTMENT
-        )
+        job_ids = dispatcher.submit_nuke_job(template_id, dept, project_tools_path, scene_object,
+                                             render_folders, version,
+                                             render_node_names=render_node_names, first=first,
+                                             last=last, step=step, image_extension=image_extension,
+                                             environment=environment,
+                                             template_params=job_specific_params, width=width,
+                                             height=height, color_space=color_space, pools=pools,
+                                             priority=priority, packet_size=packet_size,
+                                             paused=paused, all_in_one=all_in_one,
+                                             job_path_method=Dispatcher.JOB_PATH_METHOD.TASK_BY_DEPARTMENT)
         self._task.inputs.touch()
         return job_ids
 

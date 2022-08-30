@@ -1108,18 +1108,14 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         settings = self.get_settings().as_dict()
         environment = self.get_environment(scene_object)
 
-        template_params = {
-            "KABARET_CLUSTER_ARGS":
-                ("string", json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
-            "ENV_OID": ("string", environment.oid() if environment else ""),
-            "JOBS_OID": ("string", self.jobs.oid()),
-            "START_CALLBACK_OID": ("string", self.get_on_render_start_callback_oid()),
-            "END_CALLBACK_OID": ("string", self.get_on_render_end_callback_oid())
-        }
+        job_start_callback_oid = self.get_on_render_start_callback_oid()
+        job_end_callback_oid = self.get_on_render_end_callback_oid()
 
-        job_ids = self._submit_job(dispatcher, project_name, project_tools_path, dept, scene_object,
-                                   vrak_object, render_folders, project_path, settings, environment,
-                                   template_params, inherit_previous_render)
+        job_ids = self._submit_job(
+            dispatcher, project_name, project_tools_path, dept, scene_object,
+            vrak_object, render_folders, project_path, settings, environment,
+            inherit_previous_render, job_start_callback_oid, job_end_callback_oid
+        )
 
         for job_id in job_ids:
             job = self.jobs.add(job_id)
@@ -1129,8 +1125,8 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
     def _submit_job(
             self, dispatcher, project_name, project_tools_path, dept,
             scene_object, vrak_object, render_folders, project_path,
-            settings_dict, environment, job_specific_params,
-            inherit_previous_render
+            settings_dict, environment, inherit_previous_render,
+            job_start_callback_oid, job_end_callback_oid
         ):
         '''
         Must call dispatcher.submit_***() and return the id of the created job

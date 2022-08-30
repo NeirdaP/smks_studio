@@ -524,7 +524,7 @@ class LightingDispatcherSubmit(muster_submit.DispatcherSubmitGroup):
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
                     vrak_object, render_folders, project_path, settings_dict, environment,
-                    job_specific_params, inherit_previous_render):
+                    inherit_previous_render,  job_start_callback_oid, job_end_callback_oid):
         version = settings_dict['version']
         render_eids = settings_dict['render.vrak_render_eids']
         cam_names = settings_dict['render.cam_names'].split(' ')
@@ -543,25 +543,30 @@ class LightingDispatcherSubmit(muster_submit.DispatcherSubmitGroup):
         template_id = int(environment.muster_template.get_template_id())
 
         if template_id < 5:  # Mental Ray
-            job_ids = dispatcher.submit_mental_ray_job(
-                template_id, dept, project_tools_path,
-                scene_object, render_folders, version, project_path,
-                cam_names=cam_names, render_layers=[vrak_render_layer],
-                first=first, last=last, step=step, image_extension=image_extension,
-                image_width=image_width, image_height=image_height, environment=environment,
-                template_params=job_specific_params, pools=pools, priority=priority,
-                packet_size=packet_size, paused=paused, inherit_previous_render=inherit_previous_render
-            )
+            job_ids = dispatcher.submit_mental_ray_job(template_id, dept, project_tools_path,
+                                                       scene_object, render_folders, version,
+                                                       project_path, cam_names=cam_names,
+                                                       render_layers=[vrak_render_layer],
+                                                       first=first, last=last, step=step,
+                                                       image_extension=image_extension,
+                                                       image_width=image_width,
+                                                       image_height=image_height,
+                                                       environment=environment, pools=pools,
+                                                       priority=priority, packet_size=packet_size,
+                                                       paused=paused,
+                                                       inherit_previous_render=inherit_previous_render)
         else:
-            job_ids = dispatcher.submit_vray_job(
-                template_id, dept, project_tools_path,
-                scene_object, vrak_object, render_folders, version, project_path,
-                render_eids, cam_names=cam_names, vrak_render_layer=vrak_render_layer,
-                first=first, last=last, step=step, image_extension=image_extension,
-                image_width=image_width, image_height=image_height, environment=environment,
-                template_params=job_specific_params, pools=pools, priority=priority,
-                packet_size=packet_size, paused=paused, inherit_previous_render=inherit_previous_render
-            )
+            job_ids = dispatcher.submit_vray_job(template_id, dept, project_tools_path,
+                                                 scene_object, vrak_object, render_folders, version,
+                                                 project_path, render_eids, cam_names=cam_names,
+                                                 vrak_render_layer=vrak_render_layer, first=first,
+                                                 last=last, step=step,
+                                                 image_extension=image_extension,
+                                                 image_width=image_width, image_height=image_height,
+                                                 environment=environment, pools=pools,
+                                                 priority=priority, packet_size=packet_size,
+                                                 paused=paused,
+                                                 inherit_previous_render=inherit_previous_render)
         return job_ids
 
     def _sync_from_last_job(self, logger):
