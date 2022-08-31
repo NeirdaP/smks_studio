@@ -1007,7 +1007,9 @@ def ensure_is_casted(bank_name, asset_type, asset_name, ref_index,
 
 
 def get_range(messager=None):
-    return cmds.playbackOptions(q=True, min=True), cmds.playbackOptions(q=True, max=True)
+    first = min(cmds.playbackOptions(q=True, min=True), cmds.playbackOptions(q=True, ast=True))
+    last = max(cmds.playbackOptions(q=True, max=True), cmds.playbackOptions(q=True, aet=True))
+    return first, last
 
 
 def set_range(first, last, messager):
@@ -1595,7 +1597,9 @@ def get_selection():
     return cmds.ls(selection=True)
 
 
-def get_maya_frame_rate(time_unit):
+def get_maya_frame_rate(time_unit=None):
+    if not time_unit:
+        time_unit = cmds.currentUnit(q=True, time=True)
     time_unit = time_unit.strip()
     if 'fps' in time_unit:
         return int(time_unit.replace('fps', ''))

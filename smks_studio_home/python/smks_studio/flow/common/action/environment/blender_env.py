@@ -214,6 +214,7 @@ class BlenderPlugins(PluginEnvironments):
 
 class BlenderEnvironments(EditorEnvironments):
 
+    ICON = "blender"
     NAMESPACE = "Blender"
 
     create_environment = flow.Child(AddBlenderEnvironment)

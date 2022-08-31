@@ -304,9 +304,9 @@ class UserType(flow.values.ChoiceValue):
         (ARTIST, 1),
         (LEAD_ARTIST, 2),
         (TD, 3),
-        (PROD, 3),
-        (SUP, 4),
-        (TECH, 5)
+        (PROD, 4),
+        (SUP, 5),
+        (TECH, 6)
     ])
 
     @classmethod

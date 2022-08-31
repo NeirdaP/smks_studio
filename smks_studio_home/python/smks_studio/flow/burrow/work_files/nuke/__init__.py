@@ -519,17 +519,31 @@ class NukeWork(Work):
         return self._asset.get_settings().image.as_dict()
 
     def configure_nuke_script(self, worker):
+        from smks_studio.flow.common.dcc_scripts.nuke.utils import set_enum_value
         import nuke
         first, last = self._asset.montage.get_scene_range()
         image_settings = self.get_image_settings()
+        root = nuke.root()
 
         project_format = '%d %d project_format' % (image_settings.get("width"), image_settings.get("height"))
         nuke.addFormat(project_format)
-        nuke.root()["format"].setValue("project_format")
-        nuke.root()["fps"].setValue(25)
-        nuke.root()["first_frame"].setValue(first)
-        nuke.root()["last_frame"].setValue(last)
-        nuke.root()["lock_range"].setValue(True)
+        root["format"].setValue("project_format")
+        root["fps"].setValue(25)
+        root["first_frame"].setValue(first)
+        root["last_frame"].setValue(last)
+        root["lock_range"].setValue(True)
+        root["colorManagement"].setValue('OCIO')
+        root["OCIO_config"].setValue('custom')
+        root["customOCIOConfigPath"].setValue(
+            'L:/OCIO/filmic-blender-dev-extra/config_02.ocio')
+
+        set_enum_value(root["workingSpaceLUT"], "Linear")
+        set_enum_value(root["monitorLut"], "sRGB EOTF")
+        set_enum_value(root["int8Lut"], "sRGB EOTF")
+        set_enum_value(root["int16Lut"], "sRGB EOTF")
+        set_enum_value(root["logLut"], "Filmic Log")
+        set_enum_value(root["floatLut"], "Linear")
+
         return first, last
 
     def build(self, job, worker):
@@ -695,8 +709,10 @@ class NukeWork(Work):
             worker.message("Making OutputEXR")
             colorspace = nuke.nodes.Colorspace(name="ColorspaceREC709")
             colorspace["channels"].setValue("rgb")
-            colorspace["colorspace_in"].setValue("linear")
-            colorspace["colorspace_out"].setValue("rec709")
+
+            utils.set_enum_value(colorspace["colorspace_in"], "linear")
+            utils.set_enum_value(colorspace["colorspace_out"], "rec709")
+
             colorspace.setInput(0, out_dot)
 
             write_node = nuke.nodes.Write(name="OutputEXR")
@@ -714,7 +730,7 @@ class NukeWork(Work):
         smks_nodes.configure_write_node(write_node)
         write_node["file_type"].setValue("exr")
         write_node["channels"].setValue("rgba")
-        write_node["colorspace"].setValue("linear")
+        utils.set_enum_value(write_node["colorspace"], "linear")
         write_node["compression"].setValue("none")
 
         max_y = max(max_y, write_node['ypos'].getValue())

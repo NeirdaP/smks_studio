@@ -135,6 +135,7 @@ class AddHoudiniEnvironment(flow.Action):
 
 
 class HoudiniEnvironments(EditorEnvironments):
+    ICON = "houdini"
 
     NAMESPACE = "Houdini"
     create_environment = flow.Child(AddHoudiniEnvironment)

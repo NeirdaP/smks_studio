@@ -20,11 +20,24 @@ class SupaSaveAction(SmksAction):
     validate = flow.Param(True).ui(editor='bool')
     supervisor_review = flow.BoolParam(False).ui("Sets Status to SUP REV")
 
+    OK = "Publish"
+
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
-        return ['Publish', 'Cancel']
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+
+        work_file = self.get_work_file()
+        try:
+            work_file_path = work_file.working_path()
+        except AttributeError:
+            logger = logging.getLogger('kabaret.smks_studio.blender')
+            logger.info("No working path has been founded")
+            return [self.CANCEL]
+        else:
+            utils.save_scene(filepath=work_file_path)
+        return super(SupaSaveAction, self).get_buttons()
 
     def get_work_file(self):
         """
@@ -40,8 +53,6 @@ class SupaSaveAction(SmksAction):
             return work_file
 
     def run(self, button):
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-
         if button == "Cancel":
             return
         
@@ -51,16 +62,8 @@ class SupaSaveAction(SmksAction):
             return
 
         work_file = self.get_work_file()
-        try:
-            work_file_path = work_file.working_path()
-        except AttributeError:
-            logger = logging.getLogger('kabaret.smks_studio.blender')
-            logger.info("No working path has been founded")
-        else:
-            utils.save_scene(filepath=work_file_path)
-            work_file.do_publish(publish_message=self.publish_message.get(), also_validate=self.validate.get())
-
-            self._work.touch()
+        work_file.do_publish(publish_message=self.publish_message.get(), also_validate=self.validate.get())
+        self._work.touch()
 
         smks_task_statuses = self.root().project().admin.task_statuses
         task_tracker = self._work.get_task().status
@@ -111,6 +114,9 @@ class BlenderContext(SmksObject):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils
         from bpy.app.handlers import persistent
+
+        utils.force_absolute_path(True)
+
         if not bpy.app.background:
             self.configure_scene()
             session = self.root().session()
@@ -124,7 +130,6 @@ class BlenderContext(SmksObject):
                 self.render_handler(scene)
 
             bpy.app.handlers.render_init.append(render_handler)
-
 
     def load_addons(self):
         """

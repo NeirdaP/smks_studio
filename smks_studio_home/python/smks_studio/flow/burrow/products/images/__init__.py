@@ -555,7 +555,6 @@ class SendToProdTracker(ProdTrackerAction):
         if supa_burnin:
             logger.info("Generating Burn'in\nprogress:15")
             user_name = self.root().session().cmds.Flow.current_user()['full_name']
-            user_name = "Virginie D'Arnouville"
             try:
                 version = self._product.get_valid_versions()[1]
             except IndexError:
@@ -632,10 +631,11 @@ class SendToProdTracker(ProdTrackerAction):
         """
         import shutil
         import tempfile
-        from smks_studio.utils.file import is_image, get_sequence_pattern, get_frame_id
-        from smks_studio.utils.file import is_image, get_sequence_pattern, get_frame_id_and_padding
-        from smks_studio.utils.file import copy_file, copy_folder
         from kabaret.app import resources
+        from smks_studio.utils.file import is_image, get_ffmpeg_sequence_pattern, get_frame_id
+        from smks_studio.utils.file import copy_file, copy_folder
+        SUPA_LOGO = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
+
         folder = self._product.folder
         product = folder.default_product(force_update=True)
         if not product:
@@ -651,10 +651,33 @@ class SendToProdTracker(ProdTrackerAction):
 
         product_basename = os.path.basename(product[1])
         tmp_product_path = "{}/{}".format(tmp_folder_path, product_basename)
-        source_path = get_sequence_pattern(tmp_product_path)
+        source_path = get_ffmpeg_sequence_pattern(tmp_product_path)
 
         start = product[2]
         duration = product[3] - product[2] + 1
+        current_frame = start
+        directory = os.path.dirname(source_path)
+        for file in sorted(os.listdir(directory)):
+            try:
+                frame = get_frame_id(file)
+            except ValueError:
+                pass
+            else:
+                if is_image(file):  # Avoid audio pattern that can match inside get_frame_id
+                    ext = os.path.splitext(file)[-1]
+                    supa_logo = os.path.splitext(SUPA_LOGO)[0] + ext
+                    if supa_logo:
+                        while frame > current_frame + 1:
+                            basename = file.split('.')[0]
+                            shutil.copyfile(supa_logo,
+                                            os.path.join(directory,
+                                                         "%s.%04d%s" %
+                                                         (basename,
+                                                          current_frame + 1,
+                                                          ext))
+                                            )
+                            current_frame += 1
+                        current_frame += 1
         return source_path, start, duration
 
     def get_sounds(self):

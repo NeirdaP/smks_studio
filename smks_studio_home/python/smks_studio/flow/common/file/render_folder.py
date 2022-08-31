@@ -172,9 +172,9 @@ class RenderFolderMRViewer(MrViewer):
     _open_with = flow.Parent()
 
     def _get_edited_path(self, button):
-        from smks_studio.utils.file import get_sequence_pattern
+        from smks_studio.utils.file import get_ffmpeg_sequence_pattern
         path = self._open_with.get_images()[1]
-        return get_sequence_pattern(path)
+        return get_ffmpeg_sequence_pattern(path)
 
     def get_environment_dict(self, button, for_rendering=False):
         env_dict = super(RenderFolderMRViewer, self).get_environment_dict(button, for_rendering)
