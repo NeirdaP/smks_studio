@@ -1,6 +1,6 @@
-# """
-#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-# """
+"""
+Nuke Work classes
+"""
 import os
 import contextlib
 

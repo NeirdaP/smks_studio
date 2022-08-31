@@ -1133,11 +1133,8 @@ def load_reference(ref, messager=None):
         node = ref
         if 'RN' not in node:
             node += 'RN'
-        try:
-            ref_scene_path = cmds.referenceQuery(node, filename=True, unresolvedName=True)
-        except Exception as e:
-            messager("ERROR when loading %r: %r" % (node, e))
-            return
+        ref_scene_path = cmds.referenceQuery(node, filename=True, unresolvedName=True)
+
     try:
         cmds.file(ref_scene_path, loadReference=node)
     except RuntimeError as e:
@@ -1235,21 +1232,15 @@ def reference_path(ref, resolved=False):
     return filepath
 
 
-def get_reference_of(objects=None):
+def get_reference_of(objects):
     """
     :param objects:
     :return list: list of references linked to given objects, return an empty list if objects are not referenced
     """
-    if not objects:
-        objects = cmds.ls(sl=True)
-
-    references = []
+    references = set()
     for object in objects:
-        namespace = object.split(':')[0]
-        for ref in cmds.ls(rf=True):
-            if ref.startswith("%sRN" % namespace):
-                references.append(ref)
-    return list(set(references))
+        references.add(cmds.referenceQuery(object, referenceNode=True))
+    return list(references)
 
 
 def roots_of(objects, reference=True):
@@ -1711,6 +1702,10 @@ def unlock_all(messager):
     cmds.lockNode(cmds.ls('*'), lock=False)
 
 
+def unlock_nodes(nodes):
+    cmds.lockNode(nodes, lock=False)
+
+
 def get_alembic_start_frame(alembic_node):
     start_frame = cmds.getAttr('{0}.startFrame'.format(alembic_node))
     return start_frame
@@ -1900,14 +1895,23 @@ def get_all_audios(start, end):
 
 
 def delete_history(asset_list, remove_connections=False, **kwargs):
+    errors = []
     for asset in asset_list:
         try:
             cmds.delete(asset, constructionHistory=True, **kwargs)
         except ValueError as e:
-            print(e)
+            errors.append(str(e))
         else:
             if remove_connections:
-                unlock_transforms(asset, remove_connections=True)
+                try:
+                    unlock_transforms(asset, remove_connections=True)
+                except RuntimeError as e:
+                    errors.append(str(e))
+    if errors:
+        raise RuntimeError("Some errors happened:\n - {}".format(
+            "\n - ".join(errors)
+        ))
+
 
 
 def remove_attribute_incoming_connections(attribute):
