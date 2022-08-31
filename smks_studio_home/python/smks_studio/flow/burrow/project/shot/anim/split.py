@@ -149,7 +149,8 @@ class SplitJob(MayaLocalJob):
             first, last = shot.montage.get_range()
 
             # we start frames from 1 so we have to substract 1 to the actual range in layout
-            # e.g. shot range = 1 -> 52, this shot in the layout is at range [1001 + 1 - 1, 1001 + 52 - 1]
+            # e.g. shot range = 1 -> 52, this shot in the layout is at range
+            # [1001 + 1 - 1, 1001 + 52 - 1]
             first, last = first + original_first - 1, last + original_first - 1
 
             shot_name = shot.name()
