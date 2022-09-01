@@ -419,6 +419,31 @@ def clone_collection(collection):
     return collection
 
 
+def create_empty(empty_name, children=None, translate=(0, 0, 0),
+                 rotation=(0,0,0), scale=(1, 1, 1)):
+    """
+    Create an "Empty" (similar to "Transform" in Maya)
+    :param str empty_name: name of the empty
+    :param list children: blender objects to put under the new empty
+    :param tuple[float, float, float] translate: translate value of the new empty
+    :param tuple[float, float, float] rotation: translate value of the new empty
+    :param tuple[float, float, float] scale: translate value of the new empty
+    :return: the new blender empty object
+    """
+    import math
+    empty = bpy.data.objects.new(empty_name, None)  # Create new empty object
+    bpy.context.collection.objects.link(empty)
+    empty.name = empty_name
+    empty.empty_display_type = 'PLAIN_AXES'
+    empty.location = translate
+    empty.rotation_euler = [r*math.pi/180.0 for r in rotation]
+    empty.scale = scale
+    if children:
+        for child in children:
+            child.parent = empty
+    return empty
+
+
 def import_external_scene(filepath, collection_pattern, id=None, link=True,
                           instanciate=True, destination=None, with_worlds=False):
     """
@@ -1100,10 +1125,21 @@ def get_roots_from_collection(collection):
         new_cols = []
 
         for col in to_visit:
-            roots += [o for o in col.objects if not o.parent]
+            roots += [o for o in col.objects if not o.parent or col not in o.parent.users_collection]
             new_cols += col.children
 
         to_visit = new_cols
+
+    if not roots:
+        to_visit = [collection]  # list[bpy.types.Collection]
+        while not roots and to_visit:
+            new_cols = []
+
+            for col in to_visit:
+                roots += [o for o in col.objects if not o.parent]
+                new_cols += col.children
+
+            to_visit = new_cols
 
     return roots
 
@@ -1741,3 +1777,12 @@ def get_asset_transforms(blender_asset):
         'rotation': [brotation[0], brotation[1], brotation[2]],
         'scale': [bscale[0], bscale[1], bscale[2]],
     }
+
+
+def lock_transforms(object):
+    """
+    Lock transforms of the given blender objects
+    """
+    object.lock_location = [False, False, False]
+    object.lock_rotation = [False, False, False]
+    object.lock_scale = [False, False, False]
