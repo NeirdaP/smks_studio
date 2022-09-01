@@ -1,7 +1,7 @@
 # """
 #  .. codeauthor:: Florentin LUCE <https://gitlab.com/florentinluce>
 # """
-
+import functools
 import os
 import logging
 
@@ -1820,6 +1820,51 @@ class BlenderLightingWork(BlenderWork):
                 asset_root["reference_id"] = namespace
                 asset_root["actor_resolution"] = actor_res
 
+    def _compare_name(self, name1, name2):
+        name1 = name1.lower().replace("_", "").replace("-", "")
+        name2 = name2.lower().replace("_", "").replace("-", "")
+        return name1 == name2
+
+    def _match_alembic_mesh(self, namespace, obj, abc_obj_path):
+        """
+        function given to assign_alembic_to_objects to find the
+        alembic sub item corresponding to the blender mesh
+        """
+        # e.g /ROOT1/Entrance_id1:PR_BB_King_socle_msh/PR_BB_King_socle_mshShapeDeformed
+        # we want to check Entrance_id1:PR_BB_King_socle_msh
+        path = abc_obj_path.path
+        path = path.rsplit('/', 2)
+
+        if len(path) < 2:
+            return False
+
+        path = path[-2]
+        if ':' not in path:
+            return False
+
+        obj_namespace, path = path.split(':', 1)
+        if obj_namespace != namespace:
+            return False
+
+        return self._compare_name(obj["maya_name"], path)
+
+    def _match_alembic_transform(self, namespace, obj, abc_obj_path):
+        """
+        function given to assign_alembic_to_objects to find the
+        alembic sub item corresponding to the blender transform
+        """
+        path = abc_obj_path.path
+        path = path.rsplit('/', 1)[-1]
+
+        if ':' not in path:
+            return False
+
+        obj_namespace, path = path.split(':', 1)
+        if obj_namespace != namespace:
+            return False
+
+        return self._compare_name(obj["maya_name"], path)
+
     def ingest_anim_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils
         from smks_studio.flow.common.dcc_scripts.blender.alembic import assign_alembic_to_objects, have_alembic
@@ -1840,47 +1885,49 @@ class BlenderLightingWork(BlenderWork):
 
         worker.message("%s : apply ActorAnimBaked into %s" % (namespace, asset_collection))
 
-        def matching_func(obj, abc_obj_path):
-            from fnmatch import fnmatch
-
-            # e.g /ROOT1/Entrance_id1:PR_BB_King_socle_msh/PR_BB_King_socle_mshShapeDeformed
-            # we want to check Entrance_id1:PR_BB_King_socle_msh
-            path = abc_obj_path.path
-            path = path.rsplit('/', 2)
-
-            if len(path) < 2:
-                return False
-
-            path = path[-2]
-            if ':' not in path:
-                return False
-            obj_namespace, path = path.split(':', 1)
-            if obj_namespace != namespace:
-                return False
-
-            maya_name = "%s" % obj["maya_name"].lower().replace("_", "").replace("-", "")
-            path = path.lower().replace("_", "").replace("-", "")
-            return fnmatch(path, maya_name)
-
-        obj_to_assign = [obj for obj in asset_collection.all_objects if obj.type in ("CURVE", "MESH")]
-
+        # Create alembic modifier and constraint to connect meshes to animation
+        # constraint change the transforms since the modifier change the vertex position
+        meshes = [obj for obj in asset_collection.all_objects if obj.type in ("CURVE", "MESH")]
         assign_alembic_to_objects(
-            obj_to_assign,
+            meshes,
             abc_filepath,
-            is_match=matching_func,
+            is_match=functools.partial(self._match_alembic_mesh, namespace),
             mode="modifier",
             read_data={"VERT"}
         )
+
         assign_alembic_to_objects(
-            obj_to_assign,
+            meshes,
             abc_filepath,
-            is_match=matching_func,
-            mode="constraint")
+            is_match=functools.partial(self._match_alembic_mesh, namespace),
+            mode="constraint"
+        )
+
+        # add constraint to empties to get animations of meshes parents
+        transforms = [obj for obj in asset_collection.all_objects if obj.type == "EMPTY"]
+        assign_alembic_to_objects(
+            transforms,
+            abc_filepath,
+            is_match=functools.partial(self._match_alembic_transform, namespace),
+            mode="constraint"
+        )
+
+        # reset parenting because adding alembic constraints break transforms
+        # inheritance
+        for object in asset_collection.all_objects:
+            parent = object.parent
+            object.parent_type = "OBJECT"
+            object.parent = parent
 
         if int(scale) != 1:
+            # put objects under a "root" to apply a scale
             roots = utils.get_roots_from_collection(asset_collection)
-            for root in roots:
-                root.scale = (scale, scale, scale)
+            utils.set_active_collection(asset_collection.name)
+            namespace, suffix = asset_collection.name.split(":", 1)
+            suffix = suffix.rsplit(".", 1)[-1]
+            root = utils.create_empty("{}:SCALE_ROOT.{}".format(namespace, suffix),
+                               children=roots, scale=(scale, scale, scale))
+            utils.lock_transforms(root)
 
     def ingest_layout_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
