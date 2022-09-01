@@ -240,7 +240,9 @@ class _NullableNoArgExecution(_NoArgExecution):
         return env
 
     def needs_dialog(self):
-        if self._get_executable('') is None:
+        try:
+            self._get_executable('')
+        except RuntimeError:
             return True
         return super(_NullableNoArgExecution, self).needs_dialog()
 
@@ -248,8 +250,10 @@ class _NullableNoArgExecution(_NoArgExecution):
         return True
 
     def get_buttons(self):
-        if self._get_executable('') is None:
-            self.message.set("Sorry this application is not available")
+        try:
+            self._get_executable('')
+        except RuntimeError as e:
+            self.message.set("Sorry this application is not available\n{}".format(e))
             return [self.CANCEL]
         return super(_NullableNoArgExecution, self).get_buttons()
 
