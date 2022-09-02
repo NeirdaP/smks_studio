@@ -7,6 +7,7 @@
 import os
 import logging
 
+import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
 from smks_kabaret.flow import SmksObject
 
 import kabaret.flow as flow
@@ -36,7 +37,7 @@ def render_blast(
     import logging
 
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
-    from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_manager
+    from smks_studio.flow.common.dcc_scripts.playblast import playblast_manager
 
     NB_STEPS = 10
 
@@ -51,7 +52,7 @@ def render_blast(
     maya_assets_module.open_scene(anim_scene, maya_settings, worker.message)
     try:
         worker.set_progress(2, NB_STEPS, 'Render Blast')
-        manager = playblast_manager.PlayBlastManager(None, None, None, None, None, None, camera_name, blast_path, anim_scene)
+        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(None, None, None, None, None, None, camera_name, blast_path, anim_scene)
         blast = manager.blast(type=playblast_manager.SEQ, camera=camera_name, sound=sound_name, start=first, end=last,
                               width=width, height=height,
                               scale=scale, bg_color=bg_color, supa_distord_compatible=False,
@@ -636,8 +637,11 @@ class PublishBlastAction(flow.Action):
             blast_folder.do_validate_last_version()
 
         self._blast.get_task().status.set(status)
-
         send_to_prod_tracker = self._blast.send_to_prod_tracker
+
+        if task_type:
+            send_to_prod_tracker.anim_type.set(task_type)
+
         prod_tracker_task_id = send_to_prod_tracker.get_prod_tracker_task_id()
 
         if shots_by_status:
@@ -654,7 +658,7 @@ class PublishBlastAction(flow.Action):
             if task_type:
                 send_to_prod_tracker.anim_type.set(task_type)
 
-            self._blast.send_to_prod_tracker.run("OK")
+            send_to_prod_tracker.run("OK")
 
         log.info("Publish succeed !")
     

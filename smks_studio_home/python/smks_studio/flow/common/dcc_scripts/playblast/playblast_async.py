@@ -1,6 +1,8 @@
 """
 Based on https://github.com/mottosso/maya-capture/blob/master/capture.py
 """
+import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
+
 
 def run(blast_info_path, scene, type, auto_framing):
     """
@@ -41,8 +43,8 @@ def run(blast_info_path, scene, type, auto_framing):
             cmds.setAttr("%s.translateZ" % blast.camera, box[5]*1.5)
             cmds.viewLookAt(blast.camera, pos=((box[0]+box[3])*0.5, (box[1]+box[4])*0.5, (box[2]+box[5])*0.5))
 
-        manager = playblast_manager.PlayBlastManager(None, None, None, None, None, None,
-                                                     blast.camera, blast.path, scene)
+        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(None, None, None, None, None, None,
+                                                                                                        blast.camera, blast.path, scene)
         manager._do_blast(type, blast)
     except Exception as e:
         import traceback
@@ -92,7 +94,7 @@ def launch_playblast(scene_path, type, camera, sound, start, end, width, height,
     import shutil
     import os
 
-    from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_manager
+    from smks_studio.flow.common.dcc_scripts.playblast import playblast_manager
 
     if not blast_folder:
         blast_folder = tempfile.mkdtemp()
@@ -121,7 +123,7 @@ def launch_playblast_from_maya(scene_path, type, camera, sound, start, end, widt
     import maya.cmds as cmds
     import os
 
-    from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_manager
+    from smks_studio.flow.common.dcc_scripts.playblast import playblast_manager
 
     if not blast_folder:
         blast_folder = tempfile.mkdtemp()

@@ -1572,7 +1572,7 @@ def make_transforms(transform_path):
     return current
 
 
-def get_main_window(on_fail_message):
+def get_main_window(on_fail_message=""):
     from qtpy import QtWidgets
 
     try:
@@ -1589,7 +1589,7 @@ def get_main_window(on_fail_message):
         except NameError:
             mw = wrapInstance(int(ptr), QtWidgets.QMainWindow)
     if not mw:
-        raise RuntimeError('Could not find the Main Window. ' + on_fail_message)
+        raise RuntimeError("Could not find the Main Window. {}".format(on_fail_message))
     return mw
 
 

@@ -3,6 +3,7 @@
 # """
 import os
 
+import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
 from kabaret import flow
 
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
@@ -11,7 +12,6 @@ from smks_studio.flow.common.file.blast import BlastPlayAction, PublishBlastActi
 from smks_studio.flow.common.file.versioning import Versionable
 from smks_studio.flow.common.file.video import Video
 
-from ..images import SendToProdTracker
 from . import MakeMayaProductJob, MayaProduct
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.common.action.video import ConvertVideo
@@ -307,9 +307,9 @@ class MayaAnimBlastProduct(MayaProduct):
         return
 
     def _blast(self, job, worker, camera, sounds, blast_path, scene_path, start, end, width, height):
-        from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_manager
-        manager = playblast_manager.PlayBlastManager(None, None, None, None,
-                                                     camera, blast_path, scene_path)
+        from smks_studio.flow.common.dcc_scripts.playblast import playblast_manager
+        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(None, None, None, None,
+                                                                                                        camera, blast_path, scene_path)
 
         display_types = ('NURBSSurfaces', 'PolyMeshes', 'HUD')
         display_options = [('AmbiantOcclusionDisplayOption', True), ('MotionBlurDisplayOption', False),
@@ -317,8 +317,8 @@ class MayaAnimBlastProduct(MayaProduct):
         hud_options = {'blockSize': u'small', 'text_color': (0.6, 0.6, 0.6), 'text_background': None,
                              'labelFontSize': u'large'}
         return manager.blast(type=playblast_manager.SEQ, camera=camera, sounds=sounds, start=start, end=end,
-                      width=width, height=height, scale=1, bg_color=None, supa_distord_compatible=False,
-                      display_types=display_types, display_options=display_options, hud_options=hud_options)
+                             width=width, height=height, scale=1, bg_color=None, supa_distord_compatible=False,
+                             display_types=display_types, display_options=display_options, hud_options=hud_options)
 
     def load_shot_sounds(self):
         self._shot.load_shot_sounds_in_maya()
@@ -332,11 +332,9 @@ class MayaAnimBlastProduct(MayaProduct):
 
         import maya.cmds as cmds
 
-        from smks_studio.utils.file import make_smart_path, get_frame_id
+        from smks_studio.utils.file import get_frame_id
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.project.asset.actors import MayaGPUActor, MayaGPUCacheActor, MayaLayoutActor
 
         source = self.main_source.get() or self.get_scene()
         destination_path = self.file.path()
@@ -425,7 +423,7 @@ class MayaAnimBlastProduct(MayaProduct):
 
         # Create Folder in server + version it
         vs_system = self.root().project().versioning_system()
-        next_version = blast_folder.compute_new_version(default_prefix='B')
+        next_version = blast_folder.compute_new_version(default_prefix="B")
 
         worker.message('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
         blast_folder.add_to_versioning()
