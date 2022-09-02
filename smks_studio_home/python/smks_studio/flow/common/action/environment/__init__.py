@@ -365,7 +365,9 @@ class Environment(flow.Object):
             pass
         else:
             return exe
-        raise RuntimeError("Cannot find executable")
+        raise RuntimeError("Cannot find {} executable".format(
+            self.__class__.__name__.replace("Environment", ""))
+        )
 
     def get_env(self, context, for_rendering=False, base_environment=None):
         if base_environment:
