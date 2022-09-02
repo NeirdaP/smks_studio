@@ -84,7 +84,7 @@ def _run_blast(blast, type, auto_framing, on_blast_ended, timeout=-1, mayapy=Non
     watcher.start()
 
 
-def launch_playblast(scene_path, type, camera, sound, start, end, width, height, scale, bg_color, supa_distord_compatible,
+def launch_playblast(scene_path, type, camera, sound, start, end, width, height, scale, bg_color,
                      display_types, display_options, hud_options, on_blast_ended, blast_folder='',
                      copy_scene=True, timeout=-1, display_grid=False):
     """
@@ -105,7 +105,7 @@ def launch_playblast(scene_path, type, camera, sound, start, end, width, height,
 
     blast = playblast_manager.BlastInfos.create(blast_folder, scene_path, camera,
                                                 sound, start, end, width, height, scale,
-                                                bg_color, supa_distord_compatible,
+                                                bg_color,
                                                 display_types, display_options, hud_options, display_grid=display_grid)
     _run_blast(
         blast, type, False, on_blast_ended, timeout
@@ -114,7 +114,7 @@ def launch_playblast(scene_path, type, camera, sound, start, end, width, height,
 
 
 def launch_playblast_from_maya(scene_path, type, camera, sound, start, end, width, height,
-                               scale, bg_color, supa_distord_compatible, display_types, display_options,
+                               scale, bg_color, display_types, display_options,
                                hud_options, on_blast_ended, blast_folder='', copy_scene=True, timeout=-1, display_grid=False):
     """
     Prepare a blast with the given parameters from a Maya instance
@@ -139,7 +139,7 @@ def launch_playblast_from_maya(scene_path, type, camera, sound, start, end, widt
 
     blast = playblast_manager.BlastInfos.create(blast_folder, scene_path, camera,
                                                 sound, start, end, width, height, scale,
-                                                bg_color, supa_distord_compatible,
+                                                bg_color,
                                                 display_types, display_options, hud_options, display_grid=display_grid)
     _run_blast(
         blast, type, False, on_blast_ended, timeout
