@@ -55,7 +55,7 @@ def render_blast(
         manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(None, None, None, None, None, None, camera_name, blast_path, anim_scene)
         blast = manager.blast(type=playblast_manager.SEQ, camera=camera_name, sound=sound_name, start=first, end=last,
                               width=width, height=height,
-                              scale=scale, bg_color=bg_color, supa_distord_compatible=False,
+                              scale=scale, bg_color=bg_color,
                               display_types=display_types, display_options=display_options, hud_options=[])
         blast_path = blast.seq_path()
         file_pattern = blast.seq_pattern()
