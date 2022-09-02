@@ -1,0 +1,287 @@
+import contextlib
+import os
+
+from smks_studio.flow.common.dcc_scripts.playblast.playblast_manager import \
+    PlayblastManager, PlayblastError, BlastInfos, AmbientOcclusionDisplayOption, \
+    MotionBlurDisplayOption, AntiAliasingDisplayOption, DepthOfFieldDisplayOption
+
+from smks_studio.flow.common.dcc_scripts.houdini import utils
+
+
+class HoudiniAmbientOcclusionDisplayOption(AmbientOcclusionDisplayOption):
+
+    def _store_to_restore(self):
+        self._to_restore = {"ambient_occlusion": utils.get_ambient_occlusion(),
+                            "lighting_mode": utils.get_viewport_lighting_mode()}
+
+    def _apply(self):
+        utils.set_ambient_occlusion(self.active)
+        if self.active:
+            utils.set_viewport_high_quality_lighting()
+
+    def _restore(self):
+        utils.set_ambient_occlusion(self._to_restore["ambient_occlusion"])
+        utils.set_viewport_lighting_mode(self._to_restore["lighting_mode"])
+
+
+class HoudiniMotionBlurDisplayOption(MotionBlurDisplayOption):
+
+    def _store_to_restore(self):
+        self._to_restore = utils.get_flipbook_motion_blur()
+
+    def _apply(self):
+        utils.set_flipbook_motion_blur(self.active)
+
+    def _restore(self):
+        utils.set_flipbook_motion_blur(self._to_restore)
+
+
+class HoudiniDepthOfFieldDisplayOption(DepthOfFieldDisplayOption):
+
+    def _store_to_restore(self):
+        self._to_restore = utils.get_depth_of_field()
+
+    def _apply(self):
+        utils.set_depth_of_field(self.active)
+
+    def _restore(self):
+        utils.set_depth_of_field(self._to_restore)
+
+
+class HoudiniAntiAliasingDisplayOption(AntiAliasingDisplayOption):
+
+    def _store_to_restore(self):
+        self._to_restore = utils.get_anti_aliasing()
+
+    def _apply(self):
+        if self.active:
+            utils.set_anti_aliasing(32)
+
+    def _restore(self):
+        utils.set_anti_aliasing(self._to_restore)
+
+
+class HoudiniBlastManager(PlayblastManager):
+    """
+    Here is the main manager for running Houdini blasts (called flipbooks in Houdini),
+    it must be initialized with default value and scene info.
+    The created blast will be stored in the local storage which is specified by local_path.
+    You can create an image sequence, a meta file will be created to specify
+    the blast sound if one is used and its montage info (start, end, ...)
+    """
+    ALL_DISPLAY_OPTION_TYPES = (
+        HoudiniAmbientOcclusionDisplayOption,
+        HoudiniAntiAliasingDisplayOption,
+        HoudiniMotionBlurDisplayOption,
+        HoudiniDepthOfFieldDisplayOption,
+    )
+
+    def __init__(self, montage_range_value, play_seq_action, play_movie_action, publish_blast_action,
+                 default_camera, local_path, scene_path):
+        """
+        :param montage_range_value: value which give the blast range or None,
+               if set, the value must have a 'get' function which returns a float tuple
+        :param play_seq_action: play sequence action or None
+        :param play_movie_action: play movie action or None
+        :param publish_blast_action: publish blast action or None
+        :param default_camera: default camera name
+        :param local_path: destination of blast in local machine
+        :param scene_path: maya scene path
+        """
+        super(HoudiniBlastManager, self).__init__(montage_range_value, play_seq_action, play_movie_action, publish_blast_action,
+                 default_camera, local_path, scene_path)
+
+        self.montage_range_value = montage_range_value
+        self.play_seq_action = play_seq_action
+        self.play_movie_action = play_movie_action
+        self.publish_blast_action = publish_blast_action
+
+        self.default_camera = default_camera
+        self.local_path = local_path
+        self.scene_path = os.path.abspath(scene_path)
+
+    def _get_hou(self):
+        try:
+            import hou
+        except ImportError:
+            raise PlayblastError("You cannot blast outside of Houdini.")
+        return hou
+
+    def _do_blast(self, blast_type, blast):
+        '''
+        :param type: must be one of .cmds.MOV / .cmds.SEQ
+        :param (BlastInfos) blast: object that contain all the UI setting parameters
+        '''
+        path = blast.get_file_path().split('.', 1)[0]
+
+        blast = (
+                path, blast_type, blast.camera, blast.sounds, blast.start, blast.end, blast.display_types,
+                blast.bg_color, blast.display_options,
+                blast.hud_options, blast.display_grid, blast.width, blast.height, blast.scale
+                )
+
+        self._do_one_blast(*blast)
+
+    def _assert_current_scene(self):
+        """
+        Ensures the current scene exists
+        :return: scene path
+        :rtype: str
+        """
+        hou = self._get_hou()
+        scene_path = hou.hipFile.path()
+        if not os.path.basename(scene_path) == os.path.basename(self.scene_path):
+            raise Exception("The current scene is not:\n  {}\nPlease close and reopen the SupaBlast Manager.".format(
+                self.scene_path))
+
+        return scene_path
+
+    @contextlib.contextmanager
+    def _blast_context(self, cam, start, end, display_types,
+                       bg_color, display_options, hud_options, display_grid):
+
+        hou = self._get_hou()
+        display_options_instances = self._apply_playblast_display_options(display_options)
+        restore_data = self._apply_display_overrides(display_grid)
+        restore_data.update(self._apply_background_overrides(bg_color))
+        try:
+            yield
+        except Exception:
+            raise
+
+        finally:
+            self._restore_display_options(display_options_instances)
+            self._restore_display_overrides(restore_data)
+            self._restore_background_overrides(restore_data)
+
+    def _do_one_blast(self, path, type, camera, sounds, start, end, display_types, bg_color,
+                      display_options, hud_options, display_grid, width, height, scale):
+
+        hou = self._get_hou()
+
+        with self._blast_context(camera, start, end, display_types, bg_color,
+                                 display_options, hud_options, display_grid):
+            directory, filename = os.path.split(path)
+            if not os.path.exists(directory):
+                os.makedirs(directory)
+
+            cur_desktop = hou.ui.curDesktop()
+            scene_viewer = hou.paneTabType.SceneViewer
+            scene = cur_desktop.paneTabOfType(scene_viewer)
+            scene.flipbookSettings().stash()
+            viewport = scene.curViewport()
+            flip_book_options = scene.flipbookSettings()
+            geometry_viewport_settings = viewport.settings()
+
+            flip_book_options.output("{}.$F4.jpg".format(path))  # Provide flipbook full path with padding.
+            flip_book_options.frameRange((start, end))  # Enter Frame Range Here in x & y
+            flip_book_options.useResolution(scale)
+            flip_book_options.resolution((width, height))  # Based on your camera resolution
+            visible_types_value = getattr(hou.flipbookObjectType, display_types)
+            flip_book_options.visibleTypes(visible_types_value)
+            geometry_viewport_settings.setAmbientOcclusion(True)
+            if geometry_viewport_settings.ambientOcclusion:
+                geometry_viewport_settings.setLighting(hou.viewportLighting.HighQuality)
+            scene.flipbook(scene.curViewport(), flip_book_options)
+
+    def _apply_playblast_display_options(self, display_options):
+        display_options_instances = []
+        for display_option_type_name, active in display_options:
+            display_option = eval(display_option_type_name + '()')
+            display_option.set_active(active)
+            display_options_instances.append(display_option)
+            display_option.apply()
+
+        return display_options_instances
+
+    def get_available_cameras(self):
+        cameras = utils.get_all_camera_nodes()
+        camera_names = [cam.name() for cam in cameras]
+
+        return camera_names
+
+    def get_available_audios(self):
+        return []
+
+    def sequencer_is_available(self):
+        return False
+
+    def get_default_camera(self):
+        return self.default_camera
+
+    def get_default_audio(self):
+        return "*"
+
+    def get_history(self):
+        self._assert_current_scene()
+        return BlastInfos.get_history(self.local_path)
+
+    def check_context(self, type, camera, sounds, start, end, width, height,
+                      scale, bg_color,
+                      display_types, display_options, hud_options, use_sequencer=False, display_grid=False):
+        self._get_hou()
+
+        try:
+            self._assert_current_scene()
+        except Exception as err:
+            return False, str(err)
+
+        return True, ""
+
+    def get_bg_color_options(self):
+
+        return {
+            "Light": (126, 146, 155),
+            "Dark": (0, 0, 0),
+            "Grey": (180, 180, 180)
+        }
+
+    def get_default_bg_color(self):
+        return "Light"
+
+    def get_frame_rate(self):
+        from smks_studio.flow.common.dcc_scripts.houdini import utils
+        return utils.get_frame_rate()
+
+    def get_render_size(self):
+        from smks_studio.flow.common.dcc_scripts.houdini import utils
+        return utils.get_flipbook_resolution()
+
+    def get_scene_frame_range(self):
+        from smks_studio.flow.common.dcc_scripts.houdini import utils
+        return utils.get_frame_range()
+
+    def get_display_configs(self):
+        return {"Visible": "Visible",
+                "Geo Only": "GeoOnly",
+                "Geo Excluded": "GeoExcluded",
+                "All": "AllObjects"}
+
+    def _apply_display_overrides(self, display_grid=False):
+
+        restore_data = dict()
+        restore_data["ortho_grid"] = utils.get_display_ortho_grid()
+        restore_data["reference_plane"] = utils.get_display_reference_plane()
+        utils.set_display_ortho_grid(display_grid)
+        utils.set_display_reference_plane(display_grid)
+
+        return restore_data
+
+    def _apply_background_overrides(self, bg_color_name):
+        if not bg_color_name:
+            return {}
+        import hou
+        restore_data = {"color_scheme": utils.get_viewport_settings().colorScheme()}
+
+        cmd = "utils.get_viewport_settings().setColorScheme(hou.viewportColorScheme.{})".format(bg_color_name)
+        exec(cmd)
+        return restore_data
+
+    def _restore_background_overrides(self, restore_data):
+        color_scheme = restore_data.get("color_scheme")
+        if color_scheme:
+            utils.get_viewport_settings().setColorScheme(color_scheme)
+
+    def _restore_display_overrides(self, restore_data):
+        utils.set_display_ortho_grid(restore_data["ortho_grid"])
+        utils.set_display_reference_plane(restore_data["reference_plane"])
