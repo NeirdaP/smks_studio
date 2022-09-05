@@ -42,7 +42,6 @@ class ShowPlayBlastManager(flow.Action):
         from smks_studio.flow.common.dcc_scripts.playblast import playblast_gui
         from smks_studio.flow.common.dcc_scripts.houdini.playblast.playblast_manager import HoudiniBlastManager
         from smks_studio.flow.common.dcc_scripts.houdini import utils
-        import hou
 
         self.message.set(
             "<font color='yellow'>This function is not yet implemented.\nContact support if needed.</font>")
@@ -58,7 +57,7 @@ class ShowPlayBlastManager(flow.Action):
             for camera in cameras:
                 houdini_cam = utils.get_node(camera)
                 if houdini_cam:
-                    default_camera = houdini_cam
+                    default_camera = houdini_cam.name()
                     break
 
         main_window = utils.get_main_window()

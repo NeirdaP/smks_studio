@@ -464,6 +464,20 @@ def set_frame_rate(frame_rate):
     hou.setFps(frame_rate)
 
 
+def set_viewport_cam(cam_name):
+    """
+    Sets the camera of the current viewport
+    :param cam_name: name of the camera node
+    """
+    cam_node = get_node(cam_name)
+    viewport = get_current_viewport()
+    viewport.setCamera(cam_node)
+
+
+def get_viewport_cam():
+    return get_current_viewport().camera()
+
+
 def get_alembic_group():
     """
     Finds the alembic group node, or creates it if does not exist

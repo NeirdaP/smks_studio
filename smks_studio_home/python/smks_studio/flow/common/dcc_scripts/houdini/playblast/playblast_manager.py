@@ -108,10 +108,10 @@ class HoudiniBlastManager(PlayblastManager):
         return hou
 
     def _do_blast(self, blast_type, blast):
-        '''
+        """
         :param type: must be one of .cmds.MOV / .cmds.SEQ
         :param (BlastInfos) blast: object that contain all the UI setting parameters
-        '''
+        """
         path = blast.get_file_path().split('.', 1)[0]
 
         blast = (
@@ -140,10 +140,12 @@ class HoudiniBlastManager(PlayblastManager):
     def _blast_context(self, cam, start, end, display_types,
                        bg_color, display_options, hud_options, display_grid):
 
-        hou = self._get_hou()
-        display_options_instances = self._apply_playblast_display_options(display_options)
         restore_data = self._apply_display_overrides(display_grid)
         restore_data.update(self._apply_background_overrides(bg_color))
+        restore_data.update(self._apply_camera_overrides(cam))
+
+        display_options_instances = self._apply_playblast_display_options(display_options)
+
         try:
             yield
         except Exception:
@@ -153,6 +155,7 @@ class HoudiniBlastManager(PlayblastManager):
             self._restore_display_options(display_options_instances)
             self._restore_display_overrides(restore_data)
             self._restore_background_overrides(restore_data)
+            self._restore_camera(restore_data)
 
     def _do_one_blast(self, path, type, camera, sounds, start, end, display_types, bg_color,
                       display_options, hud_options, display_grid, width, height, scale):
@@ -174,9 +177,9 @@ class HoudiniBlastManager(PlayblastManager):
             geometry_viewport_settings = viewport.settings()
 
             flip_book_options.output("{}.$F4.jpg".format(path))  # Provide flipbook full path with padding.
-            flip_book_options.frameRange((start, end))  # Enter Frame Range Here in x & y
+            flip_book_options.frameRange((start, end))
             flip_book_options.useResolution(scale)
-            flip_book_options.resolution((width, height))  # Based on your camera resolution
+            flip_book_options.resolution((width, height))
             visible_types_value = getattr(hou.flipbookObjectType, display_types)
             flip_book_options.visibleTypes(visible_types_value)
             geometry_viewport_settings.setAmbientOcclusion(True)
@@ -194,9 +197,21 @@ class HoudiniBlastManager(PlayblastManager):
 
         return display_options_instances
 
+    def _apply_camera_overrides(self, camera):
+        restore_data = dict()
+        restore_data["camera"] = utils.get_viewport_cam()
+        utils.set_viewport_cam(camera)
+
+        return restore_data
+
+    def _restore_camera(self, restore_data):
+        cam = restore_data.get("camera")
+        utils.set_viewport_cam(cam)
+
     def get_available_cameras(self):
+        camera_names = ["Current View"]
         cameras = utils.get_all_camera_nodes()
-        camera_names = [cam.name() for cam in cameras]
+        camera_names.extend([cam.name() for cam in cameras])
 
         return camera_names
 
