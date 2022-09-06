@@ -313,7 +313,6 @@ class PlayBlastParams(CtrlWidget):
         )
         
         self.bg_color_options = self.playblast_panel.manager.get_bg_color_options()
-        
         self.display_configs = self.playblast_panel.manager.get_display_configs()
         self.hud_options = PlayBlastHUDParams()
         self.display_options = [display_option_type()
@@ -339,7 +338,7 @@ class PlayBlastParams(CtrlWidget):
         group = self.add_group("Range")
         self.start, self.range_tools = self.add_int(
             group, "Start Frame",
-            "Load Selected Time Range", "Load Playback Range", "Load Anim Range", "Load Montage Range"
+            "Load Playback Range", "Load Global Range", "Load Montage Range"
         )
         self.end = self.add_int(group, "End Frame")
 
@@ -379,8 +378,7 @@ class PlayBlastParams(CtrlWidget):
     def _setup_and_connect(self):
         # self.use_sequencer.stateChanged.connect(self._use_sequencer_changed)
 
-        self.range_tools.actions["Load Selected Time Range"].triggered.connect(self.on_set_range_from_selection)
-        self.range_tools.actions["Load Anim Range"].triggered.connect(self.on_set_range_from_anim)
+        self.range_tools.actions["Load Global Range"].triggered.connect(self.on_set_range_from_anim)
         self.range_tools.actions["Load Playback Range"].triggered.connect(self.on_set_range_from_playback)
         self.range_tools.actions["Load Montage Range"].triggered.connect(self.on_set_range_from_montage_range)
         self.size_tools.actions["Load Render Settings"].triggered.connect(self.on_set_range_from_render_setting)
@@ -432,22 +430,6 @@ class PlayBlastParams(CtrlWidget):
     
     def set_default_bg_color(self):
         self.on_set_bg_color(self.get_default_bg_color)
-        
-    def on_set_range_from_selection(self):
-        """
-        Tries to set the start and end params to the range selected
-        in Maya ui.
-        If it fails (nothing is selected, ui is not present...),
-        uses the playback range.
-        
-        Returns False if both failed.
-        """
-        try:
-            s, e = self.playblast_panel.manager.get_selected_frame_range()
-        except playblast_manager.PlayblastError:
-            return self.on_set_range_from_playback()
-        self.set_range(s, e)
-        return True
     
     def on_set_range_from_anim(self):
         """
@@ -457,7 +439,7 @@ class PlayBlastParams(CtrlWidget):
         Returns False on fail.
         """
         try:
-            s, e = self.playblast_panel.manager.get_animation_range()
+            s, e = self.playblast_panel.manager.get_global_range()
         except playblast_manager.PlayblastError:
             traceback.print_exc()
             return False
@@ -730,9 +712,6 @@ class PlayblastHistory(QtWidgets.QTableWidget):
         global_pos = self.mapToGlobal(pos)
         menu.exec_(global_pos)
 
-    def on_load_selected_range(self):
-        self._infos_from_item(self.currentItem())
-    
     def on_delete_selected(self):
         """
         Deletes the selected blast

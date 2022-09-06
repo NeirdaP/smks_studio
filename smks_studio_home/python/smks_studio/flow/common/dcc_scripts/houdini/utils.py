@@ -192,13 +192,23 @@ def set_frame_range(start_frame, end_frame):
     hou.setFrame(start_frame)
 
 
-def get_frame_range():
+def get_playback_range():
     """
-    Gets the frame range of the current scene
+    Gets the playback range of the current scene
     :return: frame range (first_frame, last_frame)
     :rtype: tuple(int, int)
     """
     return hou.playbar.playbackRange()
+
+
+def get_frame_range():
+    """
+    Gets the global frame range of the current scene
+    :return: frame range (first_frame, last_frame)
+    :rtype: tuple(int, int)
+    """
+
+    return hou.playbar.frameRange()
 
 
 def get_frame_rate():

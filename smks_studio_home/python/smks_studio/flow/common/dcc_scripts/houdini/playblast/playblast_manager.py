@@ -109,7 +109,7 @@ class HoudiniBlastManager(PlayblastManager):
 
     def _do_blast(self, blast_type, blast):
         """
-        :param type: must be one of .cmds.MOV / .cmds.SEQ
+        :param type: must be one of MOV / SEQ
         :param (BlastInfos) blast: object that contain all the UI setting parameters
         """
         path = blast.get_file_path().split('.', 1)[0]
@@ -168,24 +168,19 @@ class HoudiniBlastManager(PlayblastManager):
             if not os.path.exists(directory):
                 os.makedirs(directory)
 
-            cur_desktop = hou.ui.curDesktop()
-            scene_viewer = hou.paneTabType.SceneViewer
-            scene = cur_desktop.paneTabOfType(scene_viewer)
-            scene.flipbookSettings().stash()
-            viewport = scene.curViewport()
-            flip_book_options = scene.flipbookSettings()
-            geometry_viewport_settings = viewport.settings()
+            scene = utils.get_scene()
+            flip_book_settings = utils.get_flipbook_settings()
+            viewport_settings = utils.get_viewport_settings()
 
-            flip_book_options.output("{}.$F4.jpg".format(path))  # Provide flipbook full path with padding.
-            flip_book_options.frameRange((start, end))
-            flip_book_options.useResolution(scale)
-            flip_book_options.resolution((width, height))
+            flip_book_settings.output("{}.$F4.jpg".format(path))  # Provide flipbook full path with padding.
+            flip_book_settings.frameRange((start, end))
+            flip_book_settings.useResolution(scale)
+            flip_book_settings.resolution((width, height))
             visible_types_value = getattr(hou.flipbookObjectType, display_types)
-            flip_book_options.visibleTypes(visible_types_value)
-            geometry_viewport_settings.setAmbientOcclusion(True)
-            if geometry_viewport_settings.ambientOcclusion:
-                geometry_viewport_settings.setLighting(hou.viewportLighting.HighQuality)
-            scene.flipbook(scene.curViewport(), flip_book_options)
+            flip_book_settings.visibleTypes(visible_types_value)
+            if viewport_settings.ambientOcclusion:
+                viewport_settings.setLighting(hou.viewportLighting.HighQuality)
+            scene.flipbook(scene.curViewport(), flip_book_settings)
 
     def _apply_playblast_display_options(self, display_options):
         display_options_instances = []
@@ -264,7 +259,7 @@ class HoudiniBlastManager(PlayblastManager):
 
     def get_scene_frame_range(self):
         from smks_studio.flow.common.dcc_scripts.houdini import utils
-        return utils.get_frame_range()
+        return utils.get_playback_range()
 
     def get_display_configs(self):
         return {"Visible": "Visible",
@@ -300,3 +295,11 @@ class HoudiniBlastManager(PlayblastManager):
     def _restore_display_overrides(self, restore_data):
         utils.set_display_ortho_grid(restore_data["ortho_grid"])
         utils.set_display_reference_plane(restore_data["reference_plane"])
+
+    def get_global_range(self):
+        start, end = utils.get_frame_range()
+        return int(start), int(end)
+
+    def get_playback_range(self):
+        start, end = utils.get_playback_range()
+        return int(start), int(end)

@@ -19,10 +19,10 @@ class PlayblastError(RuntimeError):
     pass
 
 
-class _DisplayOption(object):
+class DisplayOption(object):
 
     def __init__(self):
-        super(_DisplayOption, self).__init__()
+        super(DisplayOption, self).__init__()
         
         self.w = None
         self.active = True
@@ -56,9 +56,17 @@ class _DisplayOption(object):
         self.update_controls()
 
     def _store_to_restore(self):
+        """
+        You can implement this by giving the param to be restored from your dcc to self._to_restore
+        This should be then use in the self._restore method
+        """
         self._to_restore = None
 
     def _apply(self):
+        """
+        Implement this by applying the changes of this display option depending on self.active
+        Call self._store_to_restore before applying the changes to store the current value so it will be restored later
+        """
         raise NotImplementedError()
 
     def apply(self):
@@ -68,6 +76,10 @@ class _DisplayOption(object):
         self._apply()
 
     def _restore(self):
+        """
+        Implement this by restoring the dcc's param with what is stored in self._to_restore
+        (self._to_restore should be set in the _store_to_restore method)
+        """
         raise NotImplementedError()
 
     def restore(self):
@@ -77,7 +89,7 @@ class _DisplayOption(object):
         return self._restore()
 
 
-class AmbientOcclusionDisplayOption(_DisplayOption):
+class AmbientOcclusionDisplayOption(DisplayOption):
 
     def name(self):
         return 'Ambient Occlusion'
@@ -86,17 +98,8 @@ class AmbientOcclusionDisplayOption(_DisplayOption):
         self.active = True
         self.update_controls()
 
-    def _store_to_restore(self):
-        raise NotImplementedError()
 
-    def _apply(self):
-        raise NotImplementedError()
-
-    def _restore(self):
-        raise NotImplementedError()
-
-
-class MotionBlurDisplayOption(_DisplayOption):
+class MotionBlurDisplayOption(DisplayOption):
 
     def name(self):
         return 'Motion Blur'
@@ -105,17 +108,8 @@ class MotionBlurDisplayOption(_DisplayOption):
         self.active = False
         self.update_controls()
 
-    def _store_to_restore(self):
-        raise NotImplementedError()
 
-    def _apply(self):
-        raise NotImplementedError()
-
-    def _restore(self):
-        raise NotImplementedError()
-
-
-class DepthOfFieldDisplayOption(_DisplayOption):
+class DepthOfFieldDisplayOption(DisplayOption):
 
     def name(self):
         return 'Depth Of Field'
@@ -124,17 +118,8 @@ class DepthOfFieldDisplayOption(_DisplayOption):
         self.active = False
         self.update_controls()
 
-    def _store_to_restore(self):
-        raise NotImplementedError()
 
-    def _apply(self):
-        raise NotImplementedError()
-
-    def _restore(self):
-        raise NotImplementedError()
-
-
-class AntiAliasingDisplayOption(_DisplayOption):
+class AntiAliasingDisplayOption(DisplayOption):
 
     def name(self):
         return 'Anti-Aliasing'
@@ -143,43 +128,33 @@ class AntiAliasingDisplayOption(_DisplayOption):
         self.active = True
         self.update_controls()
 
-    def _store_to_restore(self):
-        raise NotImplementedError()
-
-    def _apply(self):
-        raise NotImplementedError()
-
-    def _restore(self):
-        raise NotImplementedError()
-
 
 class BlastInfos(object):
     """
-    This class is a data structure containing parameters used for the Blast creation. It can be serialized and used to
-    create the Blast in another Maya (asynchronously with Mayapy for example)
+    This class is a data structure containing parameters used for the Blast creation.
     """
 
     INFO_ATTRS = (
-        'user',
-        'scene_path',
-        'type',
-        'start',
-        'end',
-        'width',
-        'height',
-        'scale',
-        'bg_color',
-        'sounds',
-        'camera',
-        'display_types',
-        'display_options',
-        'hud_options',
-        'timestamp',
-        'published_version',
-        'meta_file',
-        'sounds_files',
-        'use_sequencer',
-        'display_grid',
+        "user",
+        "scene_path",
+        "type",
+        "start",
+        "end",
+        "width",
+        "height",
+        "scale",
+        "bg_color",
+        "sounds",
+        "camera",
+        "display_types",
+        "display_options",
+        "hud_options",
+        "timestamp",
+        "published_version",
+        "meta_file",
+        "sounds_files",
+        "use_sequencer",
+        "display_grid",
         "frame_rate"
     )
 
@@ -401,48 +376,6 @@ class PlayblastManager(object):
     the blast sound if one is used and its montage info (start, end, ...)
     """
 
-    ALL_DISPLAY_OPTION_TYPES = (
-        AmbientOcclusionDisplayOption,
-        AntiAliasingDisplayOption,
-        MotionBlurDisplayOption,
-        DepthOfFieldDisplayOption,
-    )
-
-    _DISPLAY_TYPE_TO_MENU_NAME = {
-        'NURBSCurves': 'NurbsCurvesItemPB',
-        'NURBSSurfaces': 'NurbsSurfacesItemPB',
-        'PolyMeshes': 'PolymeshesItemPB',
-        'SubdivSurfaces': 'SubdivSurfacesItemPB',
-        'Planes': 'PlanesItemPB',
-        'Lights': 'LightsItemPB',
-        'Cameras': 'CamerasItemPB',
-        'Joints': 'JointsItemPB',
-        'IKHandles': 'IkHandlesItemPB',
-        'Deformers': 'DeformersItemPB',
-        'Dynamics': 'DynamicsItemPB',
-        'Particle Instancers': 'ParticleInstancersItemPB',
-        'Fluids': 'FluidsItemPB',
-        'HairSystems': 'HairSystemsItemPB',
-        'Follicles': 'FolliclesItemPB',
-        'NCloths': 'NClothsItemPB',
-        'NParticles': 'NParticlesItemPB',
-        'NRigids': 'NRigidsItemPB',
-        'DynamicConstraints': 'DynamicConstraintsItemPB',
-        'Locators': 'LocatorsItemPB',
-        'Dimensions': 'DimensionsItemPB',
-        'Pivots': 'PivotsItemPB',
-        'Handles': 'HandlesItemPB',
-        'Textures': 'TexturesItemPB',
-        'Strokes': 'StrokesItemPB',
-        'MotionTrails': 'MotionTrailsItemPB',
-        'CVs': 'NurbsCVsItemPB',
-        'Hulls': 'NurbsHullsItemPB',
-        'Grid': 'GridItemPB',
-        'HUD': 'HUDItemPB',
-        'SelectionHighlighting': 'SelectionItemPB',
-    }
-    ALL_DISPLAY_TYPES = _DISPLAY_TYPE_TO_MENU_NAME.keys()
-
     def __init__(self,
                  montage_range_value,
                  play_seq_action,
@@ -494,7 +427,7 @@ class PlayblastManager(object):
         'block_size', ...)
         :param use_sequencer: Use the maya camera sequencer to make the blast
         :param display_grid: Show the grid inside the blast
-        :return: the created blast info (see BlastInfo)
+        :return: the created blast info (see BlastInfos)
         """
         frame_rate = self.get_frame_rate()
         scene_name = self._assert_current_scene()
@@ -508,14 +441,28 @@ class PlayblastManager(object):
         return blast
 
     def get_history(self):
+        """
+        Gets the history of blast infos
+        :return: list of blasts
+        :rtype: list(BlastInfos)
+        """
         self._assert_current_scene()
         return BlastInfos.get_history(self.local_path)
 
     def _restore_display_options(self, display_options_instances):
+        """
+        Restores the display options  of the given instances
+        :param list(_DisplayOption) display_options_instances:
+        """
         for display_option in display_options_instances:
             display_option.restore()
 
     def get_montage_range(self):
+        """
+        Gets the montage range for this shot/sequence
+        :return: start frame, end frame
+        :rtype: int, int
+        """
         scene_frame_range = self.get_scene_frame_range()
         if self.montage_range_value:
             self.montage_range_value.touch()
@@ -524,27 +471,37 @@ class PlayblastManager(object):
             return int(first), int(last)
         return scene_frame_range()
 
-    def make_blast_movie(self, blast):
-        if blast.has_mov:
-            raise PlayblastError('This blast already has a movie. Cannot overwrite it.')
-        raise PlayblastError('This function is not yet implemented')
-
-    def extract_blast_images(self, blast):
-        if blast.has_seq:
-            raise PlayblastError('This blast already has images. Cannot overwrite it.')
-        raise PlayblastError('This function is not yet implemented')
-
     def view_blast_seq(self, blast):
+        """
+        Called when double clicking a blast in the blast manager
+        :param BlastInfos blast: blast to open
+        """
         self.play_seq_action.run(blast.seq_path())
 
     def view_blast_movie(self, blast):
+        """
+        Obsolete, we had the option to blast a movie instead of image sequence in the past, but not anymore
+        :param BlastInfos blast: blast to open
+        """
         self.play_movie_action.run(blast.movie_path())
 
     def explore_blast(self, blast):
+        """
+        Called when clicking "Explore Blast" in the right click menu of a blast in the Blast Manager
+        Opens a Windows explorer at the stored location of the blast
+        :param BlastInfos blast: blast to explore
+        """
         from smks_studio.utils.file import open_file_manager
         open_file_manager(blast.path)
 
     def check_blast(self, blast):
+        """
+        Called by the gui to know if the blast is publishable or not
+        :param BlastInfos blast:
+        :return: True or False depending if the blast is publishable, and a message to be displayed
+                                                            (Nothing displayed if message is empty)
+        :rtype: bool, str
+        """
         warning = ''
         if not os.path.isfile(blast.scene_path):
             warning = 'This blast has no corresponding scene (may be a asynchronous blast) ' \
@@ -565,6 +522,11 @@ class PlayblastManager(object):
         return True, warning
 
     def publish_blast(self, blast, action_params):
+        """
+        Publishes the blast with the given params
+        :param BlastInfos blast: Blast to publish
+        :param dict action_params: Action params to set to the publish blast action
+        """
 
         self.save_file()
 
@@ -581,28 +543,34 @@ class PlayblastManager(object):
             raise
         blast.write_info(allow_overwrite=True)
 
-    def _apply_playblast_display_options(self, display_options):
-        raise NotImplementedError()
-
     def get_scene_frame_range(self):
+        """
+        Implement this by returning the scene frame range with dcc functions
+        :return: start frame, end frame
+        :rtype: int, int
+        """
         raise NotImplementedError()
 
     def get_frame_rate(self):
         raise NotImplementedError()
 
-    def _get_camera(self):
-        raise NotImplementedError()
-
     def _assert_current_scene(self):
         raise NotImplementedError()
 
-    def get_selected_frame_range(self):
-        raise NotImplementedError()
-
-    def get_animation_range(self):
+    def get_global_range(self):
+        """
+        Implement this by returning the animation frame range from the time slider
+        :return: start frame and end frame
+        :rtype: int, int
+        """
         raise NotImplementedError()
 
     def get_playback_range(self):
+        """
+        Implement this by returning the playback range from the time slider
+        :return: start frame and end frame
+        :rtype: int, int
+        """
         raise NotImplementedError()
 
     def check_context(self, type, camera, sounds, start, end, width, height,
@@ -610,97 +578,94 @@ class PlayblastManager(object):
                       display_types, display_options, hud_options, use_sequencer=False, display_grid=False):
         raise NotImplementedError()
 
-    def blast_missing_range(self, blast):
-        raise NotImplementedError()
-
-    def _get_visible_model_panel(self):
-        raise NotImplementedError()
-
-    def _set_camera(self, camera):
-        raise NotImplementedError()
-
-    def _apply_playblast_display(self, display_types):
-        raise NotImplementedError()
-
-    def _apply_cam_overrides(self):
-        raise NotImplementedError()
-
-    def _apply_display_overrides(self, display_grid=False):
-        raise NotImplementedError()
-
-    def _apply_background_overrides(self, bg_color):
-        raise NotImplementedError()
-
-    def _clear_hud(self):
-        raise NotImplementedError()
-
-    def display_lower_left_hud(self, display_class, hud_options):
-        raise NotImplementedError()
-
-    def display_lower_right_hud(self, display_class, hud_options, start, end):
-        raise NotImplementedError()
-
-    def display_upper_right_hud(self, display_class, hud_options, camera):
-        raise NotImplementedError()
-
-    def _add_playblast_hud(self, camera, start, end, hud_options):
-        raise NotImplementedError()
-
-    def _restore_camera(self, restore_data):
-        raise NotImplementedError()
-
-    def _restore_cam_overrides(self, restore_data):
-        raise NotImplementedError()
-
-    def _restore_display_overrides(self, restore_data):
-        raise NotImplementedError()
-
-    def _restore_background_overrides(self, restore_data):
-        raise NotImplementedError()
-
-    def _restore_hud_overrides(self, restore_data):
-        raise NotImplementedError()
-
-    @contextlib.contextmanager
-    def _blast_context(self, cam, start, end, display_types,
-                       bg_color, display_options, hud_options, display_grid):
-        raise NotImplementedError()
-
-    def eval_camera_focal(self, camera, frame):
-        raise NotImplementedError()
-
-    def _make_meta_data_file(self, blast):
-        raise NotImplementedError()
-
-    def _do_one_blast(self, path, type, camera, sounds, start, end, display_types, bg_color,
-                      display_options, hud_options, display_grid, width, height, scale):
-        raise NotImplementedError()
-
     def get_display_configs(self):
+        """
+        Implement this by returning a dict of configs for display
+        The key should be the name of the mode of display (used in the gui for choices)
+        The value should be the dcc's specific attributes that you will use to toggle this mode
+        E.G:
+        >>> return {"Visible": "Visible",
+        >>>         "Geo Only": "GeoOnly",
+        >>>         "Geo Excluded": "GeoExcluded",
+        >>>         "All": "AllObjects"}
+        :return: dict of display configs
+        :rtype: dict
+        """
         raise NotImplementedError()
 
     def _do_blast(self, blast_type, blast):
         raise NotImplementedError()
 
     def get_render_size(self):
+        """
+        Implement this by returning the render size in the render settings of your dcc
+        :return: width, height
+        :rtype: int, int
+        """
         raise NotImplementedError()
 
     def get_default_camera(self):
+        """
+        Default camera used when opening the blast manager
+        :return: default camera
+        :rtype: str
+        """
         return self.default_camera
 
     def get_available_cameras(self):
-        raise NotImplementedError()
-
-    def sequencer_is_available(self):
+        """
+        Implement this by returning a list of camera names that are currently available in the scene
+        :return: list of cameras
+        :rtype: list(str)
+        """
         raise NotImplementedError()
 
     def get_default_audio(self):
-        return "*"
+        """
+        Implement this by returning the default audio that will be used when opening the blast manager
+        :return: default audio
+        :rtype: str
+        """
+        raise NotImplementedError()
 
     def get_available_audios(self):
+        """
+        Implement this by returning a list of audio names that are currently available in the scene
+        If you don't want to handle audio, return an empty list
+        :return: list of audios
+        :rtype: list(str)
+        """
         raise NotImplementedError()
 
     def save_file(self):
+        """
+        Implement this by saving the current scene with the dcc's function
+        Used when publishing a blast in the publish_blast method
+        """
         NotImplementedError()
+
+    def get_bg_color_options(self):
+        """
+        Implement this by returning a dict of colors
+        The key should be the name of the colors (This will be used by the gui for displaying choices of colors)
+        The value a tuple for the corresponding rgb color (This will be used by the gui for the background of
+        the line edit, and should be used for coloring the background of the dcc).
+        E.G:
+
+        >>> return{
+        >>>    "Red": (255, 0, 0),
+        >>>    "Green": (0, 255, 0),
+        >>>    "Blue": (0, 0, 255),
+        >>>    "Black": (0, 0, 0),
+        >>>    "Dark Grey": (100, 100, 100),
+        >>>    "Light Grey": (150, 150, 150),
+        >>>    "White": (255, 255, 255)
+        >>>}
+
+        :return: dict of colors
+        :rtype: dict
+        """
+        raise NotImplementedError()
+
 
 

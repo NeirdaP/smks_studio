@@ -218,6 +218,9 @@ class MayaBlastManager(PlayblastManager):
         return maya_scene
 
     def get_selected_frame_range(self):
+        """
+        Not used anymore
+        """
         maya = self._get_maya()
 
         try:
@@ -237,7 +240,7 @@ class MayaBlastManager(PlayblastManager):
 
         return start, end
 
-    def get_animation_range(self):
+    def get_global_range(self):
         maya = self._get_maya()
 
         try:
