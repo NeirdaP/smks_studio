@@ -233,6 +233,8 @@ class ProdTrackerSettings(SmksObject):
     sequence_name = flow.Param("_SEQ")
     layout_task_name = flow.Param("Layout")
     anim_task_name = flow.Param("Animation")
+    fx_task_name = flow.Param("FX 3D")
+    fx_render_task_name = flow.Param("Render FX")
     lighting_task_name = flow.Param("Lighting")
     lighting_render_task_name = flow.Param("Render Lighting")
     anim_blocking_task_name = flow.Param("Blocking")
