@@ -572,7 +572,7 @@ class KitsuClient(ProdTrackerClient):
         return list_path
 
     @handle_route_error
-    def add_preview(self, task, preview_file, is_main_preview=False, task_status=None,
+    def add_preview(self, task, preview_file, is_main_preview=True, task_status=None,
                     comment=""):
         """
         :param dict/str task: Task dict or task id
