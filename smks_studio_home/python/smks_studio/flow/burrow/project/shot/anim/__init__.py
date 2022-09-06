@@ -384,7 +384,7 @@ class BaseMayaContextTools(MayaContext):
     pull_range = flow.Child(UpdateRangeClientAction)
     push_range = flow.Child(SaveRangeClientAction)
     create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
-    playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label="SupaBlast Manager")
+    playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label="Supa Blast Manager")
     update_inputs = flow.Child(UpdateInputsAction)
     synchro_casting = flow.Child(SynchronizeCasting)
     actors_manager = flow.Child(ShowActorsManager)
