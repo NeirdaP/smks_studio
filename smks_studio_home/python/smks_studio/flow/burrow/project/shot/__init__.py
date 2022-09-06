@@ -732,7 +732,9 @@ class Shot(TasksGroupTask):
             cameras = ["CM_{}:camShape".format(self._sequence.name()),  # for Maya
                        "CM_{}:cameraShape".format(self._sequence.name()),  # for Maya
                        "CM_{}:cam".format(self._sequence.name()),  # for Blender
-                       "CM_{}:camera".format(self._sequence.name())]  # for Blender
+                       "CM_{}:camera".format(self._sequence.name()),  # for Blender
+                       "CM_{}_cameraShape".format(self._sequence.name())]  # for Houdini
+
         casting_camera = self.find_casting_camera()
         if casting_camera:
             cameras.append("{}:*Shape".format(casting_camera.namespace.get()))

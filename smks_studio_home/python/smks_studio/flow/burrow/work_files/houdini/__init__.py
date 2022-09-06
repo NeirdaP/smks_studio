@@ -516,7 +516,7 @@ class HoudiniFXWork(HoudiniWork):
     """
     Contains a houdini cache system to pull/push/validate caches
     """
-    _shot = flow.Parent(2)
+    _shot = flow.Parent(4)
     cache = flow.Child(HoudiniFxCache)
     tools = flow.Child(HoudiniFxContext).ui(hidden=True)
     pull_cache = flow.Child(PullCacheActionMirror).ui(hidden=True)
@@ -744,7 +744,8 @@ class HoudiniFXWork(HoudiniWork):
             if isinstance(opt, CameraBaked):
                 self._task.inputs.add_input_from_product(opt)
 
-
+    def get_montage(self):
+        return self._shot.montage
 
 
 
