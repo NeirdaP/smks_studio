@@ -114,7 +114,6 @@ def install_maya_python_environment():
             big_print("WARNING:", e)
 
 
-
 def install_blender_environment():
     python_dir = get_effective_python_dir()
     try:
@@ -125,3 +124,13 @@ def install_blender_environment():
         except RuntimeError as e:
             big_print("WARNING:", e)
 
+
+def install_houdini_python_environment():
+    python_dir = get_effective_python_dir()
+    try:
+        install_environment(python_dir, CORE_ENV)
+    except RuntimeError:
+        try:
+            install_environment(python_dir, NO_QT_ENV)
+        except RuntimeError as e:
+            big_print("WARNING:", e)

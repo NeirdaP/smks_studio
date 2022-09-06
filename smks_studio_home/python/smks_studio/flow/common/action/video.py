@@ -403,30 +403,30 @@ class ConvertVideo(object):
 
     @classmethod
     def get_pattern_from_sequence_directory(cls, source_path):
+        from smks_studio.utils.file import (
+            get_ffmpeg_sequence_pattern, is_image, get_frame_id
+        )
+
         pattern = ''
-        start = 0
-        start_number, end_number = -1, -1
+        pattern_base = ''
+        start = -1
         source_path = source_path.strip()
         if not os.path.isdir(source_path):
-            return start, pattern
+            pattern = os.path.basename(source_path)
+            if '%' not in pattern:
+                pattern = get_ffmpeg_sequence_pattern(pattern)
+            pattern_base = pattern.split('.', 1)[0]
+            source_path = os.path.dirname(source_path)
+
         for file in os.listdir(source_path):
-            for img_ext in cls.IMG_EXT:
-                if file.lower().endswith(img_ext):
-                    if pattern:
-                        if not file.startswith(pattern[:start_number-1]):
-                            break
-                        start = min(start, int(file[start_number + 1:end_number + 1]))
-                        continue
-                    for i in range(len(file)-1, 0, -1):
-                        if file[i].isdigit():
-                            end_number = start_number = i
-                            while file[start_number].isdigit():
-                                start_number = start_number - 1
-                            break
-                    if start_number > 0:
-                        pattern = file[:start_number+1] + '%' + '0%dd' % (end_number-start_number) + file[end_number+1:]
-                        start = int(file[start_number+1:end_number+1])
-        return start, pattern
+            if is_image(file):
+                if not pattern_base:
+                    pattern = get_ffmpeg_sequence_pattern(file)
+                    pattern_base = pattern.split('.', 1)[0]
+                if file.startswith(pattern_base):
+                    frame = get_frame_id(file)
+                    start = min(start, frame) if start >= 0 else frame
+        return start, os.path.join(source_path, pattern)
 
     @classmethod
     def find_audio_file(cls, source_path):
@@ -495,12 +495,12 @@ class ConvertVideo(object):
 
     @classmethod
     def get_bounded_sequence_info(cls, source_path, frame_rate, start, end):
-        from smks_studio.utils.file import get_sequence_pattern
+        from smks_studio.utils.file import get_ffmpeg_sequence_pattern
         import subprocess
         import re
 
         result = {}
-        source_path = get_sequence_pattern(source_path)
+        source_path = get_ffmpeg_sequence_pattern(source_path)
         result["pattern"] = source_path
         result["start"] = start
         result["duration"] = end - start
@@ -557,10 +557,18 @@ class ConvertVideo(object):
                     "{text_parameter}" \
                    "'{stream_label}"
         return base_cmd.format(
-            stream_label=stream_label, font=font.replace(":", "\\:").replace("'", "\\'"),
+            stream_label=stream_label, font=font.replace(":", "\\:"),
             font_size=font_size, x=x, y=y,
             font_color=font_color, text_parameter=text_filter_parameter
         )
+
+    @classmethod
+    def _normalize_text_for_drawtext(cls, text):
+        return text.replace("\\", "\\\\") \
+            .replace('"', '""') \
+            .replace("'", "''") \
+            .replace("%", "\\%") \
+            .replace(":", "\\:")
 
     @classmethod
     def generate_drawtext_filter(cls, text, font="Arial", font_size=18, x="0", y="0",
@@ -581,7 +589,7 @@ class ConvertVideo(object):
         :return: a "drawtext" complex filter for ffmpeg command line options
         :rtype: str
         """
-        text = text.replace(":", "\\:").replace("'", "\\'")
+        text = cls._normalize_text_for_drawtext(text)
         return cls._generate_drawtext_filter(
             "text={}".format(text), font, font_size,
             x, y, font_color, stream_label
@@ -674,14 +682,14 @@ class ConvertVideo(object):
             args += ["-loglevel", "warning"]
             args += ["-stats"]
 
-        if os.path.isdir(source_path):
+        if os.path.isdir(source_path) or '*' in source_path or '%' in source_path:
             args += ['-f', 'image2']
             if frame_rate:
                 args += ['-r', str(frame_rate)]
             start_frame, pattern = cls.get_pattern_from_sequence_directory(source_path)
             if not pattern:
                 raise RuntimeError("Cannot find images in %r" % source_path)
-            if not sound_file:
+            if not sound_file and os.path.isdir(source_path):
                 sound_file = cls.find_audio_file(source_path)
             source_path = os.path.join(source_path, pattern)
             args += ['-start_number', str(start_frame)]
@@ -1471,10 +1479,10 @@ class ConvertVideoAction(EditAction):
     EDITOR_NAME = 'FFmpeg'
 
     conversion_preset = flow.Param("", ConversionPreset).watched()
-    parameters = flow.Child(ConversionParameters)
     export_path = flow.Param("").ui(editor='path', mode='d')
     export_name = flow.Param("")
     verbose = flow.BoolParam(True).ui(tooltip="disable it to hide process message")
+    parameters = flow.Child(ConversionParameters)
 
     FAIL, CANCEL, OK = "Cancel", "Hmmm finally, Don't do that", "Time to Export !"
 
@@ -1541,11 +1549,11 @@ class ConvertVideoAction(EditAction):
                     mins, seconds = ('%02d' % int(seconds / 60)), ('%02d' % (seconds % 60))
             else:
                 info = ConvertVideo.get_video_info(path)
-                if info:
+                if "minutes" in info:
                     mins, seconds = info['minutes'], info['seconds']
-                    if not width:
-                        width = info.get("width", width)
-                        height = info.get("height", height)
+                if not width and "width" in info:
+                    width = info.get("width", width)
+                    height = info.get("height", height)
 
             if width and height:
                 self.export_name.set("%s[%sx%s_%smin%s].%s" % (
@@ -1644,14 +1652,18 @@ class ConvertVideoAction(EditAction):
 
     def run(self, button):
         import subprocess
+        import re
         from smks_studio.utils.process import watch_process
 
         if button in [self.CANCEL, self.FAIL]:
             return
 
-        if '<' in self.export_name.get() or '>' in self.export_name.get():
-            self.message.set("<font color='#F05656'>Please set a valid filename !</font>")
-            return self.get_result(close=False)
+        name = self.export_name.get()
+
+        if '<' in name or '>' in name:
+            matcher = re.compile(r"<.*>")
+            name = matcher.sub("", name)
+            self.export_name.set(name)
 
         self.message.set('Running the %s.' % (self.EDITOR_NAME,))
 

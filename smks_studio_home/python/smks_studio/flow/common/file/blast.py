@@ -7,6 +7,7 @@
 import os
 import logging
 
+import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
 from smks_kabaret.flow import SmksObject
 
 import kabaret.flow as flow
@@ -36,7 +37,7 @@ def render_blast(
     import logging
 
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
-    from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_manager
+    from smks_studio.flow.common.dcc_scripts.playblast import playblast_manager
 
     NB_STEPS = 10
 
@@ -51,10 +52,10 @@ def render_blast(
     maya_assets_module.open_scene(anim_scene, maya_settings, worker.message)
     try:
         worker.set_progress(2, NB_STEPS, 'Render Blast')
-        manager = playblast_manager.PlayBlastManager(None, None, None, None, None, None, camera_name, blast_path, anim_scene)
+        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(None, None, None, None, None, None, camera_name, blast_path, anim_scene)
         blast = manager.blast(type=playblast_manager.SEQ, camera=camera_name, sound=sound_name, start=first, end=last,
                               width=width, height=height,
-                              scale=scale, bg_color=bg_color, supa_distord_compatible=False,
+                              scale=scale, bg_color=bg_color,
                               display_types=display_types, display_options=display_options, hud_options=[])
         blast_path = blast.seq_path()
         file_pattern = blast.seq_pattern()
@@ -597,10 +598,13 @@ class PublishBlastAction(flow.Action):
         import shutil
         log = logging.getLogger('kabaret.smks_studio.maya')
 
-        publish_message = blast_info['publish_message']
-        src_path = blast_info['blast_path']
-        src_pattern = blast_info['blast_pattern']
-        meta_file = blast_info.get('meta_file')
+        publish_message = blast_info["publish_message"]
+        shots_by_status = blast_info["shots_by_status"]
+        status = blast_info["status"]
+        task_type = blast_info["task_type"]
+        src_path = blast_info["blast_path"]
+        src_pattern = blast_info["blast_pattern"]
+        meta_file = blast_info.get("meta_file")
         if meta_file and not os.path.isfile(meta_file):
             meta_file = None
         sounds_files = blast_info.get('sounds_files') or []
@@ -634,6 +638,30 @@ class PublishBlastAction(flow.Action):
         else:
             blast_folder.do_validate_last_version()
 
+        self._blast.get_task().status.set(status)
+        send_to_prod_tracker = self._blast.send_to_prod_tracker
+
+        if task_type:
+            send_to_prod_tracker.anim_type.set(task_type)
+
+        prod_tracker_task_id = send_to_prod_tracker.get_prod_tracker_task_id()
+
+        if shots_by_status:
+            send_to_prod_tracker.send_to_prod_tracker_by_status(prod_tracker_task_id,
+                                                                status=status.lower(),
+                                                                shots_by_status=shots_by_status,
+                                                                preset=None,
+                                                                comment=publish_message)
+
+        else:
+            send_to_prod_tracker.publish_message.set(publish_message)
+            send_to_prod_tracker.task_status.set(status)
+
+            if task_type:
+                send_to_prod_tracker.anim_type.set(task_type)
+
+            send_to_prod_tracker.run("OK")
+
         log.info("Publish succeed !")
     
     def run(self, blast_info):
@@ -652,11 +680,12 @@ class PublishBlastAction(flow.Action):
         import time
         vs_system = self.root().project().versioning_system()
 
-        publish_message = blast_info['publish_message']
-        validate = blast_info['validate']
+        publish_message = blast_info["publish_message"]
+        validate = blast_info["validate"]
         # Publish the scene with the auto versions
         anim_scene = self._blast.get_scene()
         locker, is_you = vs_system.get_locker(anim_scene)
+
         if locker:
             try:
                 anim_scene.do_publish(publish_message, validate)

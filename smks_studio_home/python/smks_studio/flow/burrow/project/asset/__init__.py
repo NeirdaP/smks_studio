@@ -152,11 +152,12 @@ class ChangeAssetTypeAction(ChangeTaskTypeAction):
 
 
 class PackValue(flow.values.ChoiceValue):
+    parent = flow.Parent()
     ICON = "package"
 
     def choices(self):
         project = self.root().project()
-        packs = ["Main Pack"]
+        packs = [project.name()]
         for film in project.films.mapped_names():
             packs.append(film)
 
@@ -164,11 +165,17 @@ class PackValue(flow.values.ChoiceValue):
 
 
 class ChangePack(SmksAction):
+    from smks_kabaret.flow import SmksRelative
     _asset = flow.Parent()
-    pack = flow.Param("", PackValue)
+    _assets = flow.Parent(2)
+    pack = SmksRelative()
 
     ICON = "package"
 
+    def get_child_relative_oid(self, relation):
+        if relation is ChangePack.pack:
+            # be sure to use correctly class attributes cause it refer to the Relation
+            return self._assets.add_task.pack.oid()
     def needs_dialog(self):
         return True
 
@@ -228,7 +235,7 @@ class Asset(TasksGroupTask):
     source_name = flow.Param('').ui(hidden=True)
     ingest = flow.Child(IngestAction).ui(hidden=True)
     status = flow.Param("").ui(hidden=True)
-    pack = flow.Param("Main Pack").ui(hidden=True)
+    pack = flow.Param("").ui(hidden=True)
     connected = flow.BoolParam(False).ui(hidden=True)
 
     sources = flow.Child(AssetSourcesFolder)
@@ -250,6 +257,7 @@ class Asset(TasksGroupTask):
 
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
+        self.pack.set_default_value(self.root().project().name())
         try:
             self.tasks.get_mapped("Product_Creation")
         except flow.MappedNameError:
@@ -269,10 +277,11 @@ class Asset(TasksGroupTask):
         self.connected.set(False)
 
     def change_pack(self, pack_name):
+        project = self.root().project()
         self.pack.set(pack_name)
         if self.is_asset_connected():
-            prod_tracker = self.root().project().production_tracker_client()
-            if pack_name == "Main Pack":
+            prod_tracker = project.production_tracker_client()
+            if pack_name == project.name():
                 pack_name = None
             prod_tracker.change_pack(self.name(), pack_name)
 
@@ -1527,8 +1536,15 @@ class MakeUbiDelivery(CopyAssetsAction):
 
 class AddAsset(AddTask):
 
-    pack = flow.Param("", PackValue)
-    connect_to_prod_tracker = flow.Param(True, SendToProdTrackerValue)
+    pack = flow.Param("", PackValue).ui(tooltip="Define specific pack for this asset, \n"
+                                                "for now, existing packs corresponds to movies,\n"
+                                                "set it to the name of the project if you don't want "
+                                                "to assign it to a specific pack")
+
+    connect_to_prod_tracker = flow.Param(True, SendToProdTrackerValue).ui(tooltip="Ensure asset exists "
+                                                                                  "in production tracker, "
+                                                                                  "and links it to the "
+                                                                                  "corresponding asset in kabaret")
 
     def run(self, button):
         super(AddAsset, self).run(button)
@@ -1584,11 +1600,12 @@ class Assets(Tasks):
         return columns
     
     def _fill_row_cells(self, row, task):
+        from smks_studio.utils import color
         super(Assets, self)._fill_row_cells(row, task)
         if task.connected.get():
-            message = "<font color=green>Yes<font/>"
+            message = "<font color={}>Yes<font/>".format(color.VALID_COLOR)
         else:
-            message = "<font color=gray>No<font/>"
+            message = "<font color={}>No<font/>".format(color.SECONDARY_COLOR)
         row["Pack"] = task.pack.get()
         row["Connected"] = message
 

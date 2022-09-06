@@ -29,13 +29,11 @@ class EnvironmentsMap(flow.DynamicMap):
         'Blender': BlenderEnvironments,
         'Maya': MayaEnvironments,
         'Nuke': NukeEnvironments,
-        'Mari': MariEnvironments,
         'AfterEffects': AfterEffectsEnvironments,
         'Photoshop': PhotoshopEnvironments,
-        'Vrak': VrakEnvironments,
-        'ZBrush': ZBrushEnvironment,
         'Substance': SubstanceEnvironments,
         'Houdini': HoudiniEnvironments,
+        'Vrak': VrakEnvironments,
     }
 
     def __init__(self, parent, name):
@@ -185,7 +183,7 @@ class EnvironmentManager(SmksObject):
 
     add_custom_environment = flow.Child(AddCustomEnvironment)
     remove_custom_environment = flow.Child(RemoveCustomEnvironment).ui(hidden=True)
-    environments = flow.Child(EnvironmentsMap)
+    environments = flow.Child(EnvironmentsMap).ui(expanded=True)
 
     def get_environment(self, environment_name):
         return self.environments.get_environment(environment_name)

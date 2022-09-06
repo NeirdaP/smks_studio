@@ -166,13 +166,14 @@ class KitsuClient(ProdTrackerClient):
         :param str asset_name: name of the asset
         :param str pack_name: name of the pack/episode
         """
+        gazu.asset.get_asset_by_name.clear_cache()
         asset = gazu.asset.get_asset_by_name(self.project, asset_name)
         if pack_name:
             episode = self.ensure_episode_exists(pack_name)
             source_id = episode["id"]
         else:
             source_id = None
-
+        print(asset_name)
         asset["source_id"] = source_id
         gazu.asset.update_asset(asset)
 
@@ -574,7 +575,7 @@ class KitsuClient(ProdTrackerClient):
     def add_preview(self, task, preview_file, is_main_preview=False, task_status=None,
                     comment=""):
         """
-        :param task: Task kitsu id
+        :param dict/str task: Task dict or task id
         :param preview_file: Path of the file to upload to kitsu
         :param is_main_preview:
         :param task_status: Task status short name
@@ -906,7 +907,7 @@ class KitsuClient(ProdTrackerClient):
 
     def ensure_episode_exists(self, episode_name):
         """
-        Ensure episode esists in prod tracker, if not, creates it
+        Ensure episode exists in prod tracker, if not, creates it
         :param str episode_name: name of the episode
         :return: episode dict
         :rtype: dict

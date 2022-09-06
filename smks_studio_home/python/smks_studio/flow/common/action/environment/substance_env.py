@@ -49,6 +49,8 @@ class AddSubstanceEnvironment(flow.Action):
 
 
 class SubstanceEnvironments(EditorEnvironments):
+    ICON = "substance"
+
     create_environment = flow.Child(AddSubstanceEnvironment)
 
     def environment_type(self):

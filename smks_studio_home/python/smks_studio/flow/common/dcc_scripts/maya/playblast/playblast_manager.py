@@ -1,111 +1,68 @@
-"""
-This module contains utils for creating Blast with specific parameters
-"""
-
-from __future__ import with_statement
-
 import contextlib
 import getpass
-import glob
-import os
 import logging
+import os
 import time
 
 
-MOV = 'MOV'
-SEQ = 'SEQ'
-_DISPLAY_TYPE_TO_MENU_NAME = {
-    'NURBSCurves': 'NurbsCurvesItemPB',
-    'NURBSSurfaces': 'NurbsSurfacesItemPB',
-    'PolyMeshes': 'PolymeshesItemPB',
-    'SubdivSurfaces': 'SubdivSurfacesItemPB',
-    'Planes': 'PlanesItemPB',
-    'Lights': 'LightsItemPB',
-    'Cameras': 'CamerasItemPB',
-    'Joints': 'JointsItemPB',
-    'IKHandles': 'IkHandlesItemPB',
-    'Deformers': 'DeformersItemPB',
-    'Dynamics': 'DynamicsItemPB',
-    'Particle Instancers': 'ParticleInstancersItemPB',
-    'Fluids': 'FluidsItemPB',
-    'HairSystems': 'HairSystemsItemPB',
-    'Follicles': 'FolliclesItemPB',
-    'NCloths': 'NClothsItemPB',
-    'NParticles': 'NParticlesItemPB',
-    'NRigids': 'NRigidsItemPB',
-    'DynamicConstraints': 'DynamicConstraintsItemPB',
-    'Locators': 'LocatorsItemPB',
-    'Dimensions': 'DimensionsItemPB',
-    'Pivots': 'PivotsItemPB',
-    'Handles': 'HandlesItemPB',
-    'Textures': 'TexturesItemPB',
-    'Strokes': 'StrokesItemPB',
-    'MotionTrails': 'MotionTrailsItemPB',
-    'CVs': 'NurbsCVsItemPB',
-    'Hulls': 'NurbsHullsItemPB',
-    'Grid': 'GridItemPB',
-    'HUD': 'HUDItemPB',
-    'SelectionHighlighting': 'SelectionItemPB',
-}
-ALL_DISPLAY_TYPES = _DISPLAY_TYPE_TO_MENU_NAME.keys()
+from smks_studio.flow.common.dcc_scripts.playblast.playblast_manager import PlayblastManager, PlayblastError, \
+    BlastInfos, MOV, AmbientOcclusionDisplayOption, \
+    MotionBlurDisplayOption, AntiAliasingDisplayOption, DepthOfFieldDisplayOption
 
 
-class PlayblastError(RuntimeError):
-    pass
+class MayaAmbientOcclusionDisplayOption(AmbientOcclusionDisplayOption):
+    def _store_to_restore(self):
+        import maya
+        self._to_restore = maya.cmds.getAttr("hardwareRenderingGlobals.ssaoEnable")
+
+    def _apply(self):
+        import maya
+        maya.cmds.setAttr("hardwareRenderingGlobals.ssaoEnable", self.active)
+
+    def _restore(self):
+        import maya
+        maya.cmds.setAttr("hardwareRenderingGlobals.ssaoEnable", self._to_restore)
 
 
-class _DisplayOption(object):
+class MayaMotionBlurDisplayOption(MotionBlurDisplayOption):
 
-    def __init__(self):
-        super(_DisplayOption, self).__init__()
-        
-        self.w = None
-        self.active = True
-        self._to_restore = None
+    def _store_to_restore(self):
+        import maya
+        self._to_restore = maya.cmds.getAttr("hardwareRenderingGlobals.motionBlurEnable")
 
-    def name(self):
-        raise NotImplementedError()
+    def _apply(self):
+        import maya
+        v = self.active and 1 or 0
+        maya.cmds.setAttr("hardwareRenderingGlobals.motionBlurEnable", v)
 
-    def build_controls(self, ctrl_widget, parent):
-        self.w = ctrl_widget._add_check(parent, self.name())
-        self.w.stateChanged.connect(self._on_control_change)
-        self.update_controls()
+    def _restore(self):
+        import maya
+        maya.cmds.setAttr("hardwareRenderingGlobals.motionBlurEnable", self._to_restore)
 
-    def update_controls(self):
-        if self.w is None:
-            return
-        self.w.setChecked(self.active)
 
-    def _on_control_change(self):
-        self.active = self.w.isChecked()
+class MayaDepthOfFieldDisplayOption(DepthOfFieldDisplayOption):
 
-    def set_active(self, b):
-        """
-        Tells whether the option is active or not (should be applied when blasting)
-        """
-        self.active = b and True or False
-        self.update_controls()
+    def _store_to_restore(self):
+        import maya
+        self._to_restore = {}
+        cam = self._get_camera()
+        self._to_restore['cam'] = cam
+        self._to_restore['dop'] = maya.cmds.getAttr(cam + '.depthOfField')
 
-    def set_default(self):
-        self.active = True
-        self.update_controls()
+    def _apply(self):
+        import maya
+        cam = self._to_restore['cam']
+        v = self.active and 1 or 0
+        maya.cmds.setAttr(cam + '.depthOfField', v)
 
-    def _store_to_restore(self, maya):
-        self._to_restore = None
+    def _restore(self):
+        import maya
+        cam = self._to_restore['cam']
+        value = self._to_restore['dop']
+        maya.cmds.setAttr(cam + '.depthOfField', value)
 
-    def _apply(self, maya):
-        raise NotImplementedError()
-
-    def _get_maya(self):
-        try:
-            import maya
-            import maya.cmds
-        except ImportError:
-            return None
-        return maya
-    
     def _get_camera(self):
-        maya = self._get_maya()
+        import maya
         camera = None
 
         if maya.cmds.about(batch=True):
@@ -122,377 +79,87 @@ class _DisplayOption(object):
             raise PlayblastError("Cannot find a valid camera")
         return camera
 
-    def apply(self):
-        self._to_restore = None
 
-        maya = self._get_maya()
-        if maya is None:
-            return
+class MayaAntiAliasingDisplayOption(AntiAliasingDisplayOption):
 
-        self._store_to_restore(maya)
-        self._apply(maya)
-
-    def _restore(self, maya):
-        raise NotImplementedError()
-
-    def restore(self):
-        if self._to_restore is None:
-            return
-
-        maya = self._get_maya()
-        if maya is None:
-            return
-            
-        return self._restore(maya)
-
-
-class AmbiantOcclusionDisplayOption(_DisplayOption):
-
-    def name(self):
-        return 'Ambiant Occlusion'
-        
-    def set_default(self):
-        self.active = True
-        self.update_controls()
-
-    def _store_to_restore(self, maya):
-        self._to_restore = maya.cmds.getAttr("hardwareRenderingGlobals.ssaoEnable")
-
-    def _apply(self, maya):
-        maya.cmds.setAttr("hardwareRenderingGlobals.ssaoEnable", self.active)
-
-    def _restore(self, maya):
-        maya.cmds.setAttr("hardwareRenderingGlobals.ssaoEnable", self._to_restore)
-
-
-class MotionBlurDisplayOption(_DisplayOption):
-
-    def name(self):
-        return 'Motion Blur'
-        
-    def set_default(self):
-        self.active = False
-        self.update_controls()
-
-    def _store_to_restore(self, maya):
-        self._to_restore = maya.cmds.getAttr("hardwareRenderingGlobals.motionBlurEnable")
-
-    def _apply(self, maya):
-        v = self.active and 1 or 0
-        maya.cmds.setAttr("hardwareRenderingGlobals.motionBlurEnable", v)
-
-    def _restore(self, maya):
-        maya.cmds.setAttr("hardwareRenderingGlobals.motionBlurEnable", self._to_restore)
-
-
-class DepthOfFieldDisplayOption(_DisplayOption):
-
-    def name(self):
-        return 'Depth Of Field'
-        
-    def set_default(self):
-        self.active = False
-        self.update_controls()
-
-    def _store_to_restore(self, maya):
-        self._to_restore = {}
-        cam = self._get_camera()
-        self._to_restore['cam'] = cam
-        self._to_restore['dop'] = maya.cmds.getAttr(cam+'.depthOfField')
-
-    def _apply(self, maya):
-        cam = self._to_restore['cam']
-        v = self.active and 1 or 0
-        maya.cmds.setAttr(cam+'.depthOfField', v)
-
-    def _restore(self, maya):
-        cam = self._to_restore['cam']
-        value = self._to_restore['dop']
-        maya.cmds.setAttr(cam+'.depthOfField', value)
-
-
-class AntiAliasingDisplayOption(_DisplayOption):
-
-    def name(self):
-        return 'Anti-Aliasing'
-        
-    def set_default(self):
-        self.active = False
-        self.update_controls()
-
-    def _store_to_restore(self, maya):
+    def _store_to_restore(self):
+        import maya
         self._to_restore = {
             'multiSampleEnable': maya.cmds.getAttr("hardwareRenderingGlobals.multiSampleEnable"),
             'lineAAEnable': maya.cmds.getAttr("hardwareRenderingGlobals.lineAAEnable")
         }
 
-    def _apply(self, maya):
+    def _apply(self):
+        import maya
         v = self.active and 1 or 0
         maya.cmds.setAttr("hardwareRenderingGlobals.multiSampleEnable", v)
         maya.cmds.setAttr("hardwareRenderingGlobals.lineAAEnable", v)
 
-    def _restore(self, maya):
+    def _restore(self):
+        import maya
         maya.cmds.setAttr("hardwareRenderingGlobals.multiSampleEnable", self._to_restore['multiSampleEnable'])
         maya.cmds.setAttr("hardwareRenderingGlobals.lineAAEnable", self._to_restore['lineAAEnable'])
 
 
-ALL_DISPLAY_OPTION_TYPES = (
-    AmbiantOcclusionDisplayOption,
-    MotionBlurDisplayOption,
-    DepthOfFieldDisplayOption,
-    AntiAliasingDisplayOption,
-)
-
-
-class BlastInfos(object):
+class MayaBlastManager(PlayblastManager):
     """
-    This class is a data structure containing parameters used for the Blast creation. It can be serialized and used to
-    create the Blast in another Maya (asynchronously with Mayapy for example)
-    """
-
-    INFO_ATTRS = (
-        'user',
-        'scene_path',
-        'type',
-        'start',
-        'end',
-        'width',
-        'height',
-        'scale',
-        'bg_color',
-        'sounds',
-        'camera',
-        'supa_distord_compatible',
-        'display_types',
-        'display_options',
-        'hud_options',
-        'timestamp',
-        'published_version',
-        'meta_file',
-        'sounds_files',
-        'use_sequencer',
-        'display_grid'
-    )
-
-    @classmethod
-    def trash_path(cls):
-        import tempfile
-
-        path = os.path.join(tempfile.gettempdir(), 'PLAYBLAST_TRASH')
-        try:
-            os.makedirs(path)
-        except OSError:
-            pass
-        return path
-        
-    @classmethod
-    def get_history(cls, blast_path):
-        
-        if not os.path.exists(blast_path):
-            os.makedirs(blast_path)
-        
-        blasts = []
-        for blast_id in os.listdir(blast_path):
-            blast_dir = blast_path+'/'+blast_id
-            blast = cls()
-            blast.load(blast_dir)
-            blasts.append(blast)
-        
-        if blasts and blasts[-1].has_seq and os.path.isfile(blasts[-1].scene_path):
-            blasts[-1].can_publish = (not blasts[-1].published_version) and True or False
-        
-        return blasts
-    
-    @classmethod
-    def create(cls, blast_path, scene_path, type, camera, sounds,
-               start, end, width, height, scale, bg_color,
-               supa_distord_compatible, display_types, display_options, hud_options,
-               use_sequencer=False, display_grid=False):
-        path = blast_path
-        timestamp = time.time()
-        blast_dir = str(int(timestamp))
-        blast_path = path+'/'+blast_dir
-        i = 0
-        while os.path.exists(blast_path):
-            i += 1
-            blast_path = path+'/'+('%s_%s' % (blast_dir, i))
-
-        logging.getLogger('kabaret.organ.playblast').debug('Creating Blast Infos: %s', blast_path)
-        os.makedirs(blast_path)
-        blast = cls()
-        blast.path = os.path.abspath(blast_path)
-        blast.exists = True
-        
-        blast.user = os.environ['USERNAME']
-        blast.scene_path = os.path.abspath(scene_path)
-        blast.type = type
-        blast.published_version = None
-        blast.camera = camera
-        blast.sounds = sounds
-        blast.start = start
-        blast.end = end
-        blast.width = width
-        blast.height = height
-        blast.scale = scale
-        blast.bg_color = bg_color
-        blast.supa_distord_compatible = supa_distord_compatible
-        blast.display_types = display_types
-        blast.display_options = display_options  # list of option_type_str:active_bool
-        blast.timestamp = timestamp
-        blast.hud_options = hud_options
-        blast.use_sequencer = use_sequencer
-        blast.display_grid = display_grid
-        blast.has_mov = False
-        blast.has_seq = False
-        blast.seq_disk_range = (-1, -1)
-        
-        blast.write_info()
-        return blast
-        
-    def __init__(self):
-        self.path = None
-        self.exists = False
-        self.can_publish = False
-        self.user = 'NoUser'
-        self.scene_path = ''
-        self.type = SEQ
-
-        self.start = self.end = self.width = self.height = self.scale = self.timestamp = 0
-        self.bg_color = (160, 160, 160)
-        self.display_types = self.camera = ''
-        self.sounds = []
-        self.sounds_files = self.meta_file = None
-        self.display_options = []
-        self.hud_options = {}
-        self.published_version = None
-        self.seq_disk_range = (-1, -1)
-        self.use_sequencer = self.supa_distord_compatible = self.has_mov = self.has_seq = self.display_grid = False
-
-        self.reset()
-
-    def reset(self):
-        self.start = -1
-        self.end = -1
-        self.width = -1
-        self.height = -1
-        self.scale = 1
-        self.bg_color = (160, 160, 160)
-        self.supa_distord_compatible = False
-        self.display_types = '???'
-        self.display_options = []
-        self.hud_options = {}
-        self.timestamp = 0
-        self.published_version = None
-        self.camera = ''
-        self.sounds = []
-        self.seq_disk_range = (-1, -1)
-        self.has_mov = False
-        self.has_seq = False
-        self.scene_path = ''
-        self.sounds_files = None
-        self.meta_file = None
-        self.display_grid = False
-
-    def info_name(self):
-        return 'infos.py'
-
-    def get_file_path(self):
-        if self.type == MOV:
-            return os.path.join(self.movie_path(), self.movie_name())
-        return os.path.join(self.seq_path(), self.seq_pattern())
-
-    def movie_name(self):
-        return os.path.basename(os.path.dirname(self.path))+'.mov'
-    
-    def movie_path(self):
-        '''this is the abs path of the movie'''
-        return os.path.join(self.path, 'MOV', self.movie_name())
-    
-    def seq_pattern(self, frame_pattern='*'):
-        return os.path.basename(os.path.dirname(self.path))+('.%s.png' % frame_pattern)
-
-    def seq_meta_file_path(self):
-        filename = self.seq_pattern().split('.', 1)[0] + '.meta'
-        return os.path.join(self.seq_path(), filename)
-
-    def seq_path(self):
-        '''this is the abs path of the sequence folder'''
-        return os.path.join(self.path, 'SEQ')
-    
-    def load(self, path):
-        self.path = path
-        if not os.path.exists(path):
-            self.exists = False
-            return
-        self.exists = True
-        
-        # -- Info
-        self.reset()
-        info_path = path+'/'+self.info_name()
-
-        if os.path.exists(info_path):
-            exec(open(info_path).read(), {}, {'blast': self})
-        
-        self.check_results()
-
-    def check_results(self):
-        # -- MOVIE
-        movie_path = self.movie_path()
-        if os.path.exists(movie_path):
-            self.has_mov = True
-
-        # -- IMAGES
-        seq_path = self.seq_path()
-        seq_pattern = self.seq_pattern()
-        self.seq_disk_range = self.get_seq_range(seq_path, seq_pattern)
-        if -1 not in self.seq_disk_range:
-            self.has_seq = True
-        
-    def write_info(self, allow_overwrite=False):
-        info_path = self.path+'/'+self.info_name()
-        if not allow_overwrite and os.path.exists(info_path):
-            raise PlayblastError('Could not save info: file %r exists' % info_path)
-        with open(info_path, 'wb') as w:
-            for attr in self.INFO_ATTRS:
-                w.write('blast.%s = %r\n' % (attr, getattr(self, attr)))
-        
-    def get_seq_range(self, seq_path, seq_pattern):
-        images = glob.glob1(seq_path, seq_pattern)
-        start = 99999999
-        end = -1
-        for image in images:
-            s, f, e = image.rsplit('.', 2)
-            try:
-                f = int(f)
-            except ValueError:
-                pass
-            else:
-                if start > f:
-                    start = f
-                elif f > end:
-                    end = f
-        return start, end
-
-    def delete(self):
-        if not self.exists:
-            return   
-        src = self.path
-        dst = os.path.join(self.trash_path(), os.path.basename(self.path),)
-        while os.path.exists(dst):
-            dst += '_1'
-        os.rename(src, dst)
-
-
-class PlayBlastManager(object):
-    """
-    Here is the main manager for running Maya blast, it must be initialized with default value and scene info.
+    Here is the main manager for running Maya blasts, it must be initialized with default value and scene info.
     The created blast will be stored in the local storage which is specified by local_path.
-    You can create a video Blast or an image sequence, in the second case, a meta file will be created to specified
+    You can create an image sequence, a meta file will be created to specify
     the blast sound if one is used and its montage info (start, end, ...)
+    https://www.notion.so/supamonks/SupaBlast-Manager-c42d365905fc4655a1c68c77338d00ba
     """
-    
-    def __init__(self, montage_range_value, play_seq_action, play_movie_action, publish_blast_action,
-                 default_camera, local_path, scene_path):
+
+    _DISPLAY_TYPE_TO_MENU_NAME = {
+        'NURBSCurves': 'NurbsCurvesItemPB',
+        'NURBSSurfaces': 'NurbsSurfacesItemPB',
+        'PolyMeshes': 'PolymeshesItemPB',
+        'SubdivSurfaces': 'SubdivSurfacesItemPB',
+        'Planes': 'PlanesItemPB',
+        'Lights': 'LightsItemPB',
+        'Cameras': 'CamerasItemPB',
+        'Joints': 'JointsItemPB',
+        'IKHandles': 'IkHandlesItemPB',
+        'Deformers': 'DeformersItemPB',
+        'Dynamics': 'DynamicsItemPB',
+        'Particle Instancers': 'ParticleInstancersItemPB',
+        'Fluids': 'FluidsItemPB',
+        'HairSystems': 'HairSystemsItemPB',
+        'Follicles': 'FolliclesItemPB',
+        'NCloths': 'NClothsItemPB',
+        'NParticles': 'NParticlesItemPB',
+        'NRigids': 'NRigidsItemPB',
+        'DynamicConstraints': 'DynamicConstraintsItemPB',
+        'Locators': 'LocatorsItemPB',
+        'Dimensions': 'DimensionsItemPB',
+        'Pivots': 'PivotsItemPB',
+        'Handles': 'HandlesItemPB',
+        'Textures': 'TexturesItemPB',
+        'Strokes': 'StrokesItemPB',
+        'MotionTrails': 'MotionTrailsItemPB',
+        'CVs': 'NurbsCVsItemPB',
+        'Hulls': 'NurbsHullsItemPB',
+        'Grid': 'GridItemPB',
+        'HUD': 'HUDItemPB',
+        'SelectionHighlighting': 'SelectionItemPB',
+    }
+
+    ALL_DISPLAY_OPTION_TYPES = (
+        MayaAmbientOcclusionDisplayOption,
+        MayaAntiAliasingDisplayOption,
+        MayaMotionBlurDisplayOption,
+        MayaDepthOfFieldDisplayOption
+    )
+    ALL_DISPLAY_TYPES = _DISPLAY_TYPE_TO_MENU_NAME.keys()
+
+    def __init__(self,
+                 montage_range_value,
+                 play_seq_action,
+                 play_movie_action,
+                 publish_blast_action,
+                 default_camera,
+                 local_path,
+                 scene_path):
         """
         :param montage_range_value: value which give the blast range or None,
                if set, the value must have a 'get' function which returns a float tuple
@@ -503,8 +170,14 @@ class PlayBlastManager(object):
         :param local_path: destination of blast in local machine
         :param scene_path: maya scene path
         """
-        super(PlayBlastManager, self).__init__()
-        
+        super(MayaBlastManager, self).__init__(montage_range_value,
+                                               play_seq_action,
+                                               play_movie_action,
+                                               publish_blast_action,
+                                               default_camera,
+                                               local_path,
+                                               scene_path)
+
         self.montage_range_value = montage_range_value
         self.play_seq_action = play_seq_action
         self.play_movie_action = play_movie_action
@@ -513,8 +186,7 @@ class PlayBlastManager(object):
         self.default_camera = default_camera
         self.local_path = local_path
         self.scene_path = os.path.abspath(scene_path)
-        print(self.default_camera)
-    
+
     def _get_maya(self):
         try:
             import maya.cmds  # @UnusedImport
@@ -537,7 +209,7 @@ class PlayBlastManager(object):
             camera = maya.cmds.modelPanel(model_panel, q=True, camera=True)
 
         return camera
-    
+
     def _assert_current_scene(self):
         maya = self._get_maya()
         maya_scene = maya.cmds.file(query=True, sceneName=True)
@@ -547,28 +219,31 @@ class PlayBlastManager(object):
         return maya_scene
 
     def get_selected_frame_range(self):
+        """
+        Not used anymore
+        """
         maya = self._get_maya()
-    
+
         try:
             playback_widget = maya.mel.eval('$tmpVar=$gPlayBackSlider')
         except RuntimeError:
             raise PlayblastError('Could not find maya\'s playback widget.')
-        
+
         if not maya.cmds.timeControl(playback_widget, rangeVisible=True, query=True):
             # fall back to playback range:
             return self.get_playback_range()
-        
+
         str_range = maya.cmds.timeControl(playback_widget, range=True, query=True)
         try:
             start, end = [int(i) for i in str_range.strip('"').split(':')]
         except Exception as err:
             raise PlayblastError(str(err))
-        
+
         return start, end
 
-    def get_animation_range(self):
+    def get_global_range(self):
         maya = self._get_maya()
-    
+
         try:
             s = int(maya.cmds.playbackOptions(q=True, animationStartTime=True))
             e = int(maya.cmds.playbackOptions(q=True, animationEndTime=True))
@@ -578,7 +253,7 @@ class PlayBlastManager(object):
 
     def get_playback_range(self):
         maya = self._get_maya()
-    
+
         try:
             s = int(maya.cmds.playbackOptions(q=True, minTime=True))
             e = int(maya.cmds.playbackOptions(q=True, maxTime=True))
@@ -589,73 +264,6 @@ class PlayBlastManager(object):
     def get_history(self):
         self._assert_current_scene()
         return BlastInfos.get_history(self.local_path)
-
-    def check_context(self, type, camera, sounds, start, end, width, height,
-                      scale, bg_color, supa_distord_compatible,
-                      display_types, display_options, hud_options, use_sequencer=False, display_grid=False):
-        maya = self._get_maya()
-
-        try:
-            self._assert_current_scene()
-        except Exception as err:
-            return False, str(err)
-
-        overscan = maya.cmds.getAttr(camera + '.overscan')
-        h_offset = maya.cmds.getAttr(camera + '.horizontalFilmOffset')
-        v_offset = maya.cmds.getAttr(camera + '.verticalFilmOffset')
-
-        messages = []
-        if isinstance(overscan, list):
-            overscan = overscan[0]
-        if isinstance(h_offset, list):
-            h_offset = h_offset[0]
-        if isinstance(v_offset, list):
-            v_offset = v_offset[0]
-
-        if (overscan - 1) > 0.2:
-            messages.append("The camera overscan is set to %r" % overscan)
-        if abs(h_offset) > 0.2:
-            messages.append("The camera h_offset is set to %r" % h_offset)
-        if abs(v_offset) > 0.2:
-            messages.append("The camera v_offset is set to %r" % v_offset)
-        if messages:
-            return False, "<br/>\n".join(messages)
-
-        return True, ""
-
-    def blast(self, type, camera, sounds, start, end, width, height, scale, bg_color, supa_distord_compatible,
-              display_types, display_options, hud_options, use_sequencer=False, display_grid=False):
-        """
-        Make a new blast into the defined local path.
-        :param type: Blast type, can be playblast_manager.MOV or playblast_manager.SEQ. the first one make a video blast and
-        the second one make a image sequence
-        :param camera: The name of the camera from which we make the blast
-        :param sounds: list of maya sounds objects which contains the sounds files. Can be None,
-        otherwise the sounds will be integrated to the video if the type is MOV or specified in the meta file in the other case.
-        :param start: first frame number
-        :param end: last frame number
-        :param width: output resolution
-        :param height: output resolution
-        :param scale: output quality (float: 0.5 for half, 1 for full)
-        :param bg_color: tuple of RGB defining the background color. Can be None, in this case, the background sould
-        be transparent.
-        :param supa_distord_compatible: Use the supa distord to simulate the distortion which can be processed by Nuke
-        :param display_types:
-        :param display_options: list
-        :param hud_options: dict with different parameter defining HUD appearance ('text_background', 'text_color',
-        'block_size', ...)
-        :param use_sequencer: Use the maya camera sequencer to make the blast
-        :param display_grid: Show the grid inside the blast
-        :return: the created blast info (see BlastInfo)
-        """
-        scene_name = self._assert_current_scene()
-        blast = BlastInfos.create(self.local_path, scene_name, type, camera, sounds,
-                                  start, end, width, height, scale, bg_color,
-                                  supa_distord_compatible, display_types,
-                                  display_options, hud_options, use_sequencer, display_grid=display_grid)
-        logging.getLogger('kabaret.organ.playblast').debug('Blast Created: %s', blast.path)
-        self._do_blast(type, blast)
-        return blast
 
     def blast_missing_range(self, blast):
         '''
@@ -681,7 +289,7 @@ class PlayBlastManager(object):
                     path, type, maya.cmds.shot(shot, q=True, currentCamera=True),
                     None, start, end,
                     blast.display_types, blast.bg_color,
-                    blast.supa_distord_compatible, blast.display_options, blast.hud_options,
+                    blast.display_options, blast.hud_options,
                     blast.width, blast.height,
                     cmds.shot(shot, q=True, scale=True)
                 ))
@@ -690,8 +298,8 @@ class PlayBlastManager(object):
                 blast.sounds = get_all_audios(blast.start, blast.end)
             blasts = [(
                 path, type, blast.camera, blast.sounds, blast.start, blast.end, blast.display_types,
-                blast.bg_color, blast.supa_distord_compatible, blast.display_options,
-                blast.hud_options, blast.width, blast.height, blast.scale
+                blast.bg_color, blast.display_options,
+                blast.hud_options, blast.display_grid, blast.width, blast.height, blast.scale
             )]
         self._make_meta_data_file(blast)
         for blast in blasts:
@@ -713,7 +321,7 @@ class PlayBlastManager(object):
 
     def _set_camera(self, camera):
         maya = self._get_maya()
-        
+
         if camera:
             maya_cameras = (maya.cmds.ls(camera + '*', type='camera') or [])
             if not maya_cameras:
@@ -727,7 +335,7 @@ class PlayBlastManager(object):
         restore_data = {}
         if maya.cmds.about(batch=True):
             if not camera:
-                camera = 'persp'
+                camera = "persp"
             restore_data['cams_state'] = {}
             for _camera in maya.cmds.ls(cameras=True):
                 restore_data['cams_state'][_camera] = maya.cmds.getAttr(_camera + '.rnd')
@@ -747,33 +355,34 @@ class PlayBlastManager(object):
         maya = self._get_maya()
 
         try:
-            for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.items():
+            for type, menu_name in self._DISPLAY_TYPE_TO_MENU_NAME.items():
                 maya.cmds.optionVar(intValue=('playblastShow%s'%type, type in display_types))
 
-            for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.items():
+            for type, menu_name in self._DISPLAY_TYPE_TO_MENU_NAME.items():
                 maya.mel.eval('updatePlayblastMenus("playblastShow%s", "show%s");' % (type,menu_name))
         except RuntimeError as err:
-            logging.getLogger('kabaret.organ.playblast').warning("RuntimeError cannot update display: %r" % err)
+            logging.getLogger('kabaret.burrow.playblast').warning("RuntimeError cannot update display: %r" % err)
 
-    def _apply_cam_overrides(self, supa_distord_compatible):
+    def _apply_cam_overrides(self):
         maya = self._get_maya()
         cam = self._get_camera()
-        restore_data = {}
+        restore_data = dict()
 
-        if not supa_distord_compatible:
-            restore_data['cam'] = cam
-            cam_overscan = maya.cmds.getAttr(cam + '.overscan')
-            
-            restore_data['cam.panZoomEnabled'] =  maya.cmds.getAttr(cam + '.panZoomEnabled')
-            maya.cmds.setAttr(cam + '.panZoomEnabled', 0)
-            if cam_overscan:
-                restore_data['cam.overscan'] = cam_overscan
-                restore_data['cam.displayResolution'] = maya.cmds.getAttr(cam + '.displayResolution')
-                restore_data['cam.horizontalFilmOffset'] = maya.cmds.getAttr(cam + '.horizontalFilmOffset')
-                restore_data['cam.verticalFilmOffset'] = maya.cmds.getAttr(cam + '.verticalFilmOffset')
-                forced_overscan = 1.0
-                maya.cmds.camera(cam, e=True, displayResolution=False, overscan=forced_overscan, horizontalFilmOffset=0,
-                                 verticalFilmOffset=0)
+        restore_data["cam"] = cam
+        restore_data["cam.displaySafeAction"] = maya.cmds.getAttr(cam + ".displaySafeAction")
+        maya.cmds.setAttr(cam + ".displaySafeAction", False)
+        cam_overscan = maya.cmds.getAttr(cam + ".overscan")
+
+        restore_data["cam.panZoomEnabled"] = maya.cmds.getAttr(cam + ".panZoomEnabled")
+        maya.cmds.setAttr(cam + ".panZoomEnabled", 0)
+        if cam_overscan:
+            restore_data["cam.overscan"] = cam_overscan
+            restore_data["cam.displayResolution"] = maya.cmds.getAttr(cam + ".displayResolution")
+            restore_data["cam.horizontalFilmOffset"] = maya.cmds.getAttr(cam + ".horizontalFilmOffset")
+            restore_data["cam.verticalFilmOffset"] = maya.cmds.getAttr(cam + ".verticalFilmOffset")
+            forced_overscan = 1.0
+            maya.cmds.camera(cam, e=True, displayResolution=False, overscan=forced_overscan, horizontalFilmOffset=0,
+                             verticalFilmOffset=0)
         return restore_data
 
     def _apply_display_overrides(self, display_grid=False):
@@ -815,30 +424,20 @@ class PlayBlastManager(object):
             restore_data['changed_flags'] = changed_flags
         return restore_data
 
-    def _apply_playblast_display_options(self, display_options):
-        display_options_instances = []
-        for display_option_type_name, active in display_options:
-            display_option = eval(display_option_type_name + '()')
-            display_option.set_active(active)
-            display_options_instances.append(display_option)
-            display_option.apply()
-
-        return display_options_instances
-    
-    def _apply_background_overrides(self, bg_color):
-        if not bg_color:
+    def _apply_background_overrides(self, bg_color_name):
+        if not bg_color_name:
             return {}
         maya = self._get_maya()
-        
-        background_params = ['background', 'backgroundTop', 'backgroundBottom']
-        
+        bg_color = [c / 255.0 for c in self.get_bg_color_options()[bg_color_name]]
+        background_params = ["background", "backgroundTop", "backgroundBottom"]
+
         displayRGBColor = {}
         for param in background_params:
             color = maya.cmds.displayRGBColor(param, query=True)
             if color:
                 displayRGBColor[param] = color
             maya.cmds.displayRGBColor(param, *bg_color)
-        
+
         restore_data = {'displayRGBColor': displayRGBColor}
         return restore_data
 
@@ -956,7 +555,7 @@ class PlayBlastManager(object):
             blockSize=hud_options.get('blockSize', 'large'),
             labelFontSize=hud_options.get('labelFontSize', 'large')
         )
-                
+
     def _add_playblast_hud(self, camera, start, end, hud_options):
         maya = self._get_maya()
         self._clear_hud()
@@ -971,7 +570,7 @@ class PlayBlastManager(object):
             try:
                 maya.cmds.displayColor('headsUpDisplayButtons', int(color_index))
             except RuntimeError:
-                pass # I don't know why but Maya say 'headsUpDisplayLabels' is an unknown display color name
+                pass  # I don't know why but Maya say 'headsUpDisplayLabels' is an unknown display color name
         else:
             def headsUpDisplay(name, **kwargs):
                 if 'buttonWidth' in kwargs:
@@ -987,10 +586,6 @@ class PlayBlastManager(object):
                 maya.cmds.displayColor('headsUpDisplayLabels', int(color_index))
             except RuntimeError:
                 pass  # I don't know why but Maya say 'headsUpDisplayLabels' is an unknown display color name
-
-        if hud_options.get('safe_zone') and camera:
-            restore_data['safe_zone'] = maya.cmds.getAttr("%s.displaySafeAction" % camera)
-            maya.cmds.setAttr("%s.displaySafeAction" % camera, True)
 
         self.display_lower_left_hud(display_class, hud_options)
         self.display_lower_right_hud(display_class, hud_options, start, end)
@@ -1014,7 +609,7 @@ class PlayBlastManager(object):
     def _restore_cam_overrides(self, restore_data):
         maya = self._get_maya()
         cam = restore_data.get('cam')
-        
+
         if cam:
             panZoomEnabled = restore_data.get('cam.panZoomEnabled')
             if panZoomEnabled is not None:
@@ -1036,24 +631,16 @@ class PlayBlastManager(object):
             if verticalFilmOffset is not None:
                 maya.cmds.camera(cam, e=True, verticalFilmOffset=verticalFilmOffset)
 
-        safe_zone = restore_data.get('safe_zone')
-        if safe_zone:
-            maya.cmds.setAttr("%s.displaySafeAction" % cam, safe_zone)
-
     def _restore_display_overrides(self, restore_data):
         model_panel = restore_data.get('model_panel')
         if not model_panel:
             return
         maya = self._get_maya()
-                
+
         changed_flags = restore_data.get('changed_flags', [])
         for flag, value in changed_flags:
             maya.cmds.modelEditor(model_panel, e=True, **{flag: value})
 
-    def _restore_display_options(self, display_options_instances):
-        for display_option in display_options_instances:
-            display_option.restore()
-            
     def _restore_background_overrides(self, restore_data):
         maya = self._get_maya()
 
@@ -1085,7 +672,7 @@ class PlayBlastManager(object):
 
     @contextlib.contextmanager
     def _blast_context(self, cam, start, end, display_types,
-                       bg_color, supa_distord_compatible, display_options, hud_options, display_grid):
+                       bg_color, display_options, hud_options, display_grid):
         maya = self._get_maya()
         is_gui = not maya.cmds.about(batch=True)
         cam = cam or self.default_camera
@@ -1094,7 +681,7 @@ class PlayBlastManager(object):
 
         maya.cmds.optionVar(intValue=('playblastOverrideViewport', True))
         self._apply_playblast_display(display_types)
-        restore_data.update(self._apply_cam_overrides(supa_distord_compatible))
+        restore_data.update(self._apply_cam_overrides())
         restore_data.update(self._apply_display_overrides(display_grid=display_grid))
 
         if is_gui and hud_options is not None:
@@ -1148,6 +735,16 @@ class PlayBlastManager(object):
         else:
             focal = focal[0]
         return focal
+
+    def _apply_playblast_display_options(self, display_options):
+        display_options_instances = []
+        for display_option_type_name, active in display_options:
+            display_option = eval(display_option_type_name + '()')
+            display_option.set_active(active)
+            display_options_instances.append(display_option)
+            display_option.apply()
+
+        return display_options_instances
 
     def _make_meta_data_file(self, blast):
         import shutil
@@ -1227,23 +824,23 @@ class PlayBlastManager(object):
         return meta_file
 
     def _do_one_blast(self, path, type, camera, sounds, start, end, display_types, bg_color,
-                      supa_distord_compatible, display_options, hud_options, display_grid, width, height, scale):
+                      display_options, hud_options, display_grid, width, height, scale):
         maya = self._get_maya()
 
         with self._blast_context(camera, start, end, display_types, bg_color,
-                                 supa_distord_compatible, display_options, hud_options, display_grid):
+                                 display_options, hud_options, display_grid):
             dir, filename = os.path.split(path)
             filename = filename.split('.')[0]
             if not os.path.exists(dir):
                 os.makedirs(dir)
 
             if type == MOV:
-                format = 'qt'
+                format = "qt"
                 compression = 'H.264'
 
             else:
-                format = 'image'
-                compression = 'png'
+                format = "image"
+                compression = "jpg"
                 if not os.path.exists(dir):
                     os.makedirs(dir)
 
@@ -1268,7 +865,7 @@ class PlayBlastManager(object):
 
     def _do_blast(self, blast_type, blast):
         '''
-        :param type: must be one of .cmds.MOV / .cmds.SEQ 
+        :param type: must be one of .cmds.MOV / .cmds.SEQ
         :param (BlastInfos) blast: object that contain all the UI setting parameters
         '''
         from ..utils import get_all_audios
@@ -1290,7 +887,7 @@ class PlayBlastManager(object):
                     path, blast_type, maya.cmds.shot(shot, q=True, currentCamera=True),
                     None, start, end,
                     blast.display_types, blast.bg_color,
-                    blast.supa_distord_compatible, blast.display_options, blast.hud_options, blast.display_grid,
+                    blast.display_options, blast.hud_options, blast.display_grid,
                     blast.width, blast.height,
                     cmds.shot(shot, q=True, scale=True)
                 ))
@@ -1299,7 +896,7 @@ class PlayBlastManager(object):
                 blast.sounds = get_all_audios(blast.start, blast.end)
             blasts = [(
                 path, blast_type, blast.camera, blast.sounds, blast.start, blast.end, blast.display_types,
-                blast.bg_color, blast.supa_distord_compatible, blast.display_options,
+                blast.bg_color, blast.display_options,
                 blast.hud_options, blast.display_grid, blast.width, blast.height, blast.scale
             )]
 
@@ -1307,13 +904,22 @@ class PlayBlastManager(object):
         for blast in blasts:
             self._do_one_blast(*blast)
 
-    def get_montage_range(self):
+    def get_bg_color_options(self):
+        return{
+            "Red": (255, 0, 0),
+            "Green": (0, 255, 0),
+            "Blue": (0, 0, 255),
+            "Black": (0, 0, 0),
+            "Dark Grey": (100, 100, 100),
+            "Light Grey": (150, 150, 150),
+            "White": (255, 255, 255)
+        }
+
+    def get_default_bg_color(self):
+        return "Light Grey"
+
+    def get_scene_frame_range(self):
         from ..utils import get_range
-        if self.montage_range_value:
-            self.montage_range_value.touch()
-            ret = self.montage_range_value.get()
-            (first, last) = ret
-            return int(first), int(last)
         return get_range()
 
     def get_render_size(self):
@@ -1341,7 +947,7 @@ class PlayBlastManager(object):
         return bool(maya.cmds.sequenceManager(listShots=True))
 
     def get_default_audio(self):
-        return '*'
+        return "*"
 
     def get_available_audios(self):
         try:
@@ -1350,70 +956,53 @@ class PlayBlastManager(object):
             return []
         return maya.cmds.ls(type='audio')
 
-    def make_blast_movie(self, blast):
-        if blast.has_mov:
-            raise PlayblastError('This blast already has a movie. Cannot overwrite it.')
-        raise PlayblastError('This function is not yet implemented')
-    
-    def extract_blast_images(self, blast):
-        if blast.has_seq:
-            raise PlayblastError('This blast already has images. Cannot overwrite it.')
-        raise PlayblastError('This function is not yet implemented')
-    
-    def view_blast_seq(self, blast):
-        self.play_seq_action.run(blast.seq_path())
+    def publish_layout_blast(self, blast, publish_message, shots_by_status, status, validate):
+        action_params = {
+            "publish_message": publish_message,
+            "status": status,
+            "shots_by_status": shots_by_status,
+            "task_type": None,
+            "validate": validate,
+            "blast_path": blast.seq_path(),
+            "blast_pattern": blast.seq_pattern(),
+            "meta_file": blast.meta_file,
+            "sounds_files": blast.sounds_files,
+            "scene_file": blast.scene_path,
+        }
 
-    def view_blast_movie(self, blast):
-        self.play_movie_action.run(blast.movie_path())
+        self.publish_blast(blast, action_params)
 
-    def explore_blast(self, blast):
-        from smks_studio.utils.file import open_file_manager
-        open_file_manager(blast.path)
+    def publish_anim_blast(self, blast, publish_message, status, task_type, validate):
+        action_params = {
+            "publish_message": publish_message,
+            "status": status,
+            "shots_by_status": None,
+            "task_type": task_type,
+            "validate": validate,
+            "blast_path": blast.seq_path(),
+            "blast_pattern": blast.seq_pattern(),
+            "meta_file": blast.meta_file,
+            "sounds_files": blast.sounds_files,
+            "scene_file": blast.scene_path,
+        }
 
-    def check_blast(self, blast):
-        warning = ''
-        if not os.path.isfile(blast.scene_path):
-            warning = 'This blast has no corresponding scene (may be a asynchronous blast) ' \
-                      'and should not be published !'
-        elif os.path.getmtime(blast.scene_path) > blast.timestamp:
-            warning = 'This blast has been made before last modification of the corresponding scene'
-        elif -1 in blast.seq_disk_range:
-            warning = 'This blast has invalid range ' \
-                      'and should not be published !'
-        else:
-            expected_range = self.get_montage_range()
-            if blast.has_seq and\
-                    (blast.seq_disk_range[0] != expected_range[0] or blast.seq_disk_range[1] != expected_range[1]):
-                warning = 'The blast range does not correspond to the montage ' \
-                          'and should not be published ! (expected: %r, found: %r)' \
-                          % (expected_range, blast.seq_disk_range)
-                return False, warning
-        return True, warning
+        self.publish_blast(blast, action_params)
 
-    def publish_blast(self, blast, publish_message, validate):
+    def save_file(self):
         maya = self._get_maya()
         maya.cmds.file(save=True)
 
-        action_prms = {
-            'publish_message': publish_message,
-            'validate': validate,
-            'blast_path': blast.seq_path(),
-            'blast_pattern': blast.seq_pattern(),
-            'meta_file': blast.meta_file,
-            'sounds_files': blast.sounds_files,
-            'scene_file': blast.scene_path,
-        }
+    def get_display_configs(self):
+        return {"Meshes Only": ("NURBSSurfaces", "PolyMeshes", "HUD"),
+                "Meshes & Texture": ("NURBSSurfaces", "PolyMeshes", "Textures", "HUD"),
+                "Meshes & Hairs": ("NURBSSurfaces", "PolyMeshes", "Cameras", "HairSystems", "HUD"),
+                "Meshes & Controllers": ("NURBSSurfaces", "PolyMeshes", "Cameras",
+                                       "Handles", "NURBSCurves", "Deformers", "HUD"),
+                "Meshes & Dynamics": ("NURBSSurfaces", "PolyMeshes", "Dynamics", "Particle Instancers", "HUD"),
+                "Manja": ("NURBSSurfaces", "PolyMeshes", "Cameras", "Fluids", "NParticles", "HUD"),
+                "All": self.ALL_DISPLAY_TYPES
+                }
 
-        blast.published_version = '(publish in progress)'
-        blast.write_info(allow_overwrite=True)
-        try:
-            info = self.publish_blast_action.run(blast_info=action_prms)
-
-            published_version = info['version']
-
-            blast.published_version = published_version
-        except:
-            blast.published_version = None
-            blast.write_info(allow_overwrite=True)
-            raise
-        blast.write_info(allow_overwrite=True)
+    def get_frame_rate(self):
+        from ..utils import get_maya_frame_rate
+        return get_maya_frame_rate()

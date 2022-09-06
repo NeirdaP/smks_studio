@@ -384,7 +384,7 @@ class BaseMayaContextTools(MayaContext):
     pull_range = flow.Child(UpdateRangeClientAction)
     push_range = flow.Child(SaveRangeClientAction)
     create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
-    playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label='PlayBlast Manager')
+    playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label="SupaBlast Manager")
     update_inputs = flow.Child(UpdateInputsAction)
     synchro_casting = flow.Child(SynchronizeCasting)
     actors_manager = flow.Child(ShowActorsManager)
@@ -428,13 +428,11 @@ class AnimSupaSave(SupaSaveClientAction):
     """
     _work = flow.Parent(2)
     task = indexed_relation(SmksRelative(), 5)
-    send_blast = indexed_relation(SmksRelative(), 5)
 
     def get_child_relative_oid(self, relation):
         if relation is AnimSupaSave.task:
             return self._work.publish.task.oid()
-        if relation is AnimSupaSave.send_blast:
-            return self._work.publish.send_blast.oid()
+
         return super(AnimSupaSave, self).get_child_relative_oid(relation)
 
 
@@ -825,13 +823,8 @@ class AnimPublishAction(PublishAll):
 
     status = indexed_relation(flow.Param("", AnimPublishTaskStatusChoice), 4)
     task = indexed_relation(flow.Param("", AnimTaskTypeChoices).ui(tooltip="Task to change the status"), 4)
-    send_blast = indexed_relation(flow.Param(False, SendBlastToProdTrackerValue).ui(
-        tooltip="Sends last valid blast to prod tracker"), 4)
 
     def apply_status(self):
-
-        if self.send_blast.get():
-            return
 
         try:
             task_name = self.task.get()
@@ -851,18 +844,6 @@ class AnimPublishAction(PublishAll):
         except AttributeError as e:
             logger = logging.getLogger("kabaret.smks_studio")
             logger.debug(e)
-
-    def run(self, button):
-        super(AnimPublishAction, self).run(button)
-        if self.send_blast.get():
-
-            send_blast_action = self._parent.get_task().outputs.get_product_of_type(MayaAnimBlastProduct,
-                                                                                    create=True).send_to_prod_tracker
-            send_blast_action.task_status.set(self.status.get())
-            send_blast_action.anim_type.set(self.task.get())
-            send_blast_action.publish_message.set(self.publish_message.get())
-
-            send_blast_action.run(send_blast_action.OK)
 
 
 class MayaAnimWork(BaseMayaAnimWork):

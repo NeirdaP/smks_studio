@@ -109,7 +109,7 @@ class ExportSequenceAction(ConvertVideoAction):
         return buttons
 
     def _get_command_args(self, button):
-        from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern
+        from smks_studio.utils.file import get_ffmpeg_sequence_pattern, get_sequence_glob_pattern
         from datetime import datetime
         import glob
 
@@ -130,7 +130,7 @@ class ExportSequenceAction(ConvertVideoAction):
         duration = product[3] - product[2]
         working_dir = os.path.dirname(source_pattern)
         if len(images) >= duration:
-            source_pattern = get_sequence_pattern(product[1])
+            source_pattern = get_ffmpeg_sequence_pattern(product[1])
             args = ConvertVideo.build_sequence_conversion_command_args(source_pattern, start,
                                                                        export_path,
                                                                        duration=duration,
@@ -155,7 +155,7 @@ class ExportSequenceAction(ConvertVideoAction):
 
     def color_spaced_run(self):
         import subprocess
-        from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern
+        from smks_studio.utils.file import get_ffmpeg_sequence_pattern, get_sequence_glob_pattern
         from datetime import datetime
         import tempfile
         import glob
@@ -174,7 +174,7 @@ class ExportSequenceAction(ConvertVideoAction):
             parameters = dict()
 
         product = self._folder.default_product()
-        source_path = get_sequence_pattern(product[1])
+        source_path = get_ffmpeg_sequence_pattern(product[1])
         glob_path = get_sequence_glob_pattern(product[1])
         converted_source_path = os.path.join(export_converted_path, os.path.basename(source_path))
         start = product[2]
