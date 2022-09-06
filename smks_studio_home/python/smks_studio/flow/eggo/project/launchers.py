@@ -40,7 +40,7 @@ class Launchers(SmksObject):
     open_toonz = flow.Child(OpenToonzAction).ui(group='2D', hidden=OpenToonzAction.get_default_executable('') is None)
 
     kabaret = flow.Child(OpenKabaretAction).ui(group='Others')
-    houdini = flow.Child(OpenHoudiniAction).ui(group='Others', hidden=OpenHoudiniAction.get_default_executable('') is None)
+    houdini = flow.Child(OpenEmptyHoudiniAction).ui(group='Others', hidden=OpenEmptyHoudiniAction.get_default_executable('') is None)
     houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='Others', hidden=OpenHoudiniCoreAction.get_default_executable('') is None)
     muster = flow.Child(OpenMusterAction).ui(group='Others')
     video_converter = flow.Child(OpenVideoConverter).ui(group='Others')
