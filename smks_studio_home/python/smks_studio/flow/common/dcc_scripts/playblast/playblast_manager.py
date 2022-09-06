@@ -374,6 +374,7 @@ class PlayblastManager(object):
     The created blast will be stored in the local storage which is specified by local_path.
     You can create a video Blast or an image sequence, a meta file will be created to specify
     the blast sound if one is used and its montage info (start, end, ...)
+    https://www.notion.so/supamonks/SupaBlast-Manager-c42d365905fc4655a1c68c77338d00ba
     """
 
     def __init__(self,
