@@ -8,6 +8,9 @@ from smks_studio.flow.common.action.maya_client_actions import PlayBlastPlaySeqA
 
 
 class ShowPlayBlastManager(flow.Action):
+    """
+    Shows the playblast_gui by instancing HoudiniBlastManager
+    """
 
     ICON = "supa_prod"
     _asset = flow.Parent(6)
