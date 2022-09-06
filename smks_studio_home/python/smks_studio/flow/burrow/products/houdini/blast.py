@@ -1,7 +1,4 @@
 
-import os
-
-import smks_studio.flow.common.dcc_scripts.houdini.playblast.playblast_manager
 from kabaret import flow
 
 from smks_studio.flow.burrow.products.houdini import HoudiniProduct
