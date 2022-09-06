@@ -818,7 +818,7 @@ class PlayblastHistory(QtWidgets.QTableWidget):
             history = self.playblast_panel.manager.get_history()
         except playblast_manager.PlayblastError as err:
             QtWidgets.QMessageBox.critical(
-                self, "SupaBlast Manager Error", str(err)
+                self, "Supa Blast Manager Error", str(err)
             )
             return
         
@@ -1142,7 +1142,7 @@ class PublishWindow(QtWidgets.QDialog):
 
                 message_box = QtWidgets.QMessageBox(self)
                 message_box.setIcon(QtWidgets.QMessageBox.Warning)
-                message_box.setWindowTitle("SupaBlast Manager - Publish")
+                message_box.setWindowTitle("Supa Blast Manager - Publish")
                 message_box.setText("<p align='center'>{} \nDo you still want to publish ?</p>".format(check_message))
                 message_box.addButton(no_button, QtWidgets.QMessageBox.RejectRole)
                 message_box.addButton(yes_button, QtWidgets.QMessageBox.ApplyRole)
@@ -1157,7 +1157,7 @@ class PublishWindow(QtWidgets.QDialog):
 
             else:
                 QtWidgets.QMessageBox.critical(
-                    self, "SupaBlast Manager - Publish", "<h3>" + check_message +
+                    self, "Supa Blast Manager - Publish", "<h3>" + check_message +
                           "</h3><h4>Blast Publishing cancelled",
                     QtWidgets.QMessageBox.Ok
                 )
@@ -1400,7 +1400,7 @@ class PublishWindow(QtWidgets.QDialog):
         if not message:
             QtWidgets.QMessageBox.critical(
                 self,
-                "SupaBlast Manager - Publish",
+                "Supa Blast Manager - Publish",
                 "You must give a publish message"
             )
             return
@@ -1414,7 +1414,7 @@ class PublishWindow(QtWidgets.QDialog):
             except playblast_manager.PlayblastError as err:
                 traceback.print_exc()
                 QtWidgets.QMessageBox.information(
-                    self, "SupaBlast Manager - Publish",
+                    self, "Supa Blast Manager - Publish",
                     str(err)
                 )
         elif isinstance(self.kabaret_task, LayoutTask):
@@ -1428,7 +1428,7 @@ class PublishWindow(QtWidgets.QDialog):
             if not all_shots:
                 QtWidgets.QMessageBox.critical(
                     self,
-                    "SupaBlast Manager - Publish",
+                    "Supa Blast Manager - Publish",
                     "You must give at least one shot in the <font color={}> "
                     "Shot statuses </font> section".format(HIGHLIGHT_COLOR)
                 )
@@ -1440,7 +1440,7 @@ class PublishWindow(QtWidgets.QDialog):
             except playblast_manager.PlayblastError as err:
                 traceback.print_exc()
                 QtWidgets.QMessageBox.information(
-                    self, "SupaBlast Manager - Publish",
+                    self, "Supa Blast Manager - Publish",
                     str(err)
                 )
         else:
@@ -1461,7 +1461,7 @@ class PublishWindow(QtWidgets.QDialog):
             except playblast_manager.PlayblastError as err:
                 traceback.print_exc()
                 QtWidgets.QMessageBox.information(
-                    self, "SupaBlast Manager - Publish",
+                    self, "Supa Blast Manager - Publish",
                     str(err)
                 )
 
@@ -1964,7 +1964,7 @@ class PlayBlastPanel(QtWidgets.QWidget):
 
         self.session = session
         self.oid = oid
-        self.setWindowTitle("SupaBlast Manager")
+        self.setWindowTitle("Supa Blast Manager")
         self.setLayout(QtWidgets.QVBoxLayout())
         splitter = QtWidgets.QSplitter(self)
         self.layout().addWidget(splitter)
@@ -2015,7 +2015,7 @@ class PlayBlastPanel(QtWidgets.QWidget):
             return self.param_panel.get_blast_options()
         except self.param_panel.ParamError as err:
             QtWidgets.QMessageBox.critical(
-                self, "SupaBlast Manager Error", str(err)
+                self, "Supa Blast Manager Error", str(err)
             )
             raise
         except Exception as err:
