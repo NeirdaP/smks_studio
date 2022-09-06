@@ -13,7 +13,14 @@ except ImportError as e:
     hou = None
 
 
-def save_file(file_path=None, save_to_recent_files=False):
+def print_message(*args):
+    global logger
+    if logger is None:
+        logger = logging.getLogger('kabaret.smks_studio.houdini')
+    logger.debug(' '.join(str(a) for a in args))
+
+
+def save_file(file_path, save_to_recent_files=False):
 
     """
     Saves the Houdini scene to the given path, if file_path is None, saves to the current path
@@ -22,6 +29,24 @@ def save_file(file_path=None, save_to_recent_files=False):
     """
 
     hou.hipFile.save(file_path, save_to_recent_files)
+
+
+def new_scene():
+    """
+    Creates a new empty houdini scene
+    """
+    hou.hipFile.clear()
+
+
+def open_file(file_path, messenger=None):
+    """
+    Opens the given houdini scene file path
+    :param str file_path: houdini scene file path
+    :param messenger: messenger
+    """
+    messenger = messenger or print_message
+    messenger("Opening scene {}".format(file_path))
+    hou.hipFile.load(file_path)
 
 
 def import_alembic(alembic_path, name=None, obj_node=None, scale=1.0):
@@ -167,6 +192,234 @@ def set_frame_range(start_frame, end_frame):
     hou.setFrame(start_frame)
 
 
+def get_playback_range():
+    """
+    Gets the playback range of the current scene
+    :return: frame range (first_frame, last_frame)
+    :rtype: tuple(int, int)
+    """
+    return hou.playbar.playbackRange()
+
+
+def get_frame_range():
+    """
+    Gets the global frame range of the current scene
+    :return: frame range (first_frame, last_frame)
+    :rtype: tuple(int, int)
+    """
+
+    return hou.playbar.frameRange()
+
+
+def get_frame_rate():
+    """
+    Gets the current frame rate
+    :return: frame rate
+    :rtype: float
+    """
+
+    return hou.fps()
+
+
+def get_viewport_lighting_mode():
+    """
+    Gets the current lighting mode used in viewports
+    :return: current lighting mode
+    :rtype: hou.viewportLighting
+    """
+
+    return get_viewport_settings().lighting()
+
+
+def set_viewport_lighting_mode(mode):
+    """
+    Sets the lighting mode used in viewports
+    :param hou.viewportLighting mode: lighting mode
+    """
+
+    get_viewport_settings().setLighting(mode)
+
+
+def set_viewport_normal_lighting():
+    """
+    Sets the viewports lighting mode to Normal Lighting
+    """
+    set_viewport_lighting_mode(hou.viewportLighting.Normal)
+
+
+def set_viewport_high_quality_lighting():
+    """
+    Sets the viewports lighting mode to High Quality Lighting
+    """
+    set_viewport_lighting_mode(hou.viewportLighting.HighQuality)
+
+
+def set_display_ortho_grid(value):
+    """
+    Sets the display of the grid, enabled if True, disabled if False
+    :param bool value: True or False
+    """
+
+    get_viewport_settings().setDisplayOrthoGrid(value)
+
+
+def get_display_ortho_grid():
+    """
+    Gets the current display value of orto grids, False if disabled, True if enabled
+    :return: True or False
+    :rtype: bool
+    """
+    return get_viewport_settings().displayOrthoGrid()
+
+
+def set_display_reference_plane(value):
+    """
+    Sets the value of the display for reference plane (The grid in the perspective view)
+    Enabled if True, disabled if False
+    :param bool value: True or False
+    """
+    scene = get_scene()
+    reference_plane = scene.referencePlane()
+    reference_plane.setIsVisible(value)
+
+
+def get_display_reference_plane():
+    """
+    Gets the value of the display for reference plane (The grid in the perspective view)
+    False if disabled, True if enabled
+    :param value: True or False
+    :rtype: bool
+    """
+
+    scene = get_scene()
+    reference_plane = scene.referencePlane()
+    return reference_plane.isVisible()
+
+
+def get_ambient_occlusion():
+    """
+    Gets the ambient occlusion value of the current viewport
+    :return: ambient occlusion
+    :rtype: bool
+    """
+
+    return get_viewport_settings().ambientOcclusion()
+
+
+def set_ambient_occlusion(value):
+    """
+    Sets the ambient occlusion for the current viewport
+    WARNING: ambient occlusion is only visible when viewport's lighting mode is High Quality or above
+    see set_viewport_high_quality_lighting()
+    :param bool value: True or False
+    """
+    get_viewport_settings().setAmbientOcclusion(value)
+
+
+def get_depth_of_field():
+    """
+    Gets the depth of field from viewport settings
+    :return: True or False
+    :rtype: bool
+    """
+    return get_viewport_settings().getDepthOfField()
+
+
+def set_depth_of_field(value):
+    """
+    Sets the depth of field of viewport settings
+    WARNING: Depth of field also requires the viewport look through a camera with a non-zero fstop
+    :param bool value: True or False
+    """
+    return get_viewport_settings().setDepthOfField(value)
+
+
+def get_anti_aliasing():
+    """
+    Gets the anti aliasing level of the viewport
+    :return: anti alising level
+    :rtype: int
+    """
+    return get_viewport_settings().sceneAntialias()
+
+
+def set_anti_aliasing(level):
+    """
+    Sets the anti aliasing of the viewport to the given level
+    Available levels: 1, 2, 4, 8, 16, 32, 64, or 128, the higher being the most defined.
+    :param int level: level of anti aliasing
+    """
+    return get_viewport_settings().setSceneAntialias(level)
+
+
+def get_current_viewport():
+    """
+    Gets the current viewport object
+    :return: current viewport object
+    :rtype: hou.GeometryViewport
+    """
+    cur_desktop = hou.ui.curDesktop()
+    scene_viewer = hou.paneTabType.SceneViewer
+    scene = cur_desktop.paneTabOfType(scene_viewer)
+    return scene.curViewport()
+
+
+def get_scene():
+    """
+    Gets the scene object
+    :return: scene object
+    :rtype: hou.paneTabType.SceneViewer
+    """
+
+    cur_desktop = hou.ui.curDesktop()
+    scene_viewer = hou.paneTabType.SceneViewer
+    return cur_desktop.paneTabOfType(scene_viewer)
+
+
+def get_viewport_settings():
+    current_viewport = get_current_viewport()
+    return current_viewport.settings()
+
+
+def get_flipbook_settings():
+    """
+    Gets the flipbook settings object of the current scene
+    :return: flipbook settings object
+    :rtype: hou.FlipbookSettings
+    """
+
+    scene = get_scene()
+
+    return scene.flipbookSettings()
+
+
+def get_flipbook_resolution():
+    """
+    Gets the current resolution of flipbook settings
+    :return: resolution (width, height)
+    :rtype: tuple(int, int)
+    """
+
+    return get_flipbook_settings().resolution()
+
+
+def get_flipbook_motion_blur():
+    """
+    Gets if the motion blur is enabled in flipbook settings
+    :return: True or False
+    :rtype: bool
+    """
+    return get_flipbook_settings().useMotionBlur()
+
+
+def set_flipbook_motion_blur(value):
+    """
+    Sets the motion blur with the given value in flipbook settings
+    :param bool value: True or False (True enables, False disables)
+    """
+    get_flipbook_settings().useMotionBlur(value)
+
+
 def merge_nodes(node_list, merge_node=None, name=None):
     """
     Connect all given nodes in a merge node
@@ -221,6 +474,20 @@ def set_frame_rate(frame_rate):
     hou.setFps(frame_rate)
 
 
+def set_viewport_cam(cam_name):
+    """
+    Sets the camera of the current viewport
+    :param cam_name: name of the camera node
+    """
+    cam_node = get_node(cam_name)
+    viewport = get_current_viewport()
+    viewport.setCamera(cam_node)
+
+
+def get_viewport_cam():
+    return get_current_viewport().camera()
+
+
 def get_alembic_group():
     """
     Finds the alembic group node, or creates it if does not exist
@@ -262,6 +529,11 @@ def get_alembic_merge_node():
     return node
 
 
+def get_all_camera_nodes():
+    root = hou.node('/')
+    return root.recursiveGlob('*', hou.nodeTypeFilter.ObjCamera)
+
+
 def get_main_window():
     """
     Gets the Qt main window of houdini
@@ -269,4 +541,5 @@ def get_main_window():
     :rtype: QWidget
     """
     return hou.qt.mainWindow()
+
 
