@@ -190,7 +190,7 @@ class SubmitRenderAction(flow.Action):
             self.message.set("<font color='#F05656'>Files are not set !</font>")
             return self.get_result(close=False)
 
-        first, last, step = self.muster_group.get_frame_range()
+        first, last, step = self.muster_group.get_playback_range()
         width, height = self.muster_group.get_output_resolution()
         pack = self.muster_group.render_group.asset_action_framing.asset_actions.asset.pack
         submit_vray_job(self.root().project(), pack.name(), pack.output_folder.get(),
@@ -210,11 +210,11 @@ class SubmitRenderAction(flow.Action):
         elif child_value is self.extension:
             self.extension.set(self.muster_group.get_output_extension())
         elif child_value is self.start:
-            self.start.set(self.muster_group.get_frame_range()[0])
+            self.start.set(self.muster_group.get_playback_range()[0])
         elif child_value is self.end:
-            self.end.set(self.muster_group.get_frame_range()[1])
+            self.end.set(self.muster_group.get_playback_range()[1])
         elif child_value is self.step:
-            self.step.set(self.muster_group.get_frame_range()[2])
+            self.step.set(self.muster_group.get_playback_range()[2])
         else:
             super(SubmitRenderAction, self).compute_child_value(child_value)
 
@@ -358,7 +358,7 @@ class MusterRenderGroup(AbstractMusterRenderGroup):
         return 'exr'
 
     def get_frame_range(self):
-        first, last = self.render_group.get_frame_range()
+        first, last = self.render_group.get_playback_range()
         return first, last, 1
 
     def get_scene_path(self):

@@ -22,6 +22,9 @@ from smks_studio.flow.burrow.project.asset import CameraAsset
 from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask, AnimTask, BaseMayaAnimWork
 from smks_studio.flow.burrow.project.shot.anim.split import SplitMirror, SplitGroup
 from smks_studio.flow.burrow.work_files.maya import MayaWork
+from smks_studio.flow.burrow.project.asset import CameraAsset
+from smks_studio.flow.common.action.maya_client_actions import ShowPlayBlastManager
+from smks_studio.flow.burrow.project.shot.anim import BaseMayaContextTools
 
 
 class ShowKabaretEditShotAction(SmksAction):
@@ -35,6 +38,27 @@ class ShowKabaretEditShotAction(SmksAction):
         editor.show()
 
 
+class ShowLayoutPlayBlastManager(ShowPlayBlastManager):
+
+    _asset = flow.Parent(6)
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+    def get_publish_blast_action(self):
+        return self._task.get_product_of_type(MayaLayoutBlastProduct, create=True)._publish_blast
+
+    def get_scene(self):
+        return self._work.file
+
+    def get_cameras(self):
+        # TODO: set camera name from CameraTask
+        return self._asset.get_cameras()
+
+
+class MayaLayoutContext(BaseMayaContextTools):
+    playblast_manager = flow.Child(ShowLayoutPlayBlastManager).ui(label="Supa Blast Manager")
+
+
 class MayaLayoutWork(BaseMayaAnimWork):
     """
     Maya Layout Work that override post_configure_scene to have one camera or
@@ -42,6 +66,7 @@ class MayaLayoutWork(BaseMayaAnimWork):
     """
 
     _sequence = flow.Parent(4)
+    _maya_context = flow.Child(MayaLayoutContext)
 
     @staticmethod
     def get_camera_parent():
@@ -162,6 +187,11 @@ class LayoutTask(BaseAnimTask):
 
     def get_sequence_shots(self, sorted=True):
         return self._shot.get_sequence_shots(sorted)
+
+    def default_images_product(self):
+        product = self.get_product_of_type(MayaLayoutBlastProduct, create=True, strict=True)
+
+        return product
 
     def on_validate(self, product):
         super(LayoutTask, self).on_validate(product)

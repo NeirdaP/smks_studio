@@ -202,7 +202,6 @@ class PlayBlastHUDParams(object):
         self.font_size = None
         self.hud_background = None
         self.hud_foreground = None
-        self.safe_zone = None
 
         self.hud_size_values = (
             "Small",
@@ -253,7 +252,6 @@ class PlayBlastHUDParams(object):
         self.font_size = parent.add_combo(self.group, "Text Size")
         self.hud_background = parent.add_combo(self.group, "Text Background")
         self.hud_foreground = parent.add_combo(self.group, "Text Color")
-        self.safe_zone = parent.add_bool(self.group, "Safe Zone")
 
     def setup_and_connect(self):
         if self.parent:
@@ -284,7 +282,6 @@ class PlayBlastHUDParams(object):
         self.font_size.setCurrentIndex(self.default_text_size)
         self.hud_background.setCurrentIndex(self.default_bg_color)
         self.hud_foreground.setCurrentIndex(self.default_fg_color)
-        self.safe_zone.setChecked(True)
 
     def get_params(self):
         return {
@@ -292,7 +289,6 @@ class PlayBlastHUDParams(object):
             "labelFontSize": self.font_size.currentText().lower(),
             "text_color": self.hud_foreground_values[self.hud_foreground.currentIndex()][1],
             "text_background": self.hud_background_values[self.hud_background.currentIndex()][1],
-            "safe_zone": self.safe_zone.isChecked()
         }
 
 
@@ -316,79 +312,14 @@ class PlayBlastParams(CtrlWidget):
             ("25%", 0.25),
         )
         
-        self.bg_color_options = (
-            ("Red",         (1.0, 0.0, 0.0)),
-            ("Green",       (0.0, 1.0, 0.0)),
-            ("Blue",        (0.0, 0.0, 1.0)),
-            ("Black",       (0.0, 0.0, 0.0)),
-            ("Dark Grey",     (0.4, 0.4, 0.4)),
-            ("Light Grey",     (0.6, 0.6, 0.6)),
-            ("White",       (1.0, 1.0, 1.0)),
-        )
-        
-        self.display_configs = (
-            (
-                "Meshs Only", (
-                    "NURBSSurfaces",
-                    "PolyMeshes",
-                    "HUD",
-                )
-            ),
-            (
-                "Meshs & Texture", (
-                    "NURBSSurfaces",
-                    "PolyMeshes",
-                    "Textures"
-                    "HUD",
-                )
-            ),
-            (
-                "Meshs & Hairs", (
-                    "NURBSSurfaces",
-                    "PolyMeshes",
-                    "Cameras",
-                    "HairSystems",
-                    "HUD",
-                )
-            ),
-            (
-                "Meshs & Controlers", (
-                    "NURBSSurfaces",
-                    "PolyMeshes",
-                    "Cameras",
-                    "Handles",
-                    "NURBSCurves",
-                    "Deformers",
-                    "HUD",
-                )
-            ),
-            (
-                "Meshs & Dynamics", (
-                    "NURBSSurfaces",
-                    "PolyMeshes",
-                    "Dynamics",
-                    "Particle Instancers",
-                    "HUD",
-                )
-            ),
-            (
-                "Manja", (
-                    "NURBSSurfaces",
-                    "PolyMeshes",
-                    "Cameras",
-                    "Fluids",
-                    "NParticles",
-                    "HUD",
-                )
-            ),
-            ("All", playblast_manager.ALL_DISPLAY_TYPES),
-        )
+        self.bg_color_options = self.playblast_panel.manager.get_bg_color_options()
+        self.display_configs = self.playblast_panel.manager.get_display_configs()
         self.hud_options = PlayBlastHUDParams()
         self.display_options = [display_option_type()
-                                for display_option_type in playblast_manager.ALL_DISPLAY_OPTION_TYPES]
+                                for display_option_type in self.playblast_panel.manager.ALL_DISPLAY_OPTION_TYPES]
 
         self.default_scale_config_index = 0
-        self.default_bg_color_index = 5
+        self.get_default_bg_color = self.playblast_panel.manager.get_default_bg_color()
         self.default_display_config_index = 1
 
         self._build_controls()
@@ -398,7 +329,8 @@ class PlayBlastParams(CtrlWidget):
     def _build_controls(self):
         self.setLayout(QtWidgets.QVBoxLayout())
         group = self.add_group("Video")
-        self.use_sequencer = self.add_bool(group, "Use Sequencer")
+        # Commenting use_sequencer for now, and see if animators notice, else we can remove it
+        # self.use_sequencer = self.add_bool(group, "Use Sequencer")
 
         self.camera = self.add_combo(group, "Camera")
         self.sound = self.add_combo(group, "Sound")
@@ -406,7 +338,7 @@ class PlayBlastParams(CtrlWidget):
         group = self.add_group("Range")
         self.start, self.range_tools = self.add_int(
             group, "Start Frame",
-            "Load Selected Time Range", "Load Playback Range", "Load Anim Range", "Load Montage Range"
+            "Load Playback Range", "Load Global Range", "Load Montage Range"
         )
         self.end = self.add_int(group, "End Frame")
 
@@ -419,9 +351,10 @@ class PlayBlastParams(CtrlWidget):
         self.scale_combo = self.add_combo(group, "Scale")
 
         group = self.add_group("Display")
+        colors = [k for k in self.bg_color_options.keys()]
+        colors.sort()
         self.bg_color, self.bg_color_tools = self.add_int(
-            group, "BG Color",
-            *[n for n, v in self.bg_color_options]
+            group, "BG Color", *colors
         )
         self.display_combo = self.add_combo(group, "Config")
 
@@ -431,9 +364,6 @@ class PlayBlastParams(CtrlWidget):
         self.display_grid = self.add_bool(group, "Display grid")
 
         self.hud_options.add_to_ctrl_widget(self)
-
-        group = self.add_group("More options")
-        self.supa_distord_compatible = self.add_bool(group, "Supa Distord Compatible")
 
         reset_butt, = self.add_buttons(self, "Reset Options")
         reset_butt.clicked.connect(self.set_defaults)
@@ -446,26 +376,25 @@ class PlayBlastParams(CtrlWidget):
         self.sound.setEnabled(enabled)
         
     def _setup_and_connect(self):
-        self.use_sequencer.stateChanged.connect(self._use_sequencer_changed)
+        # self.use_sequencer.stateChanged.connect(self._use_sequencer_changed)
 
-        self.range_tools.actions["Load Selected Time Range"].triggered.connect(self.on_set_range_from_selection)
-        self.range_tools.actions["Load Anim Range"].triggered.connect(self.on_set_range_from_anim)
+        self.range_tools.actions["Load Global Range"].triggered.connect(self.on_set_range_from_anim)
         self.range_tools.actions["Load Playback Range"].triggered.connect(self.on_set_range_from_playback)
         self.range_tools.actions["Load Montage Range"].triggered.connect(self.on_set_range_from_montage_range)
         self.size_tools.actions["Load Render Settings"].triggered.connect(self.on_set_range_from_render_setting)
         
         self.scale_combo.addItems([n for n, v in self.scale_options])
         self.bg_color.setEnabled(False)
-        for n, v in self.bg_color_options:
-            self.bg_color_tools.actions[n].triggered.connect(lambda b, col=v: self.on_set_bg_color(col))
+        for n, v in self.bg_color_options.items():
+            self.bg_color_tools.actions[n].triggered.connect(lambda b=True, col=n: self.on_set_bg_color(col))
 
-        if not self.playblast_panel.manager.sequencer_is_available():
-            self.use_sequencer.setEnabled(True)
+        # if not self.playblast_panel.manager.sequencer_is_available():
+        #     self.use_sequencer.setEnabled(True)
 
         self.camera.addItems(self.playblast_panel.manager.get_available_cameras())
         self.sound.addItems(["*", ""] + self.playblast_panel.manager.get_available_audios())
 
-        self.display_combo.addItems([n for n, v in self.display_configs])
+        self.display_combo.addItems(self.display_configs.keys())
 
         self.hud_options.setup_and_connect()
 
@@ -475,10 +404,9 @@ class PlayBlastParams(CtrlWidget):
         self.scale_combo.setCurrentIndex(self.default_scale_config_index)
         self.set_default_bg_color()
         self.display_combo.setCurrentIndex(self.default_display_config_index)
-        self.use_sequencer.setChecked(self.playblast_panel.manager.sequencer_is_available())
+        # self.use_sequencer.setChecked(self.playblast_panel.manager.sequencer_is_available())
         default_camera = self.playblast_panel.manager.get_default_camera()
         for i in range(self.camera.count()):
-            print(self.camera.itemText(i), default_camera)
             if self.camera.itemText(i) == default_camera:
                 self.camera.setCurrentIndex(i)
                 break
@@ -501,23 +429,7 @@ class PlayBlastParams(CtrlWidget):
             self.set_size(320, 240)
     
     def set_default_bg_color(self):
-        self.on_set_bg_color(self.bg_color_options[self.default_bg_color_index][1])
-        
-    def on_set_range_from_selection(self):
-        """
-        Tries to set the start and end params to the range selected
-        in Maya ui.
-        If it fails (nothing is selected, ui is not present...),
-        uses the playback range.
-        
-        Returns False if both failed.
-        """
-        try:
-            s, e = self.playblast_panel.manager.get_selected_frame_range()
-        except playblast_manager.PlayblastError:
-            return self.on_set_range_from_playback()
-        self.set_range(s, e)
-        return True
+        self.on_set_bg_color(self.get_default_bg_color)
     
     def on_set_range_from_anim(self):
         """
@@ -527,7 +439,7 @@ class PlayBlastParams(CtrlWidget):
         Returns False on fail.
         """
         try:
-            s, e = self.playblast_panel.manager.get_animation_range()
+            s, e = self.playblast_panel.manager.get_global_range()
         except playblast_manager.PlayblastError:
             traceback.print_exc()
             return False
@@ -549,28 +461,33 @@ class PlayBlastParams(CtrlWidget):
         return True
     
     def on_set_range_from_montage_range(self):
+
         try:
             first, last = self.playblast_panel.manager.get_montage_range()
         except Exception as err:
-            logging.getLogger("kabaret.organ.playblast").error("Error getting range from Montage:\n"+str(err))
+            logging.getLogger("kabaret.burrow.playblast").error("Error getting range from Montage:\n"+str(err))
             return False
+
         self.set_range(first, last)
         return True
     
     def on_set_range_from_render_setting(self):
+
         try:
             w, h = self.playblast_panel.manager.get_render_size()
         except Exception as err:
-            logging.getLogger("kabaret.organ.playblast").error("Error getting size from Render:\n"+str(err))
+            logging.getLogger("kabaret.burrow.playblast").error("Error getting size from Render:\n"+str(err))
             return False
+
         self.set_size(w, h)
         return True
     
-    def on_set_bg_color(self, v):
+    def on_set_bg_color(self, color_name):
+        rgb = tuple([i for i in self.bg_color_options[color_name]])
         self.bg_color.setStyleSheet(
-            "color: {col}; background-color: {col}; ".format(col=QtGui.QColor(*[i*255 for i in v]).name())
+            "color: rgb{col}; background-color: rgb{col}; ".format(col=rgb)
         )
-        self.bg_color.setText(",".join([str(i) for i in v]))
+        self.bg_color.setText(color_name)
 
     def set_range(self, start, end):
         self.start.setText(str(start))
@@ -587,11 +504,6 @@ class PlayBlastParams(CtrlWidget):
 
     def get_blast_options(self):
         ret = {}
-        
-        try:
-            ret["supa_distord_compatible"] = self.supa_distord_compatible.isChecked()
-        except Exception:
-            raise self.ParamError("supa distord compatible")
 
         try:
             ret["start"] = int(self.start.text())
@@ -603,7 +515,7 @@ class PlayBlastParams(CtrlWidget):
         except Exception:
             raise self.ParamError("End Frame")
 
-        ret["use_sequencer"] = self.use_sequencer.isChecked()
+        ret["use_sequencer"] = False
 
         try:
             ret["camera"] = self.camera.currentText()
@@ -637,12 +549,12 @@ class PlayBlastParams(CtrlWidget):
             raise self.ParamError("Scale")
         
         try:
-            ret["bg_color"] = [float(i) for i in self.bg_color.text().split(",")]
+            ret["bg_color"] = self.bg_color.text()
         except Exception:
             raise self.ParamError("BG Color")
         
         try:
-            ret["display_types"] = self.display_configs[self.display_combo.currentIndex()][1]
+            ret["display_types"] = self.display_configs[self.display_combo.currentText()]
         except Exception:
             raise self.ParamError("Display Config")
         
@@ -733,9 +645,13 @@ class PlayblastHistory(QtWidgets.QTableWidget):
         Called when selection changed in PlayblastHistory
         Will open the blast in the PlayerPanel
         """
-        item = self.selectedItems()[0]
-        blast = self.get_blast_from_item(item)
-        self.playblast_panel.open_sequence(blast)
+        items = self.selectedItems()
+        if not items:
+            return
+        else:
+            item = items[0]
+            blast = self.get_blast_from_item(item)
+            self.playblast_panel.open_sequence(blast)
 
     def mouseDoubleClickEvent(self, event):
         """
@@ -796,9 +712,6 @@ class PlayblastHistory(QtWidgets.QTableWidget):
         global_pos = self.mapToGlobal(pos)
         menu.exec_(global_pos)
 
-    def on_load_selected_range(self):
-        self._infos_from_item(self.currentItem())
-    
     def on_delete_selected(self):
         """
         Deletes the selected blast
@@ -905,7 +818,7 @@ class PlayblastHistory(QtWidgets.QTableWidget):
             history = self.playblast_panel.manager.get_history()
         except playblast_manager.PlayblastError as err:
             QtWidgets.QMessageBox.critical(
-                self, "SupaBlast Manager Error", str(err)
+                self, "Supa Blast Manager Error", str(err)
             )
             return
         
@@ -1229,7 +1142,7 @@ class PublishWindow(QtWidgets.QDialog):
 
                 message_box = QtWidgets.QMessageBox(self)
                 message_box.setIcon(QtWidgets.QMessageBox.Warning)
-                message_box.setWindowTitle("SupaBlast Manager - Publish")
+                message_box.setWindowTitle("Supa Blast Manager - Publish")
                 message_box.setText("<p align='center'>{} \nDo you still want to publish ?</p>".format(check_message))
                 message_box.addButton(no_button, QtWidgets.QMessageBox.RejectRole)
                 message_box.addButton(yes_button, QtWidgets.QMessageBox.ApplyRole)
@@ -1244,7 +1157,7 @@ class PublishWindow(QtWidgets.QDialog):
 
             else:
                 QtWidgets.QMessageBox.critical(
-                    self, "SupaBlast Manager - Publish", "<h3>" + check_message +
+                    self, "Supa Blast Manager - Publish", "<h3>" + check_message +
                           "</h3><h4>Blast Publishing cancelled",
                     QtWidgets.QMessageBox.Ok
                 )
@@ -1487,7 +1400,7 @@ class PublishWindow(QtWidgets.QDialog):
         if not message:
             QtWidgets.QMessageBox.critical(
                 self,
-                "SupaBlast Manager - Publish",
+                "Supa Blast Manager - Publish",
                 "You must give a publish message"
             )
             return
@@ -1501,10 +1414,10 @@ class PublishWindow(QtWidgets.QDialog):
             except playblast_manager.PlayblastError as err:
                 traceback.print_exc()
                 QtWidgets.QMessageBox.information(
-                    self, "SupaBlast Manager - Publish",
+                    self, "Supa Blast Manager - Publish",
                     str(err)
                 )
-        else:
+        elif isinstance(self.kabaret_task, LayoutTask):
             shots_by_status = dict()
             all_shots = []
             for shot_line in self.shot_lines:
@@ -1515,7 +1428,7 @@ class PublishWindow(QtWidgets.QDialog):
             if not all_shots:
                 QtWidgets.QMessageBox.critical(
                     self,
-                    "SupaBlast Manager - Publish",
+                    "Supa Blast Manager - Publish",
                     "You must give at least one shot in the <font color={}> "
                     "Shot statuses </font> section".format(HIGHLIGHT_COLOR)
                 )
@@ -1527,7 +1440,28 @@ class PublishWindow(QtWidgets.QDialog):
             except playblast_manager.PlayblastError as err:
                 traceback.print_exc()
                 QtWidgets.QMessageBox.information(
-                    self, "SupaBlast Manager - Publish",
+                    self, "Supa Blast Manager - Publish",
+                    str(err)
+                )
+        else:
+            try:
+                action_params = {"publish_message": message,
+                                 "status": self.status_combo_box.currentText(),
+                                 "shots_by_status": None,
+                                 "task_type": None,
+                                 "validate": self.validate_bool.isChecked(),
+                                 "blast_path": self.blast.seq_path(),
+                                 "blast_pattern": self.blast.seq_pattern(),
+                                 "meta_file": self.blast.meta_file,
+                                 "sounds_files": self.blast.sounds_files,
+                                 "scene_file": self.blast.scene_path
+                                 }
+                self.playblast_panel.manager.publish_blast(self.blast, action_params)
+
+            except playblast_manager.PlayblastError as err:
+                traceback.print_exc()
+                QtWidgets.QMessageBox.information(
+                    self, "Supa Blast Manager - Publish",
                     str(err)
                 )
 
@@ -1831,14 +1765,29 @@ class PlayBlastPanel(QtWidgets.QWidget):
     """
     Main window of the play blast manager
     """
-    def __init__(self, parent, session, oid, montage_range_value, play_sequence_action, play_movie_action,
-                 publish_blast_action, default_camera, local_path, scene_path):
+    def __init__(self,
+                 parent,
+                 manager_type,
+                 session,
+                 oid,
+                 montage_range_value,
+                 play_sequence_action,
+                 play_movie_action,
+                 publish_blast_action,
+                 default_camera,
+                 local_path,
+                 scene_path):
+
         super(PlayBlastPanel, self).__init__(parent, QtCore.Qt.Window)
 
-        self.manager = playblast_manager.PlayBlastManager(
-            montage_range_value, play_sequence_action, play_movie_action,
-            publish_blast_action, default_camera, local_path, scene_path
-        )
+        self.manager = manager_type(montage_range_value,
+                                    play_sequence_action,
+                                    play_movie_action,
+                                    publish_blast_action,
+                                    default_camera,
+                                    local_path,
+                                    scene_path
+                                    )
         self.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
         self.setWindowIcon(resources.get_icon(("icons.flow", "supa_prod")))
         self.setStyleSheet("QWidget{{"
@@ -2015,7 +1964,7 @@ class PlayBlastPanel(QtWidgets.QWidget):
 
         self.session = session
         self.oid = oid
-        self.setWindowTitle("SupaBlast Manager")
+        self.setWindowTitle("Supa Blast Manager")
         self.setLayout(QtWidgets.QVBoxLayout())
         splitter = QtWidgets.QSplitter(self)
         self.layout().addWidget(splitter)
@@ -2066,7 +2015,7 @@ class PlayBlastPanel(QtWidgets.QWidget):
             return self.param_panel.get_blast_options()
         except self.param_panel.ParamError as err:
             QtWidgets.QMessageBox.critical(
-                self, "SupaBlast Manager Error", str(err)
+                self, "Supa Blast Manager Error", str(err)
             )
             raise
         except Exception as err:
@@ -2095,11 +2044,6 @@ class PlayBlastPanel(QtWidgets.QWidget):
         Make a new blast with the given params
         :param PlayBlastHUDParams params: params of the blast to create
         """
-        ok, message = self.manager.check_context(**params)
-        if not ok:
-            QtWidgets.QMessageBox.warning(
-                self, "WARNING", message
-            )
         try:
             blast = self.manager.blast(**params)
         except playblast_manager.PlayblastError as err:
@@ -2127,16 +2071,30 @@ class PlayBlastPanel(QtWidgets.QWidget):
         self.player_panel.open_sequence(blast)
 
 
-def show_panel(session, oid, montage_range_value, play_sequence_action, play_movie_action,
-               publish_blast_action, default_camera,
-               local_path, scene_path):
-    from .. import utils
+def show_panel(main_window,
+               manager_type,
+               session,
+               oid,
+               montage_range_value,
+               play_sequence_action,
+               play_movie_action,
+               publish_blast_action,
+               default_camera,
+               local_path,
+               scene_path):
     try:
-        mw = utils.get_main_window("PlayBlast Panel creation aborted.")
 
         panel = PlayBlastPanel(
-            mw, session, oid, montage_range_value, play_sequence_action, play_movie_action,
-            publish_blast_action, default_camera, local_path, scene_path
+            main_window,
+            manager_type,
+            session, oid,
+            montage_range_value,
+            play_sequence_action,
+            play_movie_action,
+            publish_blast_action,
+            default_camera,
+            local_path,
+            scene_path
         )
         panel.show()
 
