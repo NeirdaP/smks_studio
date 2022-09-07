@@ -1,0 +1,27 @@
+from typing import List
+
+
+def or_join(words: List[str]) -> str:
+    return "(" + "|".join(words) + ")"
+
+
+LOWER_CAMEL_CASE = "[a-z]+[A-Z0-9][a-z0-9]+[A-Za-z0-9]*"
+
+PROJECT = "[A-Z]{2,4}"
+EPISODE = "[A-Z]{2-3}[0-9]{3}"
+TYPE = "[A-Z]{2}"
+ASSET = "[a-zA-Z]{0,20}"
+SHOT = "SH[0-9]{4}"
+SEQUENCE = "SEQ[0-9]{4}"
+DESCRIPTION = f"{LOWER_CAMEL_CASE}{{0,20}}"
+TASK = "[A-Z]{2,3}"
+VERSION = "(VALID|WORK|HEAD|V[0-9]{4})"
+EXTENSION = "[a-z]{,5}"
+
+TASK_ASSETS = or_join(["MOD", "TEX", "SRF", "RIG", "FAC", "ACT", "GRM", "FUR", "CTH", "LKD"])
+TASK_SHOTS = or_join(["CAM", "LYT", "ANM", "CFL", "CFA", "LGT", "FXS", "CMP", "CRD", "PLH"])
+
+ASSET_WORK = f"{PROJECT}_{TYPE}_{ASSET}_{TASK_ASSETS}.{EXTENSION}"
+ASSET_PRODUCT = f"{PROJECT}_{TYPE}_{ASSET}-{DESCRIPTION}_{TASK}.{EXTENSION}"
+
+SHOT_WORK = f"{PROJECT}_{SEQUENCE}_{SHOT}_{TASK_SHOTS}.{EXTENSION}"
