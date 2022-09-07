@@ -20,4 +20,4 @@ OpenImageIO == 2.2.18.0; python_version >="3.6"
 numpy < 1.23.0; python_version  >= '3.6'
 numpy < 1.20.0; python_version  < '3.6'
 qarnot; python_version >= '3.6'
-
+pytest~=7.1.3
