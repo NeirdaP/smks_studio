@@ -4,9 +4,9 @@
 from kabaret import flow
 
 from smks_studio.flow.burrow.products.images.render import RenderProduct
+from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor
 from smks_studio.flow.burrow.project.shot.lighting import LightingTask
 from smks_studio.flow.burrow.work_files.houdini import HoudiniFXWork
-from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor
 
 
 class InitRenderAction(flow.Action):
@@ -22,7 +22,6 @@ class InitRenderAction(flow.Action):
 
 
 class FXRenderProduct(RenderProduct):
-
     init = flow.Child(InitRenderAction)
 
     @classmethod
@@ -32,6 +31,7 @@ class FXRenderProduct(RenderProduct):
 
 class FXTask(LightingTask):
     TYPENAME = 'FX'
+    TASK_SHORT_TYPE = "FXS"
     ICON = 'fxs'
 
     @classmethod

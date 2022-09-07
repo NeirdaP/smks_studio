@@ -6,7 +6,11 @@ import logging
 import os
 
 from kabaret import flow
+
 from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksRelative
+from smks_kabaret.flow import indexed_relation
+from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.burrow.products.maya import local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.attributes_json import (
     AttributesJsonProduct, ActorsAttributesJsonProduct,
@@ -17,32 +21,28 @@ from smks_studio.flow.burrow.products.maya.baked import (
 )
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
+from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
+from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor, MayaAnimActor, \
+    MayaAssemblyActor, MayaGPUActor, MayaLayoutActor
+from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
+from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, ShowPlayBlastManager, CreateAdditionalBksnClientAction
 )
+from smks_studio.flow.common.action.maya_client_actions import SupaSaveClientAction, SetStatusToWipAction
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
+from smks_studio.flow.common.task import SmksTaskStatusChoice
+from smks_studio.flow.common.task.status import PublishTaskStatusChoice
+from smks_studio.flow.supa_nexus.dpa.file.work_file import PublishAll
 from .anim_export import (
     ExportAnimData, AnimBakeMusterGroup, BakeAssetAnimGroup, ExportAnimDataJobs,
     MayaAnimProduct, MayaPreBakeProduct, ForAfterEffectsProduct
 )
 from .anim_ingest import AnimaAnimBlastProduct
-from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
-from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor, MayaAnimActor, \
-    MayaAssemblyActor, MayaGPUActor, MayaLayoutActor
-from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-from smks_studio.flow.burrow.work_files.maya import MayaWork
-from smks_studio.flow.common.task import SmksTaskStatusChoice
-from smks_kabaret.flow import indexed_relation
-from smks_studio.flow.common.action.maya_client_actions import SupaSaveClientAction, SetStatusToWipAction
-from smks_kabaret.values.choices import SmksChoiceValue
-from smks_studio.flow.supa_nexus.dpa.file.work_file import PublishAll
-from smks_kabaret.flow import SmksRelative
-from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
-from smks_studio.flow.common.task.status import PublishTaskStatusChoice
 
 
 class ShowAnimPlayBlastManager(ShowPlayBlastManager):
-
     _asset = flow.Parent(6)
     _task = flow.Parent(4)
     _work = flow.Parent(2)
@@ -59,7 +59,6 @@ class ShowAnimPlayBlastManager(ShowPlayBlastManager):
 
 
 class KabaretAssemblyController(controller.AssemblyController):
-
     ACTORS = {
         MayaGPUActor.type_name(): MayaGPUActor,
         MayaLayoutActor.type_name(): MayaLayoutActor,
@@ -111,7 +110,6 @@ class KabaretAssemblyController(controller.AssemblyController):
 
 
 class ShowActorsManager(SmksAction):
-
     ICON = 'actor'
 
     _asset = flow.Parent(6)
@@ -124,7 +122,6 @@ class ShowActorsManager(SmksAction):
 
 
 class UpdateInputsAction(SmksAction):
-
     ICON = 'update_maya'
 
     _task = flow.Parent(4)
@@ -146,7 +143,6 @@ class UpdateInputsAction(SmksAction):
 
 
 class UpdateCamerasAction(flow.Action):
-
     ICON = 'camera'
 
     _task = flow.Parent(4)
@@ -188,7 +184,6 @@ class UpdateCamerasAction(flow.Action):
 
 
 class UpdateSoundsAction(SmksAction):
-
     ICON = 'sound'
 
     _work = flow.Parent(2)
@@ -230,7 +225,6 @@ class FixRefPathsAction(SmksAction):
 
 
 class ImportStoryboardAction(flow.Action):
-
     _work = flow.Parent(2)
     _shot = flow.Parent(6)
 
@@ -262,7 +256,6 @@ class ImportStoryboardAction(flow.Action):
 
 
 class ImportPrevizAction(SmksAction):
-
     _work = flow.Parent(2)
     _shot = flow.Parent(6)
 
@@ -308,11 +301,11 @@ class ImportPrevizAction(SmksAction):
 
                     ns = 'UBI_CAM_{0}'.format(shot.name())
                     cmds.namespace(set=':')
-                    utils.import_file(input_path, namespace=ns, parent=parent[0] if isinstance(parent, list) else parent)
+                    utils.import_file(input_path, namespace=ns,
+                                      parent=parent[0] if isinstance(parent, list) else parent)
 
 
 class SynchronizeCasting(flow.Action):
-
     ICON = 'update_casting'
 
     _work = flow.Parent(2)
@@ -397,7 +390,6 @@ class BaseMayaContextTools(MayaContext):
 
 
 class AnimTaskTypeChoices(SmksChoiceValue):
-
     _parent = flow.Parent()
 
     def choices(self):
@@ -472,7 +464,6 @@ class MayaAnimContext(BaseMayaContextTools):
 
 
 class BaseMayaAnimWork(MayaWork):
-
     _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
     _maya_context = flow.Child(BaseMayaContextTools)
 
@@ -509,7 +500,7 @@ class BaseMayaAnimWork(MayaWork):
             self.file.dependencies.clear()
             existing = [namespace for namespace in cmds.namespaceInfo(listOnlyNamespaces=True) if '_id' in namespace]
 
-            max = 10+float(len(self._task.inputs))
+            max = 10 + float(len(self._task.inputs))
 
             # logger.info('Updating Scene\nprogress:0')
             for i, input in enumerate(self._task.inputs.mapped_items()):
@@ -533,7 +524,7 @@ class BaseMayaAnimWork(MayaWork):
             trash = cmds.ls("TRASH") or maya_utils.make_transforms('TRASH')
             for namespace in existing:
                 print("REMOVE %s" % namespace)
-                ref_node = namespace+'RN'
+                ref_node = namespace + 'RN'
                 for root in maya_utils.list_root_in_namespaces(namespace):
                     try:
                         root = cmds.parent(root, trash)
@@ -851,7 +842,6 @@ class MayaAnimWork(BaseMayaAnimWork):
 class AnimBlockingTaskStatusChoice(SmksTaskStatusChoice):
 
     def prod_tracker_task_dict(self):
-
         task_name = self.root().project().admin.production_tracker.anim_blocking_task_name.get()
         return self.get_prod_tracker_task_from_name(task_name)
 
@@ -859,7 +849,6 @@ class AnimBlockingTaskStatusChoice(SmksTaskStatusChoice):
 class AnimSplineTaskStatusChoice(SmksTaskStatusChoice):
 
     def prod_tracker_task_dict(self):
-
         task_name = self.root().project().admin.production_tracker.anim_spline_task_name.get()
         return self.get_prod_tracker_task_from_name(task_name)
 
@@ -867,7 +856,6 @@ class AnimSplineTaskStatusChoice(SmksTaskStatusChoice):
 class AnimPolishTaskStatusChoice(SmksTaskStatusChoice):
 
     def prod_tracker_task_dict(self):
-
         task_name = self.root().project().admin.production_tracker.anim_polish_task_name.get()
         return self.get_prod_tracker_task_from_name(task_name)
 
@@ -875,13 +863,13 @@ class AnimPolishTaskStatusChoice(SmksTaskStatusChoice):
 class AnimCleanTaskStatusChoice(SmksTaskStatusChoice):
 
     def prod_tracker_task_dict(self):
-
         task_name = self.root().project().admin.production_tracker.anim_clean_task_name.get()
         return self.get_prod_tracker_task_from_name(task_name)
 
 
 class BaseAnimTask(ShotProductTask):
     TYPENAME = 'Animation'
+    TASK_SHORT_TYPE = "ANM"
     ICON = 'anim'
 
     @classmethod
@@ -976,7 +964,7 @@ class AnimTask(BaseAnimTask):
         Process run when task is validate
         :param  product: object on which you process validation (work or product)
         """
-        from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
+        from smks_studio.flow.burrow.project.shot.lighting import LightingTask
         from smks_studio.flow.burrow.project.shot.fx import FXTask
         from smks_studio.flow.burrow.project.shot.shot_task import BABGroup
         from smks_studio.flow.burrow.project.shot.anim.anim_export import ForAfterEffectsProduct
@@ -1008,5 +996,3 @@ class AnimTask(BaseAnimTask):
                 input.namespace.set(product.namespace.get())
             elif isinstance(product, MayaActorLayoutBaked):
                 input.namespace.set(product.assets_linked.get())
-
-

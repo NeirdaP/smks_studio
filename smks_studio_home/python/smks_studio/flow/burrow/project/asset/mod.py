@@ -6,24 +6,18 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
-
+from smks_kabaret.utils import copy_child
+from smks_studio.flow.burrow.products.maya import MayaProduct
+from smks_studio.flow.burrow.work_files.blender import BlenderWork
+from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
+from smks_studio.flow.common.action.maya_client_actions import AddToBKSNAction, RemoveFromBKSNAction
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
-
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
-from smks_studio.flow.common.action.maya_client_actions import SupaSaveClientAction
-from smks_studio.flow.common.action.maya_client_actions import AddToBKSNAction, RemoveFromBKSNAction
-from smks_studio.flow.common.file.maya import MayaBinaryScene
-
-from smks_studio.flow.burrow.products.maya import MayaProduct
-from ...products.cross_dcc.modelling import ModAlembic
-
-from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
-from smks_studio.flow.burrow.work_files.blender import BlenderWork
-
 from .asset_task import AssetProductTask, AssetInputs
+from ...products.cross_dcc.modelling import ModAlembic
 
 
 class ModProduct(MayaProduct):
@@ -85,7 +79,6 @@ class ModProduct(MayaProduct):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.utils.file import compute_smart_path, make_smart_path
         utils.reap_references(worker.message)
-
 
         textures_path_cache = dict()
         for texture_attr, path in shading.textures_path():
@@ -152,7 +145,6 @@ class ModProduct(MayaProduct):
 
 
 class ForModInput(VersionableInput):
-
     source = flow.Connection(Product)
 
     def _injection_provider(cls, slot_name, default_type):
@@ -196,7 +188,7 @@ class ForModInput(VersionableInput):
     def _ingest_input(self, worker, main_source_path, input):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
-        from  smks_studio.flow.common.dcc_scripts.maya import shading
+        from smks_studio.flow.common.dcc_scripts.maya import shading
 
         input_path = input.get_direct_read_path()
 
@@ -236,7 +228,6 @@ class ForModInput(VersionableInput):
 
 
 class AddForModInput(SmksAction):
-
     _inputs = flow.Parent()
     _tasks = flow.Parent(3)
 
@@ -275,13 +266,11 @@ class ModInputs(AssetInputs):
 
 
 class MayaModContext(MayaContext):
-
     add_to_BKSN = flow.Child(AddToBKSNAction)
     remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
 
 
 class MayaModWork(MayaWork):
-
     _maya_context = flow.Child(MayaModContext)
     asset = flow.Parent(4).ui(hidden=True)
 
@@ -292,6 +281,7 @@ class MayaModWork(MayaWork):
 class ModTask(AssetProductTask):
     USE_ASSET_CASTING = True
     TYPENAME = 'Mod'
+    TASK_SHORT_TYPE = "MOD"
     ICON = 'mod'
 
     inputs = copy_child(AssetProductTask.inputs, ModInputs)

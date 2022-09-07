@@ -4,12 +4,12 @@
 
 from kabaret import flow
 
-from smks_studio.flow.burrow.work_files.nuke import NukeWork
+from smks_kabaret.flow import indexed_relation
+from smks_studio.flow.burrow.products.images import SendShotToProdTracker
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotDispatcherTask
-from smks_kabaret.flow import indexed_relation
+from smks_studio.flow.burrow.work_files.nuke import NukeWork
 from smks_studio.flow.common.task.status import SmksTaskStatusChoice
-from smks_studio.flow.burrow.products.images import SendShotToProdTracker
 
 
 class SendCompToProdTracker(SendShotToProdTracker):
@@ -33,7 +33,6 @@ class CompRenderProduct(RenderProduct):
 class CompTaskStatusChoice(SmksTaskStatusChoice):
 
     def prod_tracker_task_dict(self):
-
         task_name = self.root().project().admin.production_tracker.compositing_task_name.get()
         return self.get_prod_tracker_task_from_name(task_name)
 
@@ -41,13 +40,13 @@ class CompTaskStatusChoice(SmksTaskStatusChoice):
 class CompRenderTaskStatusChoice(SmksTaskStatusChoice):
 
     def prod_tracker_task_dict(self):
-
         task_name = self.root().project().admin.production_tracker.compositing_render_task_name.get()
         return self.get_prod_tracker_task_from_name(task_name)
 
 
 class CompTask(ShotDispatcherTask):
     TYPENAME = 'Compositing'
+    TASK_SHORT_TYPE = "CMP"
     ICON = 'compo'
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/compositing"
     status = indexed_relation(flow.Param("", CompTaskStatusChoice).ui(label="Compositing", hidden=True), 1)

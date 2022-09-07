@@ -1,20 +1,19 @@
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksMap, SmksAction, SmksConnection
-from smks_studio.flow.common.action.edit_action import ExploreEditAction
-
-from smks_studio.flow.common.file.path import FolderMixin
-
-from smks_studio.flow.burrow.project.shot import Shots, Shot, ShotCasting, ShotTasks, ShotStatus, LayoutTask, CameraTask, \
-    AnimTask, ConfoAnimTask, LightingTask, CompTask
-from smks_studio.flow.burrow.project.shot import Montage
-from smks_studio.flow.common.task import OpenProdTracker
-from smks_studio.flow.common.task.tasks import TasksGroupTask
-from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from smks_kabaret.flow import indexed_relation
-from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
 from smks_studio.flow.burrow.project.asset import CameraAsset
+from smks_studio.flow.burrow.project.shot import Montage
+from smks_studio.flow.burrow.project.shot import Shots, Shot, ShotCasting, ShotTasks, ShotStatus, LayoutTask, \
+    CameraTask, \
+    LightingTask, CompTask
+from smks_studio.flow.common.action.edit_action import ExploreEditAction
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.task import OpenProdTracker
+from smks_studio.flow.common.task.tasks import TasksGroupTask
+from smks_studio.utils.flow_utils import ActionMirror
 
 
 class RemoveThisSequenceAction(SmksAction):
@@ -164,7 +163,7 @@ class MakeMayaCamerasJob(MayaLocalJob):
 
         bake_path = tempfile.NamedTemporaryFile(suffix="camera_bake.abc", delete=False).name
 
-        worker.set_progress(1, 2+len(shots), "Init Camera Scene")
+        worker.set_progress(1, 2 + len(shots), "Init Camera Scene")
         cameras = self.make_camera_scene(worker, cam_actor_path, bake_path)
 
         for i, shot in enumerate(shots):
@@ -176,7 +175,6 @@ class MakeMayaCamerasJob(MayaLocalJob):
 
 
 class SubmitMayaCamerasJob(RunJobAction):
-
     _sequence = flow.Parent(2)
     _jobs = flow.Parent()
     force = flow.BoolParam()
@@ -231,7 +229,6 @@ class MakeMayaCamerasJobs(SingleRunningJobs):
 
 
 class Sequence(TasksGroupTask):
-
     TYPENAME = "Sequence"
     TASK_TYPES = {
         "Layout": LayoutTask,
@@ -239,7 +236,6 @@ class Sequence(TasksGroupTask):
         "Compositing": CompTask
     }
     SHOT_TYPE = 'Shot'
-    SHOT_SHORT_TYPE = ''
     ICON = 'sequence'
     FOLDER = ''
 
@@ -273,10 +269,10 @@ class Sequence(TasksGroupTask):
 
     def __init__(self, parent, name):
         super(Sequence, self).__init__(parent, name)
-        if not self.sequence_camera.get():
-            self.sequence_camera.set(self.root().project().assets.get_default_cam())
 
     def get_sequence_camera(self):
+        if not self.sequence_camera.get():
+            self.sequence_camera.set(self.root().project().assets.get_default_cam())
         return self.sequence_camera.get()
 
     def get_task_order(self, task):
@@ -314,7 +310,7 @@ class Sequence(TasksGroupTask):
         return self.TASK_TYPES
 
     def files_prefix(self):
-        return '%s_%s' % (self.film.name(), self.name())
+        return '%s_%s' % (self.root().project().name(), self.name())
 
     def get_sequence_shots(self, get_sorted=True):
         shots = self.shots.mapped_items()
@@ -415,6 +411,7 @@ class Sequence(TasksGroupTask):
 
     def get_film(self):
         return self.film
+
     def scene_description_id_matching(self, for_asset_parent=None):
         """
         :return: a dict of (item_child_namespace -> item_real_namespace) for each casting item
@@ -436,7 +433,7 @@ class CreateSequenceAction(SmksAction):
 
     _sequences = flow.Parent()
 
-    sequence_name = flow.Param('SQ001')
+    sequence_name = flow.Param('SQ0001')
     connect_to_prod_tracker = indexed_relation(flow.Param(True, SendToProdTrackerValue), 10).ui(
         tooltip="Creates the sequence in production tracker if it does not already exist"
     )
@@ -476,7 +473,6 @@ class CreateSequenceAction(SmksAction):
 
 
 class Sequences(SmksMap, FolderMixin):
-
     ICON = 'sequence'
     project = flow.Parent()
     FOLDER = 'SHOTS'

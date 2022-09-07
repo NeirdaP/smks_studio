@@ -2,15 +2,16 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
-from kabaret import flow
 import os
-from smks_studio.flow.burrow.products.images import TexturesFolderProduct
 
+from kabaret import flow
+
+from smks_studio.flow.burrow.products.images import TexturesFolderProduct
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.substance import SubstanceWork
 from smks_studio.flow.supa_nexus.dpa.file.product import Products
-
 from .asset_task import AssetProductTask
+
 
 class SurfacingProducts(Products):
 
@@ -38,6 +39,7 @@ class SurfacingProducts(Products):
 
 class SurfacingTask(AssetProductTask):
     TYPENAME = 'Surfacing'
+    TASK_SHORT_TYPE = 'SRF'
     ICON = 'shad'
     outputs = flow.Child(SurfacingProducts)
 

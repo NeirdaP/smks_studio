@@ -5,29 +5,28 @@ import os
 import shutil
 
 from kabaret import flow
-from smks_kabaret.flow import SmksAction
-from smks_kabaret.utils import copy_child
-# Work file
-from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
-from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 
+from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import indexed_relation
+from smks_kabaret.utils import copy_child
 # Product
 from smks_studio.flow.burrow.products.blender import BlenderProduct
-from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderLightingRenderProduct
-from smks_studio.flow.burrow.products.maya.baked import CameraBaked
-from smks_studio.flow.burrow.project.shot import CameraTask
-from smks_studio.flow.burrow.project.shot.shot_task import ShotDispatcherTask, ShotInputs
-
-from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
-    BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor, BlenderActorRenderMDLO, BlenderActorRenderMDHI
-from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
 from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
-from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
 from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
+from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderLightingRenderProduct
+from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
+from smks_studio.flow.burrow.products.maya.baked import CameraBaked
+from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI, \
+    BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor, BlenderActorRenderMDLO, BlenderActorRenderMDHI
+from smks_studio.flow.burrow.project.shot import CameraTask
+from smks_studio.flow.burrow.project.shot.shot_task import ShotDispatcherTask, ShotInputs
+from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
+# Work file
+from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
 from smks_studio.flow.common.task.status import SmksTaskStatusChoice
-from smks_kabaret.flow import indexed_relation
+from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
 
 class GetKeyLights(SmksAction):
@@ -74,12 +73,10 @@ class AddAnimInputs(SmksAction):
 
 
 class BaseLightingInputs(ShotInputs):
-
     add_anim_inputs = flow.Child(AddAnimInputs)
 
 
 class BaseLightingTask(ShotDispatcherTask):
-
     inputs = copy_child(ShotProductTask.inputs, BaseLightingInputs).ui(show_filter=True)
 
     @classmethod
@@ -171,6 +168,7 @@ class BaseLightingTask(ShotDispatcherTask):
 
 class ConfoAnimTask(BaseLightingTask):
     TYPENAME = 'Confo Anim'
+    TASK_SHORT_TYPE = "CFA"
 
     def __init__(self, parent, name):
         super(ConfoAnimTask, self).__init__(parent, name)
@@ -265,7 +263,6 @@ class ConfoAnimTask(BaseLightingTask):
 
 
 class ReinitRenderProductsAction(SmksAction):
-
     _task = flow.Parent()
 
     def run(self, button):
@@ -278,7 +275,6 @@ class ReinitRenderProductsAction(SmksAction):
 class LightingTaskStatusChoice(SmksTaskStatusChoice):
 
     def prod_tracker_task_dict(self):
-
         task_name = self.root().project().admin.production_tracker.lighting_task_name.get()
         return self.get_prod_tracker_task_from_name(task_name)
 
@@ -286,13 +282,13 @@ class LightingTaskStatusChoice(SmksTaskStatusChoice):
 class LightingRenderTaskStatusChoice(SmksTaskStatusChoice):
 
     def prod_tracker_task_dict(self):
-
         task_name = self.root().project().admin.production_tracker.lighting_render_task_name.get()
         return self.get_prod_tracker_task_from_name(task_name)
 
 
 class LightingTask(BaseLightingTask):
     TYPENAME = 'Lighting'
+    TASK_SHORT_TYPE = "LGT"
     ICON = 'lighting'
     status = indexed_relation(flow.Param("", LightingTaskStatusChoice).ui(label="Lighting", hidden=True), 1)
     render_status = indexed_relation(flow.Param("", LightingRenderTaskStatusChoice).ui(label="Render", hidden=True), 1)
@@ -345,4 +341,3 @@ class LightingTask(BaseLightingTask):
 
     def default_images_product(self):
         return self.get_product_of_type(BlenderLightingRenderProduct, create=True)
-

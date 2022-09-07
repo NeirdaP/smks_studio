@@ -5,22 +5,17 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
+from smks_kabaret.utils import copy_child
+from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
+from smks_studio.flow.burrow.products.maya import MayaProduct
+from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
+from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
-
+from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
-
-from smks_studio.flow.common.file.maya import MayaBinaryScene
-
-from smks_studio.flow.burrow.products.maya import MayaProduct
-from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
-from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
-
-from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
 from .asset_task import AssetInputs, AssetProductTask
-
 from ...products.maya.attributes_json import AttributesJsonProduct
 from ...work_files.maya.setup import MayaSetupWork
 
@@ -155,7 +150,6 @@ class SetupProduct(MayaProduct):
 
 
 class ForSetupInput(VersionableInput):
-
     source = flow.Connection(Product)
 
     _maya_context = flow.Child(MayaContext)
@@ -275,10 +269,10 @@ class SetupInputs(AssetInputs):
     add_for_setup_input = flow.Child(AddForSetupInput)
 
 
-
 class SetupTask(AssetProductTask):
     USE_ASSET_CASTING = True
     TYPENAME = 'Setup'
+    TASK_SHORT_TYPE = "RIG"
     ICON = 'setup'
 
     inputs = copy_child(AssetProductTask.inputs, SetupInputs)
@@ -344,6 +338,7 @@ class MayaFacialWork(MayaSetupWork):
 class FacialTask(AssetProductTask):
     USE_ASSET_CASTING = True
     TYPENAME = 'Facial'
+    TASK_SHORT_TYPE = 'FAC'
     ICON = 'facial'
 
     @classmethod

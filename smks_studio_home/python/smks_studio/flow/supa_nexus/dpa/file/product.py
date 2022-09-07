@@ -1,19 +1,16 @@
-import os
 import logging
-
-from six import string_types as basestring
+import os
 
 from kabaret import flow
+from six import string_types as basestring
 
 from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap, SmksObject, SmksRelative
-
-from smks_studio.utils.flow_utils import ActionMirror
-
 from smks_studio.flow.common.action.edit_action import ExploreEditAction, EditAction
-from smks_studio.flow.common.file.file import Versionable, File, Folder
-from smks_studio.flow.common.file.reviewable import ReviewableFolder
+from smks_studio.flow.common.file.file import Versionable, File
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.jobs.local_job import LocalJob, PythonLocalJob, SingleRunningJobs
+from smks_studio.utils.flow_utils import ActionMirror
 
 
 class Bank(flow.Map):
@@ -38,7 +35,6 @@ class ProductRef(flow.Object):
 
 
 class MakeProductJob(PythonLocalJob):
-
     _product = flow.Parent(2)
 
     do_publish = flow.BoolParam(False)
@@ -54,9 +50,8 @@ class MakeProductJob(PythonLocalJob):
 
 
 class MakeProductJobs(SingleRunningJobs):
-
     _product = flow.Parent()
-    
+
     def mapped_type(cls):
         return LocalJob
 
@@ -70,7 +65,6 @@ class MakeProductJobs(SingleRunningJobs):
 
 
 class GenerateProductAction(SmksAction):
-
     ICON = 'build'
 
     _product = flow.Parent()
@@ -105,7 +99,6 @@ class GenerateProductAction(SmksAction):
 
 
 class AvailableProductType(flow.values.ChoiceValue):
-
     _task = flow.Parent(3)
 
     def __init__(self, parent, name):
@@ -135,7 +128,6 @@ class AvailableProductType(flow.values.ChoiceValue):
 
 
 class CopyReadPath(SmksAction):
-
     _product = flow.Parent()
 
     def allow_context(self, context):
@@ -154,7 +146,6 @@ class CopyReadPath(SmksAction):
 
 
 class RemoveProductAction(SmksAction):
-
     _task = flow.Parent(3)
     _products = flow.Parent(2)
     _product = flow.Parent()
@@ -190,7 +181,6 @@ class ChangeTypeAction(flow.Action):
 
 
 class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
-
     # defines when this product should be handled in a build, a higher value makes it handled later
     INGEST_PRIORITY = 100
     FAMILY = 'Product'
@@ -412,7 +402,6 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
 
 class OpenProductAction(ActionMirror):
-
     _product = flow.Parent()
 
     def __init__(self, parent, name):
@@ -425,7 +414,6 @@ class OpenProductAction(ActionMirror):
 
 
 class Product(BaseProduct):
-
     open = flow.Child(OpenProductAction)
 
     def __init__(self, parent, name):
@@ -448,7 +436,6 @@ class Product(BaseProduct):
 
 
 class ExploreProductAction(ExploreEditAction):
-
     _product = flow.Parent()
 
     def _get_edited_path(self, button):
@@ -459,7 +446,6 @@ class ExploreProductAction(ExploreEditAction):
 
 
 class FolderProduct(BaseProduct):
-
     ICON = 'folder'
     open = flow.Child(ExploreProductAction)
 
@@ -481,7 +467,6 @@ class FolderProduct(BaseProduct):
 
 
 class AvailableWork(flow.values.ChoiceValue):
-
     _task = flow.Parent(3)
 
     def choices(self):
@@ -489,8 +474,8 @@ class AvailableWork(flow.values.ChoiceValue):
         choices.append('')  # Add a null value
         return choices
 
-class AddProductAction(SmksAction):
 
+class AddProductAction(SmksAction):
     _products = flow.Parent()
     _task = flow.Parent(2)
     _group = flow.Parent(4)
@@ -529,7 +514,6 @@ class AddProductAction(SmksAction):
 
 
 class ClearOutputs(SmksAction):
-
     _outputs = flow.Parent()
 
     DEFAULT_MESSAGE = "Are you sure to clear all outputs"
@@ -543,7 +527,6 @@ class ClearOutputs(SmksAction):
 
 
 class Products(SmksMap, FolderMixin):
-
     ICON = "output"
 
     _task = flow.Parent()
@@ -600,8 +583,9 @@ class Products(SmksMap, FolderMixin):
 
         current_files = [product.file for product in self.mapped_items()]
 
+        # Adding the description (actorAnim, actorGPU...) postfix
         if object_type and not basename.endswith(object_type.FAMILY):
-            basename = "%s-%s" % (basename, object_type.FAMILY)
+            basename = "%s-%s_%s" % (basename, object_type.FAMILY, self._task.TASK_SHORT_TYPE)
 
         mapped_name = basename.replace('-', '_')
         try:
@@ -635,7 +619,7 @@ class Products(SmksMap, FolderMixin):
         return new_entry
 
     def _fill_row_style(self, style, item, row):
-         item.file._fill_ui(style)
+        item.file._fill_ui(style)
 
     def get_product_of_type(self, product_type, create=False, strict=False):
         for item in self.mapped_items():

@@ -1,43 +1,35 @@
 """
 Asset Module
 """
-import os
 import logging
-
-import gazu.task
+import os
 
 from kabaret import flow
+
 from smks_kabaret import flow as smks_flow
-
-from smks_kabaret.utils import copy_child
-from smks_studio.flow.common.file import copy_folder
-from smks_kabaret.values.choices import SmksMultiChoice
 from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection
-
-from smks_studio.utils.flow_utils import ActionMirror
-
-from smks_studio.flow.common.settings.project_settings import Settings
+from smks_kabaret.utils import copy_child
+from smks_kabaret.values.choices import SmksMultiChoice
+from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
 from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.file import copy_folder
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
-
-from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE, ChangeTaskTypeAction
+from smks_studio.flow.common.settings.project_settings import Settings
 from smks_studio.flow.common.task import OpenProdTracker
-from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssetsAction
+from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE, ChangeTaskTypeAction
 from smks_studio.flow.common.task import UpdateFromProdTracker
 from smks_studio.flow.common.task.tasks import AddTask
-
-from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
-
-from ..casting import Casting
-
+from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssetsAction
+from smks_studio.utils.flow_utils import ActionMirror
+from .actors import ActorizationTask
 from .asset_task import AssetProductTask
+from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .ingest import IngestTask
+from .lookdev import LookdevTask
 from .mod import ModTask
 from .setup import SetupTask, FacialTask
-from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .surfacing import SurfacingTask
-from .lookdev import LookdevTask
-from .actors import ActorizationTask
+from ..casting import Casting
 
 
 class IngestAction(ActionMirror):
@@ -61,7 +53,6 @@ class IngestAction(ActionMirror):
 
 
 class AssetTasks(Tasks):
-
     _asset = flow.Parent()
 
     def columns(self):
@@ -136,14 +127,14 @@ class OpenAssetProdTracker(OpenProdTracker):
 
 
 class AssetSourcesFolder(Browser):
-
     """
     Copied from smks_studio.flow.organ.project.bank.asset.AssetSourcesFolder
     """
     asset = flow.Parent()
 
     def get_root_path(self):
-        return self.asset.path()+'/'+self.name()
+        return self.asset.path() + '/' + self.name()
+
 
 class ChangeAssetTypeAction(ChangeTaskTypeAction):
     from smks_kabaret.flow.user import UserType
@@ -176,6 +167,7 @@ class ChangePack(SmksAction):
         if relation is ChangePack.pack:
             # be sure to use correctly class attributes cause it refer to the Relation
             return self._assets.add_task.pack.oid()
+
     def needs_dialog(self):
         return True
 
@@ -338,7 +330,7 @@ class Asset(TasksGroupTask):
         pass
 
     def files_prefix(self):
-        return '%s_%s' % (self.ASSET_SHORT_TYPE, self.name())
+        return '%s_%s_%s' % (self.root().project().name(), self.ASSET_SHORT_TYPE, self.name())
 
     def update_from_prod_tracker(self):
         """
@@ -580,7 +572,6 @@ class GoToSettings(flow.Action):
         return False
 
 
-
 class SyncFromProdTracker(ProdTrackerAction):
     """
     Synchronize all the asset from the production tracker
@@ -619,7 +610,7 @@ class SyncFromProdTracker(ProdTrackerAction):
 
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.prod_tracker')
-        #self._running.set(getpass.getuser())
+        # self._running.set(getpass.getuser())
 
         max = float(len(prod_tracker_assets))
         for i, asset in enumerate(prod_tracker_assets):
@@ -1088,7 +1079,7 @@ class MakeUbiDelivery(CopyAssetsAction):
             if actor_number < actor_type_number:
                 if not is_background:
                     logger.warning("Asset %s : %d valid actor(s) or json asset description is missing" % (
-                    asset.name(), actor_type_number - actor_number))
+                        asset.name(), actor_type_number - actor_number))
                 else:
                     logger.warning("Asset %s background : scene Description is missing" % asset.name())
                 bool_retake = True
@@ -1462,7 +1453,8 @@ class MakeUbiDelivery(CopyAssetsAction):
                             if src_path.replace('\\', '/') in src.replace('\\', '/'):
                                 dst = os.path.join(dst_folder, os.path.relpath(src.replace('\\', '/'), src_path))
                             else:
-                                logger.warning("%s is not in %s" % (src.replace('\\', '/'), src_path.replace('\\', '/')))
+                                logger.warning(
+                                    "%s is not in %s" % (src.replace('\\', '/'), src_path.replace('\\', '/')))
                                 continue
 
                         result[src] = dst
@@ -1518,7 +1510,8 @@ class MakeUbiDelivery(CopyAssetsAction):
                         logger.info("Copy Common Resources will take a some times... Please be patient \nprogress:%s"
                                     % ("80"))
                         copy_folder("Q:\\UBI_Asset_deliver\\2021_07_06_communRessources\\RRSpecial\\COMMON_RESOURCES",
-                                    dst, if_exists_behavior=UPDATE_IF_EXISTS, logger=logging.getLogger("kabaret.smks_studio.common_resources").info)
+                                    dst, if_exists_behavior=UPDATE_IF_EXISTS,
+                                    logger=logging.getLogger("kabaret.smks_studio.common_resources").info)
             else:
                 logger.warning("Nothing to copy !")
         except Exception as e:
@@ -1526,7 +1519,8 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         logger.info("assets Packaging\nPost Process")
 
-        self.log_info_deliver_and_omitted(logger, asset_already_get, omit_assets, not_in_kitsu_assets,kitsu_already_deliver)
+        self.log_info_deliver_and_omitted(logger, asset_already_get, omit_assets, not_in_kitsu_assets,
+                                          kitsu_already_deliver)
 
         self.close_report()
 
@@ -1535,7 +1529,6 @@ class MakeUbiDelivery(CopyAssetsAction):
 
 
 class AddAsset(AddTask):
-
     pack = flow.Param("", PackValue).ui(tooltip="Define specific pack for this asset, \n"
                                                 "for now, existing packs corresponds to movies,\n"
                                                 "set it to the name of the project if you don't want "
@@ -1598,7 +1591,7 @@ class Assets(Tasks):
         columns.append("Connected")
 
         return columns
-    
+
     def _fill_row_cells(self, row, task):
         from smks_studio.utils import color
         super(Assets, self)._fill_row_cells(row, task)
@@ -1709,4 +1702,3 @@ class Assets(Tasks):
                     if result:
                         return result
         return None
-
