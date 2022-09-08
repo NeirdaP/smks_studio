@@ -28,7 +28,10 @@ class ShowPlayBlastManager(flow.Action):
             super(ShowPlayBlastManager, self).compute_child_value(child_value)
 
     def get_publish_blast_action(self):
-        return self._task.get_product_of_type(HoudiniFxBlastProduct, create=True)._publish_blast
+        blast_name = self._work.basename.get()
+        blast = self._task.outputs.direct_add_product(blast_name, HoudiniFxBlastProduct)
+        blast.main_source.set(self._work)
+        return blast._publish_blast
 
     def needs_dialog(self):
         return False
