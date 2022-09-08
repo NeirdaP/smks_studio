@@ -785,7 +785,13 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
     def has_mapped_name(self, name):
         return super(SmksMap, self).has_mapped_name(name.replace(' ', '_'))
 
+    def _check_name(self, name):
+        for c in name:
+            if ord(c) <= 0 or ord(c) > 127:
+                raise ValueError("Cannot add name {} due to '{}'".format(name, c))
+
     def add(self, name, object_type=None):
+        self._check_name(name)
         return super(SmksMap, self).add(name.replace(' ', '_'), object_type)
 
     def set_mapped_score(self, name, score):
