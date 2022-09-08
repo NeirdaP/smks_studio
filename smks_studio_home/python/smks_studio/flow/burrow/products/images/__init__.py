@@ -751,7 +751,7 @@ class SendToProdTracker(ProdTrackerAction):
             sequence = shot.get_sequence()
             film = sequence.get_film()
 
-            prod_tracker_task = prod_tracker.get_task_by_episode_sequence_shot_name(self._task.name(),
+            prod_tracker_task = prod_tracker.get_task_by_episode_sequence_shot_name(self.get_prod_tracker_task_name(),
                                                                                     film.name(),
                                                                                     sequence.name(),
                                                                                     shot.name())
@@ -759,6 +759,16 @@ class SendToProdTracker(ProdTrackerAction):
             self._task.set_prod_tracker_id(prod_tracker_task_id)
 
         return prod_tracker_task_id
+
+    def get_prod_tracker_task_name(self):
+        """
+        Overwrite this method by returning the name of the task in the prod tracker you want to send to
+        Will be the task name in Kabaet by default
+        :return: prod tracker task's name
+        :rtype: str
+        """
+
+        return self._task.name()
 
     def _process(self):
 
