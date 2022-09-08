@@ -6,18 +6,18 @@ from kabaret.app.actors.flow.actor import ProjectRoot
 from kabaret.flow.value_store import MemoryValueStore
 
 from smks_studio.flow.burrow.project import BurrowProject
-from smks_studio.flow.burrow.project.asset import Asset, SurfacingTask, SetupTask, FacialTask, AssetProductTask, \
-    LibraryTask, PropTask, MattePaintingTask, FXAssetTask, SetTask, CameraAsset
-from smks_studio.flow.burrow.project.asset import CharTask
-from smks_studio.flow.burrow.project.asset.mod import ModTask
+from smks_studio.flow.burrow.project.asset import Asset, AssetProductTask, \
+    LibraryTask, SurfacingTask, PropTask, MattePaintingTask, FXAssetTask, CharTask, SetTask, CameraAsset, SetupTask, \
+    FacialTask, ModTask
 from smks_studio.flow.burrow.project.shot import Shot, LayoutTask, CameraTask, ConfoLayoutTask, ConfoAnimTask, \
     LightingTask, FXTask, CompTask, PolishTask
 from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask
 from smks_studio.flow.burrow.project.shot.film import Film
 from smks_studio.flow.burrow.project.shot.sequence import Sequence
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
+from smks_studio.flow.supa_nexus.dpa.file.product import BaseProduct, FolderProduct
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
-from smks_studio.tests.naming.naming_convention import ASSET_WORK, SHOT_WORK
+from smks_studio.tests.naming import naming_convention
 
 
 def create_project() -> BurrowProject:
@@ -58,10 +58,20 @@ def test_assets_conventions_for_task(asset_type: Type[Asset], product_task_type:
     asset = create_asset(asset_type, "assetNameCamel")
     task: AssetProductTask = asset.tasks.add("TaskName", product_task_type)
 
+    # Testing work conventions
     work_file: Work = task.default_work()
-    work_file_basename: str = work_file.file.path_basename()
+    assert re.fullmatch(naming_convention.ASSET_WORK, work_file.file.path_basename())
 
-    assert re.fullmatch(ASSET_WORK, work_file_basename)
+    # Testing product conventions (using default product)
+    product: BaseProduct = task.default_product()
+
+    # If the product is a folder we test without an extension
+    if isinstance(product, FolderProduct):
+        pattern = naming_convention.ASSET_PRODUCT
+    else:
+        pattern = naming_convention.ASSET_PRODUCT_EXT
+
+    assert re.fullmatch(pattern, product.file.path_basename())
 
 
 @pytest.mark.parametrize("product_task_type", [
@@ -79,8 +89,17 @@ def test_shot_conventions_for_task(product_task_type: Type[ShotProductTask]):
     shot = create_shot("SH0010")
     task: ShotProductTask = shot.tasks.add("TaskName", product_task_type)
 
+    # Testing shot task work
     work_file: Work = task.default_work()
-    work_file.initialize()
-    work_file_basename = work_file.file.path_basename()
+    assert re.fullmatch(naming_convention.SHOT_WORK, work_file.file.path_basename())
 
-    assert re.fullmatch(SHOT_WORK, work_file_basename)
+    # Testing shot task product
+    product = task.default_product()
+
+    if product:
+        if isinstance(product, FolderProduct):
+            pattern = naming_convention.SHOT_PRODUCT
+        else:
+            pattern = naming_convention.SHOT_PRODUCT_EXT
+
+        assert re.fullmatch(pattern, product.file.path_basename())
