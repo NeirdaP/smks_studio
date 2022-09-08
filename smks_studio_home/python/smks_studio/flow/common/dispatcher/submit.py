@@ -377,7 +377,7 @@ class SubmitVersion(VersionChoice):
 
     def resolved(self):
         version = self.get_version()
-        if version not in self._versions:
+        if version and version not in self._versions:
             # if new version it will be added with the submission
             self._versions.insert(0, version)
         return version

@@ -1,3 +1,4 @@
+import os
 import logging
 
 from kabaret import flow
@@ -38,6 +39,7 @@ def print_time(message=''):
     local_time = time.asctime(time.localtime(time.time()))
     print("Local time -{}- : ".format(message), local_time)
     return time.time()
+
 
 def find_attr_in_parents(start_object, attribute_name, level=-1):
     """
@@ -182,3 +184,13 @@ class OnValidateOptions(flow.Object):
                     value = "<font color='#0A0'>ON</font>" if boolean else "<font color='#A00'>OFF</font>"
                 result.append("\t%s:\t%s" % (name.replace('_', ' ').title(), value))
         return '<ul>%s</ul>' % '\n'.join(['<li>%s</li>' % item for item in result])
+
+
+def get_current_kabaret_environment():
+    env = dict()
+    for key, value in os.environ.items():
+        if 'kabaret' in key.lower():
+            if os.path.exists(value):
+                value = os.path.abspath(value)
+            env[key] = value
+    return env

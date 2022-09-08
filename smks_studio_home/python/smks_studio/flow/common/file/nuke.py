@@ -109,7 +109,13 @@ class NukeScript(File):
             )
             img_basename = os.path.basename(output_folder.path())
 
-            destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
+            if version:
+                destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
+            else:
+                layer_version = output_folder.compute_new_version()
+                destination_folder = output_folder.ensure_version_exists(layer_version,
+                                                                         in_repo=True)
+
             image_name = os.path.join(destination_folder, img_basename) + '.%04d'
             if image_extension:
                 image_name += '.' + out_config.get_config_extension(image_extension)

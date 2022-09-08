@@ -359,12 +359,12 @@ class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
                                              render_folders, version,
                                              render_node_names=render_node_names, first=first,
                                              last=last, step=step, image_extension=image_extension,
-                                             environment=environment,
-                                             template_params=job_specific_params, width=width,
-                                             height=height, color_space=color_space, pools=pools,
+                                             environment=environment, width=width, height=height,
+                                             color_space=color_space, pools=pools,
                                              priority=priority, packet_size=packet_size,
                                              paused=paused, all_in_one=all_in_one,
-                                             job_path_method=Dispatcher.JOB_PATH_METHOD.TASK_BY_DEPARTMENT)
+                                             job_path_method=Dispatcher.JOB_PATH_METHOD.TASK_BY_DEPARTMENT,
+                                             job_name_prefix="", job_name_suffix="")
         self._task.inputs.touch()
         return job_ids
 
@@ -440,7 +440,7 @@ class NukeWork(Work):
         return self.tools
 
     def get_child_relative_oid(self, relation):
-        if relation is NukeWork.muster_submit:
+        if relation is NukeWork.dispatcher_submit:
             return self.dispatcher.submit.oid()
         return super(NukeWork, self).get_child_relative_oid(relation)
 

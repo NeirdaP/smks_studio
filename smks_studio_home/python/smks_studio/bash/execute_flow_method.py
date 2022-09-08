@@ -11,17 +11,17 @@ if __name__ == '__main__':
     oid = sys.argv[1]
     args = json.loads(sys.argv[2])
     kwargs = dict()
+    if type(args) is dict:
+        kwargs = args
+        args = list()
 
     try:
-        import kabaret
         import gazu
     except ImportError:
         install_python_environment()
 
     from kabaret.app.session import KabaretSession
     from qtpy import QtCore
-
-    from kabaret.flow_button_pages import button_home
 
     class BashKabaretSession(KabaretSession):
         def _create_actors(self):
@@ -37,5 +37,3 @@ if __name__ == '__main__':
         oid, method, args, kwargs
     ))
     session.cmds.Flow.call(oid, method, args, kwargs)
-
-

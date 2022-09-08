@@ -15,6 +15,11 @@ class Dispatcher(SmksObject):
         TASK_BY_DEPARTMENT = 0
         DEPARTMENT_BY_TASK = 1
 
+    class RENDER_STATUS(object):
+        SUCCESS = 0
+        TO_CHECK = 1
+        ERROR = 2
+
     # Muster interpret '=', so we replace it to keep an actual '='
     # historical value, keep "MUSTER" for compatibility
     EQ_TOKEN = '__MUSTERENV_EQUAL__'
@@ -22,7 +27,7 @@ class Dispatcher(SmksObject):
     _pools = flow.Param(['SUPA_ALL', 'SUPAFARM', 'NUKE'])
 
     @classmethod
-    def get_job_name(cls, project_name, scene_path, version, cam_name, render_name):
+    def compute_job_name(cls, project_name, scene_path, version, cam_name, render_name):
         scene_name = os.path.basename(scene_path).split('=')[-1]
         return '%s %s (%s) %s' % (
             project_name,
@@ -57,7 +62,8 @@ class Dispatcher(SmksObject):
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
             return
-        ui['hidden'] = UserType.get_level_of(current_user['type']) <= UserType.get_level_of(UserType.LEAD_ARTIST)
+        ui['hidden'] = UserType.get_level_of(current_user['type']) <= \
+                       UserType.get_level_of(UserType.LEAD_ARTIST)
 
     def install_api(self):
         raise NotImplementedError()
@@ -136,6 +142,26 @@ class Dispatcher(SmksObject):
                 )
         return '\n'.join(out)
 
+    def get_versioned_path(self, render_folder, version):
+        vs_system = self.root().project().versioning_system()
+
+        if version:
+            if version == vs_system.get_valid_version() or version == vs_system.get_head_version():
+                vs_system = self.root().project().versioning_system()
+                revision = vs_system.get_version_revision(render_folder, version)
+                actual_version = [
+                    ver for ver in vs_system.get_revision_versions(render_folder, revision)
+                    if ver != version
+                ]
+                actual_version = actual_version[-1]
+            else:
+                actual_version = version
+        else:
+            actual_version = render_folder.compute_new_version()
+
+        destination_folder = render_folder.ensure_version_exists(actual_version, in_repo=True)
+        return destination_folder, actual_version
+
     def submit_vray_job(
             self,
             template_id, dept, project_tools_path,
@@ -185,10 +211,13 @@ class Dispatcher(SmksObject):
             environment, width, height, color_space="",
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True, all_in_one=False,
             job_path_method=JOB_PATH_METHOD.DEPARTMENT_BY_TASK,
+            job_name_prefix="", job_name_suffix="",
             job_start_callback_oid="", job_end_callback_oid=""
     ):
         """
         Submit Nuke job
+        :param job_name_prefix:
+        :param job_name_suffix:
         :param template_id:
         :param dept:
         :param project_tools_path:
@@ -238,18 +267,17 @@ class Dispatcher(SmksObject):
         raise NotImplementedError()
 
     def submit_blender_render_job(
-            self, template_id, dept, asset_name,
+            self, template_id, dept,
             scene_object, render_folders, render_basename, version, engine, cam_name,
             frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
             environment, layers=None, pools='SUPA_ALL', priority=1,
-            packet_size=5, paused=True, job_folder_path=[], job_name_suffix='',
+            packet_size=5, paused=True, job_folder_path=[], job_name_prefix='', job_name_suffix='',
             job_start_callback_oid="", job_end_callback_oid=""
     ):
         """
         Submit Blender rendering job
         :param template_id:
         :param dept:
-        :param asset_name:
         :param scene_object:
         :param render_folders:
         :param render_basename:
@@ -270,9 +298,45 @@ class Dispatcher(SmksObject):
         :param packet_size:
         :param paused:
         :param job_folder_path:
+        :param job_name_prefix:
         :param job_name_suffix:
         :param job_end_callback_oid:
         :param job_start_callback_oid:
         :return: list of jobs ids
         """
+        raise NotImplementedError()
+
+    def submit_kabaret_process(
+            self, job_name, dept, function_oid, parameters_dict,
+            environment, pools='SUPA_ALL', priority=1,
+            paused=True, job_folder_path=[],
+            job_start_callback_oid="", job_end_callback_oid=""
+    ):
+        """
+        Submit a Kabaret process, it will run a kabaret bash session which run
+        the function defined by function_oid
+        :param dept:
+        :param function_oid:
+        :param parameters_dict:
+        :param environment:
+        :param pools:
+        :param priority:
+        :param paused:
+        :param job_folder_path:
+        :param job_name:
+        :param job_start_callback_oid:
+        :param job_end_callback_oid:
+        """
+        raise NotImplementedError()
+
+    def get_job_status(self, job_id):
+        """
+        Analyse job to know how it
+        :param job_id: the job id which allow to retrieve it in the dispatcher
+        :return: a RENDER_STATUS value and a  describing the status
+        :rtype: int, str
+        """
+        raise NotImplementedError()
+
+    def get_job_info(self, job_id):
         raise NotImplementedError()
