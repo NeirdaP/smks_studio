@@ -56,6 +56,3 @@ class SurfacingTask(AssetProductTask):
 
     def get_default_work_type(self, for_basename=''):
         return SubstanceWork
-
-    def get_default_product_name(self):
-        return self._group.name()
