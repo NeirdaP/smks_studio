@@ -585,7 +585,8 @@ class Products(SmksMap, FolderMixin):
 
         # Adding the description (actorAnim, actorGPU...) postfix
         if object_type and not basename.endswith(object_type.FAMILY):
-            basename = "%s-%s_%s" % (basename, object_type.FAMILY, self._task.TASK_SHORT_TYPE)
+            family_to_camel = object_type.FAMILY[0].lower() + object_type.FAMILY[1:]
+            basename = "%s-%s_%s" % (basename, family_to_camel, self._task.TASK_SHORT_TYPE)
 
         mapped_name = basename.replace('-', '_')
         try:
