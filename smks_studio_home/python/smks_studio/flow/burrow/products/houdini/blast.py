@@ -9,6 +9,13 @@ from smks_studio.flow.common.file.video import Video
 from smks_studio.flow.burrow.products.images import SendShotToProdTracker
 
 
+class SendFxBlastToProdTracker(SendShotToProdTracker):
+
+    def get_prod_tracker_task_name(self):
+
+        return self.root().project().admin.production_tracker.fx_task_name.get()
+
+
 class HoudiniFxBlastProduct(HoudiniProduct):
     """
     Used in the Houdini Blast Manager to crate flipbook from Houdini
@@ -23,7 +30,7 @@ class HoudiniFxBlastProduct(HoudiniProduct):
 
     play = flow.Child(BlastPlayAction)
     _publish_blast = flow.Child(PublishBlastAction)
-    send_to_prod_tracker = flow.Child(SendShotToProdTracker)
+    send_to_prod_tracker = flow.Child(SendFxBlastToProdTracker)
     generate_action = flow.Child(flow.Object).ui(hidden=True)
 
     movie = flow.Child(Video)
