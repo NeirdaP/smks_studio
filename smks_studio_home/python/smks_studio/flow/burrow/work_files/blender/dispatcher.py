@@ -474,6 +474,11 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
     def get_on_render_end_callback_oid(self):
         return "{}/on_render_end".format(self._task.oid())
 
+    def get_job_prefix(self):
+        return "{}__".format(
+            self.root().project().name()
+        )
+
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
                     vrak_object, render_folders, project_path, settings_dict, environment,
                     inherit_previous_render, job_start_callback_oid, job_end_callback_oid):
@@ -511,6 +516,8 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         else:
             frames = custom_frames
 
+        job_prefix = self.get_job_prefix()
+
         jobs_ids += dispatcher.submit_blender_render_job(template_id, dept, scene_object,
                                                          render_folders, render_basename, version,
                                                          "", "", frames, frame_rate, image_width,
@@ -518,7 +525,7 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
                                                          settings_override, environment,
                                                          layers=layers, pools=pools,
                                                          priority=priority, packet_size=packet_size,
-                                                         paused=paused,
+                                                         paused=paused, job_name_prefix=job_prefix,
                                                          job_start_callback_oid=job_start_callback_oid,
                                                          job_end_callback_oid=job_end_callback_oid)
 
@@ -538,6 +545,7 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
                                                              pools='GPU', priority=10,
                                                              packet_size=1, paused=False,
                                                              job_folder_path=job_folder_path,
+                                                             job_name_prefix=job_prefix,
                                                              job_name_suffix=' CHECK FRAMES',
                                                              job_start_callback_oid=job_start_callback_oid,
                                                              job_end_callback_oid=job_end_callback_oid)
@@ -611,8 +619,15 @@ class LookdevContextDispatcherGroup(LookdevDispatcherGroup):
 
 class LightingDispatcherGroup(BlenderDispatcherGroup):
 
+    _asset = flow.Parent(5)  # type: smks_studio.flow.burrow.project.shot.Shot
+
     def get_dept(self):
         return 'Lighting'
+
+    def get_job_prefix(self):
+        return "{}_{}/".format(
+            self.root().project().name(), self._asset._film.name()
+        )
 
 
 class LightingContextDispatcherGroup(LightingDispatcherGroup):

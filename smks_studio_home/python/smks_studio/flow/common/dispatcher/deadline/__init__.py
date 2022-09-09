@@ -247,8 +247,12 @@ class Deadline(Dispatcher):
 
             destination_folder, layer_version = self.get_versioned_path(render_folders, version)
 
-            job_name = self.compute_job_name('', scene_path, layer_version, '', layer) + \
-                       job_name_suffix
+            job_name = "{}{}{}".format(
+                job_name_prefix,
+                self.compute_job_name('', scene_path, layer_version, '', layer),
+                job_name_suffix
+            )
+
             vs_system.add_version_to_version(scene_object, "RENDER_{}_{}".format(layer, version),
                                              vs_system.get_valid_version())
 
