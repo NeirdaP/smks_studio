@@ -1,7 +1,5 @@
 import logging
 
-import gazu.task
-
 from kabaret import flow as flow
 from smks_kabaret.flow import SmksObject
 from smks_kabaret.values.choices import SmksChoiceValue
@@ -44,44 +42,35 @@ class SmksTaskStatusChoice(SmksChoiceValue):
         super(SmksTaskStatusChoice, self).__init__(parent, name)
         self.choices_dict = dict()
         self.colors_dict = dict()
-        self._task_status_connected = False
 
         # Add kabaret task statuses
         statuses_group = self.root().project().admin.task_statuses
         relations = statuses_group._mng.relations()
         statuses_values = [getattr(statuses_group, relation.name) for relation in relations if isinstance(relation, flow.Param)]
-        statuses = [status_value.get() for status_value in statuses_values]
+        statuses = set([status_value.get() for status_value in statuses_values])
         # Filter statuses
         statuses = self.filter_statuses(statuses)
 
         for status in statuses:
             self.choices_dict[status.upper()] = status
+
+        logger = logging.getLogger("kabaret.smks_studio")
 
         # If prod tracker is connected and a corresponding task exists,
-        # add remaining prod tracker status to choices
-        logger = logging.getLogger("kabaret.smks_studio")
+        # add remaining prod tracker status to choices ans colors
+
         project = self.root().project()
-        if not project.admin.production_tracker.is_enabled():
-            return
 
-        prod_tracker = project.production_tracker_client()
-        if not self.is_task_connected():
+        if not self.is_task_connected() or not project.admin.production_tracker.is_enabled():
             logger.debug("{} not connected to prod tracker".format(self.get_task().oid()))
-            self._task_status_connected = False
             return
 
-        prod_tracker_statuses = prod_tracker.get_statuses_by_short_name()
-        statuses = [status_short_name for status_short_name, status in prod_tracker_statuses.items()]
-        # Filter statuses
+        prod_tracker_statuses = set([status for status in project.admin.production_tracker.statuses.keys()])
+        statuses.update(prod_tracker_statuses)
         statuses = self.filter_statuses(statuses)
-
         for status in statuses:
-            status_color = prod_tracker_statuses[status]["color"]
-
             self.choices_dict[status.upper()] = status
-            self.colors_dict[status.upper()] = status_color
-
-        self._task_status_connected = True
+            self.colors_dict[status.upper()] = project.admin.production_tracker.statuses[status]
 
     def colors(self):
 
@@ -117,6 +106,12 @@ class SmksTaskStatusChoice(SmksChoiceValue):
 
     def choices(self):
         return self.choices_dict.keys()
+
+    def set_choices_dict(self, choices_dict):
+        """
+        Method used by prod tracker service to update choices
+        """
+        self.choices_dict = choices_dict
 
     def default(self):
         statuses = self.root().project().admin.task_statuses
@@ -212,8 +207,8 @@ class SmksTaskStatusChoice(SmksChoiceValue):
     def filter_statuses(self, statuses):
         """
         Override this function if you want to filter shown statuses
-        :return: Statuses list to filter
-        :rtype: list(str)
+        :return: Statuses set to filter
+        :rtype: set(str)
         """
         return statuses
 
@@ -256,7 +251,7 @@ class PublishTaskStatusChoice(SmksTaskStatusChoice):
                       smks_statuses.retake.get(),
                       smks_statuses.approved.get()
                       ]
-        return [status for status in statuses if status in status_filter]
+        return set([status for status in statuses if status in status_filter])
 
     def get_task(self):
         return self._parent.get_task()
