@@ -16,8 +16,8 @@ if __name__ == '__main__':
         args = list()
 
     try:
-        import gazu
-    except ImportError:
+        import gazu  # check if we can import smks_studio dependencies
+    except ImportError:  # if not install virtual env smks_env
         install_python_environment()
 
     from kabaret.app.session import KabaretSession
