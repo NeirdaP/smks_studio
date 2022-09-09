@@ -255,13 +255,6 @@ class SendToProdTrackerAction(SmksAction):
             else:
                 version = versions[-1]
 
-            parameters["supa_burnin"] = self.generate_supa_burnin_command(
-                date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
-                version=version,
-                user=self.root().session().cmds.Flow.current_user()['full_name'],
-                fps=fps, start_frame=start, end_frame=start+duration-1
-            )
-
             movie_path = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
             sounds = self.get_sounds()
             ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, format,
