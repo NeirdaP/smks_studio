@@ -1,7 +1,7 @@
 # """
 #  .. codeauthor:: Florentin LUCE <https://gitlab.com/florentinluce>
 # """
-
+import functools
 import os
 import logging
 
@@ -524,10 +524,6 @@ class ImportFxAction(SmksAction):
         from smks_studio.flow.common.dcc_scripts.blender.alembic import create_cache_file
         import bpy
 
-        fx_task = self._shot.get_task_of_type(FXTask)
-        fx_work = fx_task.get_default_work()
-        root = fx_work.cache.get_valid_read_path()
-
         bpy.ops.outliner.orphans_purge()
 
         # Create collection FX
@@ -538,34 +534,40 @@ class ImportFxAction(SmksAction):
         # Select FX collection
         select_collection("FX")
 
-        for object in os.listdir(root):
-            object_path = os.path.normpath(os.path.join(root, object))  # Blender needs normpath for reading
-            if os.path.isdir(object_path):
-                for file in os.listdir(object_path):
-                    # Import the first vdb found
-                    if not os.path.splitext(file)[1] == ".vdb":
+        fx_task = self._shot.get_task_of_type(FXTask)
+        for fx_work in fx_task.works.mapped_items():
+            root = fx_work.cache.get_valid_read_path()
+            if not os.path.isdir(root.replace("\\", "/")):
+                continue
+                
+            for obj in os.listdir(root):
+                object_path = os.path.normpath(os.path.join(root, obj))  # Blender needs normpath for reading
+                if os.path.isdir(object_path):
+                    for file in os.listdir(object_path):
+                        # Import the first vdb found
+                        if not os.path.splitext(file)[1] == ".vdb":
+                            continue
+                        filepath = os.path.join(object_path, file)
+
+                        bpy.ops.object.volume_import(filepath=filepath, directory=object_path,
+                                                     relative_path=False, align='WORLD', location=(0, 0, 0),
+                                                     scale=(1, 1, 1), rotation=(0, 0, 0))
+                        bpy.context.selected_objects[0].data.is_sequence = True
+                        bpy.context.selected_objects[0].data.frame_duration = len(
+                            os.listdir(object_path))  # Not important if there are too much frame
+                        break
+
+                else:
+                    extension = os.path.splitext(object_path)[1]
+                    if not extension == ".abc":
+                        logging.getLogger("kabaret.smks_studio.blender").info(
+                            "{} object not imported because '{}' not supported".format(object_path, extension))
                         continue
-                    filepath = os.path.join(object_path, file)
+                    bpy.ops.wm.alembic_import(filepath=object_path, as_background_job=False)
 
-                    bpy.ops.object.volume_import(filepath=filepath, directory=object_path,
-                                                 relative_path=False, align='WORLD', location=(0, 0, 0),
-                                                 scale=(1, 1, 1), rotation=(0, 0, 0))
-                    bpy.context.selected_objects[0].data.is_sequence = True
-                    bpy.context.selected_objects[0].data.frame_duration = len(
-                        os.listdir(object_path))  # Not important if there are too much frame
-                    break
-
-            else:
-                extension = os.path.splitext(object_path)[1]
-                if not extension == ".abc":
-                    logging.getLogger("kabaret.smks_studio.blender").info(
-                        "{} object not imported because '{}' not supported".format(object_path, extension))
-                    continue
-                bpy.ops.wm.alembic_import(filepath=object_path, as_background_job=False)
-
-                split_name = os.path.splitext(object)
-                bpy.context.object.name = split_name[0]
-                bpy.context.object.data.name = split_name[0]
+                    split_name = os.path.splitext(obj)
+                    bpy.context.object.name = split_name[0]
+                    bpy.context.object.data.name = split_name[0]
 
     def run(self, button):
         import threading
@@ -1390,10 +1392,6 @@ class BlenderLightingWork(BlenderWork):
     def on_validate(self, file):
         super(BlenderLightingWork, self).on_validate(file)
         return dict(next_action=self.dispatcher.submit.oid())
-    
-    def pre_build_work(self):
-        super(BlenderLightingWork, self).pre_build_work()
-        anim_task = None
 
     def get_context_node(self):
         return self._context
@@ -1478,6 +1476,7 @@ class BlenderLightingWork(BlenderWork):
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         import bpy
+        worker.set_progress(0, 100, "Initialize")
 
         self.update_task_inputs()
         self.configure_keyshot()
@@ -1491,20 +1490,15 @@ class BlenderLightingWork(BlenderWork):
         if main_source:
             source_path = main_source.file_path()
 
-        self.pre_configure_scene(job, worker, source_path, work_path, is_update)
-
-        if not is_update:
-            self.configure_scene(job, worker, source_path)
-
-        worker.set_progress(0, 100, "Initialize")
-
         if not is_update or not os.path.isfile(work_path):
             blender_utils.remove_all()
             if os.path.isfile(source_path) and source_path.endswith('.blend'):
                 bpy.ops.wm.open_mainfile(filepath=source_path)
-            self._init_blender_settings()
         else:
             bpy.ops.wm.open_mainfile(filepath=work_path)
+
+        if not is_update:
+            self.pre_configure_scene(worker, source_path)
 
         blender_utils.create_collection(self.default_collection_name(), suffix=False)
 
@@ -1724,12 +1718,8 @@ class BlenderLightingWork(BlenderWork):
                 and not self._shot.name() in product.get_direct_read_path():
             self.ingest_keyshot(worker, input=input)
 
-    def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
-        pass
-
-    def configure_scene(self, job, worker, source_path):
-        job.set_progress(60, 100, "Configure scene")
-        super(BlenderLightingWork, self).configure_scene(worker, source_path)
+    def pre_configure_scene(self, worker, source_path):
+        super(BlenderLightingWork, self).pre_configure_scene(worker, source_path)
         self.create_view_layers()  # Maybe wrong name for this function
 
     def configure_blender(self, scene=None):
@@ -1832,15 +1822,61 @@ class BlenderLightingWork(BlenderWork):
                 asset_root["reference_id"] = namespace
                 asset_root["actor_resolution"] = actor_res
 
+    def _compare_name(self, name1, name2):
+        name1 = name1.lower().replace("_", "").replace("-", "")
+        name2 = name2.lower().replace("_", "").replace("-", "")
+        return name1 == name2
+
+    def _match_alembic_mesh(self, namespace, obj, abc_obj_path):
+        """
+        function given to assign_alembic_to_objects to find the
+        alembic sub item corresponding to the blender mesh
+        """
+        # e.g /ROOT1/Entrance_id1:PR_BB_King_socle_msh/PR_BB_King_socle_mshShapeDeformed
+        # we want to check Entrance_id1:PR_BB_King_socle_msh
+        path = abc_obj_path.path
+        path = path.rsplit('/', 2)
+
+        if len(path) < 2:
+            return False
+
+        path = path[-2]
+        if ':' not in path:
+            return False
+
+        obj_namespace, path = path.split(':', 1)
+        if obj_namespace != namespace:
+            return False
+
+        return self._compare_name(obj["maya_name"], path)
+
+    def _match_alembic_transform(self, namespace, obj, abc_obj_path):
+        """
+        function given to assign_alembic_to_objects to find the
+        alembic sub item corresponding to the blender transform
+        """
+        path = abc_obj_path.path
+        path = path.rsplit('/', 1)[-1]
+
+        if ':' not in path:
+            return False
+
+        obj_namespace, path = path.split(':', 1)
+        if obj_namespace != namespace:
+            return False
+
+        return self._compare_name(obj["maya_name"], path)
+
     def ingest_anim_baked(self, input, worker):
-        from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
+        from smks_studio.flow.common.dcc_scripts.blender import utils
         from smks_studio.flow.common.dcc_scripts.blender.alembic import assign_alembic_to_objects, have_alembic
 
         namespace = input.namespace.get()
-        product = input.product.get()
+        product = input.product.get()  # type: ActorAnimBaked
 
-        asset_collection = get_root_from_reference(namespace, get_type="collection")
+        asset_collection = utils.get_root_from_reference(namespace, get_type="collection")
         abc_filepath = product.get_direct_read_path()
+        scale = 0.1 / product.scale_info.get()
 
         if not asset_collection:
             worker.warning("%s : cannot find collection" % namespace)
@@ -1851,42 +1887,49 @@ class BlenderLightingWork(BlenderWork):
 
         worker.message("%s : apply ActorAnimBaked into %s" % (namespace, asset_collection))
 
-        def matching_func(obj, abc_obj_path):
-            from fnmatch import fnmatch
-
-            # e.g /ROOT1/Entrance_id1:PR_BB_King_socle_msh/PR_BB_King_socle_mshShapeDeformed
-            # we want to check Entrance_id1:PR_BB_King_socle_msh
-            path = abc_obj_path.path
-            path = path.rsplit('/', 2)
-
-            if len(path) < 2:
-                return False
-
-            path = path[-2]
-            if ':' not in path:
-                return False
-            obj_namespace, path = path.split(':', 1)
-            if obj_namespace != namespace:
-                return False
-
-            maya_name = "%s" % obj["maya_name"].lower().replace("_", "").replace("-", "")
-            path = path.lower().replace("_", "").replace("-", "")
-            return fnmatch(path, maya_name)
-
-        obj_to_assign = [obj for obj in asset_collection.all_objects if obj.type in ("CURVE", "MESH")]
-
+        # Create alembic modifier and constraint to connect meshes to animation
+        # constraint change the transforms since the modifier change the vertex position
+        meshes = [obj for obj in asset_collection.all_objects if obj.type in ("CURVE", "MESH")]
         assign_alembic_to_objects(
-            obj_to_assign,
+            meshes,
             abc_filepath,
-            is_match=matching_func,
+            is_match=functools.partial(self._match_alembic_mesh, namespace),
             mode="modifier",
             read_data={"VERT"}
         )
+
         assign_alembic_to_objects(
-            obj_to_assign,
+            meshes,
             abc_filepath,
-            is_match=matching_func,
-            mode="constraint")
+            is_match=functools.partial(self._match_alembic_mesh, namespace),
+            mode="constraint"
+        )
+
+        # add constraint to empties to get animations of meshes parents
+        transforms = [obj for obj in asset_collection.all_objects if obj.type == "EMPTY"]
+        assign_alembic_to_objects(
+            transforms,
+            abc_filepath,
+            is_match=functools.partial(self._match_alembic_transform, namespace),
+            mode="constraint"
+        )
+
+        # reset parenting because adding alembic constraints break transforms
+        # inheritance
+        for object in asset_collection.all_objects:
+            parent = object.parent
+            object.parent_type = "OBJECT"
+            object.parent = parent
+
+        if int(scale) != 1:
+            # put objects under a "root" to apply a scale
+            roots = utils.get_roots_from_collection(asset_collection)
+            utils.set_active_collection(asset_collection.name)
+            namespace, suffix = asset_collection.name.split(":", 1)
+            suffix = suffix.rsplit(".", 1)[-1]
+            root = utils.create_empty("{}:SCALE_ROOT.{}".format(namespace, suffix),
+                               children=roots, scale=(scale, scale, scale))
+            utils.lock_transforms(root)
 
     def ingest_layout_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
@@ -2124,19 +2167,6 @@ class BlenderConfoAnimWork(BlenderLightingWork):
 
     def get_default_actor_resolution(self):
         return "Actor Render MD"
-
-    def configure_scene(self, job, worker, source_path):
-        job.set_progress(70, 100, "Configure scene")
-        self.configure_blender()
-
-        """
-        from smks_studio.flow.burrow.products.images.render import BlenderRenderProduct
-        import bpy
-        render_product = self._task.get_product_of_type(BlenderRenderProduct, create=True)
-        vs_system = self.root().project().versioning_system()
-        render_product.ensure_version_exists(version, in_repo=True)
-        bpy.data.scene.render.filepath = render_product.folder.path_basename() + ".####"
-        """
 
     def render_blast(self, job, worker):
         import bpy

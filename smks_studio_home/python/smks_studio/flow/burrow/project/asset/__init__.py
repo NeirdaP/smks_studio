@@ -1598,7 +1598,7 @@ class Assets(Tasks):
         columns.append("Connected")
 
         return columns
-    
+
     def _fill_row_cells(self, row, task):
         from smks_studio.utils import color
         super(Assets, self)._fill_row_cells(row, task)

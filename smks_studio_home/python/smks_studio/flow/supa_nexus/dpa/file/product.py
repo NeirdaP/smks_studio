@@ -626,10 +626,10 @@ class Products(SmksMap, FolderMixin):
         like add method but without name process or other shits
         """
         try:
-            new_entry = super(Products, self).add(basename, object_type)
+            new_entry = super(Products, self).add(basename.replace("-", "_"), object_type)
         except (ValueError, TypeError) as e:
             print(e)
-            return self.get_mapped(basename)
+            return self.get_mapped(basename.replace("-", "_"))
         new_entry.basename.set(basename)
         new_entry.file._basename.set(new_entry.basename.get())
         return new_entry

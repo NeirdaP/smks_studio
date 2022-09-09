@@ -87,7 +87,6 @@ class NukeEnvironment(Environment):
     td_tools_script_path = CustomizableParam("T:/TOOLZ/SCRIPT/_NUKE")
     additionnal_python_path = CustomizableParam([])
     project_tools_path = flow.Computed()
-    nuke_project_tools_path = flow.Computed()
     license_server = flow.Param('4101@supafarm01')
     neat_license_server = flow.Param('25053@supafarm01')
     rsmb_license_server = flow.Param('supafarm01')
@@ -103,9 +102,6 @@ class NukeEnvironment(Environment):
         if child_value is self.project_tools_path:
             project = self.root().project()
             self.project_tools_path.set(project.get_tools_path().replace('\\', '/'))
-        elif child_value is self.nuke_project_tools_path:
-            project = self.root().project()
-            self.nuke_project_tools_path.set(os.path.join(project.get_tools_path(), "NUKE").replace('\\', '/'))
         elif child_value is self.user_away_path:
             project = self.root().project()
             self.user_away_path.set(project.get_user_away_path().replace('\\', '/'))
@@ -127,7 +123,7 @@ class NukeEnvironment(Environment):
         self._env['SMKS_PROJECT_TOOLS_PATH'] = str(self.project_tools_path.get())
 
     def setup_nuke_project_path(self):
-        self._env['SMKS_NUKE_PROJECT_TOOLS'] = str(self.nuke_project_tools_path.get())
+        pass
 
     def setup_python_path(self):
         import sys

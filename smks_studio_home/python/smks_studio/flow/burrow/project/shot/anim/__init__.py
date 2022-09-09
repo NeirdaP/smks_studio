@@ -33,7 +33,7 @@ from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActor
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.task import SmksTaskStatusChoice
 from smks_kabaret.flow import indexed_relation
-from smks_studio.flow.common.action.maya_client_actions import SupaSaveClientAction, SetStatusToWipAction
+from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClientAction, SetStatusToWipAction
 from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.supa_nexus.dpa.file.work_file import PublishAll
 from smks_kabaret.flow import SmksRelative
@@ -384,7 +384,7 @@ class BaseMayaContextTools(MayaContext):
     pull_range = flow.Child(UpdateRangeClientAction)
     push_range = flow.Child(SaveRangeClientAction)
     create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
-    playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label='PlayBlast Manager')
+    playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label="Supa Blast Manager")
     update_inputs = flow.Child(UpdateInputsAction)
     synchro_casting = flow.Child(SynchronizeCasting)
     actors_manager = flow.Child(ShowActorsManager)
@@ -422,19 +422,17 @@ class AnimTaskTypeChoices(SmksChoiceValue):
                             "Not connected to prod tracker".format(SECONDARY_COLOR)
 
 
-class AnimSupaSave(SupaSaveClientAction):
+class AnimSupaSave(MayaSupaSaveClientAction):
     """
     We override supa save as we need to specify what status task to change as Anim has multiple task trackers
     """
     _work = flow.Parent(2)
     task = indexed_relation(SmksRelative(), 5)
-    send_blast = indexed_relation(SmksRelative(), 5)
 
     def get_child_relative_oid(self, relation):
         if relation is AnimSupaSave.task:
             return self._work.publish.task.oid()
-        if relation is AnimSupaSave.send_blast:
-            return self._work.publish.send_blast.oid()
+
         return super(AnimSupaSave, self).get_child_relative_oid(relation)
 
 
@@ -485,8 +483,15 @@ class BaseMayaAnimWork(MayaWork):
         settings["end"] = last
         return settings
 
-    def build(self, job, worker):
+    def pre_build_work(self):
+        from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
         self._task.inputs.update_from_casting()
+        if self._shot.get_settings().global_settings.use_one_cam_per_sequence.get():
+            cam = self.root().project().assets.get_default_cam()
+            input = self._task.inputs.add_input_from_asset(cam)
+            input.actor.set_actor_type(MayaAnimActor)
+
+    def build(self, job, worker):
         super(BaseMayaAnimWork, self).build(job, worker)
         self.touch()
 
@@ -822,13 +827,8 @@ class AnimPublishAction(PublishAll):
 
     status = indexed_relation(flow.Param("", AnimPublishTaskStatusChoice), 4)
     task = indexed_relation(flow.Param("", AnimTaskTypeChoices).ui(tooltip="Task to change the status"), 4)
-    send_blast = indexed_relation(flow.Param(False, SendBlastToProdTrackerValue).ui(
-        tooltip="Sends last valid blast to prod tracker"), 4)
 
     def apply_status(self):
-
-        if self.send_blast.get():
-            return
 
         try:
             task_name = self.task.get()
@@ -848,18 +848,6 @@ class AnimPublishAction(PublishAll):
         except AttributeError as e:
             logger = logging.getLogger("kabaret.smks_studio")
             logger.debug(e)
-
-    def run(self, button):
-        super(AnimPublishAction, self).run(button)
-        if self.send_blast.get():
-
-            send_blast_action = self._parent.get_task().outputs.get_product_of_type(MayaAnimBlastProduct,
-                                                                                    create=True).send_to_prod_tracker
-            send_blast_action.task_status.set(self.status.get())
-            send_blast_action.anim_type.set(self.task.get())
-            send_blast_action.publish_message.set(self.publish_message.get())
-
-            send_blast_action.run(send_blast_action.OK)
 
 
 class MayaAnimWork(BaseMayaAnimWork):

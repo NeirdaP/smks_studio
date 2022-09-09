@@ -146,11 +146,10 @@ class BlenderActor(BlenderProduct):
             # Check for UDIMs
             new_paths = glob.glob(new_path.replace("<UDIM>", "*"))
 
-            for path in new_paths:
-                if not os.path.exists(path):
-                    raise RuntimeError("There is no image into {} folder resolution texture for {}.<br/>"
-                                       "Please validate your texture folder to generate other "
-                                       "resolutions".format(self.TEXTURES_MAP_QUALITY, path))
+            if not new_paths:
+                raise RuntimeError("There is no image into {} folder resolution texture for {}.<br/>"
+                                   "Please validate your texture folder to generate other "
+                                   "resolutions".format(self.TEXTURES_MAP_QUALITY, new_path))
 
             image.filepath = new_path
 
@@ -183,7 +182,7 @@ class BlenderActor(BlenderProduct):
         project = self.root().project()
         lib_aov = self._task.inputs.add_input_from_file(project.common_resources.aov_library)
 
-        for aov in ("normal_camera", "position_world", "holo_effect"):
+        for aov in ("normal_camera", "position_world"):
             lighting.assign_aov(aov, aov_library_file=lib_aov.path())
 
         shading.clean_materials()

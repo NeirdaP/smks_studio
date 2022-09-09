@@ -1548,8 +1548,8 @@ class Versionable(smks_flow.SmksObject):
                 except:
                     continue
                 else:
-                    return matcher.sub("%03d" % (version_number+1), version)
-        return "%s001" % default_prefix
+                    return "{0}{1:03d}".format(default_prefix, version_number+1)
+        return "{}001".format(default_prefix)
 
     def can_publish(self):
         """

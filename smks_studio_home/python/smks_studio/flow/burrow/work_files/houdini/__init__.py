@@ -516,7 +516,7 @@ class HoudiniFXWork(HoudiniWork):
     """
     Contains a houdini cache system to pull/push/validate caches
     """
-    _shot = flow.Parent(2)
+    _shot = flow.Parent(4)
     cache = flow.Child(HoudiniFxCache)
     tools = flow.Child(HoudiniFxContext).ui(hidden=True)
     pull_cache = flow.Child(PullCacheActionMirror).ui(hidden=True)
@@ -613,7 +613,7 @@ class HoudiniFXWork(HoudiniWork):
         from smks_studio.flow.common.dcc_scripts.houdini import utils
 
         name = self.get_name_from_input(ipt)
-        scale = 1
+        scale = 0.1
 
         if isinstance(ipt, ProductRefInput):
             ipt = ipt.product.get()
@@ -624,7 +624,6 @@ class HoudiniFXWork(HoudiniWork):
             if isinstance(actor, MayaGPUCacheActor):
                 ipt = actor
                 # Set the scale to 0.1 for Gpu Caches
-                scale = 0.1
 
             elif isinstance(actor, MayaLayoutActor):
                 # Here we get the Gpu Cache and connect it to the its related node imported from actor layout baked
@@ -744,7 +743,8 @@ class HoudiniFXWork(HoudiniWork):
             if isinstance(opt, CameraBaked):
                 self._task.inputs.add_input_from_product(opt)
 
-
+    def get_montage(self):
+        return self._shot.montage
 
 
 

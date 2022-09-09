@@ -11,6 +11,7 @@ from smks_kabaret.utils import copy_param, copy_child
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.action.edit_action import EditAction
 from smks_studio.flow.common.action.maya import MayaEdit
+from smks_studio.flow.common.action.houdini import HoudiniEdit
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.common.action.max import MaxEdit
 from smks_studio.flow.common.action.rumba import RumbaEdit
@@ -364,14 +365,18 @@ class OpenToonzAction(_NullableNoArgExecution):
     )
 
 
-class OpenHoudiniAction(_NullableNoArgExecution):
-    ICON = 'houdini'
-    EXES = (
-        r"C:\software\SideEffectsSoftware\houdini\17.5.460\bin\houdini.exe",  # Anthony's path
-        r"C:\software\SideEffectsSoftware\houdini\18.0.499\bin\houdini.exe",  # Anys's path
-        r"C:\Program Files\Side Effects Software\Houdini 17.5.173\bin\houdini.exe",
-        r'D:\Side Effects Software\Houdini 17.0.352\bin\houdinifx.exe',
-    )
+class OpenEmptyHoudiniAction(HoudiniEdit):
+    def _get_command_args(self, button):
+        '''Overridden to not use any filename'''
+        executable = self._get_executable(button)
+        return [executable]
+
+    def _get_context_node(self, button):
+        return None
+
+    def _get_edited_object(self):
+        return None
+
 
 
 class OpenHoudiniCoreAction(_NullableNoArgExecution):
