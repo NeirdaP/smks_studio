@@ -315,7 +315,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         if isinstance(self.file, (File, Folder)):
             basename_override = self.basename.get()
             if self.file._basename.get() != basename_override:
-                self.file._basename.set(self.basename.get())
+                self.file._basename.set(basename_override)
 
     @classmethod
     def type_name(cls):

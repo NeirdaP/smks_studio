@@ -383,9 +383,9 @@ class ProductTask(Task):
 
     def get_default_work_name(self):
         try:
-            return "%s_%s" % (self._group.files_prefix(), self.TASK_SHORT_TYPE.upper())
+            return "{}_{}".format(self._group.files_prefix(), self.TASK_SHORT_TYPE.upper())
         except AttributeError:
-            return "%s_%s" % (self._group.name(), self.TASK_SHORT_TYPE.upper())
+            return "{}_{}".format(self._group.name(), self.TASK_SHORT_TYPE.upper())
 
     def get_default_product_name(self):
         try:

@@ -1,19 +1,16 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-import functools
 import json
-import os
 import logging
+import os
 
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
-from smks_studio.flow.common.jobs.blender_job import BlenderJob
 from smks_studio.flow.common.file.blender import BlenderScene
-
+from smks_studio.flow.common.jobs.blender_job import BlenderJob
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
-
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 
 
@@ -81,14 +78,12 @@ def configure_blender_from_env_and_project_settings(env, project_settings, scene
 
 
 class InitSettingsAction(SmksAction):
-
     _work = flow.Parent(2)
 
     def run(self, button):
         import logging
         self._work.configure_blender()
         logging.getLogger("kabaret.smks_studio.blender").info("Settings applied !")
-
 
 
 class BuildBlenderWorkJob(BlenderJob):
@@ -158,7 +153,7 @@ class BlenderWork(Work):
                     errors.append(str(e))
             if errors:
                 logging.getLogger("kabaret.smks_studio.blender").warning("Errors happened during input update:\n-%s" %
-                                                                       "\n-".join(errors))
+                                                                         "\n-".join(errors))
         else:
             super(BlenderWork, self).update(**kwargs)
 
@@ -182,7 +177,6 @@ class BlenderWork(Work):
         scene.render.use_stamp_filename = True
 
         scene.render.use_placeholder = False
-
 
     def apply_cycles_settings(self, settings, scene):
         """
@@ -305,7 +299,6 @@ class BlenderWork(Work):
         Since the actual rendered file comes from the compositing outputs, we
         remove the rough frames at the end of process
         """
-        import tempfile
         import bpy
         from bpy.app.handlers import persistent
 
@@ -345,7 +338,7 @@ class BlenderWork(Work):
                     if isinstance(node, bpy.types.CompositorNodeOutputFile):
                         if not node.mute:
                             print("COMPO rendered to", node.base_path,
-                                    len(os.listdir(os.path.dirname(node.base_path))))
+                                  len(os.listdir(os.path.dirname(node.base_path))))
                 scene.render.filepath = ""
                 self._rendered.add(scene.render.frame_path())
 
@@ -449,9 +442,9 @@ class BlenderWork(Work):
         get unique name when more than one asset are referenced/imported
         """
         try:
-            return "%s_%s:" % (self._asset.ASSET_SHORT_TYPE, self._asset.name())
+            return "{}_{}:".format(self._asset.ASSET_SHORT_TYPE, self._asset.name())
         except AttributeError:
-            return "%s:" % self._asset.name()
+            return "{}:".format(self._asset.name())
 
     def default_collection_name(self):
         return self.default_namespace() + "MODEL"
@@ -504,7 +497,7 @@ class BlenderWork(Work):
         default_collection = blender_utils.create_collection(self.default_collection_name())
         max_inputs = len(self._task.inputs)
         for i, input in enumerate(self._task.inputs.mapped_items()):
-            job.set_progress(10 + (i/max_inputs) * 75, 100, "Handle input %s" % input.file_path())
+            job.set_progress(10 + (i / max_inputs) * 75, 100, "Handle input %s" % input.file_path())
             blender_utils.set_active_collection(default_collection.name)
             self._ingest_input(worker, source_path, input, is_update)
 
@@ -519,4 +512,3 @@ class BlenderWork(Work):
         if job.do_publish.get():
             job.set_progress(80, 100, "Publishing")
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
-

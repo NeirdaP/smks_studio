@@ -330,7 +330,7 @@ class Asset(TasksGroupTask):
         pass
 
     def files_prefix(self):
-        return '%s_%s_%s' % (self.root().project().name(), self.ASSET_SHORT_TYPE, self.name())
+        return '{}_{}_{}'.format(self.root().project().name(), self.ASSET_SHORT_TYPE, self.name())
 
     def update_from_prod_tracker(self):
         """
