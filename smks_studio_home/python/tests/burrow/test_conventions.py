@@ -17,7 +17,36 @@ from smks_studio.flow.burrow.project.shot.sequence import Sequence
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_studio.flow.supa_nexus.dpa.file.product import BaseProduct, FolderProduct
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
-from smks_studio.tests.naming import naming_convention
+from tests.burrow import naming_convention
+
+ASSET_TYPES = [
+    LibraryTask,
+    PropTask,
+    MattePaintingTask,
+    FXAssetTask,
+    CharTask,
+    SetTask,
+    CameraAsset
+]
+
+ASSET_PRODUCT_TYPES = [
+    SurfacingTask,
+    SetupTask,
+    FacialTask,
+    ModTask,
+]
+
+SHOT_PRODUCT_TYPES = [
+    CameraTask,
+    LayoutTask,
+    BaseAnimTask,
+    ConfoLayoutTask,
+    ConfoAnimTask,
+    LightingTask,
+    FXTask,
+    CompTask,
+    PolishTask,
+]
 
 
 def create_project() -> BurrowProject:
@@ -39,21 +68,8 @@ def create_shot(name: str) -> Shot:
     return sequence.shots.add(name)
 
 
-@pytest.mark.parametrize("asset_type", [
-    LibraryTask,
-    PropTask,
-    MattePaintingTask,
-    FXAssetTask,
-    CharTask,
-    SetTask,
-    CameraAsset
-])
-@pytest.mark.parametrize("product_task_type", [
-    SurfacingTask,
-    SetupTask,
-    FacialTask,
-    ModTask,
-])
+@pytest.mark.parametrize("asset_type", ASSET_TYPES)
+@pytest.mark.parametrize("product_task_type", ASSET_PRODUCT_TYPES)
 def test_assets_conventions_for_task(asset_type: Type[Asset], product_task_type: Type[AssetProductTask]):
     asset = create_asset(asset_type, "assetNameCamel")
     task: AssetProductTask = asset.tasks.add("TaskName", product_task_type)
@@ -74,17 +90,7 @@ def test_assets_conventions_for_task(asset_type: Type[Asset], product_task_type:
     assert re.fullmatch(pattern, product.file.path_basename())
 
 
-@pytest.mark.parametrize("product_task_type", [
-    CameraTask,
-    LayoutTask,
-    BaseAnimTask,
-    ConfoLayoutTask,
-    ConfoAnimTask,
-    LightingTask,
-    FXTask,
-    CompTask,
-    PolishTask,
-])
+@pytest.mark.parametrize("product_task_type", SHOT_PRODUCT_TYPES)
 def test_shot_conventions_for_task(product_task_type: Type[ShotProductTask]):
     shot = create_shot("SH0010")
     task: ShotProductTask = shot.tasks.add("TaskName", product_task_type)
