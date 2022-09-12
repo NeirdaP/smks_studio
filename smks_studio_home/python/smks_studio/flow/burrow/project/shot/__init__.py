@@ -1245,7 +1245,7 @@ class UbiPrevizAlembicIngest(BlenderAlembicBaked):
 
 
 class UbiPrevizMayaBaked(MayaAlembicBaked):
-    FAMILY = 'Bake Retimed'
+    TYPENAME = 'Bake Retimed'
 
     def type_name(cls):
         return "Bake Retimed"
@@ -2509,13 +2509,14 @@ class Shots(Tasks):
                 except Exception as e:
                     critical = e
             if critical:
-                msg = '<span style="color:red;font-weight:bold">{} CRITICAL:</span><br>{}<br>'.format(product.FAMILY,
+                msg = '<span style="color:red;font-weight:bold">{} CRITICAL:</span><br>{}<br>'.format(product.TYPENAME,
                                                                                                       critical)
             elif warnings:
                 msg = '<span style="color:orange;font-weight:bold">{} WARNINGS:</span><br>'.format(
-                    product.FAMILY) + '<br>'.join(warnings)
+                    product.TYPENAME) + '<br>'.join(warnings)
             else:
-                msg = '<span style="color:green;font-weight:bold">{}: No warning detected</span>'.format(product.FAMILY)
+                msg = '<span style="color:green;font-weight:bold">{}: No warning detected</span>'.format(
+                    product.TYPENAME)
             msg = msg + '<br><br>'
             return msg
 
@@ -2528,11 +2529,11 @@ class Shots(Tasks):
                 product = task.outputs.get_product_of_type(product_type)
                 if not product:
                     note = note + '<span style="color:orange;font-weight:bold">{}: No job found </span><br><br>'.format(
-                        product_type.FAMILY)
+                        product_type.TYPENAME)
                     continue
                 job = product.make_product_jobs.last_job()
                 note = note + get_logs(product, job)
-                if product_type.FAMILY == 'AnimProduct':
+                if product_type.TYPENAME == 'AnimProduct':
                     job = product.synchro_casting_jobs.create_job()
                     job.submit()
                     note = note + get_logs(product, job)

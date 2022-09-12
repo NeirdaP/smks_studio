@@ -22,12 +22,10 @@ from . import MakeBlenderProductJob, BlenderProduct
 
 
 class SendBlastToProdTracker(SendShotToProdTracker):
-
     _blast = flow.Parent()
 
-    
-class BlastVideo(Video):
 
+class BlastVideo(Video):
     _product = flow.Parent()
 
     def path_basename(self):
@@ -52,7 +50,7 @@ class MakeBlastProductJob(MakeBlenderProductJob):
 
 
 class BlenderBlastProduct(BlenderProduct):
-    FAMILY = "Blast"
+    TYPENAME = "Blast"
 
     ICON = 'sequence'
 
@@ -137,10 +135,11 @@ class BlenderBlastProduct(BlenderProduct):
         def render_handler(scene):
             try:
                 worker.set_progress(1.01 * (scene.frame_current - start + 1) * 0.9, (end - start + 1),
-                             "Rendering %s" % scene.frame_current)
+                                    "Rendering %s" % scene.frame_current)
             except Exception as e:
                 worker.message(str(e))
                 scene.frame_current = end
+
         bpy.app.handlers.render_write.append(render_handler)
         camera = utils.get_camera([bpy.data.cameras[0].name])
 

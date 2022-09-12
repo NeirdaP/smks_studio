@@ -21,7 +21,7 @@ from ...work_files.maya.setup import MayaSetupWork
 
 
 class MayaModAlembic(MayaAlembicBaked):
-    FAMILY = 'MeshExport'
+    TYPENAME = 'MeshExport'
 
     export_origin = flow.Param("Maya").ui(editable=False)
     scale_info = flow.Param(0.1).ui(editable=False)
@@ -331,7 +331,7 @@ class SetupTask(AssetProductTask):
 
 
 class MayaFacialWork(MayaSetupWork):
-    FAMILY = 'Facial'
+    TYPENAME = 'Facial'
     pass
 
 

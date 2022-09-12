@@ -5,7 +5,6 @@ from kabaret import flow
 
 
 class MakeHoudiniProductJob(HoudiniLocalJob):
-
     _product = flow.Parent(2)
 
     do_publish = flow.BoolParam()
@@ -22,7 +21,7 @@ class MakeHoudiniProductJob(HoudiniLocalJob):
 
 
 class HoudiniProduct(Product):
-    FAMILY = "Houdini"
+    TYPENAME = "Houdini"
 
     def pre_make_product(self):
         super(HoudiniProduct, self).pre_make_product()

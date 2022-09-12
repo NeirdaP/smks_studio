@@ -19,7 +19,6 @@ from smks_studio.flow.burrow.products.images import SendShotToProdTracker
 
 
 class SendAnimBlastToProdTracker(SendShotToProdTracker):
-
     _task = flow.Parent(3)
     _blast = flow.Parent()
     anim_type = SmksRelative()
@@ -225,7 +224,7 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                                                                 user=user_name,
                                                                 fps=fps,
                                                                 start_frame=start,
-                                                                end_frame=start+duration-1)
+                                                                end_frame=start + duration - 1)
                 ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, format,
                                               sounds=sounds, supa_burnin=supa_burnin, **parameters)
 
@@ -239,7 +238,6 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
 
 
 class BlastVideo(Video):
-
     _product = flow.Parent()
 
     def path_basename(self):
@@ -250,12 +248,11 @@ class BlastVideo(Video):
 
 
 class MakeBlastProductJob(MakeMayaProductJob):
-
     update_prod_tracker = flow.BoolParam(True)
 
 
 class MayaAnimBlastProduct(MayaProduct):
-    FAMILY = "Blast"
+    TYPENAME = "Blast"
 
     ICON = 'sequence'
 
@@ -308,14 +305,17 @@ class MayaAnimBlastProduct(MayaProduct):
 
     def _blast(self, job, worker, camera, sounds, blast_path, scene_path, start, end, width, height):
         from smks_studio.flow.common.dcc_scripts.playblast import playblast_manager
-        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(None, None, None, None,
-                                                                                                        camera, blast_path, scene_path)
+        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(None, None,
+                                                                                                        None, None,
+                                                                                                        camera,
+                                                                                                        blast_path,
+                                                                                                        scene_path)
 
         display_types = ('NURBSSurfaces', 'PolyMeshes', 'HUD')
         display_options = [('AmbiantOcclusionDisplayOption', True), ('MotionBlurDisplayOption', False),
-                                 ('DepthOfFieldDisplayOption', False), ('AntiAliasingDisplayOption', False)]
+                           ('DepthOfFieldDisplayOption', False), ('AntiAliasingDisplayOption', False)]
         hud_options = {'blockSize': u'small', 'text_color': (0.6, 0.6, 0.6), 'text_background': None,
-                             'labelFontSize': u'large'}
+                       'labelFontSize': u'large'}
         return manager.blast(type=playblast_manager.SEQ, camera=camera, sounds=sounds, start=start, end=end,
                              width=width, height=height, scale=1, bg_color=None,
                              display_types=display_types, display_options=display_options, hud_options=hud_options)
@@ -394,7 +394,7 @@ class MayaAnimBlastProduct(MayaProduct):
         cmds.setAttr("%s.intensity" % light, 0.1)
 
         # ensure gpu cache loaded
-        sleep_time = 10 + 25*math.log(len(self._task.inputs))
+        sleep_time = 10 + 25 * math.log(len(self._task.inputs))
         worker.message("Sleeping to ensure asset loading %s" % sleep_time)
         time.sleep(sleep_time)
 
@@ -414,8 +414,10 @@ class MayaAnimBlastProduct(MayaProduct):
         worker.message("Blast into %s" % local_path)
         worker.message("\tRange: {} {}".format(first, last))
         worker.message("\tCamera: %s, Sounds: %r" % (camera, sounds))
-        self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first-2, first+5, width*0.5, height*0.5)
-        blast = self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first-5, last, width, height)
+        self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first - 2, first + 5,
+                    width * 0.5, height * 0.5)
+        blast = self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first - 5, last,
+                            width, height)
         blast.start = first
         blast.end = last
 
@@ -503,6 +505,4 @@ class MayaAnimBlastProduct(MayaProduct):
 
 
 class MayaLayoutBlastProduct(MayaAnimBlastProduct):
-
     send_to_prod_tracker = flow.Child(SendLayoutBlastToProdTracker)
-

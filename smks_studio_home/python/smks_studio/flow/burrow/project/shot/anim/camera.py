@@ -37,7 +37,7 @@ class CameraMayaProduct(MayaProduct):
 
 
 class CameraAnimMayaProduct(CameraMayaProduct):
-    FAMILY = "CameraAnim"
+    TYPENAME = "CameraAnim"
 
 
 class ResetCamAction(SmksAction):

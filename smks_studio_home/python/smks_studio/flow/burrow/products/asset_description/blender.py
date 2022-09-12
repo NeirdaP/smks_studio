@@ -6,7 +6,7 @@ from ..blender import MakeBlenderProductJob
 
 
 class BlenderAssetDescription(AssetDescriptionJson):
-    FAMILY = 'BlenderAssetDescription'
+    TYPENAME = 'BlenderAssetDescription'
 
     def get_make_product_job_type(self, for_source):
         return MakeBlenderProductJob

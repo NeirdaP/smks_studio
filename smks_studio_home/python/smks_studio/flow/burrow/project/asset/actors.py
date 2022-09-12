@@ -7,7 +7,6 @@ import logging
 from collections import OrderedDict
 from kabaret import flow
 
-
 from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction, indexed_relation
 
@@ -25,6 +24,7 @@ from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDes
 
 from .asset_task import AssetProductTask
 from smks_studio.flow.burrow.products.images import TexturesFolder
+
 REPATH_REGEX = None
 
 
@@ -49,7 +49,8 @@ def repair_texture_path(path, low=False, environ=None):
         textures_outputs = os.path.join(texture_root, 'OUTPUTS')
         if os.path.isdir(textures_outputs):
             for texture_folder in os.listdir(textures_outputs):
-                texture_folder = 'VERSIONS/%s.VALID/%s' % (texture_folder, TexturesFolder.LOW_DIR if low else TexturesFolder.HIGH_DIR)
+                texture_folder = 'VERSIONS/%s.VALID/%s' % (
+                texture_folder, TexturesFolder.LOW_DIR if low else TexturesFolder.HIGH_DIR)
                 texture_folder = '%s/OUTPUTS/%s' % (texture_root, texture_folder)
                 if os.path.isfile(os.path.join(texture_folder, texture_basename)):
                     new_path = os.path.join(texture_folder, texture_basename)
@@ -137,7 +138,8 @@ class BlenderActor(BlenderProduct):
 
             new_path = image.filepath.replace('\\', '/')
             if '/hi/' not in new_path:
-                new_path = new_path.replace("/{}/".format(TexturesFolder.HIGH_DIR), "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
+                new_path = new_path.replace("/{}/".format(TexturesFolder.HIGH_DIR),
+                                            "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
                     .replace("/{}/".format(TexturesFolder.LOW_DIR), "/{}/".format(self.TEXTURES_MAP_QUALITY))
             else:  # Condition for old asset with older texture folder name
                 new_path = new_path.replace("/hi/", "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
@@ -228,7 +230,7 @@ class BlenderActor(BlenderProduct):
 
 
 class BlenderActorRenderUHI(BlenderActor):
-    FAMILY = 'ActorRenderUHI'
+    TYPENAME = 'ActorRenderUHI'
 
     @classmethod
     def type_name(cls):
@@ -236,7 +238,7 @@ class BlenderActorRenderUHI(BlenderActor):
 
 
 class BlenderActorRenderHI(BlenderActor):
-    FAMILY = 'ActorRender{}'.format(TexturesFolder.HIGH_DIR)
+    TYPENAME = 'ActorRender{}'.format(TexturesFolder.HIGH_DIR)
 
     @classmethod
     def type_name(cls):
@@ -244,7 +246,7 @@ class BlenderActorRenderHI(BlenderActor):
 
 
 class BlenderActorRenderMD(BlenderActor):
-    FAMILY = 'ActorRender{}'.format(TexturesFolder.MIDDLE_DIR)
+    TYPENAME = 'ActorRender{}'.format(TexturesFolder.MIDDLE_DIR)
     MATERIALS_OUTPUT_NAMES = [TexturesFolder.MIDDLE_DIR, TexturesFolder.LOW_DIR]
     TEXTURES_MAP_QUALITY = TexturesFolder.MIDDLE_DIR
 
@@ -254,7 +256,7 @@ class BlenderActorRenderMD(BlenderActor):
 
 
 class BlenderActorRenderMDLO(BlenderActor):
-    FAMILY = 'ActorRender{}'.format(TexturesFolder.MIDDLE_LOW_DIR)
+    TYPENAME = 'ActorRender{}'.format(TexturesFolder.MIDDLE_LOW_DIR)
     MATERIALS_OUTPUT_NAMES = [TexturesFolder.MIDDLE_LOW_DIR, TexturesFolder.LOW_DIR]
     TEXTURES_MAP_QUALITY = TexturesFolder.MIDDLE_LOW_DIR
 
@@ -264,7 +266,7 @@ class BlenderActorRenderMDLO(BlenderActor):
 
 
 class BlenderActorRenderMDHI(BlenderActor):
-    FAMILY = "ActorRender{}".format(TexturesFolder.MIDDLE_HIGH_DIR)
+    TYPENAME = "ActorRender{}".format(TexturesFolder.MIDDLE_HIGH_DIR)
     MATERIALS_OUTPUT_NAMES = [TexturesFolder.MIDDLE_HIGH_DIR, TexturesFolder.MIDDLE_DIR]
     TEXTURES_MAP_QUALITY = TexturesFolder.MIDDLE_HIGH_DIR
 
@@ -274,7 +276,7 @@ class BlenderActorRenderMDHI(BlenderActor):
 
 
 class BlenderActorRenderLO(BlenderActor):
-    FAMILY = "ActorRender{}".format(TexturesFolder.LOW_DIR)
+    TYPENAME = "ActorRender{}".format(TexturesFolder.LOW_DIR)
     MATERIALS_OUTPUT_NAMES = [TexturesFolder.LOW_DIR, TexturesFolder.MIDDLE_DIR]
     TEXTURES_MAP_QUALITY = TexturesFolder.LOW_DIR
 
@@ -298,7 +300,7 @@ class BlenderActorRenderLO(BlenderActor):
 
 
 class BlenderActorRenderProxy(BlenderActor):
-    FAMILY = 'ActorRenderProxy'
+    TYPENAME = 'ActorRenderProxy'
     MATERIALS_OUTPUT_NAMES = [TexturesFolder.LOW_DIR, TexturesFolder.MIDDLE_DIR]
     TEXTURES_MAP_QUALITY = TexturesFolder.LOW_DIR
 
@@ -486,7 +488,8 @@ class MayaActor(MayaProduct):
             output_valid_path = output.get_direct_read_path()
             if output_valid_path and os.path.isdir(output_valid_path):
                 for image in os.listdir(output_valid_path):
-                    available_textures[image.rsplit('.', 1)[0].lower().replace('_', '')] = os.path.join(output_valid_path, image)
+                    available_textures[image.rsplit('.', 1)[0].lower().replace('_', '')] = os.path.join(
+                        output_valid_path, image)
 
         for node in cmds.ls(type='file'):
             path = cmds.getAttr("%s.fileTextureName" % node)
@@ -548,7 +551,7 @@ class MayaLayoutActor(MayaActor):
     Maya actor which import SetupProduct but clean it to get the less controllers and rig stuff
     It use NamingConvention.get_core_controllers() to get main controllers to keep
     """
-    FAMILY = 'ActorLayout'
+    TYPENAME = 'ActorLayout'
 
     def process_actor_dimension(self, meshes, worker):
         import maya.cmds as cmds
@@ -670,20 +673,20 @@ class MayaLayoutActor(MayaActor):
 
         worker.set_progress(9, 10, "Saving")
 
-        utils.export_scene(str(self.file_path()), objects=world_ctrls+meshes,
+        utils.export_scene(str(self.file_path()), objects=world_ctrls + meshes,
                            messager=worker.message)
         self._publish_from_job(worker, job)
 
 
 class MayaAnimActor(MayaActor):
-    FAMILY = 'ActorAnim'
+    TYPENAME = 'ActorAnim'
 
 
 class MayaGPUActor(MayaActor):
     """
     Maya Actor which contains GPU Cache and setup it with main controllers WORLD, WALK, FLY
     """
-    FAMILY = 'ActorGPU'
+    TYPENAME = 'ActorGPU'
     products = flow.Parent()
 
     @classmethod
@@ -812,7 +815,7 @@ class MayaGPUCacheActor(MayaActor):
     """
     Alembic export
     """
-    FAMILY = 'ActorGPUCache'
+    TYPENAME = 'ActorGPUCache'
 
     @classmethod
     def type_name(cls):
@@ -877,7 +880,7 @@ class MayaGPUCacheActor(MayaActor):
 
 
 class MayaGeoActor(MayaActor):
-    FAMILY = 'ActorGEO'
+    TYPENAME = 'ActorGEO'
 
     @classmethod
     def type_name(cls):
@@ -907,7 +910,7 @@ class MayaGeoActor(MayaActor):
 
 
 class MayaAssemblyActor(MayaActor):
-    FAMILY = 'ActorAssembly_AD'
+    TYPENAME = 'ActorAssembly_AD'
 
     @classmethod
     def type_name(cls):
@@ -1004,7 +1007,6 @@ class SceneDescriptionActor(SceneDescriptionJson):
 
 
 class ActorsChoices(flow.values.MultiChoiceValue):
-
     CHOICES = OrderedDict([
         (BlenderActorRenderUHI.type_name(), BlenderActorRenderUHI),
         (BlenderActorRenderHI.type_name(), BlenderActorRenderHI),
@@ -1051,7 +1053,6 @@ class AddActorsAction(SmksAction):
         if button is self.CANCEL:
             return
         self._task.add_actors(self.actors.get_actors_type(), build=True)
-
 
 
 class ExistingActorsChoices(flow.values.MultiChoiceValue):
@@ -1132,7 +1133,6 @@ class GenerateActorsAction(SmksAction):
 
 
 class ActorOutputs(Products):
-
     PREDEFINED = (
         MayaAnimActor, MayaLayoutActor, BlenderActorRenderHI, BlenderActorRenderLO
     )
@@ -1157,7 +1157,6 @@ class ActorOutputs(Products):
 
 
 class ActorSanityCheckJob(PythonLocalJob):
-
     _actor = flow.Parent(2)
     show_warnings = flow.Child(ShowWarning)
     show_formatted_log = flow.Child(ShowFormattedLog)
@@ -1203,7 +1202,6 @@ class ActorSanityCheckJob(PythonLocalJob):
 
 
 class SubmitSanityCheck(RunJobAction):
-
     _jobs = flow.Parent()
 
     def _configure_job(self, job, button):
@@ -1220,7 +1218,6 @@ class HTMLFile(File):
 
 
 class ActorSanityCheckJobs(SingleRunningJobs):
-
     _actor = flow.Parent()
 
     submit = flow.Child(SubmitSanityCheck)
@@ -1247,8 +1244,9 @@ class ActorizationTask(AssetProductTask):
     add_actors_action = flow.Child(AddActorsAction).ui(label="Add Actors...")
     generate_actors_action = flow.Child(GenerateActorsAction).ui(label="Generate Actors...")
     sanity_check_jobs = flow.Child(ActorSanityCheckJobs)
-    alembic_from_double_export = flow.BoolParam().ui(icon="actor", tooltip="This option allow to make a double alembic export by geocache "
-                                                                           "before exporting meshes into the Maya GPU Actor")
+    alembic_from_double_export = flow.BoolParam().ui(icon="actor",
+                                                     tooltip="This option allow to make a double alembic export by geocache "
+                                                             "before exporting meshes into the Maya GPU Actor")
 
     def __init__(self, parent, name):
         super(ActorizationTask, self).__init__(parent, name)
@@ -1471,4 +1469,3 @@ class ActorizationTask(AssetProductTask):
             job.submit()
             self.sanity_check_jobs.touch()
             job.touch()
-

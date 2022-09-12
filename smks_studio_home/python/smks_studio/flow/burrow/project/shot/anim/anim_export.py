@@ -6,27 +6,26 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
-import os
 import logging
+import os
 
 from kabaret import flow
+
 from smks_kabaret.flow import SmksAction, SmksObject
 from smks_kabaret.values.choices import SmksMultiChoice
-from smks_studio.flow.muster import submit as muster_submit
+from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import (
-    MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked, CameraBaked
+    MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
 )
-from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, PythonLocalJob
-
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
-
+from smks_studio.flow.burrow.project.asset import CameraAsset
 from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-from smks_studio.flow.burrow.products.maya import MayaProduct
-from smks_studio.flow.burrow.project.asset import CameraAsset
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, PythonLocalJob
+from smks_studio.flow.muster import submit as muster_submit
+
 
 class ActorAnimChoices(SmksMultiChoice):
-
     _anim = flow.Parent(3)
 
     def unfiltered_choices(self):
@@ -35,7 +34,6 @@ class ActorAnimChoices(SmksMultiChoice):
 
 
 class ExportAnimData(SmksAction):
-
     _task = flow.Parent(1)
     _shot = flow.Parent(3)
 
@@ -154,7 +152,6 @@ class AssetAnimBakedJobs(SingleRunningJobs):
 
 
 class AssetAnimBakedJob(MayaLocalJob):
-
     _task = flow.Parent(3)
     anim_actor = flow.Param([])
     rescale = flow.BoolParam()
@@ -162,7 +159,6 @@ class AssetAnimBakedJob(MayaLocalJob):
 
     def run_job(self, worker):
         from maya import cmds
-        from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
         from smks_studio.flow.common.dcc_scripts.maya import bake
@@ -193,7 +189,7 @@ class AssetAnimBakedJob(MayaLocalJob):
             product_name = "%s_%s" % (self._task._shot.name(), namespace)
 
             if product_name in [opt.name() for opt in self._task.outputs.mapped_items()]:
-                product = self._task.outputs.get_mapped("%s-%s" % (product_name, MayaActorAnimBaked.FAMILY))
+                product = self._task.outputs.get_mapped("%s-%s" % (product_name, MayaActorAnimBaked.TYPENAME))
             else:
                 product = self._task.outputs.add(product_name, object_type=MayaActorAnimBaked)
             product.main_source.set(source)
@@ -215,7 +211,7 @@ class AssetAnimBakedJob(MayaLocalJob):
             filepath = product.file.path().replace("\\", "/")
 
             # EXPORT ABC
-            worker.set_progress(1+n, max, 'exporting alembic {} from {} to {}.'.format(namespace, range[0], range[1]))
+            worker.set_progress(1 + n, max, 'exporting alembic {} from {} to {}.'.format(namespace, range[0], range[1]))
             maya_utils.load_reference(namespace)
 
             meshes = maya_utils.list_set_content("{}:{}".format(namespace, bake.get_bksn_name(asset_name)))
@@ -250,7 +246,6 @@ class AssetAnimBakedJob(MayaLocalJob):
 
 
 class SubmitBakeAssetAnim(RunJobAction):
-
     _anim = flow.Parent(3)
     anim_actor = flow.Param([], ActorAnimChoices)
     rescale = flow.BoolParam(True)
@@ -284,7 +279,6 @@ class BakeAssetAnimGroup(SmksObject):
 
 
 class BakeAssetJobSettingsGroup(muster_submit.JobSettingsGroup):
-
     ICON = 'muster'
 
     pool = flow.Param("MID", muster_submit.PoolValue)
@@ -292,7 +286,6 @@ class BakeAssetJobSettingsGroup(muster_submit.JobSettingsGroup):
 
 
 class SubmitBakeAssetToMuster(muster_submit.SubmitAction):
-
     # anim_actor = flow.Param([], ActorAnimChoices)
     run_blast = flow.BoolParam(True)
     job_settings = flow.Child(BakeAssetJobSettingsGroup)
@@ -321,7 +314,6 @@ class SubmitBakeAssetToMuster(muster_submit.SubmitAction):
 
 
 class AnimBakeMusterGroup(muster_submit.MusterSubmitGroup):
-
     _shot = flow.Parent(2)
     _task = flow.Parent()
     submit = flow.Child(SubmitBakeAssetToMuster)
@@ -391,10 +383,10 @@ class ExportAnimDataJob(PythonLocalJob):
 
         # Generate scene description and layout abc
         for i, product_type in enumerate((
-            MayaSceneDescription, MayaActorLayoutBaked,
-            ActorsAttributesJsonProduct, CameraDistanceJsonProduct
+                MayaSceneDescription, MayaActorLayoutBaked,
+                ActorsAttributesJsonProduct, CameraDistanceJsonProduct
         )):
-            worker.set_progress(1+i, STEPS, "Generate %s" % product_type.type_name())
+            worker.set_progress(1 + i, STEPS, "Generate %s" % product_type.type_name())
 
             product_json = self._task.get_product_of_type(product_type, create=True)
             product_json.main_source.set(anim_product)
@@ -453,7 +445,7 @@ class ExportAnimDataJob(PythonLocalJob):
             work.initialize(force=True, do_publish=True, do_validate=False).wait()
 
     def make_blast(self):
-        from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
+        from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask
         from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
 
         confo_task = self._task.get_shot().get_task_of_type(ConfoAnimTask, create=True, strict=True)
@@ -478,7 +470,6 @@ class SubmitExportAnimDataJob(RunJobAction):
 
 
 class ExportAnimDataJobs(SingleRunningJobs):
-
     submit = flow.Child(SubmitExportAnimDataJob)
 
     @classmethod
@@ -487,7 +478,7 @@ class ExportAnimDataJobs(SingleRunningJobs):
 
 
 class MayaAnimProduct(MayaProduct):
-    FAMILY = "AnimProduct"
+    TYPENAME = "AnimProduct"
     _anim = flow.Parent(2)
 
     def _process_scene(self, job, worker):
@@ -536,7 +527,7 @@ class MayaPreBakeProduct(MayaAnimProduct):
     The generation of this product also produce AnimProduct of the same task and export
     camera information
     """
-    FAMILY = 'PreBake'
+    TYPENAME = 'PreBake'
 
     parallel = flow.BoolParam(True)
 
@@ -651,7 +642,7 @@ class ForAfterEffectsProduct(MayaAnimProduct):
     This scene is destined for After Effects, where Laura can do whatever she does with it.
     Locators are named with a null_ prefix, this is mandatory for After Effects to recognize it
     """
-    FAMILY = "ForAfterEffects"
+    TYPENAME = "ForAfterEffects"
 
     def build(self, job, worker):
         import maya.cmds as cmds
@@ -747,4 +738,3 @@ class ForAfterEffectsProduct(MayaAnimProduct):
                 self.do_publish(message, validate)
 
         worker.set_progress(100, 100, "Done")
-

@@ -110,7 +110,6 @@ class RenderChoice(flow.values.ChoiceValue):
 
 
 class OpenRenderLayer(PDPlayer):
-
     _layers = flow.Parent()
 
     folder = flow.Param("", RenderChoice).watched(True)
@@ -214,7 +213,7 @@ class InitializeRenderProductFolderAction(SmksAction):
 
 
 class RenderProduct(FolderProduct):
-    FAMILY = 'Rendered'
+    TYPENAME = 'Rendered'
 
     publish = SmksRelative(default_type=flow.Action)
     open_with = flow.Child(OpenWithAction)
@@ -255,7 +254,7 @@ class RenderProduct(FolderProduct):
         if not os.path.isdir(self.folder.path()) and os.path.isfile(self.movie.path()):
             return self.movie.get_direct_read_path()
         return super(RenderProduct, self).get_direct_read_path()
-    
+
     def summary(self):
         if not os.path.isdir(self.folder.path()):
             return self.movie.summary()
@@ -283,7 +282,6 @@ class SendLookdevRenderToProdTracker(SendAssetToProdTracker):
 
 
 class BlenderLightingRenderProduct(RenderProduct):
-
     send_to_prod_tracker = flow.Child(SendLightingToProdTracker)
 
     def __init__(self, parent, name):
@@ -295,4 +293,3 @@ class BlenderLightingRenderProduct(RenderProduct):
 
 class BlenderLookdevRenderProduct(BlenderLightingRenderProduct):
     send_to_prod_tracker = flow.Child(SendLookdevRenderToProdTracker)
-

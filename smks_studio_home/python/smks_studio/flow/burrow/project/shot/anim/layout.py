@@ -39,7 +39,6 @@ class ShowKabaretEditShotAction(SmksAction):
 
 
 class ShowLayoutPlayBlastManager(ShowPlayBlastManager):
-
     _asset = flow.Parent(6)
     _task = flow.Parent(4)
     _work = flow.Parent(2)
@@ -224,7 +223,7 @@ class ConfoLayoutTask(LayoutTask):
 
 
 class MayaLayoutProduct(MayaProduct):
-    FAMILY = "LayoutProduct"
+    TYPENAME = "LayoutProduct"
 
     def _process_scene(self, job, worker):
         super(MayaLayoutProduct, self)._process_scene(job, worker)

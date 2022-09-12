@@ -9,8 +9,7 @@ from smks_studio.flow.burrow.products.maya import MayaProduct
 
 
 class MayaAlembicGPUCache(MayaProduct):
-
-    FAMILY = 'GPUCache'
+    TYPENAME = 'GPUCache'
 
     def type_name(cls):
         return "Maya GPU Cache"
@@ -42,8 +41,7 @@ class MayaAlembicGPUCache(MayaProduct):
 
 
 class MayaAlembicBaked(MayaProduct):
-
-    FAMILY = 'Bake'
+    TYPENAME = 'Bake'
 
     # Scale maya scene to transform dm into meter,
     # see https://www.fevrierdorian.com/blog/post/2020/05/16/La-ferme-de-rendu-seconde-partie-Les-jobs
@@ -82,7 +80,7 @@ class MayaAlembicBaked(MayaProduct):
 
 
 class MayaAnimBaked(MayaAlembicBaked):
-    FAMILY = 'AnimBaked'
+    TYPENAME = 'AnimBaked'
     _shot = flow.Parent(4)
     _task = flow.Parent(2)
 
@@ -92,7 +90,7 @@ class MayaAnimBaked(MayaAlembicBaked):
 
 class CameraBaked(MayaAnimBaked):
     INGEST_PRIORITY = 100
-    FAMILY = 'CameraBaked'
+    TYPENAME = 'CameraBaked'
     LOCATOR_ROOT_NAME = "ROOT"
 
     scale_info = flow.Param(1).ui(editable=False)
@@ -120,7 +118,7 @@ class CameraBaked(MayaAnimBaked):
             camera = maya_utils.get_camera(self._shot.get_cameras())
         except IndexError:
             camera = maya_utils.get_user_cameras()[0]
-        self._task.scene_cameras.set([camera]+maya_utils.cmds.listRelatives(camera, parent=True))
+        self._task.scene_cameras.set([camera] + maya_utils.cmds.listRelatives(camera, parent=True))
 
         worker.set_progress(1, 2, 'Baking Camera {}'.format(camera))
         export_alembic_camera(camera, product_file, start=range[0], end=range[1], root_name=self.LOCATOR_ROOT_NAME)
@@ -131,7 +129,7 @@ class CameraBaked(MayaAnimBaked):
 
 class MayaActorAnimBaked(MayaAnimBaked):
     INGEST_PRIORITY = 200
-    FAMILY = 'ActorAnimBaked'
+    TYPENAME = 'ActorAnimBaked'
 
     namespace = flow.Param("").ui(editable=False)
     asset_from = SmksConnection(flow.Object)
@@ -220,7 +218,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
 
 class MayaActorLayoutBaked(MayaAnimBaked):
-    FAMILY = 'ActorLayoutBaked'
+    TYPENAME = 'ActorLayoutBaked'
     INGEST_PRIORITY = 230
 
     assets_linked = flow.Param("")
@@ -279,4 +277,3 @@ class MayaActorLayoutBaked(MayaAnimBaked):
         worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():
             self.file.do_publish(job.publish_message.get() or "Product Generation", job.do_validate.get())
-

@@ -17,7 +17,7 @@ from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
 
 
 class LookdevBlenderProduct(BlenderProduct):
-    FAMILY = 'LookdevProduct'
+    TYPENAME = 'LookdevProduct'
 
     def build(self, job, worker):
         import bpy
@@ -32,8 +32,8 @@ class LookdevBlenderProduct(BlenderProduct):
 
         if main_source:
             imported = utils.append_blender_objects(main_source.get_direct_read_path(),
-                                         collection_pattern="*%s*:MODEL*" % self._asset.name(),
-                                         messager=worker.message)
+                                                    collection_pattern="*%s*:MODEL*" % self._asset.name(),
+                                                    messager=worker.message)
 
         vs_system = self.root().project().versioning_system()
         version = vs_system.get_next_version(self.file)
@@ -140,7 +140,7 @@ class LookdevTask(AssetDispatcherTask):
             BlenderActorRenderLO,
             BlenderActorRenderMDLO,
             BlenderActorRenderMDHI
-            , SceneDescriptionActor
+        , SceneDescriptionActor
         )
 
         super(LookdevTask, self).on_validate(validated)

@@ -183,7 +183,7 @@ class ChangeTypeAction(flow.Action):
 class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     # defines when this product should be handled in a build, a higher value makes it handled later
     INGEST_PRIORITY = 100
-    FAMILY = 'Product'
+    TYPENAME = 'Product'
 
     _products = flow.Parent()
     _task = flow.Parent(2)
@@ -500,7 +500,7 @@ class AddProductAction(SmksAction):
         object_type = self.type.get_type()
         if object_type:
             basename = self._task.get_default_product_name()
-            default = "%s-%s" % (basename, object_type.FAMILY)
+            default = "{}-{}".format(basename, object_type.TYPENAME)
             self.filename.set_default_value(default)
             self.filename.set(default)
 
@@ -571,8 +571,8 @@ class Products(SmksMap, FolderMixin):
         return product
 
     def get_product_name(self, basename, object_type):
-        if object_type and not basename.endswith(object_type.FAMILY):
-            basename = "%s_%s" % (basename, object_type.FAMILY)
+        if object_type and not basename.endswith(object_type.TYPENAME):
+            basename = "{}_{}".format(basename, object_type.TYPENAME)
         return basename.replace('-', '_')
 
     def add(self, basename, object_type=None, main_source=None):
@@ -584,9 +584,9 @@ class Products(SmksMap, FolderMixin):
         current_files = [product.file for product in self.mapped_items()]
 
         # Adding the description (actorAnim, actorGPU...) postfix
-        if object_type and not basename.endswith(object_type.FAMILY):
-            family_to_camel = object_type.FAMILY[0].lower() + object_type.FAMILY[1:]
-            basename = "%s-%s_%s" % (basename, family_to_camel, self._task.TASK_SHORT_TYPE)
+        if object_type and not basename.endswith(object_type.TYPENAME):
+            family_to_camel = object_type.TYPENAME[0].lower() + object_type.TYPENAME[1:]
+            basename = "{}-{}_{}".format(basename, family_to_camel, self._task.TASK_SHORT_TYPE)
 
         mapped_name = basename.replace('-', '_')
         try:

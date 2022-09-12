@@ -44,7 +44,6 @@ class GenerateMultiResolutions(SmksAction):
 
 
 class PublishTextureWorkAction(PublishWorkAction):
-
     versionable_texture = flow.Parent()  # type: TexturesFolder
 
     optimize_validate_images = flow.BoolParam(False).ui(tooltip="This option will optimize images during the "
@@ -55,7 +54,6 @@ class PublishTextureWorkAction(PublishWorkAction):
 
 
 class ValidateTextureLastVersionAction(ValidateLastVersionAction):
-
     _versionable_texture = flow.Parent()  # type: TexturesFolder
     optimize_validate_images = SmksRelative()
 
@@ -258,7 +256,6 @@ class TexturesFolder(ReviewableFolder):
                 break
         return is_gray
 
-
     @staticmethod
     def keep_only_first_channel(image_path, channel_name='Gray'):
         """
@@ -330,7 +327,7 @@ class TexturesFolder(ReviewableFolder):
             image_path = os.path.join(source_path, src_file)
             if os.path.isfile(image_path) and is_image(image_path):
                 logger.info("Analysing {} for optimization"
-                            " \nprogress:{}".format(image_path, 100*(float(i)/file_number)))
+                            " \nprogress:{}".format(image_path, 100 * (float(i) / file_number)))
                 if self.is_image_solid_color(image_path):
                     self.transform_image_into_one_pixel(image_path)
                 elif self.is_image_grayscaled(image_path):
@@ -338,7 +335,7 @@ class TexturesFolder(ReviewableFolder):
 
 
 class TexturesFolderProduct(FolderProduct):
-    FAMILY = 'Textures'
+    TYPENAME = 'Textures'
 
     generate_action = flow.Child(flow.Action).ui(hidden=True)
     generate_multi_resolutions_action = flow.Child(GenerateMultiResolutions).ui(label="Generate Multi Resolutions...")
@@ -391,7 +388,6 @@ class TexturesFolderProduct(FolderProduct):
                 os.rmdir(new_folder_name)
             os.rename(old_folder_name, new_folder_name)
 
-
         if os.path.isdir(self.folder.get_direct_read_path()):
             file.ensure_hi_resolution_folder()
             file.generate_multi_resolutions(asynchronous=True, optimize_images=file.optimize_validate_images.get())
@@ -439,7 +435,6 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
 
 
 class SendToProdTracker(ProdTrackerAction):
-
     _product = flow.Parent()
     _task = flow.Parent(3)
     _tasks = flow.Parent(4)
@@ -559,12 +554,13 @@ class SendToProdTracker(ProdTrackerAction):
                 version = self._product.get_valid_versions()[1]
             except IndexError:
                 version = self._product.get_valid_versions()[0]
-            parameters["supa_burnin"] = self.generate_supa_burnin_command(date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
-                                                                          version=version,
-                                                                          user=user_name,
-                                                                          fps=fps,
-                                                                          start_frame=start,
-                                                                          end_frame=start+duration-1)
+            parameters["supa_burnin"] = self.generate_supa_burnin_command(
+                date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
+                version=version,
+                user=user_name,
+                fps=fps,
+                start_frame=start,
+                end_frame=start + duration - 1)
 
         logger.info("Converting Video\nprogress:20")
         try:
@@ -786,7 +782,6 @@ class SendToProdTracker(ProdTrackerAction):
 
 
 class SendAssetToProdTracker(SendToProdTracker):
-
     _asset = flow.Parent(5)
     _project = flow.Parent(7)
 
@@ -943,7 +938,6 @@ class SendAssetToProdTracker(SendToProdTracker):
 
 
 class SendShotToProdTracker(SendToProdTracker):
-
     _shot = flow.Parent(5)
     _sequence = flow.Parent(7)
     _film = flow.Parent(9)
@@ -1099,4 +1093,3 @@ class SendShotToProdTracker(SendToProdTracker):
         # Here we intentionaly remove the ouput to permit to choose the name after
         filter += ",[1:v]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
         return filter
-
