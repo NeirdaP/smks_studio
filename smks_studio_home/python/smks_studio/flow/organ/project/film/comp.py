@@ -989,7 +989,7 @@ class InitCompJob(NukeLocalJob):
 
         worker.set_progress(2, NB_STEPS, 'Save Compo %r' % comp_script)
         nuke.scriptSave(comp_script.replace('\\', '/'))
-        worker.set_progress(3, NB_STEPS, 'Publishing Compo %r' % comp_script)
+        worker.set_progress(3, NB_STEPS, 'Publishing Compo {}'.format(comp_script))
         self._comp.script.do_publish('Nuke Comp Initialized')
         worker.set_progress(4, NB_STEPS, 'Done.')
         worker.action.handle_job_ended()

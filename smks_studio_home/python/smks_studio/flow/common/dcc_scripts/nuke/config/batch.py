@@ -24,8 +24,11 @@ def generic_init():
 
     nuke.pluginAddPath(os.path.normpath(__file__+'/../../../gizmos'))
 
-    nuke._original_scriptSave = nuke.scriptSave
-    nuke.scriptSave = saveScriptWithTruncate
+    try:
+        print(nuke._original_scriptSave)
+    except AttributeError:
+        nuke._original_scriptSave = nuke.scriptSave
+        nuke.scriptSave = saveScriptWithTruncate
 
     from .. import smks_nodes
     smks_nodes.install()
