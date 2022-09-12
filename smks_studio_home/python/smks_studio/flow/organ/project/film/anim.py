@@ -1,7 +1,7 @@
 """
 Anim Module
 """
-
+import logging
 import os
 
 import kabaret.flow as flow
@@ -422,12 +422,17 @@ class EditCastingAction(flow.Action):
 
 
 class ApplyCastingAction(SmksAction):
+    """
+    Read Casting and update the scene with casted assets
+    It is designed with generator and timer to let Maya
+    show progression during process
+    """
 
     ICON = 'casting'
     _anim = flow.Parent(2)
 
-    status = flow.Param('_').ui(editable=False)
-    log = flow.Param('').ui(editable=False, editor='textarea')
+    reload_existing = flow.BoolParam(False)  # type: flow.values.BoolValue
+    status = flow.SessionParam("").ui(hidden=True)
 
     OK = 'Apply !'
     DEFAULT_MESSAGE = 'Will add the missing reference to asset in casting.'
@@ -435,6 +440,7 @@ class ApplyCastingAction(SmksAction):
     def __init__(self, parent, name):
         super(ApplyCastingAction, self).__init__(parent, name)
         self._logs = []
+        self._process = None
 
     def _log(self, txt):
         self._logs.append(txt)
@@ -445,40 +451,73 @@ class ApplyCastingAction(SmksAction):
 
     def fail(self, txt):
         self._logs.append('# ' + txt)
-        self.status.set('RTK: ' + txt)
+        logging.getLogger("kabaret.smks_studio.maya").error(
+            "Apply Casting ended with errors !\nDetails:\n{}".format(txt)
+        )
 
     def success(self):
         self._logs.append('#> Success !')
-        self.status.set('DONE: Success')
+        logging.getLogger("kabaret.smks_studio.maya").info(
+            "Apply Casting ended !"
+        )
+
+    def process_generator(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
+
+        errors = []
+        casting_info = self.get_casting_asset_infos()
+        end = len(casting_info)
+
+        i = 0
+        yield
+        for bank, type, name, id, namespace, path in casting_info.values():
+            self.step('Checking %r' % name)
+
+            try:
+                assets_module.ensure_is_casted(
+                    bank, type, name, id, namespace, path,
+                    reload_if_casted=self.reload_existing.get(), messager=self._log
+                )
+            except Exception as err:
+                import traceback
+                traceback.print_exc()
+                errors.append('Error Checking Asset ref: %s' % (err,))
+            else:
+                logging.getLogger("kabaret.smks_studio.maya").info("{} Loaded\nprogress:{}".format(
+                    namespace, 100*i/end
+                ))
+            i += 1
+            yield
+        logging.getLogger("kabaret.smks_studio.maya").info(
+            "Apply Casting ended !\nprogress:100"
+        )
+        if errors:
+            self.fail('\n' + '\n'.join(errors))
+        else:
+            self.success()
+
+    def execute_step(self):
+        """
+        Execute one step of process_generator and restart a timer to run
+        later the next step
+        """
+        from qtpy import QtCore
+        if not self._process:
+            self._process = self.process_generator()
+        else:
+            try:
+                next(self._process)
+            except StopIteration:
+                self._process = None
+        if self._process:
+            QtCore.QTimer.singleShot(60, self.execute_step)
 
     def run(self, button):
         if button == 'Close':
             return self.get_result(close=True)
 
         self.status.set('WIP')
-        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
-
-        errors = []
-
-        for bank, type, name, id, namespace, path in self.get_casting_asset_infos().values():
-            self.step('Checking %r' % name)
-
-            try:
-                assets_module.ensure_is_casted(
-                    bank, type, name, id, namespace, path,
-                    messager=self._log
-                )
-            except Exception as err:
-                import traceback
-                traceback.print_exc()
-                errors.append('Error Checking Asset ref: %s' % (err,))
-
-            if errors:
-                self.fail('\n' + '\n'.join(errors))
-            else:
-                self.success()
-        self.log.set('\n'.join(self._logs))
-        return self.get_result(close=False)
+        self.execute_step()
 
     def get_casting_asset_infos(self):
         casting = self._anim.get_casting()
