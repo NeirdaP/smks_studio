@@ -983,7 +983,10 @@ def force_absolute_path(override_save=False):
     before saving
     """
     bpy.context.preferences.filepaths.use_relative_paths = False
-    bpy.ops.file.make_paths_absolute()
+    try:
+        bpy.ops.file.make_paths_absolute()
+    except AttributeError as e:  # does not work in render mode
+        print(e)
     if override_save:
         bpy.app.handlers.save_pre.append(force_absolute_path)
 

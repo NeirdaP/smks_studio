@@ -388,7 +388,7 @@ class ReviewableFolder(Folder):
                 invalid.append(j)
         return invalid
 
-    def update_products_list(self):
+    def update_products_list(self, version=None):
         import math
         from smks_studio.utils.file import is_image, file_size
         from smks_studio.flow.common.file import seq_matcher
@@ -398,7 +398,10 @@ class ReviewableFolder(Folder):
         files = []
 
         vs_system = self.root().project().versioning_system()
-        root = self.get_direct_read_path()
+        if not version:
+            root = self.get_direct_read_path()
+        else:
+            root = self.get_version_path(version=version)
         items = []
 
         try:
@@ -453,7 +456,9 @@ class ReviewableFolder(Folder):
             else:
                 key = self.make_key_from_layer(basename)
                 products[key] = (basename, file, -1, -1, self.oid())
-        self._products_info.set(products)
+
+        if not version or version == "VALID":
+            self._products_info.set(products)
 
         frames = sorted(frames)
         for i in range(len(frames)-1):
@@ -464,6 +469,8 @@ class ReviewableFolder(Folder):
             logging.getLogger("kabaret.smks_studio.image").warning(
                 "Some images of %s are suspect !\n\t-%s" % (self.path(), "\n\t-".join(warnings))
             )
+
+        return products
 
     def has_products(self):
         vs_system = self.root().project()
@@ -492,18 +499,19 @@ class ReviewableFolder(Folder):
                 result[paths_corresponding[product[0]]] = product[1]
         return result
 
-    def default_product(self, direct_path=False, force_update=False):
+    def default_product(self, direct_path=False, force_update=False, version=None):
         """
         :return: [layer_name, first_frame_path, start, end, oid]
         """
-        if not self._products_info.get() or force_update:
+
+        products = self._products_info.get()
+        if not products or force_update or version:
             try:
-                self.update_products_list()
+                products = self.update_products_list(version)
             except Exception as e:
                 print(e)
                 return []
 
-        products = self._products_info.get()
         default_layers = ('Render_RGB', 'rgb', 'rgba')
         render_layer = ''
         render_layers = list(products.keys())

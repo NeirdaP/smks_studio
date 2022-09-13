@@ -24,7 +24,6 @@ from smks_studio.flow.common.file.path import FolderMixin, FileMixin
 from smks_studio.flow.common.jobs.local_job import PythonLocalJob, LocalJob, SingleRunningJobs
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
 
-
 from smks_studio.flow.common.file.file import Versionable
 
 from smks_studio.flow.common.file.versioning import PublishAll
@@ -33,7 +32,6 @@ from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
 
 class AvailableWorkType(flow.values.ChoiceValue):
-
     _task = flow.Parent(3)
 
     def __init__(self, parent, name):
@@ -43,7 +41,8 @@ class AvailableWorkType(flow.values.ChoiceValue):
     def choices(self):
         from smks_studio.utils.python.string import titlelized
         if not self.choices_dict:
-            self.choices_dict = dict((titlelized(type.__name__), type) for type in self._task.available_work_types())
+            self.choices_dict = dict(
+                (titlelized(type.__name__), type) for type in self._task.available_work_types())
             default = self._task.get_default_work_type()
             if default:
                 self.set(titlelized(default.__name__))
@@ -59,7 +58,6 @@ class AvailableWorkType(flow.values.ChoiceValue):
 
 
 class AddWorkAction(SmksAction):
-
     _files = flow.Parent()
     _task = flow.Parent(2)
 
@@ -71,7 +69,7 @@ class AddWorkAction(SmksAction):
 
     def __init__(self, parent, name):
         super(AddWorkAction, self).__init__(parent, name)
-        
+
     def allow_context(self, context):
         self.filename.set('')
         default = self._task.get_default_work_name()
@@ -88,7 +86,6 @@ class AddWorkAction(SmksAction):
 
 
 class InitializeAction(SmksAction):
-
     ICON = 'build'
 
     _work = flow.Parent()
@@ -114,7 +111,6 @@ class InitializeAction(SmksAction):
 
 
 class EditFile(ActionMirror):
-
     _work = flow.Parent()
 
     def __init__(self, parent, name):
@@ -123,7 +119,6 @@ class EditFile(ActionMirror):
 
 
 class InitWorkJob(PythonLocalJob):
-
     _work = flow.Parent(2)  # type: BaseWork
 
     update = flow.Param(False)
@@ -150,7 +145,6 @@ class InitWorkJobs(SingleRunningJobs):
 
 
 class ResetMainSourceAction(SmksAction):
-
     _work = flow.Parent()
 
     def allow_context(self, context):
@@ -162,7 +156,6 @@ class ResetMainSourceAction(SmksAction):
 
 
 class RemoveWorkAction(SmksAction):
-
     ICON = 'delete'
 
     _task = flow.Parent(3)
@@ -182,7 +175,6 @@ class RemoveWorkAction(SmksAction):
 
 
 class CopyWritePath(SmksAction):
-
     _product = flow.Parent()
 
     def allow_context(self, context):
@@ -204,16 +196,18 @@ class CopyWritePath(SmksAction):
 
 class SanityCheckerAction(SmksAction):
     _task = flow.Parent(3)
+
     def needs_dialog(self):
         return False
+
     def run(self, button):
-        import smks_studio.flow.common.dcc_scripts.maya.unit_test.sanitychecker_maya as sanitychecker_maya
+        import \
+            smks_studio.flow.common.dcc_scripts.maya.unit_test.sanitychecker_maya as sanitychecker_maya
         category = self._task.title().split(' ')[-1]
         sanitychecker_maya.launch_ui(category=category)
 
 
 class UpdateWorkAction(SmksAction):
-
     ICON = 'update'
 
     _work = flow.Parent()
@@ -273,7 +267,6 @@ class ChangeWorkTypeAction(flow.Action):
         return ["Change"]
 
     def run(self, button):
-
         self._map.change_type(self._work.name(), self.types.get_type())
         self._map.touch()
 
@@ -294,7 +287,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
     initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
     edit = flow.Child(EditFile).ui(hidden=True)  # Hidden for non-contextual menu
-    QA = flow.Child(QAGroup).ui(hidden=True)  # Maybe change the name in the futur (e.g: Sanity Check, Sanity Status)
+    QA = flow.Child(QAGroup).ui(
+        hidden=True)  # Maybe change the name in the futur (e.g: Sanity Check, Sanity Status)
     publish = flow.Child(PublishAll)
 
     with flow.group("Versioning"):
@@ -352,9 +346,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         elif relation is BaseWork.inject_file:
             return self.file.inject_file.oid()
 
-
-    def get_direct_read_path(self):
-        return self.file.get_direct_read_path()
+    def get_direct_read_path(self, revision_path=False, in_repo=False):
+        return self.file.get_direct_read_path(revision_path, in_repo)
 
     def get_environment_namespace(self):
         return self._task.get_environment_namespace()
@@ -497,7 +490,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
                 # TODO: check a way to wait a certain time for a job but not too long according to the
                 # complexity of the product generation (use -2 to use Product default wait time ?)
                 try:
-                    session.cmds.Flow.call(parent_oid, "update_from_source", [self], dict(wait_timeout=20))
+                    session.cmds.Flow.call(parent_oid, "update_from_source", [self],
+                                           dict(wait_timeout=20))
                 except Exception as e:
                     import traceback
                     logging.getLogger("kabaret.smks_studio.burrow").debug(traceback.format_exc())
@@ -531,7 +525,6 @@ class Work(BaseWork):
 
 
 class CopyInputsIntoWorks(SmksAction):
-
     _works = flow.Parent()
     _task = flow.Parent(2)
 
@@ -571,7 +564,6 @@ class CopyInputsIntoWorks(SmksAction):
 
 
 class Works(SmksMap, FolderMixin):
-
     ICON = 'work'
 
     _task = flow.Parent()
@@ -657,7 +649,3 @@ class FolderWork(Work):
         if issubclass(File, default_type):
             return ReviewableFolder
         return super(FolderWork, self)._injection_provider(slot_name, default_type)
-
-    # def on_validate(self, file):
-    #     self.folder.update_products_list()
-    #     super(FolderWork, self).on_validate(file)

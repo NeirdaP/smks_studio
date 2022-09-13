@@ -639,6 +639,9 @@ class Users(flow.Map):
 
     def reset_current_user(self):
         self.current_user = getpass.getuser()
+        if '$' in self.current_user:
+            self.current_user = None
+            return
         try:
             self.current_user = self.get_mapped(self.current_user)
         except:
