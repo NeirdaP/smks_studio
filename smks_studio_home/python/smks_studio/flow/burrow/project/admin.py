@@ -242,6 +242,13 @@ class ProdTrackerSettings(SmksObject):
     lookdev_task_name = flow.Param("Lookdev")
     confo_layout_task_name = flow.Param("Layout")
 
+    def __init__(self, parent, name):
+        super(ProdTrackerSettings, self).__init__(parent, name)
+        self.statuses = dict()
+        prod_tracker_statuses = self.root().project().production_tracker_client().get_statuses_by_short_name()
+        for status_name, status_dict in prod_tracker_statuses.items():
+            self.statuses[status_name] = status_dict["color"]
+
     def is_enabled(self):
         return self.system.get() != self.system.NONE
 

@@ -793,6 +793,9 @@ class BaseMayaAnimWork(MayaWork):
 
 class AnimPublishTaskStatusChoice(PublishTaskStatusChoice):
 
+    def is_task_connected(self):
+        return self._parent.get_task().spline.is_task_connected()
+
     def prod_tracker_task_dict(self):
         """
         Here we track the spline task in prod tracker as it is supposedly always needed
@@ -924,10 +927,6 @@ class AnimTask(BaseAnimTask):
 
     def __init__(self, parent, name):
         super(AnimTask, self).__init__(parent, name)
-        for status_param in (self.blocking, self.spline, self.polish):
-            if isinstance(status_param, SmksTaskStatusChoice):
-                if status_param.is_task_connected():
-                    status_param.set_task_status_from_prod_tracker()
 
         anim_baked = self.products.get_product_of_type(MayaAnimBaked, strict=True)
         if anim_baked:
