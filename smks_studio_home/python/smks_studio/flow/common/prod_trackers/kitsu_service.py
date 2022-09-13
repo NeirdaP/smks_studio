@@ -22,7 +22,9 @@ class KitsuService(KabaretSession):
     def __init__(self, name=None, debug=False):
         super(KitsuService, self).__init__(name, debug)
         # Connect to Kitsu
-        self.cmds.Cluster.connect("192.168.1.215", "6379", "SMKS", "0", "")
+        args = self.parse_command_line_args(sys.argv[1:])
+
+        self.cmds.Cluster.connect(*args[1:6])
 
         kitsu_url = "https://supamonks.cg-wire.com"
         gazu.set_host("{}/api".format(kitsu_url))
