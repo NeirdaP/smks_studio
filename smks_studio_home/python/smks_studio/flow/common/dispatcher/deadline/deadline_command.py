@@ -6,7 +6,7 @@ import subprocess
 JOB_ID_REGEX = r'JobID=(\w+)'
 JOB_ID_MATCHER = None
 
-JOB_NAME_REGEX = r'JobName=([\w\s]+)'
+JOB_NAME_REGEX = r"JobName=([\w\ /\(\)\-]+)"
 JOB_NAME_MATCHER = None
 
 

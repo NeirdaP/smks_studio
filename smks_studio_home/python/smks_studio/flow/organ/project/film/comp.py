@@ -884,6 +884,8 @@ class InitCompJob(NukeLocalJob):
         from smks_studio.flow.common.dcc_scripts.nuke.smks_nodes import configure_write_node
         from smks_studio.flow.common.dcc_scripts.nuke import utils
 
+        worker.set_log_filename(self.get_log_filename())
+
         comp = self._comp.script
         comp_script = comp.path().replace('\\', '/')
 

@@ -319,7 +319,7 @@ class Deadline(Dispatcher):
         # Blender render options are limited so we defined env variables which will be handled
         # by smks_studio.flow.burrow.work_files.blender.lighting.LightingContext
         jobs = []
-        global_job_env = dict()
+        global_job_env = environment.get_env(script_object.get_context_node(), for_rendering=True)
         global_job_env['SMKS_RENDER_OUT_WIDTH'] = str(width)
         global_job_env['SMKS_RENDER_OUT_HEIGHT'] = str(height)
         global_job_env['SMKS_RENDER_OUT_CONFIG_NAME'] = image_extension
