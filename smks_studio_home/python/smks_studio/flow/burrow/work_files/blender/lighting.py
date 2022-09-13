@@ -552,9 +552,9 @@ class ImportFxAction(SmksAction):
                         bpy.ops.object.volume_import(filepath=filepath, directory=object_path,
                                                      relative_path=False, align='WORLD', location=(0, 0, 0),
                                                      scale=(1, 1, 1), rotation=(0, 0, 0))
+                        bpy.context.selected_objects[0].display_type = "WIRE"
                         bpy.context.selected_objects[0].data.is_sequence = True
-                        bpy.context.selected_objects[0].data.frame_duration = len(
-                            os.listdir(object_path))  # Not important if there are too much frame
+                        bpy.context.selected_objects[0].data.frame_duration = 100000
                         break
 
                 else:
