@@ -461,11 +461,10 @@ class SendToProdTracker(ProdTrackerAction):
         prod_tracker = project.production_tracker_client()
         ui["icon"] = prod_tracker.ICON
 
-    def send_to_prod_tracker(self,
-                             prod_tracker_task_id,
-                             preset=None,
-                             status=None,
-                             comment=""):
+    def send_to_prod_tracker(
+        self, prod_tracker_task_id, preset=None,
+        status=None, comment="", render_version="VALID"
+    ):
         """
         Main function called by the main _process method of this class
         This will create a preview movie and send it to prod tracker with the given status and comment
@@ -473,11 +472,14 @@ class SendToProdTracker(ProdTrackerAction):
         :param ConversionPreset preset: Presets of the created video
         :param str status: Status to set on prod tracker when sending the preview
         :param str comment: Comment to add on prod tracker when sending the preview
+        :param str render_version: version of render to send to prod tracker
         """
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         fps = project.get_settings().image.frame_rate.get()
-        movie_path = self.create_preview_movie(preset, fps, supa_burnin=True)
+        movie_path = self.create_preview_movie(
+            preset, fps, supa_burnin=True, render_version=render_version
+        )
 
         if status:
             task_status = status
@@ -494,7 +496,9 @@ class SendToProdTracker(ProdTrackerAction):
                                      camera_lens=None, timecode=False):
         raise NotImplementedError()
 
-    def create_preview_movie(self, preset, fps, supa_burnin=False):
+    def create_preview_movie(
+        self, preset, fps, supa_burnin=False, render_version="VALID"
+    ):
         """
         Creates a preview movie with the images contained in the product folder
         :param supa_burnin: Option to add supa burnin to the preview (burn into image)
@@ -556,15 +560,17 @@ class SendToProdTracker(ProdTrackerAction):
             logger.info("Generating Burn'in\nprogress:15")
             user_name = self.root().session().cmds.Flow.current_user()['full_name']
             try:
-                version = self._product.get_valid_versions()[1]
+                version = self._product.get_version_path(version=render_version)[0]
             except IndexError:
                 version = self._product.get_valid_versions()[0]
-            parameters["supa_burnin"] = self.generate_supa_burnin_command(date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
-                                                                          version=version,
-                                                                          user=user_name,
-                                                                          fps=fps,
-                                                                          start_frame=start,
-                                                                          end_frame=start+duration-1)
+            parameters["supa_burnin"] = self.generate_supa_burnin_command(
+                date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
+                version=version,
+                user=user_name,
+                fps=fps,
+                start_frame=start,
+                end_frame=start+duration-1
+            )
 
         logger.info("Converting Video\nprogress:20")
         try:

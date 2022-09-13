@@ -34,6 +34,7 @@ class DispatcherTaskMixin(object):
         """
         from smks_studio.utils import color
         dispatcher = self.root().project().dispatcher()  # type: Dispatcher
+        vs_system = self.root().project().versioning_system()
         task_statuses = self.root().project().admin.task_statuses
 
         ended_job = dispatcher.get_job_info(job_id)
@@ -58,7 +59,8 @@ class DispatcherTaskMixin(object):
         parameters = {
             "prod_tracker_task_id": self.get_prod_tracker_task_id(),
             "status": status,
-            "comment": message
+            "comment": message,
+            "render_version": vs_system.get_version_from_path(ended_job["output_folder"])
         }
 
         dispatcher = self.root().project().dispatcher()   # type: Dispatcher
