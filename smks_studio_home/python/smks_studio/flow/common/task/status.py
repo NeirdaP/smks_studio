@@ -107,12 +107,6 @@ class SmksTaskStatusChoice(SmksChoiceValue):
     def choices(self):
         return self.choices_dict.keys()
 
-    def set_choices_dict(self, choices_dict):
-        """
-        Method used by prod tracker service to update choices
-        """
-        self.choices_dict = choices_dict
-
     def default(self):
         statuses = self.root().project().admin.task_statuses
         default = statuses.todo.get().upper()
