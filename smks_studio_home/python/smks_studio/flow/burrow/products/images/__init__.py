@@ -574,6 +574,8 @@ class SendToProdTracker(ProdTrackerAction):
                 end_frame=start+duration-1
             )
 
+        parameters["verbose"] = True
+
         logger.info("Converting Video\nprogress:20")
         try:
             ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, movie_format,
