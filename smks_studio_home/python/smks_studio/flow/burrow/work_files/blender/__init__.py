@@ -346,8 +346,8 @@ class BlenderWork(Work):
                         if not node.mute:
                             print("COMPO rendered to", node.base_path,
                                     len(os.listdir(os.path.dirname(node.base_path))))
-                scene.render.filepath = ""
                 self._rendered.add(scene.render.frame_path())
+                scene.render.filepath = ""
 
             @persistent
             def remove_rough_render(scene):
