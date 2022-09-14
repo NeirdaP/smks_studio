@@ -785,12 +785,31 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
     def has_mapped_name(self, name):
         return super(SmksMap, self).has_mapped_name(name.replace(' ', '_'))
 
-    def _check_name(self, name):
+    @classmethod
+    def _check_name(cls, name):
+        """
+        Check a map item name and raise an error if it's not valid
+
+        Kabaret Map expect a name which can be a variable name because
+        of historical code, we was able to do this `my_map.an_item`
+
+        :param name:
+        :raises ValueError: raise an exception if name is not valid
+        """
         for c in name:
-            if ord(c) <= 0 or ord(c) > 127:
+            code = ord(c)
+            if (code < 65 or code > 122) and (code < 48 or code > 57):
                 raise ValueError("Cannot add name {} due to '{}'".format(name, c))
 
     def add(self, name, object_type=None):
+        """
+        Override of Map.add() to check the name of the new item and reformat
+        automatically if possible
+        :param name: new item name
+        :param type object_type: type of the new item
+        :return: the new item
+        :rtype: flow.Object
+        """
         self._check_name(name)
         return super(SmksMap, self).add(name.replace(' ', '_'), object_type)
 
