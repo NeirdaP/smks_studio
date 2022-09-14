@@ -1,0 +1,273 @@
+import time
+from datetime import datetime
+
+from qtpy import QtCore
+from qtpy import QtGui, QtWidgets
+
+from smks_studio.flow.common.dcc_scripts.playblast import playblast_manager
+from smks_studio.utils import color
+from . import colors
+from .colors import HIGHLIGHT_COLOR
+from .publish_window import PublishWindow
+
+
+class PlayblastHistory(QtWidgets.QTableWidget):
+    """
+    Contains the history of all the local playblasts
+    """
+
+    BACKGROUND_VALID_COLOR = QtGui.QBrush(QtGui.QColor(colors.VALID_COLOR))
+
+    class Error(Exception):
+        pass
+
+    def __init__(self, session, oid, playblast_panel):
+        super(PlayblastHistory, self).__init__(playblast_panel)
+        self.session = session
+        self.oid = oid
+        self.playblast_panel = playblast_panel
+        self.rows_data = dict()
+        self.setAlternatingRowColors(True)
+        self.setSelectionMode(QtWidgets.QAbstractItemView.SingleSelection)
+        self.setSelectionBehavior(QtWidgets.QTableWidget.SelectRows)
+        self.setEditTriggers(QtWidgets.QTableWidget.NoEditTriggers)
+        self.setFont(QtGui.QFont("Verdana", 9))
+        self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+
+        self.setColumnCount(5)
+
+        self.header = self.horizontalHeader()
+        self.header.setSectionResizeMode(QtWidgets.QHeaderView.Stretch)
+        self.setHorizontalHeaderLabels(["User", "Range", "Date", "Time", "Published"])
+        self.resize(600, 600)
+
+        self.itemSelectionChanged.connect(self.selection_changed)
+        self.customContextMenuRequested.connect(self.on_popup)
+
+    def selection_changed(self):
+        """
+        Called when selection changed in PlayblastHistory
+        Will open the blast in the PlayerPanel
+        """
+        items = self.selectedItems()
+        if not items:
+            return
+        else:
+            item = items[0]
+            blast = self.get_blast_from_item(item)
+            self.playblast_panel.open_sequence(blast)
+
+    def mouseDoubleClickEvent(self, event):
+        """
+        Open a blast in Pd Player when double clicking on it
+        :param QEvent event: event
+        """
+        super(PlayblastHistory, self).mouseDoubleClickEvent(event)
+        if event.button() == QtCore.Qt.LeftButton:
+            item = self.itemAt(event.pos())
+            blast = self.get_blast_from_item(item)
+            self.on_view_sequence(blast)
+
+    def on_popup(self, pos):
+        """
+        Called when right clicking a blast line in the PlayblastHistory
+        Will show a menu depending of the blast infos of this line
+        :param QPoint pos: position of click
+        """
+        item = self.itemAt(pos)
+        menu = QtWidgets.QMenu(self)
+        menu.setStyleSheet("QMenu { font-size: 10pt; }")
+
+        if item is not None:
+            blast = self.get_blast_from_item(item)
+
+            if blast.can_publish:
+                menu.addAction(
+                    "Publish (Publishes the scene and sends to prod tracker too)",
+                    lambda _blast=blast: self.on_publish(_blast)
+                )
+            elif blast.published_version:
+                action = menu.addAction(
+                    "Cannot Publish (Already published in {})".format(blast.published_version),
+                )
+                action.setEnabled(False)
+            else:
+                action = menu.addAction("Cannot Publish (Not the latest blast)")
+                action.setEnabled(False)
+
+            menu.addSeparator()
+
+            if blast.has_seq:
+                menu.addAction(
+                    "Open in Pd Player",
+                    lambda _blast=blast: self.on_view_sequence(_blast)
+                )
+
+            menu.addAction(
+                "Explore",
+                lambda _blast=blast: self.on_explore(_blast)
+            )
+            menu.addSeparator()
+
+            menu.addAction("Delete", self.on_delete_selected)
+            menu.addSeparator()
+
+        menu.addAction("Refresh", self.on_refresh)
+
+        global_pos = self.mapToGlobal(pos)
+        menu.exec_(global_pos)
+
+    def on_delete_selected(self):
+        """
+        Deletes the selected blast
+        """
+        if not self.selectedItems():
+            return
+
+        self.setStyleSheet("selection-background-color: {};".format(color.ERROR_COLOR))
+        message_box = QtWidgets.QMessageBox(QtWidgets.QMessageBox.Critical,
+                                            "Delete Blast",
+                                            "Are you sure you want to delete this blast?",
+                                            parent=self
+                                            )
+
+        delete_button = QtWidgets.QPushButton("Delete")
+        delete_button.setStyleSheet("background-color: {};".format(color.ERROR_COLOR))
+
+        cancel_button = QtWidgets.QPushButton("Cancel")
+        message_box.addButton(cancel_button, QtWidgets.QMessageBox.RejectRole)
+        message_box.addButton(delete_button, QtWidgets.QMessageBox.ApplyRole)
+        message_box.setDefaultButton(cancel_button)
+        result = message_box.exec_()
+
+        self.setStyleSheet("selection-background-color: {};".format(color.INFO_COLOR))
+        if result:
+            item = self.selectedItems()[0]
+            blast = self.get_blast_from_item(item)
+            blast.delete()
+            self.on_refresh()
+
+    def get_blast_from_item(self, item):
+        """
+        Gets the blast from the given item
+        :param QTableWidgetItem item: item to take the blast from
+        :return: blast
+        :rtype: BlastInfos
+        """
+
+        try:
+            blast = self.rows_data.get(item.row())
+        except AttributeError:
+            if not hasattr(item, "_blast"):
+                raise self.Error("No blast infos on item.")
+            else:
+                blast = item._blast
+        return blast
+
+    def add_entry(self, blast):
+        """
+        Adds a line to the PlayblastHistory with the given blast
+        :param BlastInfos blast: blast to add to history panel
+        """
+        blast_type = "["
+        blast_type += blast.has_mov and playblast_manager.MOV or "   "
+        blast_type += "|"
+        blast_type += blast.has_seq and playblast_manager.SEQ or "   "
+        blast_type += "]:"
+        warning = ""
+
+        if blast.has_seq and (blast.seq_disk_range[0] != blast.start or blast.seq_disk_range[1] != blast.end):
+            warning = "(/!\\ Incomplete Frames)"
+
+        display = "%s by %s %4s->%-4s %s (%sx%s)*%.2f on %s" % (
+            blast_type, blast.user,
+            blast.start, blast.end, warning,
+            blast.width, blast.height, blast.scale,
+            time.ctime(blast.timestamp).rsplit(" ", 1)[0],
+        )
+
+        if blast.published_version:
+            display += " (=> %s)" % blast.published_version
+
+        user_item = QtWidgets.QTableWidgetItem(blast.user)
+        range_item = QtWidgets.QTableWidgetItem("{} -> {}".format(blast.start, blast.end))
+        published_info = "No"
+        published_color = color.SECONDARY_COLOR
+
+        if blast.published_version:
+            published_info = blast.published_version
+            published_color = HIGHLIGHT_COLOR
+
+        published_item = QtWidgets.QTableWidgetItem(published_info)
+        published_item.setTextColor(published_color)
+        date_item = QtWidgets.QTableWidgetItem(datetime.fromtimestamp(blast.timestamp).strftime("%d/%m/%Y"))
+        time_item = QtWidgets.QTableWidgetItem(datetime.fromtimestamp(blast.timestamp).strftime("%H:%M:%S"))
+
+        for item in [user_item, range_item, published_item, date_item, time_item]:
+            item.setTextAlignment(QtCore.Qt.AlignCenter)
+
+        row_count = self.rowCount()
+        self.setRowCount(row_count + 1)
+        vertical_header_labels = [str(index + 1) for index in range(row_count + 1)]
+        vertical_header_labels.reverse()
+        self.setVerticalHeaderLabels(vertical_header_labels)
+        row_index = self.rowCount() - 1
+
+        self.setItem(row_index, 0, user_item)
+        self.setItem(row_index, 1, range_item)
+        self.setItem(row_index, 2, date_item)
+        self.setItem(row_index, 3, time_item)
+        self.setItem(row_index, 4, published_item)
+
+        self.rows_data[row_index] = blast
+
+    def on_refresh(self):
+        """
+        Refreshes the PlayblastHistory view
+        """
+        try:
+            history = self.playblast_panel.manager.get_history()
+        except playblast_manager.PlayblastError as err:
+            QtWidgets.QMessageBox.critical(
+                self, "Supa Blast Manager Error", str(err)
+            )
+            return
+
+        self.setRowCount(0)
+
+        # Sort by date
+        history.sort(key=lambda x: x.timestamp)
+        history.reverse()
+
+        for (i, blast) in enumerate(history):
+            self.add_entry(blast)
+
+            # Set a valid color for the first row (publishable)
+            if i == 0:
+                for j in range(self.columnCount()):
+                    self.item(i, j).setBackground(self.BACKGROUND_VALID_COLOR)
+
+    def on_view_sequence(self, blast):
+        """
+        Triggered when double clicking a blast
+        or when clicking the "Open in Pd Player" in the right click menu
+
+        :param BlastInfos blast: blast to open in Viewer
+        """
+        self.playblast_panel.manager.view_blast_seq(blast)
+
+    def on_explore(self, blast):
+        """
+        Opens the related folder in Windows
+        :param BlastInfos blast: blast
+        """
+        self.playblast_panel.manager.explore_blast(blast)
+
+    def on_publish(self, blast):
+        """
+        Triggered when clicking Publish in the right click menu of a blast
+        Opens the PublishWindow
+        :param BlastInfos blast: blast to publish
+        :return:
+        """
+        PublishWindow(self.session, self.oid, self.playblast_panel, blast)

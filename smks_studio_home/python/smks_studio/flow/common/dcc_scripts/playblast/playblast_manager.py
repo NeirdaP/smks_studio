@@ -4,12 +4,10 @@ This module contains utils for creating Blast with specific parameters
 
 from __future__ import with_statement
 
-import contextlib
 import glob
-import os
 import logging
+import os
 import time
-
 
 MOV = 'MOV'
 SEQ = 'SEQ'
@@ -23,7 +21,7 @@ class DisplayOption(object):
 
     def __init__(self):
         super(DisplayOption, self).__init__()
-        
+
         self.w = None
         self.active = True
         self._to_restore = None
@@ -85,7 +83,7 @@ class DisplayOption(object):
     def restore(self):
         if self._to_restore is None:
             return
-            
+
         return self._restore()
 
 
@@ -93,7 +91,7 @@ class AmbientOcclusionDisplayOption(DisplayOption):
 
     def name(self):
         return 'Ambient Occlusion'
-        
+
     def set_default(self):
         self.active = True
         self.update_controls()
@@ -103,7 +101,7 @@ class MotionBlurDisplayOption(DisplayOption):
 
     def name(self):
         return 'Motion Blur'
-        
+
     def set_default(self):
         self.active = False
         self.update_controls()
@@ -113,7 +111,7 @@ class DepthOfFieldDisplayOption(DisplayOption):
 
     def name(self):
         return 'Depth Of Field'
-        
+
     def set_default(self):
         self.active = False
         self.update_controls()
@@ -123,7 +121,7 @@ class AntiAliasingDisplayOption(DisplayOption):
 
     def name(self):
         return 'Anti-Aliasing'
-        
+
     def set_default(self):
         self.active = True
         self.update_controls()
@@ -168,25 +166,25 @@ class BlastInfos(object):
         except OSError:
             pass
         return path
-        
+
     @classmethod
     def get_history(cls, blast_path):
-        
+
         if not os.path.exists(blast_path):
             os.makedirs(blast_path)
-        
+
         blasts = []
         for blast_id in os.listdir(blast_path):
-            blast_dir = blast_path+'/'+blast_id
+            blast_dir = blast_path + '/' + blast_id
             blast = cls()
             blast.load(blast_dir)
             blasts.append(blast)
 
         if blasts and blasts[-1].has_seq and os.path.isfile(blasts[-1].scene_path):
             blasts[-1].can_publish = (not blasts[-1].published_version) and True or False
-        
+
         return blasts
-    
+
     @classmethod
     def create(cls, blast_path, scene_path, type, camera, sounds,
                start, end, width, height, scale, bg_color,
@@ -195,18 +193,18 @@ class BlastInfos(object):
         path = blast_path
         timestamp = time.time()
         blast_dir = str(int(timestamp))
-        blast_path = path+'/'+blast_dir
+        blast_path = path + '/' + blast_dir
         i = 0
         while os.path.exists(blast_path):
             i += 1
-            blast_path = path+'/'+('%s_%s' % (blast_dir, i))
+            blast_path = path + '/' + ('%s_%s' % (blast_dir, i))
 
         logging.getLogger('kabaret.burrow.playblast').debug('Creating Blast Infos: %s', blast_path)
         os.makedirs(blast_path)
         blast = cls()
         blast.path = os.path.abspath(blast_path)
         blast.exists = True
-        
+
         blast.user = os.environ['USERNAME']
         blast.scene_path = os.path.abspath(scene_path)
         blast.type = type
@@ -231,7 +229,7 @@ class BlastInfos(object):
         blast.frame_rate = frame_rate
         blast.write_info()
         return blast
-        
+
     def __init__(self):
         self.path = None
         self.exists = False
@@ -286,13 +284,13 @@ class BlastInfos(object):
 
     def movie_name(self):
         return os.path.basename(os.path.dirname(self.path)) + ".mov"
-    
+
     def movie_path(self):
         '''this is the abs path of the movie'''
         return os.path.join(self.path, 'MOV', self.movie_name())
-    
+
     def seq_pattern(self, frame_pattern='*'):
-        return os.path.basename(os.path.dirname(self.path))+(".{}.jpg".format(frame_pattern))
+        return os.path.basename(os.path.dirname(self.path)) + (".{}.jpg".format(frame_pattern))
 
     def seq_meta_file_path(self):
         filename = self.seq_pattern().split('.', 1)[0] + ".meta"
@@ -301,21 +299,21 @@ class BlastInfos(object):
     def seq_path(self):
         '''this is the abs path of the sequence folder'''
         return os.path.join(self.path, 'SEQ')
-    
+
     def load(self, path):
         self.path = path
         if not os.path.exists(path):
             self.exists = False
             return
         self.exists = True
-        
+
         # -- Info
         self.reset()
         info_path = path + "/" + self.info_name()
 
         if os.path.exists(info_path):
             exec(open(info_path).read(), {}, {"blast": self})
-        
+
         self.check_results()
 
     def check_results(self):
@@ -330,15 +328,15 @@ class BlastInfos(object):
         self.seq_disk_range = self.get_seq_range(seq_path, seq_pattern)
         if -1 not in self.seq_disk_range:
             self.has_seq = True
-        
+
     def write_info(self, allow_overwrite=False):
-        info_path = self.path+'/'+self.info_name()
+        info_path = self.path + '/' + self.info_name()
         if not allow_overwrite and os.path.exists(info_path):
             raise PlayblastError('Could not save info: file %r exists' % info_path)
         with open(info_path, 'w') as w:
             for attr in self.INFO_ATTRS:
                 w.write('blast.%s = %r\n' % (attr, getattr(self, attr)))
-        
+
     def get_seq_range(self, seq_path, seq_pattern):
         images = glob.glob1(seq_path, seq_pattern)
         start = 99999999
@@ -359,9 +357,9 @@ class BlastInfos(object):
 
     def delete(self):
         if not self.exists:
-            return   
+            return
         src = self.path
-        dst = os.path.join(self.trash_path(), os.path.basename(self.path),)
+        dst = os.path.join(self.trash_path(), os.path.basename(self.path), )
         while os.path.exists(dst):
             dst += '_1'
         os.rename(src, dst)
@@ -667,6 +665,3 @@ class PlayblastManager(object):
         :rtype: dict
         """
         raise NotImplementedError()
-
-
-
