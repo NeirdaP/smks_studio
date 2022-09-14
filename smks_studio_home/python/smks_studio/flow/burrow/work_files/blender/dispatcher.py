@@ -475,8 +475,8 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         return "{}/on_render_end".format(self._task.oid())
 
     def get_job_prefix(self):
-        return "{}__".format(
-            self.root().project().name()
+        return "{}_{}/".format(
+            self.root().project().name(), self._asset._film.name()
         )
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
@@ -623,11 +623,6 @@ class LightingDispatcherGroup(BlenderDispatcherGroup):
 
     def get_dept(self):
         return 'Lighting'
-
-    def get_job_prefix(self):
-        return "{}_{}/".format(
-            self.root().project().name(), self._asset._film.name()
-        )
 
 
 class LightingContextDispatcherGroup(LightingDispatcherGroup):

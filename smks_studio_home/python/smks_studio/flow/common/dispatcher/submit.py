@@ -1074,6 +1074,11 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         self.logger.debug("No render end callback given")
         return ""
 
+    def get_job_prefix(self):
+        return "{}/".format(
+            self.root().project().name()
+        )
+
     def get_maya_settings(self):
         parent = self._mng.parent
         while parent:
