@@ -451,10 +451,10 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         return self._work._shot.montage
 
     def get_render_folders(self):
-        from smks_studio.flow.burrow.products.images.render import RenderProduct
-        render = self._task.get_product_of_type(RenderProduct, create=True)
-        render.main_source.set(self._work.file)
-        return render.folder
+        """
+        :return: task, let's task manage render folders
+        """
+        return self._task
 
     def get_dept(self):
         return None

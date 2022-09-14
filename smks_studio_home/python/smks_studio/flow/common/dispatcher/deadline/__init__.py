@@ -246,7 +246,12 @@ class Deadline(Dispatcher):
         for layer in layers:
             messager("Configure Job for %s %s\nprogress:%r" % (cam_name, layer, 20))
 
-            destination_folder, layer_version = self.get_versioned_path(render_folders, version)
+            output_folder = render_folders.get_folder_from_scene_name_and_render_name(
+                scene_basename, layer, True
+            )
+            render_basename = os.path.basename(output_folder.path()) + ".####"
+
+            destination_folder, layer_version = self.get_versioned_path(output_folder, version)
 
             job_name = "{}{}{}".format(
                 job_name_prefix,
