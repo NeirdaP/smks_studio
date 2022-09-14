@@ -596,7 +596,7 @@ class Products(SmksMap, FolderMixin):
         mapped_name = basename.replace('-', '_')
         try:
             new_entry = super(Products, self).add(mapped_name, object_type)
-        except (ValueError, TypeError):
+        except flow.MappedNameError:
             if object_type:
                 self.change_type(mapped_name, object_type)
             return self.get_mapped(mapped_name)

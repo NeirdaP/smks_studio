@@ -81,7 +81,7 @@ class MessageBoxLogger(logging.Handler):
         else:
             progress = None
 
-        msg = "%s:<br/>%s" % (datetime.datetime.now().strftime('%b %d %Hh%M'), msg)
+        msg = "<small>%s</small>:<br/>%s" % (datetime.datetime.now().strftime('%b %d %Hh%M'), msg)
         self.window_parent.message_box(msg.replace('\n', '<br/>'), None, progress, info_level, id=namespace)
 
     def emit(self, record):
