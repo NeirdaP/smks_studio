@@ -66,8 +66,10 @@ class CustomLicenceServers(SmksMap):
 
     def __init__(self, parent, name):
         super(CustomLicenceServers, self).__init__(parent, name)
-        if not len(self):
-            self.add("OMAR")
+        try:
+            self.remove("OMAR")
+        except flow.MappedNameError:
+            pass
 
     def mapped_type(cls):
         return LicenceServer
