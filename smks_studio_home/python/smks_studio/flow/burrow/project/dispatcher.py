@@ -33,9 +33,12 @@ class DispatcherTaskMixin(object):
         :param int job_id: dispatcher's job id
         """
         from smks_studio.utils import color
-        dispatcher = self.root().project().dispatcher()  # type: Dispatcher
-        vs_system = self.root().project().versioning_system()
-        task_statuses = self.root().project().admin.task_statuses
+
+        project = self.root().project()  # type: BurrowProject
+        dispatcher = project.dispatcher()  # type: Dispatcher
+        prod_tracker = project.production_tracker_client()
+        vs_system = project.versioning_system()
+        task_statuses = project.admin.task_statuses
 
         ended_job = dispatcher.get_job_info(job_id)
         status, message = dispatcher.get_job_status(job_id)
@@ -59,11 +62,15 @@ class DispatcherTaskMixin(object):
         parameters = {
             "prod_tracker_task_id": self.get_prod_tracker_task_id(),
             "status": status,
-            "comment": message,
+            "comment": "",
             "render_version": vs_system.get_version_from_path(ended_job["output_folder"])
         }
 
-        dispatcher = self.root().project().dispatcher()   # type: Dispatcher
+        prod_tracker.post_task_comment(
+            self.get_prod_tracker_task_id(), message, status=status
+        )
+
+        dispatcher = project.dispatcher()   # type: Dispatcher
         dispatcher.submit_kabaret_process(
             job_name,
             dept=self.TYPENAME,
