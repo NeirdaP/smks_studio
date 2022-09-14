@@ -122,6 +122,7 @@ class Deadline(Dispatcher):
             "Name={}\n".format(job_name),
             "SceneFile={}\n".format(source_file),
             "OutputDirectory0={}\n".format(destination_path),
+            "BatchName={}\n".format(job_path[0]),
             "Frames={}\n".format(frames),
             "Pool={}\n".format(pool),
             "Department={}\n".format(department),
@@ -238,7 +239,7 @@ class Deadline(Dispatcher):
         if job_folder_path:
             job_path = job_folder_path
         else:
-            job_path = [self.root().project().name()]
+            job_path = ["{} {}".format(self.root().project().name(), dept)]
 
         kabaret_args = json.dumps(self.root().session().cmds.Cluster.get_connection_info())
 
@@ -328,10 +329,7 @@ class Deadline(Dispatcher):
         frames = self.format_frames_value_from_range(first, last, step)
 
         job_group = ""
-        if job_path_method == self.JOB_PATH_METHOD.DEPARTMENT_BY_TASK:
-            job_path = self.job_folder_path(project_name, dept, script_object)
-        else:
-            job_path = self.job_folder_path_task_by_department(project_name, dept, script_basename)
+        job_path = ["{} {}".format(self.root().project().name(), dept)]
 
         kabaret_args = json.dumps(self.root().session().cmds.Cluster.get_connection_info())
         i = 0
@@ -387,7 +385,11 @@ class Deadline(Dispatcher):
                 render_env_var = 'SMKS_RENDER_OUT_PATH_{}'.format(render_node_name)
                 job_env[render_env_var] = image_info["path"].replace('=', self.EQ_TOKEN)
 
-                job_name = self.compute_job_name(project_name, script_basename, version, '', render_node_name)
+                job_name = "{}{}{}".format(
+                    job_name_prefix,
+                    self.compute_job_name(project_name, script_basename, version, '', render_node_name),
+                    job_name_suffix
+                )
                 # img_basename = script_basename + '-Render_' + render_node_name
                 # output_folder = render_folders.get_folder(img_basename, True)
 

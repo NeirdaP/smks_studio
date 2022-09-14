@@ -297,6 +297,11 @@ class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
     def get_settings(self):
         return self.submit
 
+    def get_job_prefix(self):
+        return "{}_{}/".format(
+            self.root().project().name(), self._shot._film.name()
+        )
+
     def get_image_settings(self):
         return self._task.get_settings().image
 
@@ -354,17 +359,22 @@ class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
         paused = settings_dict['job.paused']
 
         template_id = int(environment.muster_template.get_template_id())
+        job_prefix = self.get_job_prefix()
 
-        job_ids = dispatcher.submit_nuke_job(template_id, dept, project_tools_path, scene_object,
-                                             render_folders, version,
-                                             render_node_names=render_node_names, first=first,
-                                             last=last, step=step, image_extension=image_extension,
-                                             environment=environment, width=width, height=height,
-                                             color_space=color_space, pools=pools,
-                                             priority=priority, packet_size=packet_size,
-                                             paused=paused, all_in_one=all_in_one,
-                                             job_path_method=Dispatcher.JOB_PATH_METHOD.TASK_BY_DEPARTMENT,
-                                             job_name_prefix="", job_name_suffix="")
+        job_ids = dispatcher.submit_nuke_job(
+            template_id, dept, project_tools_path, scene_object,
+            render_folders, version,
+            render_node_names=render_node_names, first=first,
+            last=last, step=step, image_extension=image_extension,
+            environment=environment, width=width, height=height,
+            color_space=color_space, pools=pools,
+            priority=priority, packet_size=packet_size,
+            paused=paused, all_in_one=all_in_one,
+            job_path_method=Dispatcher.JOB_PATH_METHOD.TASK_BY_DEPARTMENT,
+            job_name_prefix=job_prefix, job_name_suffix="",
+            job_start_callback_oid=job_start_callback_oid,
+            job_end_callback_oid=job_end_callback_oid
+        )
         self._task.inputs.touch()
         return job_ids
 
