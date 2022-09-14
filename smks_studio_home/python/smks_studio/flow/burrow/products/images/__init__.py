@@ -691,7 +691,7 @@ class SendToProdTracker(ProdTrackerAction):
                                                           ext))
                                             )
                             current_frame += 1
-                        current_frame += 1
+                        current_frame = frame
         return source_path, start, duration
 
     def get_sounds(self):

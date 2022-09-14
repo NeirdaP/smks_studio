@@ -144,6 +144,10 @@ class SmksProject(SmksObject, FolderMixin):
         smks_repo_path = flow.Param(r"P:\DEV\dev\smks_studio").ui(hidden=True)
 
     def production_tracker_client(self, auto_connect=False):
+        """
+        :param auto_connect:
+        :rtype: smks_studio.flow.common.prod_trackers.kitsu.KitsuClient
+        """
         return None
 
     def dispatcher(self):
