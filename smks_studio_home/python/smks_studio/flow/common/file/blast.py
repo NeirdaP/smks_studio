@@ -82,7 +82,7 @@ def render_blast(
         shutil.copyfile(blast.meta_file, os.path.join(output_folder, os.path.basename(blast.meta_file)))
         if sound_file:
             logger.info('Copying %s -> %s' % (
-            blast.sound_file, os.path.join(output_folder, os.path.basename(blast.sound_file))))
+                blast.sound_file, os.path.join(output_folder, os.path.basename(blast.sound_file))))
             shutil.copyfile(blast.sound_file, os.path.join(output_folder, os.path.basename(blast.sound_file)))
     worker.set_progress(9, NB_STEPS, 'Cleaning')
     shutil.rmtree(_tmp_directory)
@@ -597,7 +597,7 @@ class PublishBlastAction(flow.Action):
         import shutil
         log = logging.getLogger('kabaret.smks_studio.maya')
 
-        publish_message = blast_info["publish_message"]
+        publish_message = "(Blast version: {}) - {}".format(next_version, blast_info["publish_message"])
         shots_by_status = blast_info["shots_by_status"]
         status = blast_info["status"]
         task_type = blast_info["task_type"]
@@ -681,18 +681,21 @@ class PublishBlastAction(flow.Action):
 
         publish_message = blast_info["publish_message"]
         validate = blast_info["validate"]
+
         # Publish the scene with the auto versions
         anim_scene = self._blast.get_scene()
         locker, is_you = vs_system.get_locker(anim_scene)
 
+        # Get the blast version
+        blast_folder = self._blast.folder
+        next_version = blast_folder.compute_new_version(default_prefix='B')
+
         if locker:
             try:
-                anim_scene.do_publish(publish_message, validate)
+                anim_scene.do_publish("(Blast version: {}) - {}".format(next_version, publish_message), validate)
             except Exception as e:
                 raise Exception('ERROR WHILE PUBLISHING ANIM SCENE WITH BLAST: %r' % e)
 
-        blast_folder = self._blast.folder
-        next_version = blast_folder.compute_new_version(default_prefix='B')
         blast_folder.add_to_versioning()
         blast_folder.create_new_version(next_version, False)
         dst = blast_folder.get_version_path(next_version, in_repo=True)
@@ -700,6 +703,7 @@ class PublishBlastAction(flow.Action):
 
         threading.Thread(target=self._publish_process, args=[blast_info, blast_folder, next_version, dst]).start()
         time.sleep(0.5)
+
         while not os.path.exists(dst) and not os.listdir(dst):
             time.sleep(0.2)
 
