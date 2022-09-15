@@ -1,7 +1,7 @@
 """
-Module containing utils functions for Qt
+Module containing utils functions and classes for Qt
 """
-from qtpy import QtGui, QtCore
+from qtpy import QtGui, QtCore, QtWidgets
 
 from smks_studio.utils import color as color_utils
 
@@ -47,3 +47,15 @@ def draw_text(painter, option, text, background_color=None, text_margin=0):
     # Draw text
     painter.setPen(text_color)
     painter.drawText(text_rect, QtCore.Qt.AlignVCenter, text)
+
+
+class QSeparator(QtWidgets.QFrame):
+    """
+    Shortcut to create a line in Qt
+    See: https://stackoverflow.com/questions/10053839/how-does-designer-create-a-line-widget
+    """
+
+    def __init__(self):
+        super(QSeparator, self).__init__()
+        self.setFrameShape(QtWidgets.QFrame.HLine)
+        self.setFrameShadow(QtWidgets.QFrame.Sunken)

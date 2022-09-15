@@ -5,6 +5,7 @@ from qtpy import QtCore
 from qtpy import QtGui, QtWidgets
 
 from qt_utils.combo_box import ColoredComboBox
+from qt_utils.utils import QSeparator
 from smks_studio.flow.burrow.project.shot import AnimTask, LayoutTask
 from smks_studio.flow.common.dcc_scripts.playblast import playblast_manager
 from smks_studio.utils import color
@@ -272,6 +273,8 @@ class PublishWindow(QtWidgets.QDialog):
     Window that show when clicking on publish in a right click menu of a blast
     """
 
+    VALIDATE_TOOLTIP = "Validate the scene and prepare the shots for splitting"
+
     def __init__(self, session, oid, playblast_panel, blast):
         from smks_studio.utils import color
         super(PublishWindow, self).__init__(playblast_panel)
@@ -320,8 +323,8 @@ class PublishWindow(QtWidgets.QDialog):
                 return
 
         info_label = QtWidgets.QLabel("This will publish the current "
-                                      "scene and the blast,\n "
-                                      "then send the blast to production tracker")
+                                      "scene and the blast\n "
+                                      "then send the blast to the production tracker")
         info_label.setAlignment(QtCore.Qt.AlignCenter)
         info_label.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Maximum)
         info_label.setStyleSheet("background-color: {};"
@@ -338,9 +341,9 @@ class PublishWindow(QtWidgets.QDialog):
         self.comment_text_edit.setToolTip("Comment of the publish")
 
         validate_label = QtWidgets.QLabel("Validate")
-        validate_label.setToolTip("Validate scene and send to next department")
+        validate_label.setToolTip(self.VALIDATE_TOOLTIP)
         self.validate_bool = QtWidgets.QCheckBox()
-        self.validate_bool.setToolTip("Validate scene and send to next department")
+        self.validate_bool.setToolTip(self.VALIDATE_TOOLTIP)
 
         status_label = QtWidgets.QLabel("Status")
 
@@ -391,8 +394,10 @@ class PublishWindow(QtWidgets.QDialog):
             self.shots_status_layout = QtWidgets.QVBoxLayout()
 
             shots_status_group = QtWidgets.QGroupBox()
-            shots_status_group.setTitle("Shot statuses")
+            shots_status_group.setTitle("Individually apply status to several shots:")
             shots_status_group.setLayout(self.shots_status_layout)
+
+            self.main_layout.addWidget(QSeparator())
 
             add_status_layout = QtWidgets.QHBoxLayout()
             add_status_layout.addStretch(20)
@@ -556,13 +561,6 @@ class PublishWindow(QtWidgets.QDialog):
         Publishes the blast and the scene, then send infos to production tracker if possible
         """
         message = self.comment_text_edit.toPlainText()
-        if not message:
-            QtWidgets.QMessageBox.critical(
-                self,
-                "Supa Blast Manager - Publish",
-                "You must give a publish message"
-            )
-            return
 
         if isinstance(self.kabaret_task, AnimTask):
             try:
@@ -579,6 +577,7 @@ class PublishWindow(QtWidgets.QDialog):
         elif isinstance(self.kabaret_task, LayoutTask):
             shots_by_status = dict()
             all_shots = []
+
             for shot_line in self.shot_lines:
                 shots = shot_line.get_line_edit().text().split(", ")
                 shots_by_status[shot_line.get_combo_box().currentText().lower()] = shots
