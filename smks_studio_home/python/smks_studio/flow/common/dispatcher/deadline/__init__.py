@@ -259,14 +259,14 @@ class Deadline(Dispatcher):
                 job_name_suffix
             )
 
-            vs_system.add_version_to_version(scene_object, "RENDER_{}_{}".format(layer, version),
+            vs_system.add_version_to_version(scene_object, "RENDER_{}_{}".format(layer, layer_version),
                                              vs_system.get_valid_version())
 
             job_env = global_job_env.copy()
             job_env['SMKS_BLENDER_RENDER_LAYER'] = str(layer)
 
             job = self.make_job_files(
-                "SmksBlender", job_name, scene_path, destination_folder, render_folders.oid(),
+                "SmksBlender", job_name, scene_path, destination_folder, output_folder.oid(),
                 frames, pool, group, job_path, dept, priority, job_env, dict(
                     SceneFile=scene_path,
                     OutputFilename=render_basename,

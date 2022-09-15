@@ -289,7 +289,10 @@ class BlenderWork(Work):
                         view_layer = input.links[0].from_socket.node.name
                     else:
                         break
-        node.base_path = render_path + '_' + view_layer
+
+        if not node.base_path.endswith(view_layer):
+            node.base_path = render_path + '_' + view_layer
+
         if any('crypto' in layer.name.lower() for layer in node.layer_slots):
             node.base_path = node.base_path + '_Crypto'
         node.base_path += '.####'
@@ -322,11 +325,14 @@ class BlenderWork(Work):
             print("Render {} into {}".format(layer, render_path))
 
             for view_layer in scene.view_layers:
+                print("\t", "Render ", view_layer)
                 view_layer.use = view_layer.name == layer
 
         # Configure compositing outputs
         if scene.use_nodes and bpy.app.background:
             render_path = render_path.rsplit('.', 1)[0]
+
+            rendered_node = None
             for node in scene.node_tree.nodes:
                 if isinstance(node, bpy.types.CompositorNodeOutputFile):
                     view_layer, path = self._configure_compo_node_path(node, render_path)
@@ -336,6 +342,10 @@ class BlenderWork(Work):
                     else:
                         print("Render {} into {}".format(view_layer, node.base_path))
                         node.mute = False
+                        rendered_node = node
+
+            if not rendered_node:
+                raise RuntimeError("There is no Output node for ", layer)
 
             self._rendered = set()  # ugly but well... i'm lazy
 
