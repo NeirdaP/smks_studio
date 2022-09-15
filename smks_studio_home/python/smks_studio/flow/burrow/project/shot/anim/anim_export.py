@@ -282,7 +282,7 @@ class BakeAssetAnimGroup(SmksObject):
 
 class BakeAssetJobSettingsGroup(muster_submit.JobSettingsGroup):
 
-    ICON = 'muster'
+    ICON = 'deadline'
 
     pool = flow.Param("MID", muster_submit.PoolValue)
     paused = flow.Param(False, muster_submit.PausedValue).ui(editor='bool')
@@ -346,7 +346,7 @@ class AnimBakeDispatcherGroup(muster_submit.DispatcherSubmitGroup):
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
                     vrak_object, render_folders, project_path, settings_dict, environment,
-                    job_specific_params, inherit_previous_render):
+                    inherit_previous_render,  job_start_callback_oid, job_end_callback_oid):
         from smks_studio.flow.common.dispatcher.muster import Muster
         job = self._task.export_anim_data_jobs.create_job(force=True)
         job.run_blast.set(settings_dict.get("run_blast", False))

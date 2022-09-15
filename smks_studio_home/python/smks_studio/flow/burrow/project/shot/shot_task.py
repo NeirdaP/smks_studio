@@ -10,7 +10,7 @@ import shutil
 import datetime
 
 from kabaret import flow
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksMap
 from smks_kabaret.utils import copy_child
 
 from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, BaseInput
@@ -568,7 +568,7 @@ class ShotProductTask(ProductTask):
 
     _shot = flow.Parent(2)
     inputs = copy_child(ProductTask.inputs, ShotInputs).ui(show_filter=True)
-    outputs = copy_child(ProductTask.outputs).ui(show_filter=True)
+    outputs = copy_child(ProductTask.outputs).ui(show_filter=True)  # type: SmksMap
 
     bab = flow.Child(BABGroup)
 
@@ -709,6 +709,9 @@ class ShotProductTask(ProductTask):
             elif isinstance(product, MayaActorLayoutBaked):
                 input.namespace.set(product.assets_linked.get())
 
+    def full_name(self):
+        return "{}_{}".format(self.get_shot().full_name(), self.name())
+
 
 class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
 
@@ -725,11 +728,11 @@ class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
         shot = self.get_shot()
         sequence = shot.get_sequence()
         film = sequence.get_film()
-        prod_tracker_task_id = prod_tracker.get_task_by_episode_sequence_shot_name(task_name,
+        task = prod_tracker.get_task_by_episode_sequence_shot_name(task_name,
                                                                                    film.name(),
                                                                                    sequence.name(),
                                                                                    shot.name())
-        return prod_tracker_task_id
+        return task["id"]
 
     def get_prod_tracker_render_task_name(self):
         """

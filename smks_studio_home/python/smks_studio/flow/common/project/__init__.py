@@ -141,8 +141,13 @@ class SmksProject(SmksObject, FolderMixin):
     with flow.group("Tech"):
         monkey_patch = flow.Child(MonkeyPatch)
         environments = flow.Child(EnvironmentManager)
+        smks_repo_path = flow.Param(r"P:\DEV\dev\smks_studio").ui(hidden=True)
 
     def production_tracker_client(self, auto_connect=False):
+        """
+        :param auto_connect:
+        :rtype: smks_studio.flow.common.prod_trackers.kitsu.KitsuClient
+        """
         return None
 
     def dispatcher(self):
@@ -262,6 +267,7 @@ class SmksProject(SmksObject, FolderMixin):
         :param progress_visitor: not used for now, need a refactor of
         copy_folder progression first
         """
+        import smks_studio
         from smks_studio.utils.file import copy_folder, UPDATE_IF_EXISTS
 
         project_folder = self.path()
@@ -282,3 +288,20 @@ class SmksProject(SmksObject, FolderMixin):
             # do not execute this for now, wait for IT
             # subprocess.check_call(["cmd", "/C", rights_bat, project_folder])
             logging.getLogger("kabaret.smks_studio.burrow").info("Project initialization completed")
+
+        repo_path = os.path.dirname(smks_studio.__file__)
+        repo_url = subprocess.check_output(["git", "remote", "get-url", "origin"], cwd=repo_path)
+        branch = subprocess.check_output(
+            ["git", "rev-parse", "--symbolic-full-name", "@{upstream}"],
+            cwd=repo_path
+        )
+
+        repo_url = repo_url.decode().strip().replace("gitlab", "supamonks:supamonk09,@gitlab")
+        branch = branch.decode().rsplit('/', 1)[-1].strip()
+        new_repo_path = os.path.join(self.get_system_path(), "smks_studio")
+
+        subprocess.check_call(
+            ["git", "clone", repo_url, "--branch", branch, new_repo_path]
+        )
+        self.smks_repo_path.set(new_repo_path)
+

@@ -1148,7 +1148,7 @@ class ActorOutputs(Products):
                 for actor in self.PREDEFINED:
                     self.add('', actor)
 
-    def add(self, basename, object_type=None):
+    def add(self, basename, object_type=None, main_source=None):
         product = self.get_product_of_type(object_type)
         if not product:
             product = super(ActorOutputs, self).add(basename, object_type)

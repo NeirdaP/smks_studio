@@ -352,10 +352,10 @@ class TexturesFolderProduct(FolderProduct):
             return TexturesFolder
         return super(FolderProduct, self)._injection_provider(slot_name, default_type)
 
-    def get_direct_read_path(self, folder=TexturesFolder.HIGH_DIR):
+    def get_direct_read_path(self, revision_path=False, in_repo=False, folder=TexturesFolder.HIGH_DIR):
         if not folder:
-            return super(TexturesFolderProduct, self).get_direct_read_path()
-        return os.path.join(super(TexturesFolderProduct, self).get_direct_read_path(), folder)
+            return super(TexturesFolderProduct, self).get_direct_read_path(revision_path, in_repo)
+        return os.path.join(super(TexturesFolderProduct, self).get_direct_read_path(revision_path, in_repo), folder)
 
     def get_direct_write_path(self, folder=TexturesFolder.HIGH_DIR):
         if not folder:
@@ -461,11 +461,10 @@ class SendToProdTracker(ProdTrackerAction):
         prod_tracker = project.production_tracker_client()
         ui["icon"] = prod_tracker.ICON
 
-    def send_to_prod_tracker(self,
-                             prod_tracker_task_id,
-                             preset=None,
-                             status=None,
-                             comment=""):
+    def send_to_prod_tracker(
+        self, prod_tracker_task_id, preset=None,
+        status=None, comment="", render_version="VALID"
+    ):
         """
         Main function called by the main _process method of this class
         This will create a preview movie and send it to prod tracker with the given status and comment
@@ -473,11 +472,14 @@ class SendToProdTracker(ProdTrackerAction):
         :param ConversionPreset preset: Presets of the created video
         :param str status: Status to set on prod tracker when sending the preview
         :param str comment: Comment to add on prod tracker when sending the preview
+        :param str render_version: version of render to send to prod tracker
         """
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         fps = project.get_settings().image.frame_rate.get()
-        movie_path = self.create_preview_movie(preset, fps, supa_burnin=True)
+        movie_path = self.create_preview_movie(
+            preset, fps, supa_burnin=True, render_version=render_version
+        )
 
         if status:
             task_status = status
@@ -494,7 +496,9 @@ class SendToProdTracker(ProdTrackerAction):
                                      camera_lens=None, timecode=False):
         raise NotImplementedError()
 
-    def create_preview_movie(self, preset, fps, supa_burnin=False):
+    def create_preview_movie(
+        self, preset, fps, supa_burnin=False, render_version="VALID"
+    ):
         """
         Creates a preview movie with the images contained in the product folder
         :param supa_burnin: Option to add supa burnin to the preview (burn into image)
@@ -511,9 +515,11 @@ class SendToProdTracker(ProdTrackerAction):
         from time import gmtime
 
         logger = logging.getLogger("kabaret.smks_studio.images")
-        logger.info("Sending movie to Kitsu\nprogress:0")
+        logger.info("Sending movie from {}.{} to Kitsu\nprogress:0".format(
+            self._product.path(), render_version
+        ))
 
-        source_path, start, duration = self.get_product_images_info()
+        source_path, start, duration = self.get_product_images_info(render_version)
         directory = os.path.dirname(source_path)
 
         logger.info("Analyse images\nprogress:10")
@@ -556,15 +562,19 @@ class SendToProdTracker(ProdTrackerAction):
             logger.info("Generating Burn'in\nprogress:15")
             user_name = self.root().session().cmds.Flow.current_user()['full_name']
             try:
-                version = self._product.get_valid_versions()[1]
+                version = self._product.get_version_path(version=render_version)[0]
             except IndexError:
                 version = self._product.get_valid_versions()[0]
-            parameters["supa_burnin"] = self.generate_supa_burnin_command(date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
-                                                                          version=version,
-                                                                          user=user_name,
-                                                                          fps=fps,
-                                                                          start_frame=start,
-                                                                          end_frame=start+duration-1)
+            parameters["supa_burnin"] = self.generate_supa_burnin_command(
+                date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
+                version=version,
+                user=user_name,
+                fps=fps,
+                start_frame=start,
+                end_frame=start+duration-1
+            )
+
+        parameters["verbose"] = True
 
         logger.info("Converting Video\nprogress:20")
         try:
@@ -624,7 +634,7 @@ class SendToProdTracker(ProdTrackerAction):
                 current_frame += 1
             current_frame = frame
 
-    def get_product_images_info(self):
+    def get_product_images_info(self, render_version="VALID"):
 
         """
         :return: tuple (sequence directory, start frame, duration)
@@ -637,7 +647,7 @@ class SendToProdTracker(ProdTrackerAction):
         SUPA_LOGO = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
 
         folder = self._product.folder
-        product = folder.default_product(force_update=True)
+        product = folder.default_product(force_update=True, version=render_version)
         if not product:
             product = folder.products(True, True)
             if not product:
@@ -647,7 +657,11 @@ class SendToProdTracker(ProdTrackerAction):
         # Copy images to a temp folder to not create placeholders in the render folder
         # in case there are missing frames
         tmp_folder_path = tempfile.mkdtemp()
-        tmp_folder_path = copy_folder(self._product.get_direct_read_path(), tmp_folder_path)
+
+        vs_system = self.root().project().versioning_system()
+        source = vs_system.get_path(folder, version=render_version, in_repo=True)
+
+        tmp_folder_path = copy_folder(source, tmp_folder_path)
 
         product_basename = os.path.basename(product[1])
         tmp_product_path = "{}/{}".format(tmp_folder_path, product_basename)
@@ -677,7 +691,7 @@ class SendToProdTracker(ProdTrackerAction):
                                                           ext))
                                             )
                             current_frame += 1
-                        current_frame += 1
+                        current_frame = frame
         return source_path, start, duration
 
     def get_sounds(self):

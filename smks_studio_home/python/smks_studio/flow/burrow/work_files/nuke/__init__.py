@@ -297,6 +297,11 @@ class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
     def get_settings(self):
         return self.submit
 
+    def get_job_prefix(self):
+        return "{}_{}/".format(
+            self.root().project().name(), self._shot._film.name()
+        )
+
     def get_image_settings(self):
         return self._task.get_settings().image
 
@@ -336,8 +341,8 @@ class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
                     vrak_object, render_folders, project_path, settings_dict, environment,
-                    job_specific_params, inherit_previous_render):
-        from smks_studio.flow.common.dispatcher.muster import Muster
+                    inherit_previous_render,  job_start_callback_oid, job_end_callback_oid):
+        from smks_studio.flow.common.dispatcher import Dispatcher
         version = settings_dict['version']
         render_node_names = settings_dict['render.render_node_names']
         all_in_one = settings_dict['render.all_in_one']
@@ -354,16 +359,21 @@ class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
         paused = settings_dict['job.paused']
 
         template_id = int(environment.muster_template.get_template_id())
+        job_prefix = self.get_job_prefix()
 
         job_ids = dispatcher.submit_nuke_job(
-            template_id, dept, project_tools_path,
-            scene_object, render_folders, version,
-            render_node_names=render_node_names,
-            first=first, last=last, step=step, image_extension=image_extension,
-            width=width, height=height, color_space=color_space, environment=environment,
-            template_params=job_specific_params,
-            pools=pools, priority=priority, packet_size=packet_size, paused=paused,
-            all_in_one=all_in_one, job_path_method=Muster.JOB_PATH_METHOD.TASK_BY_DEPARTMENT
+            template_id, dept, project_tools_path, scene_object,
+            render_folders, version,
+            render_node_names=render_node_names, first=first,
+            last=last, step=step, image_extension=image_extension,
+            environment=environment, width=width, height=height,
+            color_space=color_space, pools=pools,
+            priority=priority, packet_size=packet_size,
+            paused=paused, all_in_one=all_in_one,
+            job_path_method=Dispatcher.JOB_PATH_METHOD.TASK_BY_DEPARTMENT,
+            job_name_prefix=job_prefix, job_name_suffix="",
+            job_start_callback_oid=job_start_callback_oid,
+            job_end_callback_oid=job_end_callback_oid
         )
         self._task.inputs.touch()
         return job_ids
@@ -375,7 +385,7 @@ class SubmitCompRenderMirror(ActionMirror):
 
     def __init__(self, parent, name):
         super(SubmitCompRenderMirror, self).__init__(parent, name)
-        self.set_mirrored_action(self._task.muster.submit)
+        self.set_mirrored_action(self._task.dispatcher.submit)
 
 
 class TemplatesChoices(SmksMultiChoice):
@@ -431,8 +441,8 @@ class NukeWork(Work):
 
     initialize_action = flow.Child(InitializeNukeAction).ui(label="Initialize...")
 
-    muster = flow.Child(CompDispatcherGroup)
-    muster_submit = SmksRelative(default_type=flow.Action)
+    dispatcher = flow.Child(CompDispatcherGroup)
+    dispatcher_submit = SmksRelative(default_type=flow.Action)
 
     tools = flow.Child(NukeContextTools).ui(hidden=True)
 
@@ -440,8 +450,8 @@ class NukeWork(Work):
         return self.tools
 
     def get_child_relative_oid(self, relation):
-        if relation is NukeWork.muster_submit:
-            return self.muster.submit.oid()
+        if relation is NukeWork.dispatcher_submit:
+            return self.dispatcher.submit.oid()
         return super(NukeWork, self).get_child_relative_oid(relation)
 
     def __init__(self, parent, name):
@@ -451,7 +461,7 @@ class NukeWork(Work):
 
     def on_validate(self, file):
         super(NukeWork, self).on_validate(file)
-        return dict(next_action=self.muster.submit.oid())
+        return dict(next_action=self.dispatcher.submit.oid())
 
     def pre_build_work(self):
         from smks_studio.flow.burrow.project.shot.comp import CompTask

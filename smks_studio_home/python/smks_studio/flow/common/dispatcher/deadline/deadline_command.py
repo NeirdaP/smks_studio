@@ -6,7 +6,7 @@ import subprocess
 JOB_ID_REGEX = r'JobID=(\w+)'
 JOB_ID_MATCHER = None
 
-JOB_NAME_REGEX = r'JobName=(\w+)'
+JOB_NAME_REGEX = r"JobName=([\w\ /\(\)\-]+)"
 JOB_NAME_MATCHER = None
 
 
@@ -68,6 +68,27 @@ def get_jobs_names(deadline_client_path, jobs_ids):
     return JOB_NAME_MATCHER.findall(out)
 
 
+def execute_script(deadline_client_path, script, args):
+    global JOB_NAME_MATCHER
+
+    if not JOB_NAME_MATCHER:
+        JOB_NAME_MATCHER = re.compile(JOB_NAME_REGEX)
+
+    arguments = [
+        os.path.join(deadline_client_path, "bin", "deadlinecommand"), "-ExecuteScriptNoGui",
+        script
+    ] + args
+
+    # for job_file, plugin_file in job_files:
+    #     arguments += ["-job", job_file, plugin_file]
+    env = os.environ.copy()
+    env["PYTHONPATH"] = ""
+    process = subprocess.Popen(arguments, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+    return_code = process.returncode
+    out = process.stdout.read().decode().strip()
+    return return_code, out
+
+
 def fetch_groups(deadline_client_path):
     out = subprocess.check_output([
         os.path.join(deadline_client_path, "bin", "deadlinecommand"),
@@ -82,3 +103,31 @@ def ensure_pool_exists(deadline_client_path, pool_name):
         "-AddPool", pool_name
     ], stderr=subprocess.STDOUT)
     logging.getLogger("kabaret.smks_studio.deadline").debug(out.decode())
+
+
+def get_job_output_folder(deadline_client_path, jobs_id):
+    raise NotImplementedError()
+
+
+def get_job_attribute(deadline_client_path, jobs_id, attribute):
+    arguments = [
+        os.path.join(deadline_client_path, "bin", "deadlinecommand"), "-GetJobPluginInfoKeyValue",
+        jobs_id, attribute
+    ]
+
+    out = subprocess.check_output(arguments, stderr=subprocess.STDOUT)
+    out = out.decode().strip()
+    logging.getLogger("kabaret.smks_studio.deadline").debug(out)
+    return out
+
+
+def get_job_key_value(deadline_client_path, jobs_id, key):
+    arguments = [
+        os.path.join(deadline_client_path, "bin", "deadlinecommand"), "-GetJobExtraInfoKeyValue",
+        jobs_id, key
+    ]
+
+    out = subprocess.check_output(arguments, stderr=subprocess.STDOUT)
+    out = out.decode().strip()
+    logging.getLogger("kabaret.smks_studio.deadline").debug(out)
+    return out

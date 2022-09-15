@@ -3,8 +3,12 @@ from __future__ import print_function
 import sys
 
 SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
-DEFAULT_PYTHON_DIR = r"I:\bin\PythonKBR"
-DEFAULT_PYTHON3_DIR = r"I:\bin\Python3KBR"
+
+DEFAULT_PYTHON_DIR = r"C:\software\PythonKBR"
+DEFAULT_PYTHON3_DIR = r"C:\software\Python3KBR"
+
+DEFAULT_SERVER_PYTHON_DIR = r"I:\bin\PythonKBR"
+DEFAULT_SERVER_PYTHON3_DIR = r"I:\bin\Python3KBR"
 
 NO_QT_ENV = "maya_env"
 QT_ENV = "smks_env"
@@ -26,10 +30,14 @@ def get_effective_python_dir():
         system_python_dir = os.getenv("PYTHON2DIR")
         if not system_python_dir or not os.path.isdir(system_python_dir):
             system_python_dir = DEFAULT_PYTHON_DIR
+            if not os.path.isdir(system_python_dir):
+                system_python_dir = DEFAULT_SERVER_PYTHON_DIR
     else:
         system_python_dir = os.getenv("PYTHON3DIR")
         if not system_python_dir or not os.path.isdir(system_python_dir):
             system_python_dir = DEFAULT_PYTHON3_DIR
+            if not os.path.isdir(system_python_dir):
+                system_python_dir = DEFAULT_SERVER_PYTHON3_DIR
     return system_python_dir
 
 

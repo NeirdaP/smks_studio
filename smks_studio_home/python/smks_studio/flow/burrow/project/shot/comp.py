@@ -1,6 +1,7 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import os.path
 
 from kabaret import flow
 
@@ -132,9 +133,3 @@ class CompTask(ShotDispatcherTask):
 
     def get_prod_tracker_render_task_name(self):
         return self.root().project().admin.production_tracker.compositing_render_task_name.get()
-
-    def get_smks_output_folder(self, job):
-        smks_output_folder_oid = job.attributeGetString("SMKS_FOLDER_OID")
-        smks_folder = self.root().session().get_actor("Flow").get_object(smks_output_folder_oid)
-
-        return smks_folder

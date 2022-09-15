@@ -12,6 +12,7 @@ import logging
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject
+from smks_studio.utils import color
 
 from .. import Dispatcher
 
@@ -250,7 +251,7 @@ class Muster(Dispatcher):
             'password': str(password)
         }
 
-    def get_job_name(self, project_name, scene_path, version, cam_name, render_name):
+    def compute_job_name(self, project_name, scene_path, version, cam_name, render_name):
         scene_name = os.path.basename(scene_path).split('=')[-1]
         return '%s %s (%s) %s' % (
             project_name,
@@ -312,6 +313,7 @@ class Muster(Dispatcher):
         ]
         logging.getLogger("kabaret.smks_studio.muster").debug("Running Muster Python: %s" %
                                                               ' '.join(args))
+
         process = subprocess.Popen(args, env=muster_env,
                                    stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, shell=True)
@@ -325,15 +327,24 @@ class Muster(Dispatcher):
             logging.error(str(e))
             raise
 
-    def submit_vray_job(
-            self,
-            template_id, dept, project_tools_path,
-            scene_object, vrak_object, render_folders, version, maya_project_path,
-            render_eids, cam_names, vrak_render_layer,
-            first, last, step, image_extension, image_width, image_height, environment,
-            template_params, pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
-            inherit_previous_render=False
+    def make_base_muster_params(
+        self, environment, job_start_callback_oid, job_end_callback_oid
     ):
+        import json
+        kabaret_args = json.dumps(self.root().session().cmds.Cluster.get_connection_info())
+        return {
+            "KABARET_CLUSTER_ARGS": ("string", kabaret_args),
+            "ENV_OID": ("string", environment.oid() if environment else ""),
+            "START_CALLBACK_OID": ("string", job_start_callback_oid),
+            "END_CALLBACK_OID": ("string", job_end_callback_oid)
+        }
+
+    def submit_vray_job(self, template_id, dept, project_tools_path, scene_object, vrak_object,
+                        render_folders, version, maya_project_path, render_eids, cam_names,
+                        vrak_render_layer, first, last, step, image_extension, image_width,
+                        image_height, environment, pools='SUPA_ALL', priority=1, packet_size=5,
+                        paused=True, inherit_previous_render=False, job_start_callback_oid="",
+                        job_end_callback_oid=""):
         from . import maya_render_vrak_hooker
         from .worker import submit_job
 
@@ -378,11 +389,12 @@ class Muster(Dispatcher):
                 )
                 img_basename = os.path.basename(output_folder.path())
 
-                destination_folder = output_folder.ensure_version_exists(version, in_repo=True, inherit_previous_version=inherit_previous_render)
+                destination_folder, layer_version = self.get_versioned_path(output_folder, version)
+
                 pre_render_cmd = maya_render_vrak_hooker.get_muster_pre_render_cmd(
                     vrak_path, render_eid, project_name, project_tools_path,
                 )
-                target['job_name'] = self.get_job_name(project_name, scene_path, version, cam_name, render_name)
+                target['job_name'] = self.compute_job_name(project_name, scene_path, version, cam_name, render_name)
                 target['job_file'] = scene_path
                 target['job_output_folder'] = destination_folder
                 target['extra'] = '-rl %s -im %s -of "%s" -x %s -y %s -cam %s -preRender %s' % (
@@ -396,10 +408,9 @@ class Muster(Dispatcher):
                 )
                 jobs.append(target)
                 i += 1
-        specific_params = {
-            'MAYADIGITS': ('int', 1)
-        }
-        specific_params.update(template_params)
+        specific_params = self.make_base_muster_params(
+            environment, job_start_callback_oid, job_end_callback_oid
+        )
         jobs_id = []
         i = 0
 
@@ -424,9 +435,10 @@ class Muster(Dispatcher):
             template_id, dept, project_tools_path,
             scene_object, render_folders, version, maya_project_path,
             cam_names, render_layers, first, last, step, image_extension,
-            image_width, image_height, environment, template_params,
+            image_width, image_height, environment,
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
-            inherit_previous_render=False
+            inherit_previous_render=False,
+            job_start_callback_oid="", job_end_callback_oid=""
     ):
         from .worker import submit_job
 
@@ -457,8 +469,10 @@ class Muster(Dispatcher):
                 job = dict()
                 img_basename = scene_basename + '-Render_' + render_layer
                 output_folder = render_folders.get_folder(img_basename, True)
-                destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
-                job['job_name'] = self.get_job_name(project_name, scene_path, version, cam_name, render_layer)
+
+                destination_folder, layer_version = self.get_versioned_path(output_folder, version)
+
+                job['job_name'] = self.compute_job_name(project_name, scene_path, version, cam_name, render_layer)
                 job['job_file'] = scene_path
                 job['job_output_folder'] = destination_folder
                 image_name = os.path.join(destination_folder, img_basename).replace('\\', '/')
@@ -472,10 +486,9 @@ class Muster(Dispatcher):
                     cam_name,
                 )
                 jobs.append(job)
-        specific_params = {
-            'MAYADIGITS': ('int', 1)
-        }
-        specific_params.update(template_params)
+        specific_params = self.make_base_muster_params(
+            environment, job_start_callback_oid, job_end_callback_oid
+        )
 
         jobs_id = []
         i = 0
@@ -494,16 +507,13 @@ class Muster(Dispatcher):
             i += self.MAX_JOBS
         return jobs_id
 
-    def submit_nuke_job(
-            self, template_id,
-            dept, project_tools_path,
-            script_object, render_folders, version,
-            render_node_names,
-            first, last, step, image_extension,
-            environment, template_params, width, height, color_space="",
-            pools='SUPA_ALL', priority=1, packet_size=5, paused=True, all_in_one=False,
-            job_path_method=Dispatcher.JOB_PATH_METHOD.DEPARTMENT_BY_TASK
-    ):
+    def submit_nuke_job(self, template_id, dept, project_tools_path, script_object, render_folders,
+                        version, render_node_names, first, last, step, image_extension, environment,
+                        width, height, color_space="", pools='SUPA_ALL', priority=1, packet_size=5,
+                        paused=True, all_in_one=False,
+                        job_path_method=Dispatcher.JOB_PATH_METHOD.DEPARTMENT_BY_TASK,
+                        job_name_prefix="", job_name_suffix="",
+                        job_start_callback_oid="", job_end_callback_oid=""):
         from .worker import submit_job
 
         import smks_studio.flow.common.dcc_scripts.nuke.py_render.out_config as out_config
@@ -554,7 +564,8 @@ class Muster(Dispatcher):
             )
             img_basename = os.path.basename(output_folder.path())
 
-            destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
+            destination_folder, layer_version = self.get_versioned_path(output_folder, version)
+
             image_name = os.path.join(destination_folder, img_basename) + '.%04d'
             if image_extension:
                 image_name += '.' + out_config.get_config_extension(image_extension)
@@ -564,7 +575,7 @@ class Muster(Dispatcher):
         messager("Configure Jobs\nprogress:80")
         if all_in_one:
             job = dict(job_file=script_path, env=job_env.copy())
-            job['job_name'] = self.get_job_name(project_name, script_basename, version, '', 'ALL-IN-ONE')
+            job['job_name'] = self.compute_job_name(project_name, script_basename, version, '', 'ALL-IN-ONE')
             job['job_output_folder'] = render_folders.path()
 
             for render_node_name, image_name in render_images.items():
@@ -573,7 +584,7 @@ class Muster(Dispatcher):
         else:
             for render_node_name, image_name in render_images.items():
                 job = dict(job_file=script_path, env=job_env.copy())
-                job['job_name'] = self.get_job_name(project_name, script_basename, version, '', render_node_name)
+                job['job_name'] = self.compute_job_name(project_name, script_basename, version, '', render_node_name)
                 job['job_output_folder'] = os.path.dirname(image_name)
                 job['env']['SMKS_RENDER_OUT_PATH_{}'.format(render_node_name)] = image_name.replace('=', EQ_TOKEN)
                 job['extra'] = '-X ' + render_node_name
@@ -588,8 +599,6 @@ class Muster(Dispatcher):
         specific_params = {
             "NUKE_OUTPUT_BASENAME": ("string", basename)
         }
-
-        specific_params.update(template_params)
 
         jobs_id = []
         i = 0
@@ -657,11 +666,12 @@ class Muster(Dispatcher):
         return jobs_id
 
     def submit_blender_render_job(
-            self, template_id, dept, asset_name,
+            self, template_id, dept,
             scene_object, render_folders, render_basename, version, engine, cam_name,
             frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
-            environment, template_params, layers=None, pools='SUPA_ALL', priority=1,
-            packet_size=5, paused=True, job_folder_path=[], job_name_suffix=''
+            environment, layers=None, pools='SUPA_ALL', priority=1,
+            packet_size=5, paused=True, job_folder_path=[], job_name_prefix='', job_name_suffix='',
+            job_start_callback_oid="", job_end_callback_oid=""
     ):
         from .worker import submit_job
         import json
@@ -718,8 +728,9 @@ class Muster(Dispatcher):
             render_name = layer
             messager("Configure Job for %s %s\nprogress:%r" % (cam_name, layer, 20))
 
-            destination_folder = render_folders.ensure_version_exists(version, in_repo=True)
-            target['job_name'] = self.get_job_name('', scene_path, version, '', render_name) + \
+            destination_folder, layer_version = self.get_versioned_path(render_folders, version)
+
+            target['job_name'] = self.compute_job_name('', scene_path, version, '', render_name) + \
                                  job_name_suffix
             target['job_file'] = scene_path
             target['frames'] = frames
@@ -729,11 +740,13 @@ class Muster(Dispatcher):
 
             jobs.append(target)
 
-        specific_params = {
+        specific_params = self.make_base_muster_params(
+            environment, job_start_callback_oid, job_end_callback_oid
+        )
+        specific_params.update({
             'MAYADIGITS': ('int', 1),
             'BLENDEROUTPUTFILE': ('string', str(render_basename))
-        }
-        specific_params.update(template_params)
+        })
 
         messager("Submitting jobs\nprogress:%r" % 70)
         jobs_id = self.run_mpython(
@@ -749,3 +762,155 @@ class Muster(Dispatcher):
 
         messager("Submitted\nprogress:100")
         return jobs_id
+
+    def submit_kabaret_process(self, job_name, dept, function_oid, parameters_dict, environment,
+                               pools='SUPA_ALL', priority=1, paused=True, job_folder_path=[],
+                               job_start_callback_oid="", job_end_callback_oid=""):
+        import json
+        import smks_studio
+        from smks_studio.bash import execute_flow_method
+        from .worker import submit_job
+        # Make a job to convert video on muster
+        template_id = 73
+
+        project_name = str(self.root().project().name())
+
+        job = dict()
+        # Set job name
+        job["job_name"] = job_name
+
+        # Set file to execute
+        local_repo_path = os.path.dirname(os.path.dirname(smks_studio.__file__))
+        server_repo_path = os.path.abspath(
+            os.path.join(self.root().project().smks_repo_path.get(), "smks_studio_home", "python")
+        )
+
+        job_file = execute_flow_method.__file__.replace(".pyc", ".py")
+        job_file = job_file.replace(local_repo_path, server_repo_path).replace("\\", "/")
+        job["job_file"] = job_file
+        job["job_output_folder"] = ""
+
+        # Set flags attribute
+        specific_params = dict()
+
+        function_params = json.dumps(parameters_dict)
+
+        specific_params["SCRIPTFLAGS"] = (
+            "string", "{} \"{}\"".format(function_oid, function_params.replace('"', '\\"'))
+        )
+        job["specific_params"] = specific_params
+
+        server_repo_path = os.path.join(
+            os.path.abspath(self.root().project().smks_repo_path.get()),
+            "smks_studio_home", "python"
+        )
+        environment["PYTHONPATH"] = server_repo_path
+
+        jobs_id = self.run_mpython(
+            script_path=submit_job.__file__.replace(".pyc", ".py"),
+            template_id=template_id, project_name=project_name,
+            env=environment, jobs=[job],
+            job_folder_path=job_folder_path, project_path="", frames=(0, 0, 0),
+            priority=priority, packet_size=1, pools=pools,
+            dept="", paused=paused, specific_params=specific_params,
+        )
+        return jobs_id
+
+    def get_job_status(self, job_id):
+        MClientAPI, session = self.install_api()
+
+        import MTemplateAPI
+        # Get the job's dispatcher
+        job = MClientAPI.MJob()
+        # Here the 'job' parameter will be filled by the GetJob function
+        # (This is a C++ mentality)
+        MClientAPI.GetJob(session, job, job_id)
+
+        # Get job's chunks
+        # Same as the job, we create an empty list of MChunks, that will be filled by the GetChunks function
+        chunk_list = MClientAPI.MChunks()
+        MClientAPI.GetChunks(session, job_id, 0, chunk_list)
+        chunks_statuses = []
+        message = ""
+        render_path = job.attributeGetString("output_folder")
+        basename = os.path.basename(render_path)
+
+        # Get job's process time and add it to message
+        process_time = job.getProcessingTime()
+        seconds = int(process_time % 60)
+        minutes = int(process_time / 60)
+        hours = int(minutes / 60)
+
+        message += "Process time: "
+
+        if hours:
+            message += "{:02d}h".format(hours)
+        if minutes:
+            message += "{:02d}m".format(minutes)
+        message += "{:02d}s<br/>".format(seconds)
+
+        # Get the chunks statuses and add them to message
+        for chunk in chunk_list:
+            status = chunk.getStatus()
+            chunks_statuses.append(status)
+
+        completed_int = MClientAPI.MChunk.kChunkStatusCompleted
+        warning_int = MClientAPI.MChunk.kChunkStatusWarning
+        error_int = MClientAPI.MChunk.kChunkStatusError
+
+        completed_count = chunks_statuses.count(completed_int)
+        warning_count = chunks_statuses.count(warning_int)
+        error_count = chunks_statuses.count(error_int)
+
+        if completed_count or warning_count or error_count:
+            message += "<ul>"
+
+        if completed_count:
+            message += "<li> {} chunks <font style='color:{}'> <b> Successful </b> </font> <br/></li>"\
+                .format(completed_count, color.VALID_COLOR)
+        if warning_count:
+            message += "<li> {} chunks <font style='color:{}'> <b> Completed with warnings </b> <font/> <br/></li>"\
+                .format(warning_count, color.WARNING_COLOR)
+
+        if error_count:
+            message += "<li> {} chunks <font style='color:{}'>" \
+                       " <b> Completed with errors </b> <font/> " \
+                       "<br/></li>".format(error_count, color.ERROR_COLOR)
+
+        if completed_count or warning_count or error_count:
+            message += "</ul>"
+
+        # Check for missing and empty frames
+        frame_ranges = job.GetFrameRanges()
+        total_frames = 0
+        for frame_range in frame_ranges:
+            start_frame = int(frame_range.GetStartFrame())
+            end_frame = int(frame_range.GetEndFrame())
+            total = end_frame - start_frame + 1
+            total_frames += total
+
+        # We need the base name of rendered frames to check for missing frames
+        rendered_frame_count = len([i for i in os.listdir(render_path) if i.startswith(basename)])
+        # Adapt production tracker task status
+        status = 0
+        if rendered_frame_count == 0:
+            status = self.RENDER_STATUS.ERROR
+        elif rendered_frame_count % total_frames == 0:  # multi pass = nb_pass x frames
+            status = self.RENDER_STATUS.TO_CHECK
+        else:
+            status = self.RENDER_STATUS.ERROR
+        return status, message
+
+    def get_job_info(self, job_id):
+        MClientAPI, session = self.install_api()
+
+        # Get the job's dispatcher
+        job = MClientAPI.MJob()
+        MClientAPI.GetJob(session, job, job_id)
+
+        result = dict()
+        result["name"] = job.getName()
+        result["output_folder"] = job.attributeGetString("output_folder")
+        result["output_folder_oid"] = job.attributeGetString("SMKS_FOLDER_OID")
+
+        return result

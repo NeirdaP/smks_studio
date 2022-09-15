@@ -402,6 +402,9 @@ class AssetProductTask(ProductTask):
             logger.debug(e)
             return dict()
 
+    def full_name(self):
+        return "{}_{}".format(self.get_asset().name(), self.name())
+
 
 class AssetDispatcherTask(AssetProductTask, DispatcherTaskMixin):
 
