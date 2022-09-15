@@ -280,9 +280,6 @@ class ProductTask(Task):
     def __init__(self, parent, name):
         super(ProductTask, self).__init__(parent, name)
         self.products = self.outputs
-        if isinstance(self.status, SmksTaskStatusChoice):
-            if self.status.is_task_connected():
-                self.status.set_task_status_from_prod_tracker()
 
     @classmethod
     def register_work_file_class(cls, work_file_class):
@@ -471,11 +468,7 @@ class ProductTask(Task):
         """
         return smks_task_name.lower().replace("_", " ") == prod_tracker_task_name.lower().replace("_", " ")
 
-    def get_prod_tracker_id(self):
-        return self._prod_tracker_id.get()
 
-    def set_prod_tracker_id(self, prod_tracker_id):
-        self._prod_tracker_id.set(prod_tracker_id)
 
     def full_name(self):
         """

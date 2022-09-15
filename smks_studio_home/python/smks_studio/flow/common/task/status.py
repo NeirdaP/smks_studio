@@ -9,7 +9,6 @@ from smks_kabaret.flow.user import UserType
 
 class SmksTaskStatusChoice(SmksChoiceValue):
     """
-    Smks Task status choices
     Choices are filled with self.root().project().admin.task_statuses
 
     If the task is found on prod tracker (via _get_prod_tracker_task method), kabaret's task status will be connected to
@@ -36,51 +35,42 @@ class SmksTaskStatusChoice(SmksChoiceValue):
     """
     DEFAULT = ""
     _parent = flow.Parent()
+    _prod_tracker_id = flow.Param(0)
 
     def __init__(self, parent, name):
 
         super(SmksTaskStatusChoice, self).__init__(parent, name)
         self.choices_dict = dict()
         self.colors_dict = dict()
-        self._task_status_connected = False
 
         # Add kabaret task statuses
         statuses_group = self.root().project().admin.task_statuses
         relations = statuses_group._mng.relations()
         statuses_values = [getattr(statuses_group, relation.name) for relation in relations if isinstance(relation, flow.Param)]
-        statuses = [status_value.get() for status_value in statuses_values]
+        statuses = set([status_value.get() for status_value in statuses_values])
         # Filter statuses
         statuses = self.filter_statuses(statuses)
 
         for status in statuses:
             self.choices_dict[status.upper()] = status
+
+        logger = logging.getLogger("kabaret.smks_studio")
 
         # If prod tracker is connected and a corresponding task exists,
-        # add remaining prod tracker status to choices
-        logger = logging.getLogger("kabaret.smks_studio")
+        # add remaining prod tracker status to choices ans colors
+
         project = self.root().project()
-        if not project.admin.production_tracker.is_enabled():
-            return
 
-        prod_tracker = project.production_tracker_client()
-        if not prod_tracker.is_connected() \
-                or not self._get_prod_tracker_task():
+        if not self.is_task_connected() or not project.admin.production_tracker.is_enabled():
             logger.debug("{} not connected to prod tracker".format(self.get_task().oid()))
-            self._task_status_connected = False
             return
 
-        prod_tracker_statuses = prod_tracker.get_statuses_by_short_name()
-        statuses = [status_short_name for status_short_name, status in prod_tracker_statuses.items()]
-        # Filter statuses
+        prod_tracker_statuses = set([status for status in project.admin.production_tracker.statuses.keys()])
+        statuses.update(prod_tracker_statuses)
         statuses = self.filter_statuses(statuses)
-
         for status in statuses:
-            status_color = prod_tracker_statuses[status]["color"]
-
             self.choices_dict[status.upper()] = status
-            self.colors_dict[status.upper()] = status_color
-
-        self._task_status_connected = True
+            self.colors_dict[status.upper()] = project.admin.production_tracker.statuses[status]
 
     def colors(self):
 
@@ -112,7 +102,7 @@ class SmksTaskStatusChoice(SmksChoiceValue):
         return False
 
     def is_task_connected(self):
-        return self._task_status_connected
+        return self.get_prod_tracker_id() != 0
 
     def choices(self):
         return self.choices_dict.keys()
@@ -152,60 +142,21 @@ class SmksTaskStatusChoice(SmksChoiceValue):
         """
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
-        task_dict = self.prod_tracker_task_dict()
-        if not task_dict:
-            # Take the task id stored in kabaret's task, or update it if does not exist
-            task = self.get_task()
-            task_id = task.get_prod_tracker_id()
-            task_dict = self._get_prod_tracker_task()
-            if not task_dict:
-                logger.debug("Can't find task {} from prod tracker, skipping status send".format(
-                    self.get_task().name()))
-                return
-            else:
-                task_id = task_dict["id"]
-                task.set_prod_tracker_id(task_id)
-        else:
-            task_id = task_dict["id"]
+        task_id = self.get_prod_tracker_id()
+
+        if not task_id:
+            logger.debug("Can't find task {} from prod tracker, skipping status send".format(
+                self.get_task().name()))
+            return
 
         try:
-            # TODO : Commented until we have connection with kitsu
-            # prod_tracker_current_status = prod_tracker.get_task_status(task_dict)
-            # if self.get() != prod_tracker_current_status:
             prod_tracker.set_task_status(task_id, self.get_status(), comment)
-        except InvalidIDError:
-            # Here we double check if the task exists in prod tracker,
-            # as the stored id in the task.get_prod_tracker_id may be outdated
-            logger.debug("Can't find task from stored task id, trying to update it")
-            task_dict = self._get_prod_tracker_task()
 
-            if not task_dict:
-                logger.debug(
-                    "Can't find task {} from prod tracker, skipping status send".format(self.get_task().name()))
-                return
-            else:
-                logger.debug("Successfully updated task id")
-                task_id = task_dict["id"]
-                self.get_task().set_prod_tracker_id(task_id)
-                # TODO : Commented until we have connection with kitsu
-                # prod_tracker_current_status = prod_tracker.get_task_status(task_dict)
-                # if self.get() != prod_tracker_current_status:
-                prod_tracker.set_task_status(task_id, self.get_status(), comment)
+        except InvalidIDError:
+            logger.debug("Can't find task {} from prod tracker, skipping status send".format(self.get_task().name()))
 
     def get_task(self):
         return self._parent
-
-    def prod_tracker_task_dict(self):
-        """
-        You can override this method by returning a prod tracker task dict.
-        Useful for kabaret tasks containing multiple prod tracker tasks like Animation (Blocking, Spline, Anim Polish)
-        or for prod tracker tasks not matching the name of the kabaret task.
-        If this returns an empty dict, prod tracker task is taken from task.get_prod_tracker_task()
-        method in self._get_prod_tracker_task().
-        :return: task dict
-        :rtype: dict()
-        """
-        return dict()
 
     def get_prod_tracker_task_from_name(self, name):
         """
@@ -247,38 +198,11 @@ class SmksTaskStatusChoice(SmksChoiceValue):
 
         return task
 
-    def _get_prod_tracker_task(self):
-        """
-        Gets the task infos from prod tracker, if it can't find anything, returns None
-        :return: Task infos of dictionary, if nothing was found in prod tracker, returns None
-        :rtype: dict or None
-        """
-        prod_tracker_task = self.prod_tracker_task_dict()
-        if not prod_tracker_task:
-            task = self.get_task()
-            prod_tracker_task = task.get_prod_tracker_task()
-
-        return prod_tracker_task
-
-    def set_task_status_from_prod_tracker(self):
-        """
-        Sets the task status with the status found from prod tracker
-        """
-        prod_tracker = self.root().project().production_tracker_client()
-        task_dict = self._get_prod_tracker_task()
-
-        # Set the kabaret task status from kitsu, if task exists on kitsu
-
-        task_status = prod_tracker.get_task_status(task_dict)
-
-        if task_status != self.get():
-            self.set(task_status)
-
     def filter_statuses(self, statuses):
         """
         Override this function if you want to filter shown statuses
-        :return: Statuses list to filter
-        :rtype: list(str)
+        :return: Statuses set to filter
+        :rtype: set(str)
         """
         return statuses
 
@@ -292,9 +216,18 @@ class SmksTaskStatusChoice(SmksChoiceValue):
         self.set(status)
         self.send_task_status_to_prod_tracker(comment)
 
+    def set_prod_tracker_id(self, id):
+        self._prod_tracker_id.set(id)
+
+    def get_prod_tracker_id(self):
+        return self._prod_tracker_id.get()
+
 
 class PublishTaskStatusChoice(SmksTaskStatusChoice):
     _parent = flow.Parent()
+
+    def is_task_connected(self):
+        return self._parent.get_task().status.is_task_connected()
 
     def filter_statuses(self, statuses):
         smks_statuses = self.root().project().admin.task_statuses
@@ -312,7 +245,7 @@ class PublishTaskStatusChoice(SmksTaskStatusChoice):
                       smks_statuses.retake.get(),
                       smks_statuses.approved.get()
                       ]
-        return [status for status in statuses if status in status_filter]
+        return set([status for status in statuses if status in status_filter])
 
     def get_task(self):
         return self._parent.get_task()
