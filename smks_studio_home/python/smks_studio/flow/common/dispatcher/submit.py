@@ -38,11 +38,17 @@ class Dispatcher_MIXIN(object):
     def __init__(self, *args, **kwargs):
         super(Dispatcher_MIXIN, self).__init__(*args, **kwargs)
         self._icon = ""
+        self._dispatcher = None
+
+    def get_dispatcher(self):
+        if not self._dispatcher:
+            self._dispatcher = self.root().project().dispatcher()
+        return self._dispatcher
 
     def _fill_ui(self, ui):
         super(Dispatcher_MIXIN, self)._fill_ui(ui)
         if not self._icon:
-            self._icon = self.root().project().dispatcher().ICON
+            self._icon = self.get_dispatcher().ICON
         ui["icon"] = self._icon
 
 
@@ -807,7 +813,7 @@ class SubmitAction(Dispatcher_MIXIN, SmksAction):
         return self._dispatcher_group
 
     def get_buttons(self):
-        self.message.set('Submit a render job to Muster:')
+        self.message.set('Submit a render job to {}:'.format(self.get_dispatcher().name()))
         return super(SubmitAction, self).get_buttons() + [self.DRAFT]
 
     def reset(self):
