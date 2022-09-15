@@ -107,8 +107,9 @@ def repath_broken_textures(job, messager=None):
                 messager('\tChange path %s' % new_path)
                 image.filepath = new_path
             else:
-                messager('\tFailed to change path: cannot find valid path for %s'
-                               % os.path.basename(image_path))
+                messager(
+                    '\tFailed to change path: cannot find valid path for %s' % os.path.basename(image_path)
+                )
                 errors.append(os.path.basename(image_path))
     return processed, errors
 
