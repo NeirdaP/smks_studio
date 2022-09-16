@@ -235,6 +235,17 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         return self._products.path()
 
     def get_direct_read_path(self, revision_path=False, in_repo=False):
+        """
+        return path to use when using the product for reading (usage only and no writing).
+        It returns the "VALID" version
+
+        :param revision_path: return the actual physical path rather than a named alias
+        :param in_repo: this parameter is actually relevant only for Reversion system which
+        has a mirrored folder which is connected to the actual repo (it is faster to read from the
+        actual repo)
+
+        :rtype: str
+        """
         return self.file.get_direct_read_path(revision_path, in_repo)
 
     def do_publish(self, message, also_validate=False):
@@ -594,12 +605,12 @@ class Products(SmksMap, FolderMixin):
             basename = "%s-%s" % (basename, object_type.FAMILY)
 
         mapped_name = basename.replace('-', '_')
-        try:
-            new_entry = super(Products, self).add(mapped_name, object_type)
-        except flow.MappedNameError:
+        if self.has_mapped_name(mapped_name):
             if object_type:
                 self.change_type(mapped_name, object_type)
             return self.get_mapped(mapped_name)
+        new_entry = super(Products, self).add(mapped_name, object_type)
+
         new_entry.basename.set(basename)
         basename, ext = os.path.splitext(basename)
         i = 1
