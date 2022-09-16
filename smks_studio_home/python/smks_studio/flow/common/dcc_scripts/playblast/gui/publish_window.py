@@ -55,6 +55,7 @@ class SelectShotsWindow(QtWidgets.QDialog):
         self.shot_list.setAlternatingRowColors(True)
         self.shot_list.setFocusPolicy(QtCore.Qt.NoFocus)
         self.shot_list.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
+
         for i, shot in enumerate(all_shots):
             self.shot_list.addItem(shot)
             if shot not in self.available_shots:
@@ -281,6 +282,8 @@ class PublishWindow(QtWidgets.QDialog):
         self.playblast_panel = playblast_panel
         self.blast = blast
         self.work = session.get_actor("Flow").get_object(oid)
+        # When publishing, the layout status will always be WIP and approved by hand later
+        self.layout_status = self.work.root().project().admin.task_statuses.work_in_progress.get().upper()
         self.task = self.work.get_task()
         self.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
         self.setWindowTitle("Supa Publish")
@@ -352,7 +355,6 @@ class PublishWindow(QtWidgets.QDialog):
 
         self.status_choices = self.work.publish.status.choices()
         self.color_choices = self.work.publish.status.colors()
-        self.status_combo_box = ColoredComboBox(self.status_choices, self.color_choices)
 
         button_layout = QtWidgets.QHBoxLayout()
         button_layout.setContentsMargins(0, 10, 0, 0)
@@ -373,9 +375,6 @@ class PublishWindow(QtWidgets.QDialog):
         self.grid_layout.addWidget(validate_label, 2, 0)
         self.grid_layout.addWidget(self.validate_bool, 2, 1)
 
-        self.grid_layout.addWidget(status_label, 3, 0)
-        self.grid_layout.addWidget(self.status_combo_box, 3, 1)
-
         self.main_layout.addLayout(self.grid_layout)
 
         if isinstance(self.task, AnimTask):
@@ -387,9 +386,13 @@ class PublishWindow(QtWidgets.QDialog):
             self.grid_layout.addWidget(task_type_label, 4, 0)
             self.grid_layout.addWidget(self.task_type_combo_box, 4, 1)
 
+            # Status selector
+            self.grid_layout.addWidget(status_label, 3, 0)
+            self.status_combo_box = ColoredComboBox(self.status_choices, self.color_choices)
+            self.grid_layout.addWidget(self.status_combo_box, 3, 1)
+
         elif isinstance(self.task, LayoutTask):
             self.all_shots_names = [shot.name() for shot in self.task.get_sequence_shots()]
-            status_label.setText("Layout status")
 
             self.shots_status_layout = QtWidgets.QVBoxLayout()
 
@@ -591,9 +594,10 @@ class PublishWindow(QtWidgets.QDialog):
                     "Shot statuses </font> section".format(HIGHLIGHT_COLOR)
                 )
                 return
+
             try:
                 self.playblast_panel.manager.publish_layout_blast(self.blast, message, shots_by_status,
-                                                                  self.status_combo_box.currentText(),
+                                                                  self.layout_status,
                                                                   self.validate_bool.isChecked())
             except playblast_manager.PlayblastError as err:
                 traceback.print_exc()
