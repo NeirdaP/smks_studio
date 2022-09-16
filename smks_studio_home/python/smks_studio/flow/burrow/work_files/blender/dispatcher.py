@@ -607,6 +607,11 @@ class LookdevDispatcherGroup(BlenderDispatcherGroup):
     def get_dept(self):
         return 'Lookdev'
 
+    def get_job_prefix(self):
+        return "{}_{}/".format(
+            self.root().project().name(), self._asset.name()
+        )
+
     def get_montage(self):
         return None
 
