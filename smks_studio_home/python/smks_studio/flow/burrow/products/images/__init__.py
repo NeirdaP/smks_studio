@@ -353,6 +353,20 @@ class TexturesFolderProduct(FolderProduct):
         return super(FolderProduct, self)._injection_provider(slot_name, default_type)
 
     def get_direct_read_path(self, revision_path=False, in_repo=False, folder=TexturesFolder.HIGH_DIR):
+        """
+        return path to use when using the product for reading (usage only and no writing).
+        It returns the "VALID" version
+
+        it asks an additional parameter to get a specific folder within the product,
+        especially used to get a specific resolution of the textures
+
+        :param revision_path: return the actual physical path rather than a named alias
+        :param in_repo: this parameter is actually relevant only for Reversion system which
+        has a mirrored folder which is connected to the actual repo (it is faster to read from the
+        actual repo)
+
+        :rtype: str
+        """
         if not folder:
             return super(TexturesFolderProduct, self).get_direct_read_path(revision_path, in_repo)
         return os.path.join(super(TexturesFolderProduct, self).get_direct_read_path(revision_path, in_repo), folder)
@@ -504,6 +518,7 @@ class SendToProdTracker(ProdTrackerAction):
         :param supa_burnin: Option to add supa burnin to the preview (burn into image)
         :param preset: preset to convert the movie to
         :param int fps: fps of the created movie
+        :param render_version: version from which we create the movie
         :return: path of the created movie
         :rtype: str
         """
@@ -597,40 +612,36 @@ class SendToProdTracker(ProdTrackerAction):
         logger.info("Movie sent !\nprogress:100")
         return movie_path
 
-    def _fill_missing_frames(self, product):
-        from smks_studio.utils.file import get_frame_id_and_padding, get_sequence_glob_pattern
+    def _fill_missing_frames(self, start, source_path):
+        from kabaret.app import resources
+        from smks_studio.utils.file import is_image, get_frame_id
 
-        source_path = product[1]
-        current_frame = product[2]
+        current_frame = start
         directory = os.path.dirname(source_path)
-        frame_pattern = os.path.basename(get_sequence_glob_pattern(source_path))
-        files = os.listdir(directory)
+        SUPA_LOGO = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
 
-        frame_ext = os.path.splitext(source_path)[-1]
-        supa_logo = os.path.splitext(SUPA_LOGO)[0] + frame_ext
-
-        if not os.path.isfile(supa_logo):
-            raise RuntimeError("Cannot fill with placeholder frames\n"
-                               "Placeholder {} does not exist".format(supa_logo))
-
-        for file in sorted(files):
-            if not fnmatch.fnmatch(file, frame_pattern):
-                continue
-
+        for file in sorted(os.listdir(directory)):
             try:
-                frame, padding = get_frame_id_and_padding(file)
+                frame = get_frame_id(file)
             except ValueError:
                 continue
 
-            while current_frame + 1 < frame:
+            # Avoid audio pattern that can match inside get_frame_id
+            if not is_image(file):
+                continue
+
+            ext = os.path.splitext(file)[-1]
+            supa_logo = os.path.splitext(SUPA_LOGO)[0] + ext
+
+            if not supa_logo:
+                continue
+
+            while frame > current_frame + 1:
                 basename = file.split('.')[0]
-
-                frame_format = "{{:0{}d}}".format(padding)
-                frame_string = frame_format.format(current_frame + 1)
-                frame_basename = "{}.{}{}".format(basename, frame_string, frame_ext)
-
-                shutil.copyfile(supa_logo, os.path.join(directory, frame_basename))
-
+                placeholder_path = os.path.join(
+                    directory, "%s.%04d%s" % (basename, current_frame + 1, ext)
+                )
+                shutil.copyfile(supa_logo, placeholder_path)
                 current_frame += 1
             current_frame = frame
 
@@ -641,10 +652,8 @@ class SendToProdTracker(ProdTrackerAction):
         """
         import shutil
         import tempfile
-        from kabaret.app import resources
-        from smks_studio.utils.file import is_image, get_ffmpeg_sequence_pattern, get_frame_id
-        from smks_studio.utils.file import copy_file, copy_folder
-        SUPA_LOGO = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
+        from smks_studio.utils.file import get_ffmpeg_sequence_pattern
+        from smks_studio.utils.file import copy_folder
 
         folder = self._product.folder
         product = folder.default_product(force_update=True, version=render_version)
@@ -669,29 +678,9 @@ class SendToProdTracker(ProdTrackerAction):
 
         start = product[2]
         duration = product[3] - product[2] + 1
-        current_frame = start
-        directory = os.path.dirname(source_path)
-        for file in sorted(os.listdir(directory)):
-            try:
-                frame = get_frame_id(file)
-            except ValueError:
-                pass
-            else:
-                if is_image(file):  # Avoid audio pattern that can match inside get_frame_id
-                    ext = os.path.splitext(file)[-1]
-                    supa_logo = os.path.splitext(SUPA_LOGO)[0] + ext
-                    if supa_logo:
-                        while frame > current_frame + 1:
-                            basename = file.split('.')[0]
-                            shutil.copyfile(supa_logo,
-                                            os.path.join(directory,
-                                                         "%s.%04d%s" %
-                                                         (basename,
-                                                          current_frame + 1,
-                                                          ext))
-                                            )
-                            current_frame += 1
-                        current_frame = frame
+
+        self._fill_missing_frames(start, source_path)
+
         return source_path, start, duration
 
     def get_sounds(self):
