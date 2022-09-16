@@ -8,6 +8,7 @@ import logging
 import fnmatch
 
 from kabaret import flow
+from kabaret.app import resources
 
 from smks_kabaret.flow import SmksAction
 
@@ -613,16 +614,26 @@ class SendToProdTracker(ProdTrackerAction):
         return movie_path
 
     def _fill_missing_frames(self, start, source_path):
-        from kabaret.app import resources
-        from smks_studio.utils.file import is_image, get_frame_id
+        from smks_studio.utils.file import (
+            get_frame_id_and_padding, is_image, get_sequence_glob_pattern
+        )
 
+        SUPA_LOGO = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
         current_frame = start
         directory = os.path.dirname(source_path)
-        SUPA_LOGO = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
+        frame_pattern = os.path.basename(get_sequence_glob_pattern(source_path))
+        files = os.listdir(directory)
+
+        frame_ext = os.path.splitext(source_path)[-1]
+        supa_logo = os.path.splitext(SUPA_LOGO)[0] + frame_ext
+
+        if not os.path.isfile(supa_logo):
+            raise RuntimeError("Cannot fill with placeholder frames\n"
+                               "Placeholder {} does not exist".format(supa_logo))
 
         for file in sorted(os.listdir(directory)):
             try:
-                frame = get_frame_id(file)
+                frame, padding = get_frame_id_and_padding(file)
             except ValueError:
                 continue
 
@@ -638,10 +649,13 @@ class SendToProdTracker(ProdTrackerAction):
 
             while frame > current_frame + 1:
                 basename = file.split('.')[0]
-                placeholder_path = os.path.join(
-                    directory, "%s.%04d%s" % (basename, current_frame + 1, ext)
-                )
-                shutil.copyfile(supa_logo, placeholder_path)
+
+                frame_format = "{{:0{}d}}".format(padding)
+                frame_string = frame_format.format(current_frame + 1)
+                frame_basename = "{}.{}{}".format(basename, frame_string, frame_ext)
+
+                shutil.copyfile(supa_logo, os.path.join(directory, frame_basename))
+
                 current_frame += 1
             current_frame = frame
 
