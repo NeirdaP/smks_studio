@@ -433,14 +433,14 @@ class ReviewableFolder(Folder):
             basename = os.path.basename(file)
             if is_image(file):
                 size = file_size(file)
-                if size < 100000:
+                if size < 1000:
                     warnings.append("%s weights %sKo !" % (file, size / 1000))
                 else:
                     sizes.append(size)
                 if i > 5:
                     average_size = sum(sizes) / (i+1)
                     variance = math.sqrt(sum(pow(size-average_size, 2) for size in sizes) / (i+1))
-                    if size+variance*0.5 < average_size * 0.5:
+                    if size+variance < average_size * 0.25:
                         warnings.append("%s weights %sKo !" % (file, size / 1000))
                 match = matcher.search(file)
                 if match:

@@ -19,6 +19,7 @@ logger = logging.getLogger('kabaret.smks_studio.blender')
 def print_message(text, *args):
     logger.debug(text, *args)
 
+
 ADDON_FOLDER = 'T:\TOOLZ\SCRIPT\Blender\Addon'
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
 blender_id_suffix_regex = re.compile(r"\.(\d{3})$")

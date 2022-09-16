@@ -418,7 +418,7 @@ class Deadline(Dispatcher):
         return jobs_id
 
     def submit_kabaret_process(self, job_name, dept, function_oid, parameters_dict, environment,
-                               pools='SUPA_ALL', priority=1, paused=True, job_folder_path=[],
+                               pools='SUPA_ALL', priority=1, paused=False, job_folder_path=[],
                                job_start_callback_oid="", job_end_callback_oid=""):
         import smks_studio
         from smks_studio.bash import execute_flow_method
@@ -455,7 +455,8 @@ class Deadline(Dispatcher):
         if job_folder_path:
             job_path = job_folder_path
         else:
-            job_path = [self.root().project().name()]
+            job_path = ["{} {}".format(self.root().project().name(), dept)]
+
         function_params = json.dumps(parameters_dict)
 
         job_files = self.make_job_files(
@@ -468,7 +469,7 @@ class Deadline(Dispatcher):
             ),
             job_start_callback_oid, job_end_callback_oid, paused
         )
-        jobs_id = [submit_jobs(self.client_path.get(), [job_files])]
+        jobs_id = submit_jobs(self.client_path.get(), [job_files])
 
         return jobs_id
 
