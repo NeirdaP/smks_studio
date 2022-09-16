@@ -223,7 +223,7 @@ class RenderProduct(FolderProduct):
     generate_action = flow.Child(flow.Object).ui(hidden=True)
     files_list = flow.HashParam().ui(hidden=True)
     send_to_prod_tracker = flow.Child(SendToProdTracker)
-    movie = flow.Child(RenderVideo)
+    movie = flow.Child(RenderVideo)  # type: RenderVideo
 
     def _injection_provider(self, slot_name, default_type):
         if default_type is Versionable:

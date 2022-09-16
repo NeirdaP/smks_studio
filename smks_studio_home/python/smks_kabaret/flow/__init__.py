@@ -379,6 +379,10 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
 
     @property
     def logger(self):
+        """
+        property which return a logger with a name depending on the module
+        :rtype: logging.Logger
+        """
         if not self._logger:
             module = self.__module__
             self._logger = logging.getLogger(
