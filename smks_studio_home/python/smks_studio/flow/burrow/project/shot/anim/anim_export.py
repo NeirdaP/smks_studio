@@ -348,22 +348,17 @@ class AnimBakeDispatcherGroup(muster_submit.DispatcherSubmitGroup):
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
                     vrak_object, render_folders, project_path, settings_dict, environment,
-                    inherit_previous_render,  job_start_callback_oid, job_end_callback_oid):
-        from smks_studio.flow.common.dispatcher.muster import Muster
+                    inherit_previous_render, job_start_callback_oid, job_end_callback_oid):
         job = self._task.export_anim_data_jobs.create_job(force=True)
         job.run_blast.set(settings_dict.get("run_blast", False))
 
-        pools = settings_dict['job.pool']
-        priority = settings_dict['job.priority']
-        packet_size = settings_dict['job.packet_size']
-        paused = settings_dict['job.paused']
-        worker_module_name = "smks_studio.flow.common.jobs.run_job"
-        flags = '-m {} {}'.format(worker_module_name, job.oid())
-        job_ids = dispatcher.submit_script_job(anim_task, "I:/bin/Python3KBR/python.exe",
-                                           flags, dept, anim_task, env={},
-                                           pools=pools, priority=priority,
-                                           packet_size=packet_size, paused=paused,
-                                           job_path_method=Muster.JOB_PATH_METHOD.TASK_BY_DEPARTMENT)
+        job_name = "Export of {} Anim Bake".format(self._shot.name())
+
+        job_ids = dispatcher.submit_kabaret_process(
+            job_name, dept, job.oid() + "/submit", {}, {},
+            job_start_callback_oid=job_start_callback_oid,
+            job_end_callback_oid=job_end_callback_oid
+        )
         return job_ids
 
 
