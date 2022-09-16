@@ -167,7 +167,7 @@ class PlayBlastPanel(QtWidgets.QWidget):
     def on_blast_ended(self, blast):
         """
         Triggered when the DCC is done making a blast
-        :param BlastInfos blast: Created blast
+        :param BlastInfo blast: Created blast
         """
         import tempfile
 
@@ -203,12 +203,12 @@ class PlayBlastPanel(QtWidgets.QWidget):
         Creates a blast with the params chosen in the PlayBlastHUDParams
         """
         params = self.param_panel.get_blast_options()
-        params["type"] = playblast_manager.SEQ
+        params["blast_type"] = playblast_manager.SEQ
         self.blast(params)
 
     def open_sequence(self, blast):
         """
         Opens the blast in the PlayerPanel
-        :param BlastInfos blast: blast to open
+        :param BlastInfo blast: blast to open
         """
         self.player_panel.open_sequence(blast)

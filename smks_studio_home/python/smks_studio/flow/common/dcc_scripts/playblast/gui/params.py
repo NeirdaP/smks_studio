@@ -23,7 +23,8 @@ class CtrlWidget(QtWidgets.QWidget):
     def __init__(self, parent):
         super(CtrlWidget, self).__init__(parent)
 
-    def add_buttons(self, parent, *labels):
+    @staticmethod
+    def add_buttons(parent, *labels):
         bl = []
         lo = QtWidgets.QHBoxLayout()
         for label in labels:
@@ -60,7 +61,8 @@ class CtrlWidget(QtWidgets.QWidget):
         parent.layout().addLayout(layout)
         return le
 
-    def add_tools(self, parent, layout, *tools):
+    @staticmethod
+    def add_tools(parent, layout, *tools):
         if not tools:
             return None
 
@@ -317,7 +319,7 @@ class PlayBlastParams(CtrlWidget):
                                 for display_option_type in self.playblast_panel.manager.ALL_DISPLAY_OPTION_TYPES]
 
         self.default_scale_config_index = 0
-        self.get_default_bg_color = self.playblast_panel.manager.get_default_bg_color()
+        self.get_default_bg_color = self.playblast_panel.manager.DEFAULT_BG_COLOR
         self.default_display_config_index = 1
 
         self._build_controls()

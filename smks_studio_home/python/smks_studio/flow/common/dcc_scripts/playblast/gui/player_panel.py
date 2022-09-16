@@ -122,7 +122,7 @@ class PlayerPanel(QtWidgets.QWidget):
 
     def resizeEvent(self, event):
         """
-        Resize the pixmap so it fits the player (QLabel)
+        Resize the pixmap, so it fits the player (QLabel)
         :param QEvent event: event
         """
         pixmap = self.pixmap.scaled(self.player.width(), self.player.height(), QtCore.Qt.KeepAspectRatio)
@@ -167,7 +167,7 @@ class PlayerPanel(QtWidgets.QWidget):
     def open_sequence(self, blast):
         """
         Opens the given blast in the player
-        :param BlastInfos blast: blast to open
+        :param BlastInfo blast: blast to open
         """
         self.blast = blast
         self.sequence_dir.setPath(blast.seq_path())
@@ -188,7 +188,7 @@ class PlayerPanel(QtWidgets.QWidget):
     def play(self):
         """
         Triggered when the play button is clicked in the PlayerPanel
-        Starts the time line and plays the blast if blast is paused,
+        Starts the timeline and plays the blast if blast is paused,
         or pause it if its already playing
         Also sets the icon of the play button to match the current state
         """
@@ -259,7 +259,7 @@ class PlayerPanel(QtWidgets.QWidget):
     def duration_changed(self, duration):
         """
         Triggered when a blast is selected in the PlayblastHistory
-        Changes the duration of the time line with the duration of the new playblast
+        Changes the duration of the timeline with the duration of the new playblast
         :param int duration: duration of the blast (in frames)
         """
         self.time_slider.setRange(1, duration)

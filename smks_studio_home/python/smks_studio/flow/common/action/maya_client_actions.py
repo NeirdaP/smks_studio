@@ -214,7 +214,6 @@ class ExportSelectionAction(flow.Action):
         frame = cmds.currentTime(q=True)
         tmp_thumb_folder = tempfile.mkdtemp()
         manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(None, None,
-                                                                                                        None, None,
                                                                                                         None, None, '',
                                                                                                         tmp_thumb_folder,
                                                                                                         cmds.file(

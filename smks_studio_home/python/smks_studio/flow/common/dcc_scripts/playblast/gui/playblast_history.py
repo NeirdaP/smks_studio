@@ -70,8 +70,8 @@ class PlayblastHistory(QtWidgets.QTableWidget):
 
     def on_popup(self, pos):
         """
-        Called when right clicking a blast line in the PlayblastHistory
-        Will show a menu depending of the blast infos of this line
+        Called when right-clicking a blast line in the PlayblastHistory
+        Will show a menu depending on the blast info of this line
         :param QPoint pos: position of click
         """
         item = self.itemAt(pos)
@@ -152,22 +152,23 @@ class PlayblastHistory(QtWidgets.QTableWidget):
         Gets the blast from the given item
         :param QTableWidgetItem item: item to take the blast from
         :return: blast
-        :rtype: BlastInfos
+        :rtype: BlastInfo
         """
 
         try:
             blast = self.rows_data.get(item.row())
         except AttributeError:
             if not hasattr(item, "_blast"):
-                raise self.Error("No blast infos on item.")
+                raise self.Error("No blast info on item.")
             else:
                 blast = item._blast
+                
         return blast
 
     def add_entry(self, blast):
         """
         Adds a line to the PlayblastHistory with the given blast
-        :param BlastInfos blast: blast to add to history panel
+        :param BlastInfo blast: blast to add to history panel
         """
         blast_type = "["
         blast_type += blast.has_mov and playblast_manager.MOV or "   "
@@ -249,17 +250,17 @@ class PlayblastHistory(QtWidgets.QTableWidget):
 
     def on_view_sequence(self, blast):
         """
-        Triggered when double clicking a blast
+        Triggered when double-clicking a blast
         or when clicking the "Open in Pd Player" in the right click menu
 
-        :param BlastInfos blast: blast to open in Viewer
+        :param BlastInfo blast: blast to open in Viewer
         """
         self.playblast_panel.manager.view_blast_seq(blast)
 
     def on_explore(self, blast):
         """
         Opens the related folder in Windows
-        :param BlastInfos blast: blast
+        :param BlastInfo blast: blast
         """
         self.playblast_panel.manager.explore_blast(blast)
 
@@ -267,7 +268,7 @@ class PlayblastHistory(QtWidgets.QTableWidget):
         """
         Triggered when clicking Publish in the right click menu of a blast
         Opens the PublishWindow
-        :param BlastInfos blast: blast to publish
+        :param BlastInfo blast: blast to publish
         :return:
         """
         PublishWindow(self.session, self.oid, self.playblast_panel, blast)
