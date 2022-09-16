@@ -101,12 +101,13 @@ class SelectShotsWindow(QtWidgets.QDialog):
             text = "{} already selected in other statuses:" \
                    "<p align='center'> <font color={}> {}</font><br><br>" \
                    "Do you still want to add {}?<br>" \
-                   "<b> <font color={}>This will remove them from the other statuses<b/></font></p>".format(
-                auxiliary,
-                color.WARNING_COLOR,
-                clashing_shots_str,
-                pronoun,
-                color.WARNING_COLOR)
+                   "<b> <font color={}>This will remove them from the other statuses<b/></font></p>"
+
+            text = text.format(auxiliary,
+                               color.WARNING_COLOR,
+                               clashing_shots_str,
+                               pronoun,
+                               color.WARNING_COLOR)
 
             message_box.setText(text)
             yes_button = QtWidgets.QPushButton("Yes")
@@ -377,21 +378,7 @@ class PublishWindow(QtWidgets.QDialog):
 
         self.main_layout.addLayout(self.grid_layout)
 
-        if isinstance(self.task, AnimTask):
-            task_type_label = QtWidgets.QLabel("Task")
-            task_type_label.setAlignment(QtCore.Qt.AlignCenter)
-            self.task_type_combo_box = QtWidgets.QComboBox()
-            self.task_type_combo_box.setStyleSheet("QComboBox { height: 35px; }")
-            self.task_type_combo_box.addItems(self.work.publish.task.choices())
-            self.grid_layout.addWidget(task_type_label, 4, 0)
-            self.grid_layout.addWidget(self.task_type_combo_box, 4, 1)
-
-            # Status selector
-            self.grid_layout.addWidget(status_label, 3, 0)
-            self.status_combo_box = ColoredComboBox(self.status_choices, self.color_choices)
-            self.grid_layout.addWidget(self.status_combo_box, 3, 1)
-
-        elif isinstance(self.task, LayoutTask):
+        if isinstance(self.task, LayoutTask):
             self.all_shots_names = [shot.name() for shot in self.task.get_sequence_shots()]
 
             self.shots_status_layout = QtWidgets.QVBoxLayout()
@@ -416,6 +403,20 @@ class PublishWindow(QtWidgets.QDialog):
             self.main_layout.addWidget(shots_status_group)
 
             self.resize(420, 200)
+
+        elif isinstance(self.task, AnimTask):
+            task_type_label = QtWidgets.QLabel("Task")
+            task_type_label.setAlignment(QtCore.Qt.AlignCenter)
+            self.task_type_combo_box = QtWidgets.QComboBox()
+            self.task_type_combo_box.setStyleSheet("QComboBox { height: 35px; }")
+            self.task_type_combo_box.addItems(self.work.publish.task.choices())
+            self.grid_layout.addWidget(task_type_label, 4, 0)
+            self.grid_layout.addWidget(self.task_type_combo_box, 4, 1)
+        else:
+            # Status selector (not for layout)
+            self.grid_layout.addWidget(status_label, 3, 0)
+            self.status_combo_box = ColoredComboBox(self.status_choices, self.color_choices)
+            self.grid_layout.addWidget(self.status_combo_box, 3, 1)
 
         button_layout.addWidget(self.cancel_button)
         button_layout.addWidget(self.publish_button)
@@ -509,7 +510,7 @@ class PublishWindow(QtWidgets.QDialog):
 
     def get_all_shots_names(self):
         """
-        Gets the names of sequence"s shots
+        Gets the names of sequence's shots
         :return: list of shot names
         :rtype: list
         """
@@ -561,7 +562,7 @@ class PublishWindow(QtWidgets.QDialog):
     def publish(self):
         """
         Triggered when pressing the publish button
-        Publishes the blast and the scene, then send infos to production tracker if possible
+        Publishes the blast and the scene, then send info to production tracker if possible
         """
         message = self.comment_text_edit.toPlainText()
 
