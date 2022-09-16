@@ -39,9 +39,6 @@ class FXTask(LightingTask):
         from smks_kabaret.flow.user import UserDepartments
         return [UserDepartments.FX]
 
-    def make_folder_key(self, name):
-        return name.replace('.', '').replace('-', '_')
-
     def get_default_work_type(self):
         return HoudiniFXWork
 
