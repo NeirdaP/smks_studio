@@ -423,7 +423,7 @@ class ConvertVideo(object):
             if is_image(file):
                 if not pattern_base:
                     pattern = get_ffmpeg_sequence_pattern(file)
-                    pattern_base = pattern.split('.', 1)[0]
+                    pattern_base = pattern.split('%', 1)[0]
                 if file.startswith(pattern_base):
                     frame = get_frame_id(file)
                     start = min(start, frame) if start >= 0 else frame
@@ -1234,9 +1234,9 @@ class ConvertVideo(object):
         )
 
         logging.getLogger('kabaret.smks_studio.file').debug(repr(command_args))
-        process = subprocess.Popen(command_args, cwd=os.path.dirname(pattern),
+        process = subprocess.Popen(["start", "cmd", "/K"] + command_args, cwd=os.path.dirname(pattern),
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                   stdin=subprocess.PIPE)
+                                   stdin=subprocess.PIPE, shell=True)
         time.sleep(1)
         out, err = process.communicate(b"\n")
 
