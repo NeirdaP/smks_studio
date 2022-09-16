@@ -361,6 +361,49 @@ class AssetProductTask(ProductTask):
     def get_asset(self):
         return self._asset
 
+    def make_folder_key(self, name):
+        return name.replace('.', '').replace('-', '_')
+
+    def get_render_folder(self, basename, create=True):
+        """
+        For render job, get a folder for the given pass
+        :param basename: render folder basename
+        :param create: if True creates the render folder
+        :rtype: smks_studio.flow.common.file.reviewable.ReviewableFolder
+        """
+        from smks_studio.flow.burrow.products.images.render import RenderProduct
+
+        name = self.make_folder_key(basename)
+        try:
+            render = self.products.get_mapped(name)
+        except flow.MappedNameError:
+            if create:
+                render = self.products.direct_add_product(name, RenderProduct)
+            else:
+                raise KeyError("There is no folder with name %r" % basename)
+        return render.folder
+
+    def get_folder_from_scene_name_and_render_name(self, scene_basename, render_name, create=False):
+        """
+        For Dispatcher, get the render folder for the scene name and the render name
+        :param scene_basename:
+        :param render_name: could be the layer name or the node used to render
+        :param create: if True creates the render folder
+        """
+        basename = self.make_folder_name(scene_basename, render_name)
+        return self.get_render_folder(basename, create)
+
+    def make_folder_name(self, scene_basename, render_name):
+        """
+        For Dispatcher, format the render folder name according to the the scene name and
+        write node name
+        :param scene_basename:
+        :param render_name:
+        """
+        if render_name == "All":
+            return "{}-Rendered".format(self.get_default_product_name())
+        return "{}-Rendered_{}".format(self.get_default_product_name(), render_name)
+
     def get_default_work_type(self, for_basename=''):
         from smks_studio.flow.burrow.work_files.maya import MayaWork, MayaBinaryWork
         if for_basename.endswith('ma'):
