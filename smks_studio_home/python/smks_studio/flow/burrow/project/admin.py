@@ -233,6 +233,8 @@ class ProdTrackerSettings(SmksObject):
     sequence_name = flow.Param("_SEQ")
     layout_task_name = flow.Param("Layout")
     anim_task_name = flow.Param("Animation")
+    fx_task_name = flow.Param("FX 3D")
+    fx_render_task_name = flow.Param("Render FX")
     lighting_task_name = flow.Param("Lighting")
     lighting_render_task_name = flow.Param("Render Lighting")
     anim_blocking_task_name = flow.Param("Blocking")
@@ -244,6 +246,13 @@ class ProdTrackerSettings(SmksObject):
     confo_anim_task_name = flow.Param("Confo anim")
     lookdev_task_name = flow.Param("Lookdev")
     confo_layout_task_name = flow.Param("Layout")
+
+    def __init__(self, parent, name):
+        super(ProdTrackerSettings, self).__init__(parent, name)
+        self.statuses = dict()
+        prod_tracker_statuses = self.root().project().production_tracker_client().get_statuses_by_short_name()
+        for status_name, status_dict in prod_tracker_statuses.items():
+            self.statuses[status_name] = status_dict["color"]
 
     def is_enabled(self):
         return self.system.get() != self.system.NONE

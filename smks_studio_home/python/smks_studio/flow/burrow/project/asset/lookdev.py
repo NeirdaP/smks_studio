@@ -48,7 +48,6 @@ class LookdevBlenderProduct(BlenderProduct):
             if '.' not in object.name:
                 object.name = object.name + '.001'
 
-
         utils.save_scene(filepath=self.file.working_path(), messager=worker.message)
         job.set_progress(80, 100, "Publishing Product")
         try:

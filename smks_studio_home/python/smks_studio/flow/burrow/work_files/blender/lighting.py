@@ -524,10 +524,6 @@ class ImportFxAction(SmksAction):
         from smks_studio.flow.common.dcc_scripts.blender.alembic import create_cache_file
         import bpy
 
-        fx_task = self._shot.get_task_of_type(FXTask)
-        fx_work = fx_task.get_default_work()
-        root = fx_work.cache.get_valid_read_path()
-
         bpy.ops.outliner.orphans_purge()
 
         # Create collection FX
@@ -538,34 +534,40 @@ class ImportFxAction(SmksAction):
         # Select FX collection
         select_collection("FX")
 
-        for object in os.listdir(root):
-            object_path = os.path.normpath(os.path.join(root, object))  # Blender needs normpath for reading
-            if os.path.isdir(object_path):
-                for file in os.listdir(object_path):
-                    # Import the first vdb found
-                    if not os.path.splitext(file)[1] == ".vdb":
+        fx_task = self._shot.get_task_of_type(FXTask)
+        for fx_work in fx_task.works.mapped_items():
+            root = fx_work.cache.get_valid_read_path()
+            if not os.path.isdir(root.replace("\\", "/")):
+                continue
+                
+            for obj in os.listdir(root):
+                object_path = os.path.normpath(os.path.join(root, obj))  # Blender needs normpath for reading
+                if os.path.isdir(object_path):
+                    for file in os.listdir(object_path):
+                        # Import the first vdb found
+                        if not os.path.splitext(file)[1] == ".vdb":
+                            continue
+                        filepath = os.path.join(object_path, file)
+
+                        bpy.ops.object.volume_import(filepath=filepath, directory=object_path,
+                                                     relative_path=False, align='WORLD', location=(0, 0, 0),
+                                                     scale=(1, 1, 1), rotation=(0, 0, 0))
+                        bpy.context.selected_objects[0].display_type = "WIRE"
+                        bpy.context.selected_objects[0].data.is_sequence = True
+                        bpy.context.selected_objects[0].data.frame_duration = 100000
+                        break
+
+                else:
+                    extension = os.path.splitext(object_path)[1]
+                    if not extension == ".abc":
+                        logging.getLogger("kabaret.smks_studio.blender").info(
+                            "{} object not imported because '{}' not supported".format(object_path, extension))
                         continue
-                    filepath = os.path.join(object_path, file)
+                    bpy.ops.wm.alembic_import(filepath=object_path, as_background_job=False)
 
-                    bpy.ops.object.volume_import(filepath=filepath, directory=object_path,
-                                                 relative_path=False, align='WORLD', location=(0, 0, 0),
-                                                 scale=(1, 1, 1), rotation=(0, 0, 0))
-                    bpy.context.selected_objects[0].data.is_sequence = True
-                    bpy.context.selected_objects[0].data.frame_duration = len(
-                        os.listdir(object_path))  # Not important if there are too much frame
-                    break
-
-            else:
-                extension = os.path.splitext(object_path)[1]
-                if not extension == ".abc":
-                    logging.getLogger("kabaret.smks_studio.blender").info(
-                        "{} object not imported because '{}' not supported".format(object_path, extension))
-                    continue
-                bpy.ops.wm.alembic_import(filepath=object_path, as_background_job=False)
-
-                split_name = os.path.splitext(object)
-                bpy.context.object.name = split_name[0]
-                bpy.context.object.data.name = split_name[0]
+                    split_name = os.path.splitext(obj)
+                    bpy.context.object.name = split_name[0]
+                    bpy.context.object.data.name = split_name[0]
 
     def run(self, button):
         import threading

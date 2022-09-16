@@ -5,11 +5,11 @@ import os
 # lib imports
 
 import kabaret.flow as flow
-from smks_kabaret import flow as smks_flow
-from ..task import SmksTaskStatusChoice
+
+import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
 from .in_dcc_actions import SupaSaveClientAction
 
-from .video import VLC, QuickTime
+from .video import QuickTime
 from .images import PDPlayer
 from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
     ShadersList, ImagesList, ActorsList, LightsList, ImportFileAction, ThumbnailAction
@@ -209,12 +209,12 @@ class ExportSelectionAction(flow.Action):
         import os
         import maya.cmds as cmds
 
-        from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_manager
+        from ..dcc_scripts.playblast import playblast_manager
 
         frame = cmds.currentTime(q=True)
         tmp_thumb_folder = tempfile.mkdtemp()
-        manager = playblast_manager.PlayBlastManager(None, None, None, None, None, None, '',
-                                                     tmp_thumb_folder, cmds.file(sn=True, q=True))
+        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(None, None, None, None, None, None, '',
+                                                                                                        tmp_thumb_folder, cmds.file(sn=True, q=True))
 
         to_export = self.to_export()
         hidden = cmds.ls(visible=True, geometry=True)
@@ -222,7 +222,7 @@ class ExportSelectionAction(flow.Action):
         cmds.showHidden(to_export)
         blast = manager.blast(type=playblast_manager.SEQ, camera='', sound=None, start=frame, end=frame,
                               width=512, height=512,
-                              scale=1, bg_color=None, supa_distord_compatible=False,
+                              scale=1, bg_color=None,
                               display_types='', display_options=[], hud_options=None)
         cmds.showHidden(hidden)
         cmds.select(to_export)
@@ -599,12 +599,12 @@ class BlastThumbnailAction(ThumbnailAction):
         import os
         import maya.cmds as cmds
 
-        from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_manager
+        from ..dcc_scripts.playblast import playblast_manager
 
         frame = cmds.currentTime(q=True)
         tmp_thumb_folder = tempfile.mkdtemp()
-        manager = playblast_manager.PlayBlastManager(None, None, None, None, None, None, '',
-                                                     tmp_thumb_folder, cmds.file(sn=True, q=True))
+        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(None, None, None, None, None, None, '',
+                                                                                                        tmp_thumb_folder, cmds.file(sn=True, q=True))
 
         selected = cmds.ls(selection=True)
         hidden = cmds.ls(visible=True, geometry=True)
@@ -612,7 +612,7 @@ class BlastThumbnailAction(ThumbnailAction):
         cmds.showHidden(selected)
         blast = manager.blast(type=playblast_manager.SEQ, camera='', sound=None, start=frame, end=frame,
                               width=512, height=512,
-                              scale=1, bg_color=None, supa_distord_compatible=False,
+                              scale=1, bg_color=None,
                               display_types='', display_options=[], hud_options=None)
         cmds.showHidden(hidden)
         cmds.select(selected)
@@ -1294,7 +1294,7 @@ class CreateAdditionalBksnClientAction(flow.Action):
 
 class ShowPlayBlastManager(flow.Action):
 
-    ICON = 'sequence'
+    ICON = "supa_prod"
 
     _anim = flow.Parent(2)
 
@@ -1318,13 +1318,14 @@ class ShowPlayBlastManager(flow.Action):
         return self._anim.scene
 
     def get_cameras(self):
-        print(self._anim, self._anim.get_casting(), self._anim.get_casting().get_blast_camera_names())
         return self._anim.get_casting().get_blast_camera_names()
 
     def run(self, button):
         import maya.cmds as cmds
         from smks_studio.utils.file import get_app_data_folder
-        from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_gui
+        from ..dcc_scripts.playblast import playblast_gui
+        from ..dcc_scripts.maya.playblast.playblast_manager import MayaBlastManager
+        from smks_studio.flow.common.dcc_scripts.maya import utils
 
         self.message.set(
             "<font colot='yellow'>This function is not yet implemented.\nContact support if needed.</font>")
@@ -1336,9 +1337,8 @@ class ShowPlayBlastManager(flow.Action):
 
         local_path = os.path.join(user_disk, blast_path, str(base.split('.', 1)[0]))
 
-        default_camera = ''
+        default_camera = ""
         cameras = self.get_cameras()
-        print(cameras)
         if cameras:
             for camera in cameras:
                 maya_cams = cmds.ls(camera)
@@ -1350,9 +1350,16 @@ class ShowPlayBlastManager(flow.Action):
                 if maya_cam:
                     default_camera = maya_cams[0]
                     break
-
-        playblast_gui.show_panel(
-            self.montage_range, self._play_sequence, self._play_mov,
-            self.get_publish_blast_action(),
-            default_camera, local_path, scene_path
-        )
+        main_window = utils.get_main_window()
+        playblast_gui.show_panel(main_window,
+                                 MayaBlastManager,
+                                 self.root().session(),
+                                 self._anim.oid(),
+                                 self.montage_range,
+                                 self._play_sequence,
+                                 self._play_mov,
+                                 self.get_publish_blast_action(),
+                                 default_camera,
+                                 local_path,
+                                 scene_path
+                                 )

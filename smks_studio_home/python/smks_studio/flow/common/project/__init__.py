@@ -59,7 +59,7 @@ class CustomBrowser(Browser):
 
 class ChangeStoreAction(SmksAction):
 
-    USER_RESTRICTION = UserType.TECH
+    USER_RESTRICTION = UserType.PROD
     DEFAULT_MESSAGE = "Change store:"
 
     _project = flow.Parent()

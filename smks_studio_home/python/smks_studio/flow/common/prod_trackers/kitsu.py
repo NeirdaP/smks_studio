@@ -572,10 +572,10 @@ class KitsuClient(ProdTrackerClient):
         return list_path
 
     @handle_route_error
-    def add_preview(self, task, preview_file, is_main_preview=False, task_status=None,
+    def add_preview(self, task, preview_file, is_main_preview=True, task_status=None,
                     comment=""):
         """
-        :param task: Task kitsu id
+        :param dict/str task: Task dict or task id
         :param preview_file: Path of the file to upload to kitsu
         :param is_main_preview:
         :param task_status: Task status short name

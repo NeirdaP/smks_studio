@@ -1,51 +1,9 @@
-from qtpy import QtWidgets, QtCore, QtGui
+from qtpy import QtWidgets, QtCore
 import logging
 from kabaret.app.ui.gui.widgets.editors.choice_value import ChoiceValueEditor
-from smks_studio.utils import color as color_utils
 
-
-class ComboBoxItemDelegate(QtWidgets.QItemDelegate):
-    """
-    Handles the View of a ComboBoxItem
-    This will add a colored round rectangle to the text
-    if it finds a color in the QtCore.Qt.BackgroundRole for this item
-    """
-    def __init__(self, parent):
-        super(ComboBoxItemDelegate, self).__init__(parent)
-
-    def paint(self, painter, option, index):
-
-        # Save painter to restore it at the end
-        painter.save()
-
-        # Get text
-        text = index.data(QtCore.Qt.DisplayRole)
-
-        # Set margin to text
-        margin = 10
-
-        text_margin = option.rect.x() + margin
-
-        painter.setPen(QtGui.QPen(QtCore.Qt.NoPen))
-
-        # Change background color when mouse hovering
-        if option.state & QtWidgets.QStyle.State_MouseOver:
-            painter.setBrush(QtGui.QColor(color_utils.HIGHLIGHT_COLOR))
-
-        # Draw Background
-        painter.drawRect(option.rect)
-
-        # Get text background color
-        text_background_color = index.data(QtCore.Qt.BackgroundRole)
-
-        # Draw text
-        draw_text(painter, option, text, text_background_color, text_margin)
-
-        # Restore painter
-        painter.restore()
-
-    def sizeHint(self, option, index):
-        return QtCore.QSize(option.rect.width(), 35)
+from qt_utils.item_delegate import ColoredItemDelegate
+from qt_utils.utils import draw_text
 
 
 class SmksChoiceEditor(ChoiceValueEditor):
@@ -57,7 +15,7 @@ class SmksChoiceEditor(ChoiceValueEditor):
     def __init__(self, parent, options):
         self._choice_colors = None
         super(SmksChoiceEditor, self).__init__(parent, options)
-        self.setItemDelegate(ComboBoxItemDelegate(self))
+        self.setItemDelegate(ColoredItemDelegate(self))
 
     def apply(self):
         """
@@ -153,7 +111,7 @@ class SmksChoiceEditor(ChoiceValueEditor):
         self.initStyleOption(option)
 
         # Text Margin
-        text_margin = 10
+        text_margin = 12
 
         # Draw combo box
         painter.drawComplexControl(QtWidgets.QStyle.CC_ComboBox, option)
@@ -166,48 +124,6 @@ class SmksChoiceEditor(ChoiceValueEditor):
     def sizeHint(self):
         return QtCore.QSize(100, 35)
 
-
-def draw_text(painter, option, text, background_color=None, text_margin=0):
-    """
-    Draws the given text with a background colored rounded rect if background_color is no none
-    :param QPainter painter: painter that will draw the text
-    :param QOption option: option to get the text area
-    :param str text: text to draw
-    :param hex background_color: background of the text, can be None if you dont want a colored
-    :param text_margin: margin to give to the text
-    """
-
-    # Set antialiasing
-    painter.setRenderHint(QtGui.QPainter.Antialiasing)
-
-    # Draw text and text background
-    text_rect = QtCore.QRect(option.rect)
-    text_rect.setLeft(text_margin)
-
-    text_color = QtCore.Qt.white
-
-    if background_color:
-
-        text_bounding_rect = painter.fontMetrics().boundingRect(text_rect, QtCore.Qt.AlignVCenter, text)
-        color_rect_offset = painter.fontMetrics().xHeight()
-        color_rect = text_bounding_rect.marginsAdded(QtCore.QMargins(color_rect_offset * 2,
-                                                                     color_rect_offset,
-                                                                     color_rect_offset * 2,
-                                                                     color_rect_offset))
-        # Draw Colored rounded rectangle
-        painter.setPen(QtGui.QPen(QtCore.Qt.NoPen))
-        painter.setBrush(QtGui.QBrush(QtGui.QColor(background_color)))
-        painter.drawRoundedRect(color_rect, color_rect.height() / 2, color_rect.height() / 2)
-
-        # Switch text color to black if luminance of text_background_color is too high
-        background_luminance = color_utils.get_luminance_from_hex(background_color)
-
-        if background_luminance >= 0.8:
-            text_color = QtCore.Qt.black
-
-    # Draw text
-    painter.setPen(text_color)
-    painter.drawText(text_rect, QtCore.Qt.AlignVCenter, text)
 
 
 

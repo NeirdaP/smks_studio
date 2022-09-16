@@ -1581,7 +1581,7 @@ def make_transforms(transform_path):
     return current
 
 
-def get_main_window(on_fail_message):
+def get_main_window(on_fail_message=""):
     from qtpy import QtWidgets
 
     try:
@@ -1598,7 +1598,7 @@ def get_main_window(on_fail_message):
         except NameError:
             mw = wrapInstance(int(ptr), QtWidgets.QMainWindow)
     if not mw:
-        raise RuntimeError('Could not find the Main Window. ' + on_fail_message)
+        raise RuntimeError("Could not find the Main Window. {}".format(on_fail_message))
     return mw
 
 
@@ -1606,7 +1606,9 @@ def get_selection():
     return cmds.ls(selection=True)
 
 
-def get_maya_frame_rate(time_unit):
+def get_maya_frame_rate(time_unit=None):
+    if not time_unit:
+        time_unit = cmds.currentUnit(q=True, time=True)
     time_unit = time_unit.strip()
     if 'fps' in time_unit:
         return int(time_unit.replace('fps', ''))

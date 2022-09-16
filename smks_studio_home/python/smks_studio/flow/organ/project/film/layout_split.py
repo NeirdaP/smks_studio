@@ -34,11 +34,17 @@ class SplitJob(MayaLocalJob):
         for namespace in layout_casting:
             layout_casting_namespaces.add(namespace)
         worker.message(' namespaces in layout: %r' % layout_casting_namespaces)
+        assets_module.open_scene(layout_scene)
+
+        original_first, original_last = assets_module.get_range()
 
         for i, shot_name in enumerate(shots_names):
             shot = shots.get_mapped(shot_name)
 
             first, last = shot.montage.first.get(), shot.montage.last.get()
+            first = original_first + first - 1
+            last = original_first + last - 1
+
             anim_casting = shot.casting.get_anim_casting_info(usable_only=False)
             anim_scene = shot.anim.scene
 
@@ -47,11 +53,10 @@ class SplitJob(MayaLocalJob):
                 references[namespace] = namespace in anim_casting
 
             worker.set_progress(i + 1, nb_steps, 'Split to %s' % shot_name)
-            assets_module.open_scene(layout_scene)
             anim_scene.add_to_versioning()
             rigging_anim.split_layout(
                 layout_scene, anim_scene.path(), shots_start_frame, first, last,
-                references, messager=worker.message
+                references, original_first, original_last, messager=worker.message
             )
             anim_scene.do_publish('Initialize', False)
 
