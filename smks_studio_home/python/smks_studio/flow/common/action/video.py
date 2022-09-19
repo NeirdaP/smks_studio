@@ -1234,7 +1234,7 @@ class ConvertVideo(object):
         )
 
         logging.getLogger('kabaret.smks_studio.file').debug(repr(command_args))
-        process = subprocess.Popen(["start", "cmd", "/K"] + command_args, cwd=os.path.dirname(pattern),
+        process = subprocess.Popen(command_args, cwd=os.path.dirname(pattern),
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                    stdin=subprocess.PIPE, shell=True)
         time.sleep(1)
