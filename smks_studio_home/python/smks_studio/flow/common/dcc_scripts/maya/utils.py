@@ -2611,3 +2611,33 @@ def get_all_scene_path_objects():
     for directory in dirs:
         files += cmds.filePathEditor(query=True, listFiles=directory, attributeOnly=True)
     return files
+
+
+def get_available_index(node_array_attr):
+    """
+    Return the first unconnected index of an array attribute.
+    :param str node_array_attr: maya node's array attribute
+    :return: first free index
+    :rtype: index
+    """
+
+    def missing_elements(index_list):
+        """
+        Output a new list with unconnected indices if array is sparse.
+        """
+        start, end = index_list[0], index_list[-1]
+        missing = []
+        for i in range(start, end + 1):
+            connections = cmds.listConnections("{}[{}]".format(node_array_attr, i))
+            if connections is None:
+                missing.append(i)
+        return sorted(missing)
+
+    indices = cmds.getAttr(node_array_attr, mi=True)
+    if not indices:
+        return 0
+    missing_indexes = missing_elements(indices)
+    if not missing_indexes:
+        return indices[-1] + 1
+    else:
+        return missing_indexes[0]

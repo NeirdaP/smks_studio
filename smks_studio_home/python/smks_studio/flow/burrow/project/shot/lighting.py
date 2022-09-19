@@ -10,6 +10,7 @@ from smks_kabaret.utils import copy_child
 # Work file
 from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
+from smks_studio.flow.burrow.work_files.maya.lighting import MayaLightingWork
 
 # Product
 from smks_studio.flow.burrow.products.blender import BlenderProduct
@@ -302,7 +303,7 @@ class LightingTask(BaseLightingTask):
         get_keylight = flow.Child(GetKeyLights)
 
     def available_work_types(self):
-        return [BlenderLightingWork]
+        return [BlenderLightingWork, MayaLightingWork]
 
     def get_default_work_type(self, for_basename=''):
         return BlenderLightingWork
