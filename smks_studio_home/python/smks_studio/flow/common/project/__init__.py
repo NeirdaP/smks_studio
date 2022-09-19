@@ -160,6 +160,12 @@ class SmksProject(SmksObject, FolderMixin):
         raise NotImplementedError()
 
     def get_launcher_actions_oid(self):
+        """
+        Return a list of actions oid or only their parent oid. It is used
+        by the app launcher to know which actions should be displayed
+
+        :rtype: flow.Object|list[flow.Action]
+        """
         raise NotImplementedError()
 
     def get_settings(self):
