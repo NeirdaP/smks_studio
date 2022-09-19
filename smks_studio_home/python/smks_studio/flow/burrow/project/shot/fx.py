@@ -66,29 +66,11 @@ class FXTask(LightingTask):
     def available_work_types(self):
         return [HoudiniFXWork]
 
-    def get_folder(self, basename, create=True):
-        """
-        For FX Muster, create a folder for the given pass
-        :param basename:
-        :param create:
-        :return:
-        """
-        name = self.make_folder_key(basename)
-        try:
-            render = self.products.get_mapped(name)
-        except flow.MappedNameError:
-            if create:
-                render = self.products.direct_add_product(name, FXRenderProduct)
-            else:
-                raise KeyError("There is no folder with name %r" % basename)
-        return render.folder
-
     def enabled_casting_actor_types(self):
-
         return [MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor]
 
     def available_product_types(self):
-        return [HoudiniProduct, HoudiniFxBlastProduct]
+        return [HoudiniProduct, HoudiniFxBlastProduct, FXRenderProduct]
 
     def get_default_product_type(self):
         return HoudiniProduct

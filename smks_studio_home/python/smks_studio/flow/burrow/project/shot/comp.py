@@ -80,17 +80,6 @@ class CompTask(ShotDispatcherTask):
         from smks_kabaret.flow.user import UserDepartments
         return [UserDepartments.FX]
 
-    def get_folder(self, basename, create=True):
-        name = self.make_folder_key(basename)
-        try:
-            render = self.products.get_mapped(name)
-        except flow.MappedNameError:
-            if create:
-                render = self.products.direct_add_product(name, CompRenderProduct)
-            else:
-                raise KeyError("There is no folder with name %r" % basename)
-        return render.folder
-
     def make_folder_name(self, scene_basename, render_name):
         basename = scene_basename.split('.', 1)[0].split('=', 1)[-1] + '-Render_' + render_name
         return basename

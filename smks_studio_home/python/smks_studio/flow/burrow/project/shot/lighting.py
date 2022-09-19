@@ -150,23 +150,6 @@ class BaseLightingTask(ShotDispatcherTask):
             if fx_cache:
                 self.copy_fx_cache(fx_cache, product, new_product)
 
-    def get_folder(self, basename, create=True):
-        """
-        For render job, get a folder for the given pass
-        :param basename:
-        :param create: if True creates the render folder
-        :return:
-        """
-        name = self.make_folder_key(basename)
-        try:
-            render = self.products.get_mapped(name)
-        except flow.MappedNameError:
-            if create:
-                render = self.products.direct_add_product(name, BlenderLightingRenderProduct)
-            else:
-                raise KeyError("There is no folder with name %r" % basename)
-        return render.folder
-
     def send_product_to_task(self, product, task_types=None):
 
         from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
