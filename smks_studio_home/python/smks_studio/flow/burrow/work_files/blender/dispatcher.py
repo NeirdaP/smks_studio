@@ -84,9 +84,11 @@ class UpdateLayersList(SmksAction):
         RESULT_FLAG = "-- Result --"
         def_script, call_script = get_call_script(get_view_layers_in_blender,
                                                   result_flag=RESULT_FLAG)
-        cmd = [scene.blender_edit._get_executable(''), scene_path, '--background', "--log-level",
-               "-1",
-               "--debug-python", '--python-expr', def_script + '\n' + call_script]
+        cmd = [
+            scene.blender_edit._get_executable(''), scene_path, '--background',
+            "--log-level", "-1", "--debug-python", '--python-expr',
+            def_script + '\n' + call_script
+        ]
 
         logger.info("Running Blender to get layers...\nprogress:0")
         logger.debug("Running Blender {}".format(cmd))
@@ -94,8 +96,10 @@ class UpdateLayersList(SmksAction):
         try:
             result = subprocess.check_output(cmd)
             if b"Error: " in result:
+                error_message = result.split(b'Error:')[-1].decode()
                 raise RuntimeError(
-                    "Error when fetch: {}".format(result.split(b'Error:')[-1].decode()))
+                    "Error when fetching layer: {}".format(error_message)
+                )
             result = str(result).split(RESULT_FLAG)[-2]
         except (subprocess.CalledProcessError, RuntimeError) as e:
             logger.info("Fetch failed !\nprogress:100")
