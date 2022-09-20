@@ -45,6 +45,7 @@ OK_PIXMAP = resources.get_pixmap("icons.flow", "ok")
 HELP_PIXMAP = resources.get_pixmap("icons.flow", "question_mark")
 ARROW_PIXMAP = resources.get_pixmap("icons.flow", "arrow")
 
+
 def visible_assets_in_cameras(shot, maya, camera, frame):
     om = maya.OpenMaya
     mui = maya.OpenMayaUI

@@ -42,7 +42,12 @@ class BakeHairJob(MayaLocalJob):
 
         scene_path = str(vs_system.get_direct_read_path(scene_object, revision_path=True, in_repo=True))
         vs_system.add_version_to_version(scene_object, version, vs_system.get_valid_version())
-        export_path = hair_cache.ensure_version_exists(version, in_repo=True)
+
+        if version:
+            export_path = hair_cache.ensure_version_exists(version, in_repo=True)
+        else:
+            layer_version = hair_cache.compute_new_version()
+            export_path = hair_cache.ensure_version_exists(layer_version, in_repo=True)
 
         also_validate = self.validate_after_bake.get()
         first, last = self._jobs.hair_task.get_scene_range()

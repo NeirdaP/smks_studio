@@ -66,8 +66,12 @@ class CustomLicenceServers(SmksMap):
 
     def __init__(self, parent, name):
         super(CustomLicenceServers, self).__init__(parent, name)
-        if not len(self):
-            self.add("OMAR")
+        # there was a trick to dispatch licenses into different server
+        # originally asked by Zwib then Thomas and Yannick ask to remove it
+        try:
+            self.remove("OMAR")
+        except flow.MappedNameError:
+            pass
 
     def mapped_type(cls):
         return LicenceServer

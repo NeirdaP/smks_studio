@@ -2,8 +2,8 @@
 
 from smks_kabaret.flow import SmksObject
 
-from smks_studio.flow.supalib.browser import OpenLibraryBrowserAction, get_default_library
-from smks_studio.flow.muster import OpenMusterConsoleAction
+from smks_studio.flow.supalib.browser import get_default_library
+from smks_studio.flow.common.dispatcher.muster import OpenMusterConsoleAction
 
 from smks_studio.flow.common.action.standalones import *
 
@@ -43,7 +43,7 @@ class Launchers(SmksObject):
 
     kabaret = flow.Child(OpenKabaretAction).ui(group='Others')
     vrak = flow.Child(OpenEmptyVrakAction).ui(group='Others')
-    houdini = flow.Child(OpenHoudiniAction).ui(group='Others', hidden=OpenHoudiniAction.get_default_executable('') is None)
+    houdini = flow.Child(OpenEmptyHoudiniAction).ui(group='Others', hidden=OpenEmptyHoudiniAction.get_default_executable('') is None)
     houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='Others', hidden=OpenHoudiniCoreAction.get_default_executable('') is None)
     muster = flow.Child(OpenMusterAction).ui(group='Others')
     video_converter = flow.Child(OpenVideoConverter).ui(group='Others')

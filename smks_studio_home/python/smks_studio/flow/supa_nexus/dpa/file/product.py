@@ -38,7 +38,6 @@ class ProductRef(flow.Object):
 
 
 class MakeProductJob(PythonLocalJob):
-
     _product = flow.Parent(2)
 
     do_publish = flow.BoolParam(False)
@@ -54,23 +53,22 @@ class MakeProductJob(PythonLocalJob):
 
 
 class MakeProductJobs(SingleRunningJobs):
-
     _product = flow.Parent()
-    
+
     def mapped_type(cls):
         return LocalJob
 
     def add(self, name, object_type=None):
         if not object_type:
             try:
-                object_type = self._product.get_make_product_job_type(self._product.main_source.get())
+                object_type = self._product.get_make_product_job_type(
+                    self._product.main_source.get())
             except (NotImplementedError, AttributeError):
                 object_type = MakeProductJob
         return super(MakeProductJobs, self).add(name, object_type)
 
 
 class GenerateProductAction(SmksAction):
-
     ICON = 'build'
 
     _product = flow.Parent()
@@ -92,7 +90,8 @@ class GenerateProductAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._product.generate(force=self.force.get(), do_publish=self.publish.get(), do_validate=self.validate.get())
+        self._product.generate(force=self.force.get(), do_publish=self.publish.get(),
+                               do_validate=self.validate.get())
 
     def _fill_ui(self, ui):
         if ui.get("label") is None:
@@ -105,7 +104,6 @@ class GenerateProductAction(SmksAction):
 
 
 class AvailableProductType(flow.values.ChoiceValue):
-
     _task = flow.Parent(3)
 
     def __init__(self, parent, name):
@@ -114,7 +112,8 @@ class AvailableProductType(flow.values.ChoiceValue):
 
     def choices(self):
         if not self.choices_dict:
-            self.choices_dict = dict((type.type_name(), type) for type in self._task.available_product_types())
+            self.choices_dict = dict(
+                (type.type_name(), type) for type in self._task.available_product_types())
             if self.choices_dict:
                 default = self._task.get_default_product_type()
                 if default:
@@ -135,7 +134,6 @@ class AvailableProductType(flow.values.ChoiceValue):
 
 
 class CopyReadPath(SmksAction):
-
     _product = flow.Parent()
 
     def allow_context(self, context):
@@ -154,7 +152,6 @@ class CopyReadPath(SmksAction):
 
 
 class RemoveProductAction(SmksAction):
-
     _task = flow.Parent(3)
     _products = flow.Parent(2)
     _product = flow.Parent()
@@ -190,7 +187,6 @@ class ChangeTypeAction(flow.Action):
 
 
 class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
-
     # defines when this product should be handled in a build, a higher value makes it handled later
     INGEST_PRIORITY = 100
     FAMILY = 'Product'
@@ -238,8 +234,19 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     def path(self):
         return self._products.path()
 
-    def get_direct_read_path(self):
-        return self.file.get_direct_read_path()
+    def get_direct_read_path(self, revision_path=False, in_repo=False):
+        """
+        return path to use when using the product for reading (usage only and no writing).
+        It returns the "VALID" version
+
+        :param revision_path: return the actual physical path rather than a named alias
+        :param in_repo: this parameter is actually relevant only for Reversion system which
+        has a mirrored folder which is connected to the actual repo (it is faster to read from the
+        actual repo)
+
+        :rtype: str
+        """
+        return self.file.get_direct_read_path(revision_path, in_repo)
 
     def do_publish(self, message, also_validate=False):
         self.file.do_publish(message, also_validate)
@@ -260,7 +267,8 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         """
         method used by kabaret to override a child type, override it to make a product specific to a DCC
         """
-        logging.getLogger('kabaret.smks_studio.dev').debug("WARNING: you should override this method")
+        logging.getLogger('kabaret.smks_studio.dev').debug(
+            "WARNING: you should override this method")
         return File
 
     def child_value_changed(self, child_value):
@@ -412,7 +420,6 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
 
 class OpenProductAction(ActionMirror):
-
     _product = flow.Parent()
 
     def __init__(self, parent, name):
@@ -425,7 +432,6 @@ class OpenProductAction(ActionMirror):
 
 
 class Product(BaseProduct):
-
     open = flow.Child(OpenProductAction)
 
     def __init__(self, parent, name):
@@ -448,7 +454,6 @@ class Product(BaseProduct):
 
 
 class ExploreProductAction(ExploreEditAction):
-
     _product = flow.Parent()
 
     def _get_edited_path(self, button):
@@ -459,7 +464,6 @@ class ExploreProductAction(ExploreEditAction):
 
 
 class FolderProduct(BaseProduct):
-
     ICON = 'folder'
     open = flow.Child(ExploreProductAction)
 
@@ -481,7 +485,6 @@ class FolderProduct(BaseProduct):
 
 
 class AvailableWork(flow.values.ChoiceValue):
-
     _task = flow.Parent(3)
 
     def choices(self):
@@ -489,8 +492,8 @@ class AvailableWork(flow.values.ChoiceValue):
         choices.append('')  # Add a null value
         return choices
 
-class AddProductAction(SmksAction):
 
+class AddProductAction(SmksAction):
     _products = flow.Parent()
     _task = flow.Parent(2)
     _group = flow.Parent(4)
@@ -529,7 +532,6 @@ class AddProductAction(SmksAction):
 
 
 class ClearOutputs(SmksAction):
-
     _outputs = flow.Parent()
 
     DEFAULT_MESSAGE = "Are you sure to clear all outputs"
@@ -543,7 +545,6 @@ class ClearOutputs(SmksAction):
 
 
 class Products(SmksMap, FolderMixin):
-
     ICON = "output"
 
     _task = flow.Parent()
@@ -604,12 +605,12 @@ class Products(SmksMap, FolderMixin):
             basename = "%s-%s" % (basename, object_type.FAMILY)
 
         mapped_name = basename.replace('-', '_')
-        try:
-            new_entry = super(Products, self).add(mapped_name, object_type)
-        except (ValueError, TypeError):
+        if self.has_mapped_name(mapped_name):
             if object_type:
                 self.change_type(mapped_name, object_type)
             return self.get_mapped(mapped_name)
+        new_entry = super(Products, self).add(mapped_name, object_type)
+
         new_entry.basename.set(basename)
         basename, ext = os.path.splitext(basename)
         i = 1
@@ -626,16 +627,16 @@ class Products(SmksMap, FolderMixin):
         like add method but without name process or other shits
         """
         try:
-            new_entry = super(Products, self).add(basename, object_type)
+            new_entry = super(Products, self).add(basename.replace("-", "_"), object_type)
         except (ValueError, TypeError) as e:
             print(e)
-            return self.get_mapped(basename)
+            return self.get_mapped(basename.replace("-", "_"))
         new_entry.basename.set(basename)
         new_entry.file._basename.set(new_entry.basename.get())
         return new_entry
 
     def _fill_row_style(self, style, item, row):
-         item.file._fill_ui(style)
+        item.file._fill_ui(style)
 
     def get_product_of_type(self, product_type, create=False, strict=False):
         for item in self.mapped_items():

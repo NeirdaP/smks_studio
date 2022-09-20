@@ -424,3 +424,9 @@ class Task(SmksObject, FolderMixin):
                 prod_tracker.post_task_comment(self._prod_tracker_id.get(), message, status=status)
             except InvalidIDError:
                 print("Cannot post comment !")
+
+    def set_prod_tracker_id(self, prod_tracker_id):
+        self._prod_tracker_id.set(prod_tracker_id)
+
+    def get_prod_tracker_id(self):
+        return self._prod_tracker_id.get()

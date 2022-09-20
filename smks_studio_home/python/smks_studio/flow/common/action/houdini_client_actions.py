@@ -1,105 +1,90 @@
+import os
+
 from kabaret import flow
-from smks_kabaret import flow as smks_flow
+
+from smks_studio.flow.burrow.products.houdini.blast import HoudiniFxBlastProduct
+from smks_studio.flow.common.action.in_dcc_actions import SupaSaveClientAction
+from smks_studio.flow.common.action.maya_client_actions import PlayBlastPlaySeqAction, PlayBlastPlayMovAction
 
 
-class SupaSaveClientAction(flow.Action):
+class ShowPlayBlastManager(flow.Action):
+    """
+    Shows the playblast_gui by instancing HoudiniBlastManager
+    """
 
-    ICON = 'rvs_publish'
+    ICON = "supa_prod"
+    _asset = flow.Parent(6)
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
 
-    _task = flow.Parent(2)
-    _context = flow.Parent()
+    montage_range = flow.Computed()
+    _play_sequence = flow.Child(PlayBlastPlaySeqAction)
+    _play_mov = flow.Child(PlayBlastPlayMovAction)
 
-    publish_message = flow.Param('').ui(editor='textarea', wrap=True, editable=True)
-    validate = flow.Param(True).ui(editor='bool')
+    def compute_child_value(self, child_value):
+        if child_value == self.montage_range:
+            self.montage_range.set(self._work.get_montage().get_scene_range())
+        else:
+            super(ShowPlayBlastManager, self).compute_child_value(child_value)
 
-    # TODO: use SmksRelative to use directly Publish action of the corresponding task
-    on_validate_options = smks_flow.SmksRelative(cached=True)
-
-    CANCEL, OK = 'Cancel', 'Publish'
-
-    def allow_context(self, context):
-        try:
-            self._get_publish_action()
-        except AttributeError:
-            return False
-        try:
-            import hou
-        except ImportError:
-            return False
-        return True
-
-    def get_child_relative_oid(self, relation):
-        # use on_validate_options of targeted publish action
-        if relation is SupaSaveClientAction.on_validate_options:
-            try:
-                self._get_publish_action()
-            except AttributeError:
-                pass
-            else:
-                options = self._get_publish_action().on_validate_options
-                if options:
-                    return options.oid()
-        return None
+    def get_publish_blast_action(self):
+        blast_name = self._work.basename.get()
+        blast = self._task.outputs.direct_add_product(blast_name, HoudiniFxBlastProduct)
+        blast.main_source.set(self._work)
+        return blast._publish_blast
 
     def needs_dialog(self):
-        return True
+        return False
 
-    def get_buttons(self):
-        try:
-            import hou
-        except ImportError:
-            return [self.CANCEL]
-        try:
-            ok, message = self._context.sanity_check()
-            if not ok:
-                self.message.set("<font color='red'>%s</font>" % message)
-                return [self.CANCEL]
-        except AttributeError:
-            pass
+    def get_scene(self):
+        return self._work.file
 
-        try:
-            from smks_studio.flow.common.dcc_scripts.houdini import utils
-            utils.save_file()
-        except Exception as err:
-
-            return [self.CANCEL]
-
-        publish_action = self._get_publish_action()
-        buttons = publish_action.get_buttons()
-        self.message.set(publish_action.message.get())
-        return buttons
-
-    def _get_publish_action(self):
-        try:
-            return self._task.publish
-        except AttributeError:
-            return self._context.get_edited_object().publish
+    def get_cameras(self):
+        # TODO: set camera name from CameraTask
+        return self._asset.get_cameras()
 
     def run(self, button):
-        publish_action = self._get_publish_action()
+        from smks_studio.utils.file import get_app_data_folder
+        from smks_studio.flow.common.dcc_scripts.playblast.gui.main_panel import PlayBlastPanel
+        from smks_studio.flow.common.dcc_scripts.houdini.playblast.playblast_manager import HoudiniBlastManager
+        from smks_studio.flow.common.dcc_scripts.houdini import utils
 
-        if button == publish_action.CANCEL:
-            return self.get_result(close=True)
+        self.message.set(
+            "<font color='yellow'>This function is not yet implemented.\nContact support if needed.</font>")
+        scene_path = self.get_scene().path()
+        scene_dir, base = os.path.split(scene_path)
 
-        if not self.publish_message.get():
-            self.message.set("<font color='red'>Please set a message</font>")
-            return self.get_result(close=False)
+        user_disk = os.path.splitdrive(get_app_data_folder())[0] + os.sep
+        blast_path = scene_dir.replace(os.path.dirname(self.root().project().path()), "LOCAL_STORE_P")
+        local_path = os.path.join(user_disk, blast_path, str(base.split('.', 1)[0]))
+        default_camera = ""
+        cameras = self.get_cameras()
+        if cameras:
+            for camera in cameras:
+                houdini_cam = utils.get_node(camera)
+                if houdini_cam:
+                    default_camera = houdini_cam.name()
+                    break
 
-        publish_message = publish_action.publish_message
-        validate = publish_action.validate
-        publish_message.set(self.publish_message.get())
-        validate.set(self.validate.get())
+        playblast_gui = PlayBlastPanel(
+            utils.get_main_window(),
+            HoudiniBlastManager,
+            self.root().session(),
+            self._work.oid(),
+            self.montage_range,
+            self._play_sequence,
+            self._play_mov,
+            self.get_publish_blast_action(),
+            default_camera,
+            local_path,
+            scene_path
+        )
 
-        result = publish_action.run(publish_action.OK)
-
-        self.message.set(publish_action.message.get())
-        print(result, self.message.get())
-        return result
+        playblast_gui.show()
 
 
 class HoudiniContext(flow.Object):
     ICON = "houdini"
 
     supa_save = flow.Child(SupaSaveClientAction)
-
-
+    playblast_manager = flow.Child(ShowPlayBlastManager).ui(label="Supa Blast Manager")

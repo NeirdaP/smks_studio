@@ -22,7 +22,7 @@ from smks_studio.flow.common.action.maya_client_actions import (
 )
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from .anim_export import (
-    ExportAnimData, AnimBakeMusterGroup, BakeAssetAnimGroup, ExportAnimDataJobs,
+    ExportAnimData, AnimBakeDispatcherGroup, BakeAssetAnimGroup, ExportAnimDataJobs,
     MayaAnimProduct, MayaPreBakeProduct, ForAfterEffectsProduct
 )
 from .anim_ingest import AnimaAnimBlastProduct
@@ -384,7 +384,7 @@ class BaseMayaContextTools(MayaContext):
     pull_range = flow.Child(UpdateRangeClientAction)
     push_range = flow.Child(SaveRangeClientAction)
     create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
-    playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label="SupaBlast Manager")
+    playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label="Supa Blast Manager")
     update_inputs = flow.Child(UpdateInputsAction)
     synchro_casting = flow.Child(SynchronizeCasting)
     actors_manager = flow.Child(ShowActorsManager)
@@ -800,6 +800,9 @@ class BaseMayaAnimWork(MayaWork):
 
 class AnimPublishTaskStatusChoice(PublishTaskStatusChoice):
 
+    def is_task_connected(self):
+        return self._parent.get_task().spline.is_task_connected()
+
     def prod_tracker_task_dict(self):
         """
         Here we track the spline task in prod tracker as it is supposedly always needed
@@ -925,16 +928,12 @@ class AnimTask(BaseAnimTask):
 
     with flow.group("Export Stuff"):
         export_anim_data = flow.Child(ExportAnimData)
-        muster_bake_anim_data = flow.Child(AnimBakeMusterGroup)
+        muster_bake_anim_data = flow.Child(AnimBakeDispatcherGroup)
         actors_anim_to_bake = flow.Child(BakeAssetAnimGroup)
         export_anim_data_jobs = flow.Child(ExportAnimDataJobs)
 
     def __init__(self, parent, name):
         super(AnimTask, self).__init__(parent, name)
-        for status_param in (self.blocking, self.spline, self.polish):
-            if isinstance(status_param, SmksTaskStatusChoice):
-                if status_param.is_task_connected():
-                    status_param.set_task_status_from_prod_tracker()
 
         anim_baked = self.products.get_product_of_type(MayaAnimBaked, strict=True)
         if anim_baked:

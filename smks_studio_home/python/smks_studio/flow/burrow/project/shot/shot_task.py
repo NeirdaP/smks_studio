@@ -10,7 +10,7 @@ import shutil
 import datetime
 
 from kabaret import flow
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksMap
 from smks_kabaret.utils import copy_child
 
 from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, BaseInput
@@ -568,7 +568,7 @@ class ShotProductTask(ProductTask):
 
     _shot = flow.Parent(2)
     inputs = copy_child(ProductTask.inputs, ShotInputs).ui(show_filter=True)
-    outputs = copy_child(ProductTask.outputs).ui(show_filter=True)
+    outputs = copy_child(ProductTask.outputs).ui(show_filter=True)  # type: SmksMap
 
     bab = flow.Child(BABGroup)
 
@@ -725,11 +725,11 @@ class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
         shot = self.get_shot()
         sequence = shot.get_sequence()
         film = sequence.get_film()
-        prod_tracker_task_id = prod_tracker.get_task_by_episode_sequence_shot_name(task_name,
+        task = prod_tracker.get_task_by_episode_sequence_shot_name(task_name,
                                                                                    film.name(),
                                                                                    sequence.name(),
                                                                                    shot.name())
-        return prod_tracker_task_id
+        return task["id"]
 
     def get_prod_tracker_render_task_name(self):
         """
@@ -738,3 +738,53 @@ class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
         :rtype: str
         """
         raise NotImplementedError()
+
+    def make_folder_key(self, name):
+        return name.replace('.', '').replace('-', '_')
+
+    def get_render_folder(self, basename, create=True):
+        """
+        For Dispatcher, get the folder object which correspond to the given
+        basename, if it does not exist, it will be created if create is True
+        :param basename:
+        :param create: if True creates the render folder
+        :rtype: smks_studio.flow.burrow.products.images.render.RenderFolder
+        """
+        from smks_studio.flow.burrow.products.images.render import RenderProduct
+
+        name = self.make_folder_key(basename)
+        try:
+            render = self.products.get_mapped(name)
+        except flow.MappedNameError:
+            render_product_type = next(
+                product_type for product_type in self.available_product_types()
+                if issubclass(product_type, RenderProduct)
+            )
+            if create:
+                render = self.products.direct_add_product(name, render_product_type)
+            else:
+                raise KeyError("There is no folder with name %r" % basename)
+        return render.folder
+
+    def get_folder_from_scene_name_and_render_name(self, scene_basename, render_name, create=False):
+        """
+        For Dispatcher, get the render folder for the the scene name and render name
+        :param scene_basename:
+        :param render_name:
+        :param create: if True creates the render folder
+        """
+        basename = self.make_folder_name(scene_basename, render_name)
+        return self.get_render_folder(basename, create)
+
+    def make_folder_name(self, scene_basename, render_name):
+        """
+        For Dispatcher, format the render folder name according to the the scene name and
+        write node name
+        :param scene_basename:
+        :param render_name:
+        """
+        if render_name == "All":
+            # default layer for blender, to get retro compatibility, we
+            # get the original render folder name
+            return "{}-Rendered".format(self._shot.name())
+        return "{}-Rendered_{}".format(self._shot.name(), render_name)

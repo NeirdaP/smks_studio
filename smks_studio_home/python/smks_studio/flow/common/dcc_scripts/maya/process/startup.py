@@ -152,7 +152,8 @@ def install_kabaret_ui_client():
         REMINDER_BLACK_LIST = (
             "llt",
             "max",
-            "rbandet"
+            "rbandet",
+            "firegreen",
             "simonk",
             "acanis",
             "erenault",
@@ -349,7 +350,10 @@ def install_kabaret_ui_client():
 
             current_user = getpass.getuser()
             if current_user not in self.REMINDER_BLACK_LIST:
+                print("SAVE REMINDER ACTIVE")
                 self.call_save_reminder(0)
+            else:
+                print("SAVE REMINDER DISABLED")
 
         def maya_quit_callback(self, *args):
             from smks_kabaret.flow.actors import Run_Action
