@@ -20,6 +20,9 @@ from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.reversion_file import ReversionSystem
 from smks_studio.flow.common.file.versa_file import VersaSystem
 
+from smks_studio.flow.common.dispatcher.muster import Muster
+from smks_studio.flow.common.dispatcher.deadline import Deadline
+
 from smks_studio.flow.common.prod_trackers.aquarium import AquariumClient
 from smks_studio.flow.common.prod_trackers.kitsu import KitsuClient
 from smks_studio.flow.common.task.status import SmksTaskStatuses
@@ -205,6 +208,8 @@ class VersioningSystemChoice(flow.values.ChoiceValue):
 
 class VersioningSettings(SmksObject):
 
+    ICON = "history"
+
     system = flow.Param(VersioningSystemChoice.DEFAULT, VersioningSystemChoice)
     reversion_system = flow.Child(ReversionSystem)
     versa_system = flow.Child(VersaSystem)
@@ -252,8 +257,29 @@ class ProdTrackerSettings(SmksObject):
     def is_enabled(self):
         return self.system.get() != self.system.NONE
 
+    def _fill_ui(self, ui):
+        super(ProdTrackerSettings, self)._fill_ui(ui)
+        ui["ICON"] = self.kitsu.ICON
+
+
+class DispatcherChoice(flow.values.ChoiceValue):
+    MUSTER, DEADLINE = "Muster", "Deadline"
+    CHOICES = [MUSTER, DEADLINE]
+    DEFAULT = DEADLINE
+
+
+class DispatcherSettings(SmksObject):
+
+    ICON = "dependency"
+
+    system = flow.Param(DispatcherChoice.DEFAULT, DispatcherChoice)
+    muster = flow.Child(Muster)
+    deadline = flow.Child(Deadline)
+
 
 class ServerSettings(SmksObject):
+
+    ICON = "local_mode"
 
     write_server_path = flow.Param("//Servervdb/VBS")
     read_server_path = flow.Param("//windfs.supamonks.local/Racine-DFS/Dossier-VDB")
@@ -286,6 +312,7 @@ class Admin(SmksObject):
     versioning_system = flow.Child(VersioningSettings)
     server_settings = flow.Child(ServerSettings)
     production_tracker = flow.Child(ProdTrackerSettings)
+    dispatcher = flow.Child(DispatcherSettings)
     task_statuses = flow.Child(SmksTaskStatuses)
     asset_types = flow.Child(AssetTypes)
 

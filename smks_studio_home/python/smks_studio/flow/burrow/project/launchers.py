@@ -1,18 +1,11 @@
 # lib imports
 
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksAction, SmksRelative
 
 from smks_studio.flow.supalib.browser import OpenLibraryBrowserAction, get_default_library
-from smks_studio.flow.muster import OpenMusterConsoleAction
+from smks_studio.flow.common.dispatcher.muster import OpenMusterConsoleAction
 
 from smks_studio.flow.common.action.standalones import *
-
-
-class OpenMusterAction(OpenMusterConsoleAction):
-
-    def run(self, button):
-        self._muster = self.root().project().muster
-        super(OpenMusterAction, self).run(button)
 
 
 class Launchers(SmksObject):
@@ -44,7 +37,7 @@ class Launchers(SmksObject):
     vrak = flow.Child(OpenEmptyVrakAction).ui(group='Others')
     houdini = flow.Child(OpenEmptyHoudiniAction).ui(group='Others', hidden=OpenEmptyHoudiniAction.get_default_executable('') is None)
     houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='Others', hidden=OpenHoudiniCoreAction.get_default_executable('') is None)
-    muster = flow.Child(OpenMusterAction).ui(group='Others')
+    dispatcher = SmksRelative(default_type=SmksAction).ui(group='Others')
     video_converter = flow.Child(OpenVideoConverter).ui(group='Others')
     color_space_converter = flow.Child(ColorSpaceConvertAction).ui(group='Others')
     make_tx = flow.Child(MakeTXAction).ui(group='Others')
@@ -57,3 +50,10 @@ class Launchers(SmksObject):
 
     def get_library(self):
         return get_default_library(self.root())
+
+    def get_child_relative_oid(self, relation):
+        if relation is Launchers.dispatcher:
+            try:
+                return self.root().project().dispatcher().open_monitor.oid()
+            except AttributeError:
+                return self.root().project().dispatcher().open_console.oid()

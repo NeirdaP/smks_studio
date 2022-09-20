@@ -22,7 +22,7 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.action.images import MrViewerBABs, PDPlayerVersions
 from smks_studio.flow.common.browsing.browser import FolderBrowser
-from smks_studio.flow.muster import submit as muster_submit
+from smks_studio.flow.common.dispatcher import submit as muster_submit
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from smks_studio.utils.python import get_call_script
 
@@ -236,7 +236,7 @@ class CamNamesValue(muster_submit.CamNamesValue):
 
     def get_default_value(self):
         v = ['CAMERA_id*:camera']
-        shot = self.get_muster_group().get_shot()
+        shot = self.get_dispatcher_group().get_shot()
         if shot is not None:
             v = ' '.join(shot.casting.get_blast_camera_names())
         return v
@@ -293,8 +293,8 @@ class BlastParams(SmksObject):
             return
         return super(BlastParams, self).compute_child_value(child_value)
 
-    def get_muster_group(self):
-        return self._parent.get_muster_group()
+    def get_dispatcher_group(self):
+        return self._parent.get_dispatcher_group()
 
     def playblast_dialog(self):
         from qtpy import QtWidgets
@@ -443,7 +443,7 @@ class SubmitBlastAction(RunJobAction):
 
     CANCEL, OK, WITH_LAST_PARAM = 'Cancel', 'Submit', 'Submit with last params'
 
-    def get_muster_group(self):
+    def get_dispatcher_group(self):
         return self._blast_submit_group
 
     def _get_jobs(self, button):
@@ -479,14 +479,14 @@ class SubmitBlastAction(RunJobAction):
         return self.blast_settings.as_dict()
 
 
-class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
+class BlastSubmitJobs(muster_submit.DispatcherSubmitGroup):
 
     ICON = 'object'
 
     _anim = flow.Parent()
 
     submit = flow.Child(SubmitMusterAction).ui(hidden=True, label="Muster Submit")
-    jobs = flow.Child(muster_submit.MusterJobs).ui(hidden=True)
+    jobs = flow.Child(muster_submit.DispatcherJobs).ui(hidden=True)
     local_submit = flow.Child(SubmitBlastAction).ui(label="Local Submit")
     maya_jobs = flow.Child(BlastRenderJobs)
 
@@ -532,11 +532,9 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
         env['MAYA_VP2_DEVICE_OVERRIDE'] = 'VirtualDeviceDx11'  # force usage of DirectX 11 instead of OpenGL
         return env
 
-    def _submit_job(
-            self, muster, project_name, project_tools_path, dept,
-            scene_object, vrak_object, output_path, maya_project_path,
-            settings_dict, environment, muster_template_params, inherit_previous_render
-    ):
+    def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
+                    vrak_object, render_folders, project_path, settings_dict, environment,
+                    inherit_previous_render,  job_start_callback_oid, job_end_callback_oid):
 
         pools = settings_dict['job.pool']
         priority = settings_dict['job.priority']
@@ -556,7 +554,7 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
         ])
         env = self.get_env()
 
-        job_ids = muster.submit_script_job(
+        job_ids = dispatcher.submit_script_job(
             scene_object,
             r"I:/bin/Python273_KBR/python.exe", args, dept, scene_object, env=env, pools=pools,
             priority=priority, packet_size=packet_size, paused=paused

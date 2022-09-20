@@ -16,7 +16,10 @@ def watch_and_wait_process(process, on_process_ended=None, timeout=-1, check_io=
         while process and process.poll() is None:
             time.sleep(0.5)
             if check_io:
+                process.stdin.write(b'\n')
+                process.stdin.flush()
                 for stream in [process.stdout, process.stderr]:
+                    stream.flush()
                     line = stream.readline()
                     while line:
                         line = line.decode("latin1")

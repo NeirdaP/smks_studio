@@ -11,10 +11,13 @@ if __name__ == '__main__':
     oid = sys.argv[1]
     args = json.loads(sys.argv[2])
     kwargs = dict()
+    if type(args) is dict:
+        kwargs = args
+        args = list()
 
     try:
-        import kabaret
-    except ImportError:
+        import gazu  # check if we can import smks_studio dependencies
+    except ImportError:  # if not install virtual env smks_env
         install_python_environment()
 
     from kabaret.app.session import KabaretSession
@@ -34,5 +37,3 @@ if __name__ == '__main__':
         oid, method, args, kwargs
     ))
     session.cmds.Flow.call(oid, method, args, kwargs)
-
-

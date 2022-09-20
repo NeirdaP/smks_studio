@@ -19,7 +19,7 @@ from .shot_task import ShotTask
 from .render import RenderFolders, RenderFolder, RenderChoice, LayerChoice
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.file.nuke import NukeScript
-from smks_studio.flow.muster import submit as muster_submit
+from smks_studio.flow.common.dispatcher import submit as muster_submit
 from ..settings import CompExtensionValue
 
 # smks_studio.flow.organ imports
@@ -287,7 +287,7 @@ class NukeRenderNodeNamesSettingsValue(NukeWriteNodesChoices):
         return self._comp_task.script
 
 
-class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
+class NukeRenderSettingsGroup(muster_submit.DispatcherSettingsGroup):
     render_node_names = flow.Param(
         [],
         NukeRenderNodeNamesSettingsValue
@@ -339,7 +339,7 @@ class CompExtensionSettingsValue(muster_submit.SettingValue, CompExtensionValue)
         return [''] + super(CompExtensionSettingsValue, self).choices()
 
     def get_default_value(self):
-        return self.get_muster_group().get_default_extension()
+        return self.get_dispatcher_group().get_default_extension()
 
 
 class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
@@ -382,7 +382,7 @@ You can change the following Job parameters:
         self.version.set_new_version()
 
     def get_shot(self):
-        return self._muster_group.render.shot
+        return self._dispatcher_group.render.shot
 
     def get_montage(self):
         return self.get_shot().montage
@@ -427,7 +427,7 @@ You can change the following Job parameters:
             raise error
 
 
-class CompMusterSubmit(muster_submit.MusterSubmitGroup):
+class CompDispatcherSubmit(muster_submit.DispatcherSubmitGroup):
     comp = flow.Parent()
 
     goto_settings = flow.Child(GoToRenderSettingsAction)
@@ -467,18 +467,16 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
     def get_project_path(self):
         return ''
 
-    def _submit_job(
-            self, muster, project_name, project_tools_path, dept,
-            script_object, vrak_object, render_folders, project_path,
-            settings_dict, environment, muster_template_params, inherit_previous_render
-    ):
+    def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
+                    vrak_object, render_folders, project_path, settings_dict, environment,
+                    inherit_previous_render,  job_start_callback_oid, job_end_callback_oid):
 
         version = settings_dict['version']
         render_node_names = settings_dict['render.render_node_names']
         first = settings_dict['sequence.first']
         last = settings_dict['sequence.last']
         step = settings_dict['sequence.step']
-        image_extension = settings_dict['sequence.extension']
+        image_extension = settings_dict['sequence.extension'] or self.get_default_extension()
         width = settings_dict['image.width']
         height = settings_dict['image.height']
         color_space = settings_dict['image.color_space']
@@ -489,15 +487,15 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
 
         template_id = int(environment.muster_template.get_template_id())
 
-        job_ids = muster.submit_nuke_job(
-            template_id, dept, project_tools_path,
-            script_object, render_folders, version,
-            render_node_names=render_node_names,
-            first=first, last=last, step=step, image_extension=image_extension,
-            width=width, height=height, color_space=color_space, environment=environment,
-            template_params=muster_template_params,
-            pools=pools, priority=priority, packet_size=packet_size, paused=paused, all_in_one=False
-        )
+        job_ids = dispatcher.submit_nuke_job(template_id, dept, project_tools_path, scene_object,
+                                             render_folders, version,
+                                             render_node_names=render_node_names, first=first,
+                                             last=last, step=step, image_extension=image_extension,
+                                             environment=environment, width=width, height=height,
+                                             color_space=color_space, pools=pools,
+                                             priority=priority, packet_size=packet_size,
+                                             paused=paused, all_in_one=False, job_name_prefix="",
+                                             job_name_suffix="")
         self.comp.layers.touch()
         return job_ids
 
@@ -886,6 +884,8 @@ class InitCompJob(NukeLocalJob):
         from smks_studio.flow.common.dcc_scripts.nuke.smks_nodes import configure_write_node
         from smks_studio.flow.common.dcc_scripts.nuke import utils
 
+        worker.set_log_filename(self.get_log_filename())
+
         comp = self._comp.script
         comp_script = comp.path().replace('\\', '/')
 
@@ -1157,7 +1157,7 @@ class Comp(ShotTask):
     submit = SmksRelative(default_type=flow.Action).ui(label="Submit Muster...")
     submit_local = SmksRelative(default_type=flow.Action).ui(label="Submit Local...")
 
-    muster_render_jobs = flow.Child(CompMusterSubmit)  # type: CompMusterSubmit
+    muster_render_jobs = flow.Child(CompDispatcherSubmit)  # type: CompDispatcherSubmit
     local_render_jobs = flow.Child(NukeRenderLocalJobs)  # type: NukeRenderLocalJobs
 
     tools = flow.Child(CompContextTools).ui(hidden=True)

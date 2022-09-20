@@ -271,10 +271,12 @@ class VersaSystem(VersioningSystem):
         file = file.path()
         return self.send_command('can_publish "%s"' % file)
 
-    def publish(self, file, message, also_validate):
+    def publish(self, file, message, also_validate, version_name=""):
         from subprocess import list2cmdline
 
         versions = []
+        if version_name:
+            versions.append(version_name)
         if also_validate:
             versions.append(self.get_valid_version())
         data = json.dumps({'author': getpass.getuser(), 'message': message.replace('\\', '/'),
@@ -284,6 +286,11 @@ class VersaSystem(VersioningSystem):
     def revision_is_valid(self, file, rev_id):
         versions = dict(self.send_command("revision_versions %s" % rev_id))
         return self.get_valid_version() in versions
+
+    def get_version_from_path(self, path):
+        if os.path.isdir(path):
+            return path.rsplit('.', 1)[-1]
+        return path.rsplit('.', 2)[-2]
 
     def get_version_revision(self, file, version_id):
         file = file.path()
