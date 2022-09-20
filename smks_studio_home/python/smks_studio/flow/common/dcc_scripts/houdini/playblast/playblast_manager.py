@@ -1,11 +1,10 @@
 import contextlib
 import os
 
-from smks_studio.flow.common.dcc_scripts.playblast.playblast_manager import \
-    PlayblastManager, PlayblastError, BlastInfos, AmbientOcclusionDisplayOption, \
-    MotionBlurDisplayOption, AntiAliasingDisplayOption, DepthOfFieldDisplayOption
-
 from smks_studio.flow.common.dcc_scripts.houdini import utils
+from smks_studio.flow.common.dcc_scripts.playblast.playblast_manager import \
+    PlayblastManager, PlayblastError, BlastInfo, AmbientOcclusionDisplayOption, \
+    MotionBlurDisplayOption, AntiAliasingDisplayOption, DepthOfFieldDisplayOption
 
 
 class HoudiniAmbientOcclusionDisplayOption(AmbientOcclusionDisplayOption):
@@ -77,6 +76,8 @@ class HoudiniBlastManager(PlayblastManager):
         HoudiniDepthOfFieldDisplayOption,
     )
 
+    DEFAULT_BG_COLOR = "Light"
+
     def __init__(self, montage_range_value, play_seq_action, play_movie_action, publish_blast_action,
                  default_camera, local_path, scene_path):
         """
@@ -89,8 +90,9 @@ class HoudiniBlastManager(PlayblastManager):
         :param local_path: destination of blast in local machine
         :param scene_path: maya scene path
         """
-        super(HoudiniBlastManager, self).__init__(montage_range_value, play_seq_action, play_movie_action, publish_blast_action,
-                 default_camera, local_path, scene_path)
+        super(HoudiniBlastManager, self).__init__(montage_range_value, play_seq_action, play_movie_action,
+                                                  publish_blast_action,
+                                                  default_camera, local_path, scene_path)
 
         self.montage_range_value = montage_range_value
         self.play_seq_action = play_seq_action
@@ -101,25 +103,26 @@ class HoudiniBlastManager(PlayblastManager):
         self.local_path = local_path
         self.scene_path = os.path.abspath(scene_path)
 
-    def _get_hou(self):
+    @staticmethod
+    def _get_hou():
         try:
             import hou
         except ImportError:
             raise PlayblastError("You cannot blast outside of Houdini.")
         return hou
 
-    def _do_blast(self, blast_type, blast):
+    def do_blast(self, blast_type, blast):
         """
-        :param type: must be one of MOV / SEQ
-        :param (BlastInfos) blast: object that contain all the UI setting parameters
+        :param blast_type: must be one of MOV / SEQ
+        :param (BlastInfo) blast: object that contain all the UI setting parameters
         """
         path = blast.get_file_path().split('.', 1)[0]
 
         blast = (
-                path, blast_type, blast.camera, blast.sounds, blast.start, blast.end, blast.display_types,
-                blast.bg_color, blast.display_options,
-                blast.hud_options, blast.display_grid, blast.width, blast.height, blast.scale
-                )
+            path, blast_type, blast.camera, blast.sounds, blast.start, blast.end, blast.display_types,
+            blast.bg_color, blast.display_options,
+            blast.hud_options, blast.display_grid, blast.width, blast.height, blast.scale
+        )
 
         self._do_one_blast(*blast)
 
@@ -158,7 +161,7 @@ class HoudiniBlastManager(PlayblastManager):
             self._restore_background_overrides(restore_data)
             self._restore_camera(restore_data)
 
-    def _do_one_blast(self, path, type, camera, sounds, start, end, display_types, bg_color,
+    def _do_one_blast(self, path, blast_type, camera, sounds, start, end, display_types, bg_color,
                       display_options, hud_options, display_grid, width, height, scale):
 
         hou = self._get_hou()
@@ -179,8 +182,11 @@ class HoudiniBlastManager(PlayblastManager):
             flip_book_settings.resolution((width, height))
             visible_types_value = getattr(hou.flipbookObjectType, display_types)
             flip_book_settings.visibleTypes(visible_types_value)
+            flip_book_settings.outputToMPlay(False)
+
             if viewport_settings.ambientOcclusion:
                 viewport_settings.setLighting(hou.viewportLighting.HighQuality)
+
             scene.flipbook(scene.curViewport(), flip_book_settings)
 
     def _apply_playblast_display_options(self, display_options):
@@ -225,11 +231,9 @@ class HoudiniBlastManager(PlayblastManager):
 
     def get_history(self):
         self._assert_current_scene()
-        return BlastInfos.get_history(self.local_path)
+        return BlastInfo.get_history(self.local_path)
 
-    def check_context(self, type, camera, sounds, start, end, width, height,
-                      scale, bg_color,
-                      display_types, display_options, hud_options, use_sequencer=False, display_grid=False):
+    def check_context(self, **kwargs):
         self._get_hou()
 
         try:
@@ -246,9 +250,6 @@ class HoudiniBlastManager(PlayblastManager):
             "Dark": (0, 0, 0),
             "Grey": (180, 180, 180)
         }
-
-    def get_default_bg_color(self):
-        return "Light"
 
     def get_frame_rate(self):
         from smks_studio.flow.common.dcc_scripts.houdini import utils
@@ -279,13 +280,15 @@ class HoudiniBlastManager(PlayblastManager):
         return restore_data
 
     def _apply_background_overrides(self, bg_color_name):
+        import hou
+
         if not bg_color_name:
             return {}
-        import hou
         restore_data = {"color_scheme": utils.get_viewport_settings().colorScheme()}
 
-        cmd = "utils.get_viewport_settings().setColorScheme(hou.viewportColorScheme.{})".format(bg_color_name)
-        exec(cmd)
+        color = getattr(hou.viewportColorScheme, bg_color_name)
+        utils.get_viewport_settings().setColorScheme(color)
+
         return restore_data
 
     def _restore_background_overrides(self, restore_data):
