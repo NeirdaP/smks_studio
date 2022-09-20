@@ -314,9 +314,9 @@ class Polish(ShotTask):
         self.render.create_new_version(version, False)
         path = vs_system.get_path(self.render, version=version, in_repo=False)
 
-        first_frame = os.path.join(path, '%s.%04i.png' % (os.path.basename(path), first_frame))
-        with open(first_frame, 'w') as fh:
-            fh.write('#\n# Template file name done by Kabaret\n#\n\n')
+        # first_frame = os.path.join(path, '%s.%04i.png' % (self.render.path_basename(), first_frame))
+        # with open(first_frame, 'w') as fh:
+        #     fh.write('#\n# Template file name done by Kabaret\n#\n\n')
         logger.info("The new render folder has been created, here is the path to use:\n%s"
                     % self.render.get_folder_path())
         return path
