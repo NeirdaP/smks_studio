@@ -342,7 +342,7 @@ class Deadline(Dispatcher):
         global_job_env['SMKS_RENDER_OUT_WIDTH'] = str(width)
         global_job_env['SMKS_RENDER_OUT_HEIGHT'] = str(height)
         global_job_env['SMKS_RENDER_OUT_CONFIG_NAME'] = image_extension
-        global_job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
+        global_job_env['SMKS_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
 
         frames = self.format_frames_value_from_range(first, last, step)
 

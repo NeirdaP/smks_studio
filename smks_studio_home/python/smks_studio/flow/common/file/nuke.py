@@ -93,7 +93,7 @@ class NukeScript(File):
         os.environ['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
         os.environ['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
         os.environ['SMKS_RENDER_OUT_CONFIG_NAME'] = image_extension
-        os.environ['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
+        os.environ['SMKS_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
 
         nuke_render_step = 0
         nuke_render_end = (end - start) * len(write_nodes)
