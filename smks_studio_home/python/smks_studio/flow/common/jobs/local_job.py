@@ -701,7 +701,8 @@ class NukeLocalJob(LocalJob):
     def get_environment_dict(self):
         env_dict = super(NukeLocalJob, self).get_environment_dict()
         if "NUKE_PATH" in env_dict:
-            del env_dict["NUKE_PATH"]  # do not load plugins, too slow
+            # do not load plugins, too slow
+            env_dict["NUKE_PATH"] = env_dict["NUKE_PATH"].split(';', 1)[0]
         return env_dict
 
     def submit(self):
