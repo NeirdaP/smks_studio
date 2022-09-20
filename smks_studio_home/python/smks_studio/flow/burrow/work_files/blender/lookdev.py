@@ -623,14 +623,11 @@ class LookdevContext(BlenderContext):
     def __init__(self, parent, name):
         super(LookdevContext, self).__init__(parent, name)
         self.file = self._work.file
-        print("Coin Coin")
 
     def load(self):
         import bpy
         from bpy.app.handlers import persistent
         super(LookdevContext, self).load()
-
-        print("Pouet Pouet")
 
         if not os.environ.get("SMKS_BLENDER_USE_SCENE_SETTINGS", "True") == "True":
             if not bpy.app.background:

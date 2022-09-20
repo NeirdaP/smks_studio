@@ -236,7 +236,7 @@ class CamNamesValue(muster_submit.CamNamesValue):
 
     def get_default_value(self):
         v = ['CAMERA_id*:camera']
-        shot = self.get_muster_group().get_shot()
+        shot = self.get_dispatcher_group().get_shot()
         if shot is not None:
             v = ' '.join(shot.casting.get_blast_camera_names())
         return v
@@ -293,8 +293,8 @@ class BlastParams(SmksObject):
             return
         return super(BlastParams, self).compute_child_value(child_value)
 
-    def get_muster_group(self):
-        return self._parent.get_muster_group()
+    def get_dispatcher_group(self):
+        return self._parent.get_dispatcher_group()
 
     def playblast_dialog(self):
         from qtpy import QtWidgets
@@ -443,7 +443,7 @@ class SubmitBlastAction(RunJobAction):
 
     CANCEL, OK, WITH_LAST_PARAM = 'Cancel', 'Submit', 'Submit with last params'
 
-    def get_muster_group(self):
+    def get_dispatcher_group(self):
         return self._blast_submit_group
 
     def _get_jobs(self, button):

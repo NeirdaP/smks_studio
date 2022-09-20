@@ -81,6 +81,7 @@ def prepare_write_node(write_node):
 
     out_sequence = os.environ.get("SMKS_RENDER_OUT_PATH_%s" % write_node.name())
     print_nuke("SMKS_RENDER_OUT_PATH_%s" % write_node.name())
+    extension = write_node['file_type'].value()
 
     if out_sequence:
         out_sequence = out_sequence.replace('__MUSTERENV_EQUAL__', '=')
@@ -93,7 +94,6 @@ def prepare_write_node(write_node):
 
         out_sequence = out_sequence.replace('#', '%04d')
 
-        extension = write_node['file_type'].value()
         if not out_config_name:
             if not out_sequence.endswith(extension):
                 out_sequence += '.' + extension
@@ -110,7 +110,7 @@ def prepare_write_node(write_node):
     if width and height:
         set_resolution(write_node, width, height)
 
-    if out_config_name:
+    if not extension and out_config_name:
         config = OutConfig.get_config(out_config_name)
         config.apply(write_node)
 
@@ -121,6 +121,8 @@ def prepare_write_node(write_node):
         else:
             color_space = "Output/Output - " + color_space
         write_node['colorspace'].setValue(color_space)
+    write_node["views"].setValue("main")
+    print(write_node)
 
 
 def get_main_script():

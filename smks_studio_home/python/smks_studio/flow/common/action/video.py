@@ -423,6 +423,8 @@ class ConvertVideo(object):
             if is_image(file):
                 if not pattern_base:
                     pattern = get_ffmpeg_sequence_pattern(file)
+                    # frame number is flagged with string format character
+                    # like %04d
                     pattern_base = pattern.split('%', 1)[0]
                 if file.startswith(pattern_base):
                     frame = get_frame_id(file)

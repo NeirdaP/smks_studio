@@ -201,11 +201,11 @@ class CompExtensionSettingsValue(muster_submit.SettingValue, CompExtensionValue)
         return [''] + super(CompExtensionSettingsValue, self).choices()
 
     def get_default_value(self):
-        return self.get_muster_group().get_default_extension()
+        return self.get_dispatcher_group().get_default_extension()
 
 
 class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
-    # extension = flow.Param('', CompExtensionSettingsValue).ui(placeholder='Film settings by default')
+    extension = flow.Param('', CompExtensionSettingsValue).ui(placeholder='Film settings by default')
 
     set_default = flow.Child(muster_submit.SetDefaultValueAction)
 
@@ -214,7 +214,7 @@ class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
             (self.first.name(), self.first),
             (self.last.name(), self.last),
             (self.step.name(), self.step),
-            # (self.extension.name(), self.extension),
+            (self.extension.name(), self.extension),
         ])
 
 
@@ -349,7 +349,7 @@ class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
         first = settings_dict['sequence.first']
         last = settings_dict['sequence.last']
         step = settings_dict['sequence.step']
-        image_extension = ""  # settings_dict['sequence.extension'] --> let artist configure
+        image_extension = settings_dict['sequence.extension']
         width = settings_dict['image.width']
         height = settings_dict['image.height']
         color_space = settings_dict['image.color_space']

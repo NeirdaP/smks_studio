@@ -270,6 +270,10 @@ class SmksProject(SmksObject, FolderMixin):
         """
         Use the template folder configured in cross-project settings to
         create and fill project folder
+
+        Also clone the git repo in the SYSTEM folder to have a server version
+        of smks_studio specific to the project (used by the render farm)
+
         :param progress_visitor: not used for now, need a refactor of
         copy_folder progression first
         """
@@ -295,6 +299,8 @@ class SmksProject(SmksObject, FolderMixin):
             # subprocess.check_call(["cmd", "/C", rights_bat, project_folder])
             logging.getLogger("kabaret.smks_studio.burrow").info("Project initialization completed")
 
+        # Clone Smks Repo
+        # detect branch version
         repo_path = os.path.dirname(smks_studio.__file__)
         repo_url = subprocess.check_output(["git", "remote", "get-url", "origin"], cwd=repo_path)
         branch = subprocess.check_output(
@@ -302,6 +308,9 @@ class SmksProject(SmksObject, FolderMixin):
             cwd=repo_path
         )
 
+        # clone repo
+        # we do not copy the folder, because if a dev run the init_folders, it
+        # will copy some shitty stuff and may be heavy for nothing
         repo_url = repo_url.decode().strip().replace("gitlab", "supamonks:supamonk09,@gitlab")
         branch = branch.decode().rsplit('/', 1)[-1].strip()
         new_repo_path = os.path.join(self.get_system_path(), "smks_studio")
