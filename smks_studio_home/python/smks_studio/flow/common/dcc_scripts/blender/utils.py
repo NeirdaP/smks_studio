@@ -1123,7 +1123,7 @@ def get_roots_from_collection(collection):
     :rtype: list[bpy.types.Object]
     """
     roots = []
-    to_visit = [collection]  # list[bpy.types.Collection]
+    to_visit = [collection]
 
     while not roots and to_visit:
         new_cols = []
@@ -1135,7 +1135,7 @@ def get_roots_from_collection(collection):
         to_visit = new_cols
 
     if not roots:
-        to_visit = [collection]  # list[bpy.types.Collection]
+        to_visit = [collection]
         while not roots and to_visit:
             new_cols = []
 
