@@ -108,17 +108,6 @@ class LookdevTask(AssetDispatcherTask):
             BlenderActorRenderProxy, BlenderActorRenderUHI
         ]
 
-    def get_render_folder(self, basename, create=True):
-        name = self.make_folder_key(basename)
-        try:
-            render = self.products.get_mapped(name)
-        except flow.MappedNameError:
-            if create:
-                render = self.products.direct_add_product(name, BlenderLookdevRenderProduct)
-            else:
-                raise KeyError("There is no folder with name %r" % basename)
-        return render.folder
-
     def available_work_types(self):
         return [BlenderLookdevWork]
 
@@ -145,13 +134,9 @@ class LookdevTask(AssetDispatcherTask):
         from . import SetTask
         from .actors import (
             ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaGPUActor,
-            MayaAnimActor,
-            BlenderActorRenderHI,
-            BlenderActorRenderMD,
-            BlenderActorRenderLO,
-            BlenderActorRenderMDLO,
-            BlenderActorRenderMDHI
-            , SceneDescriptionActor
+            MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderMD,
+            BlenderActorRenderLO, BlenderActorRenderMDLO, BlenderActorRenderMDHI,
+            SceneDescriptionActor
         )
 
         super(LookdevTask, self).on_validate(validated)

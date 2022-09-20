@@ -351,7 +351,7 @@ class Muster(Dispatcher):
         logger = logging.getLogger('kabaret.smks_studio.muster')
         messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
-        # Muster API in no unicode compatible :/
+        # Muster API is no unicode compatible :/
         dept = str(dept)
         version = str(version)
         maya_project_path = str(maya_project_path)
@@ -442,7 +442,7 @@ class Muster(Dispatcher):
     ):
         from .worker import submit_job
 
-        # Muster API in no unicode compatible :/
+        # Muster API is no unicode compatible :/
         dept = str(dept)
         version = str(version)
         maya_project_path = str(maya_project_path)
@@ -468,7 +468,7 @@ class Muster(Dispatcher):
             for render_layer in render_layers:
                 job = dict()
                 img_basename = scene_basename + '-Render_' + render_layer
-                output_folder = render_folders.get_folder(img_basename, True)
+                output_folder = render_folders.get_render_folder(img_basename, True)
 
                 destination_folder, layer_version = self.get_versioned_path(output_folder, version)
 
@@ -521,7 +521,7 @@ class Muster(Dispatcher):
         logger = logging.getLogger('kabaret.smks_studio.muster')
         messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
-        # Muster API in no unicode compatible :/
+        # Muster API is no unicode compatible :/
         dept = str(dept)
         version = str(version)
         pools = str(pools)
@@ -590,7 +590,7 @@ class Muster(Dispatcher):
                 job['extra'] = '-X ' + render_node_name
                 jobs.append(job)
                 img_basename = script_basename + '-Render_' + render_node_name
-                output_folder = render_folders.get_folder(img_basename, True)
+                output_folder = render_folders.get_render_folder(img_basename, True)
                 folder_oid = "/".join(str(output_folder.oid()).split("/")[:-1])
                 job["specific_params"] = {"SMKS_FOLDER_OID": ("string", folder_oid)}
 
@@ -623,7 +623,7 @@ class Muster(Dispatcher):
         import json
         from .worker import submit_job
 
-        # Muster API in no unicode compatible :/
+        # Muster API is no unicode compatible :/
         dept = str(dept)
         pools = str(pools)
         project_name = str(self.root().project().name())
@@ -679,7 +679,7 @@ class Muster(Dispatcher):
         logger = logging.getLogger('kabaret.smks_studio.muster')
         messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
-        # Muster API in no unicode compatible :/
+        # Muster API is no unicode compatible :/
         dept = str(dept)
         pools = str(pools)
         cam_name = str(cam_name)

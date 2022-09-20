@@ -746,6 +746,9 @@ class VrakRenderSettingsGroup(VrakSettingsGroup):
 
 
 class JobSettingsGroup(DispatcherSettingsGroup):
+    """
+    Settings for job management
+    """
 
     pool = flow.Param("SUPAFARM", PoolValue)
     priority = flow.Param(1, PriorityValue)

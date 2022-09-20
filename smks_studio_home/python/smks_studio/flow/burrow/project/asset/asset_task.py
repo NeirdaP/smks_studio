@@ -364,10 +364,11 @@ class AssetProductTask(ProductTask):
 
     def get_render_folder(self, basename, create=True):
         """
-        For render job, get a folder for the given pass
-        :param basename: render folder basename
+        For Dispatcher, get the folder object which correspond to the given
+        basename, if it does not exist, it will be created if create is True
+        :param basename:
         :param create: if True creates the render folder
-        :rtype: smks_studio.flow.common.file.reviewable.ReviewableFolder
+        :rtype: smks_studio.flow.burrow.products.images.render.RenderFolder
         """
         from smks_studio.flow.burrow.products.images.render import RenderProduct
 
@@ -375,8 +376,12 @@ class AssetProductTask(ProductTask):
         try:
             render = self.products.get_mapped(name)
         except flow.MappedNameError:
+            render_product_type = next(
+                product_type for product_type in self.available_product_types()
+                if issubclass(product_type, RenderProduct)
+            )
             if create:
-                render = self.products.direct_add_product(name, RenderProduct)
+                render = self.products.direct_add_product(name, render_product_type)
             else:
                 raise KeyError("There is no folder with name %r" % basename)
         return render.folder

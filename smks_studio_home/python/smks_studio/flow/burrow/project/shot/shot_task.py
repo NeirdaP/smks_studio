@@ -736,7 +736,7 @@ class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
     def make_folder_key(self, name):
         return name.replace('.', '').replace('-', '_')
 
-    def get_folder(self, basename, create=True):
+    def get_render_folder(self, basename, create=True):
         """
         For Dispatcher, get the folder object which correspond to the given
         basename, if it does not exist, it will be created if create is True
@@ -768,7 +768,7 @@ class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
         :param create: if True creates the render folder
         """
         basename = self.make_folder_name(scene_basename, render_name)
-        return self.get_folder(basename, create)
+        return self.get_render_folder(basename, create)
 
     def make_folder_name(self, scene_basename, render_name):
         """

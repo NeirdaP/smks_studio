@@ -339,4 +339,10 @@ class Dispatcher(SmksObject):
         raise NotImplementedError()
 
     def get_job_info(self, job_id):
+        """
+        make a dict containing some job info
+        may contain "name", "output_folder" and "output_folder_oid"
+        :param job_id: id to use to get the job from the dispatcher API
+        :rdict: dict
+        """
         raise NotImplementedError()
