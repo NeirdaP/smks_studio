@@ -2373,13 +2373,14 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
             max_bb = [0, 0, 0, 0, 0, 0]
 
             print(namespace)
-            if not cmds.objExists("%sRN" % namespace, ):
+            if not cmds.objExists("{}RN".format(namespace)):
                 messager('%s : cannot find reference node' % namespace)
                 namespaces_list.remove(namespace)
                 continue
 
             # create the asset bbox
-            for shape in cmds.ls(cmds.referenceQuery("%sRN" % namespace, nodes=True), l=True, et=("mesh", "gpuCache")):
+            for shape in cmds.ls(cmds.referenceQuery("{}RN".format(namespace), nodes=True), l=True,
+                                 et=("mesh", "gpuCache")):
                 for transform in cmds.listRelatives(shape, parent=True, type="transform", f=True):
 
                     for n, coord in enumerate(cmds.xform(transform, q=True, bb=True, ws=True)):

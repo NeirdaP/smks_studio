@@ -152,8 +152,6 @@ class MayaBlastManager(PlayblastManager):
     )
     ALL_DISPLAY_TYPES = _DISPLAY_TYPE_TO_MENU_NAME.keys()
 
-    DEFAULT_BG_COLOR = "Light Grey"
-
     def __init__(self,
                  montage_range_value,
                  play_seq_action,
@@ -212,6 +210,9 @@ class MayaBlastManager(PlayblastManager):
             camera = maya.cmds.modelPanel(model_panel, q=True, camera=True)
 
         return camera
+
+    def get_default_bg_color(self):
+        return "Light Grey"
 
     def _assert_current_scene(self):
         maya = self._get_maya()
@@ -579,12 +580,12 @@ class MayaBlastManager(PlayblastManager):
             except RuntimeError:
                 pass  # I don't know why but Maya say 'headsUpDisplayLabels' is an unknown display color name
         else:
-            def heads_up_display(name, **kwargs):
+            def headsUpDisplay(name, **kwargs):
                 if 'buttonWidth' in kwargs:
                     del kwargs['buttonWidth']
                 return maya.cmds.headsUpDisplay(name, **kwargs)
 
-            display_class = heads_up_display
+            display_class = headsUpDisplay
 
         if hud_options.get('text_color'):
             color_index = maya.cmds.displayColor('headsUpDisplayLabels', q=True, dormant=True)
@@ -619,25 +620,25 @@ class MayaBlastManager(PlayblastManager):
         cam = restore_data.get('cam')
 
         if cam:
-            pan_zoom_enabled = restore_data.get('cam.pan_zoom_enabled')
-            if pan_zoom_enabled is not None:
-                maya.cmds.setAttr(cam + '.pan_zoom_enabled', pan_zoom_enabled)
+            panZoomEnabled = restore_data.get('cam.panZoomEnabled')
+            if panZoomEnabled is not None:
+                maya.cmds.setAttr(cam + '.panZoomEnabled', panZoomEnabled)
 
             overscan = restore_data.get('cam.overscan')
             if overscan is not None:
                 maya.cmds.camera(cam, e=True, overscan=overscan)
 
-            display_resolution = restore_data.get('cam.display_resolution')
-            if display_resolution is not None:
-                maya.cmds.camera(cam, e=True, displayResolution=display_resolution)
+            displayResolution = restore_data.get('cam.displayResolution')
+            if displayResolution is not None:
+                maya.cmds.camera(cam, e=True, displayResolution=displayResolution)
 
-            horizontal_film_offset = restore_data.get('cam.horizontal_film_offset')
-            if horizontal_film_offset is not None:
-                maya.cmds.camera(cam, e=True, horizontalFilmOffset=horizontal_film_offset)
+            horizontalFilmOffset = restore_data.get('cam.horizontalFilmOffset')
+            if horizontalFilmOffset is not None:
+                maya.cmds.camera(cam, e=True, horizontalFilmOffset=horizontalFilmOffset)
 
-            vertical_film_offset = restore_data.get('cam.vertical_film_offset')
-            if vertical_film_offset is not None:
-                maya.cmds.camera(cam, e=True, verticalFilmOffset=vertical_film_offset)
+            verticalFilmOffset = restore_data.get('cam.verticalFilmOffset')
+            if verticalFilmOffset is not None:
+                maya.cmds.camera(cam, e=True, verticalFilmOffset=verticalFilmOffset)
 
     def _restore_display_overrides(self, restore_data):
         model_panel = restore_data.get('model_panel')
@@ -652,9 +653,9 @@ class MayaBlastManager(PlayblastManager):
     def _restore_background_overrides(self, restore_data):
         maya = self._get_maya()
 
-        display_rgb_color = restore_data.get('display_rgb_color')
-        if display_rgb_color:
-            for param, value in display_rgb_color.items():
+        displayRGBColor = restore_data.get('displayRGBColor')
+        if displayRGBColor:
+            for param, value in displayRGBColor.items():
                 maya.cmds.displayRGBColor(param, *value)
 
     def _restore_hud_overrides(self, restore_data):
