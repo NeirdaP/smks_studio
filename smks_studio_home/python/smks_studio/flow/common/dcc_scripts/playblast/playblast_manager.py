@@ -379,8 +379,6 @@ class PlayblastManager(object):
     https://www.notion.so/supamonks/SupaBlast-Manager-c42d365905fc4655a1c68c77338d00ba
     """
 
-    DEFAULT_BG_COLOR = ""
-
     def __init__(self,
                  montage_range_value,
                  play_seq_action,
@@ -579,9 +577,6 @@ class PlayblastManager(object):
         :return: start frame and end frame
         :rtype: int, int
         """
-        raise NotImplementedError()
-
-    def check_context(self, **kwargs):
         raise NotImplementedError()
 
     def get_display_configs(self):
