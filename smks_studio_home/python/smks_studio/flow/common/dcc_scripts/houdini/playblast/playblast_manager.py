@@ -76,8 +76,6 @@ class HoudiniBlastManager(PlayblastManager):
         HoudiniDepthOfFieldDisplayOption,
     )
 
-    DEFAULT_BG_COLOR = "Light"
-
     def __init__(self, montage_range_value, play_seq_action, play_movie_action, publish_blast_action,
                  default_camera, local_path, scene_path):
         """
@@ -125,6 +123,9 @@ class HoudiniBlastManager(PlayblastManager):
         )
 
         self._do_one_blast(*blast)
+
+    def get_default_bg_color(self):
+        return "Light"
 
     def _assert_current_scene(self):
         """
@@ -232,16 +233,6 @@ class HoudiniBlastManager(PlayblastManager):
     def get_history(self):
         self._assert_current_scene()
         return BlastInfo.get_history(self.local_path)
-
-    def check_context(self, **kwargs):
-        self._get_hou()
-
-        try:
-            self._assert_current_scene()
-        except Exception as err:
-            return False, str(err)
-
-        return True, ""
 
     def get_bg_color_options(self):
 
