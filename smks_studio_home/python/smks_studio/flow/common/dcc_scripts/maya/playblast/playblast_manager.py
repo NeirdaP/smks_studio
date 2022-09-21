@@ -7,7 +7,6 @@ import time
 from smks_studio.flow.common.dcc_scripts.playblast.playblast_manager import PlayblastManager, PlayblastError, \
     BlastInfo, MOV, AmbientOcclusionDisplayOption, MotionBlurDisplayOption, AntiAliasingDisplayOption, \
     DepthOfFieldDisplayOption
-from ..utils import get_all_audios
 
 
 class MayaAmbientOcclusionDisplayOption(AmbientOcclusionDisplayOption):
@@ -274,6 +273,7 @@ class MayaBlastManager(PlayblastManager):
         type must be one of .cmds.MOV / .cmds.SEQ
         :param (BlastInfo) blast:
         """
+        from ..utils import get_all_audios
 
         maya = self._get_maya()
         cmds = maya.cmds
