@@ -319,7 +319,7 @@ class PlayBlastParams(CtrlWidget):
                                 for display_option_type in self.playblast_panel.manager.ALL_DISPLAY_OPTION_TYPES]
 
         self.default_scale_config_index = 0
-        self.get_default_bg_color = self.playblast_panel.manager.DEFAULT_BG_COLOR
+        self.get_default_bg_color = self.playblast_panel.manager.get_default_bg_color()
         self.default_display_config_index = 1
 
         self._build_controls()

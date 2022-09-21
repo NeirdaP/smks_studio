@@ -333,7 +333,6 @@ class BlastParams(SmksObject):
         self.params_ui = PlayBlastParams(dialog)
         self.params_ui.start.setText(str(self.first.get_default_value()))
         self.params_ui.end.setText(str(self.last.get_default_value()))
-        self.params_ui.asynchronous.setEnabled(False)
         self.buttons = QtWidgets.QDialogButtonBox()
         self.buttons.addButton("Submit", QtWidgets.QDialogButtonBox.AcceptRole)
         self.buttons.accepted.connect(dialog.accept)
