@@ -144,13 +144,9 @@ class LookdevTask(AssetDispatcherTask):
         from . import SetTask
         from .actors import (
             ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaGPUActor,
-            MayaAnimActor,
-            BlenderActorRenderHI,
-            BlenderActorRenderMD,
-            BlenderActorRenderLO,
-            BlenderActorRenderMDLO,
-            BlenderActorRenderMDHI
-            , SceneDescriptionActor
+            MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderMD,
+            BlenderActorRenderLO, BlenderActorRenderMDLO, BlenderActorRenderMDHI,
+            SceneDescriptionActor
         )
 
         super(LookdevTask, self).on_validate(validated)

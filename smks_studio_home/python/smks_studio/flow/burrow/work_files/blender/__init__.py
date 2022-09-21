@@ -330,8 +330,8 @@ class BlenderWork(Work):
             print("Render {} into {}".format(layer, render_path))
 
             for view_layer in scene.view_layers:
-                print("\t", "Render ", view_layer)
                 view_layer.use = view_layer.name == layer
+                print("\t", "Layer ", view_layer, view_layer.use)
 
         # Configure compositing outputs
         if scene.use_nodes and bpy.app.background:

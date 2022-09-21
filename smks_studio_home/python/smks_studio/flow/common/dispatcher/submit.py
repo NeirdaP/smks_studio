@@ -746,6 +746,9 @@ class VrakRenderSettingsGroup(VrakSettingsGroup):
 
 
 class JobSettingsGroup(DispatcherSettingsGroup):
+    """
+    Settings for job management
+    """
 
     pool = flow.Param("SUPAFARM", PoolValue)
     priority = flow.Param(1, PriorityValue)
@@ -1043,11 +1046,13 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         return None
 
     def get_render_folders(self):
-        '''
-        Must return the path (in WORK) that will contain the (versionned) folders for each rendered sequence.
-        '''
+        """
+        :return: a kabaret Object which manage render folders
+        (see smks_studio.flow.organ.project.film.render.RenderFolders), this object
+        should have get_folder(basename, create) method to return the folder object
+        in which we will render.
+        """
         raise NotImplementedError()
-        #return self.render.layers
 
     def get_dept(self):
         '''
@@ -1139,7 +1144,32 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
             settings_dict, environment, inherit_previous_render,
             job_start_callback_oid, job_end_callback_oid
         ):
-        '''
-        Must call dispatcher.submit_***() and return the id of the created job
-        '''
+        """
+        main method called by SubmitAction to ask the dispatcher to create
+        a new job.
+        It must use settings_dict content which is provided by
+        DispatcherSettingsGroup.as_dict (settings group returned by get_settings())
+        Also, implemented dispatchers should have a submit method corresponding to
+        the job type, e.g. `dispatcher.submit_blender_render_job(...)`
+
+        :param smks_studio.flow.common.dispatcher.Dispatcher dispatcher: configured dispatcher
+        :param project_name:
+        :param project_tools_path: obsolete
+        :param dept: lighting, animation, compo...
+        :param scene_object: work file
+        :param vrak_object: obsolete (used for vray job but not relevant for other jobs)
+        :param render_folders: the folder provided by get_render_folders, may have a
+        get_folder(basename, create) method which give the folder in which we render.
+        :param str project_path: obsolete (used for vray job)
+        :param dict settings_dict:
+        :param smks_studio.flow.common.action.environment.Environment environment:
+        environment which will be used to configure the render environment
+        :param inherit_previous_render: if True, it will fill the render folder with
+        previous version before rendering, useful to render only specific frames
+        :param job_start_callback_oid: oid of the method which will be called when the
+        job starts
+        :param job_end_callback_oid: oid of the method which will be called when the
+        job ends
+        :return: new jobs ids
+        """
         raise NotImplementedError()

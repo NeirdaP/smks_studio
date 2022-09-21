@@ -109,7 +109,7 @@ class LayerChoice(flow.values.ChoiceValue):
                 self.set(self._default_value)
         return sorted(self._folders_cache.keys())
 
-    def get_folder(self):
+    def get_render_folder(self):
         if not self._folders_cache:
             if not self.choices(True):
                 raise RuntimeError("Cannot find any folders")
@@ -148,7 +148,7 @@ class OpenRenderLayer(PDPlayer):
         return [self.CANCEL_BTN]
 
     def _get_edited_path(self, button):
-        return self.layer.get_folder()
+        return self.layer.get_render_folder()
 
     def get_layers(self):
         return self._layers
@@ -277,7 +277,7 @@ class RenderFolders(flow.Map, FolderMixin):
         folder.basename.set(basename)
         return folder
 
-    def get_folder(self, basename, create=False):
+    def get_render_folder(self, basename, create=False):
         name = self.make_key(basename)
         try:
             return self.get_mapped(name)
@@ -288,7 +288,7 @@ class RenderFolders(flow.Map, FolderMixin):
 
     def get_folder_from_scene_name_and_render_name(self, scene_basename, render_name, create=False):
         basename = self.make_folder_name(scene_basename, render_name)
-        return self.get_folder(basename, create)
+        return self.get_render_folder(basename, create)
 
     def make_folder_name(self, scene_basename, render_name):
         basename = scene_basename.split('.', 1)[0].split('=', 1)[-1] + '-Render_' + render_name
@@ -405,7 +405,7 @@ class LightingVersionChoice(muster_submit.SubmitVersion):
             return super(LightingVersionChoice, self).choices()
 
         result = None
-        lighting_scene = self.get_muster_group().get_render_file_object()
+        lighting_scene = self.get_dispatcher_group().get_render_file_object()
         vrak_stage = lighting_scene._shot_task.stage
         file_date_vrak = file_modification_date(vrak_stage.path())
 

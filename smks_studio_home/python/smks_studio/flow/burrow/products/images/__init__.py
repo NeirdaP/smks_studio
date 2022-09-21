@@ -8,6 +8,7 @@ import logging
 import fnmatch
 
 from kabaret import flow
+from kabaret.app import resources
 
 from smks_kabaret.flow import SmksAction
 
@@ -603,7 +604,9 @@ class SendToProdTracker(ProdTrackerAction):
         try:
             copy_file(movie_path, self._product.movie.path())
         except AttributeError as e:
-            logger.error(e)
+            # import traceback
+            # traceback.print_exc()
+            logger.debug("{} has no movie attribute: {}".format(self._product, e))
         else:
             logger.info("Sending to Prod Tracker\nprogress:90")
             self._product.movie.do_publish("Created preview movie to send to production tracker", also_validate=True)
@@ -613,22 +616,39 @@ class SendToProdTracker(ProdTrackerAction):
         return movie_path
 
     def _fill_missing_frames(self, start, source_path):
-        from kabaret.app import resources
-        from smks_studio.utils.file import is_image, get_frame_id
+        from smks_studio.utils.file import (
+            get_frame_id_and_padding, get_sequence_glob_pattern
+        )
 
+        SUPA_LOGO = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
         current_frame = start
         directory = os.path.dirname(source_path)
-        SUPA_LOGO = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
+        frame_pattern = os.path.basename(get_sequence_glob_pattern(source_path))
+
+        frame_ext = os.path.splitext(source_path)[-1]
+        supa_logo = os.path.splitext(SUPA_LOGO)[0] + frame_ext
+
+        if not os.path.isfile(supa_logo):
+            raise RuntimeError("Cannot fill with placeholder frames\n"
+                               "Placeholder {} does not exist".format(supa_logo))
 
         for file in sorted(os.listdir(directory)):
+            if not fnmatch.fnmatch(file, frame_pattern):
+                continue
+
             try:
                 frame = get_frame_id(file)
             except ValueError:
                 continue
 
-            # Avoid audio pattern that can match inside get_frame_id
-            if not is_image(file):
+            ext = os.path.splitext(file)[-1]
+            supa_logo = os.path.splitext(SUPA_LOGO)[0] + ext
+
+            if not supa_logo:
                 continue
+
+            while frame > current_frame + 1:
+                basename = file.split('.')[0]
 
             ext = os.path.splitext(file)[-1]
             supa_logo = os.path.splitext(SUPA_LOGO)[0] + ext
@@ -780,10 +800,13 @@ class SendToProdTracker(ProdTrackerAction):
         prod_tracker_id = self.get_prod_tracker_task_id()
 
         try:
-            self.send_to_prod_tracker(prod_tracker_id,
-                                      preset=preset, comment=self.publish_message.get())
+            self.send_to_prod_tracker(
+                prod_tracker_id, preset=preset, comment=self.publish_message.get()
+            )
         except Exception as e:
-            logging.getLogger("kabaret.smks_studio.image").error(str(e))
+            logging.getLogger("kabaret.smks_studio.image").exception(
+                "Error happened when sending to Kitsu !"
+            )
         else:
             source_path = self._product.get_direct_read_path()
             directory = os.path.dirname(source_path)

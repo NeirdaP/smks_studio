@@ -32,8 +32,6 @@ class DispatcherTaskMixin(object):
         You can override this to have a different behavior when job ends
         :param int job_id: dispatcher's job id
         """
-        from smks_studio.utils import color
-
         project = self.root().project()  # type: BurrowProject
         dispatcher = project.dispatcher()  # type: Dispatcher
         prod_tracker = project.production_tracker_client()

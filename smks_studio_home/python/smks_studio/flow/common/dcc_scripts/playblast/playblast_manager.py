@@ -4,12 +4,12 @@ This module contains utils for creating Blast with specific parameters
 
 from __future__ import with_statement
 
-import contextlib
 import glob
-import os
 import logging
+import os
 import time
 
+from smks_studio.utils.file import open_file_manager
 
 MOV = 'MOV'
 SEQ = 'SEQ'
@@ -23,7 +23,7 @@ class DisplayOption(object):
 
     def __init__(self):
         super(DisplayOption, self).__init__()
-        
+
         self.w = None
         self.active = True
         self._to_restore = None
@@ -65,7 +65,7 @@ class DisplayOption(object):
     def _apply(self):
         """
         Implement this by applying the changes of this display option depending on self.active
-        Call self._store_to_restore before applying the changes to store the current value so it will be restored later
+        Call self._store_to_restore before applying the changes to store the current value, so it will be restored later
         """
         raise NotImplementedError()
 
@@ -85,7 +85,7 @@ class DisplayOption(object):
     def restore(self):
         if self._to_restore is None:
             return
-            
+
         return self._restore()
 
 
@@ -93,7 +93,7 @@ class AmbientOcclusionDisplayOption(DisplayOption):
 
     def name(self):
         return 'Ambient Occlusion'
-        
+
     def set_default(self):
         self.active = True
         self.update_controls()
@@ -103,7 +103,7 @@ class MotionBlurDisplayOption(DisplayOption):
 
     def name(self):
         return 'Motion Blur'
-        
+
     def set_default(self):
         self.active = False
         self.update_controls()
@@ -113,7 +113,7 @@ class DepthOfFieldDisplayOption(DisplayOption):
 
     def name(self):
         return 'Depth Of Field'
-        
+
     def set_default(self):
         self.active = False
         self.update_controls()
@@ -123,13 +123,13 @@ class AntiAliasingDisplayOption(DisplayOption):
 
     def name(self):
         return 'Anti-Aliasing'
-        
+
     def set_default(self):
         self.active = True
         self.update_controls()
 
 
-class BlastInfos(object):
+class BlastInfo(object):
     """
     This class is a data structure containing parameters used for the Blast creation.
     """
@@ -137,7 +137,7 @@ class BlastInfos(object):
     INFO_ATTRS = (
         "user",
         "scene_path",
-        "type",
+        "blast_type",
         "start",
         "end",
         "width",
@@ -158,6 +158,8 @@ class BlastInfos(object):
         "frame_rate"
     )
 
+    INFO_FILENAME = "infos.py"
+
     @classmethod
     def trash_path(cls):
         import tempfile
@@ -168,48 +170,49 @@ class BlastInfos(object):
         except OSError:
             pass
         return path
-        
+
     @classmethod
     def get_history(cls, blast_path):
-        
+
         if not os.path.exists(blast_path):
             os.makedirs(blast_path)
-        
+
         blasts = []
         for blast_id in os.listdir(blast_path):
-            blast_dir = blast_path+'/'+blast_id
+            blast_dir = blast_path + '/' + blast_id
             blast = cls()
             blast.load(blast_dir)
             blasts.append(blast)
 
         if blasts and blasts[-1].has_seq and os.path.isfile(blasts[-1].scene_path):
             blasts[-1].can_publish = (not blasts[-1].published_version) and True or False
-        
+
         return blasts
-    
+
     @classmethod
-    def create(cls, blast_path, scene_path, type, camera, sounds,
+    def create(cls, blast_path, scene_path, blast_type, camera, sounds,
                start, end, width, height, scale, bg_color,
                display_types, display_options, hud_options, frame_rate,
                use_sequencer=False, display_grid=False):
         path = blast_path
         timestamp = time.time()
         blast_dir = str(int(timestamp))
-        blast_path = path+'/'+blast_dir
+        blast_path = path + '/' + blast_dir
         i = 0
+
         while os.path.exists(blast_path):
             i += 1
-            blast_path = path+'/'+('%s_%s' % (blast_dir, i))
+            blast_path = path + '/' + ('%s_%s' % (blast_dir, i))
 
-        logging.getLogger('kabaret.burrow.playblast').debug('Creating Blast Infos: %s', blast_path)
+        logging.getLogger('kabaret.burrow.playblast').debug('Creating Blast Info: %s', blast_path)
         os.makedirs(blast_path)
         blast = cls()
         blast.path = os.path.abspath(blast_path)
         blast.exists = True
-        
+
         blast.user = os.environ['USERNAME']
         blast.scene_path = os.path.abspath(scene_path)
-        blast.type = type
+        blast.type = blast_type
         blast.published_version = None
         blast.camera = camera
         blast.sounds = sounds
@@ -231,14 +234,14 @@ class BlastInfos(object):
         blast.frame_rate = frame_rate
         blast.write_info()
         return blast
-        
+
     def __init__(self):
         self.path = None
         self.exists = False
         self.can_publish = False
         self.user = 'NoUser'
         self.scene_path = ''
-        self.type = SEQ
+        self.blast_type = SEQ
 
         self.start = self.end = self.width = self.height = self.scale = self.timestamp = 0
         self.bg_color = (160, 160, 160)
@@ -276,46 +279,43 @@ class BlastInfos(object):
         self.meta_file = None
         self.display_grid = False
 
-    def info_name(self):
-        return 'infos.py'
-
     def get_file_path(self):
-        if self.type == MOV:
+        if self.blast_type == MOV:
             return os.path.join(self.movie_path(), self.movie_name())
         return os.path.join(self.seq_path(), self.seq_pattern())
 
     def movie_name(self):
         return os.path.basename(os.path.dirname(self.path)) + ".mov"
-    
+
     def movie_path(self):
-        '''this is the abs path of the movie'''
+        """this is the abs path of the movie"""
         return os.path.join(self.path, 'MOV', self.movie_name())
-    
+
     def seq_pattern(self, frame_pattern='*'):
-        return os.path.basename(os.path.dirname(self.path))+(".{}.jpg".format(frame_pattern))
+        return os.path.basename(os.path.dirname(self.path)) + (".{}.jpg".format(frame_pattern))
 
     def seq_meta_file_path(self):
         filename = self.seq_pattern().split('.', 1)[0] + ".meta"
         return os.path.join(self.seq_path(), filename)
 
     def seq_path(self):
-        '''this is the abs path of the sequence folder'''
+        """this is the abs path of the sequence folder"""
         return os.path.join(self.path, 'SEQ')
-    
+
     def load(self, path):
         self.path = path
         if not os.path.exists(path):
             self.exists = False
             return
         self.exists = True
-        
+
         # -- Info
         self.reset()
-        info_path = path + "/" + self.info_name()
+        info_path = path + "/" + self.INFO_FILENAME
 
         if os.path.exists(info_path):
             exec(open(info_path).read(), {}, {"blast": self})
-        
+
         self.check_results()
 
     def check_results(self):
@@ -330,16 +330,17 @@ class BlastInfos(object):
         self.seq_disk_range = self.get_seq_range(seq_path, seq_pattern)
         if -1 not in self.seq_disk_range:
             self.has_seq = True
-        
+
     def write_info(self, allow_overwrite=False):
-        info_path = self.path+'/'+self.info_name()
+        info_path = self.path + '/' + self.INFO_FILENAME
         if not allow_overwrite and os.path.exists(info_path):
             raise PlayblastError('Could not save info: file %r exists' % info_path)
         with open(info_path, 'w') as w:
             for attr in self.INFO_ATTRS:
                 w.write('blast.%s = %r\n' % (attr, getattr(self, attr)))
-        
-    def get_seq_range(self, seq_path, seq_pattern):
+
+    @staticmethod
+    def get_seq_range(seq_path, seq_pattern):
         images = glob.glob1(seq_path, seq_pattern)
         start = 99999999
         end = -1
@@ -355,13 +356,14 @@ class BlastInfos(object):
                     start = f
                 elif f > end:
                     end = f
+
         return start, end
 
     def delete(self):
         if not self.exists:
-            return   
+            return
         src = self.path
-        dst = os.path.join(self.trash_path(), os.path.basename(self.path),)
+        dst = os.path.join(self.trash_path(), os.path.basename(self.path), )
         while os.path.exists(dst):
             dst += '_1'
         os.rename(src, dst)
@@ -406,21 +408,22 @@ class PlayblastManager(object):
         self.local_path = local_path
         self.scene_path = os.path.abspath(scene_path)
 
-    def blast(self, type, camera, sounds, start, end, width, height, scale, bg_color,
+    def blast(self, blast_type, camera, sounds, start, end, width, height, scale, bg_color,
               display_types, display_options, hud_options, use_sequencer=False, display_grid=False):
         """
         Make a new blast into the defined local path.
-        :param type: Blast type, can be playblast_manager.MOV or playblast_manager.SEQ. the first one make a video blast and
-        the second one make a image sequence
+        :param blast_type: Blast type, can be playblast_manager.MOV or playblast_manager.SEQ. the first one make a
+        video blast and the second one make an image sequence
         :param camera: The name of the camera from which we make the blast
         :param sounds: list of maya sounds objects which contains the sounds files. Can be None,
-        otherwise the sounds will be integrated to the video if the type is MOV or specified in the meta file in the other case.
+        otherwise the sounds will be integrated to the video if the type is MOV or specified in the meta file
+        in the other case.
         :param start: first frame number
         :param end: last frame number
         :param width: output resolution
         :param height: output resolution
         :param scale: output quality (float: 0.5 for half, 1 for full)
-        :param bg_color: tuple of RGB defining the background color. Can be None, in this case, the background sould
+        :param bg_color: tuple of RGB defining the background color. Can be None, in this case, the background should
         be transparent.
         :param display_types:
         :param display_options: list
@@ -428,29 +431,30 @@ class PlayblastManager(object):
         'block_size', ...)
         :param use_sequencer: Use the maya camera sequencer to make the blast
         :param display_grid: Show the grid inside the blast
-        :return: the created blast info (see BlastInfos)
+        :return: the created blast info (see BlastInfo)
         """
         frame_rate = self.get_frame_rate()
         scene_name = self._assert_current_scene()
-        blast = BlastInfos.create(self.local_path, scene_name, type, camera, sounds,
-                                  start, end, width, height, scale, bg_color,
-                                  display_types,
-                                  display_options, hud_options, frame_rate, use_sequencer,
-                                  display_grid=display_grid)
+        blast = BlastInfo.create(self.local_path, scene_name, blast_type, camera, sounds,
+                                 start, end, width, height, scale, bg_color,
+                                 display_types,
+                                 display_options, hud_options, frame_rate, use_sequencer,
+                                 display_grid=display_grid)
         logging.getLogger('kabaret.burrow.playblast').debug('Blast Created: %s', blast.path)
-        self._do_blast(type, blast)
+        self.do_blast(blast_type, blast)
         return blast
 
     def get_history(self):
         """
         Gets the history of blast infos
         :return: list of blasts
-        :rtype: list(BlastInfos)
+        :rtype: list(BlastInfo)
         """
         self._assert_current_scene()
-        return BlastInfos.get_history(self.local_path)
+        return BlastInfo.get_history(self.local_path)
 
-    def _restore_display_options(self, display_options_instances):
+    @staticmethod
+    def _restore_display_options(display_options_instances):
         """
         Restores the display options  of the given instances
         :param list(_DisplayOption) display_options_instances:
@@ -475,31 +479,31 @@ class PlayblastManager(object):
     def view_blast_seq(self, blast):
         """
         Called when double clicking a blast in the blast manager
-        :param BlastInfos blast: blast to open
+        :param BlastInfo blast: blast to open
         """
         self.play_seq_action.run(blast.seq_path())
 
     def view_blast_movie(self, blast):
         """
         Obsolete, we had the option to blast a movie instead of image sequence in the past, but not anymore
-        :param BlastInfos blast: blast to open
+        :param BlastInfo blast: blast to open
         """
         self.play_movie_action.run(blast.movie_path())
 
-    def explore_blast(self, blast):
+    @staticmethod
+    def explore_blast(blast):
         """
         Called when clicking "Explore Blast" in the right click menu of a blast in the Blast Manager
         Opens a Windows explorer at the stored location of the blast
-        :param BlastInfos blast: blast to explore
+        :param BlastInfo blast: blast to explore
         """
-        from smks_studio.utils.file import open_file_manager
         open_file_manager(blast.path)
 
     def check_blast(self, blast):
         """
         Called by the gui to know if the blast is publishable or not
-        :param BlastInfos blast:
-        :return: True or False depending if the blast is publishable, and a message to be displayed
+        :param BlastInfo blast:
+        :return: True or False depending on the fact that the blast is publishable, and a message to be displayed
                                                             (Nothing displayed if message is empty)
         :rtype: bool, str
         """
@@ -525,7 +529,7 @@ class PlayblastManager(object):
     def publish_blast(self, blast, action_params):
         """
         Publishes the blast with the given params
-        :param BlastInfos blast: Blast to publish
+        :param BlastInfo blast: Blast to publish
         :param dict action_params: Action params to set to the publish blast action
         """
 
@@ -538,10 +542,11 @@ class PlayblastManager(object):
             published_version = info['version']
 
             blast.published_version = published_version
-        except:
+        except Exception:
             blast.published_version = None
             blast.write_info(allow_overwrite=True)
             raise
+
         blast.write_info(allow_overwrite=True)
 
     def get_scene_frame_range(self):
@@ -574,11 +579,6 @@ class PlayblastManager(object):
         """
         raise NotImplementedError()
 
-    def check_context(self, type, camera, sounds, start, end, width, height,
-                      scale, bg_color,
-                      display_types, display_options, hud_options, use_sequencer=False, display_grid=False):
-        raise NotImplementedError()
-
     def get_display_configs(self):
         """
         Implement this by returning a dict of configs for display
@@ -594,7 +594,7 @@ class PlayblastManager(object):
         """
         raise NotImplementedError()
 
-    def _do_blast(self, blast_type, blast):
+    def do_blast(self, blast_type, blast):
         raise NotImplementedError()
 
     def get_render_size(self):
@@ -667,6 +667,3 @@ class PlayblastManager(object):
         :rtype: dict
         """
         raise NotImplementedError()
-
-
-

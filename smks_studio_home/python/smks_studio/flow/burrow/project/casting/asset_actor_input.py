@@ -89,8 +89,8 @@ class ActorProductChoice(flow.values.ChoiceValue):
         :param type[smks_studio.flow.supa_nexus.dpa.file.product.Product] actor_type:
         """
         self.compute_choices()
-        for name, type in self._choices.items():
-            if type is actor_type:
+        for name, existing_type in self._choices.items():
+            if existing_type is actor_type:
                 self.set(name)
                 return
 

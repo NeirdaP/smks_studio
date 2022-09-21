@@ -1,3 +1,14 @@
+"""
+Script to execute with deadlinecommand.exe and which displays the status of an ended
+job. It displays the total process time and the number of succeeded and failed chunks
+
+Output Example:
+Process time: 00:48:06.6150000
+
+51 chunks Successful
+TO_CHECK
+"""
+
 import os
 
 from Deadline.Scripting import RepositoryUtils, JobUtils
@@ -12,8 +23,6 @@ HIGHLIGHT_COLOR = INFO_COLOR
 
 
 def __main__(*args):
-    import subprocess
-    import json
 
     job_id = args[0]
 

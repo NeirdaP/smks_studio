@@ -795,15 +795,24 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         Check a map item name and raise an error if it's not valid
 
         Kabaret Map expect a name which can be a variable name because
-        of historical code, we was able to do this `my_map.an_item`
+        of historical code, we were able to do this `my_map.an_item`
 
         :param name:
         :raises ValueError: raise an exception if name is not valid
         """
         for c in name:
             code = ord(c)
-            if (code < 65 or code > 122) and (code < 48 or code > 57):
-                raise ValueError("Cannot add name {} due to '{}'".format(name, c))
+
+            if 48 <= code <= 57:  # digit
+                continue
+            if 65 <= code <= 90:  # upper alpha
+                continue
+            if code == 95:  # underscore
+                continue
+            if 97 <= code <= 122:  # lower alpha
+                continue
+
+            raise ValueError("Cannot add name {} due to '{}'".format(name, c))
 
     def add(self, name, object_type=None):
         """

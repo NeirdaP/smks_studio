@@ -339,7 +339,7 @@ class CompExtensionSettingsValue(muster_submit.SettingValue, CompExtensionValue)
         return [''] + super(CompExtensionSettingsValue, self).choices()
 
     def get_default_value(self):
-        return self.get_muster_group().get_default_extension()
+        return self.get_dispatcher_group().get_default_extension()
 
 
 class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
@@ -476,7 +476,7 @@ class CompDispatcherSubmit(muster_submit.DispatcherSubmitGroup):
         first = settings_dict['sequence.first']
         last = settings_dict['sequence.last']
         step = settings_dict['sequence.step']
-        image_extension = settings_dict['sequence.extension']
+        image_extension = settings_dict['sequence.extension'] or self.get_default_extension()
         width = settings_dict['image.width']
         height = settings_dict['image.height']
         color_space = settings_dict['image.color_space']

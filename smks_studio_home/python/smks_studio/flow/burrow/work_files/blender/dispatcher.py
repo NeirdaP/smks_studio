@@ -84,9 +84,11 @@ class UpdateLayersList(SmksAction):
         RESULT_FLAG = "-- Result --"
         def_script, call_script = get_call_script(get_view_layers_in_blender,
                                                   result_flag=RESULT_FLAG)
-        cmd = [scene.blender_edit._get_executable(''), scene_path, '--background', "--log-level",
-               "-1",
-               "--debug-python", '--python-expr', def_script + '\n' + call_script]
+        cmd = [
+            scene.blender_edit._get_executable(''), scene_path, '--background',
+            "--log-level", "-1", "--debug-python", '--python-expr',
+            def_script + '\n' + call_script
+        ]
 
         logger.info("Running Blender to get layers...\nprogress:0")
         logger.debug("Running Blender {}".format(cmd))
@@ -94,8 +96,10 @@ class UpdateLayersList(SmksAction):
         try:
             result = subprocess.check_output(cmd)
             if b"Error: " in result:
+                error_message = result.split(b'Error:')[-1].decode()
                 raise RuntimeError(
-                    "Error when fetch: {}".format(result.split(b'Error:')[-1].decode()))
+                    "Error when fetching layer: {}".format(error_message)
+                )
             result = str(result).split(RESULT_FLAG)[-2]
         except (subprocess.CalledProcessError, RuntimeError) as e:
             logger.info("Fetch failed !\nprogress:100")
@@ -222,6 +226,11 @@ class RenderSettingsGroup(dispatcher_submit.DispatcherSettingsGroup):
 
 
 class SequenceSettingsGroup(dispatcher_submit.DispatcherSettingsGroup):
+    """
+    Settings for specifying which frame of the images sequence to render
+    TODO: rename it into FrameSettingsGroup ?
+    """
+
     ICON = 'sequence'
 
     first = flow.Param("", dispatcher_submit.FirstFrameValue)
@@ -343,18 +352,30 @@ class DoPublishValue(flow.values.BoolValue):
 
 
 class SubmitBlenderRender(dispatcher_submit.SubmitAction):
+    """
+    Submit a blender render job, the render engine is configured in the scene.
+    It is normally CYCLES according to default configuration.
+    """
+
     _work = flow.Parent(2)
     _dispatcher_group = flow.Parent()
-    publish_n_validate = flow.BoolParam(True, DoPublishValue)
+    publish_n_validate = flow.BoolParam(True, DoPublishValue).ui(
+        tooltip="Publish and validate scene if possible before submit render."
+    )
 
     render_settings = flow.Child(RenderSettingsGroup)
     job_settings = flow.Child(JobSettingsGroup)  # type: JobSettingsGroup
     sequence_settings = flow.Child(SequenceSettingsGroup)
     image_settings = flow.Child(dispatcher_submit.ImageSettingsGroup)
 
+    # TODO: version param is not really used, we should remove it
     version = flow.Param(dispatcher_submit.SubmitVersion.get_default_value(),
                          dispatcher_submit.SubmitVersion)
-    use_scene_settings = flow.BoolParam(True)
+
+    use_scene_settings = flow.BoolParam(True).ui(
+        tooltip="If checked, the rendering will not use project configuration to modify the "
+                "scene."
+    )
 
     def get_blender_scene(self):
         return self._work.file
@@ -424,7 +445,7 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
     goto_settings = flow.Child(GoToRenderSettingsAction)
     submit = flow.Child(SubmitBlenderRender)  # type: SubmitBlenderRender
 
-    def get_muster_group(self):
+    def get_dispatcher_group(self):
         return self
 
     def get_settings(self):
@@ -518,16 +539,18 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
 
         job_prefix = self.get_job_prefix()
 
-        jobs_ids += dispatcher.submit_blender_render_job(template_id, dept, scene_object,
-                                                         render_folders, render_basename, version,
-                                                         "", "", frames, frame_rate, image_width,
-                                                         image_height, format, use_scene_settings,
-                                                         settings_override, environment,
-                                                         layers=layers, pools=pools,
-                                                         priority=priority, packet_size=packet_size,
-                                                         paused=paused, job_name_prefix=job_prefix,
-                                                         job_start_callback_oid=job_start_callback_oid,
-                                                         job_end_callback_oid=job_end_callback_oid)
+        jobs_ids += dispatcher.submit_blender_render_job(
+            template_id, dept, scene_object,
+            render_folders, render_basename, version,
+            "", "", frames, frame_rate, image_width,
+            image_height, format, use_scene_settings,
+            settings_override, environment,
+            layers=layers, pools=pools,
+            priority=priority, packet_size=packet_size,
+            paused=paused, job_name_prefix=job_prefix,
+            job_start_callback_oid=job_start_callback_oid,
+            job_end_callback_oid=job_end_callback_oid
+        )
 
         if self.submit.job_settings.check_frames_job.get():
             project_name = str(self.root().project().name())
@@ -536,19 +559,21 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
             frames = dispatcher.format_frames_value_from_list(
                 (int(first), int((int(last) + int(first)) / 2), int(last)))
 
-            jobs_ids += dispatcher.submit_blender_render_job(template_id, dept, scene_object,
-                                                             render_folders, render_basename,
-                                                             "HEAD", "", "", frames, frame_rate,
-                                                             image_width, image_height, format,
-                                                             use_scene_settings, settings_override,
-                                                             environment, layers=layers,
-                                                             pools='GPU', priority=10,
-                                                             packet_size=1, paused=False,
-                                                             job_folder_path=job_folder_path,
-                                                             job_name_prefix=job_prefix,
-                                                             job_name_suffix=' CHECK FRAMES',
-                                                             job_start_callback_oid=job_start_callback_oid,
-                                                             job_end_callback_oid=job_end_callback_oid)
+            jobs_ids += dispatcher.submit_blender_render_job(
+                template_id, dept, scene_object,
+                render_folders, render_basename,
+                "HEAD", "", "", frames, frame_rate,
+                image_width, image_height, format,
+                use_scene_settings, settings_override,
+                environment, layers=layers,
+                pools='GPU', priority=10,
+                packet_size=1, paused=False,
+                job_folder_path=job_folder_path,
+                job_name_prefix=job_prefix,
+                job_name_suffix=' CHECK FRAMES',
+                job_start_callback_oid=job_start_callback_oid,
+                job_end_callback_oid=job_end_callback_oid
+            )
             # do not rerender these frames
             first += 1
             last -= 1
@@ -598,6 +623,7 @@ class LookdevDispatcherGroup(BlenderDispatcherGroup):
     """
     TODO: you did shit man, why did you do this ! little scumbag.
     Stop to be a dev
+    No you are a bastard, you did not explain why I did shit
     """
     submit = flow.Child(SubmitLoodevRender)
 

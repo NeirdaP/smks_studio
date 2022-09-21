@@ -1,16 +1,15 @@
 """
 This module give several functions to manipulate Maya scene. These functions are specific to the Organ pipe
 """
-import os
-import re
+import contextlib
 import datetime
 import logging
-import contextlib
-
+import os
+import re
 from math import floor
+
 from smks_studio.utils.file import (
-    copy_file, REPLACE_IF_EXISTS, RENAME_IF_EXISTS, SKIP_IF_EXISTS,
-    UPDATE_IF_EXISTS
+    copy_file, UPDATE_IF_EXISTS
 )
 
 try:
@@ -18,13 +17,13 @@ try:
     import maya.mel as mel
     import maya.OpenMaya as OpenMaya
 except (ImportError, SyntaxError) as e:
-    logging.getLogger("kabaret.smks_studio.maya").error(
-        "Cannot import cmds ! You should use this module in Maya", exc_info=True
+    raise
+    logging.getLogger("kabaret.smks_studio.maya").exception(
+        "Cannot import cmds ! You should use this module in Maya"
     )
     cmds = None
     mel = None
     OpenMaya = None
-
 
 logger = None
 _to_unit = {
@@ -1203,7 +1202,7 @@ def reload_reference(ref_scene_path, namespace, messager=None):
     messager = messager or print_message
     messager('Reloading Reference to (%s:)%s' % (namespace, ref_scene_path))
 
-    ref_node = cmds.ls(namespace+'RN', rf=True)
+    ref_node = cmds.ls(namespace + 'RN', rf=True)
     if ref_node:
         ref_scene_path = cmds.referenceQuery(ref_node, filename=True)
 
@@ -1226,7 +1225,7 @@ def reference_path(ref, resolved=False):
         filepath = cmds.referenceQuery(node, filename=True, unresolvedName=not resolved)
     except RuntimeError as e:
         print(e)
-        filepath = cmds.referenceQuery(node+'RN', filename=True, unresolvedName=not resolved)
+        filepath = cmds.referenceQuery(node + 'RN', filename=True, unresolvedName=not resolved)
 
     filepath = re.sub(r"{\d*}", "", filepath)
     return filepath
@@ -1397,7 +1396,9 @@ def bake_constrained_ctrls(*args, **kwargs):
 
     for constraint in constraints:
         try:
-            ctrls = ctrls + [cmds.connectionInfo(constraint + '.constraintParentInverseMatrix', sourceFromDestination=True).split('.')[0]]
+            ctrls = ctrls + [
+                cmds.connectionInfo(constraint + '.constraintParentInverseMatrix', sourceFromDestination=True).split(
+                    '.')[0]]
         except (ValueError, IndexError, AttributeError):
             pass
     ctrls = [i for i in ctrls if i]  # Remove empty constraints
@@ -1538,9 +1539,9 @@ def conform_objects_names(messager=None):
 
 
 def get_relatives(o):
-    return (cmds.listRelatives(o, p=True, f=True) or []) +\
-            (cmds.listRelatives(o, allDescendents=True, f=True) or []) +\
-             (cmds.listRelatives(o, shapes=True, f=True) or [])
+    return (cmds.listRelatives(o, p=True, f=True) or []) + \
+           (cmds.listRelatives(o, allDescendents=True, f=True) or []) + \
+           (cmds.listRelatives(o, shapes=True, f=True) or [])
 
 
 def move_to_matrix_position(asset, translateValues, rotateValues, scaleValues):
@@ -1550,7 +1551,7 @@ def move_to_matrix_position(asset, translateValues, rotateValues, scaleValues):
     except RuntimeError:
         # if cannot scale with ordinary attrs, try a rigging special attribute
         # cmds.setAttr(asset + ".lineupSize", lock=False)
-        cmds.setAttr(asset + ".lineupSize", sum(scaleValues)/len(scaleValues))
+        cmds.setAttr(asset + ".lineupSize", sum(scaleValues) / len(scaleValues))
         # cmds.setAttr(asset + ".lineupSize", lock=True)
 
 
@@ -1688,7 +1689,7 @@ def set_vray_selection_attributes(nodes, attributes, messager=None):
             except AttributeError:
                 cmds.addAttr(node, ln='vrayUserAttributes', dt="string")
         else:
-            vray_attr = (cmds.getAttr(node+'.vrayUserAttributes') or "") + ';'
+            vray_attr = (cmds.getAttr(node + '.vrayUserAttributes') or "") + ';'
         messager("Set vray attribute on %s" % node)
         value = vray_attr + attributes
         messager("\t" + value)
@@ -1806,7 +1807,7 @@ def create_camera_for_board(board_path, is_mov=True, parent='', offset=0, frame_
         camera=sh_camera[0],
         lookThrough=sh_camera[0],
         fileName=board_path
-        )
+    )
 
     for ip_node in ip_node_list:
         if 'ipShape' in ip_node:
@@ -1830,7 +1831,6 @@ def create_camera_for_board(board_path, is_mov=True, parent='', offset=0, frame_
 
 
 def tear_off_clean_camera(shot_camera, w=1280, h=720, display_resolution=True, safe_action=True, safe_title=True):
-
     global WIN
 
     if 'WIN' in globals():
@@ -1955,7 +1955,6 @@ def remove_objects_incoming_connections(objects):
 
 
 def get_all_actors_by_type(actor_type):
-
     ref_paths = [path for path in cmds.file(query=True, reference=True) if actor_type in path]
 
     all_actors = []
@@ -2053,9 +2052,9 @@ def export_mcx_cache(objects, cache_file='', start_frame=1, end_frame=100, use_t
     mel_cmd = 'doCreateGeometryCache %s {"3", "%s", "%s", "%s", "%s", "%s", "%s", "%s", ' \
               '"%s", "%s", "%s", "1", "1", "0", "1", "mcx", "1"' \
               '};' % (
-            version, start_frame, end_frame, cache_dist, refresh, cache_dir,
-            int(cache_per_geo), base_name, use_prefix, cache_action, int(force_export)
-    )
+                  version, start_frame, end_frame, cache_dist, refresh, cache_dir,
+                  int(cache_per_geo), base_name, use_prefix, cache_action, int(force_export)
+              )
 
     messager("Execute Geo Export: {}".format(mel_cmd))
     mel.eval(mel_cmd)
@@ -2118,7 +2117,6 @@ def import_mcx_cache(geo, cache_file):
     '''
     import os
     from .rigging_anim import remove_objects_animation_keys
-
 
     # Check geo
     if not cmds.objExists(geo):
@@ -2315,7 +2313,7 @@ def compare_transformations(transform_1, transform_2, epsilon=0.01):
     :return: True if the two transforms are equal (according to an epsilon diff)
     """
     for i in range(3):
-        diff = sum(abs(value_1-value_2) for (value_1, value_2) in zip(transform_1[i], transform_2[i]))
+        diff = sum(abs(value_1 - value_2) for (value_1, value_2) in zip(transform_1[i], transform_2[i]))
         if diff > epsilon:
             return False
     return True
@@ -2327,7 +2325,7 @@ def transform_is_identity(similar_transforms):
             if abs(similar_transforms[i][j]) > 0.001:
                 return False
     for j in range(3):
-        if abs(similar_transforms[2][j]-1) > 0.001:
+        if abs(similar_transforms[2][j] - 1) > 0.001:
             return False
     return True
 
@@ -2379,13 +2377,14 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
             max_bb = [0, 0, 0, 0, 0, 0]
 
             print(namespace)
-            if not cmds.objExists("%sRN" % namespace,):
+            if not cmds.objExists("{}RN".format(namespace)):
                 messager('%s : cannot find reference node' % namespace)
                 namespaces_list.remove(namespace)
                 continue
 
             # create the asset bbox
-            for shape in cmds.ls(cmds.referenceQuery("%sRN" % namespace, nodes=True), l=True, et=("mesh", "gpuCache")):
+            for shape in cmds.ls(cmds.referenceQuery("{}RN".format(namespace), nodes=True), l=True,
+                                 et=("mesh", "gpuCache")):
                 for transform in cmds.listRelatives(shape, parent=True, type="transform", f=True):
 
                     for n, coord in enumerate(cmds.xform(transform, q=True, bb=True, ws=True)):
@@ -2407,8 +2406,8 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
 
             size = x_size * y_size * z_size
 
-            cam_x, cam_y, cam_z= get_world_transformations(camera)[0]
-            distance = math.sqrt((x - cam_x)**2 + (y - cam_y)**2 + (z - cam_z) ** 2)
+            cam_x, cam_y, cam_z = get_world_transformations(camera)[0]
+            distance = math.sqrt((x - cam_x) ** 2 + (y - cam_y) ** 2 + (z - cam_z) ** 2)
             data[namespace]["distance"].append(distance)
             data[namespace]["size"].append(size)
 
@@ -2454,9 +2453,7 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
                     if visible_objs and transform not in visible_objs:
                         data[namespace]["visible"] = False
 
-
     for namespace in namespaces_list:
-
         data[namespace]["distance"] = min(data[namespace]["distance"])
         data[namespace]["size"] = min(data[namespace]["size"])
 
@@ -2501,7 +2498,6 @@ def list_objects_in_camera_frustum(cam, cam_shape):
 
 
 def switch_eval_mode(mode):
-
     valid_modes = ["parallel", "dg", "off", "serial", "serialuncached"]
 
     l_mode = mode.lower()
@@ -2575,7 +2571,6 @@ def clean_unused_references():
 
 
 def repath_paths(to_replace_path, replacing_path):
-
     unloaded = []
     ref_paths = cmds.file(query=True, reference=True)
     for path in ref_paths:
@@ -2603,8 +2598,8 @@ def get_all_scene_paths():
     files = []
     for directory in dirs:
         items = cmds.filePathEditor(query=True, listFiles=directory, withAttribute=True)
-        for i in range(len(items)-1):
-            files.append((items[i+1], items[i]))
+        for i in range(len(items) - 1):
+            files.append((items[i + 1], items[i]))
             i += 1
     return files
 
