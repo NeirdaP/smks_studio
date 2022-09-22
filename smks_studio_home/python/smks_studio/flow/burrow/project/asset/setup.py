@@ -24,6 +24,9 @@ from .asset_task import AssetInputs, AssetProductTask
 from ...products.maya.attributes_json import AttributesJsonProduct
 from ...work_files.maya.setup import MayaSetupWork
 
+from smks_studio.flow.common.task import SupaTaskStatus
+from smks_kabaret.flow import indexed_relation
+
 
 class MayaModAlembic(MayaAlembicBaked):
     FAMILY = 'MeshExport'
@@ -280,6 +283,7 @@ class SetupTask(AssetProductTask):
     USE_ASSET_CASTING = True
     TYPENAME = 'Setup'
     ICON = 'setup'
+    status = indexed_relation(flow.Param("", SupaTaskStatus).ui(label=SupaTaskStatus.SETUP, hidden=True), 1)
 
     inputs = copy_child(AssetProductTask.inputs, SetupInputs)
 

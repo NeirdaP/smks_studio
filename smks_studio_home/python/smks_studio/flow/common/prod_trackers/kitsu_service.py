@@ -10,7 +10,8 @@ from kabaret.app.session import KabaretSession
 from kabaret.flow.exceptions import MappedNameError, MissingRelationError
 
 from smks_kabaret.flow.actors import SmksFlow
-from smks_studio.flow.common.prod_trackers.exceptions import TaskNotFoundError, ProjectTypeError, AssetNotFoundError
+from smks_studio.flow.common.prod_trackers.exceptions import \
+    TaskNotFoundError, ProjectTypeError, AssetNotFoundError, ShotNotFoundError, SequenceNotFoundError
 
 
 class KitsuService(KabaretSession):
@@ -21,21 +22,14 @@ class KitsuService(KabaretSession):
     
     def __init__(self, name=None, debug=False):
         super(KitsuService, self).__init__(name, debug)
-        # Connect to Kitsu
-        args = self.parse_command_line_args(sys.argv[1:])
-
-        self.cmds.Cluster.connect(*args[1:6])
-
-        kitsu_url = "https://supamonks.cg-wire.com"
-        gazu.set_host("{}/api".format(kitsu_url))
-        gazu.set_event_host(kitsu_url)
-        gazu.log_in("steeve@supamonks.com", "supamonk09,")
-
         # Create logger
         self.kitsu_logger = logging.getLogger('kitsu_service')
         self.kitsu_logger.setLevel(logging.INFO)
         if "--debug" in sys.argv[1:]:
             self.kitsu_logger.setLevel(logging.DEBUG)
+
+        # Connect to Kitsu
+        self.connect_to_kitsu()
 
         # Disable kabaret logger so it does not flood the logs with internal errors and tracebacks
         kabaret_logger = logging.getLogger("kabaret")
@@ -60,12 +54,33 @@ class KitsuService(KabaretSession):
             kabaret_project = self.get_kabaret_project_from_name(kabaret_project_name)
             if not self.check_if_burrow_project(kabaret_project):
 
-                raise ProjectTypeError("Project '{}' is not supported by Kitsu Service as it is not a "
+                self.kitsu_logger.debug("Project '{}' is not supported by Kitsu Service as it is not a "
                                        "BurrowProject type".format(project["name"]))
             else:
-                function(self, *args, **kwargs)
+                try:
+                    function(self, *args, **kwargs)
+                except gazu.exception.NotAuthenticatedException:
+                    self.kitsu_logger.debug("Authentication token expired, reconnecting to Kitsu")
+                    self.refresh_token()
+                    function(self, *args, **kwargs)
 
         return handled_function
+
+    def connect_to_kitsu(self):
+        args = self.parse_command_line_args(sys.argv[1:])
+
+        self.cmds.Cluster.connect(*args[1:6])
+
+        kitsu_url = "https://supamonks.cg-wire.com"
+        gazu.set_host("{}/api".format(kitsu_url))
+        gazu.set_event_host(kitsu_url)
+        gazu.log_in("supaservice@supamonks.com", "supamonk09,")
+
+        self.kitsu_logger.debug("Successfully authenticated on Kitsu")
+
+    def refresh_token(self):
+        gazu.refresh_token()
+        self.kitsu_logger.debug("Successfully refreshed Kitsu token")
 
     def _create_actors(self):
         SmksFlow(self)
@@ -134,8 +149,22 @@ class KitsuService(KabaretSession):
         except Exception as e:
             self.kitsu_logger.debug("Failed to update prod tracker id of asset '{}': {}".format(asset_name, e))
         else:
-            kabaret_asset.connected.set(True)
+            kabaret_asset.set_prod_tracker_id(asset_id)
             self.kitsu_logger.debug("Successfully updated prod tracker id of asset '{}'".format(asset_name))
+
+    @event
+    def on_new_shot(self, data):
+        shot_id = data["shot_id"]
+        shot = gazu.shot.get_shot(shot_id)
+        shot_name = shot["name"]
+        try:
+            kabaret_shot = self.get_kabaret_shot_from_kitsu_shot(shot)
+            kabaret_shot.set_prod_tracker_id(shot_id)
+        except Exception as e:
+            self.kitsu_logger.debug("Failed to update prod tracker id of shot '{}': '{}'".format(shot_name, e))
+        else:
+            kabaret_shot.set_prod_tracker_id(shot_id)
+            self.kitsu_logger.debug("Successfully updated prod tracker id of shot '{}'".format(shot_name))
 
     def get_kabaret_asset_from_kitsu_asset(self, asset):
         project_id = asset["project_id"]
@@ -145,6 +174,17 @@ class KitsuService(KabaretSession):
         asset_name = asset["name"]
         kabaret_asset = self.get_kabaret_asset(kabaret_project_name, asset_name)
         return kabaret_asset
+
+    def get_kabaret_shot_from_kitsu_shot(self, shot):
+        project_id = shot["project_id"]
+        kitsu_project = gazu.project.get_project(project_id)
+        kitsu_project_name = kitsu_project["name"]
+        kabaret_project_name = self.get_kabaret_project_name_from_kitsu_project_name(kitsu_project_name)
+        shot_name = shot["name"]
+        sequence_name = shot["sequence_name"]
+        film_name = shot["episode_name"]
+        kabaret_shot = self.get_kabaret_shot(kabaret_project_name, film_name, sequence_name, shot_name)
+        return kabaret_shot
 
     def get_kabaret_project_from_kitsu_project(self, project):
         kitsu_project_name = project["name"]
@@ -160,7 +200,30 @@ class KitsuService(KabaretSession):
         try:
             return self.get_actor("Flow").get_object(oid)
         except MappedNameError:
-            raise AssetNotFoundError("Could not find asset '{}' under project {}".format(asset_name, project_name))
+            raise AssetNotFoundError("Could not find asset '{}' under project '{}'".format(asset_name, project_name))
+
+    def get_kabaret_shot(self, project_name, film_name, sequence_name, shot_name):
+        oid = "/{}/films/{}/sequences/{}/shots/{}".format(project_name, film_name, sequence_name, shot_name)
+        try:
+            return self.get_actor("Flow").get_object(oid)
+        except MappedNameError:
+            raise ShotNotFoundError("Could not find shot '{}' in sequence '{}' "
+                                    "of film '{}' for project '{}'".format(shot_name,
+                                                                           sequence_name,
+                                                                           film_name,
+                                                                           project_name))
+
+    def get_kabaret_sequence(self, project_name, film_name, sequence_name):
+        oid = "/{}/films/{}/sequences/{}".format(project_name,
+                                                 film_name,
+                                                 sequence_name)
+        try:
+            return self.get_actor("Flow").get_object(oid)
+        except MappedNameError:
+            raise SequenceNotFoundError("Could not find sequence '{}' "
+                                        "of film '{}' for project '{}'".format(sequence_name,
+                                                                               film_name,
+                                                                               project_name))
 
     def get_asset_task_status_object(self, project_name, asset_name, task_name):
         """
@@ -217,9 +280,12 @@ class KitsuService(KabaretSession):
         spline = smks_task_names.anim_spline_task_name.get()
         polish = smks_task_names.anim_polish_task_name.get()
         clean = smks_task_names.anim_clean_task_name.get()
+        cam = smks_task_names.anim_cam_task_name.get()
 
         lighting_render = smks_task_names.lighting_render_task_name.get()
         compo_render = smks_task_names.compositing_render_task_name.get()
+
+        fx_task_name = smks_task_names.fx_task_name.get()
 
         if task_name in (lighting_render,
                          compo_render):
@@ -232,19 +298,24 @@ class KitsuService(KabaretSession):
             elif task_name == compo_render:
                 oid = oid.replace(task_name, smks_task_names.compositing_task_name.get())
 
+        elif task_name == fx_task_name:
+            oid = oid.replace(task_name, "FX")
+
         elif task_name in (blocking,
                            spline,
                            polish,
-                           clean):
+                           clean,
+                           cam):
             oid = oid.replace(task_name, smks_task_names.anim_task_name.get())
             statuses_name = {
                 blocking: "blocking",
                 spline: "spline",
                 polish: "polish",
-                clean: "clean"
+                clean: "clean",
+                cam: "cam"
             }
 
-            oid.replace("status", statuses_name[task_name])
+            oid = oid.replace("status", statuses_name[task_name])
 
         try:
             return self.get_actor("Flow").get_object(oid)
@@ -286,6 +357,11 @@ class KitsuService(KabaretSession):
         """
         Updates all smks prod tracker related content with infos coming from Kitsu
         Used first when launching the kitsu service to ensure everything is synchronised
+        Updates:
+        - Status ids
+        - Shot ids
+        - Sequence ids
+        - Current Task Statuses
         """
 
         self.kitsu_logger.debug("Updating all Kabaret prod tracker related content from Kitsu")
@@ -311,16 +387,86 @@ class KitsuService(KabaretSession):
                     continue
 
                 kabaret_asset.set_prod_tracker_id(asset["id"])
-                kabaret_asset.connected.set(True)
                 self.kitsu_logger.debug("Successfully connected asset '{}' from '{}' project".format(kabaret_asset.name(),
                                                                                                      kabaret_project.name()))
 
+            for shot in gazu.shot.all_shots_for_project(kitsu_project):
+                # Gazu meets an error when parent id is None so we check it first
+                if not shot["parent_id"]:
+                    self.kitsu_logger.debug("Shot '{}' has no parent, skipping".format(shot["name"]))
+                    continue
+
+                sequence = gazu.shot.get_sequence_from_shot(shot)
+                if not sequence["parent_id"]:
+                    self.kitsu_logger.debug("Sequence '{} has no parent', skipping".format(sequence["name"]))
+                    continue
+
+                episode = gazu.shot.get_episode_from_sequence(sequence)
+                shot_name = shot["name"]
+                sequence_name = sequence["name"]
+                film_name = episode["name"]
+                project_name = kabaret_project.name()
+
+                # Check if its a sequence
+                if kabaret_project.admin.production_tracker.sequence_name.get() == shot_name:
+                    try:
+                        kabaret_object = self.get_kabaret_sequence(project_name, film_name, sequence_name)
+                    except SequenceNotFoundError:
+                        self.kitsu_logger.debug(
+                            "Could not find sequence '{}' in film '{}' "
+                            "for project '{}'".format(
+                                sequence_name,
+                                film_name,
+                                project_name)
+                        )
+                        continue
+                    else:
+                        message = "Successfully connected sequence '{}' " \
+                            "of film '{}' for project '{}'".format(
+                                sequence_name,
+                                film_name,
+                                project_name)
+
+                else:
+                    try:
+                        kabaret_object = self.get_kabaret_shot(
+                            project_name,
+                            film_name,
+                            sequence_name,
+                            shot_name
+                        )
+
+                    except ShotNotFoundError:
+                        self.kitsu_logger.debug(
+                            "Could not find shot '{}' in sequence '{}' "
+                            "of film '{}' for project '{}'".format(
+                                shot["name"],
+                                sequence["name"],
+                                episode["name"],
+                                project_name)
+                        )
+                        continue
+
+                    else:
+                        message = "Successfully connected shot '{}' in sequence '{}' " \
+                            "of film '{}' for project '{}'".format(
+                                shot_name,
+                                sequence_name,
+                                film_name,
+                                project_name)
+
+                kabaret_object.set_prod_tracker_id(shot["id"])
+                self.kitsu_logger.debug(message)
+
     def set_task_id_from_kitsu_task(self, task):
+        from smks_studio.flow.common.task.status import SupaTaskStatus
         try:
             smks_task_status = self.get_smks_task_status_from_kitsu_task(task)
         except TaskNotFoundError:
             pass
         else:
+            if not isinstance(smks_task_status, SupaTaskStatus):
+                return
             smks_task_status.set_prod_tracker_id(task["id"])
             self.kitsu_logger.debug("Successfully updated prod tracker id of task '{}'".format(
                 smks_task_status.oid()))
@@ -351,7 +497,7 @@ class KitsuService(KabaretSession):
         If nothing is found, returns None
         :param dict task_dict: kitsu's task infos from gazu.task.get_task(task_id)
         """
-        from smks_studio.flow.common.task.status import SmksTaskStatusChoice
+        from smks_studio.flow.common.task.status import SupaTaskStatus
         project_id = task_dict["project_id"]
         project = gazu.project.get_project(project_id)
         kabaret_project_name = self.get_kabaret_project_name_from_kitsu_project_name(project["name"])
@@ -373,7 +519,7 @@ class KitsuService(KabaretSession):
             smks_task_status = self.get_shot_task_status_object(kabaret_project_name, film_name, sequence_name, shot_name,
                                                                  task_type_name)
 
-            if not smks_task_status or not isinstance(smks_task_status, SmksTaskStatusChoice):
+            if not smks_task_status or not isinstance(smks_task_status, SupaTaskStatus):
 
                 raise TaskNotFoundError("Could not find task '{}' from shot '{}' from sequence '{}' "
                                         "from film '{}' in '{}' project".format(task_type_name,
@@ -437,6 +583,7 @@ class KitsuService(KabaretSession):
         gazu.events.add_listener(event_client, "task:status-changed", self.on_status_changed)
         gazu.events.add_listener(event_client, "task:new", self.on_new_task)
         gazu.events.add_listener(event_client, "asset:new", self.on_new_asset)
+        gazu.events.add_listener(event_client, "shot:new", self.on_new_shot)
 
         gazu.events.run_client(event_client)
 

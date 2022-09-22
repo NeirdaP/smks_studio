@@ -9,9 +9,10 @@ import os
 # kabaret.flow imports
 
 import kabaret.flow as flow
+from kabaret import flow
 from kabaret.app.actors.flow.generic_home_flow import ProjectStatusChoiceValue
 
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksAction
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
@@ -22,7 +23,7 @@ from smks_studio.flow.common.file.versa_file import VersaSystem
 
 from smks_studio.flow.common.prod_trackers.aquarium import AquariumClient
 from smks_studio.flow.common.prod_trackers.kitsu import KitsuClient
-from smks_studio.flow.common.task.status import SmksTaskStatuses
+from smks_studio.flow.common.task.status import SupaTaskStatuses
 
 
 class ProjectMonkeyPatch(File):
@@ -236,11 +237,15 @@ class ProdTrackerSettings(SmksObject):
     anim_spline_task_name = flow.Param("Spline")
     anim_polish_task_name = flow.Param("Polish anim")
     anim_clean_task_name = flow.Param("Clean anim")
+    anim_cam_task_name = flow.Param("Polish Cam")
     compositing_task_name = flow.Param("Compositing")
     compositing_render_task_name = flow.Param("Render Compositing")
     confo_anim_task_name = flow.Param("Confo anim")
     lookdev_task_name = flow.Param("Lookdev")
     confo_layout_task_name = flow.Param("Layout")
+    setup_task_name = flow.Param("Setup")
+    modeling_task_name = flow.Param("Modeling")
+    surfacing_task_name = flow.Param("Surfacing")
 
     def __init__(self, parent, name):
         super(ProdTrackerSettings, self).__init__(parent, name)
@@ -286,7 +291,7 @@ class Admin(SmksObject):
     versioning_system = flow.Child(VersioningSettings)
     server_settings = flow.Child(ServerSettings)
     production_tracker = flow.Child(ProdTrackerSettings)
-    task_statuses = flow.Child(SmksTaskStatuses)
+    task_statuses = flow.Child(SupaTaskStatuses)
     asset_types = flow.Child(AssetTypes)
 
     def _fill_ui(self, ui):
@@ -296,3 +301,44 @@ class Admin(SmksObject):
         except AttributeError:
             return
         ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.PROD)
+
+
+class ConnectToProdTrackerAction(SmksAction):
+    _parent = flow.Parent()
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        self._parent.connect_to_prod_tracker()
+
+    def _fill_ui(self, ui):
+        prod_tracker_enabled = self.root().project().admin.production_tracker.is_enabled()
+
+        if not prod_tracker_enabled:
+            ui["hidden"] = True
+        else:
+            prod_tracker = self.root().project().production_tracker_client()
+
+            ui["hidden"] = False
+            ui["icon"] = prod_tracker.ICON
+
+        if self._parent.is_connected():
+            ui["label"] = "Update"
+        else:
+            ui["label"] = "Connect"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        if self._parent.is_connected():
+            self.message.set("Update this asset with prod tracker infos? \n"
+                             "(Will force all ids of this asset to be updated")
+
+            self.OK = "Update"
+        else:
+            self.message.set("Are you sure you want to connect this asset to prod tracker? \n"
+                             "(Will create an asset in prod tracker if not already existing)")
+            self.OK = "Connect"
+
+        return [self.CANCEL, self.OK]

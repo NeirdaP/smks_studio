@@ -9,8 +9,11 @@ from smks_studio.flow.burrow.products.images import TexturesFolderProduct
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.substance import SubstanceWork
 from smks_studio.flow.supa_nexus.dpa.file.product import Products
+from smks_kabaret.flow import indexed_relation
+from smks_studio.flow.common.task.status import SupaTaskStatus
 
 from .asset_task import AssetProductTask
+
 
 class SurfacingProducts(Products):
 
@@ -40,6 +43,7 @@ class SurfacingTask(AssetProductTask):
     TYPENAME = 'Surfacing'
     ICON = 'shad'
     outputs = flow.Child(SurfacingProducts)
+    status = indexed_relation(flow.Param("", SupaTaskStatus).ui(label=SupaTaskStatus.SURFACING, hidden=True), 1)
 
     _asset = flow.Parent(2)
 

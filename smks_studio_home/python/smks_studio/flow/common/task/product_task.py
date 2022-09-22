@@ -15,7 +15,7 @@ from smks_studio.flow.supa_nexus.dpa.file.input import Inputs
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Works
 
 from smks_studio.flow.common.file.path import FileMixin, FolderMixin
-from smks_studio.flow.common.task.status import SmksTaskStatusChoice
+from smks_studio.flow.common.task.status import SupaTaskStatus
 from . import Task
 from smks_kabaret.flow import indexed_relation
 
@@ -270,7 +270,7 @@ class ProductTask(Task):
     _group = flow.Parent(2)
     _references = flow.Child(References).ui(inline_view=True, expanded=True)  # Maybe useless so we hide it for now
 
-    status = indexed_relation(flow.Param("", SmksTaskStatusChoice).ui(hidden=True), 1)
+    status = indexed_relation(flow.Param("", SupaTaskStatus).ui(hidden=True), 1)
     works = flow.Child(Works).ui(expanded=True)
     inputs = flow.Child(Inputs).ui(expanded=False)
     outputs = flow.Child(Products).ui(expanded=False)
@@ -443,16 +443,6 @@ class ProductTask(Task):
             return job
         return None
 
-    def get_prod_tracker_task(self):
-        """
-        Override this by returning the prod tracker dict you want to associate with this task
-        Returning an empty dict will make the task disconnected from prod tracker
-        :return: prod tracker's task dict
-        :rtype: dict
-        """
-
-        return dict()
-
     @classmethod
     def conform_name_for_prod_tracker(cls, smks_task_name, prod_tracker_task_name):
         """
@@ -467,6 +457,15 @@ class ProductTask(Task):
         :rtype: bool
         """
         return smks_task_name.lower().replace("_", " ") == prod_tracker_task_name.lower().replace("_", " ")
+
+    def task_statuses(self):
+        return [self.status]
+
+    def connect_to_prod_tracker(self):
+
+        for status in self.task_statuses():
+            status.connect_to_prod_tracker()
+
 
 
 

@@ -12,8 +12,7 @@ from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.task import STATUS_DONE, STATUS_CANCELLED
-
-
+from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
 from . import Task
 
 
@@ -70,7 +69,13 @@ class AddTask(SmksAction):
     CANCEL, OK, OK_N_CONTINUE = "Cancel", "Add", "Add and Keep Going"
 
     task_type = flow.Param("", TaskTypes)
-    task_name = flow.Param("", TaskName)
+    task_name = flow.Param("", TaskName).ui(hidden=True)
+    connect_to_prod_tracker = flow.Param(True, SendToProdTrackerValue).ui(
+        hidden=True,
+        tooltip="Ensure task exists "
+                "in production tracker, "
+                "and links it to the "
+                "corresponding task in kabaret")
 
     def needs_dialog(self):
         return True
@@ -83,29 +88,33 @@ class AddTask(SmksAction):
         return self._tasks
 
     def run(self, button):
+
         if button is self.CANCEL:
             return
-        tasks = self.get_tasks()
-        task_names = self.task_name.get()
-        if task_names:
-            task_names = task_names.replace(';', ' ').replace('\n', ' ').split(' ')
-        else:
-            task_names = [self.task_type.get()]
 
-        for task_name in task_names:
-            if tasks.has_mapped_name(task_name):
-                self.set_warning_message("<font color='orange'>%r already exists</font>" % task_name)
-                return self.get_result(close=False)
-            else:
-                task = tasks.add(task_name, self.task_type.get_task_type())
-            tasks.touch()
+        tasks = self.get_tasks()
+        task_name = self.task_name.get()
+
+        if not task_name:
+            task_name = self.task_type.get()
+
+        if tasks.has_mapped_name(self.task_name.get()):
+            self.set_warning_message("<font color='orange'>%r already exists</font>" % task_name)
+            return self.get_result(close=False)
+
+        task = tasks.add(task_name, self.task_type.get_task_type())
+        tasks.touch()
+
+        project = self.root().project()
+
+        # Connect to prod tracker
+        if project.admin.production_tracker.is_enabled() and self.connect_to_prod_tracker.get():
+            task.connect_to_prod_tracker()
 
         if button is self.OK:
             return self.get_result(close=True)
         else:
             return self.get_result(close=False)
-
-
 
 
 class ToggleShowDoneAction(flow.Action):

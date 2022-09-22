@@ -969,6 +969,29 @@ class KitsuClient(ProdTrackerClient):
 
         return asset
 
+    def ensure_task_exists(self, task_type_name, entity_id):
+        """
+        Ensure task exists in prod tracker, if not, creates it
+        If the given task_type_name does not exist in Kitsu, raises a TypeError
+        :param str task_name: name of the task
+        :param str task_type_name: name of the task type
+        :param int entity_id: id of the parent entity
+        :return: task
+        :rtype: dict
+        """
+        entity = gazu.entity.get_entity(entity_id)
+        task_type = gazu.task.get_task_type_by_name(task_type_name)
+        if not task_type:
+            raise TypeError("'{}' is not a valid task type in Kitsu".format(task_type_name))
+        task = gazu.task.get_task_by_name(entity, task_type)
+
+        if task:
+            return task
+
+        task = gazu.task.new_task(entity, task_type)
+
+        return task
+
     def update_shot_range(self, shot, frame_in, frame_out):
         if not shot.get('nb_frames'):
             shot['nb_frames'] = (frame_out - frame_in + 1)
@@ -1218,7 +1241,8 @@ class KitsuClient(ProdTrackerClient):
     def all_assets_for_project(self):
         return gazu.asset.all_assets_for_project(self.project)
 
-    def clear_episodes_caches(self):
+    @staticmethod
+    def clear_episodes_caches():
         """
         Call this every time you create a new episode in Kitsu
         to ensure we have the very last infos from kitsu
@@ -1229,7 +1253,8 @@ class KitsuClient(ProdTrackerClient):
         gazu.shot.get_episode_url.clear_cache()
         gazu.shot.get_episode_from_sequence.clear_cache()
 
-    def clear_sequences_caches(self):
+    @staticmethod
+    def clear_sequences_caches():
         """
         Call this every time you create a new sequence in Kitsu
         to ensure we have the very last infos from kitsu
@@ -1239,7 +1264,8 @@ class KitsuClient(ProdTrackerClient):
         gazu.shot.get_sequence_by_name.clear_cache()
         gazu.shot.get_sequence.clear_cache()
 
-    def clear_shots_caches(self):
+    @staticmethod
+    def clear_shots_caches():
         """
         Call this every time you create a new shot in Kitsu
         to ensure we have the very last infos from kitsu
@@ -1248,3 +1274,28 @@ class KitsuClient(ProdTrackerClient):
         gazu.shot.get_shot.clear_cache()
         gazu.shot.get_shot_url.clear_cache()
         gazu.shot.get_shot_by_name.clear_cache()
+
+    @staticmethod
+    def remove_shot(shot):
+        """
+        Removes a shot from Kitsu's database
+        Will also remove all tasks under this shot
+        :param dict shot: Kitsu shot
+        """
+
+        for task in gazu.task.all_tasks_for_shot(shot):
+            gazu.task.remove_task(task)
+
+        gazu.shot.remove_shot(shot)
+
+    def remove_sequence(self, sequence):
+        """
+        Removes a sequence from Kitsu's database
+        Will also remove all shots and tasks under this sequence
+        :param dict sequence: Kitsu sequence
+        """
+
+        for shot in gazu.shot.all_shots_for_sequence(sequence):
+            self.remove_shot(shot)
+
+        gazu.shot.remove_sequence(sequence)
