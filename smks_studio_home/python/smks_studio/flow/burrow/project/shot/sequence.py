@@ -430,6 +430,9 @@ class Sequence(TasksGroupTask):
         print("ID matching", id_matching)
         return id_matching
 
+    def full_name(self):
+        return "{}_{}".format(self.get_film().name(), self.name())
+
 
 class CreateSequenceAction(SmksAction):
     ICON = 'add'

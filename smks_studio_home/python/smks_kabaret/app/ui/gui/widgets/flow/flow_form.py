@@ -324,6 +324,7 @@ class SmksFlowForm(FlowForm):
     def _build(self, oid, parent_item):
         if parent_item is self and not self.topLevelItemCount():
             self._built.clear()
+            self._current_builds.clear()
 
         if oid in self._current_builds:  # avoid duplicates when refresh while building
             return

@@ -33,6 +33,21 @@ class SmksChoiceEditor(ChoiceValueEditor):
         else:
             self._show_applied()
 
+    def fetch_value(self):
+        """
+        Returns the value to display using the getter used
+        on last configure() call.
+        Override because original fetch_value make kabaret crash if getter
+        does not work
+        """
+        if self._getter is None:
+            raise Exception('Editor getter not configured. (use configure())')
+        try:
+            return self._getter()
+        except Exception as err:
+            self.show_exception(err)
+        return "", [""]
+
     def update(self):
         """
         Must be implemented to show the value returned by self.fetch_value()

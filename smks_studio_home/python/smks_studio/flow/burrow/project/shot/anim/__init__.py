@@ -22,7 +22,7 @@ from smks_studio.flow.common.action.maya_client_actions import (
 )
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from .anim_export import (
-    ExportAnimData, AnimBakeMusterGroup, BakeAssetAnimGroup, ExportAnimDataJobs,
+    ExportAnimData, AnimBakeDispatcherGroup, BakeAssetAnimGroup, ExportAnimDataJobs,
     MayaAnimProduct, MayaPreBakeProduct, ForAfterEffectsProduct
 )
 from .anim_ingest import AnimaAnimBlastProduct
@@ -864,7 +864,7 @@ class AnimTask(BaseAnimTask):
 
     with flow.group("Export Stuff"):
         export_anim_data = flow.Child(ExportAnimData)
-        muster_bake_anim_data = flow.Child(AnimBakeMusterGroup)
+        muster_bake_anim_data = flow.Child(AnimBakeDispatcherGroup)
         actors_anim_to_bake = flow.Child(BakeAssetAnimGroup)
         export_anim_data_jobs = flow.Child(ExportAnimDataJobs)
 

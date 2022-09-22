@@ -39,7 +39,7 @@ class NukeScript(File):
 
     ICON = 'nuke'
 
-    nuke_edit = flow.Child(NukeEdit).ui(label='Open in Nuke')
+    nuke_edit = flow.Child(NukeEdit).ui(label='Open in Nuke')  # type: NukeEdit
 
     def path_extension(self):
         return 'nk'
@@ -51,6 +51,13 @@ class NukeScript(File):
     def type_name(cls):
         from smks_studio.utils.python.string import titlelized
         return titlelized(cls.__name__)
+
+    def get_context_node(self):
+        from smks_kabaret.utils import find_attr_in_parents
+        get_context_node = find_attr_in_parents(self, "get_context_node")
+        if get_context_node:
+            return get_context_node()
+        return None
 
     def render_local(self, render_folders, write_nodes, start, end, version, settings=None,
                      progression_visitor=None):
@@ -86,7 +93,7 @@ class NukeScript(File):
         os.environ['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
         os.environ['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
         os.environ['SMKS_RENDER_OUT_CONFIG_NAME'] = image_extension
-        os.environ['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
+        os.environ['SMKS_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
 
         nuke_render_step = 0
         nuke_render_end = (end - start) * len(write_nodes)
@@ -102,7 +109,13 @@ class NukeScript(File):
             )
             img_basename = os.path.basename(output_folder.path())
 
-            destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
+            if version:
+                destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
+            else:
+                layer_version = output_folder.compute_new_version()
+                destination_folder = output_folder.ensure_version_exists(layer_version,
+                                                                         in_repo=True)
+
             image_name = os.path.join(destination_folder, img_basename) + '.%04d'
             if image_extension:
                 image_name += '.' + out_config.get_config_extension(image_extension)

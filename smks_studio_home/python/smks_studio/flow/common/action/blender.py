@@ -153,9 +153,6 @@ class BlenderContext(SmksObject):
         current_shading_types = utils.get_viewports_shading_type()
         utils.set_viewports_shading_type(len(current_shading_types) * ['SOLID'])
 
-        logger.info("Make background not transparent")
-        bpy.context.scene.render.film_transparent = False
-
 
 class DefaultBlenderContext(BlenderContext):
 

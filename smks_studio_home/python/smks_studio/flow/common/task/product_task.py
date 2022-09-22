@@ -458,6 +458,12 @@ class ProductTask(Task):
         """
         return smks_task_name.lower().replace("_", " ") == prod_tracker_task_name.lower().replace("_", " ")
 
+    def full_name(self):
+        """
+        Implement this by returning the conformed name of the entire path of the task
+        Can be used for scene names for example
+        """
+        raise NotImplementedError()
     def task_statuses(self):
         return [self.status]
 

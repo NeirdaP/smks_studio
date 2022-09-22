@@ -141,8 +141,16 @@ class SmksProject(SmksObject, FolderMixin):
     with flow.group("Tech"):
         monkey_patch = flow.Child(MonkeyPatch)
         environments = flow.Child(EnvironmentManager)
+        smks_repo_path = flow.Param(r"P:\DEV\dev\smks_studio").ui(hidden=True)
 
     def production_tracker_client(self, auto_connect=False):
+        """
+        :param auto_connect:
+        :rtype: smks_studio.flow.common.prod_trackers.kitsu.KitsuClient
+        """
+        return None
+
+    def dispatcher(self):
         return None
 
     def versioning_system(self):
@@ -152,6 +160,12 @@ class SmksProject(SmksObject, FolderMixin):
         raise NotImplementedError()
 
     def get_launcher_actions_oid(self):
+        """
+        Return a list of actions oid or only their parent oid. It is used
+        by the app launcher to know which actions should be displayed
+
+        :rtype: flow.Object|list[flow.Action]
+        """
         raise NotImplementedError()
 
     def get_settings(self):
@@ -256,9 +270,14 @@ class SmksProject(SmksObject, FolderMixin):
         """
         Use the template folder configured in cross-project settings to
         create and fill project folder
+
+        Also clone the git repo in the SYSTEM folder to have a server version
+        of smks_studio specific to the project (used by the render farm)
+
         :param progress_visitor: not used for now, need a refactor of
         copy_folder progression first
         """
+        import smks_studio
         from smks_studio.utils.file import copy_folder, UPDATE_IF_EXISTS
 
         project_folder = self.path()
@@ -279,3 +298,25 @@ class SmksProject(SmksObject, FolderMixin):
             # do not execute this for now, wait for IT
             # subprocess.check_call(["cmd", "/C", rights_bat, project_folder])
             logging.getLogger("kabaret.smks_studio.burrow").info("Project initialization completed")
+
+        # Clone Smks Repo
+        # detect branch version
+        repo_path = os.path.dirname(smks_studio.__file__)
+        repo_url = subprocess.check_output(["git", "remote", "get-url", "origin"], cwd=repo_path)
+        branch = subprocess.check_output(
+            ["git", "rev-parse", "--symbolic-full-name", "@{upstream}"],
+            cwd=repo_path
+        )
+
+        # clone repo
+        # we do not copy the folder, because if a dev run the init_folders, it
+        # will copy some shitty stuff and may be heavy for nothing
+        repo_url = repo_url.decode().strip().replace("gitlab", "supamonks:supamonk09,@gitlab")
+        branch = branch.decode().rsplit('/', 1)[-1].strip()
+        new_repo_path = os.path.join(self.get_system_path(), "smks_studio")
+
+        subprocess.check_call(
+            ["git", "clone", repo_url, "--branch", branch, new_repo_path]
+        )
+        self.smks_repo_path.set(new_repo_path)
+

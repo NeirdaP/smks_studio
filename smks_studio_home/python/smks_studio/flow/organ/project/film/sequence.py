@@ -466,7 +466,7 @@ class BABBlenderGroup(SmksObject, FolderMixin):
 
     _sequence = flow.Parent()
 
-    # settings = flow.Child(SettingsGroup)
+    # settings = flow.Child(DispatcherSettingsGroup)
     make_bab = flow.Child(SubmitMakeBABJobs)
     open_bab = flow.Child(OpenBlenderBAB)
     blender_bab = flow.Child(BlenderBAB)

@@ -311,10 +311,12 @@ class VersioningSystem(smks_flow.SmksObject):
         """
         raise NotImplementedError()
 
-    def publish(self, file, message, also_validate):
+    def publish(self, file, message, also_validate, version_name=""):
         """
         Create a new Version of the file and make it available.
         :type file: smks_studio.flow.common.file.versioning.Versionable
+        :param version_name: if not empty, a version will be associated to this
+        new revision
         :return: Action.get_result() to indicate the next action if there's one
         """
         raise NotImplementedError()
@@ -411,6 +413,14 @@ class VersioningSystem(smks_flow.SmksObject):
         """
         return True if the revision is valid
         :param file: smks_studio.flow.common.file.file.File object
+        """
+        raise NotImplementedError()
+
+    def get_version_from_path(self, path):
+        """
+        analyse path and try to find the version name of the given file
+        or folder
+        :param str path: path to format
         """
         raise NotImplementedError()
 
@@ -1424,7 +1434,7 @@ class VersionChoice(flow.values.ChoiceValue):
 
         if value not in self._versions:
             if self.ALLOW_NEW_VERSION:
-                value = self.get_versionable().compute_new_version()
+                value = ""
             else:
                 value = self._versions[0]
 
