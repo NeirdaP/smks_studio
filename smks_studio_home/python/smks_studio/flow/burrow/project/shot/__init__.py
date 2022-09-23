@@ -964,7 +964,6 @@ class Shot(TasksGroupTask):
                 return keyshot
 
 
-
 class GoToSettings(flow.Action):
 
     _shots = flow.Parent()

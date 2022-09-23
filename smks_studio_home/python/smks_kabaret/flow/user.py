@@ -639,6 +639,12 @@ class Users(flow.Map):
 
     def reset_current_user(self):
         self.current_user = getpass.getuser()
+
+        # some services don't have related user
+        # and return the machine name with a '$'
+        if '$' in self.current_user:
+            self.current_user = None
+            return
         try:
             self.current_user = self.get_mapped(self.current_user)
         except:
