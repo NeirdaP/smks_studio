@@ -2,7 +2,6 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import logging
-import logging
 import os
 import re
 
@@ -10,6 +9,8 @@ from smks_kabaret.flow import SmksAction
 from smks_studio.flow.burrow.work_files.blender import BlenderWork, InitSettingsAction
 from smks_studio.flow.burrow.work_files.blender.lighting import RenderLayersIOAction
 from smks_studio.flow.burrow.work_files.loookdev import InitializeLookdevAction
+from smks_studio.flow.common.jobs.blender_job import BlenderJob
+from smks_studio.flow.common.jobs.local_job import RunJobAction, SingleRunningJobs
 
 try:
     from sqarf import QATest
@@ -614,7 +615,6 @@ class LookdevContext(BlenderContext):
         init_settings = flow.Child(InitSettingsAction)
         render_layers_settings = flow.Child(RenderLayersIOAction)
     add_to_shot_casting = flow.Child(SynchronizeShotCasting)
-
 
     def __init__(self, parent, name):
         super(LookdevContext, self).__init__(parent, name)
