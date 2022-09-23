@@ -513,7 +513,7 @@ class ReviewableFolder(Folder):
                 render_layer = default_layer
                 break
         for layer in render_layers:
-            if '.rgba' in layer:
+            if '.rgba' in layer or layer.endswith("_Out"):
                 render_layer = layer
                 break
         if render_layer:

@@ -414,7 +414,7 @@ class SendToProdTrackerAction(SmksAction):
             )
 
             movie_path = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
-            sounds = self.get_sounds()
+            sounds = self.get_sounds(source_path)
             ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, format,
                                           sounds=sounds, **parameters)
             try:
@@ -553,6 +553,7 @@ class SendToProdTrackerAction(SmksAction):
             for folder in folders:
                 if folder.name().endswith(product_name):
                     product = folder.default_product()
+                    break
 
         if not product:
             product = self._product.folder.products(True, True)
@@ -567,7 +568,10 @@ class SendToProdTrackerAction(SmksAction):
 
         return os.path.join(source_dir, source_pattern), start, duration
 
-    def get_sounds(self):
+    def get_sounds(self, source_path=""):
+        """
+        :param source_path: directory from which we search the sound
+        """
         import glob
         import json
         import os
@@ -575,7 +579,8 @@ class SendToProdTrackerAction(SmksAction):
 
         sounds = []
 
-        source_path, start, duration = self.get_product_images_info()
+        if not source_path:
+            source_path, start, duration = self.get_product_images_info()
         directory = os.path.dirname(source_path)
         meta_files = glob.glob1(directory, "*.meta")
         meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
@@ -662,7 +667,9 @@ class SendToProdTrackerAction(SmksAction):
                                                                         (self._task.name(),
                                                                          image_folder))
                 except Exception as e:
-                    logging.getLogger("kabaret.smks_studio.image").error(
+                    import traceback
+                    logging.getLogger("kabaret.smks_studio.image").debug(traceback.format_exc())
+                    raise RuntimeError(
                         "Cannot send to prod tracker !\n{}".format(str(e))
                     )
 
