@@ -1,6 +1,7 @@
-from qtpy import QtWidgets, QtCore
 import logging
+
 from kabaret.app.ui.gui.widgets.editors.choice_value import ChoiceValueEditor
+from qtpy import QtWidgets, QtCore
 
 from qt_utils.item_delegate import ColoredItemDelegate
 from qt_utils.utils import draw_text
@@ -88,7 +89,6 @@ class SmksChoiceEditor(ChoiceValueEditor):
         super(SmksChoiceEditor, self)._show_applied()
 
     def paintEvent(self, event):
-
         # Initialize options with app settings
         painter = QtWidgets.QStylePainter(self)
         option = QtWidgets.QStyleOptionComboBox()
@@ -108,9 +108,3 @@ class SmksChoiceEditor(ChoiceValueEditor):
 
     def sizeHint(self):
         return QtCore.QSize(100, 35)
-
-
-
-
-
-
