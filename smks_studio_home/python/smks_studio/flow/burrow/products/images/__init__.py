@@ -851,8 +851,8 @@ class SendAssetToProdTracker(SendToProdTracker):
         task_name = self._task.name()
 
         # Replace "\\" by "/" and ":" by "\:" for FFMPEG syntax
-        font_bold = resources.get("font", "Montserrat-Bold.ttf").replace("\\", "/").replace(":", "\\:")
-        font_extrabold = resources.get("font", "Montserrat-ExtraBold.ttf").replace("\\", "/").replace(":", "\\:")
+        font_bold = resources.get("font", "Montserrat-Bold.ttf").replace("\\", "/")
+        font_extrabold = resources.get("font", "Montserrat-ExtraBold.ttf").replace("\\", "/")
 
         # Padding
         # So there are y padding at the top and h-ih-y a the bottom
@@ -1010,8 +1010,8 @@ class SendShotToProdTracker(SendToProdTracker):
         task_name = self._task.name()
 
         # Replace "\\" by "/" and ":" by "\:" for FFMPEG syntax
-        font_bold = resources.get("font", "Montserrat-Bold.ttf").replace("\\", "/").replace(":", "\\:")
-        font_extrabold = resources.get("font", "Montserrat-ExtraBold.ttf").replace("\\", "/").replace(":", "\\:")
+        font_bold = resources.get("font", "Montserrat-Bold.ttf").replace("\\", "/")
+        font_extrabold = resources.get("font", "Montserrat-ExtraBold.ttf").replace("\\", "/")
 
         # Padding
         # So there are y padding at the top and h-ih-y a the bottom
