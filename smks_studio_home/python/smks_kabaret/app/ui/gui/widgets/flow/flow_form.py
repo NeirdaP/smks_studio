@@ -1,17 +1,14 @@
-from qtpy import QtWidgets, QtGui, QtCore
 from kabaret.app.ui.gui.widgets import event_filters
 from kabaret.app.ui.gui.widgets.editors import editor_factory
 from kabaret.app.ui.gui.widgets.flow.flow_field import ObjectActionsMenu
-from kabaret.app import resources
-
 from kabaret.app.ui.gui.widgets.flow.flow_form import (
-    FlowForm, MapField,
-    ObjectField, ObjectSummary, ReferencesField,
+    FlowForm, ObjectField, ObjectSummary, ReferencesField,
     ParamField, ParentField, ActionField,
     ConnectionField, GroupField, ErrorField
 )
+from qtpy import QtWidgets, QtCore
 
-from .flow_field import ActionsMenu, SmksActionsMenuButton, SmksSpaceField
+from .flow_field import SmksActionsMenuButton, SmksSpaceField
 from .map_field import SmksMapField
 
 
@@ -184,9 +181,13 @@ class SmksParamField(ParamField):
 
         self._editor.update()
 
+    def _get_value_and_choices(self):
+        choices = self.session.cmds.Flow.get_value_choices(self.oid)
+        value = self._get_value()
+        return value, choices
+
 
 class SmksFlowForm(FlowForm):
-
     form_building_ended = QtCore.Signal()
 
     NO_GROUP = "_None_"
@@ -212,7 +213,7 @@ class SmksFlowForm(FlowForm):
 
         if relation_type in ('Param', 'Computed'):
             field = SmksParamField(parent_item, session,
-                               related_oid, ui_config)
+                                   related_oid, ui_config)
             if relation_type == 'Computed':
                 field.set_read_only()
             field.update_content()

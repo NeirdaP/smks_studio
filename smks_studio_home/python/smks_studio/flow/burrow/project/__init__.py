@@ -6,38 +6,34 @@ BurrowProject
 """
 
 import getpass
-import os
 import logging
+import os
 import shutil
 
 from kabaret import flow
 
 from smks_kabaret.flow import SmksMap, SmksObject, SmksAction
-
+from smks_studio.flow.burrow.project.shot.film import Films
+from smks_studio.flow.burrow.work_files.loookdev import RenderSetChoicesMeta
+from smks_studio.flow.common.action.edit_action import TextEditorsAction
+from smks_studio.flow.common.action.video import ConversionPresets
+from smks_studio.flow.common.file.blender import BlenderCommonResource, BlenderRenderSet
+from smks_studio.flow.common.file.blender import BlenderScene
+from smks_studio.flow.common.file.file import Folder, File
+from smks_studio.flow.common.file.json_file import JsonCommonResource
+from smks_studio.flow.common.file.maya import MayaBinaryScene
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.file.substance import SubstanceCommonProject
+from smks_studio.flow.common.jobs.batch import Batches
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.settings import BaseSettings
 from smks_studio.flow.common.settings.image import (
     ImageSettings, ImageExtensionValue, BlenderEngineValue, RenderDeviceValue
 )
-from smks_studio.flow.common.jobs.batch import Batches
-
-from smks_studio.flow.common.file.maya import MayaBinaryScene
-from smks_studio.flow.common.file.blender import BlenderScene
-from smks_studio.flow.common.file.blender import BlenderCommonResource, BlenderRenderSet
-from smks_studio.flow.common.file.path import FolderMixin
-from smks_studio.flow.common.file.file import Folder, File
-from smks_studio.flow.common.action.video import ConversionPresets
-from smks_studio.flow.common.file.substance import SubstanceCommonProject
-from smks_studio.flow.common.file.json_file import JsonCommonResource
-
-from smks_studio.flow.burrow.project.shot.film import Films
-
-from smks_studio.flow.common.action.edit_action import TextEditorsAction
-
-from .shot import Shots
-from .asset import Assets
 from .admin import Admin
+from .asset import Assets
 from .launchers import Launchers
+from .shot import Shots
 
 
 def register_work_files():
@@ -209,7 +205,6 @@ class HookScript(File):
 
 
 class AddHookAction(SmksAction):
-
     _hooks = flow.Parent()
     hook_name = flow.Param("")
 
@@ -254,7 +249,6 @@ class HookScriptsMap(SmksMap, FolderMixin):
 
 
 class CommonResources(SmksObject, FolderMixin):
-
     ICON = 'bank'
 
     with flow.group("Lookdev"):
@@ -382,7 +376,6 @@ class RenderingSettings(SmksObject):
 
 
 class CompExtensionValue(flow.values.ChoiceValue):
-
     STRICT_CHOICES = False
 
     def choices(self):
@@ -401,8 +394,14 @@ class CompositingSettings(SmksObject):
         return ret
 
 
-class MayaSettings(SmksObject):
+class LookdevSettings(SmksObject):
+    ICON = "settings"
+    
+    default_maya_render_set = flow.Param(None, RenderSetChoicesMeta("maya"))
+    default_blender_render_set = flow.Param(None, RenderSetChoicesMeta("blender"))
 
+
+class MayaSettings(SmksObject):
     _main_settings = flow.Parent()
 
     ICON = 'settings'
@@ -437,12 +436,12 @@ class BurrowImageSettings(ImageSettings):
 
 
 class Settings(BaseSettings):
-
     image = flow.Child(BurrowImageSettings)
     maya = flow.Child(MayaSettings).ui(hidden=True)
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
     rendering = flow.Child(RenderingSettings)
     compositing = flow.Child(CompositingSettings)
+    lookdev = flow.Child(LookdevSettings)
 
     def set_settings(self, settings):
         super(Settings, self).set_settings(settings)
@@ -570,7 +569,7 @@ class BurrowProject(SmksProject):
     def init_folders(self, progress_visitor=None):
         super(BurrowProject, self).init_folders()
         self.common_resources.publish_all("Initialize Project", True)
-    
+
     def update_current_user_tasks(self):
         return
         # TODO: TOO LONG
