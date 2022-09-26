@@ -6,6 +6,7 @@ Also contains video player actions.
 import os
 import logging
 import tempfile
+import time
 from datetime import datetime
 import platform
 import subprocess
@@ -422,7 +423,9 @@ class ConvertVideo(object):
             if is_image(file):
                 if not pattern_base:
                     pattern = get_ffmpeg_sequence_pattern(file)
-                    pattern_base = pattern.split('.', 1)[0]
+                    # frame number is flagged with string format character
+                    # like %04d
+                    pattern_base = pattern.split('%', 1)[0]
                 if file.startswith(pattern_base):
                     frame = get_frame_id(file)
                     start = min(start, frame) if start >= 0 else frame
@@ -1210,7 +1213,7 @@ class ConvertVideo(object):
                          output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
                          output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
                          double_audio=False, sounds=None, layer=None,
-                         gamma=None, supa_burnin=None):
+                         gamma=None, supa_burnin=None, verbose=False):
         """
         Run a ffmpeg process (with subprocess) for converting an images sequence
         with the given parameters. For most of these parameters, if 0 or empty string are given,
@@ -1220,6 +1223,7 @@ class ConvertVideo(object):
         This function sightly differ from convert meth:`ConvertVideo.method`,
         it is more specific to images sequence and have therefore some specific parameters
         """
+        from smks_studio.utils.process import watch_and_wait_process
 
         command_args = ConvertVideo.build_sequence_conversion_command_args(
             pattern, start, destination_path,
@@ -1228,13 +1232,16 @@ class ConvertVideo(object):
             output_video_codec, output_pixel_format,
             output_encode_mode, video_bits_rate, output_audio_codec, output_audio_samples,
             audio_sampling_frequency, audio_bits_rate, double_audio, sounds=sounds, layer=layer,
-            gamma=gamma, supa_burnin=supa_burnin
+            gamma=gamma, supa_burnin=supa_burnin, verbose=verbose
         )
 
         logging.getLogger('kabaret.smks_studio.file').debug(repr(command_args))
         process = subprocess.Popen(command_args, cwd=os.path.dirname(pattern),
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        out, err = process.communicate()
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   stdin=subprocess.PIPE, shell=True)
+        time.sleep(1)
+        out, err = process.communicate(b"\n")
+
         if process.returncode != 0:
             raise RuntimeError("Export of {} failed ! {}".format(pattern, err))
 

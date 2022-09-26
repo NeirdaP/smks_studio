@@ -648,7 +648,7 @@ class RumbaBakeJob(PythonLocalJob):
         env["PYTHONPATH"] = ';'.join([os.path.dirname(export_alembic.__file__), os.path.dirname(smks_studio.__file__)])
         settings = {'block': self.block.get()}
         command = [rumba._get_executable(''), "-l", "trace", '--no-gui', '--script',
-                   os.path.join(os.path.dirname(export_alembic.__file__), 'worker.py'),
+                   os.path.join(os.path.dirname(export_alembic.__file__), 'deadline_command.py'),
                    '--', 'export_alembic', '-%s-' % archive_path, str(first), str(last), json.dumps(settings),
                    '--', anim_scene]
         worker.message("Execute %s" % ' '.join(command))

@@ -12,9 +12,9 @@ import logging
 from kabaret import flow
 from smks_kabaret.flow import SmksAction, SmksObject
 from smks_kabaret.values.choices import SmksMultiChoice
-from smks_studio.flow.muster import submit as muster_submit
+from smks_studio.flow.common.dispatcher import submit as muster_submit
 from smks_studio.flow.burrow.products.maya.baked import (
-    MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked, CameraBaked
+    MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
 )
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, PythonLocalJob
 
@@ -162,7 +162,6 @@ class AssetAnimBakedJob(MayaLocalJob):
 
     def run_job(self, worker):
         from maya import cmds
-        from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
         from smks_studio.flow.common.dcc_scripts.maya import bake
@@ -285,7 +284,7 @@ class BakeAssetAnimGroup(SmksObject):
 
 class BakeAssetJobSettingsGroup(muster_submit.JobSettingsGroup):
 
-    ICON = 'muster'
+    ICON = 'deadline'
 
     pool = flow.Param("MID", muster_submit.PoolValue)
     paused = flow.Param(False, muster_submit.PausedValue).ui(editor='bool')
@@ -305,7 +304,7 @@ class SubmitBakeAssetToMuster(muster_submit.SubmitAction):
         return super(SubmitBakeAssetToMuster, self).get_buttons()
 
     def get_shot(self):
-        return self._muster_group.render.shot
+        return self._dispatcher_group.render.shot
 
     def get_montage(self):
         return self.get_shot().montage
@@ -320,7 +319,7 @@ class SubmitBakeAssetToMuster(muster_submit.SubmitAction):
         return settings
 
 
-class AnimBakeMusterGroup(muster_submit.MusterSubmitGroup):
+class AnimBakeDispatcherGroup(muster_submit.DispatcherSubmitGroup):
 
     _shot = flow.Parent(2)
     _task = flow.Parent()
@@ -347,26 +346,19 @@ class AnimBakeMusterGroup(muster_submit.MusterSubmitGroup):
     def get_project_path(self):
         return ''
 
-    def _submit_job(
-            self, muster, project_name, project_tools_path, dept,
-            anim_task, vrak_object, render_folders, project_path,
-            settings_dict, environment, muster_template_params, inherit_previous_render
-    ):
-        from smks_studio.flow.muster import Muster
+    def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
+                    vrak_object, render_folders, project_path, settings_dict, environment,
+                    inherit_previous_render, job_start_callback_oid, job_end_callback_oid):
         job = self._task.export_anim_data_jobs.create_job(force=True)
         job.run_blast.set(settings_dict.get("run_blast", False))
 
-        pools = settings_dict['job.pool']
-        priority = settings_dict['job.priority']
-        packet_size = settings_dict['job.packet_size']
-        paused = settings_dict['job.paused']
-        worker_module_name = "smks_studio.flow.common.jobs.run_job"
-        flags = '-m {} {}'.format(worker_module_name, job.oid())
-        job_ids = muster.submit_script_job(anim_task, "I:/bin/Python3KBR/python.exe",
-                                           flags, dept, anim_task, env={},
-                                           pools=pools, priority=priority,
-                                           packet_size=packet_size, paused=paused,
-                                           job_path_method=Muster.JOB_PATH_METHOD.TASK_BY_DEPARTMENT)
+        job_name = "Export of {} Anim Bake".format(self._shot.name())
+
+        job_ids = dispatcher.submit_kabaret_process(
+            job_name, dept, job.oid() + "/submit", {}, {},
+            job_start_callback_oid=job_start_callback_oid,
+            job_end_callback_oid=job_end_callback_oid
+        )
         return job_ids
 
 
@@ -453,7 +445,7 @@ class ExportAnimDataJob(PythonLocalJob):
             work.initialize(force=True, do_publish=True, do_validate=False).wait()
 
     def make_blast(self):
-        from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
+        from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask
         from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
 
         confo_task = self._task.get_shot().get_task_of_type(ConfoAnimTask, create=True, strict=True)

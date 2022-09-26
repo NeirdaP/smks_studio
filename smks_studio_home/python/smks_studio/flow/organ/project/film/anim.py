@@ -75,7 +75,7 @@ class InitRumbaSceneJob(PythonLocalJob):
 
         self._anim.rumba_scene.add_to_versioning()
         command = [rumba._get_executable('')]
-        command += ["-l", "trace", '--script', os.path.join(os.path.dirname(init_scene.__file__), 'worker.py'),
+        command += ["-l", "trace", '--script', os.path.join(os.path.dirname(init_scene.__file__), 'deadline_command.py'),
                     '--', 'init_scene', '-%s-' % anim_scene, json.dumps(param_dict)]
         if not self.override.get() and os.path.exists(anim_scene):
             command.append(anim_scene)

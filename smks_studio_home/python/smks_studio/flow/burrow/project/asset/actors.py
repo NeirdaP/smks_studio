@@ -1148,10 +1148,12 @@ class ActorOutputs(Products):
                 for actor in self.PREDEFINED:
                     self.add('', actor)
 
-    def add(self, basename, object_type=None):
+    def add(self, basename, object_type=None, main_source=None):
         product = self.get_product_of_type(object_type)
         if not product:
-            product = super(ActorOutputs, self).add(basename, object_type)
+            product = super(ActorOutputs, self).add(basename, object_type, main_source)
+        elif main_source:
+            product.main_source.set(main_source)
         product.pre_make_product()
         return product
 
