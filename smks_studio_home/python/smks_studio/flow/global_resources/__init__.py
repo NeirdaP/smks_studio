@@ -21,7 +21,6 @@ class AddRenderSet(SmksAction):
 
     def run(self, button):
         if button == self.CANCEL:
-            print(self._render_sets.path())
             return
 
         file_path = self.render_set_path.get()
