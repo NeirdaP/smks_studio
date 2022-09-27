@@ -1,11 +1,11 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import logging
 import os
 import re
-import logging
 
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_studio.flow.burrow.work_files.blender import BlenderWork, InitSettingsAction
 from smks_studio.flow.burrow.work_files.blender.lighting import RenderLayersIOAction
 
@@ -19,7 +19,8 @@ from kabaret import flow
 from smks_studio.flow.common.action.blender import BlenderContext
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, RunJobAction
 from smks_studio.flow.common.jobs.blender_job import BlenderJob
-from smks_studio.flow.burrow.work_files.blender.dispatcher import SubmitBlenderRenderMirror, LookdevContextDispatcherGroup, LookdevDispatcherGroup
+from smks_studio.flow.burrow.work_files.blender.dispatcher import SubmitBlenderRenderMirror, \
+    LookdevContextDispatcherGroup, LookdevDispatcherGroup
 from smks_studio.flow.common.action.blender import SupaSaveAction
 from smks_studio.flow.common.file.blender import BlenderRenderSet
 
@@ -327,7 +328,6 @@ class SanityChecks(flow.Action):
 
 
 class BlenderQARun(flow.Action):
-
     _ctx = flow.Parent()
 
     def _qa(self):
@@ -351,7 +351,7 @@ class BlenderQARun(flow.Action):
             # this is so uggly :/
             report = self.root()._mng.get_object(report_oid)
 
-            report._display_config.set({'show_logs':True})
+            report._display_config.set({'show_logs': True})
             html = report.get_html_report()
             fd, filename = tempfile.mkstemp(
                 prefix="QAReport",
@@ -367,8 +367,8 @@ class BlenderQARun(flow.Action):
 
         return self.get_result(close=False)
 
-class OpenSelectedAssetAction(SmksAction):
 
+class OpenSelectedAssetAction(SmksAction):
     _context = flow.Parent()
     _task = flow.Parent(4)
     _main_asset = flow.Parent(6)
@@ -438,7 +438,6 @@ class LookdevSupaSaveAction(SupaSaveAction):
     """
     _context = flow.Parent()
 
-
     @classmethod
     def extract_asset_name_from_file(cls, file_name):
         """
@@ -488,7 +487,6 @@ class LookdevSupaSaveAction(SupaSaveAction):
 
 
 class PublishSelectedAssetsAction(SmksAction):
-
     _context = flow.Parent()
     _main_asset = flow.Parent(6)
 
@@ -517,7 +515,6 @@ class PublishSelectedAssetsAction(SmksAction):
         asset_work = lookdev_task.default_work().file
         asset_work.do_publish(publish_message=self.publish_message.get(), also_validate=True)
         logger.info("Asset {} as been publish".format(asset.name()))
-
 
     def run(self, button):
         import bpy
@@ -548,6 +545,7 @@ class PublishSelectedAssetsAction(SmksAction):
                 self.publish_asset_lookdev(asset, logger)
             logger.info("All opened assets has been publish")
 
+
 class FixTextureAction(SmksAction):
     """
     Fix the texture problems bellow:
@@ -560,12 +558,11 @@ class FixTextureAction(SmksAction):
     Todo: Remove this action when the problem is definitively outdated in all assets
     """
 
-    _context = flow.Parent() # type: LookdevContext
+    _context = flow.Parent()  # type: LookdevContext
 
     def run(self, button):
         import bpy
         import os
-        import shutil
         from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
 
@@ -591,7 +588,6 @@ class FixTextureAction(SmksAction):
 
 
 class LookdevContext(BlenderContext):
-
     _work = flow.Parent()
     _asset = flow.Parent(5)
 
@@ -636,6 +632,7 @@ class LookdevContext(BlenderContext):
                 @persistent
                 def load_handler(scene):
                     self._work.configure_blender(scene)
+
                 bpy.app.handlers.render_init.append(load_handler)
 
         if not bpy.app.background:
@@ -645,7 +642,6 @@ class LookdevContext(BlenderContext):
 
 
 class RescaleJob(BlenderJob):
-
     _asset = flow.Parent(7)
     _task = flow.Parent(5)
     _work = flow.Parent(3)
@@ -676,7 +672,7 @@ class RescaleJob(BlenderJob):
                     worker.message("Scale %s" % object.name)
                     original_scale = object.scale
 
-                    object.scale = [s*0.1 for s in original_scale]
+                    object.scale = [s * 0.1 for s in original_scale]
                     utils.set_object_as_current(object)
                     try:
                         bpy.ops.object.transform_apply(location=False, rotation=False, scale=True, properties=False)
@@ -692,7 +688,7 @@ class RescaleJob(BlenderJob):
                         continue
                 else:
                     worker.message("Move %s" % object.name)
-                    object.location = [l*0.1 for l in object.location]
+                    object.location = [l * 0.1 for l in object.location]
                 object["rescaled"] = True
                 rescaled_objects.append(object)
 
@@ -725,14 +721,12 @@ class RescaleJobs(SingleRunningJobs):
 
 
 class RescaleJobsGroup(flow.Object):
-
     done = flow.BoolParam()
     jobs = flow.Child(RescaleJobs).ui(expanded=True)
     submit = flow.Child(SubmitRescaleJob)
 
 
 class RepathTexturesJob(BlenderJob):
-
     _asset = flow.Parent(7)
     _task = flow.Parent(5)
     _work = flow.Parent(3)
@@ -781,7 +775,6 @@ class SubmitRepathJob(RunJobAction):
 
 
 class RepathTexturesGroup(flow.Object):
-
     done = flow.BoolParam()
     jobs = flow.Child(RepathTexturesJobs).ui(expanded=True)
     submit = flow.Child(SubmitRepathJob)
@@ -797,17 +790,18 @@ class FlowTests(QATest):
     and I'll tell you everything !
 
     """
+
     def can_fix(self, context):
         return False, "We gonna need a bigger boat."
 
     def test_someting_right(self, file):
-        if 0: # Do something clever here...
+        if 0:  # Do something clever here...
             return False, "Something is wrong."
         self.log.info("Somethin is nice.")
         return True, ""
 
     def test_something_place(self, file):
-        if 0: # Do something clever here...
+        if 0:  # Do something clever here...
             return False, "Something should be somewhere."
         self.log.info("Somethin is in place.")
         return True, ""
@@ -928,16 +922,20 @@ class LookdevQATests(QATest):
 
 
 class BlenderLookdevWork(BlenderWork):
-
     _context = flow.Child(LookdevContext)
     dispatcher = flow.Child(LookdevDispatcherGroup)
     rescale_jobs = flow.Child(RescaleJobsGroup).ui(hidden=True)
     repath_jobs = flow.Child(RepathTexturesGroup).ui(hidden=True)
 
     with flow.group("More Actions"):
-        muster_submit = flow.Child(SubmitBlenderRenderMirror)
+        submit = SmksRelative(default_type=flow.Action)
 
     NUMBER_REGEX = re.compile(r"_0\d+")
+
+    def get_child_relative_oid(self, relation):
+        if relation is BlenderLookdevWork.submit:
+            return self.dispatcher.submit.oid()
+        return super(BlenderLookdevWork, self).get_child_relative_oid(relation)
 
     def rename_object(self, obj, asset_type, asset_name):
         obj.name = "{}_{}:{}.001".format(asset_type, asset_name, obj.name)
