@@ -27,7 +27,7 @@ from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .ingest import IngestTask
 from .lookdev import LookdevTask
 from .mod import ModTask
-from .role import AssetRoleValue, AssetRole
+from .role import AssetRoleValue, AssetRole, tooltip as role_tooltip
 from .setup import SetupTask, FacialTask
 from .surfacing import SurfacingTask
 from ..casting import Casting
@@ -229,7 +229,7 @@ class Asset(TasksGroupTask):
     ingest = flow.Child(IngestAction).ui(hidden=True)
     status = flow.Param("").ui(hidden=True)
     pack = flow.Param("").ui(hidden=True)
-    role = flow.IntParam(AssetRole["PRIMARY"]).ui(hidden=True)
+    role = flow.Param("", AssetRoleValue).ui(tooltip=role_tooltip)
     connected = flow.BoolParam(False).ui(hidden=True)
 
     sources = flow.Child(AssetSourcesFolder)
@@ -1541,12 +1541,7 @@ class AddAsset(AddTask):
                                                                                   "and links it to the "
                                                                                   "corresponding asset in kabaret")
 
-    role = indexed_relation(
-        flow.Param("", AssetRoleValue),
-        4).ui(tooltip="Category of asset\n"
-                      "Primary: used for characters or props that appear a lot on screen\n"
-                      "Secondary: used for assets that are less exposed and secondary\n"
-                      "Tertiary: used for assets that are in the background and need less details")
+    role = indexed_relation(flow.Param("", AssetRoleValue), 4).ui(tooltip=role_tooltip)
 
     def run(self, button):
         if button is self.CANCEL:
@@ -1557,7 +1552,7 @@ class AddAsset(AddTask):
         # Configure asset
         asset = self.get_tasks().get_mapped(self.task_name.get())
         asset.pack.set(self.pack.get())
-        asset.role.set(AssetRole[self.role.get()])
+        asset.role.set(self.role.get())
 
         # Connect to prod tracker
         if self.connect_to_prod_tracker.get() and self.root().project().admin.production_tracker.is_enabled():

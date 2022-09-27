@@ -1,18 +1,17 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import contextlib
 import logging
 import os
-import contextlib
 
 from kabaret import flow
-from smks_kabaret.flow import SmksAction
-from smks_studio.utils.flow_utils import ActionMirror
 
+from smks_kabaret.flow import SmksAction
+from smks_studio.flow.burrow.project.asset.role import AssetRole
 from smks_studio.flow.common.dispatcher import submit as dispatcher_submit
 from smks_studio.flow.common.dispatcher.render_jobs import RenderJobs
-
-from smks_studio.flow.common.action.environment import MusterTemplate
+from smks_studio.utils.flow_utils import ActionMirror
 
 
 def get_view_layers_in_blender(result_flag=None):
@@ -268,16 +267,9 @@ class PacketSizeValue(dispatcher_submit.PacketSizeValue):
         return self._default_value
 
 
-class MusterTemplateSettings(MusterTemplate):
-
-    def reset(self):
-        self.set(self._default_value)
-
-
 class JobSettingsGroup(dispatcher_submit.JobSettingsGroup):
     _submit = flow.Parent(1)
 
-    template = flow.Param(None, MusterTemplate)
     pool = flow.Param(["GPU"], dispatcher_submit.MultiPoolValue)
     packet_size = flow.Param(1, PacketSizeValue)
     paused = flow.Param(False, PausedValue).ui(editor='bool')
@@ -297,7 +289,6 @@ class JobSettingsGroup(dispatcher_submit.JobSettingsGroup):
             (self.priority.name(), self.priority),
             (self.packet_size.name(), self.packet_size),
             (self.paused.name(), self.paused),
-            (self.template.name(), self.template),
             (self.check_frames_job.name(), self.check_frames_job)
         ])
 
@@ -581,38 +572,73 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         return jobs_ids
 
 
-class LookdevLastFrameValue(dispatcher_submit.MontageValue):
-    _work = flow.Parent(3)
-
-    def get_montage(self):
-        return None
-
-    def get_unset_value(self):
-        return None
-
-    def get_montage_value(self, montage):
-        from smks_studio.flow.burrow.project.asset import CharTask
-        if isinstance(self._work._asset, CharTask):
-            return 126
-        return 100
+class LookdevRenderSettings:
+    TURN_FRAMES = 100
+    TURN_FRAMES_CHAR = 126
 
 
 class LookdevFirstFrameValue(dispatcher_submit.MontageValue):
     _work = flow.Parent(3)
 
+    def _fill_ui(self, ui):
+        ui["placeholder"] = "1 (default)"
+
     def get_montage(self):
         return None
 
     def get_unset_value(self):
-        return None
+        return ""
 
     def get_montage_value(self, montage):
         return 1
 
 
+class LookdevLastFrameValue(dispatcher_submit.MontageValue):
+    _work = flow.Parent(3)
+
+    @property
+    def value(self):
+        from smks_studio.flow.burrow.project.asset import CharTask
+        if isinstance(self._work._asset, CharTask):
+            return LookdevRenderSettings.TURN_FRAMES_CHAR
+        return LookdevRenderSettings.TURN_FRAMES
+
+    def _fill_ui(self, ui):
+        ui["placeholder"] = "{} (default turn duration)".format(self.value)
+
+    def get_montage(self):
+        return None
+
+    def get_unset_value(self):
+        return ""
+
+    def get_montage_value(self, montage):
+        return self.value
+
+
+class LookdevStepFrameValue(dispatcher_submit.MontageValue):
+    _work = flow.Parent(3)
+
+    def compute_frame_step_from_role(self):
+        frames = AssetRole[self._work._asset.role.get()]["turn_frames"]
+        step = int(LookdevRenderSettings.TURN_FRAMES / frames)
+        return str(step)
+
+    def _fill_ui(self, ui):
+        ui["placeholder"] = "{} (because asset is {})".format(self.compute_frame_step_from_role(),
+                                                              self._work._asset.role.get())
+
+    def get_unset_value(self):
+        return ""
+
+    def get_montage_value(self, montage):
+        return self.compute_frame_step_from_role()
+
+
 class LookdevSequenceSettingsGroup(SequenceSettingsGroup):
-    first = flow.Param(None, LookdevFirstFrameValue)
-    last = flow.Param(None, LookdevLastFrameValue)
+    first = flow.Param("", LookdevFirstFrameValue)
+    last = flow.Param("", LookdevLastFrameValue)
+    step = flow.Param("", LookdevStepFrameValue)
 
 
 class SubmitLoodevRender(SubmitBlenderRender):
@@ -649,7 +675,6 @@ class LookdevContextDispatcherGroup(LookdevDispatcherGroup):
 
 
 class LightingDispatcherGroup(BlenderDispatcherGroup):
-
     _asset = flow.Parent(5)  # type: smks_studio.flow.burrow.project.shot.Shot
 
     def get_dept(self):
