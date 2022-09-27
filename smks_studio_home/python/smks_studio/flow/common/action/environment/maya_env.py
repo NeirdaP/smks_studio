@@ -2,17 +2,16 @@
 # .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
+import logging
 import os
 import sys
-import logging
 
 from kabaret import flow
 
-from smks_kabaret.values.user_value import CustomizableParam
 from smks_kabaret.values.overridable import OverridableComputed
-
+from smks_kabaret.values.user_value import CustomizableParam
 from smks_studio.flow.common.action.environment import EditorEnvironments, Environment, \
-    PluginEnvironment, PluginEnvironments, MusterTemplate
+    PluginEnvironment, PluginEnvironments
 
 
 class AddMayaEnvironment(flow.Action):
@@ -110,7 +109,7 @@ class CustomPluginEnvironment(PluginEnvironment):
                 logging.getLogger('kabaret.organ.maya').debug("Execute %r" % userSetup)
 
                 try:
-                    exec (open(userSetup).read(), locals(), globals())
+                    exec(open(userSetup).read(), locals(), globals())
                 except:
                     import traceback
                     traceback.print_exc()
@@ -368,7 +367,6 @@ class SOuPEnvironment(PluginEnvironment):
 
 
 class StickerFaceEnvironment(PluginEnvironment):
-
     _maya_env = flow.Parent(2)
 
     custom_root = CustomizableParam('')
@@ -591,7 +589,6 @@ class AddPluginEnvironment(flow.Action):
 
 
 class MayaPlugins(PluginEnvironments):
-
     _maya_env = flow.Parent()
     add_plugin = flow.Child(AddPluginEnvironment)
 
@@ -617,7 +614,6 @@ class MayaPlugins(PluginEnvironments):
 
 
 class MayaEnvironments(EditorEnvironments):
-
     ICON = "maya"
     NAMESPACE = "Maya"
 
@@ -644,7 +640,6 @@ class MayaEnvironments(EditorEnvironments):
 
 
 class MayaEnvironment(Environment):
-
     _environments = flow.Parent(2)
 
     DEFAULT_VERSION = "2018"
@@ -652,7 +647,6 @@ class MayaEnvironment(Environment):
     script_root_path = CustomizableParam(r"P:\DEV\dev\maya_tools")
     users_scripts_path = flow.Param("")
     smks_core_path = CustomizableParam(None)
-    muster_template = flow.Param("Maya VRay", MusterTemplate)
     additionnal_python_path = CustomizableParam("")
     project_tools_path = OverridableComputed()
     maya_project_path = flow.Computed()
@@ -809,8 +803,6 @@ class MayaEnvironment(Environment):
         logger.info('%r successfully installed' % tools_root)
 
     def install(self):
-        import maya.cmds  # @UnresolvedImport
-        import maya.mel  # @UnresolvedImport
         import maya.utils  # @UnresolvedImport
 
         logger = logging.getLogger('kabaret.smks_studio.maya')
@@ -854,7 +846,7 @@ class MayaEnvironment(Environment):
 
         for plugin in self.plugins.mapped_items():
             logger.info("Install plugin: %s" % plugin.name())
-            plugin.install(maya_version) # We get the maya version
+            plugin.install(maya_version)  # We get the maya version
 
     def empty_file_content(self, filename):
         import datetime
@@ -864,9 +856,9 @@ class MayaEnvironment(Environment):
             "//Last modified: %(date)s\n" \
             "//Codeset: 1252\n" \
             "requires maya \"%(version)s\";\n" \
-            "currentUnit -l centimeter -a degree -t pal;\n"\
-            "fileInfo \"application\" \"maya\";\n"\
-            "fileInfo \"product\" \"Maya %(version)s\";\n"\
+            "currentUnit -l centimeter -a degree -t pal;\n" \
+            "fileInfo \"application\" \"maya\";\n" \
+            "fileInfo \"product\" \"Maya %(version)s\";\n" \
             "fileInfo \"version\" \"%(version)s\";\n"
         file_content = file_content % dict(
             version=self.get_value(self.version),

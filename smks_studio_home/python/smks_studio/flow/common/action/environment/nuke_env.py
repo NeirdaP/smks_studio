@@ -2,14 +2,14 @@
 .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 """
 
-import os
 import fnmatch
+import os
 
 from kabaret import flow
 
-from smks_kabaret.values.user_value import CustomizableParam
 from smks_kabaret.flow import SmksMap
-from smks_studio.flow.common.action.environment import EditorEnvironments, Environment, MusterTemplate
+from smks_kabaret.values.user_value import CustomizableParam
+from smks_studio.flow.common.action.environment import EditorEnvironments, Environment
 
 
 class AddNukeEnvironment(flow.Action):
@@ -44,7 +44,6 @@ class AddNukeEnvironment(flow.Action):
 
 
 class NukeEnvironments(EditorEnvironments):
-
     ICON = "nuke"
     NAMESPACE = "Nuke"
 
@@ -81,13 +80,12 @@ class CustomLicenceServers(SmksMap):
 
 
 class NukeEnvironment(Environment):
-
     DEFAULT_VERSION = "10.5v5"
 
-    muster_template = flow.Param("Nuke", MusterTemplate)
-    use_local_tools = flow.BoolParam(True).ui(tooltip="This option will use tools from the repo https://gitlab.com/smks/nuke_tools \n "
-                                                      "It will load the plugin quickly. If you want to add more tools in it, please \n"
-                                                      "Look at the notion documentation : https://www.notion.so/supamonks/Optimize-nuke-tools-loading-50fb2766a2a64ea0baf132398a8081d8#88ad92472b5844a097a1d0414320962b")
+    use_local_tools = flow.BoolParam(True).ui(
+        tooltip="This option will use tools from the repo https://gitlab.com/smks/nuke_tools \n "
+                "It will load the plugin quickly. If you want to add more tools in it, please \n"
+                "Look at the notion documentation : https://www.notion.so/supamonks/Optimize-nuke-tools-loading-50fb2766a2a64ea0baf132398a8081d8#88ad92472b5844a097a1d0414320962b")
     td_tools_script_path = CustomizableParam("T:/TOOLZ/SCRIPT/_NUKE")
     additionnal_python_path = CustomizableParam([])
     project_tools_path = flow.Computed()
@@ -218,7 +216,6 @@ class MariEnvironments(EditorEnvironments):
 
 
 class MariEnvironment(Environment):
-
     DEFAULT_VERSION = "4.0v1"
     license_server = flow.Param('4101@supafarm01')
 
