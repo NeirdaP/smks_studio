@@ -19,7 +19,9 @@ from kabaret import flow
 from smks_studio.flow.common.action.blender import BlenderContext
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, RunJobAction
 from smks_studio.flow.common.jobs.blender_job import BlenderJob
-from smks_studio.flow.burrow.work_files.blender.dispatcher import SubmitBlenderRenderMirror, LookdevContextDispatcherGroup, LookdevDispatcherGroup
+from smks_studio.flow.burrow.work_files.blender.dispatcher import (
+    SubmitBlenderRenderMirror, LookdevContextDispatcherGroup, LookdevDispatcherGroup
+)
 from smks_studio.flow.common.action.blender import SupaSaveAction
 from smks_studio.flow.common.file.blender import BlenderRenderSet
 
@@ -1059,9 +1061,6 @@ class BlenderLookdevWork(BlenderWork):
                 handled = True
         if not handled:
             super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
-
-    def configure_scene(self, worker, source_path):
-        super(BlenderLookdevWork, self).configure_scene(worker, source_path)
 
     def load(self):
         import bpy

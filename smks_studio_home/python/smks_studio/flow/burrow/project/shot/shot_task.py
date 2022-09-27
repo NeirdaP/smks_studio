@@ -149,6 +149,9 @@ class ShotInputs(Inputs):
                     return
 
     def add_input_from_asset(self, asset, cast_id=None):
+        """
+        :rtype: AssetActorInput
+        """
         cast_id = str(cast_id) if cast_id else ''
         for existing_name in self.mapped_names():
             if cast_id:
@@ -182,6 +185,9 @@ class ShotInputs(Inputs):
         return inputs
 
     def _add_input_from_asset(self, asset, cast_id=None):
+        """
+        :rtype: AssetActorInput
+        """
         input_name = asset.name()
         if cast_id:
             input_name = "%s_id%s" % (input_name, cast_id)
