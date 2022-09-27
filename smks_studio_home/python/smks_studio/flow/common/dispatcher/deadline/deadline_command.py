@@ -43,7 +43,11 @@ def submit_jobs(deadline_client_path, job_files):
     ]
     for job_file, plugin_file in job_files:
         arguments += ["-job", job_file, plugin_file]
-    out = subprocess.check_output(arguments, stderr=subprocess.STDOUT)
+
+    try:
+        out = subprocess.check_output(arguments, stderr=subprocess.STDOUT)
+    except subprocess.CalledProcessError as e:
+        raise RuntimeError("Error when submitting job: \n{}".format(e.output))
     out = out.decode()
     logging.getLogger("kabaret.smks_studio.deadline").debug(out)
     return JOB_ID_MATCHER.findall(out)
@@ -75,9 +79,9 @@ def execute_script(deadline_client_path, script, args):
         JOB_NAME_MATCHER = re.compile(JOB_NAME_REGEX)
 
     arguments = [
-        os.path.join(deadline_client_path, "bin", "deadlinecommand"), "-ExecuteScriptNoGui",
-        script
-    ] + args
+                    os.path.join(deadline_client_path, "bin", "deadlinecommand"), "-ExecuteScriptNoGui",
+                    script
+                ] + args
 
     # for job_file, plugin_file in job_files:
     #     arguments += ["-job", job_file, plugin_file]
