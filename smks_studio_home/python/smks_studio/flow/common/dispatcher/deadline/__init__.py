@@ -1,15 +1,13 @@
+import json
 import logging
 import os
-import json
 import subprocess
-
+import sys
 import time
 
-import sys
-
 from kabaret import flow
-from smks_kabaret.flow import SmksAction
 
+from smks_kabaret.flow import SmksAction
 from .. import Dispatcher
 
 
@@ -98,10 +96,10 @@ class Deadline(Dispatcher):
         return Deadline
 
     def make_job_files(
-        self, plugin_name, job_name, source_file, destination_path, destination_oid,
-        frames, pool, group, job_path, department, priority, job_env,
-        job_specific_params, job_start_callback_oid, job_end_callback_oid,
-        paused=True
+            self, plugin_name, job_name, source_file, destination_path, destination_oid,
+            frames, pool, group, job_path, department, priority, job_env,
+            job_specific_params, job_start_callback_oid, job_end_callback_oid,
+            paused=True
     ):
         """
         To submit jobs with deadlinecommand, we can use some configuration files to describe the
@@ -128,9 +126,9 @@ class Deadline(Dispatcher):
 
         self_dirname = os.path.dirname(__file__)
 
-        pre_script = os.path.join(self_dirname, "job_start_callback_script.py")\
+        pre_script = os.path.join(self_dirname, "job_start_callback_script.py") \
             .replace(current_repo_path, server_repo_path)
-        post_script = os.path.join(self_dirname, "job_end_callback_script.py")\
+        post_script = os.path.join(self_dirname, "job_end_callback_script.py") \
             .replace(current_repo_path, server_repo_path)
 
         content = [
@@ -201,11 +199,14 @@ class Deadline(Dispatcher):
             image_width, image_height, format, use_scene_settings,
             settings_override, environment, layers=None,
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
-            job_folder_path=[], job_name_prefix='', job_name_suffix='',
+            job_folder_path=None, job_name_prefix='', job_name_suffix='',
             job_start_callback_oid="", job_end_callback_oid=""
     ):
         from .deadline_command import submit_jobs
         import json
+
+        if job_folder_path is None:
+            job_folder_path = []
 
         logger = logging.getLogger('kabaret.smks_studio.deadline')
         messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
@@ -510,7 +511,7 @@ class Deadline(Dispatcher):
             job["output_folder"] = get_job_attribute(self.client_path.get(), job_id, "OutputDirectory")
         except subprocess.CalledProcessError:
             output_filename = get_job_attribute(self.client_path.get(), job_id,
-                                                     "OutputFilename")
+                                                "OutputFilename")
             job["output_folder"] = os.path.dirname(output_filename)
         job["output_folder_oid"] = get_job_key_value(self.client_path.get(), job_id, "smks_folder_oid")
 
