@@ -91,8 +91,6 @@ class Deadline(Dispatcher):
             self.logger.debug("Installing Deadline API from {}".format(path))
             sys.path.append(path)
 
-        import Deadline
-
         return Deadline
 
     def make_job_files(

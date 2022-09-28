@@ -6,11 +6,11 @@ import os
 import sys
 
 from kabaret import flow
+
 from smks_kabaret.flow import SmksObject
 
 
 class Dispatcher(SmksObject):
-
     class JOB_PATH_METHOD(object):
         TASK_BY_DEPARTMENT = 0
         DEPARTMENT_BY_TASK = 1
