@@ -9,9 +9,10 @@ import os
 # kabaret.flow imports
 
 import kabaret.flow as flow
+from kabaret import flow
 from kabaret.app.actors.flow.generic_home_flow import ProjectStatusChoiceValue
 
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksAction
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
@@ -25,7 +26,7 @@ from smks_studio.flow.common.dispatcher.deadline import Deadline
 
 from smks_studio.flow.common.prod_trackers.aquarium import AquariumClient
 from smks_studio.flow.common.prod_trackers.kitsu import KitsuClient
-from smks_studio.flow.common.task.status import SmksTaskStatuses
+from smks_studio.flow.common.task.status import SupaTaskStatuses
 
 
 class ProjectMonkeyPatch(File):
@@ -161,7 +162,8 @@ class SendToProdTrackerValue(flow.values.BoolValue):
     """
     def _fill_ui(self, ui):
         prod_tracker_enabled = self.root().project().admin.production_tracker.is_enabled()
-        ui["hidden"] = not prod_tracker_enabled
+        if ui["hidden"] is None:
+            ui["hidden"] = not prod_tracker_enabled
         if prod_tracker_enabled:
             prod_tracker = self.root().project().production_tracker_client()
             ui["icon"] = prod_tracker.ICON
@@ -230,22 +232,23 @@ class ProdTrackerSettings(SmksObject):
     auto_send_blender_blast_to_prod_tracker = flow.BoolParam(True).ui(tooltip="This option permit to automaticaly send "
                                                                               "Blender blast to the production tracker"
                                                                               "during its validation ")
+
     sequence_name = flow.Param("_SEQ")
     layout_task_name = flow.Param("Layout")
-    anim_task_name = flow.Param("Animation")
     fx_task_name = flow.Param("FX 3D")
-    fx_render_task_name = flow.Param("Render FX")
     lighting_task_name = flow.Param("Lighting")
     lighting_render_task_name = flow.Param("Render Lighting")
     anim_blocking_task_name = flow.Param("Blocking")
     anim_spline_task_name = flow.Param("Spline")
     anim_polish_task_name = flow.Param("Polish anim")
     anim_clean_task_name = flow.Param("Clean anim")
+    anim_cam_task_name = flow.Param("Polish Cam")
     compositing_task_name = flow.Param("Compositing")
     compositing_render_task_name = flow.Param("Render Compositing")
-    confo_anim_task_name = flow.Param("Confo anim")
     lookdev_task_name = flow.Param("Lookdev")
-    confo_layout_task_name = flow.Param("Layout")
+    setup_task_name = flow.Param("Setup")
+    modeling_task_name = flow.Param("Modeling")
+    surfacing_task_name = flow.Param("Surfacing")
 
     def __init__(self, parent, name):
         super(ProdTrackerSettings, self).__init__(parent, name)
@@ -260,6 +263,45 @@ class ProdTrackerSettings(SmksObject):
     def _fill_ui(self, ui):
         super(ProdTrackerSettings, self)._fill_ui(ui)
         ui["ICON"] = self.kitsu.ICON
+
+    def get_kabaret_task_name_from_prod_tracker_task_name(self, task_name):
+        """
+        :param task_name: name of prod tracker task
+        :return: Kabaret's task name
+        :rtype: str
+        """
+        from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask
+        from smks_studio.flow.burrow.project.shot.anim import AnimTask
+        from smks_studio.flow.burrow.project.shot.fx import FXTask
+        from smks_studio.flow.burrow.project.shot.lighting import LightingTask
+        from smks_studio.flow.burrow.project.shot.comp import CompTask
+        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
+        from smks_studio.flow.burrow.project.asset.setup import SetupTask
+        from smks_studio.flow.burrow.project.asset.mod import ModTask
+        from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
+
+        task_dict = {
+            self.layout_task_name.get(): LayoutTask.TYPENAME,
+            self.fx_task_name.get(): FXTask.TYPENAME,
+            self.lighting_task_name.get(): LightingTask.TYPENAME,
+            self.lighting_render_task_name.get(): LightingTask.TYPENAME,
+            self.anim_polish_task_name.get(): AnimTask.TYPENAME,
+            self.anim_spline_task_name.get(): AnimTask.TYPENAME,
+            self.anim_polish_task_name.get(): AnimTask.TYPENAME,
+            self.anim_clean_task_name.get(): AnimTask.TYPENAME,
+            self.anim_cam_task_name.get(): AnimTask.TYPENAME,
+            self.compositing_task_name.get(): CompTask.TYPENAME,
+            self.compositing_render_task_name.get(): CompTask.TYPENAME,
+            self.lookdev_task_name.get(): LookdevTask.TYPENAME,
+            self.setup_task_name.get(): SetupTask.TYPENAME,
+            self.modeling_task_name.get(): ModTask.TYPENAME,
+            self.surfacing_task_name.get(): SurfacingTask.TYPENAME
+        }
+
+        return task_dict.get(task_name)
+
+    def get_supa_task_status_from_prod_tracker_task_name(self, task_name):
+        pass
 
 
 class DispatcherChoice(flow.values.ChoiceValue):
@@ -313,7 +355,7 @@ class Admin(SmksObject):
     server_settings = flow.Child(ServerSettings)
     production_tracker = flow.Child(ProdTrackerSettings)
     dispatcher = flow.Child(DispatcherSettings)
-    task_statuses = flow.Child(SmksTaskStatuses)
+    task_statuses = flow.Child(SupaTaskStatuses)
     asset_types = flow.Child(AssetTypes)
 
     def _fill_ui(self, ui):
@@ -323,3 +365,63 @@ class Admin(SmksObject):
         except AttributeError:
             return
         ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.PROD)
+
+
+class ConnectToProdTrackerAction(SmksAction):
+    _parent = flow.Parent()
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        self._parent.connect_to_prod_tracker()
+        self._parent.touch()
+
+    def _fill_ui(self, ui):
+
+        prod_tracker = self.root().project().production_tracker_client()
+
+        ui["hidden"] = True
+        ui["icon"] = prod_tracker.ICON
+
+        if self._parent.is_connected():
+            ui["label"] = "Update"
+        else:
+            ui["label"] = "Connect"
+
+    def allow_context(self, context):
+        return self.root().project().admin.production_tracker.is_enabled()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        if self._parent.is_connected():
+            self.message.set("Update this with prod tracker info? \n"
+                             "(Will force all tasks to be updated")
+
+            self.OK = "Update"
+        else:
+            self.message.set("Are you sure you want to prod tracker? \n"
+                             "(Will create it in prod tracker if not already existing)")
+            self.OK = "Connect"
+
+        return [self.CANCEL, self.OK]
+
+
+class ConnectTaskToProdTrackerAction(ConnectToProdTrackerAction):
+    """
+    Override of ConnectToProdTrackerAction to make it hidden if parent is not already connected
+    """
+    _entity = flow.Parent(3)
+
+    def _fill_ui(self, ui):
+
+        prod_tracker = self.root().project().production_tracker_client()
+
+        ui["hidden"] = True
+        ui["label"] = "Update"
+        ui["icon"] = prod_tracker.ICON
+
+    def allow_context(self, context):
+        prod_tracker_enabled = self.root().project().admin.production_tracker.is_enabled()
+        return prod_tracker_enabled and self._entity.is_connected()

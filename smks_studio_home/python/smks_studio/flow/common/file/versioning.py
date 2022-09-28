@@ -21,7 +21,7 @@ from smks_kabaret.utils import find_attr_in_parents
 
 from smks_kabaret.flow.user import UserType
 from smks_studio.flow.common.file.path import FolderMixin
-from smks_studio.flow.common.task.status import PublishTaskStatusChoice
+from smks_studio.flow.common.task.status import PublishTrackedTask
 from ..action.edit_action import ExploreEditAction, ExtensionBasedEditAction
 
 _TestFile = None
@@ -1256,7 +1256,7 @@ class PublishAll(smks_flow.SmksAction):
                                         label="Comment",
                                         tooltip="Comment added to your publish"
                                         )
-    status = flow.Param("", PublishTaskStatusChoice)
+    status = flow.Param("", PublishTrackedTask)
     validate = flow.BoolParam(False).ui(tooltip="Validates your work and sends it to next task")
     on_validate_options = smks_flow.SmksRelative("")
 
@@ -1352,12 +1352,11 @@ class PublishAll(smks_flow.SmksAction):
         return self._parent.get_task()
 
     def apply_status(self):
-        try:
-            task = self._parent.get_task()
-            task.status.publish_status(self.status.get(), self.publish_message.get())
-        except AttributeError as e:
-            logger = logging.getLogger("kabaret.smks_studio")
-            logger.debug(e)
+
+        task = self._parent.get_task()
+        task_status = task.task_tracker.get_tracked_tasks()[0]
+        task_status.publish_status(self.status.get(), self.publish_message.get())
+
 
 
 class VersionChoice(flow.values.ChoiceValue):

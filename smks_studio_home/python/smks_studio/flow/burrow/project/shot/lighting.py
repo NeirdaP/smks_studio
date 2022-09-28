@@ -21,13 +21,13 @@ from smks_studio.flow.burrow.project.shot.shot_task import ShotDispatcherTask, S
 
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
     BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor, BlenderActorRenderMDLO, BlenderActorRenderMDHI
+from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
 from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
 from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
 from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
 from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
-from smks_studio.flow.common.task.status import SmksTaskStatusChoice
 from smks_kabaret.flow import indexed_relation
 
 
@@ -276,27 +276,20 @@ class ReinitRenderProductsAction(SmksAction):
         self._task.outputs.touch()
 
 
-class LightingTaskStatusChoice(SmksTaskStatusChoice):
+class LightingTaskTracker(TaskTracker):
 
-    def prod_tracker_task_dict(self):
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        lighting = prod_tracker.lighting_task_name.get()
+        lighting_render = prod_tracker.lighting_render_task_name.get()
 
-        task_name = self.root().project().admin.production_tracker.lighting_task_name.get()
-        return self.get_prod_tracker_task_from_name(task_name)
-
-
-class LightingRenderTaskStatusChoice(SmksTaskStatusChoice):
-
-    def prod_tracker_task_dict(self):
-
-        task_name = self.root().project().admin.production_tracker.lighting_render_task_name.get()
-        return self.get_prod_tracker_task_from_name(task_name)
+        return [lighting, lighting_render]
 
 
 class LightingTask(BaseLightingTask):
     TYPENAME = 'Lighting'
     ICON = 'lighting'
-    status = indexed_relation(flow.Param("", LightingTaskStatusChoice).ui(label="Lighting", hidden=True), 1)
-    render_status = indexed_relation(flow.Param("", LightingRenderTaskStatusChoice).ui(label="Render", hidden=True), 1)
+    task_tracker = indexed_relation(flow.Child(LightingTaskTracker), 1)
     reinit_render_products = flow.Child(ReinitRenderProductsAction)
 
     with flow.group("Pipe Stuff"):
