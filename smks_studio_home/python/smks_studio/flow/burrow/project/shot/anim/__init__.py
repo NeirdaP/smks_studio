@@ -847,9 +847,6 @@ class AnimTask(BaseAnimTask):
         if anim_product:
             anim_product.main_source.set(None)
 
-    def task_statuses(self):
-        return [self.blocking, self.spline, self.clean, self.polish, self.cam]
-
     def available_product_types(self):
         return [MayaAnimProduct, MayaActorAnimBaked, MayaActorLayoutBaked,
                 MayaAnimBlastProduct, AnimaAnimBlastProduct, MayaSceneDescription,
