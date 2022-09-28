@@ -635,13 +635,26 @@ class PublishBlastAction(flow.Action):
         else:
             blast_folder.do_validate_last_version()
 
-        self._blast.get_task().status.set(status)
+        task_tracker = self._blast.get_task().task_tracker
+        task_status = task_tracker.get_tracked_tasks()[0]
+
+        if task_type:
+            task_status = task_tracker.get_tracked_task(task_type)
+        task_status.set(status)
+
+        log.info("Publish succeeded !")
+
+        # Send to prod tracker
         send_to_prod_tracker = self._blast.send_to_prod_tracker
+        prod_tracker_task_id = send_to_prod_tracker.get_prod_tracker_task_id()
+
+        if prod_tracker_task_id == 0:
+            log.info("Sending blast to prod tracker failed, task '{}' is not connected to prod tracker".format(
+                self._blast.get_task().name()))
+            return
 
         if task_type:
             send_to_prod_tracker.anim_type.set(task_type)
-
-        prod_tracker_task_id = send_to_prod_tracker.get_prod_tracker_task_id()
 
         if shots_by_status:
             send_to_prod_tracker.send_to_prod_tracker_by_status(prod_tracker_task_id,
@@ -658,8 +671,6 @@ class PublishBlastAction(flow.Action):
                 send_to_prod_tracker.anim_type.set(task_type)
 
             send_to_prod_tracker.run("OK")
-
-        log.info("Publish succeeded !")
 
     def run(self, blast_info):
         '''
