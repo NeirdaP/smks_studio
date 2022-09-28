@@ -152,7 +152,7 @@ def install_kabaret_ui_client():
         REMINDER_BLACK_LIST = (
             "llt",
             "max",
-            "rbandet"
+            "rbandet",
             "simonk",
             "acanis",
             "erenault",

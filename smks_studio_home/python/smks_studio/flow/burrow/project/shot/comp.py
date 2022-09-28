@@ -1,6 +1,7 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import os.path
 
 from kabaret import flow
 
@@ -79,44 +80,7 @@ class CompTask(ShotDispatcherTask):
         from smks_kabaret.flow.user import UserDepartments
         return [UserDepartments.FX]
 
-    def make_folder_key(self, name):
-        return name.replace('.', '').replace('-', '_')
-
-    def get_folder(self, basename, create=True):
-        """
-        For Comp Muster, get a folder for the given pass
-        :param basename:
-        :param create: if True creates the render folder
-        :return:
-        """
-        name = self.make_folder_key(basename)
-        try:
-            render = self.products.get_mapped(name)
-        except flow.MappedNameError:
-            if create:
-                render = self.products.direct_add_product(name, CompRenderProduct)
-            else:
-                raise KeyError("There is no folder with name %r" % basename)
-        return render.folder
-
-    def get_folder_from_scene_name_and_render_name(self, scene_basename, render_name, create=False):
-        """
-        For Comp Muster, get the render folder for the the scene name and
-        write node name
-        :param scene_basename:
-        :param render_name:
-        :param create: if True creates the render folder
-        """
-        basename = self.make_folder_name(scene_basename, render_name)
-        return self.get_folder(basename, create)
-
     def make_folder_name(self, scene_basename, render_name):
-        """
-        For Comp Muster, format the render folder name according to the the scene name and
-        write node name
-        :param scene_basename:
-        :param render_name:
-        """
         basename = scene_basename.split('.', 1)[0].split('=', 1)[-1] + '-Render_' + render_name
         return basename
 
@@ -132,9 +96,3 @@ class CompTask(ShotDispatcherTask):
 
     def get_prod_tracker_render_task_name(self):
         return self.root().project().admin.production_tracker.compositing_render_task_name.get()
-
-    def get_smks_output_folder(self, job):
-        smks_output_folder_oid = job.attributeGetString("SMKS_FOLDER_OID")
-        smks_folder = self.root().session().get_actor("Flow").get_object(smks_output_folder_oid)
-
-        return smks_folder

@@ -14,8 +14,6 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksMap, SmksObject, SmksAction
 
-from smks_studio.flow.muster import Muster
-
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.settings import BaseSettings
 from smks_studio.flow.common.settings.image import (
@@ -485,11 +483,10 @@ class BurrowProject(SmksProject):
     common_resources = flow.Child(CommonResources)  # type: CommonResources
 
     with flow.group('Tech'):
-        batches = flow.Child(Batches)
-        muster = flow.Child(Muster)
-        conversion_presets = flow.Child(ConversionPresets)
-        settings = flow.Child(Settings)
-        admin = flow.Child(Admin)
+        batches = flow.Child(Batches)  # type: Batches
+        conversion_presets = flow.Child(ConversionPresets)  # type: ConversionPresets
+        settings = flow.Child(Settings)  # type: Settings
+        admin = flow.Child(Admin)  # type: Admin
 
     def __init__(self, parent, name):
         super(BurrowProject, self).__init__(parent, name)
@@ -503,7 +500,7 @@ class BurrowProject(SmksProject):
                 self.root()._set_project(self)
         except AttributeError:  # TODO: is this try/except necessary ?
             import traceback
-            traceback.print_exc()
+            self.logger.debug(traceback.format_exc())
         else:
             self.update_current_user_tasks()
 
@@ -523,9 +520,7 @@ class BurrowProject(SmksProject):
         return self.settings
 
     def get_launcher_actions_oid(self):
-        oid = self.open.oid()
-        return ["%s/%s" % (oid, child[1]) for child in self.root().session().cmds.Flow.ls(self.open.oid())[0]
-                if child and child[3]]
+        return self.open.oid()
 
     def production_tracker_client(self, auto_connect=True):
         """
@@ -558,6 +553,18 @@ class BurrowProject(SmksProject):
                     if isinstance(param, flow.Param):
                         value = getattr(statuses, param.name)
                         client.ensure_status_exists(value.get())
+        return client
+
+    def dispatcher(self):
+        """
+        return the object which manage the interaction with the dispatcher
+        :rtype: smks_studio.flow.common.dispatcher.Dispatcher
+        """
+        dispatcher = self.admin.dispatcher.system
+        if dispatcher.get() == dispatcher.MUSTER:
+            client = self.admin.dispatcher.muster
+        else:
+            client = self.admin.dispatcher.deadline
         return client
 
     def init_folders(self, progress_visitor=None):

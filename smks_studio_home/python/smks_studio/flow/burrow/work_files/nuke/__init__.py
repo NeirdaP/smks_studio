@@ -6,9 +6,8 @@ import contextlib
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, SmksRelative
+from smks_kabaret.flow import SmksRelative
 from smks_kabaret.values.choices import SmksMultiChoice
-from smks_kabaret.utils import copy_child
 
 from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
 
@@ -22,7 +21,7 @@ from smks_studio.flow.supa_nexus.dpa.file.work_file import Work, InitializeActio
 from smks_studio.flow.common.settings.project_settings import CompExtensionValue
 from smks_studio.utils.flow_utils import ActionMirror
 
-from smks_studio.flow.muster import submit as muster_submit
+from smks_studio.flow.common.dispatcher import submit as muster_submit
 
 
 class BuildNukeWorkJob(NukeLocalJob):
@@ -146,7 +145,7 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
         self.touch()
 
 
-class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
+class NukeRenderSettingsGroup(muster_submit.DispatcherSettingsGroup):
     render_node_names = flow.Param(
         NukeRenderNodeNamesSettingsValue.get_default(),
         NukeRenderNodeNamesSettingsValue
@@ -202,11 +201,11 @@ class CompExtensionSettingsValue(muster_submit.SettingValue, CompExtensionValue)
         return [''] + super(CompExtensionSettingsValue, self).choices()
 
     def get_default_value(self):
-        return self.get_muster_group().get_default_extension()
+        return self.get_dispatcher_group().get_default_extension()
 
 
 class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
-    # extension = flow.Param('', CompExtensionSettingsValue).ui(placeholder='Film settings by default')
+    extension = flow.Param('', CompExtensionSettingsValue).ui(placeholder='Film settings by default')
 
     set_default = flow.Child(muster_submit.SetDefaultValueAction)
 
@@ -215,7 +214,7 @@ class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
             (self.first.name(), self.first),
             (self.last.name(), self.last),
             (self.step.name(), self.step),
-            # (self.extension.name(), self.extension),
+            (self.extension.name(), self.extension),
         ])
 
 
@@ -243,7 +242,7 @@ You can change the following Job parameters:
         self.version.set_new_version()
 
     def get_shot(self):
-        return self._muster_group.render.shot
+        return self._dispatcher_group.render.shot
 
     def get_montage(self):
         return self.get_shot().montage
@@ -283,7 +282,7 @@ You can change the following Job parameters:
             raise error
 
 
-class CompMusterGroup(muster_submit.MusterSubmitGroup):
+class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
 
     _shot = flow.Parent(5)
     _task = flow.Parent(3)
@@ -297,6 +296,11 @@ class CompMusterGroup(muster_submit.MusterSubmitGroup):
 
     def get_settings(self):
         return self.submit
+
+    def get_job_prefix(self):
+        return "{}_{}/".format(
+            self.root().project().name(), self._shot._film.name()
+        )
 
     def get_image_settings(self):
         return self._task.get_settings().image
@@ -335,19 +339,17 @@ class CompMusterGroup(muster_submit.MusterSubmitGroup):
     def get_on_render_end_callback_oid(self):
         return "{}/on_render_end".format(self._task.oid())
 
-    def _submit_job(
-            self, muster, project_name, project_tools_path, dept,
-            script_object, vrak_object, render_folders, project_path,
-            settings_dict, environment, muster_template_params, inherit_previous_render
-    ):
-        from smks_studio.flow.muster import Muster
+    def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
+                    vrak_object, render_folders, project_path, settings_dict, environment,
+                    inherit_previous_render,  job_start_callback_oid, job_end_callback_oid):
+        from smks_studio.flow.common.dispatcher import Dispatcher
         version = settings_dict['version']
         render_node_names = settings_dict['render.render_node_names']
         all_in_one = settings_dict['render.all_in_one']
         first = settings_dict['sequence.first']
         last = settings_dict['sequence.last']
         step = settings_dict['sequence.step']
-        image_extension = ""  # settings_dict['sequence.extension'] --> let artist configure
+        image_extension = settings_dict['sequence.extension']
         width = settings_dict['image.width']
         height = settings_dict['image.height']
         color_space = settings_dict['image.color_space']
@@ -357,16 +359,21 @@ class CompMusterGroup(muster_submit.MusterSubmitGroup):
         paused = settings_dict['job.paused']
 
         template_id = int(environment.muster_template.get_template_id())
+        job_prefix = self.get_job_prefix()
 
-        job_ids = muster.submit_nuke_job(
-            template_id, dept, project_tools_path,
-            script_object, render_folders, version,
-            render_node_names=render_node_names,
-            first=first, last=last, step=step, image_extension=image_extension,
-            width=width, height=height, color_space=color_space, environment=environment,
-            template_params=muster_template_params,
-            pools=pools, priority=priority, packet_size=packet_size, paused=paused,
-            all_in_one=all_in_one, job_path_method=Muster.JOB_PATH_METHOD.TASK_BY_DEPARTMENT
+        job_ids = dispatcher.submit_nuke_job(
+            template_id, dept, project_tools_path, scene_object,
+            render_folders, version,
+            render_node_names=render_node_names, first=first,
+            last=last, step=step, image_extension=image_extension,
+            environment=environment, width=width, height=height,
+            color_space=color_space, pools=pools,
+            priority=priority, packet_size=packet_size,
+            paused=paused, all_in_one=all_in_one,
+            job_path_method=Dispatcher.JOB_PATH_METHOD.TASK_BY_DEPARTMENT,
+            job_name_prefix=job_prefix, job_name_suffix="",
+            job_start_callback_oid=job_start_callback_oid,
+            job_end_callback_oid=job_end_callback_oid
         )
         self._task.inputs.touch()
         return job_ids
@@ -378,7 +385,7 @@ class SubmitCompRenderMirror(ActionMirror):
 
     def __init__(self, parent, name):
         super(SubmitCompRenderMirror, self).__init__(parent, name)
-        self.set_mirrored_action(self._task.muster.submit)
+        self.set_mirrored_action(self._task.dispatcher.submit)
 
 
 class TemplatesChoices(SmksMultiChoice):
@@ -434,8 +441,8 @@ class NukeWork(Work):
 
     initialize_action = flow.Child(InitializeNukeAction).ui(label="Initialize...")
 
-    muster = flow.Child(CompMusterGroup)
-    muster_submit = SmksRelative(default_type=flow.Action)
+    dispatcher = flow.Child(CompDispatcherGroup)
+    dispatcher_submit = SmksRelative(default_type=flow.Action)
 
     tools = flow.Child(NukeContextTools).ui(hidden=True)
 
@@ -443,8 +450,8 @@ class NukeWork(Work):
         return self.tools
 
     def get_child_relative_oid(self, relation):
-        if relation is NukeWork.muster_submit:
-            return self.muster.submit.oid()
+        if relation is NukeWork.dispatcher_submit:
+            return self.dispatcher.submit.oid()
         return super(NukeWork, self).get_child_relative_oid(relation)
 
     def __init__(self, parent, name):
@@ -454,7 +461,7 @@ class NukeWork(Work):
 
     def on_validate(self, file):
         super(NukeWork, self).on_validate(file)
-        return dict(next_action=self.muster.submit.oid())
+        return dict(next_action=self.dispatcher.submit.oid())
 
     def pre_build_work(self):
         from smks_studio.flow.burrow.project.shot.comp import CompTask
@@ -644,12 +651,9 @@ class NukeWork(Work):
         :param smks_studio.flow.common.jobs.worker.worker.WorkerSession worker:
         """
         import nuke  # @UnresolvedImport
-        import os
 
         from smks_studio.flow.common.dcc_scripts.nuke import utils, smks_nodes
         from smks_studio.flow.common.dcc_scripts.nuke.py_render.out_config import OutConfig
-
-        from smks_studio.flow.burrow.project.shot.comp import CompTask
 
         write_node = None
         out_node = nuke.toNode("Out")

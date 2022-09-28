@@ -28,7 +28,7 @@ from .admin import Admin
 from .proj_vraks import ProjVraks
 from .launchers import Launchers
 # smks_studio.flow.organ imports
-from smks_studio.flow.muster import Muster
+from smks_studio.flow.common.dispatcher.muster import Muster
 
 # icons
 
@@ -104,6 +104,8 @@ class OrganProject(SmksProject):
                 logging.getLogger('kabaret.smks_studio').warning("Cannot connect Prod Tracker Client")
         return client
 
+    def dispatcher(self):
+        return self.muster
 
     def get_settings(self):
         default_bank = self.banks.get_default_bank()

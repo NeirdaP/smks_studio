@@ -289,7 +289,10 @@ class BlenderWork(Work):
                         view_layer = input.links[0].from_socket.node.name
                     else:
                         break
-        node.base_path = render_path + '_' + view_layer
+
+        if not node.base_path.endswith(view_layer):
+            node.base_path = render_path + '_' + view_layer
+
         if any('crypto' in layer.name.lower() for layer in node.layer_slots):
             node.base_path = node.base_path + '_Crypto'
         node.base_path += '.####'
@@ -323,10 +326,13 @@ class BlenderWork(Work):
 
             for view_layer in scene.view_layers:
                 view_layer.use = view_layer.name == layer
+                print("\t", "Layer ", view_layer, view_layer.use)
 
         # Configure compositing outputs
         if scene.use_nodes and bpy.app.background:
             render_path = render_path.rsplit('.', 1)[0]
+
+            rendered_node = None
             for node in scene.node_tree.nodes:
                 if isinstance(node, bpy.types.CompositorNodeOutputFile):
                     view_layer, path = self._configure_compo_node_path(node, render_path)
@@ -336,6 +342,10 @@ class BlenderWork(Work):
                     else:
                         print("Render {} into {}".format(view_layer, node.base_path))
                         node.mute = False
+                        rendered_node = node
+
+            if not rendered_node:
+                raise RuntimeError("There is no Output node for ", layer)
 
             self._rendered = set()  # ugly but well... i'm lazy
 
@@ -346,8 +356,8 @@ class BlenderWork(Work):
                         if not node.mute:
                             print("COMPO rendered to", node.base_path,
                                     len(os.listdir(os.path.dirname(node.base_path))))
-                scene.render.filepath = ""
                 self._rendered.add(scene.render.frame_path())
+                scene.render.filepath = ""
 
             @persistent
             def remove_rough_render(scene):
