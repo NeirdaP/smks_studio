@@ -1595,20 +1595,22 @@ class Assets(Tasks):
 
     def columns(self):
         columns = super(Assets, self).columns()
-        columns.append("Pack")
-        columns.append("Connected")
-
+        columns.insert(2, "Role")
+        columns.extend(["Pack", "Connected"])
         return columns
 
     def _fill_row_cells(self, row, task):
         from smks_studio.utils import color
         super(Assets, self)._fill_row_cells(row, task)
+
         if task.connected.get():
             message = "<font color={}>Yes<font/>".format(color.VALID_COLOR)
         else:
             message = "<font color={}>No<font/>".format(color.SECONDARY_COLOR)
+
         row["Pack"] = task.pack.get()
         row["Connected"] = message
+        row["Role"] = task.role.get()
 
     def mapped_type(cls):
         return Asset
