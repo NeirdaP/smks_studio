@@ -7,10 +7,10 @@ from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.lighting import LightingTask
 from smks_studio.flow.burrow.work_files.houdini import HoudiniFXWork
 from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor
-from smks_studio.flow.common.task.status import SmksTaskStatusChoice
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.burrow.products.houdini.blast import HoudiniFxBlastProduct
 from smks_studio.flow.burrow.products.houdini import HoudiniProduct
+from smks_studio.flow.common.task.status import TaskTracker
 
 
 class InitRenderAction(flow.Action):
@@ -34,26 +34,19 @@ class FXRenderProduct(RenderProduct):
         return "FX Render"
 
 
-class FXTaskStatusChoice(SmksTaskStatusChoice):
-    def prod_tracker_task_dict(self):
+class FxTaskTracker(TaskTracker):
 
-        task_name = self.root().project().admin.production_tracker.fx_task_name.get()
-        return self.get_prod_tracker_task_from_name(task_name)
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        fx = prod_tracker.fx_task_name.get()
 
-
-class FXRenderTaskStatusChoice(SmksTaskStatusChoice):
-
-    def prod_tracker_task_dict(self):
-
-        task_name = self.root().project().admin.production_tracker.fx_render_task_name.get()
-        return self.get_prod_tracker_task_from_name(task_name)
+        return [fx]
 
 
 class FXTask(LightingTask):
     TYPENAME = "FX"
     ICON = "fxs"
-    status = indexed_relation(flow.Param("", FXTaskStatusChoice).ui(label="Fx", hidden=True), 1)
-    render_status = indexed_relation(flow.Param("", FXRenderTaskStatusChoice).ui(label="Render", hidden=True), 1)
+    task_tracker = indexed_relation(flow.Child(FxTaskTracker), 1)
 
     @classmethod
     def departments(cls):

@@ -36,6 +36,7 @@ from smks_kabaret.flow import indexed_relation
 
 from .shot_task import ShotProductTask, WhichToSend, BurninOptions
 from smks_studio.flow.burrow.project.shot.anim.camera import CameraTask, CameraMayaProduct, CameraBaked
+from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerAction
 
 from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask, ConfoLayoutTask
 from .anim import AnimTask, MayaPreBakeProduct
@@ -69,6 +70,8 @@ class ShotTasks(Tasks):
                 return None
         return item
 
+    def get_shot(self):
+        return self._shots
 
 class ExtraResources(Browser):
 
@@ -227,7 +230,7 @@ class ShotStatus(TaskStatusValue):
         if task_id:
             prod_tracker = self.root().project().production_tracker_client()
             try:
-                self.set(prod_tracker.get_task_status(task_id))
+                self.set(prod_tracker.get_tracked_task(task_id))
             except Exception:
                 pass
 
@@ -443,6 +446,7 @@ class Shot(TasksGroupTask):
     casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
     explore = flow.Child(ExploreEditAction)
+    connect = flow.Child(ConnectToProdTrackerAction)
     update_all_inputs = flow.Child(UpdateAllInputs)
     related_shots = flow.Child(ShotsFromRelatedSequence).ui(expanded=True)
     extra_resources = flow.Child(ExtraResources)
@@ -962,6 +966,22 @@ class Shot(TasksGroupTask):
                 logger.warning("Cannot find Keyshot %s in the asset manager" % keyshot_name)
             else:
                 return keyshot
+
+    def connect_to_prod_tracker(self):
+        prod_tracker = self.root().project().production_tracker_client()
+
+        film_name = self.get_film().name()
+        sequence_name = self.get_sequence().name()
+        shot = prod_tracker.ensure_shot_exists(film_name, sequence_name, self.name())
+        self.set_prod_tracker_id(shot["id"])
+
+        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
+        logger.debug("Successfully connected shot '{}' to prod tracker".format(self.name()))
+        # Also connect all tasks of asset
+        for task in self.tasks.mapped_items():
+            task.connect_to_prod_tracker()
+
+        self.touch()
 
 
 class GoToSettings(flow.Action):
@@ -2007,17 +2027,12 @@ class AddShot(AddTask):
                 self.set_warning_message("%s already exists" % shot_name)
                 return self.get_result(close=False)
             else:
-                shots.add(shot_name)
+                shot = shots.add(shot_name)
             shots.touch()
 
             # Connect to prod tracker
             if self.connect_to_prod_tracker.get() and self.root().project().admin.production_tracker.is_enabled():
-                prod_tracker = self.root().project().production_tracker_client()
-                sequence = self._shots.get_sequence()
-                film = sequence.get_film()
-
-                prod_tracker.ensure_shot_exists(film.name(), sequence.name(), shot_name)
-
+                shot.connect_to_prod_tracker()
         if button is self.OK_N_KEEP_GOING:
             return self.get_result(close=False)
 
@@ -2245,14 +2260,21 @@ class Shots(Tasks):
         return item
 
     def columns(self):
-        return ["Title", "Scene Range", "Montage", "Status"]
+        return ["Title", "Scene Range", "Montage", "Status", "Connected"]
 
     def _fill_row_cells(self, row, shot):
+        from smks_studio.utils import color
         super(Shots, self)._fill_row_cells(row, shot)
         first_scene, last_scene = shot.montage.get_scene_range()
         first_montage, last_montage = shot.montage.get_range()
         row["Scene Range"] = "{} -> {}".format(first_scene, last_scene)
         row["Montage"] = "{} -> {}".format(first_montage, last_montage)
+        if shot.is_connected():
+            message = "<font color={}>Yes<font/>".format(color.VALID_COLOR)
+        else:
+            message = "<font color={}>No<font/>".format(color.SECONDARY_COLOR)
+
+        row["Connected"] = message
 
     def get_shot_from_filename(self, shots, file_name):
         """

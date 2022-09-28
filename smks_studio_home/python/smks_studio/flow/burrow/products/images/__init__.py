@@ -475,6 +475,10 @@ class SendToProdTracker(ProdTrackerAction):
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         ui["icon"] = prod_tracker.ICON
+        ui["hidden"] = True
+
+    def allow_context(self, context):
+        return self.get_prod_tracker_task_id() != 0
 
     def send_to_prod_tracker(
         self, prod_tracker_task_id, preset=None,
@@ -719,41 +723,6 @@ class SendToProdTracker(ProdTrackerAction):
                 sounds[i]["path"] = os.path.join(directory, sounds[i]["filename"])
         return sounds
 
-    def _get_prod_tracker_asset_task_id_by_name(self, task_name, asset_name):
-        """ Get the asset's task ID with the given task name and asset name
-        :param task_name:  Name of the task to find
-        :param asset_name: Name of the asset
-        :return: Return the production tracker id of the task, return False if it didn't found it
-        """
-        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
-        prod_tracker = self.root().project().production_tracker_client()
-        try:
-            asset = prod_tracker.get_asset_task_by_name(task_name, asset_name)
-
-        except InvalidIDError as e:
-            logger.debug(e)
-            return
-
-        return asset["id"]
-
-    def _get_prod_tracker_shot_task_id_by_name(self, task_name, film_name, sequence_name, shot_name):
-        """ Get the task ID with the given task name, film name, sequence name, and shot name
-        :param task_name: Name of the task to find
-        :param film_name: Name of the film name (or episode)
-        :param sequence_name: Name of the sequence
-        :param shot_name: Name of the shot
-        :return: Return the production tracker id of the task, return False if it didn't found it
-        """
-        prod_tracker = self.root().project().production_tracker_client()
-        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
-        try:
-            shot = prod_tracker.get_task_by_episode_sequence_shot_name(task_name, film_name, sequence_name, shot_name)
-        except InvalidIDError as e:
-            logger.debug(e)
-            return
-
-        return shot["id"]
-
     def get_prod_tracker_task_id(self):
         """
         You can overwrite this method by returning the prod tracker task id you want to send the images to
@@ -761,31 +730,9 @@ class SendToProdTracker(ProdTrackerAction):
         :return: production tracker task id or 0 if no id is found in the task
         :rtype: str or int (0)
         """
-        prod_tracker_task_id = self._task.get_prod_tracker_id()
-        if prod_tracker_task_id == 0:
-            prod_tracker = self.root().project().production_tracker_client()
-            shot = self._task.get_shot()
-            sequence = shot.get_sequence()
-            film = sequence.get_film()
+        prod_tracker_id = self._task.task_tracker.get_tracked_tasks()[0].get_prod_tracker_id()
 
-            prod_tracker_task = prod_tracker.get_task_by_episode_sequence_shot_name(self.get_prod_tracker_task_name(),
-                                                                                    film.name(),
-                                                                                    sequence.name(),
-                                                                                    shot.name())
-            prod_tracker_task_id = prod_tracker_task.get("id")
-            self._task.set_prod_tracker_id(prod_tracker_task_id)
-
-        return prod_tracker_task_id
-
-    def get_prod_tracker_task_name(self):
-        """
-        Overwrite this method by returning the name of the task in the prod tracker you want to send to
-        Will be the task name in Kabaet by default
-        :return: prod tracker task's name
-        :rtype: str
-        """
-
-        return self._task.name()
+        return prod_tracker_id
 
     def _process(self):
 
@@ -799,7 +746,7 @@ class SendToProdTracker(ProdTrackerAction):
             )
         except Exception as e:
             logging.getLogger("kabaret.smks_studio.image").exception(
-                "Error happened when sending to Kitsu !"
+                "Error happened when sending to Kitsu: {}".format(e)
             )
         else:
             source_path = self._product.get_direct_read_path()

@@ -12,7 +12,7 @@ class DispatcherTaskMixin(object):
     Provides methods that will be triggered by dispatcher.
     Default behavior:
     - Change prod tracker status to RND when job starts
-    - Send infos of rendered frames when job ends to prod tracker
+    - Send info of rendered frames when job ends to prod tracker
     - Create a job to convert rendered images to a video format, and then send it to prod tracker
     Designed to be mixed with a ProductTask (burrow task) or one of it's inheritance
     """
@@ -58,14 +58,14 @@ class DispatcherTaskMixin(object):
         )
 
         parameters = {
-            "prod_tracker_task_id": self.get_prod_tracker_task_id(),
+            "prod_tracker_task_id": self.get_prod_tracker_render_id(),
             "status": status,
             "comment": "",
             "render_version": vs_system.get_version_from_path(ended_job["output_folder"])
         }
 
         prod_tracker.post_task_comment(
-            self.get_prod_tracker_task_id(), message, status=status
+            self.get_prod_tracker_render_id(), message, status=status
         )
 
         dispatcher = project.dispatcher()   # type: Dispatcher
@@ -90,11 +90,14 @@ class DispatcherTaskMixin(object):
         """
         raise NotImplementedError()
 
-    def get_prod_tracker_task_id(self):
+    def get_prod_tracker_render_id(self):
         """
-        Implement this by returning the prod tracker task id you want to send the render to when job ends
-        :return: prod tracker task id
+        You can override this by returning the prod tracker task id you want to send the render to when job ends
+        :return: prod tracker render id
         :rtype: str
         """
-        raise NotImplementedError()
+        render_task_name = self.task_tracker.tracked_task_names()[-1]
+        task_status = self.task_tracker.get_tracked_task(render_task_name)
+
+        return task_status.get_prod_tracker_id()
 
