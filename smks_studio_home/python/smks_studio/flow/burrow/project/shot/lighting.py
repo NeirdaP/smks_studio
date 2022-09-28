@@ -26,7 +26,7 @@ from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
 from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
 from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
 from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
-from smks_studio.flow.common.task.status import SupaTaskStatus
+from smks_studio.flow.common.task.status import LightingTaskTracker
 from smks_kabaret.flow import indexed_relation
 
 
@@ -172,8 +172,6 @@ class BaseLightingTask(ShotDispatcherTask):
 class ConfoAnimTask(BaseLightingTask):
     TYPENAME = 'Confo Anim'
 
-    status = indexed_relation(flow.Param("", SupaTaskStatus).ui(label=SupaTaskStatus.CONFO_ANIM, hidden=True), 1)
-
     def __init__(self, parent, name):
         super(ConfoAnimTask, self).__init__(parent, name)
         blast = self.get_product_of_type(BlenderBlastProduct)
@@ -280,16 +278,11 @@ class ReinitRenderProductsAction(SmksAction):
 class LightingTask(BaseLightingTask):
     TYPENAME = 'Lighting'
     ICON = 'lighting'
-    status = indexed_relation(flow.Param("", SupaTaskStatus).ui(label=SupaTaskStatus.LIGHTING, hidden=True), 1)
-    render_status = indexed_relation(flow.Param("", SupaTaskStatus).ui(label=SupaTaskStatus.RENDER_LIGHTING,
-                                                                       hidden=True), 1)
+    task_tracker = indexed_relation(flow.Child(LightingTaskTracker), 1)
     reinit_render_products = flow.Child(ReinitRenderProductsAction)
 
     with flow.group("Pipe Stuff"):
         get_keylight = flow.Child(GetKeyLights)
-
-    def task_statuses(self):
-        return [self.status, self.render_status]
 
     def available_work_types(self):
         return [BlenderLightingWork]

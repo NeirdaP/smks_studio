@@ -31,14 +31,13 @@ from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor, 
     MayaAssemblyActor, MayaGPUActor, MayaLayoutActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.work_files.maya import MayaWork
-from smks_studio.flow.common.task import SupaTaskStatus
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.common.action.maya_client_actions import SupaSaveClientAction, SetStatusToWipAction
 from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.supa_nexus.dpa.file.work_file import PublishAll
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
-from smks_studio.flow.common.task.status import PublishTaskStatus
+from smks_studio.flow.common.task.status import PublishTaskStatus, AnimTaskTracker
 
 
 class ShowAnimPlayBlastManager(ShowPlayBlastManager):
@@ -401,12 +400,9 @@ class AnimTaskTypeChoice(SmksChoiceValue):
     _parent = flow.Parent()
 
     def choices(self):
-        prod_tracker_task_names = self.root().project().admin.production_tracker
-        return [prod_tracker_task_names.anim_blocking_task_name.get(),
-                prod_tracker_task_names.anim_spline_task_name.get(),
-                prod_tracker_task_names.anim_polish_task_name.get(),
-                prod_tracker_task_names.anim_clean_task_name.get(),
-                prod_tracker_task_names.anim_cam_task_name.get()]
+        task = self._parent.get_task()
+        choices = task.task_tracker.mapped_task_names()
+        return choices
 
     def _fill_ui(self, ui):
         from smks_studio.utils.color import VALID_COLOR, SECONDARY_COLOR
@@ -423,17 +419,9 @@ class AnimTaskTypeChoice(SmksChoiceValue):
                             "Not connected to prod tracker".format(SECONDARY_COLOR)
 
     def is_connected(self):
-        prod_tracker_task_names = self.root().project().admin.production_tracker
-        variables_names = {
-            prod_tracker_task_names.anim_blocking_task_name.get(): "blocking",
-            prod_tracker_task_names.anim_spline_task_name.get(): "spline",
-            prod_tracker_task_names.anim_polish_task_name.get(): "polish",
-            prod_tracker_task_names.anim_clean_task_name.get(): "clean",
-            prod_tracker_task_names.anim_cam_task_name.get(): "cam"
-        }
-        default = prod_tracker_task_names.anim_blocking_task_name.get()
-        oid = "{}/{}".format(self._parent.get_task().oid(), variables_names[self.get() or default])
-        status_obj = self.root().session().get_actor("Flow").get_object(oid)
+        task_tracker = self._parent.get_task().task_tracker
+        default = self.choices()[0]
+        status_obj = task_tracker.get_task_status(self.get() or default)
         return status_obj.is_connected()
 
 
@@ -794,30 +782,14 @@ class AnimPublishAction(PublishAll):
     """
     We override Publish action as we need to specify what status task to change as Anim has multiple task trackers
     """
-
-    status = indexed_relation(flow.Param("", AnimPublishTaskStatusChoice), 4)
     task = indexed_relation(flow.Param("", AnimTaskTypeChoice).ui(tooltip="Task to change the status"), 4)
 
     def apply_status(self):
 
-        try:
-            task_name = self.task.get()
-            task = self._parent.get_task()
-            smks_task_names = self.root().project().admin.production_tracker
-
-            smks_task = task.blocking
-            if task_name == smks_task_names.anim_spline_task_name.get():
-                smks_task = task.spline
-            elif task_name == smks_task_names.anim_polish_task_name.get():
-                smks_task = task.polish
-            elif task_name == smks_task_names.anim_clean_task_name.get():
-                smks_task = task.clean
-
-            smks_task.publish_status(self.status.get(), self.publish_message.get())
-
-        except AttributeError as e:
-            logger = logging.getLogger("kabaret.smks_studio")
-            logger.debug(e)
+        task_name = self.task.get()
+        task_tracker = self._parent.get_task().task_tracker
+        task_obj = task_tracker.get_task_status(task_name)
+        task_obj.publish_status(self.status.get(), self.publish_message.get())
 
 
 class MayaAnimWork(BaseMayaAnimWork):
@@ -855,12 +827,7 @@ class BaseAnimTask(ShotProductTask):
 class AnimTask(BaseAnimTask):
     TYPENAME = 'Animation'
 
-    blocking = indexed_relation(flow.Param("", SupaTaskStatus), 1).ui(label=SupaTaskStatus.BLOCKING, hidden=True)
-    spline = indexed_relation(flow.Param("", SupaTaskStatus), 1).ui(label=SupaTaskStatus.SPLINE, hidden=True)
-    polish = indexed_relation(flow.Param("", SupaTaskStatus), 1).ui(label=SupaTaskStatus.POLISH, hidden=True)
-    clean = indexed_relation(flow.Param("", SupaTaskStatus), 1).ui(label=SupaTaskStatus.CLEAN, hidden=True)
-    cam = indexed_relation(flow.Param("", SupaTaskStatus), 1).ui(label=SupaTaskStatus.CAM, hidden=True)
-    status = flow.Param("").ui(hidden=True)
+    task_tracker = indexed_relation(flow.Child(AnimTaskTracker), 1)
 
     with flow.group("Export Stuff"):
         export_anim_data = flow.Child(ExportAnimData)

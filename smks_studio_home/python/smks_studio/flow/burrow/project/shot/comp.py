@@ -9,7 +9,7 @@ from smks_studio.flow.burrow.work_files.nuke import NukeWork
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotDispatcherTask
 from smks_kabaret.flow import indexed_relation
-from smks_studio.flow.common.task.status import SupaTaskStatus
+from smks_studio.flow.common.task.status import CompTaskTracker
 from smks_studio.flow.burrow.products.images import SendShotToProdTracker
 
 
@@ -35,11 +35,7 @@ class CompTask(ShotDispatcherTask):
     TYPENAME = 'Compositing'
     ICON = 'compo'
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/compositing"
-    status = indexed_relation(flow.Param("", SupaTaskStatus).ui(label=SupaTaskStatus.COMPOSITING, hidden=True), 1)
-    render_status = indexed_relation(flow.Param("", SupaTaskStatus).ui(label=SupaTaskStatus.RENDER_COMPOSITING, hidden=True), 1)
-
-    def task_statuses(self):
-        return [self.status, self.render_status]
+    task_tracker = indexed_relation(flow.Child(CompTaskTracker), 1)
 
     def available_work_types(self):
         return [NukeWork]

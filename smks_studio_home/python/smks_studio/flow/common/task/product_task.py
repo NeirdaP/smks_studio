@@ -15,7 +15,8 @@ from smks_studio.flow.supa_nexus.dpa.file.input import Inputs
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Works
 
 from smks_studio.flow.common.file.path import FileMixin, FolderMixin
-from smks_studio.flow.common.task.status import SupaTaskStatus
+from smks_studio.flow.common.task.status import TaskTracker
+from smks_studio.flow.burrow.project.admin import ConnectTaskToProdTrackerAction
 from . import Task
 from smks_kabaret.flow import indexed_relation
 
@@ -269,8 +270,8 @@ class ProductTask(Task):
     _tasks = flow.Parent()
     _group = flow.Parent(2)
     _references = flow.Child(References).ui(inline_view=True, expanded=True)  # Maybe useless so we hide it for now
-
-    status = indexed_relation(flow.Param("", SupaTaskStatus).ui(hidden=True), 1)
+    task_tracker = indexed_relation(flow.Child(TaskTracker), 1)
+    connect_to_prod_tracker_action = flow.Child(ConnectTaskToProdTrackerAction)
     works = flow.Child(Works).ui(expanded=True)
     inputs = flow.Child(Inputs).ui(expanded=False)
     outputs = flow.Child(Products).ui(expanded=False)
@@ -464,13 +465,10 @@ class ProductTask(Task):
         Can be used for scene names for example
         """
         raise NotImplementedError()
-    def task_statuses(self):
-        return [self.status]
 
     def connect_to_prod_tracker(self):
 
-        for status in self.task_statuses():
-            status.connect_to_prod_tracker()
+        self.task_tracker.connect_to_prod_tracker()
 
 
 

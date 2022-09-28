@@ -983,6 +983,7 @@ class Shot(TasksGroupTask):
 
         self.touch()
 
+
 class GoToSettings(flow.Action):
 
     _shots = flow.Parent()
@@ -2026,17 +2027,12 @@ class AddShot(AddTask):
                 self.set_warning_message("%s already exists" % shot_name)
                 return self.get_result(close=False)
             else:
-                shots.add(shot_name)
+                shot = shots.add(shot_name)
             shots.touch()
 
             # Connect to prod tracker
             if self.connect_to_prod_tracker.get() and self.root().project().admin.production_tracker.is_enabled():
-                prod_tracker = self.root().project().production_tracker_client()
-                sequence = self._shots.get_sequence()
-                film = sequence.get_film()
-
-                prod_tracker.ensure_shot_exists(film.name(), sequence.name(), shot_name)
-
+                shot.connect_to_prod_tracker()
         if button is self.OK_N_KEEP_GOING:
             return self.get_result(close=False)
 

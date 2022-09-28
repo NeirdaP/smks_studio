@@ -4,16 +4,16 @@ from kabaret import flow as flow
 from smks_kabaret.flow import SmksObject
 from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.common.prod_trackers import InvalidIDError
+from smks_studio.flow.common.prod_trackers.exceptions import TaskNotFoundError
 from smks_kabaret.flow.user import UserType
 
 
-class SupaTaskStatus(SmksChoiceValue):
+class TaskStatus(SmksChoiceValue):
     """
     This represents a prod tracker task status
 
     When instantiating a SupaTaskStatus, give it a label corresponding to the task you want to track
     You can see the available labels under STATUSES LABELS below
-    You can check which label is associated to in the self.prod_tracker_tasks attribute
 
     When a task is created in Kabaret, if its parent (asset or shot) is connected,
     it will try to connect all SupaTaskStatuses returned by task_statuses method of task
@@ -38,8 +38,9 @@ class SupaTaskStatus(SmksChoiceValue):
     """
     DEFAULT = ""
     _parent = flow.Parent()
-    _entity = flow.Parent(3)
+    _entity = flow.Parent(4)
     _prod_tracker_id = flow.Param(0)
+
 
     # STATUSES LABELS
     BLOCKING = "Blocking"
@@ -62,28 +63,11 @@ class SupaTaskStatus(SmksChoiceValue):
 
     def __init__(self, parent, name):
 
-        super(SupaTaskStatus, self).__init__(parent, name)
+        super(TaskStatus, self).__init__(parent, name)
         self.choices_dict = dict()
         self.colors_dict = dict()
         prod_tracker = self.root().project().admin.production_tracker
-        self.prod_tracker_tasks = {self.BLOCKING: prod_tracker.anim_blocking_task_name.get(),
-                                   self.SPLINE: prod_tracker.anim_spline_task_name.get(),
-                                   self.CLEAN: prod_tracker.anim_clean_task_name.get(),
-                                   self.POLISH: prod_tracker.anim_polish_task_name.get(),
-                                   self.CAM: prod_tracker.anim_cam_task_name.get(),
-                                   self.LAYOUT: prod_tracker.layout_task_name.get(),
-                                   self.FX: prod_tracker.fx_task_name.get(),
-                                   self.RENDER_FX: prod_tracker.fx_render_task_name.get(),
-                                   self.LIGHTING: prod_tracker.lighting_task_name.get(),
-                                   self.RENDER_LIGHTING: prod_tracker.lighting_render_task_name.get(),
-                                   self.COMPOSITING: prod_tracker.compositing_task_name.get(),
-                                   self.RENDER_COMPOSITING: prod_tracker.compositing_render_task_name.get(),
-                                   self.CONFO_ANIM: prod_tracker.confo_anim_task_name.get(),
-                                   self.LOOKDEV: prod_tracker.lookdev_task_name.get(),
-                                   self.SETUP: prod_tracker.setup_task_name.get(),
-                                   self.MODELING: prod_tracker.modeling_task_name.get(),
-                                   self.SURFACING: prod_tracker.surfacing_task_name.get()
-                                   }
+
         # Add kabaret task statuses
         statuses_group = self.root().project().admin.task_statuses
         relations = statuses_group._mng.relations()
@@ -122,7 +106,7 @@ class SupaTaskStatus(SmksChoiceValue):
             self.colors_dict[status.upper()] = project.admin.production_tracker.statuses[status]
 
     def _fill_ui(self, ui):
-        super(SupaTaskStatus, self)._fill_ui(ui)
+        super(TaskStatus, self)._fill_ui(ui)
         from smks_studio.utils.color import VALID_COLOR, SECONDARY_COLOR
         # Display a tooltip whether a prod tracker is connected or not
         if self.is_connected():
@@ -166,7 +150,7 @@ class SupaTaskStatus(SmksChoiceValue):
         To send infos to prod tracker, use the get_status method instead
         :return: status name in upper case
         """
-        value = super(SupaTaskStatus, self).get()
+        value = super(TaskStatus, self).get()
         if not value:
             return self.default()
         return value
@@ -231,21 +215,14 @@ class SupaTaskStatus(SmksChoiceValue):
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         entity_id = self._entity.get_prod_tracker_id()
         prod_tracker = self.root().project().production_tracker_client()
-        ui = self.root().session().cmds.Flow.get_object_ui(self.oid())
-        label = ui["label"]
-        if not label:
-            label = self.name()
-        task_name = self.prod_tracker_tasks.get(label)
+
+        task_name = self._parent.get_task_name(self.name())
         if not entity_id:
             logger.debug("Skipping connection of task '{}', parent entity '{}' is not connected".format(
                 task_name,
                 self._entity.name()))
             return
 
-        if not task_name:
-            logger.debug("Task '{}' is not tracked, skipping connection. Available tasks: {}".format(label,
-                                                                                list(self.prod_tracker_tasks.keys())))
-            return
         try:
             task = prod_tracker.ensure_task_exists(task_name, entity_id)
         except TypeError as e:
@@ -256,11 +233,11 @@ class SupaTaskStatus(SmksChoiceValue):
             logger.debug("Successfully connected task '{}' to prod tracker".format(task_name))
 
 
-class PublishTaskStatus(SupaTaskStatus):
+class PublishTaskStatus(TaskStatus):
     _parent = flow.Parent()
 
     def is_connected(self):
-        return self._parent.get_task().status.is_connected()
+        return self._parent.get_task().task_tracker.is_connected()
 
     def filter_statuses(self, statuses):
         supa_statuses = self.root().project().admin.task_statuses
@@ -286,6 +263,145 @@ class PublishTaskStatus(SupaTaskStatus):
 
     def is_editable(self):
         return True
+
+
+class TaskTracker(SmksObject):
+    _task = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(TaskTracker, self).__init__(parent, name)
+        self.task_names = dict()
+        self.attribute_names = dict()
+
+        for name in self.mapped_task_names():
+            attribute_name = self._conform_name_for_attribute(name)
+            self.task_names[attribute_name] = name
+            self.attribute_names[name] = attribute_name
+            self.add_relation(attribute_name, flow.Param("", TaskStatus))
+
+    def get_task_name(self, name):
+        return self.task_names[name]
+
+    def get_attribute_name(self, name):
+        return self.attribute_names[name]
+
+    @staticmethod
+    def _conform_name_for_attribute(name):
+        return name.replace(" ", "_").lower()
+
+    def mapped_task_names(self):
+        return [self._task.name()]
+
+    def mapped_tasks(self):
+        tasks = []
+        for name in self.mapped_task_names():
+            attribute_name = self.get_attribute_name(name)
+            tasks.append(self.get_task_status(attribute_name))
+
+        return tasks
+
+    def get_task_status(self, name):
+        try:
+            attribute_name = self.get_attribute_name(name)
+        except KeyError:
+            raise TaskNotFoundError(self.oid(), name)
+        else:
+            return getattr(self, attribute_name)
+
+    def connect_to_prod_tracker(self):
+        for rel in self._mng.relations():
+            attribute = getattr(self, rel.name)
+            if isinstance(attribute, TaskStatus):
+                attribute.connect_to_prod_tracker()
+
+    def is_connected(self):
+        attribute_name = self.get_attribute_name(self.mapped_task_names()[0])
+        return self.get_task_status(attribute_name).is_connected()
+
+
+class LookdevTaskTracker(TaskTracker):
+
+    def mapped_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        lookdev = prod_tracker.lookdev_task_name.get()
+
+        return [lookdev]
+
+
+class AnimTaskTracker(TaskTracker):
+
+    def mapped_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        blocking = prod_tracker.anim_blocking_task_name.get()
+        spline = prod_tracker.anim_spline_task_name.get()
+        polish = prod_tracker.anim_polish_task_name.get()
+        clean = prod_tracker.anim_clean_task_name.get()
+        cam = prod_tracker.anim_cam_task_name.get()
+
+        return [blocking, spline, polish, clean, cam]
+
+
+class LayoutTaskTracker(TaskTracker):
+
+    def mapped_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        layout = prod_tracker.layout_task_name.get()
+
+        return [layout]
+
+
+class FxTaskTracker(TaskTracker):
+
+    def mapped_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        fx = prod_tracker.fx_task_name.get()
+
+        return [fx]
+
+
+class LightingTaskTracker(TaskTracker):
+
+    def mapped_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        lighting = prod_tracker.lighting_task_name.get()
+        lighting_render = prod_tracker.lighting_render_task_name.get()
+
+        return [lighting, lighting_render]
+
+
+class CompTaskTracker(TaskTracker):
+
+    def mapped_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        comp = prod_tracker.compositing_task_name.get()
+        comp_render = prod_tracker.compositing_render_task_name.get()
+
+        return [comp, comp_render]
+
+
+class SetupTaskTracker(TaskTracker):
+
+    def mapped_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        setup = prod_tracker.setup_task_name.get()
+
+        return [setup]
+
+
+class ModTaskTracker(TaskTracker):
+    def mapped_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        mod = prod_tracker.modeling_task_name.get()
+
+        return [mod]
+
+
+class SurfacingTaskTracker(TaskTracker):
+    def mapped_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        surfacing = prod_tracker.surfacing_task_name.get()
+
+        return [surfacing]
 
 
 class SupaTaskStatuses(SmksObject):

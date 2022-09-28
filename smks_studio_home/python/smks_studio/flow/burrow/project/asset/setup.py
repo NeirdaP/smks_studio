@@ -24,7 +24,7 @@ from .asset_task import AssetInputs, AssetProductTask
 from ...products.maya.attributes_json import AttributesJsonProduct
 from ...work_files.maya.setup import MayaSetupWork
 
-from smks_studio.flow.common.task import SupaTaskStatus
+from smks_studio.flow.common.task.status import SetupTaskTracker
 from smks_kabaret.flow import indexed_relation
 
 
@@ -278,12 +278,11 @@ class SetupInputs(AssetInputs):
     add_for_setup_input = flow.Child(AddForSetupInput)
 
 
-
 class SetupTask(AssetProductTask):
     USE_ASSET_CASTING = True
     TYPENAME = 'Setup'
     ICON = 'setup'
-    status = indexed_relation(flow.Param("", SupaTaskStatus).ui(label=SupaTaskStatus.SETUP, hidden=True), 1)
+    task_tracker = indexed_relation(flow.Child(SetupTaskTracker), 1)
 
     inputs = copy_child(AssetProductTask.inputs, SetupInputs)
 

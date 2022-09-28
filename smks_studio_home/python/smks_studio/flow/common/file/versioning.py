@@ -1352,12 +1352,11 @@ class PublishAll(smks_flow.SmksAction):
         return self._parent.get_task()
 
     def apply_status(self):
-        try:
-            task = self._parent.get_task()
-            task.status.publish_status(self.status.get(), self.publish_message.get())
-        except AttributeError as e:
-            logger = logging.getLogger("kabaret.smks_studio")
-            logger.debug(e)
+
+        task = self._parent.get_task()
+        task_status = task.task_tracker.mapped_tasks()[0]
+        task_status.publish_status(self.status.get(), self.publish_message.get())
+
 
 
 class VersionChoice(flow.values.ChoiceValue):

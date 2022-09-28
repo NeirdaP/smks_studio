@@ -426,13 +426,3 @@ class AssetDispatcherTask(AssetProductTask, DispatcherTaskMixin):
 
     def on_render_start(self, job_id):
         return self.status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
-
-    def get_prod_tracker_task_id(self):
-        project = self.root().project()
-        prod_tracker = project.production_tracker_client()
-        task_name = self.name()
-        asset = self.get_asset()
-        prod_tracker_task_id = prod_tracker.get_asset_task_by_name(task_name,
-                                                                   asset.name(),
-                                                                   name_comparator=self.conform_name_for_prod_tracker)
-        return prod_tracker_task_id

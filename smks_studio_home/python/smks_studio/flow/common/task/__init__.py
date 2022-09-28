@@ -13,7 +13,7 @@ from smks_kabaret.utils import find_attr_in_parents
 from smks_kabaret.flow.user import UserType, AssignedUser
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
-from .status import SupaTaskStatus
+from .status import TaskStatus
 
 from ..file.path import FolderMixin
 

@@ -23,7 +23,7 @@ from ...products.cross_dcc.modelling import ModAlembic
 from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_kabaret.flow import indexed_relation
-from smks_studio.flow.common.task.status import SupaTaskStatus
+from smks_studio.flow.common.task.status import ModTaskTracker
 
 from .asset_task import AssetProductTask, AssetInputs
 
@@ -295,8 +295,7 @@ class ModTask(AssetProductTask):
     USE_ASSET_CASTING = True
     TYPENAME = 'Mod'
     ICON = 'mod'
-    status = indexed_relation(flow.Param("", SupaTaskStatus).ui(label=SupaTaskStatus.MODELING, hidden=True), 1)
-
+    task_tracker = indexed_relation(flow.Child(ModTaskTracker), 1)
     inputs = copy_child(AssetProductTask.inputs, ModInputs)
 
     @classmethod

@@ -23,7 +23,7 @@ from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.burrow.project.asset import CameraAsset
 from smks_studio.flow.common.action.maya_client_actions import ShowPlayBlastManager
 from smks_studio.flow.burrow.project.shot.anim import BaseMayaContextTools
-from smks_studio.flow.common.task import SupaTaskStatus
+from smks_studio.flow.common.task.status import LayoutTaskTracker
 from smks_kabaret.flow import indexed_relation
 
 
@@ -165,7 +165,7 @@ class MayaLayoutWork(BaseMayaAnimWork):
 
 class LayoutTask(BaseAnimTask):
     TYPENAME = 'Layout'
-    status = indexed_relation(flow.Param("", SupaTaskStatus).ui(label=SupaTaskStatus.LAYOUT, hidden=True), 1)
+    task_tracker = indexed_relation(flow.Child(LayoutTaskTracker), 1)
     edit_shot = flow.Child(ShowKabaretEditShotAction)
     split = flow.Child(SplitMirror)
 

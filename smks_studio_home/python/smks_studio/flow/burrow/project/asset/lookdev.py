@@ -14,7 +14,7 @@ from smks_studio.flow.burrow.products.asset_description.blender import BlenderAs
 from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
 from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
-from smks_studio.flow.common.task import SupaTaskStatus
+from smks_studio.flow.common.task.status import LookdevTaskTracker
 from smks_kabaret.flow import indexed_relation
 
 
@@ -67,7 +67,7 @@ class LookdevTask(AssetDispatcherTask):
     ICON = "lookdev"
 
     _asset = flow.Parent(2)
-    status = indexed_relation(flow.Param("", SupaTaskStatus).ui(label=SupaTaskStatus.LOOKDEV, hidden=True), 1)
+    task_tracker = indexed_relation(flow.Child(LookdevTaskTracker), 1)
 
     LOOKDEV_INPUT = "LookdevSet"
     TYPENAME = "Lookdev"

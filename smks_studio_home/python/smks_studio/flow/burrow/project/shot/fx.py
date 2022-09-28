@@ -7,7 +7,7 @@ from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.lighting import LightingTask
 from smks_studio.flow.burrow.work_files.houdini import HoudiniFXWork
 from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor
-from smks_studio.flow.common.task.status import SupaTaskStatus
+from smks_studio.flow.common.task.status import FxTaskTracker
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.burrow.products.houdini.blast import HoudiniFxBlastProduct
 from smks_studio.flow.burrow.products.houdini import HoudiniProduct
@@ -37,11 +37,7 @@ class FXRenderProduct(RenderProduct):
 class FXTask(LightingTask):
     TYPENAME = "FX"
     ICON = "fxs"
-    status = indexed_relation(flow.Param("", SupaTaskStatus).ui(label=SupaTaskStatus.FX, hidden=True), 1)
-    render_status = indexed_relation(flow.Param("", SupaTaskStatus).ui(label=SupaTaskStatus.RENDER_FX, hidden=True), 1)
-
-    def task_statuses(self):
-        return [self.status, self.render_status]
+    task_tracker = indexed_relation(flow.Child(FxTaskTracker), 1)
 
     @classmethod
     def departments(cls):
