@@ -8,7 +8,6 @@ import os
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
-from smks_studio.flow.burrow.project.asset.role import AssetRole
 from smks_studio.flow.common.dispatcher import submit as dispatcher_submit
 from smks_studio.flow.common.dispatcher.render_jobs import RenderJobs
 from smks_studio.utils.flow_utils import ActionMirror
@@ -516,8 +515,6 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         format = settings_dict['render.format']
 
         render_basename = render_folders.path_basename() + ".####"
-        template_id = settings_dict['job.template'] or int(
-            environment.muster_template.get_template_id())
 
         jobs_ids = []
 
@@ -531,7 +528,7 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         job_prefix = self.get_job_prefix()
 
         jobs_ids += dispatcher.submit_blender_render_job(
-            template_id, dept, scene_object,
+            dept, scene_object,
             render_folders, render_basename, version,
             "", "", frames, frame_rate, image_width,
             image_height, format, use_scene_settings,
@@ -551,7 +548,7 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
                 (int(first), int((int(last) + int(first)) / 2), int(last)))
 
             jobs_ids += dispatcher.submit_blender_render_job(
-                template_id, dept, scene_object,
+                dept, scene_object,
                 render_folders, render_basename,
                 "HEAD", "", "", frames, frame_rate,
                 image_width, image_height, format,
@@ -619,14 +616,22 @@ class LookdevLastFrameValue(dispatcher_submit.MontageValue):
 class LookdevStepFrameValue(dispatcher_submit.MontageValue):
     _work = flow.Parent(3)
 
+    def get_asset_role_project_setting(self):
+        return getattr(self.root().project().settings.asset.roles, self._work._asset.role.get()).turn_frames
+
     def compute_frame_step_from_role(self):
-        frames = AssetRole[self._work._asset.role.get()]["turn_frames"]
+        frames = self.get_asset_role_project_setting().get()
         step = int(LookdevRenderSettings.TURN_FRAMES / frames)
         return str(step)
 
     def _fill_ui(self, ui):
-        ui["placeholder"] = "{} (because asset is {})".format(self.compute_frame_step_from_role(),
-                                                              self._work._asset.role.get())
+        string = "{} ({})".format(self.compute_frame_step_from_role(),
+                                  self._work._asset.role.get())
+        project_setting = self.get_asset_role_project_setting()
+        if project_setting._default_value != project_setting.get():
+            string = "{} (overriden in project settings...)".format(string, project_setting)
+
+        ui["placeholder"] = string
 
     def get_unset_value(self):
         return ""

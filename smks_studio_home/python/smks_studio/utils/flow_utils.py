@@ -2,17 +2,16 @@
 # .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
-import traceback
 import getpass
-import time
 import logging
+import time
+import traceback
 
 from kabaret import flow
 
 
 class ParentLoggedFuncAction(flow.Action):
-
-    FUNC_NAME = None # define this in subclasses
+    FUNC_NAME = None  # define this in subclasses
     AUTORIZED_USERS = ['dee', 'firegreen', 'max', 'zwib', 'simon']
 
     _parent = flow.Parent()
@@ -44,7 +43,7 @@ class ParentLoggedFuncAction(flow.Action):
             method(logger, self.recursive.get())
         except Exception as err:
             traceback.print_exc()
-            self.log_progress('Error: %s'%(err,))
+            self.log_progress('Error: %s' % (err,))
         finally:
             self._stop_log()
 
@@ -53,11 +52,11 @@ class ParentLoggedFuncAction(flow.Action):
         import os
 
         path = (
-            self.root().project().get_work_path()
-            +'/LOG_{}_{}.txt'.format(
-                self.FUNC_NAME,
-                time.time()
-            )
+                self.root().project().get_work_path()
+                + '/LOG_{}_{}.txt'.format(
+            self.FUNC_NAME,
+            time.time()
+        )
         )
         if os.path.exists(path):
             time.sleep(.3)
@@ -79,15 +78,14 @@ class ParentLoggedFuncAction(flow.Action):
     def log_progress(self, *txt):
         stamp = '[{}]'.format(time.ctime())
         message = ' '.join(
-            str(i) for i in (stamp,)+txt
-        )+'\n'
+            str(i) for i in (stamp,) + txt
+        ) + '\n'
         if self.print_progress.get():
             logging.getLogger('kabaret.organ.utils').debug(message)
         self._log_fh.write(message)
 
 
 class SyncWithDiskAction(ParentLoggedFuncAction):
-
     ICON = ('icons.gui', 'user-admin')
 
     FUNC_NAME = '_sync_with_disk'
@@ -183,3 +181,22 @@ class ActionMirror(flow.Action):
             return
         ui['icon'] = self._mirrored.ICON
         self._mirrored._fill_ui(ui)
+
+
+def convert_to_flow_param(value):
+    """
+    Converts any value to the proper flow.Param instance
+    """
+    cast_dict = {
+        int: flow.IntParam,
+        str: flow.StringParam,
+        bool: flow.BoolParam,
+        float: flow.FloatParam
+    }
+
+    value_type = type(value)
+
+    if value_type in cast_dict:
+        return cast_dict[value_type](value)
+
+    return flow.Param(value)

@@ -267,7 +267,7 @@ class Dispatcher(SmksObject):
         raise NotImplementedError()
 
     def submit_blender_render_job(
-            self, template_id, dept,
+            self, dept,
             scene_object, render_folders, render_basename, version, engine, cam_name,
             frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
             environment, layers=None, pools='SUPA_ALL', priority=1,
@@ -276,7 +276,6 @@ class Dispatcher(SmksObject):
     ):
         """
         Submit Blender rendering job
-        :param template_id:
         :param dept:
         :param scene_object:
         :param render_folders:

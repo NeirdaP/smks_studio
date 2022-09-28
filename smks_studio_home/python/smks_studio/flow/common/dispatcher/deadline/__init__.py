@@ -191,15 +191,11 @@ class Deadline(Dispatcher):
             render_name
         )
 
-    def submit_blender_render_job(
-            self, template_id, dept, scene_object, render_folders,
-            render_basename, version, engine, cam_name, frames, fps,
-            image_width, image_height, format, use_scene_settings,
-            settings_override, environment, layers=None,
-            pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
-            job_folder_path=None, job_name_prefix='', job_name_suffix='',
-            job_start_callback_oid="", job_end_callback_oid=""
-    ):
+    def submit_blender_render_job(self, dept, scene_object, render_folders, render_basename, version, engine, cam_name,
+                                  frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
+                                  environment, layers=None, pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
+                                  job_folder_path=[], job_name_prefix='', job_name_suffix='', job_start_callback_oid="",
+                                  job_end_callback_oid=""):
         from .deadline_command import submit_jobs
         import json
 
