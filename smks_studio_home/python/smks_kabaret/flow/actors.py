@@ -318,6 +318,7 @@ class Get_Object_UI(Cmd):
             ui = {}
             o._fill_ui(ui)
         else:
+            # Doing this for dynamic relations (added with SmksObject.add_relation())
             ui = {}
             for relation in parent._mng.relations():
                 if relation.name == o.name():

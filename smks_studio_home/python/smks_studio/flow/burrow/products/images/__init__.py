@@ -478,10 +478,7 @@ class SendToProdTracker(ProdTrackerAction):
         ui["hidden"] = True
 
     def allow_context(self, context):
-        if self.get_prod_tracker_task_id() == 0:
-            return False
-        else:
-            return True
+        return self.get_prod_tracker_task_id() != 0
 
     def send_to_prod_tracker(
         self, prod_tracker_task_id, preset=None,

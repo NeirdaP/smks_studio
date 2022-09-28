@@ -34,8 +34,8 @@ class SendAnimBlastToProdTracker(SendShotToProdTracker):
 
     def get_prod_tracker_task_id(self):
         task_tracker = self._task.task_tracker
-        task = task_tracker.get_task_status(self.anim_type.get())
-        task_id = task.get_prod_tracker_id()
+        task_status = task_tracker.get_task_status(self.anim_type.get())
+        task_id = task_status.get_prod_tracker_id()
 
         return task_id
 

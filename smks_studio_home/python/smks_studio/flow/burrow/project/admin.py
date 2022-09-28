@@ -389,11 +389,7 @@ class ConnectToProdTrackerAction(SmksAction):
             ui["label"] = "Connect"
 
     def allow_context(self, context):
-        prod_tracker_enabled = self.root().project().admin.production_tracker.is_enabled()
-        if prod_tracker_enabled:
-            return True
-        else:
-            return False
+        return self.root().project().admin.production_tracker.is_enabled()
 
     def needs_dialog(self):
         return True
@@ -428,8 +424,4 @@ class ConnectTaskToProdTrackerAction(ConnectToProdTrackerAction):
 
     def allow_context(self, context):
         prod_tracker_enabled = self.root().project().admin.production_tracker.is_enabled()
-        if not prod_tracker_enabled or not self._entity.is_connected():
-            return False
-
-        else:
-            return True
+        return prod_tracker_enabled and self._entity.is_connected()
