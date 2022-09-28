@@ -15,22 +15,19 @@
     See an example in the Lighting Render task...
 
 '''
-# lib imports
-import logging
-import time
-import os
-import getpass
 import contextlib
+import getpass
+import os
+# lib imports
+import time
 
 import kabaret.flow as flow
 
-# smks_studio.flow.organ imports
-
-from smks_kabaret.flow import VirtualChild
 from smks_kabaret.flow import SmksObject, SmksAction
-
+from smks_kabaret.flow import VirtualChild
 from smks_studio.flow.common.action.environment import Environment
 from smks_studio.flow.common.file.versioning import VersionChoice
+
 
 
 class Dispatcher_MIXIN(object):
@@ -56,7 +53,6 @@ class Dispatcher_MIXIN(object):
 #    SETTING VALUE (value that have a default and can reset)
 #
 class UseDefaultValueAction(SmksAction):
-
     _value = flow.Parent()
 
     def __init__(self, *args, **kwargs):
@@ -70,7 +66,6 @@ class UseDefaultValueAction(SmksAction):
 
 
 class SetDefaultValueAction(SmksAction):
-
     _value = flow.Parent()
 
     def __init__(self, *args, **kwargs):
@@ -84,7 +79,6 @@ class SetDefaultValueAction(SmksAction):
 
 
 class SettingValue(flow.values.Value):
-
     _parent = flow.Parent()
 
     use_default = flow.Child(UseDefaultValueAction)
@@ -115,7 +109,6 @@ class SettingValue(flow.values.Value):
 
 
 class CamNamesValue(SettingValue):
-
     from_casting = flow.Child(SetDefaultValueAction)
 
     def get_default_value(self):
@@ -128,7 +121,7 @@ class CamNamesValue(SettingValue):
 
 class PriorityValue(SettingValue):
 
-    #set_default = flow.Child(SetDefaultValueAction)
+    # set_default = flow.Child(SetDefaultValueAction)
 
     def get_unset_value(self):
         return 10
@@ -145,11 +138,11 @@ class PausedValue(SettingValue):
     def get_unset_value(self):
         return True
 
+
 #
 #         PROJECT SETTINGS VALUE
 #
 class ImageSettingsValue(SettingValue):
-
     _parent = flow.Parent()
 
     def get_image_settings(self):
@@ -218,15 +211,18 @@ class WidthValue(ImageSettingsValue):
     def get_image_setting(self, image_settings):
         return image_settings.width.get()
 
+
 class HeightValue(ImageSettingsValue):
 
     def get_image_setting(self, image_settings):
         return image_settings.height.get()
 
+
 class PaddingValue(ImageSettingsValue):
 
     def get_image_setting(self, image_settings):
         return image_settings.padding.get()
+
 
 #
 #         MONTAGE VALUE
@@ -293,12 +289,13 @@ class CustomFramesValue(MontageValue):
         if isinstance(frames, (list, tuple)):
             return ','.join([str(frame) for frame in frames])
         return frames
+
+
 #
 #    EVEN MORE COMPLICATED VALUES
 #
 
 class UpdatePoolsAction(flow.Action):
-
     _pool_value = flow.Parent()
 
     def needs_dialog(self):
@@ -309,7 +306,6 @@ class UpdatePoolsAction(flow.Action):
 
 
 class PoolValue(flow.values.ChoiceValue):
-
     STRICT_CHOICES = False
 
     POOL_LIST = None
@@ -339,7 +335,6 @@ class PoolValue(flow.values.ChoiceValue):
 
 
 class MultiPoolValue(flow.values.MultiChoiceValue):
-
     STRICT_CHOICES = False
 
     POOL_LIST = None
@@ -369,7 +364,6 @@ class MultiPoolValue(flow.values.MultiChoiceValue):
 
 
 class SubmitVersion(VersionChoice):
-
     _parent = flow.Parent()
 
     def get_versionable(self):
@@ -390,7 +384,6 @@ class SubmitVersion(VersionChoice):
 
 
 class SaveDefaultChoicesAction(flow.Action):
-
     _value = flow.Parent()
 
     def get_buttons(self):
@@ -447,7 +440,6 @@ def get_render_eids_from_vrak(vrak_path, result_flag=None):
 
 
 class UpdateEidsFromVrakAction(flow.Action):
-
     _main_settings = flow.Parent(3)
     _settings = flow.Parent()
 
@@ -483,10 +475,11 @@ class UpdateEidsFromVrakAction(flow.Action):
                 import maya.cmds
             except:
                 env = stage.vrak_edit.get_environment_dict('')
-                def_script, call_script = get_call_script(get_render_eids_from_vrak, vrak_path=stage_path, result_flag=RESULT_FLAG)
+                def_script, call_script = get_call_script(get_render_eids_from_vrak, vrak_path=stage_path,
+                                                          result_flag=RESULT_FLAG)
                 try:
-                    result = subprocess.check_output([sys.executable, '-c',  def_script + '\n' + call_script], env=env,
-                                                  stderr=subprocess.STDOUT)
+                    result = subprocess.check_output([sys.executable, '-c', def_script + '\n' + call_script], env=env,
+                                                     stderr=subprocess.STDOUT)
                     result = str(result).split(RESULT_FLAG)[-2]
                 except subprocess.CalledProcessError:
                     sys.stderr.write("Get render eids failed !\n")
@@ -501,7 +494,6 @@ class UpdateEidsFromVrakAction(flow.Action):
 
 
 class AddEidsValueAction(flow.Action):
-
     eids_value = flow.Parent()
     node_name = flow.SessionParam('')
 
@@ -524,7 +516,6 @@ class AddEidsValueAction(flow.Action):
 
 
 class ResetDefaultEidsAction(flow.Action):
-
     eids_value = flow.Parent()
 
     def needs_dialog(self):
@@ -534,9 +525,7 @@ class ResetDefaultEidsAction(flow.Action):
         self.eids_value.reset()
 
 
-
 class AddEidsValueAction(flow.Action):
-
     eids_value = flow.Parent()
     node_name = flow.SessionParam()
 
@@ -559,7 +548,6 @@ class AddEidsValueAction(flow.Action):
 
 
 class VrakRenderEidsValue(flow.values.MultiChoiceValue):
-
     STRICT_CHOICES = False
 
     defaults = flow.Param('')
@@ -579,7 +567,7 @@ class VrakRenderEidsValue(flow.values.MultiChoiceValue):
 
     def choices(self):
         try:
-            return [ i.strip() for i in self.defaults.get().split(' ') ]
+            return [i.strip() for i in self.defaults.get().split(' ')]
         except:
             return ['Error in choice list !']
 
@@ -596,7 +584,6 @@ class VrakRenderLayerValue(flow.values.Value):
 #
 #
 class DispatcherSettingsGroup(SmksObject):
-
     ICON = 'settings'
 
     _parent = flow.Parent()
@@ -611,7 +598,7 @@ class DispatcherSettingsGroup(SmksObject):
     def _with_namespace(self, namespace, d):
         if namespace is None:
             return d
-        return dict([ ('.'.join((namespace,k)), v) for k, v in d.items() ])
+        return dict([('.'.join((namespace, k)), v) for k, v in d.items()])
 
     def parameters(self):
         """ Returns a dict of (parameter name, SettingValue) """
@@ -653,7 +640,6 @@ class DispatcherSettingsGroup(SmksObject):
 
 
 class ImageSettingsGroup(DispatcherSettingsGroup):
-
     width = flow.Param('', WidthValue).ui(placeholder='Film resolution by default')
     height = flow.Param('', HeightValue).ui(placeholder='Film resolution by default')
     frame_rate = flow.Param('', FrameRateValue).ui(placeholder='Film fps by default')
@@ -675,7 +661,6 @@ class ImageSettingsGroup(DispatcherSettingsGroup):
 
 
 class ExtensionValue(SettingValue, flow.values.ChoiceValue):
-
     set_default = flow.Child(SetDefaultValueAction)
 
     def choices(self):
@@ -687,12 +672,12 @@ class ExtensionValue(SettingValue, flow.values.ChoiceValue):
 
 
 class SequenceSettingsGroup(DispatcherSettingsGroup):
-
     ICON = 'sequence'
 
     first = flow.Param('', FirstFrameValue).ui(placeholder='Montage settings by default')
     last = flow.Param('', LastFrameValue).ui(placeholder='Montage settings by default')
     step = flow.Param('', StepFrameValue)
+
     # extension = flow.Param('', ExtensionValue).ui(placeholder='Film settings by default')
 
     def parameters(self):
@@ -708,7 +693,6 @@ class SequenceSettingsGroup(DispatcherSettingsGroup):
 
 
 class VrakSettingsGroup(DispatcherSettingsGroup):
-
     update_eids_from_vrak = flow.Child(UpdateEidsFromVrakAction)
 
     vrak_render_eids = flow.Param(
@@ -730,7 +714,6 @@ class VrakSettingsGroup(DispatcherSettingsGroup):
 
 
 class VrakRenderSettingsGroup(VrakSettingsGroup):
-
     cam_names = flow.Param('', CamNamesValue)
 
     def reset(self):
@@ -763,13 +746,13 @@ class JobSettingsGroup(DispatcherSettingsGroup):
             (self.paused.name(), self.paused)
         ])
 
+
 #
 #
 #    SETTINGS BASE CLASS
 #
 #
 class ResetAllSettingsAction(flow.Action):
-
     _settings = flow.Parent()
 
     CANCEL, OK = 'Finally... Let it as it is...', 'DO IT !!'
@@ -788,7 +771,6 @@ class ResetAllSettingsAction(flow.Action):
 
 
 class OpenDispatcher(SmksAction):
-
     CANCEL, OK = 'Nope', 'Open Dispatcher'
     DEFAULT_MESSAGE = "Jobs has been submitted." \
                       "Do you want to Open the Dispatcher to check your jobs ?"
@@ -803,7 +785,6 @@ class OpenDispatcher(SmksAction):
 
 
 class SubmitAction(Dispatcher_MIXIN, SmksAction):
-
     _dispatcher_group = flow.Parent()
     _open_dispatcher = flow.Child(OpenDispatcher)
 
@@ -816,7 +797,7 @@ class SubmitAction(Dispatcher_MIXIN, SmksAction):
         return self._dispatcher_group
 
     def get_buttons(self):
-        self.message.set('Submit a render job to {}:'.format(self.get_dispatcher().name()))
+        self.message.set('Submit a render job to {}:'.format(self.get_dispatcher().name().capitalize()))
         return super(SubmitAction, self).get_buttons() + [self.DRAFT]
 
     def reset(self):
@@ -911,7 +892,6 @@ class DispatcherJob(SmksObject, Dispatcher_MIXIN):
 
 
 class _SetNbJobDisplayAction(flow.Action):
-
     NB = -1
 
     _jobs = flow.Parent()
@@ -925,24 +905,28 @@ class _SetNbJobDisplayAction(flow.Action):
     def run(self, button):
         self._jobs.set_max_job_display(self.NB)
 
+
 class SetNbJobDisplayAction_5(_SetNbJobDisplayAction):
     NB = 5
+
 
 class SetNbJobDisplayAction_10(_SetNbJobDisplayAction):
     NB = 10
 
+
 class SetNbJobDisplayAction_20(_SetNbJobDisplayAction):
     NB = 20
 
+
 class SetNbJobDisplayAction_50(_SetNbJobDisplayAction):
     NB = 50
+
 
 class SetNbJobDisplayAction_ALL(_SetNbJobDisplayAction):
     NB = -1
 
 
 class DispatcherJobs(flow.Map, Dispatcher_MIXIN):
-
     _dispatcher_group = flow.Parent()
 
     @classmethod
@@ -954,7 +938,8 @@ class DispatcherJobs(flow.Map, Dispatcher_MIXIN):
         return setting_name.split('.', 1)[-1].replace('_', ' ').title()
 
     def columns(self):
-        return ['ID', 'Created', 'By', ]+[self.nice_setting_name(i) for i in self._dispatcher_group.get_setting_names_for_job_row()]
+        return ['ID', 'Created', 'By', ] + [self.nice_setting_name(i) for i in
+                                            self._dispatcher_group.get_setting_names_for_job_row()]
 
     def rows(self):
         page_num = self.current_page_num()
@@ -987,7 +972,6 @@ class DispatcherJobs(flow.Map, Dispatcher_MIXIN):
 
 
 class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
-
     jobs = flow.Child(DispatcherJobs)
 
     def get_project_name(self):
@@ -1036,7 +1020,7 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         Must return an instance of the ReversionedFile to render.
         '''
         raise NotImplementedError()
-        #return self.get_shot().lighting.scene
+        # return self.get_shot().lighting.scene
 
     def get_vrak_object(self):
         '''
@@ -1110,9 +1094,6 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
             return project.muster
 
     def do_submit(self, inherit_previous_render):
-        import logging
-        import json
-
         dispatcher = self.get_dispatcher()
         project_name = self.get_project_name()
         project_tools_path = self.get_project_tools_path()
@@ -1143,7 +1124,7 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
             scene_object, vrak_object, render_folders, project_path,
             settings_dict, environment, inherit_previous_render,
             job_start_callback_oid, job_end_callback_oid
-        ):
+    ):
         """
         main method called by SubmitAction to ask the dispatcher to create
         a new job.
