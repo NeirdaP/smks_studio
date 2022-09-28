@@ -37,7 +37,7 @@ from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.supa_nexus.dpa.file.work_file import PublishAll
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
-from smks_studio.flow.common.task.status import PublishTaskStatus, AnimTaskTracker
+from smks_studio.flow.common.task.status import PublishTrackedTask, TaskTracker
 
 
 class ShowAnimPlayBlastManager(ShowPlayBlastManager):
@@ -401,7 +401,7 @@ class AnimTaskTypeChoice(SmksChoiceValue):
 
     def choices(self):
         task = self._parent.get_task()
-        choices = task.task_tracker.mapped_task_names()
+        choices = task.task_tracker.tracked_task_names()
         return choices
 
     def _fill_ui(self, ui):
@@ -421,7 +421,7 @@ class AnimTaskTypeChoice(SmksChoiceValue):
     def is_connected(self):
         task_tracker = self._parent.get_task().task_tracker
         default = self.choices()[0]
-        status_obj = task_tracker.get_task_status(self.get() or default)
+        status_obj = task_tracker.get_tracked_task(self.get() or default)
         return status_obj.is_connected()
 
 
@@ -763,7 +763,7 @@ class BaseMayaAnimWork(MayaWork):
         self._shot.set_scene_range(first, last)
 
 
-class AnimPublishTaskStatusChoice(PublishTaskStatus):
+class AnimPublishTrackedTask(PublishTrackedTask):
 
     def is_connected(self):
         return self._parent.task.is_connected()
@@ -788,7 +788,7 @@ class AnimPublishAction(PublishAll):
 
         task_name = self.task.get()
         task_tracker = self._parent.get_task().task_tracker
-        task_obj = task_tracker.get_task_status(task_name)
+        task_obj = task_tracker.get_tracked_task(task_name)
         task_obj.publish_status(self.status.get(), self.publish_message.get())
 
 
@@ -822,6 +822,19 @@ class BaseAnimTask(ShotProductTask):
 
     def allow_bab(self):
         return True
+
+
+class AnimTaskTracker(TaskTracker):
+
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        blocking = prod_tracker.anim_blocking_task_name.get()
+        spline = prod_tracker.anim_spline_task_name.get()
+        polish = prod_tracker.anim_polish_task_name.get()
+        clean = prod_tracker.anim_clean_task_name.get()
+        cam = prod_tracker.anim_cam_task_name.get()
+
+        return [blocking, spline, polish, clean, cam]
 
 
 class AnimTask(BaseAnimTask):
@@ -917,5 +930,3 @@ class AnimTask(BaseAnimTask):
                 input.namespace.set(product.namespace.get())
             elif isinstance(product, MayaActorLayoutBaked):
                 input.namespace.set(product.assets_linked.get())
-
-

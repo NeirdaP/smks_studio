@@ -97,7 +97,7 @@ class AssetStatus(TaskStatusValue):
         if task_id:
             prod_tracker = self.root().project().production_tracker_client()
             try:
-                self.set(prod_tracker.get_task_status(task_id))
+                self.set(prod_tracker.get_tracked_task(task_id))
             except Exception:
                 pass
 
@@ -670,7 +670,7 @@ class SyncFromProdTracker(ProdTrackerAction):
                     # asset_object.tasks.set_mapped_score(task_name, task['type']['priority'])
 
                     task_object.assigned.update_from_prod_tracker()
-                    task_object.status.set(prod_tracker.get_task_status(task))
+                    task_object.status.set(prod_tracker.get_tracked_task(task))
                     if task_object.assigned.get():
                         task_object.assigned.get().touch()
 

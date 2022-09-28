@@ -636,10 +636,10 @@ class PublishBlastAction(flow.Action):
             blast_folder.do_validate_last_version()
 
         task_tracker = self._blast.get_task().task_tracker
-        task_status = task_tracker.mapped_tasks()[0]
+        task_status = task_tracker.get_tracked_tasks()[0]
 
         if task_type:
-            task_status = task_tracker.get_task_status(task_type)
+            task_status = task_tracker.get_tracked_task(task_type)
         task_status.set(status)
 
         log.info("Publish succeeded !")

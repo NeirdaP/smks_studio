@@ -230,7 +230,7 @@ class ShotStatus(TaskStatusValue):
         if task_id:
             prod_tracker = self.root().project().production_tracker_client()
             try:
-                self.set(prod_tracker.get_task_status(task_id))
+                self.set(prod_tracker.get_tracked_task(task_id))
             except Exception:
                 pass
 

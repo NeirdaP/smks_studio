@@ -12,7 +12,7 @@ class DispatcherTaskMixin(object):
     Provides methods that will be triggered by dispatcher.
     Default behavior:
     - Change prod tracker status to RND when job starts
-    - Send infos of rendered frames when job ends to prod tracker
+    - Send info of rendered frames when job ends to prod tracker
     - Create a job to convert rendered images to a video format, and then send it to prod tracker
     Designed to be mixed with a ProductTask (burrow task) or one of it's inheritance
     """
@@ -96,8 +96,8 @@ class DispatcherTaskMixin(object):
         :return: prod tracker render id
         :rtype: str
         """
-        render_task_name = self.task_tracker.mapped_task_names()[-1]
-        task_status = self.task_tracker.get_task_status(render_task_name)
+        render_task_name = self.task_tracker.tracked_task_names()[-1]
+        task_status = self.task_tracker.get_tracked_task(render_task_name)
 
         return task_status.get_prod_tracker_id()
 

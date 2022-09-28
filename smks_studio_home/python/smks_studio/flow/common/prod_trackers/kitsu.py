@@ -680,7 +680,7 @@ class KitsuClient(ProdTrackerClient):
         """
         :param shot_dict: Dict of the shot
         :param task_name: Name of the task
-        :param clear_cache: Set to True if you want to make sure you have the very last task infos
+        :param clear_cache: Set to True if you want to make sure you have the very last task info
         :param (str, str) -> bool name_comparator: if given, this parameter must be a function
         which is used to compare the given task name with the tasks names of the server
         :return: Return the dict of the task or False if it didn't found the task
@@ -766,7 +766,7 @@ class KitsuClient(ProdTrackerClient):
         :param (str) sequence_name: Sequence name
         :param (str) shot_name: Shot name
         :param (str) task_name: Task name
-        :param (bool) clear_cache: Set to True if you want the very last task infos
+        :param (bool) clear_cache: Set to True if you want the very last task info
         :param (str, str) -> bool name_comparator: if given, this parameter must be a function
         which is used to compare the given task name with the tasks names of the server
         :return: Task dict
@@ -1005,9 +1005,9 @@ class KitsuClient(ProdTrackerClient):
 
     def _update_status(self, clear_cache=False):
         """
-        Sync intern Kabaret dicts from kitsu infos
+        Sync intern Kabaret dicts from kitsu info
         This function is made to avoid requesting kitsu too much
-        :param bool clear_cache: Set to True if you just updated Kitsu to have the very last infos
+        :param bool clear_cache: Set to True if you just updated Kitsu to have the very last info
         """
         if not self.is_connected():
             return False
@@ -1245,7 +1245,7 @@ class KitsuClient(ProdTrackerClient):
     def clear_episodes_caches():
         """
         Call this every time you create a new episode in Kitsu
-        to ensure we have the very last infos from kitsu
+        to ensure we have the very last info from kitsu
         """
         gazu.shot.all_episodes_for_project.clear_cache()
         gazu.shot.get_episode_by_name.clear_cache()
@@ -1257,7 +1257,7 @@ class KitsuClient(ProdTrackerClient):
     def clear_sequences_caches():
         """
         Call this every time you create a new sequence in Kitsu
-        to ensure we have the very last infos from kitsu
+        to ensure we have the very last info from kitsu
         """
         gazu.shot.all_sequences_for_episode.clear_cache()
         gazu.shot.get_sequence_from_shot.clear_cache()
@@ -1268,7 +1268,7 @@ class KitsuClient(ProdTrackerClient):
     def clear_shots_caches():
         """
         Call this every time you create a new shot in Kitsu
-        to ensure we have the very last infos from kitsu
+        to ensure we have the very last info from kitsu
         """
         gazu.shot.all_shots_for_sequence.clear_cache()
         gazu.shot.get_shot.clear_cache()
@@ -1288,7 +1288,8 @@ class KitsuClient(ProdTrackerClient):
 
         gazu.shot.remove_shot(shot)
 
-    def remove_sequence(self, sequence):
+    @staticmethod
+    def remove_sequence(sequence):
         """
         Removes a sequence from Kitsu's database
         Will also remove all shots and tasks under this sequence
@@ -1296,6 +1297,6 @@ class KitsuClient(ProdTrackerClient):
         """
 
         for shot in gazu.shot.all_shots_for_sequence(sequence):
-            self.remove_shot(shot)
+            KitsuClient.remove_shot(shot)
 
         gazu.shot.remove_sequence(sequence)

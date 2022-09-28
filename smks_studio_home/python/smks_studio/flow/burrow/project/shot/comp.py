@@ -9,8 +9,8 @@ from smks_studio.flow.burrow.work_files.nuke import NukeWork
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotDispatcherTask
 from smks_kabaret.flow import indexed_relation
-from smks_studio.flow.common.task.status import CompTaskTracker
 from smks_studio.flow.burrow.products.images import SendShotToProdTracker
+from smks_studio.flow.common.task.status import TaskTracker
 
 
 class SendCompToProdTracker(SendShotToProdTracker):
@@ -29,6 +29,16 @@ class CompRenderProduct(RenderProduct):
             self.movie.type.set('mp4')
         if not file.path().endswith('EXR') and '_Output' in file.path():
             super(CompRenderProduct, self).on_validate(file)
+
+
+class CompTaskTracker(TaskTracker):
+
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        comp = prod_tracker.compositing_task_name.get()
+        comp_render = prod_tracker.compositing_render_task_name.get()
+
+        return [comp, comp_render]
 
 
 class CompTask(ShotDispatcherTask):

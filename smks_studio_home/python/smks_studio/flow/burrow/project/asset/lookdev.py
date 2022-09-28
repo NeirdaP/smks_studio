@@ -14,8 +14,8 @@ from smks_studio.flow.burrow.products.asset_description.blender import BlenderAs
 from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
 from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
-from smks_studio.flow.common.task.status import LookdevTaskTracker
 from smks_kabaret.flow import indexed_relation
+from smks_studio.flow.common.task.status import TaskTracker
 
 
 class LookdevBlenderProduct(BlenderProduct):
@@ -61,6 +61,15 @@ class LookdevBlenderProduct(BlenderProduct):
 
         if job.do_publish.get():
             self.file.do_publish(message, job.do_validate.get())
+
+
+class LookdevTaskTracker(TaskTracker):
+
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        lookdev = prod_tracker.lookdev_task_name.get()
+
+        return [lookdev]
 
 
 class LookdevTask(AssetDispatcherTask):

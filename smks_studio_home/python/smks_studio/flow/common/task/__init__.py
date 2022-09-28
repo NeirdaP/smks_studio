@@ -13,7 +13,7 @@ from smks_kabaret.utils import find_attr_in_parents
 from smks_kabaret.flow.user import UserType, AssignedUser
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
-from .status import TaskStatus
+from .status import TrackedTask
 
 from ..file.path import FolderMixin
 
@@ -112,7 +112,7 @@ class TaskStatusValue(flow.values.ChoiceValue):
         if task_id:
             prod_tracker = self.root().project().production_tracker_client()
             try:
-                value = prod_tracker.get_task_status(task_id)
+                value = prod_tracker.get_tracked_task(task_id)
             except Exception:
                 raise RuntimeError("Cannot update status of %s, cannot find corresponding info in prod tracker !"
                                    % self.oid())

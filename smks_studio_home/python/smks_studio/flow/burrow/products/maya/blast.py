@@ -34,7 +34,7 @@ class SendAnimBlastToProdTracker(SendShotToProdTracker):
 
     def get_prod_tracker_task_id(self):
         task_tracker = self._task.task_tracker
-        task_status = task_tracker.get_task_status(self.anim_type.get())
+        task_status = task_tracker.get_tracked_task(self.anim_type.get())
         task_id = task_status.get_prod_tracker_id()
 
         return task_id
@@ -148,7 +148,7 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                 last = shot.montage.last.get() + start_sequence - 1
                 duration = (last - start) + 1  # Take in count the first frame
 
-                task_status = self._task.task_tracker.get_task_status(task_name)
+                task_status = self._task.task_tracker.get_tracked_task(task_name)
                 prod_tracker_id = task_status.get_prod_tracker_id()
                 if not prod_tracker_id:
                     logger.warning("'{}' was not found for '{} - {} - {}'".format(task_name,
@@ -219,7 +219,7 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
     def get_prod_tracker_task_id(self):
         prod_tracker = self.root().project().admin.production_tracker
         task_tracker = self._task.task_tracker
-        task_status = task_tracker.get_task_status(prod_tracker.layout_task_name.get())
+        task_status = task_tracker.get_tracked_task(prod_tracker.layout_task_name.get())
         return task_status.get_prod_tracker_id()
 
 

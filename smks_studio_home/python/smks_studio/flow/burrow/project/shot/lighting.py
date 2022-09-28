@@ -20,13 +20,13 @@ from smks_studio.flow.burrow.project.shot.shot_task import ShotDispatcherTask, S
 
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
     BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor, BlenderActorRenderMDLO, BlenderActorRenderMDHI
+from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
 from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
 from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
 from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
 from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
-from smks_studio.flow.common.task.status import LightingTaskTracker
 from smks_kabaret.flow import indexed_relation
 
 
@@ -273,6 +273,16 @@ class ReinitRenderProductsAction(SmksAction):
             if type(output) == RenderProduct:
                 self._task.outputs.change_type(output.name(), BlenderLightingRenderProduct)
         self._task.outputs.touch()
+
+
+class LightingTaskTracker(TaskTracker):
+
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        lighting = prod_tracker.lighting_task_name.get()
+        lighting_render = prod_tracker.lighting_render_task_name.get()
+
+        return [lighting, lighting_render]
 
 
 class LightingTask(BaseLightingTask):

@@ -8,9 +8,9 @@ from smks_studio.flow.burrow.products.images import TexturesFolderProduct
 
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.substance import SubstanceWork
+from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.product import Products
 from smks_kabaret.flow import indexed_relation
-from smks_studio.flow.common.task.status import SurfacingTaskTracker
 
 from .asset_task import AssetProductTask
 
@@ -37,6 +37,14 @@ class SurfacingProducts(Products):
             row["Last Validate Version Optimized"] = item.file.is_validated_images_optimized.get()
         except AttributeError:
             row["Last Validate Version Optimized"] = ""
+
+
+class SurfacingTaskTracker(TaskTracker):
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        surfacing = prod_tracker.surfacing_task_name.get()
+
+        return [surfacing]
 
 
 class SurfacingTask(AssetProductTask):

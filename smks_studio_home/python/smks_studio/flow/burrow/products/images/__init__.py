@@ -730,7 +730,7 @@ class SendToProdTracker(ProdTrackerAction):
         :return: production tracker task id or 0 if no id is found in the task
         :rtype: str or int (0)
         """
-        prod_tracker_id = self._task.task_tracker.mapped_tasks()[0].get_prod_tracker_id()
+        prod_tracker_id = self._task.task_tracker.get_tracked_tasks()[0].get_prod_tracker_id()
 
         return prod_tracker_id
 

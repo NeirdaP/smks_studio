@@ -7,10 +7,10 @@ from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.lighting import LightingTask
 from smks_studio.flow.burrow.work_files.houdini import HoudiniFXWork
 from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor
-from smks_studio.flow.common.task.status import FxTaskTracker
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.burrow.products.houdini.blast import HoudiniFxBlastProduct
 from smks_studio.flow.burrow.products.houdini import HoudiniProduct
+from smks_studio.flow.common.task.status import TaskTracker
 
 
 class InitRenderAction(flow.Action):
@@ -32,6 +32,15 @@ class FXRenderProduct(RenderProduct):
     @classmethod
     def type_name(cls):
         return "FX Render"
+
+
+class FxTaskTracker(TaskTracker):
+
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        fx = prod_tracker.fx_task_name.get()
+
+        return [fx]
 
 
 class FXTask(LightingTask):
