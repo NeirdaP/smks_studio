@@ -58,14 +58,14 @@ class DispatcherTaskMixin(object):
         )
 
         parameters = {
-            "prod_tracker_task_id": self.get_prod_tracker_task_id(),
+            "prod_tracker_task_id": self.get_prod_tracker_render_id(),
             "status": status,
             "comment": "",
             "render_version": vs_system.get_version_from_path(ended_job["output_folder"])
         }
 
         prod_tracker.post_task_comment(
-            self.get_prod_tracker_task_id(), message, status=status
+            self.get_prod_tracker_render_id(), message, status=status
         )
 
         dispatcher = project.dispatcher()   # type: Dispatcher
@@ -90,11 +90,14 @@ class DispatcherTaskMixin(object):
         """
         raise NotImplementedError()
 
-    def get_prod_tracker_task_id(self):
+    def get_prod_tracker_render_id(self):
         """
-        Implement this by returning the prod tracker task id you want to send the render to when job ends
-        :return: prod tracker task id
+        You can override this by returning the prod tracker task id you want to send the render to when job ends
+        :return: prod tracker render id
         :rtype: str
         """
-        raise NotImplementedError()
+        render_task_name = self.task_tracker.mapped_task_names()[-1]
+        task_status = self.task_tracker.get_task_status(render_task_name)
+
+        return task_status.get_prod_tracker_id()
 
