@@ -62,8 +62,8 @@ class BlenderSceneDescription(SceneDescriptionJson):
     @classmethod
     def apply_scene_info(cls, scene_info):
         import bpy
-        bpy.context.scene.frame_start = scene_info["frame_in"]
-        bpy.context.scene.frame_end = scene_info["frame_out"]
+        bpy.context.scene.frame_start = int(scene_info["frame_in"])
+        bpy.context.scene.frame_end = int(scene_info["frame_out"])
 
     @classmethod
     def apply_asset_info(cls, sd_reference_id, scene_reference_id, asset_dict):

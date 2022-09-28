@@ -154,12 +154,18 @@ def export_static_alembic(alembic_filepath, objects_list, scale=1.0, messager=No
 
     objects_roots = utils.get_shapes_transforms(cmds.listRelatives(objects_list, p=True, f=True))
 
-    utils.delete_history(objects_roots, True)
-    utils.delete_history(cmds.ls(cmds.listRelatives(objects_roots, allDescendents=True, f=True), True))
+    try:
+        utils.delete_history(objects_roots, True)
+    except RuntimeError as e:
+        messager(str(e))
+        utils.delete_history(cmds.ls(cmds.listRelatives(objects_roots, allDescendents=True, f=True)))
+    else:
+        utils.delete_history(cmds.ls(cmds.listRelatives(objects_roots, allDescendents=True, f=True), True))
 
     locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
     new_roots = []
     for object_root in objects_roots:
+        cmds.lockNode(object_root, lock=False)
         new_roots += cmds.parent(object_root, locator)
 
     cmds.setAttr("%s.scaleX" % locator, scale)

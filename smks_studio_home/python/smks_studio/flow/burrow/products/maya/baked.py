@@ -49,7 +49,7 @@ class MayaAlembicBaked(MayaProduct):
     # see https://www.fevrierdorian.com/blog/post/2020/05/16/La-ferme-de-rendu-seconde-partie-Les-jobs
     # also see https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
     export_origin = flow.Param("Maya").ui(editable=False)
-    scale_info = flow.Param(0.1).ui(editable=False)
+    scale_info = flow.Param(1).ui(editable=False)
 
     def _injection_provider(self, slot_name, default_type):
         return AlembicArchive
