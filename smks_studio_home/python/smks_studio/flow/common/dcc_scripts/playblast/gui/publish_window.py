@@ -412,7 +412,8 @@ class PublishWindow(QtWidgets.QDialog):
             self.task_type_combo_box.addItems(self.work.publish.task.choices())
             self.grid_layout.addWidget(task_type_label, 4, 0)
             self.grid_layout.addWidget(self.task_type_combo_box, 4, 1)
-        else:
+
+        if not isinstance(self.task, LayoutTask):
             # Status selector (not for layout)
             self.grid_layout.addWidget(status_label, 3, 0)
             self.status_combo_box = ColoredComboBox(self.status_choices, self.color_choices)
