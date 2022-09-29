@@ -223,7 +223,7 @@ class Deadline(Dispatcher):
         try:
             valid_version = scene_object.get_valid_versions()[1]  # first is HEAD
         except IndexError:
-            logger.error("Cannot send this scene in Muster, there is no VALID versions !")
+            logger.error("Cannot send this scene in Deadline, there is no VALID versions !")
             return
 
         scene_path = str(scene_object.get_version_path(version=valid_version, in_repo=True))
@@ -324,7 +324,7 @@ class Deadline(Dispatcher):
         try:
             valid_version = script_object.get_valid_versions()[1]  # first is HEAD
         except IndexError:
-            logger.error("Cannot send this scene in Muster, there is no VALID versions !")
+            logger.error("Cannot send this scene in Deadline, there is no VALID versions !")
             return
 
         scene_path = str(script_object.get_version_path(version=valid_version, in_repo=True))
