@@ -410,7 +410,7 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         """
         relation = relation
         relation.name = name
-        self._relations = self._relations.copy()
+        self._relations = list(self._relations)
         self._relations.append(relation)
         setattr(self, name, relation._create_object(self))
 

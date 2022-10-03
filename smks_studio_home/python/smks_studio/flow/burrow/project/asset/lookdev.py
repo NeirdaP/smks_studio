@@ -5,14 +5,18 @@ import os
 
 from kabaret import flow
 
-from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
 from smks_studio.flow.burrow.products.blender import BlenderProduct
-from smks_studio.flow.burrow.products.blender.attributes_json import BlenderAttributesJsonProduct
-from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
+
+from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
 from smks_studio.flow.burrow.products.images.render import BlenderLookdevRenderProduct
+from smks_studio.flow.burrow.products.blender.attributes_json import BlenderAttributesJsonProduct
 from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
+from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
+from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
+from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
+from smks_kabaret.flow import indexed_relation
+from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
 from smks_studio.flow.burrow.work_files.maya.lookdev import MayaLookdevWork
 
@@ -62,10 +66,20 @@ class LookdevBlenderProduct(BlenderProduct):
             self.file.do_publish(message, job.do_validate.get())
 
 
+class LookdevTaskTracker(TaskTracker):
+
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        lookdev = prod_tracker.lookdev_task_name.get()
+
+        return [lookdev]
+
+
 class LookdevTask(AssetDispatcherTask):
     ICON = "lookdev"
 
     _asset = flow.Parent(2)
+    task_tracker = indexed_relation(flow.Child(LookdevTaskTracker), 1)
 
     LOOKDEV_INPUT = "LookdevSet"
     TYPENAME = "Lookdev"
@@ -90,8 +104,11 @@ class LookdevTask(AssetDispatcherTask):
     @classmethod
     def enabled_casting_actor_types(cls):
         from .actors import (
-            BlenderActorRenderHI, BlenderActorRenderMD, BlenderActorRenderLO,
-            BlenderActorRenderProxy, BlenderActorRenderUHI
+            BlenderActorRenderHI,
+            BlenderActorRenderLO,
+            BlenderActorRenderMD,
+            BlenderActorRenderProxy,
+            BlenderActorRenderUHI,
         )
         return [
             BlenderActorRenderHI, BlenderActorRenderMD, BlenderActorRenderLO,
@@ -121,14 +138,13 @@ class LookdevTask(AssetDispatcherTask):
 
     def on_validate(self, validated):
         import threading
+
         from . import SetTask
         from .actors import (
-            ActorizationTask, BlenderActorRenderHI,
-            BlenderActorRenderMD,
-            BlenderActorRenderLO,
-            BlenderActorRenderMDLO,
-            BlenderActorRenderMDHI
-        , SceneDescriptionActor
+            ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaGPUActor,
+            MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderMD,
+            BlenderActorRenderLO, BlenderActorRenderMDLO, BlenderActorRenderMDHI,
+            SceneDescriptionActor
         )
 
         super(LookdevTask, self).on_validate(validated)

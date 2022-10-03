@@ -1,3 +1,4 @@
+import logging
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksMap, SmksAction, SmksConnection
@@ -13,8 +14,9 @@ from smks_studio.flow.common.task.tasks import TasksGroupTask
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from smks_kabaret.flow import indexed_relation
 from smks_studio.utils.flow_utils import ActionMirror
-from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
+from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue, ConnectToProdTrackerAction
 from smks_studio.flow.burrow.project.asset import CameraAsset
+
 
 
 class RemoveThisSequenceAction(SmksAction):
@@ -246,6 +248,7 @@ class Sequence(TasksGroupTask):
     # Todo: Set the proper link
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/sequences"
 
+    connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
     film = flow.Parent(2).ui(hidden=True)
     sequence = flow.Param("").ui(hidden=True)
     shot = flow.Param("").ui(hidden=True)
@@ -364,7 +367,6 @@ class Sequence(TasksGroupTask):
         the 'infos' argument must match the return value of self.get_shots_info()
         (the anim_scene key is not used and can be missing)
         '''
-        import logging
 
         logger = logging.getLogger('kabaret.organ')
         errors = []
@@ -415,6 +417,7 @@ class Sequence(TasksGroupTask):
 
     def get_film(self):
         return self.film
+
     def scene_description_id_matching(self, for_asset_parent=None):
         """
         :return: a dict of (item_child_namespace -> item_real_namespace) for each casting item
@@ -433,13 +436,29 @@ class Sequence(TasksGroupTask):
     def full_name(self):
         return "{}_{}".format(self.get_film().name(), self.name())
 
+    def connect_to_prod_tracker(self):
+        project = self.root().project()
+        prod_tracker = project.production_tracker_client()
+        prod_tracker_settings = project.admin.production_tracker
+        film_name = self.get_film().name()
+        sequence_name = self.name()
+        shot_name = prod_tracker_settings.sequence_name.get()
+        shot = prod_tracker.ensure_shot_exists(film_name, sequence_name, shot_name)
+        self.set_prod_tracker_id(shot["id"])
+
+        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
+        logger.debug("Successfully connected sequence '{}' to prod tracker".format(self.name()))
+        # Also connect all tasks of sequence
+        for task in self.tasks.mapped_items():
+            task.connect_to_prod_tracker()
+
 
 class CreateSequenceAction(SmksAction):
     ICON = 'add'
 
     _sequences = flow.Parent()
 
-    sequence_name = flow.Param('SQ001')
+    sequence_name = flow.Param('SEQ001')
     connect_to_prod_tracker = indexed_relation(flow.Param(True, SendToProdTrackerValue), 10).ui(
         tooltip="Creates the sequence in production tracker if it does not already exist"
     )
@@ -467,13 +486,10 @@ class CreateSequenceAction(SmksAction):
         # We add a shot in the corresponding prod tracker's sequence with the name
         # contained in self.root().project().admin.production_tracker.sequence_name
 
-        if self.connect_to_prod_tracker.get() and self.root().project().admin.production_tracker.is_enabled():
-            prod_tracker = self.root().project().production_tracker_client()
-            shot_name = self.root().project().admin.production_tracker.sequence_name.get()
-            film = self._sequences.get_film()
-            prod_tracker.ensure_shot_exists(film.name(), seq_name, shot_name)
+        if self.connect_to_prod_tracker.get() and project.admin.production_tracker.is_enabled():
+            new_seq.connect_to_prod_tracker()
 
-        self.message.set('Sequence %r created.' % (seq_name,))
+        self.message.set("Sequence {} created.".format(seq_name))
 
         self._sequences.touch()
 
@@ -492,10 +508,17 @@ class Sequences(SmksMap, FolderMixin):
         return Sequence
 
     def columns(self):
-        return ['Name']
+        return ["Name", "Connected"]
 
     def _fill_row_cells(self, row, item):
+        from smks_studio.utils import color
+
         row['Name'] = item.name()
+        if item.is_connected():
+            message = "<font color={}>Yes<font/>".format(color.VALID_COLOR)
+        else:
+            message = "<font color={}>No<font/>".format(color.SECONDARY_COLOR)
+        row["Connected"] = message
 
     def _fill_ui(self, ui):
         from smks_kabaret.flow.user import UserDepartments, UserType

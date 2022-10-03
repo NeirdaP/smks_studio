@@ -50,10 +50,10 @@ class SmksChoiceEditor(ChoiceValueEditor):
         return "", [""]
 
     def update(self):
-        '''
-        Must be implemnented to show the value returned by self.fetch_value()
+        """
+        Must be implemented to show the value returned by self.fetch_value()
         Your code should call self._on_updated() at the end.
-        '''
+        """
         value, choices = self.fetch_value()  # this is because needs_choices() returns True
 
         if self._sorted:
@@ -95,6 +95,8 @@ class SmksChoiceEditor(ChoiceValueEditor):
             logger = logging.getLogger("kabaret")
             logger.debug("Warning : Default value has been set automatically. \n"
                          "You should define the default value")
+
+        self._on_updated()
 
     def apply_options(self, options):
         super(SmksChoiceEditor, self).apply_options(options)

@@ -8,6 +8,7 @@ from kabaret import flow
 from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.task.status import TaskTracker
 
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
@@ -23,6 +24,8 @@ from .asset_task import AssetInputs, AssetProductTask
 
 from ...products.maya.attributes_json import AttributesJsonProduct
 from ...work_files.maya.setup import MayaSetupWork
+
+from smks_kabaret.flow import indexed_relation
 
 
 class MayaModAlembic(MayaAlembicBaked):
@@ -275,11 +278,20 @@ class SetupInputs(AssetInputs):
     add_for_setup_input = flow.Child(AddForSetupInput)
 
 
+class SetupTaskTracker(TaskTracker):
+
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        setup = prod_tracker.setup_task_name.get()
+
+        return [setup]
+
 
 class SetupTask(AssetProductTask):
     USE_ASSET_CASTING = True
     TYPENAME = 'Setup'
     ICON = 'setup'
+    task_tracker = indexed_relation(flow.Child(SetupTaskTracker), 1)
 
     inputs = copy_child(AssetProductTask.inputs, SetupInputs)
 
@@ -375,3 +387,4 @@ class FacialTask(AssetProductTask):
 
         if isinstance(product, MayaSetupWork):
             self.ensure_product_from_work(product, MayaProduct)
+

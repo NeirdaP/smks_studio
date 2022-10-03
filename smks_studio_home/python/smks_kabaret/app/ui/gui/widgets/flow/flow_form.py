@@ -123,10 +123,12 @@ class SmksParamField(ParamField):
 
     def update_content(self):
         super(SmksParamField, self).update_content()
+        self.ui_config = self.session.cmds.Flow.get_object_ui(self.oid)
         tooltip = self.ui_config.get("tooltip")
         tooltip = tooltip if tooltip is not None else "No Tooltip, ask the dev to add it !"
         self.setToolTip(0, tooltip)
         self.setToolTip(1, tooltip)
+        self.setIcon(0, self._get_config_icon())
 
     def build(self):
         """
@@ -201,6 +203,12 @@ class SmksFlowForm(FlowForm):
         self.setUniformRowHeights(False)
         self._current_builds = set()
         self._built = dict()
+
+    def dispatch_touch_event(self, oid):
+        root = self.invisibleRootItem()
+        for i in range(root.childCount()):
+            item = root.child(i)
+            item.on_touch_event(oid=oid)
 
     def create_field(self, parent_item, related_oid, name,
                      relation_type, is_action, is_map, ui_config):

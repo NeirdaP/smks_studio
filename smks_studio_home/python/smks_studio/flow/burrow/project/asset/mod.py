@@ -8,6 +8,7 @@ from kabaret import flow
 
 from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
+from smks_studio.flow.common.task.status import TaskTracker
 
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
@@ -22,6 +23,7 @@ from ...products.cross_dcc.modelling import ModAlembic
 
 from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
+from smks_kabaret.flow import indexed_relation
 
 from .asset_task import AssetProductTask, AssetInputs
 
@@ -289,11 +291,19 @@ class MayaModWork(MayaWork):
         return self._maya_context
 
 
+class ModTaskTracker(TaskTracker):
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        mod = prod_tracker.modeling_task_name.get()
+
+        return [mod]
+
+
 class ModTask(AssetProductTask):
     USE_ASSET_CASTING = True
     TYPENAME = 'Mod'
     ICON = 'mod'
-
+    task_tracker = indexed_relation(flow.Child(ModTaskTracker), 1)
     inputs = copy_child(AssetProductTask.inputs, ModInputs)
 
     @classmethod
@@ -325,3 +335,4 @@ class ModTask(AssetProductTask):
 
         if isinstance(product, MayaWork) or isinstance(product, BlenderWork):
             self.ensure_product_from_work(product, ModAlembic)
+
