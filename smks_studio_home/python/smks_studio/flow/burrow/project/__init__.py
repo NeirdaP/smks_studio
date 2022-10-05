@@ -32,6 +32,7 @@ from smks_studio.flow.common.settings.image import (
 )
 from .admin import Admin
 from .asset import Assets
+from .asset.role import generate_asset_role_settings
 from .launchers import Launchers
 from .shot import Shots
 
@@ -394,13 +395,6 @@ class CompositingSettings(SmksObject):
         return ret
 
 
-class LookdevSettings(SmksObject):
-    ICON = "settings"
-    
-    default_maya_render_set = flow.Param(None, RenderSetChoicesMeta("maya"))
-    default_blender_render_set = flow.Param(None, RenderSetChoicesMeta("blender"))
-
-
 class MayaSettings(SmksObject):
     _main_settings = flow.Parent()
 
@@ -435,13 +429,18 @@ class BurrowImageSettings(ImageSettings):
     pass
 
 
+class AssetSettings(SmksObject):
+    ICON = "settings"
+    roles = flow.Child(generate_asset_role_settings())
+
+
 class Settings(BaseSettings):
     image = flow.Child(BurrowImageSettings)
     maya = flow.Child(MayaSettings).ui(hidden=True)
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
     rendering = flow.Child(RenderingSettings)
     compositing = flow.Child(CompositingSettings)
-    lookdev = flow.Child(LookdevSettings)
+    asset = flow.Child(AssetSettings)
 
     def set_settings(self, settings):
         super(Settings, self).set_settings(settings)

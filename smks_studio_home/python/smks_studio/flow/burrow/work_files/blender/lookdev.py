@@ -5,7 +5,7 @@ import logging
 import os
 import re
 
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_studio.flow.burrow.work_files.blender import BlenderWork, InitSettingsAction
 from smks_studio.flow.burrow.work_files.blender.lighting import RenderLayersIOAction
 from smks_studio.flow.burrow.work_files.loookdev import InitializeLookdevAction
@@ -921,10 +921,6 @@ class LookdevQATests(QATest):
         return True, ""
 
 
-class InitializeBlenderLookdevAction(InitializeLookdevAction):
-    RENDER_SET_TYPE = "blender"
-
-
 class BlenderLookdevWork(BlenderWork):
     _context = flow.Child(LookdevContext)
     dispatcher = flow.Child(LookdevDispatcherGroup)
@@ -934,9 +930,14 @@ class BlenderLookdevWork(BlenderWork):
     initialize_action = flow.Child(InitializeBlenderLookdevAction).ui(label="Initialize...")
 
     with flow.group("More Actions"):
-        muster_submit = flow.Child(SubmitBlenderRenderMirror)
+        submit = SmksRelative(default_type=flow.Action)
 
     NUMBER_REGEX = re.compile(r"_0\d+")
+
+    def get_child_relative_oid(self, relation):
+        if relation is BlenderLookdevWork.submit:
+            return self.dispatcher.submit.oid()
+        return super(BlenderLookdevWork, self).get_child_relative_oid(relation)
 
     def rename_object(self, obj, asset_type, asset_name):
         obj.name = "{}_{}:{}.001".format(asset_type, asset_name, obj.name)
