@@ -4,28 +4,23 @@
 import logging
 
 from kabaret import flow
+
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.utils import copy_child
+from smks_studio.flow.burrow.project.asset.turn import AssetTurns
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-
-from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, AddProductConnectAction, ProductRefInput
-
-from smks_studio.flow.common.task.product_task import ProductTask
-from smks_studio.flow.supa_nexus.dpa.file.product import BaseProduct
 from smks_studio.flow.burrow.project.dispatcher import DispatcherTaskMixin
+from smks_studio.flow.common.task.product_task import ProductTask
+from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, AddProductConnectAction, ProductRefInput
+from smks_studio.flow.supa_nexus.dpa.file.product import BaseProduct
 
 
 class AddAssetAsInputConnectAction(flow.ConnectAction):
-
     _inputs = flow.Parent()
 
     def accept_label(self, objects, urls):
         from . import Asset
         from ..casting import CastingItem
-        from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
-        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
-
 
         files = []
         for o in objects:
@@ -57,7 +52,6 @@ class AddAssetAsInputConnectAction(flow.ConnectAction):
 
 
 class UpdateInputsFromCastingAction(SmksAction):
-
     _inputs = flow.Parent()
     _task = flow.Parent(2)
     _asset = flow.Parent(4)
@@ -74,7 +68,6 @@ class UpdateInputsFromCastingAction(SmksAction):
 
 
 class TaskChoice(flow.values.ChoiceValue):
-
     _tasks = flow.Parent(4)
     _task = flow.Parent(3)
     _inputs = flow.Parent(2)
@@ -143,7 +136,6 @@ class GeometryOutputChoice(flow.values.ChoiceValue):
 
 
 class AddGeometryInput(SmksAction):
-
     ICON = "model"
 
     _inputs = flow.Parent()
@@ -179,7 +171,7 @@ class AddGeometryInput(SmksAction):
                     self.message.set("{} <br/> <font color='orange'>  "
                                      "<b> Output {} already exists in your"
                                      "task inputs</b></font>".format(self.DEFAULT_MESSAGE,
-                                                                    self.geometry.get()))
+                                                                     self.geometry.get()))
                     return self.get_result(close=False)
 
         input = self._inputs.add_input_from_product(self.geometry.get_output())
@@ -208,7 +200,7 @@ class AddAssetProductConnectAction(AddProductConnectAction):
                 for input_object in self._inputs.mapped_items():
                     if isinstance(input_object, ProductRefInput):
                         if input_object.product.get() == product:
-                            logging.getLogger("kabaret.smks_studio")\
+                            logging.getLogger("kabaret.smks_studio") \
                                 .info("{} has not been added because "
                                       "it already exists in inputs".format(product.name()))
                             already_exists = True
@@ -336,9 +328,9 @@ class AssetInputs(Inputs):
 
 
 class AssetProductTask(ProductTask):
-
     _asset = flow.Parent(2)
     inputs = copy_child(ProductTask.inputs, AssetInputs)
+    turns = flow.Child(AssetTurns)
 
     def __init__(self, parent, name):
         super(AssetProductTask, self).__init__(parent, name)

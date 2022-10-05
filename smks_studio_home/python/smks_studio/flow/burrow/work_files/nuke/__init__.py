@@ -1,27 +1,21 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-import os
 import contextlib
+import os
 
 from kabaret import flow
 
 from smks_kabaret.flow import SmksRelative
 from smks_kabaret.values.choices import SmksMultiChoice
-
 from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
-
-from smks_studio.flow.common.jobs.local_job import NukeLocalJob
-from smks_studio.flow.common.file.nuke import NukeScript
-
-from smks_studio.flow.common.jobs.worker.worker import FakeWorker
-
-from smks_studio.flow.supa_nexus.dpa.file.work_file import Work, InitializeAction
-
-from smks_studio.flow.common.settings.project_settings import CompExtensionValue
-from smks_studio.utils.flow_utils import ActionMirror
-
 from smks_studio.flow.common.dispatcher import submit as muster_submit
+from smks_studio.flow.common.file.nuke import NukeScript
+from smks_studio.flow.common.jobs.local_job import NukeLocalJob
+from smks_studio.flow.common.jobs.worker.worker import FakeWorker
+from smks_studio.flow.common.settings.project_settings import CompExtensionValue
+from smks_studio.flow.supa_nexus.dpa.file.work_file import Work, InitializeAction
+from smks_studio.utils.flow_utils import ActionMirror
 
 
 class BuildNukeWorkJob(NukeLocalJob):
@@ -150,7 +144,7 @@ class NukeRenderSettingsGroup(muster_submit.DispatcherSettingsGroup):
         NukeRenderNodeNamesSettingsValue.get_default(),
         NukeRenderNodeNamesSettingsValue
     )
-    all_in_one = flow.Param(False, muster_submit.SettingValue).ui(editor="bool")\
+    all_in_one = flow.Param(False, muster_submit.SettingValue).ui(editor="bool") \
         .ui(label="Render in One Job", tooltip="If checked, all write nodes will be "
                                                "processed in the same job. Otherwise one job "
                                                "per node will be submitted")
@@ -283,7 +277,6 @@ You can change the following Job parameters:
 
 
 class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
-
     _shot = flow.Parent(5)
     _task = flow.Parent(3)
     _work = flow.Parent()
@@ -341,7 +334,7 @@ class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
                     vrak_object, render_folders, project_path, settings_dict, environment,
-                    inherit_previous_render,  job_start_callback_oid, job_end_callback_oid):
+                    inherit_previous_render, job_start_callback_oid, job_end_callback_oid):
         from smks_studio.flow.common.dispatcher import Dispatcher
         version = settings_dict['version']
         render_node_names = settings_dict['render.render_node_names']
@@ -380,7 +373,6 @@ class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
 
 
 class SubmitCompRenderMirror(ActionMirror):
-
     _task = flow.Parent()
 
     def __init__(self, parent, name):
@@ -389,7 +381,6 @@ class SubmitCompRenderMirror(ActionMirror):
 
 
 class TemplatesChoices(SmksMultiChoice):
-
     _action = flow.Parent()
 
     TEMPLATES_DIR = r"T:\TOOLZ\SCRIPT\_NUKE\NODEGRAPHS"
@@ -436,7 +427,7 @@ class InitializeNukeAction(InitializeAction):
 
 
 class NukeWork(Work):
-
+    ICON = "nuke"
     NODE_MARGINS = (40, 60)
 
     initialize_action = flow.Child(InitializeNukeAction).ui(label="Initialize...")
@@ -614,7 +605,7 @@ class NukeWork(Work):
             main_read['last'].setValue(last)
 
         for i, input in enumerate(self._task.inputs.mapped_items()):
-            job.set_progress(10 + (i/max_inputs) * 75, 100, "Handle input %s" % input.file_path())
+            job.set_progress(10 + (i / max_inputs) * 75, 100, "Handle input %s" % input.file_path())
             pos = list(origin_pos)
             if main_read and self._asset.name() in input.name():
                 self._update_main_read(worker, main_read, input, is_update)
