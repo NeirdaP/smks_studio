@@ -3,7 +3,7 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, SmksMap
+from smks_kabaret.flow import SmksAction, SmksMap, GenericRemoveFromMapAction
 from smks_studio.flow.burrow.project.admin import Admin
 from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.file.maya import MayaScene
@@ -32,7 +32,7 @@ class AddRenderSet(SmksAction):
             self._render_sets.remove(filename)
 
         # Add it to the map
-        file = self._render_sets.add(filename, self._render_sets.SET_TYPE)
+        file = self._render_sets.add(filename)
 
         # If the file is not already in the resources path, copy it
         if parent_path not in file_path:
@@ -74,18 +74,8 @@ class RenderSetMap(SmksMap, FolderMixin):
         item._fill_ui(style)
 
 
-class RemoveRenderSetAction(SmksAction):
-    _render_set = flow.Parent(1)
-    _render_sets = flow.Parent(2)
-
-    def run(self, _):
-        render_sets = self._render_sets
-        self._render_sets.remove(self._render_set.name())
-        render_sets.touch()
-
-
 class RenderSet(flow.Object):
-    remove = flow.Child(RemoveRenderSetAction)
+    remove = flow.Child(GenericRemoveFromMapAction)
 
 
 def create_render_set_map_type(name, scene_type):
@@ -102,6 +92,7 @@ class GlobalResourcesProject(SmksProject, FolderMixin):
     """
 
     GLOBAL_RESOURCES_ROOT_PATH = "M:/PROJECTS/PIPE"
+    NAME = "/GLOBAL_RESOURCES"
 
     with flow.group("Render sets"):
         blender_render_sets = flow.Child(create_render_set_map_type("Blender", BlenderScene))

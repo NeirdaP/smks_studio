@@ -1,5 +1,6 @@
 from kabaret import flow
 
+from smks_studio.flow.global_resources import GlobalResourcesProject
 from smks_studio.flow.supa_nexus.dpa.file.work_file import InitializeAction
 
 
@@ -23,7 +24,7 @@ class RenderSetChoices(flow.values.ChoiceValue):
         if self._choices:
             return self._choices
 
-        global_resources = self.root().session().get_actor('Flow').get_object("/GLOBAL_RESOURCES")
+        global_resources = self.root().session().get_actor('Flow').get_object(GlobalResourcesProject.NAME)
         render_sets = getattr(global_resources,
                               "{}_render_sets".format(self.render_set_type))
 
@@ -67,7 +68,7 @@ class InitializeLookdevAction(InitializeAction):
         if button is self.CANCEL:
             return
 
-        global_resources = self.root().session().get_actor('Flow').get_object("/GLOBAL_RESOURCES")
+        global_resources = self.root().session().get_actor('Flow').get_object(GlobalResourcesProject.NAME)
         render_sets = getattr(global_resources, "{}_render_sets".format(self.RENDER_SET_TYPE))
         render_set = self.render_set.get()
 
