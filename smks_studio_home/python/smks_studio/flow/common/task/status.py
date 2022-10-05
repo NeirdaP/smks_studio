@@ -1,11 +1,12 @@
 import logging
 
 from kabaret import flow as flow
+
 from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow.user import UserType
 from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.common.prod_trackers import InvalidIDError
 from smks_studio.flow.common.prod_trackers.exceptions import TaskNotFoundError
-from smks_kabaret.flow.user import UserType
 
 
 class TrackedTask(SmksChoiceValue):
@@ -51,7 +52,8 @@ class TrackedTask(SmksChoiceValue):
         # Add kabaret task statuses
         statuses_group = self.root().project().admin.task_statuses
         relations = statuses_group._mng.relations()
-        statuses_values = [getattr(statuses_group, relation.name) for relation in relations if isinstance(relation, flow.Param)]
+        statuses_values = [getattr(statuses_group, relation.name) for relation in relations if
+                           isinstance(relation, flow.Param)]
         statuses = set([status_value.get() for status_value in statuses_values])
         # Filter statuses
         statuses = self.filter_statuses(statuses)
@@ -221,6 +223,9 @@ class PublishTrackedTask(TrackedTask):
     _parent = flow.Parent()
 
     def is_connected(self):
+        if not hasattr(self._parent.get_task(), "task_tracker"):
+            return False
+
         return self._parent.get_task().task_tracker.is_connected()
 
     def filter_statuses(self, statuses):
@@ -231,7 +236,6 @@ class PublishTrackedTask(TrackedTask):
                          supa_statuses.supervisor_review.get()]
 
         if current_user["type"] >= UserType.PROD:
-
             status_filter = [supa_statuses.work_in_progress.get(),
                              supa_statuses.on_hold.get(),
                              supa_statuses.supervisor_review.get(),
