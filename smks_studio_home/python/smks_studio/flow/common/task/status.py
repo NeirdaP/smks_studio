@@ -287,8 +287,7 @@ class TaskTracker(SmksObject):
     def get_tracked_tasks(self):
         tasks = []
         for name in self.tracked_task_names():
-            attribute_name = self.get_attribute_name(name)
-            tasks.append(self.get_tracked_task(attribute_name))
+            tasks.append(self.get_tracked_task(name))
 
         return tasks
 
