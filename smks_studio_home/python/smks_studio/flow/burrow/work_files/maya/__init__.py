@@ -229,7 +229,11 @@ class MayaWork(Work):
             namespace = namespace.split(':')[0]
             if namespace.startswith('CM_'):
                 continue
-            sub_asset, id = namespace.rsplit('_id', 1)
+            try:
+                sub_asset, id = namespace.rsplit('_id', 1)
+            except ValueError:
+                logger.warning("The namespace {} is not managed by the pipe".format(namespace))
+                continue
             try:
                 id = int(id)
             except ValueError:
@@ -268,7 +272,6 @@ class MayaWork(Work):
                 if casted.name() in existing:
                     existing.remove(casted.name())
 
-        print("Existing %s", existing)
         for name in existing:
             try:
                 input = self._task.inputs.get_mapped(name)

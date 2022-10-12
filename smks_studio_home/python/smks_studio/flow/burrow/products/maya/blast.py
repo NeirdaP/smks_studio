@@ -301,7 +301,7 @@ class MayaAnimBlastProduct(MayaProduct):
                                  ('DepthOfFieldDisplayOption', False), ('AntiAliasingDisplayOption', False)]
         hud_options = {'blockSize': u'small', 'text_color': (0.6, 0.6, 0.6), 'text_background': None,
                              'labelFontSize': u'large'}
-        return manager.blast(type=playblast_manager.SEQ, camera=camera, sounds=sounds, start=start, end=end,
+        return manager.blast(blast_type=playblast_manager.SEQ, camera=camera, sounds=sounds, start=start, end=end,
                              width=width, height=height, scale=1, bg_color=None,
                              display_types=display_types, display_options=display_options, hud_options=hud_options)
 
