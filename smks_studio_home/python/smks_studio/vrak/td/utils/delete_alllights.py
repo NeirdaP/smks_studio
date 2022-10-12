@@ -14,21 +14,18 @@ class AllLightsDelete(Util):
         ))
         return report
 
-
     def post_cook(self, cook_context):
 
         with cook_context.log_section('Finding target lights.'):
-            lights = cook_context.get_vray().utils.findByType('*Light|Light*|MayaLight*')
-            sun = cook_context.get_vray().utils.findByType('SunLight')
-            direct = cook_context.get_vray().utils.findByType('MayaLightDirect')
-            nodes = sun+lights+direct
+            lights = []
+            for light_type in ("*Light", "Light*", "MayaLight*"):
+                lights += cook_context.get_vray().utils.findByType(light_type)
 
-        if nodes:
-            with cook_context.log_section('Working on %s lights.'%(len(nodes),)):
-                for node in nodes:
+        if lights:
+            with cook_context.log_section('Working on %s lights.' % len(lights)):
+                for node in lights:
                     if 'defaultLighting' in node.name():
-                        cook_context.debug_log('Keeping %s'%(node.name(),))
+                        cook_context.debug_log('Keeping %s' % node.name())
                     else:
-                        cook_context.debug_log('Deleting %s' % (node.name(),))
+                        cook_context.debug_log('Removing %s' % node.name())
                         node.set('enabled', 0)
-                        # cook_context.get_vray().utils.delete(node)
