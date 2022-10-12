@@ -513,7 +513,7 @@ class ReviewableFolder(Folder):
                 render_layer = default_layer
                 break
         for layer in render_layers:
-            if '.rgba' in layer:
+            if '.rgba' in layer or layer.endswith("_Out"):
                 render_layer = layer
                 break
         if render_layer:
@@ -525,7 +525,7 @@ class ReviewableFolder(Folder):
                 product = []
 
         if direct_path:
-            vs_system = self.root().project()
+            vs_system = self.root().project().versioning_system()
             root = vs_system.get_direct_read_path(self)
             revision_root = os.path.abspath(vs_system.get_direct_read_path(self, revision_path=True))
             if root in product[1]:
