@@ -1845,6 +1845,7 @@ class Folder(Versionable, FolderMixin):
                 break
         if not os.path.isfile(check_file):
             raise RuntimeError("Cannot use %r: %s" % (path, str(error)))
+        os.remove(check_file)
         return path
 
     def create_new_versions(self, versions, also_validate, in_repo=False, inherit_previous_version=False, message=''):
