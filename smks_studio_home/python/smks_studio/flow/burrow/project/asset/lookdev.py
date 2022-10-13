@@ -16,6 +16,7 @@ from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingF
 from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.common.task.status import TaskTracker
+from smks_studio.flow.burrow.work_files.maya.lookdev import MayaLookdevWork
 
 
 class LookdevBlenderProduct(BlenderProduct):
@@ -121,7 +122,7 @@ class LookdevTask(AssetDispatcherTask):
         ]
 
     def available_work_types(self):
-        return [BlenderLookdevWork]
+        return [BlenderLookdevWork, MayaLookdevWork]
 
     def get_default_work_type(self, for_basename=''):
         return BlenderLookdevWork

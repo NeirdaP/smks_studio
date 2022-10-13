@@ -470,6 +470,10 @@ class ProductTask(Task):
 
         self.task_tracker.connect_to_prod_tracker()
 
+    def get_prod_tracker_id(self):
+        return self.task_tracker.get_tracked_tasks()[0].get_prod_tracker_id()
+
+
 
 
 
