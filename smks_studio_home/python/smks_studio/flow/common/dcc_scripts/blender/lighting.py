@@ -186,7 +186,9 @@ def set_attr(root, data):
             try:
                 setattr(root, attr, value)
             except TypeError as e:
-                logger.warning("Cannot set attribute {}.{}={}: {}".format(root, attr, value, e))
+                logger.warning("Cannot set attribute {}.{}={}:\n{}".format(
+                    root.name, attr, value, str(e).rsplit(':', 1)[-1]
+                ))
 
 
 def make_driven_textures_nodes_local(material):

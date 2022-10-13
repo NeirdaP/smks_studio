@@ -27,6 +27,10 @@ class NukeEdit(EditAction):
     def get_default_executable(cls, button):
         return r"C:\software\TheFoundry\Nuke\10.5v5\Nuke10.5.exe"
 
+    def _get_command_args(self, button):
+        args = super(NukeEdit, self)._get_command_args(button)
+        return args
+
     def _get_context_node(self, button):
         script_parent = self._script._mng.parent
         try:

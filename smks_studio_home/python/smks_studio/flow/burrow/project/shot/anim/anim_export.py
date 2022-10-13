@@ -166,9 +166,7 @@ class AssetAnimBakedJob(MayaLocalJob):
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
         from smks_studio.flow.common.dcc_scripts.maya import bake
 
-        scale = 0.1
-        if not self.rescale.get():
-            scale = 1
+        scale = 1
 
         worker.set_log_filename(self.get_log_filename())
 
@@ -576,7 +574,9 @@ class MayaPreBakeProduct(MayaAnimProduct):
         STEPS = 4
 
         worker.set_progress(0, STEPS, 'Initializing Scene')
-        maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+        maya_utils.open_scene(
+            source.get_direct_read_path(), self.get_maya_settings(), worker.message
+        )
 
         anim_product = self._task.get_product_of_type(MayaAnimProduct, strict=True)
         maya_utils.save_scene(anim_product.file.path(), worker.message)
