@@ -613,7 +613,7 @@ class KitsuService(KabaretSession):
     def start(self):
 
         # Update Kabaret from Kitsu
-        #self.update_smks_from_kitsu()
+        self.update_smks_from_kitsu()
         event_client = gazu.events.init()
 
         # Connect events
