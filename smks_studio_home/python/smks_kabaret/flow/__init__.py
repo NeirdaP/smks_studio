@@ -173,6 +173,21 @@ class SmksObjectType(flow.object.ObjectType):
 
         class_dict["__doc__"] = class_dict.get("__doc__", '').strip() + "\n".join(relations_doc) + '\n'
 
+        def find_closest_parent_of_type(self, object_type):
+            """
+            Recursively finds the closest parent of the specified type in the flow hierarchy
+            Useful to reuse components in different depth so that you can still get the same parent
+            """
+            if isinstance(self, object_type):
+                return self
+
+            if self._mng.parent:
+                return self._mng.parent.find_closest_parent_of_type(object_type)
+
+            return None
+
+        class_dict["find_closest_parent_of_type"] = find_closest_parent_of_type
+
         instance = super(SmksObjectType, cls).__new__(cls, class_name, bases, class_dict)
         return instance
 
@@ -338,6 +353,14 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         super(SmksObject, self).__init__(parent, name)
         self._logger = None
         # self._execute_monkey_patch()
+
+    def get_global_resources(self):
+        """
+        Returns the global resource project instance
+        """
+        from smks_studio.flow.global_resources import GlobalResourcesProject
+        return self.root().session().get_actor('Flow').get_object(
+            GlobalResourcesProject.NAME)
 
     def _execute_monkey_patch(self):
         try:
@@ -1009,7 +1032,7 @@ class SmksRelative(flow.Relative):
         except (AttributeError, NotImplementedError) as e:
             import traceback
             traceback.print_exc()
-            raise NotImplementedError("Please implements get_child_relative_oid in {}\n"
+            raise NotImplementedError("Please implement get_child_relative_oid in {}\n"
                                       "def get_child_relative_oid(self, relation): -> str\n"
                                       "({})".format(owner, e))
         if self._cached:

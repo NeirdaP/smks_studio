@@ -10,7 +10,7 @@ from smks_kabaret import flow as smks_flow
 from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection, indexed_relation
 from smks_kabaret.utils import copy_child
 from smks_kabaret.values.choices import SmksMultiChoice
-from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
+from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue, ConnectToProdTrackerAction
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.file import copy_folder
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
@@ -18,7 +18,7 @@ from smks_studio.flow.common.settings.project_settings import Settings
 from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE, ChangeTaskTypeAction
 from smks_studio.flow.common.task import UpdateFromProdTracker
-from smks_studio.flow.common.task.tasks import AddTask
+from smks_studio.flow.common.task.tasks import AddTask, TaskName
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssetsAction
 from smks_studio.utils.flow_utils import ActionMirror
 from .actors import ActorizationTask
@@ -27,7 +27,7 @@ from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .ingest import IngestTask
 from .lookdev import LookdevTask
 from .mod import ModTask
-from .role import AssetRoleValue, AssetRole, tooltip as role_tooltip
+from .role import AssetRoleValue, tooltip as role_tooltip
 from .setup import SetupTask, FacialTask
 from .surfacing import SurfacingTask
 from ..casting import Casting

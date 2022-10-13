@@ -330,7 +330,7 @@ class AssetInputs(Inputs):
 class AssetProductTask(ProductTask):
     _asset = flow.Parent(2)
     inputs = copy_child(ProductTask.inputs, AssetInputs)
-    turns = flow.Child(AssetTurns)
+    turns = flow.Child(AssetTurns).ui(expanded=True)
 
     def __init__(self, parent, name):
         super(AssetProductTask, self).__init__(parent, name)
@@ -390,7 +390,7 @@ class AssetProductTask(ProductTask):
 
     def make_folder_name(self, scene_basename, render_name):
         """
-        For Dispatcher, format the render folder name according to the the scene name and
+        For Dispatcher, format the render folder name according to the scene name and
         write node name
         :param scene_basename:
         :param render_name:

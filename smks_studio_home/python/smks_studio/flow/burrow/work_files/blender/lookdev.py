@@ -921,6 +921,10 @@ class LookdevQATests(QATest):
         return True, ""
 
 
+class InitializeBlenderLookdevAction(InitializeLookdevAction):
+    RENDER_SET_TYPE = "blender"
+
+
 class BlenderLookdevWork(BlenderWork):
     _context = flow.Child(LookdevContext)
     dispatcher = flow.Child(LookdevDispatcherGroup)

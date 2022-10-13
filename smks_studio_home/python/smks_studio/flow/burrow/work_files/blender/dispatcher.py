@@ -614,10 +614,14 @@ class LookdevLastFrameValue(dispatcher_submit.MontageValue):
 
 
 class LookdevStepFrameValue(dispatcher_submit.MontageValue):
-    _work = flow.Parent(3)
+    _parent = flow.Parent()
+
+    def get_role(self):
+        from smks_studio.flow.burrow.project.asset import Asset
+        return self._parent.find_closest_parent_of_type(Asset).role.get()
 
     def get_asset_role_project_setting(self):
-        return getattr(self.root().project().settings.asset.roles, self._work._asset.role.get()).turn_frames
+        return getattr(self.root().project().settings.asset.roles, self.get_role()).turn_frames
 
     def compute_frame_step_from_role(self):
         frames = self.get_asset_role_project_setting().get()
@@ -625,8 +629,7 @@ class LookdevStepFrameValue(dispatcher_submit.MontageValue):
         return str(step)
 
     def _fill_ui(self, ui):
-        string = "{} ({})".format(self.compute_frame_step_from_role(),
-                                  self._work._asset.role.get())
+        string = "{} ({})".format(self.compute_frame_step_from_role(), self.get_role())
         project_setting = self.get_asset_role_project_setting()
         if project_setting._default_value != project_setting.get():
             string = "{} (overriden in project settings...)".format(string, project_setting)

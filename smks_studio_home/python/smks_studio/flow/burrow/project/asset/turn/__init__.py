@@ -1,0 +1,250 @@
+from kabaret import flow
+
+from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, GenericRemoveFromMapAction, SmksRelative
+from smks_studio.flow.burrow.products.images.render import RenderFolder
+from smks_studio.flow.burrow.project.asset.turn.render import BlenderTurnSubmitGroup, MayaTurnSubmitGroup
+from smks_studio.flow.burrow.work_files.blender import BlenderWork
+from smks_studio.flow.burrow.work_files.loookdev import RenderSetChoicesMeta
+from smks_studio.flow.burrow.work_files.maya import MayaWork
+from smks_studio.flow.burrow.work_files.nuke import NukeWork
+from smks_studio.flow.common.dispatcher.submit import DispatcherSubmitGroup
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
+
+
+class MayaTurnScene(MayaWork):
+    ICON = "maya"
+    _task = flow.Parent(3)
+    render_set = flow.StringParam()
+
+    def load(self):
+        pass
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.asset.lookdev import LookdevMayaProduct
+
+        self.file.add_to_versioning()
+
+        # Open the render set
+        if self.render_set.get():
+            default_render_set = self.render_set.get()
+        else:
+            default_render_set = self.root().project().settings.lookdev.get_render_set_for(self.name(), "maya")
+
+        render_set = self.get_global_resources().maya_render_sets[default_render_set]
+        maya_utils.open_scene(render_set.path())
+
+        # Reference last published lookdev maya product
+        lookdev_product = None
+        for output_name in self._task.outputs.mapped_names():
+            output = self._task.outputs[output_name]
+            if isinstance(output, LookdevMayaProduct):
+                lookdev_product = output.get_direct_read_path()
+
+        maya_utils.add_reference(lookdev_product)
+
+        # Save the scene
+        work_path = self.file.working_path()
+        maya_utils.save_scene(scene_filename=work_path)
+
+        # Publish if needed
+        if job.do_publish.get():
+            self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+
+        # Validate
+        self.file.do_validate_last_version()
+
+
+class BlenderTurnScene(BlenderWork):
+    ICON = "blender"
+    _task = flow.Parent(3)
+    render_set = flow.StringParam()
+
+    def load(self):
+        pass
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        from smks_studio.flow.burrow.project.asset.lookdev import LookdevBlenderProduct
+
+        import bpy
+
+        # Ensure it's versioned
+        self.file.add_to_versioning()
+
+        # Open the render set
+        if self.render_set.get():
+            default_render_set = self.render_set.get()
+        else:
+            default_render_set = self.root().project().settings.lookdev.get_render_set_for(self.name(), "blender")
+
+        render_set = self.get_global_resources().blender_render_sets[default_render_set]
+        bpy.ops.wm.open_mainfile(filepath=render_set.path())
+
+        # Create host collection
+        default_collection = blender_utils.create_collection(self.default_collection_name())
+        blender_utils.set_active_collection(default_collection.name)
+
+        # Reference last published lookdev blender product
+        lookdev_product = None
+        for output_name in self._task.outputs.mapped_names():
+            output = self._task.outputs[output_name]
+            if isinstance(output, LookdevBlenderProduct):
+                lookdev_product = output.get_direct_read_path()
+
+        blender_utils.reference_external_scene(lookdev_product, messager=worker.message)
+
+        # Save file
+        work_path = self.file.working_path()
+        blender_utils.save_scene(work_path, messager=worker.message)
+
+        # Publish if needed
+        if job.do_publish.get():
+            self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+
+        # Validate
+        self.file.do_validate_last_version()
+
+
+class InitializeAssetTurnAction(SmksAction):
+    _turn = flow.Parent()  # type: AssetTurn
+    _task = flow.Parent(3)
+    render_set = flow.Param("", RenderSetChoicesMeta("", inherit_from_project=True, use_default_value=True))
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Initialize the turn scene.\nYou can specify a different render set.")
+        return super(InitializeAssetTurnAction, self).get_buttons()
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+
+        if self._turn.turn_scene.file.is_initialized():
+            return
+
+        # Override the render set if set
+        if self.render_set.get():
+            self._turn.turn_scene.render_set.set(self.render_set.get())
+
+        # Initialize the turn
+        self._turn.turn_scene.initialize_action.run('')
+
+        self._turn.touch()
+
+
+class AssetTurn(SmksObject, FolderMixin):
+    # Scenes
+    turn_scene = flow.Child(Work).injectable()
+    nuke_scene = flow.Child(NukeWork)
+    render_folder = flow.Child(RenderFolder)
+
+    # Actions
+    initialize = flow.Child(InitializeAssetTurnAction)
+    remove = flow.Child(GenericRemoveFromMapAction)
+
+    # Submit related
+    dispatcher = flow.Child(DispatcherSubmitGroup).injectable()
+    submit = SmksRelative(default_type=flow.Action).ui(hidden=True)
+
+    def __init__(self, parent, name):
+        super(AssetTurn, self).__init__(parent, name)
+        self.update_icon()
+
+    def update_icon(self):
+        self.ICON = self.root().project().settings.global_settings.main_dcc.get()
+
+    def get_child_relative_oid(self, relation):
+        """Used for SmksRelative to forward the submit action"""
+        if relation is AssetTurn.submit and hasattr(self.dispatcher, "submit"):
+            return self.dispatcher.submit.oid()
+        return None
+
+    def get_folder_from_scene_name_and_render_name(self, scene_basename, render_name, create=False):
+        """
+        Needed for the submitter, returns the render folder
+        """
+        return self.render_folder
+
+    def _injection_provider(self, _slot_name, default_type):
+        main_dcc = self.root().project().settings.global_settings.main_dcc.get()
+
+        if default_type is Work:
+            # Return the scene type
+            return globals()["{}TurnScene".format(main_dcc.capitalize())]
+        elif default_type is DispatcherSubmitGroup:
+            # Return the submit group type
+            return globals()["{}TurnSubmitGroup".format(main_dcc.capitalize())]
+
+
+class AddAssetTurnAction(SmksAction):
+    """
+    Add a new turn to the list
+    Asks for a turn type (Blender, Maya...) for the primary scene
+    """
+    _turns = flow.Parent()
+    turn_name = flow.Param("new_turn")
+    render_set = flow.Param("", RenderSetChoicesMeta("", inherit_from_project=True, use_default_value=False))
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Add a new turn.\nYou can specify a different render set.")
+        return super(AddAssetTurnAction, self).get_buttons()
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+
+        # Create the turn and set its type
+        turn = self._turns.add(self.turn_name.get())
+
+        # Override the render set if needed
+        if self.render_set.get():
+            turn.turn_scene.render_set.set(self.render_set.get())
+
+        # Initialize the turn
+        turn.turn_scene.initialize_action.run('')
+
+        self._turns.touch()
+
+
+class AssetTurns(SmksMap, FolderMixin):
+    """
+    Map of turns
+    """
+    DEFAULT_TURNS = ["intern", "client"]
+    add_turn = flow.Child(AddAssetTurnAction)
+
+    def __init__(self, parent, name):
+        super(AssetTurns, self).__init__(parent, name)
+        self.ensure_default_turns()
+
+    def ensure_default_turns(self):
+        """
+        Ensure that some default turns are created at construction time
+        """
+        current_turns = self.mapped_names()
+
+        for default_turn in self.DEFAULT_TURNS:
+            if default_turn not in current_turns:
+                self.add(default_turn)
+
+    @classmethod
+    def mapped_type(cls):
+        return AssetTurn
+
+    def columns(self):
+        return ['Name', 'Initialized', 'Render set']
+
+    def path_basename(self):
+        return "TURNS"
+
+    def _fill_row_cells(self, row, item):
+        row['Name'] = item.name()
+        row["Initialized"] = "Yes" if item.turn_scene.file.is_initialized() else "No"
+        row["Render set"] = item.turn_scene.render_set.get() or "not set"

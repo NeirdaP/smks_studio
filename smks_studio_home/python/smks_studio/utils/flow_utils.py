@@ -200,3 +200,38 @@ def convert_to_flow_param(value):
         return cast_dict[value_type](value)
 
     return flow.Param(value)
+
+
+def convert_dict_to_flow_tree(name, dic):
+    """
+    Converts a dictionary to a Flow class hierarchy
+
+    Example:
+        dic = {
+          "parent": {
+            "integer": 0,
+            "custom_type": CustomChoiceValue
+          }
+        }
+
+        convert_dict_to_flow_tree("CustomParameters", dic)
+
+        class CustomParameters:
+          parent = flow.Child(<type parent>)
+
+        class parent:
+          integer = flow.IntParam(0)
+          custom_type = flow.Param(CustomChoiceValue)
+    """
+    props = {}
+
+    for key, value in dic.items():
+        if type(value) is dict:
+            props[key] = convert_dict_to_flow_tree(key, value)
+        else:
+            if isinstance(value, type) and issubclass(value, flow.values.Value):
+                props[key] = flow.Param(None, value)
+            else:
+                props[key] = convert_to_flow_param(value)
+
+    return flow.Child(type(name, (flow.Object,), props))

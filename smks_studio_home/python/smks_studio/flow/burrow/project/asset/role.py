@@ -2,7 +2,7 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksObject
 
-AssetRole = {
+AssetRoleSettings = {
     "PRIMARY": {
         "turn_frames": 100
     },
@@ -26,24 +26,7 @@ def create_asset_role(name, params):
     return type(class_name, (SmksObject,), params)
 
 
-def generate_asset_role_settings():
-    """
-    Generate an AssetRoleSettings class by converting dict properties to flow objects
-    """
-    from smks_studio.utils.flow_utils import convert_to_flow_param
-
-    props = {
-        "ICON": "settings",
-    }
-
-    for role, settings in AssetRole.items():
-        settings_as_flow = {k: convert_to_flow_param(v) for k, v in settings.items()}
-        props[role] = flow.Child(create_asset_role(role, settings_as_flow))
-
-    return type("AssetRoleSettings", (SmksObject,), props)
-
-
 class AssetRoleValue(flow.values.ChoiceValue):
 
     def choices(self):
-        return AssetRole.keys()
+        return AssetRoleSettings.keys()

@@ -29,7 +29,6 @@ from smks_studio.flow.common.action.environment import Environment
 from smks_studio.flow.common.file.versioning import VersionChoice
 
 
-
 class Dispatcher_MIXIN(object):
 
     def __init__(self, *args, **kwargs):
@@ -203,6 +202,9 @@ class ColorSpaceValue(flow.values.ChoiceValue):
         :param image_settings: Image
         :return: Return the rendering color space of the image_settings settings if the color_space is active
         """
+        if not hasattr(image_settings.color_space, "active"):
+            return ""
+
         return image_settings.color_space.rendering_space.get() if image_settings.color_space.active.get() else ''
 
 
@@ -830,7 +832,9 @@ class SubmitAction(Dispatcher_MIXIN, SmksAction):
             else:
                 job_ids = self._dispatcher_group.do_submit(self.inherit_previous_render.get())
         except RuntimeError as e:
-            self.logger.error("%s\nNothing has been submitted !" % e)
+            import traceback
+            traceback.print_exc()
+            self.logger.error("{}\nNothing has been submitted !".format(e))
             return
         self._dispatcher_group.jobs.touch()
         if job_ids:
@@ -980,6 +984,9 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
     def get_project_tools_path(self):
         return self.root().project().get_tools_path()
 
+    def get_image_settings(self):
+        raise NotImplementedError()
+
     def get_settings(self):
         '''
         :rtype: DispatcherSettingsGroup
@@ -1031,8 +1038,7 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
 
     def get_render_folders(self):
         """
-        :return: a kabaret Object which manage render folders
-        (see smks_studio.flow.organ.project.film.render.RenderFolders), this object
+        :return: a kabaret Object which manage render folders, this object
         should have get_folder(basename, create) method to return the folder object
         in which we will render.
         """

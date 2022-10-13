@@ -1354,7 +1354,6 @@ class PublishAll(smks_flow.SmksAction):
         task_status.publish_status(self.status.get(), self.publish_message.get())
 
 
-
 class VersionChoice(flow.values.ChoiceValue):
     """
     ChoiceValue which list named versions of a `Versionable`
@@ -1686,6 +1685,12 @@ class Versionable(smks_flow.SmksObject):
     def get_lock_info(self):
         vs_system = self.root().project().versioning_system()
         return vs_system.get_locker(self)
+
+    def is_initialized(self):
+        """
+        Returns true if the file exists and is initialized
+        """
+        return os.path.exists(self.path())
 
     def file_sum_up(self):
         """

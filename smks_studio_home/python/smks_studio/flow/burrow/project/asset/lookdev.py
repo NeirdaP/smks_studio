@@ -5,20 +5,44 @@ import os
 
 from kabaret import flow
 
-from smks_studio.flow.burrow.products.blender import BlenderProduct
-
-from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
-from smks_studio.flow.burrow.products.images.render import BlenderLookdevRenderProduct
-from smks_studio.flow.burrow.products.blender.attributes_json import BlenderAttributesJsonProduct
-from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
-from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
-from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
-from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
 from smks_kabaret.flow import indexed_relation
-from smks_studio.flow.common.task.status import TaskTracker
+from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
+from smks_studio.flow.burrow.products.blender import BlenderProduct
+from smks_studio.flow.burrow.products.blender.attributes_json import BlenderAttributesJsonProduct
+from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
+from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
+from smks_studio.flow.burrow.products.images.render import BlenderLookdevRenderProduct
+from smks_studio.flow.burrow.products.maya import MayaProduct
+from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
+from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
 from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
 from smks_studio.flow.burrow.work_files.maya.lookdev import MayaLookdevWork
+from smks_studio.flow.common.task.status import TaskTracker
+
+
+class LookdevMayaProduct(MayaProduct):
+    FAMILY = "LookdevProduct"
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        super(LookdevMayaProduct, self).build(job, worker)
+        job.set_progress(0, 100, "Initialize")
+
+        maya_utils.save_scene(scene_filename=self.file.working_path(), messager=worker.message)
+
+        job.set_progress(80, 100, "Publishing Product")
+        try:
+            message = job.publish_message.get()
+        except AttributeError:
+            message = ""
+        if not message:
+            message = "Initialize Product"
+
+        if job.do_publish.get():
+            self.file.do_publish(message, job.do_validate.get())
+
+        job.set_progress(100, 100, "Product Published")
 
 
 class LookdevBlenderProduct(BlenderProduct):
@@ -95,9 +119,9 @@ class LookdevTask(AssetDispatcherTask):
         if isinstance(self._asset, SetTask):
             self.get_product_of_type(BlenderSceneDescription, create=True)
             return
-        
+
         if len(self.outputs.mapped_names()) < 2:
-            self.get_product_of_type(LookdevBlenderProduct, create=True)
+            self.get_product_of_type(self.get_product_type_from_dcc(), create=True)
             # Didn't create the FBX Modelling automatically, it will be reimplement with templates
             # self.get_product_of_type(BlenderModellingFBX, create=True)
 
@@ -121,19 +145,24 @@ class LookdevTask(AssetDispatcherTask):
     def get_default_work_type(self, for_basename=''):
         return BlenderLookdevWork
 
+    def get_product_type_from_dcc(self):
+        """Returns the product type depending on the project settings"""
+        main_dcc = self.root().project().settings.global_settings.main_dcc.get()
+        return globals()["Lookdev{}Product".format(main_dcc.capitalize())]
+
     def get_default_product_type(self):
         from . import SetTask
         if isinstance(self._asset, SetTask):
             return BlenderSceneDescription
         else:
-            return LookdevBlenderProduct
+            return self.get_product_type_from_dcc()
 
     def available_product_types(self):
         return [BlenderFBXforSubstance, BlenderModellingFBX, BlenderLookdevRenderProduct,
-                LookdevBlenderProduct, BlenderSceneDescription, BlenderAttributesJsonProduct]
+                LookdevBlenderProduct, LookdevMayaProduct, BlenderSceneDescription, BlenderAttributesJsonProduct]
 
     def _create_lookdev_outputs(self, from_work):
-        self.ensure_product_from_work(from_work, LookdevBlenderProduct, wait_timeout=7)
+        self.ensure_product_from_work(from_work, self.get_product_type_from_dcc(), wait_timeout=7)
         self.ensure_product_from_work(from_work, BlenderModellingFBX, wait_timeout=8)
 
     def on_validate(self, validated):
@@ -141,8 +170,7 @@ class LookdevTask(AssetDispatcherTask):
 
         from . import SetTask
         from .actors import (
-            ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaGPUActor,
-            MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderMD,
+            ActorizationTask, BlenderActorRenderHI, BlenderActorRenderMD,
             BlenderActorRenderLO, BlenderActorRenderMDLO, BlenderActorRenderMDHI,
             SceneDescriptionActor
         )

@@ -675,10 +675,6 @@ class MayaEnvironment(Environment):
     def child_value_changed(self, child_value):
         if child_value is self.version and self.version.get():
             self.update_paths()
-            if int(self.version.get()) == 2018:
-                self.muster_template.set('Maya 2018 VRay')
-            else:
-                self.muster_template.set('Maya VRay')
             return
         return super(MayaEnvironment, self).child_value_changed(child_value)
 
