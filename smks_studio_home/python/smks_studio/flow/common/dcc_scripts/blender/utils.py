@@ -19,6 +19,7 @@ logger = logging.getLogger('kabaret.smks_studio.blender')
 def print_message(text, *args):
     logger.debug(text, *args)
 
+
 ADDON_FOLDER = 'T:\TOOLZ\SCRIPT\Blender\Addon'
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
 blender_id_suffix_regex = re.compile(r"\.(\d{3})$")
@@ -983,7 +984,10 @@ def force_absolute_path(override_save=False):
     before saving
     """
     bpy.context.preferences.filepaths.use_relative_paths = False
-    bpy.ops.file.make_paths_absolute()
+    try:
+        bpy.ops.file.make_paths_absolute()
+    except AttributeError as e:  # does not work in render mode
+        print(e)
     if override_save:
         bpy.app.handlers.save_pre.append(force_absolute_path)
 
@@ -1119,7 +1123,7 @@ def get_roots_from_collection(collection):
     :rtype: list[bpy.types.Object]
     """
     roots = []
-    to_visit = [collection]  # list[bpy.types.Collection]
+    to_visit = [collection]
 
     while not roots and to_visit:
         new_cols = []

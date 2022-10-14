@@ -10,7 +10,7 @@ import shutil
 import datetime
 
 from kabaret import flow
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksMap
 from smks_kabaret.utils import copy_child
 
 from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, BaseInput
@@ -568,7 +568,7 @@ class ShotProductTask(ProductTask):
 
     _shot = flow.Parent(2)
     inputs = copy_child(ProductTask.inputs, ShotInputs).ui(show_filter=True)
-    outputs = copy_child(ProductTask.outputs).ui(show_filter=True)
+    outputs = copy_child(ProductTask.outputs).ui(show_filter=True)  # type: SmksMap
 
     bab = flow.Child(BABGroup)
 
@@ -647,51 +647,6 @@ class ShotProductTask(ProductTask):
     def get_casting(self):
         return self.get_shot().get_casting()
 
-    def get_prod_tracker_task(self):
-        """
-        Gets the task infos from prod tracker, if it can't find anything, returns None
-        :return: prod tracker's task dict, if nothing was found in prod tracker, returns None
-        :rtype: dict or None
-        """
-        from smks_studio.flow.common.prod_trackers import InvalidIDError
-
-        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
-
-        prod_tracker = self.root().project().production_tracker_client()
-
-        shot = self.get_shot()
-        if shot.is_sequence():
-            sequence = shot
-            film = sequence.get_film()
-            try:
-                task_dict = prod_tracker.get_task_by_episode_sequence_shot_name(
-                    task_name=self.name(),
-                    episode_name=film.name(),
-                    sequence_name=sequence.name(),
-                    shot_name=self.root().project().admin.production_tracker.sequence_name.get(),
-                    name_comparator=self.conform_name_for_prod_tracker
-                )
-                return task_dict
-            except InvalidIDError as e:
-                logger.debug(e)
-                return
-
-        else:
-            film = shot.get_film()
-            sequence = shot.get_sequence()
-            try:
-                task_dict = prod_tracker.get_task_by_episode_sequence_shot_name(
-                    task_name=self.name(),
-                    episode_name=film.name(),
-                    sequence_name=sequence.name(),
-                    shot_name=shot.name(),
-                    name_comparator=self.conform_name_for_prod_tracker
-                )
-                return task_dict
-            except InvalidIDError as e:
-                logger.debug(e)
-                return
-
     def send_product_to_task(self, product, task_types=None):
         from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
         from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked
@@ -715,26 +670,55 @@ class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
     """
     Subclass this on shot tasks designed to be rendered on dispatcher
     This provides methods that will be triggered by dispatcher,
-    for example sending infos to prod tracker off the rendered images
+    for example sending infos to prod tracker of the rendered images
     """
 
-    def get_prod_tracker_task_id(self):
-        project = self.root().project()
-        prod_tracker = project.production_tracker_client()
-        task_name = self.get_prod_tracker_render_task_name()
-        shot = self.get_shot()
-        sequence = shot.get_sequence()
-        film = sequence.get_film()
-        prod_tracker_task_id = prod_tracker.get_task_by_episode_sequence_shot_name(task_name,
-                                                                                   film.name(),
-                                                                                   sequence.name(),
-                                                                                   shot.name())
-        return prod_tracker_task_id
+    def make_folder_key(self, name):
+        return name.replace('.', '').replace('-', '_')
 
-    def get_prod_tracker_render_task_name(self):
+    def get_render_folder(self, basename, create=True):
         """
-        Implement this by returning the name of the prod tracker task you want to send the infos to
-        :return: prod tracker's render task name
-        :rtype: str
+        For Dispatcher, get the folder object which correspond to the given
+        basename, if it does not exist, it will be created if create is True
+        :param basename:
+        :param create: if True creates the render folder
+        :rtype: smks_studio.flow.burrow.products.images.render.RenderFolder
         """
-        raise NotImplementedError()
+        from smks_studio.flow.burrow.products.images.render import RenderProduct
+
+        name = self.make_folder_key(basename)
+        try:
+            render = self.products.get_mapped(name)
+        except flow.MappedNameError:
+            render_product_type = next(
+                product_type for product_type in self.available_product_types()
+                if issubclass(product_type, RenderProduct)
+            )
+            if create:
+                render = self.products.direct_add_product(name, render_product_type)
+            else:
+                raise KeyError("There is no folder with name %r" % basename)
+        return render.folder
+
+    def get_folder_from_scene_name_and_render_name(self, scene_basename, render_name, create=False):
+        """
+        For Dispatcher, get the render folder for the the scene name and render name
+        :param scene_basename:
+        :param render_name:
+        :param create: if True creates the render folder
+        """
+        basename = self.make_folder_name(scene_basename, render_name)
+        return self.get_render_folder(basename, create)
+
+    def make_folder_name(self, scene_basename, render_name):
+        """
+        For Dispatcher, format the render folder name according to the the scene name and
+        write node name
+        :param scene_basename:
+        :param render_name:
+        """
+        if render_name == "All":
+            # default layer for blender, to get retro compatibility, we
+            # get the original render folder name
+            return "{}-Rendered".format(self._shot.name())
+        return "{}-Rendered_{}".format(self._shot.name(), render_name)

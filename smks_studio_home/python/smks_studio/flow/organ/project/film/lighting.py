@@ -20,12 +20,12 @@ from smks_studio.flow.common.file.vrak import VrakStage
 from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.jobs.local_job import GoToLastJobAction, MayaLocalJob,\
                                                     Jobs, RunJobAction, SingleRunningJobs
-from smks_studio.flow.muster.submit import UpdateEidsFromVrakAction
+from smks_studio.flow.common.dispatcher.submit import UpdateEidsFromVrakAction
 from smks_studio.utils.process import watch_process
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 
 from smks_studio.flow.common.action.maya_client_actions import MayaContext, ExportVRayAttributesToAsset
-from .render import RenderFolder, RenderFolders, LightingMusterSubmit, RenderChoice, LayerChoice
+from .render import RenderFolder, RenderFolders, LightingDispatcherSubmit, RenderChoice, LayerChoice
 from smks_studio.flow.organ.project.film.anim import SaveRangeClientAction, UpdateRangeClientAction
 from smks_studio.flow.organ.project.shared.crowd import CheckSceneLicense
 
@@ -1737,7 +1737,7 @@ class Lighting(ShotTask):
     with flow.group("Rendering"):
         submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
         submit_to_qarnot = flow.Child(SubmitToQuarnotAction)
-        render = flow.Child(LightingMusterSubmit)
+        render = flow.Child(LightingDispatcherSubmit)
 
         _sep = flow.Separator()
 

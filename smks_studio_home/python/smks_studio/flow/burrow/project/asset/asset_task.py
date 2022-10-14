@@ -372,6 +372,54 @@ class AssetProductTask(ProductTask):
     def get_asset(self):
         return self._asset
 
+    def make_folder_key(self, name):
+        return name.replace('.', '').replace('-', '_')
+
+    def get_render_folder(self, basename, create=True):
+        """
+        For Dispatcher, get the folder object which correspond to the given
+        basename, if it does not exist, it will be created if create is True
+        :param basename:
+        :param create: if True creates the render folder
+        :rtype: smks_studio.flow.burrow.products.images.render.RenderFolder
+        """
+        from smks_studio.flow.burrow.products.images.render import RenderProduct
+
+        name = self.make_folder_key(basename)
+        try:
+            render = self.products.get_mapped(name)
+        except flow.MappedNameError:
+            render_product_type = next(
+                product_type for product_type in self.available_product_types()
+                if issubclass(product_type, RenderProduct)
+            )
+            if create:
+                render = self.products.direct_add_product(name, render_product_type)
+            else:
+                raise KeyError("There is no folder with name %r" % basename)
+        return render.folder
+
+    def get_folder_from_scene_name_and_render_name(self, scene_basename, render_name, create=False):
+        """
+        For Dispatcher, get the render folder for the scene name and the render name
+        :param scene_basename:
+        :param render_name: could be the layer name or the node used to render
+        :param create: if True creates the render folder
+        """
+        basename = self.make_folder_name(scene_basename, render_name)
+        return self.get_render_folder(basename, create)
+
+    def make_folder_name(self, scene_basename, render_name):
+        """
+        For Dispatcher, format the render folder name according to the the scene name and
+        write node name
+        :param scene_basename:
+        :param render_name:
+        """
+        if render_name == "All":
+            return "{}-Rendered".format(self.get_default_product_name())
+        return "{}-Rendered_{}".format(self.get_default_product_name(), render_name)
+
     def get_default_work_type(self, for_basename=''):
         from smks_studio.flow.burrow.work_files.maya import MayaWork, MayaBinaryWork
         if for_basename.endswith('ma'):
@@ -383,37 +431,11 @@ class AssetProductTask(ProductTask):
     def title(self):
         return "%s %s" % (self._asset.name().title(), self.name().title())
 
-    def get_prod_tracker_task(self):
-
-        from smks_studio.flow.common.prod_trackers import InvalidIDError
-
-        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
-
-        prod_tracker = self.root().project().production_tracker_client()
-        asset = self.get_asset()
-        try:
-            task_dict = prod_tracker.get_asset_task_by_name(
-                task_name=self.name(),
-                asset_name=asset.name(),
-                name_comparator=self.conform_name_for_prod_tracker
-            )
-            return task_dict
-        except InvalidIDError as e:
-            logger.debug(e)
-            return dict()
+    def full_name(self):
+        return "{}_{}".format(self.get_asset().name(), self.name())
 
 
 class AssetDispatcherTask(AssetProductTask, DispatcherTaskMixin):
 
     def on_render_start(self, job_id):
         return self.status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
-
-    def get_prod_tracker_task_id(self):
-        project = self.root().project()
-        prod_tracker = project.production_tracker_client()
-        task_name = self.name()
-        asset = self.get_asset()
-        prod_tracker_task_id = prod_tracker.get_asset_task_by_name(task_name,
-                                                                   asset.name(),
-                                                                   name_comparator=self.conform_name_for_prod_tracker)
-        return prod_tracker_task_id

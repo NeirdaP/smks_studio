@@ -6,11 +6,9 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
-import contextlib
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_kabaret.values.choices import SmksMultiChoice
 
 
@@ -19,11 +17,7 @@ from smks_studio.flow.common.file.after_effects import AfterEffectsScript
 
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 
-from smks_studio.flow.supa_nexus.dpa.file.work_file import Work, InitializeAction
-
-from smks_studio.utils.flow_utils import ActionMirror
-
-from smks_studio.flow.muster import submit as muster_submit
+from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 
 
 class BuildAfterEffectsWorkJob(AfterEffectsJob):

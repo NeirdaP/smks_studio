@@ -82,8 +82,8 @@ class EditAction(SmksAction):
             base_environment = os.environ.copy()
         if env:
             env_dict = env.get_env(self._get_context_node(button),
-                               for_rendering=for_rendering,
-                               base_environment=base_environment)
+                                   for_rendering=for_rendering,
+                                   base_environment=base_environment)
         else:
             env_dict = os.environ.copy()
         settings = self.get_settings_dict()
@@ -115,9 +115,11 @@ class EditAction(SmksAction):
         try:
             return self.get_default_executable(button)
         except NotImplementedError:
-            logging.getLogger('kabaret.organ.maya').warning("Cannot find this application."
-                                                          " No environment has been set for %r."
-                                                          "Please refer to your lead." % self.EDITOR_NAME)
+            logging.getLogger('kabaret.organ.maya').warning(
+                "Cannot find this application."
+                " No environment has been set for %r."
+                "Please refer to your lead." % self.EDITOR_NAME
+            )
             return None
 
     def _get_command_args(self, button):
@@ -161,7 +163,8 @@ class EditAction(SmksAction):
             else:
                 if isinstance(file_object, File):
                     if file_object.local_file_is_outdated():
-                        self.set_warning_message("Your local version is outdated, pull before editing ?")
+                        self.set_warning_message(
+                            "Your local version is outdated, pull before editing ?")
                         buttons = [self.CANCEL, self.OK, self.FORCE_PULL]
                         if os.path.exists(file_object.local_path()):
                             buttons.append(self.FORCE_LOCAL)
@@ -181,7 +184,8 @@ class EditAction(SmksAction):
                     try:
                         self._mng.parent._mng.parent.initialize
                     except AttributeError:
-                        logging.getLogger("kabaret.smks_studio").debug("There is no initialize button for this task")
+                        logging.getLogger("kabaret.smks_studio").debug(
+                            "There is no initialize button for this task")
                         return [self.CANCEL]
                     else:
                         return [self.INITIALIZE, self.CANCEL]
@@ -208,7 +212,8 @@ class EditAction(SmksAction):
                     if file_object.local_file_is_outdated():
                         return True
                     if file_object.pull_jobs.locked():
-                        self.message.set("<font color='#BBB'><b>Please wait while pulling asset...</b></font>")
+                        self.message.set(
+                            "<font color='#BBB'><b>Please wait while pulling asset...</b></font>")
                         self._ask_wait = True
                         return True
 
@@ -222,7 +227,7 @@ class EditAction(SmksAction):
                     lock_info = file_object.get_lock_info()[0]
                     if lock_info and lock_info != getpass.getuser():  # Check if it's not lock by ourself
                         self.set_warning_message("This file is locked by <b>{}</b>, are you"
-                                         " sure to open it ?".format(lock_info))
+                                                 " sure to open it ?".format(lock_info))
                         return True
                 else:  # The file isn't initialize, the init button will be add in the get_button method
                     return True
@@ -260,15 +265,16 @@ class EditAction(SmksAction):
         except (AttributeError, NotImplementedError) as e:
             file_object = None
 
-
         if button == self.INITIALIZE:
             try:
                 return self.get_result(next_action=self._mng.parent.initialize.oid())
             except(AttributeError, NotImplementedError) as e:
                 try:
-                    return self.get_result(next_action=self._mng.parent._mng.parent.initialize_action.oid())
+                    return self.get_result(
+                        next_action=self._mng.parent._mng.parent.initialize_action.oid())
                 except(AttributeError, NotImplementedError) as e:
-                    logging.getLogger("kabaret.smks_studio").info("There is no initialize button for this task")
+                    logging.getLogger("kabaret.smks_studio").info(
+                        "There is no initialize button for this task")
             return
 
         if self.ACCEPT_PULL:
@@ -278,10 +284,12 @@ class EditAction(SmksAction):
                 force_pull = button == self.FORCE_PULL and self.root().project().push_pull_mode.get()
                 # file_object.force_local.set(button is self.FORCE_LOCAL)
                 if force_pull:
-                    threading.Thread(target=self.pull_n_edit, args=[file_object, button, force_pull]).start()
+                    threading.Thread(target=self.pull_n_edit,
+                                     args=[file_object, button, force_pull]).start()
                     return
                 elif file_object.is_local():
-                    threading.Thread(target=self.pull_n_edit, args=[file_object, button, False]).start()
+                    threading.Thread(target=self.pull_n_edit,
+                                     args=[file_object, button, False]).start()
                     return
 
         return self.execute(button)
@@ -308,7 +316,7 @@ class EditAction(SmksAction):
             popen = subprocess.Popen(command_args, env=env)  # Not windows
         else:
             try:
-                popen = subprocess.Popen(command_args, env=env, startupinfo=si)
+                popen = subprocess.Popen(command_args, env=env, startupinfo=si, shell=True)
             except OSError as e:
                 popen = subprocess.Popen(command_args, env=env)
 
@@ -374,12 +382,10 @@ class DefaultEditor(AbstractEditor):
 
 
 class NoContextView(flow.Object):
-
     warn_label = flow.Label("No Kabaret Context found :( ...")
 
 
 class ExtensionBasedEditAction(EditAction):
-
     _DEFAULT_EDITORS = [DefaultEditor]
     _EDITORS = []
 
@@ -422,7 +428,8 @@ class ExtensionBasedEditAction(EditAction):
 
     def get_editor(self, button):
         editor_type = self._get_editor_type(button)
-        return editor_type and editor_type(self.root().project(), self._get_edited_path(button), self) or None
+        return editor_type and editor_type(self.root().project(), self._get_edited_path(button),
+                                           self) or None
 
     def _get_command_args(self, button):
         editor = self.get_editor(button)
@@ -505,7 +512,7 @@ class ExploreEditAction(EditAction):
     EDITOR_NAME = 'Explorer'
 
     _file = flow.Parent()
-    
+
     def __init__(self, parent, name):
         super(ExploreEditAction, self).__init__(parent, name)
 

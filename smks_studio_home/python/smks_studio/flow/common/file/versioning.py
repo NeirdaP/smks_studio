@@ -21,7 +21,7 @@ from smks_kabaret.utils import find_attr_in_parents
 
 from smks_kabaret.flow.user import UserType
 from smks_studio.flow.common.file.path import FolderMixin
-from smks_studio.flow.common.task.status import PublishTaskStatusChoice
+from smks_studio.flow.common.task.status import PublishTrackedTask
 from ..action.edit_action import ExploreEditAction, ExtensionBasedEditAction
 
 _TestFile = None
@@ -311,10 +311,12 @@ class VersioningSystem(smks_flow.SmksObject):
         """
         raise NotImplementedError()
 
-    def publish(self, file, message, also_validate):
+    def publish(self, file, message, also_validate, version_name=""):
         """
         Create a new Version of the file and make it available.
         :type file: smks_studio.flow.common.file.versioning.Versionable
+        :param version_name: if not empty, a version will be associated to this
+        new revision
         :return: Action.get_result() to indicate the next action if there's one
         """
         raise NotImplementedError()
@@ -411,6 +413,14 @@ class VersioningSystem(smks_flow.SmksObject):
         """
         return True if the revision is valid
         :param file: smks_studio.flow.common.file.file.File object
+        """
+        raise NotImplementedError()
+
+    def get_version_from_path(self, path):
+        """
+        analyse path and try to find the version name of the given file
+        or folder
+        :param str path: path to format
         """
         raise NotImplementedError()
 
@@ -1246,7 +1256,7 @@ class PublishAll(smks_flow.SmksAction):
                                         label="Comment",
                                         tooltip="Comment added to your publish"
                                         )
-    status = flow.Param("", PublishTaskStatusChoice)
+    status = flow.Param("", PublishTrackedTask)
     validate = flow.BoolParam(False).ui(tooltip="Validates your work and sends it to next task")
     on_validate_options = smks_flow.SmksRelative("")
 
@@ -1342,12 +1352,11 @@ class PublishAll(smks_flow.SmksAction):
         return self._parent.get_task()
 
     def apply_status(self):
-        try:
-            task = self._parent.get_task()
-            task.status.publish_status(self.status.get(), self.publish_message.get())
-        except AttributeError as e:
-            logger = logging.getLogger("kabaret.smks_studio")
-            logger.debug(e)
+
+        task = self._parent.get_task()
+        task_status = task.task_tracker.get_tracked_tasks()[0]
+        task_status.publish_status(self.status.get(), self.publish_message.get())
+
 
 
 class VersionChoice(flow.values.ChoiceValue):
@@ -1424,7 +1433,7 @@ class VersionChoice(flow.values.ChoiceValue):
 
         if value not in self._versions:
             if self.ALLOW_NEW_VERSION:
-                value = self.get_versionable().compute_new_version()
+                value = ""
             else:
                 value = self._versions[0]
 
@@ -1538,8 +1547,8 @@ class Versionable(smks_flow.SmksObject):
                 except:
                     continue
                 else:
-                    return matcher.sub("%03d" % (version_number+1), version)
-        return "%s001" % default_prefix
+                    return "{0}{1:03d}".format(default_prefix, version_number+1)
+        return "{}001".format(default_prefix)
 
     def can_publish(self):
         """

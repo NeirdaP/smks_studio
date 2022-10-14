@@ -147,8 +147,7 @@ class Entry(object):
         '''
         Returns the Entry for the sequence containing this Entry, or None
         '''
-        #print('TO SEQ', self.full_name())
-        
+
         # Be sure that frame number is extracted:
         self.use_frame_number()
         if self.frame_number is None:

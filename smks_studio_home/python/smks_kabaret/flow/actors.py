@@ -262,8 +262,8 @@ class Run_Action(Cmd):
         exc_type, exc_value, exc_traceback = sys.exc_info()
         d = {'traceback': ''.join(traceback.format_exception(exc_type, exc_value, exc_traceback))}
         exception_content = [str(arg) for arg in exception.args]
-        logging.getLogger('kabaret.smks_studio').error("Error when running {}:\n{} - {}".format(
-            self.oid, exception.__class__.__name__, unicode(' '.join(exception_content))
+        logging.getLogger('kabaret.smks_studio').error("Error when running {}:\n\n<b>{}</b>".format(
+            self.oid, unicode(' '.join(exception_content))
         ), extra=d)
         traceback.print_exc()
 
@@ -293,6 +293,38 @@ class Run_Action(Cmd):
         except Exception as e:
             self.handle_error(e)
             self.ANALYTICS_DATA[action_name]["usages"][current_time][-2] = "ERROR ({})".format(e)
+
+
+@SmksFlowCmds.cmd
+class Get_Object_UI(Cmd):
+    """
+    Returns the ui dict for the given oid
+    """
+
+    def _decode(self, oid):
+        self.oid = oid
+
+    def _execute(self):
+        o = self.actor().get_object(self.oid)
+        parent = o._mng.parent
+        root = o.root()
+        if (
+            parent is None                          # means o is a Root
+            or parent is root                       # means o is a Project
+            or isinstance(parent, flow.MAP_TYPES)   # means o is a Mapped Item
+        ):
+            # Those object have no parent relation
+            # so there is no default ui values:
+            ui = {}
+            o._fill_ui(ui)
+        else:
+            # Doing this for dynamic relations (added with SmksObject.add_relation())
+            ui = {}
+            for relation in parent._mng.relations():
+                if relation.name == o.name():
+                    ui = relation.get_ui(of=parent)
+                    break
+        return ui
 
 
 @SmksFlowCmds.cmd

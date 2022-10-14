@@ -146,11 +146,10 @@ class BlenderActor(BlenderProduct):
             # Check for UDIMs
             new_paths = glob.glob(new_path.replace("<UDIM>", "*"))
 
-            for path in new_paths:
-                if not os.path.exists(path):
-                    raise RuntimeError("There is no image into {} folder resolution texture for {}.<br/>"
-                                       "Please validate your texture folder to generate other "
-                                       "resolutions".format(self.TEXTURES_MAP_QUALITY, path))
+            if not new_paths:
+                raise RuntimeError("There is no image into {} folder resolution texture for {}.<br/>"
+                                   "Please validate your texture folder to generate other "
+                                   "resolutions".format(self.TEXTURES_MAP_QUALITY, new_path))
 
             image.filepath = new_path
 
@@ -183,7 +182,7 @@ class BlenderActor(BlenderProduct):
         project = self.root().project()
         lib_aov = self._task.inputs.add_input_from_file(project.common_resources.aov_library)
 
-        for aov in ("normal_camera", "position_world", "holo_effect"):
+        for aov in ("normal_camera", "position_world"):
             lighting.assign_aov(aov, aov_library_file=lib_aov.path())
 
         shading.clean_materials()
@@ -349,12 +348,21 @@ class MayaActor(MayaProduct):
                 return self._task.inputs.add_input_from_product(product)
         return None
 
+    def get_mod_input(self):
+        from .mod import ModTask, ModAlembic
+        mod_task = self._asset.get_task_of_type(ModTask)
+        if mod_task:
+            product = mod_task.get_product_of_type(ModAlembic)
+            if product:
+                return self._task.inputs.add_input_from_product(product)
+        return None
+
     def pre_make_product(self):
         setup_input = self.get_setup_input()
         if setup_input:
             self.main_source.set(setup_input)
             return
-        lookdev_input = self.get_lookdev_input()
+        lookdev_input = self.get_mod_input()
         if lookdev_input:
             self.main_source.set(lookdev_input)
 
@@ -520,7 +528,7 @@ class MayaActor(MayaProduct):
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
 
-            if main_source.get_direct_read_path().endswith(".fbx"):
+            if main_source.get_direct_read_path().endswith(".abc"):
                 utils.apply_transforms(utils.ls("|*"))
                 utils.remove_transforms(utils.ls("*"))
                 utils.apply_transforms(utils.ls("*"))
@@ -1149,10 +1157,12 @@ class ActorOutputs(Products):
                 for actor in self.PREDEFINED:
                     self.add('', actor)
 
-    def add(self, basename, object_type=None):
+    def add(self, basename, object_type=None, main_source=None):
         product = self.get_product_of_type(object_type)
         if not product:
-            product = super(ActorOutputs, self).add(basename, object_type)
+            product = super(ActorOutputs, self).add(basename, object_type, main_source)
+        elif main_source:
+            product.main_source.set(main_source)
         product.pre_make_product()
         return product
 

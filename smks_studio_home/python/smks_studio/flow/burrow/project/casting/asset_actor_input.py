@@ -89,8 +89,8 @@ class ActorProductChoice(flow.values.ChoiceValue):
         :param type[smks_studio.flow.supa_nexus.dpa.file.product.Product] actor_type:
         """
         self.compute_choices()
-        for name, type in self._choices.items():
-            if type is actor_type:
+        for name, existing_type in self._choices.items():
+            if existing_type is actor_type:
                 self.set(name)
                 return
 
@@ -154,7 +154,7 @@ class AssetActorInput(BaseInput):
             return actor.file
         return None
 
-    def get_direct_read_path(self):
+    def get_direct_read_path(self, revision_path=False, in_repo=False):
         if not self.asset.get():
             return ""
         actor = self.actor.get_actor()
@@ -162,7 +162,7 @@ class AssetActorInput(BaseInput):
 
         if actor:
             if not version or version == "VALID":
-                path = actor.file.get_direct_read_path()
+                path = actor.file.get_direct_read_path(revision_path, in_repo)
                 if os.path.exists(path):
                     return path
                 return actor.file.path()

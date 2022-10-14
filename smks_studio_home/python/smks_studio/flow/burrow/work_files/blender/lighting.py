@@ -14,8 +14,8 @@ from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActor
 
 from smks_studio.flow.burrow.work_files.blender import BlenderWork, InitSettingsAction
 from smks_studio.flow.common.action.blender import BlenderContext
-from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRenderMirror, ConfoAnimContextMusterGroup, \
-    ConfoAnimMusterGroup, LightingContextMusterGroup, LightingMusterGroup
+from smks_studio.flow.burrow.work_files.blender.dispatcher import SubmitBlenderRenderMirror, ConfoAnimContextDispatcherGroup, \
+    ConfoAnimDispatcherGroup, LightingContextDispatcherGroup, LightingDispatcherGroup
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderMD,\
     BlenderActorRenderLO, BlenderActorRenderProxy, BlenderActor, SceneDescriptionActor
 
@@ -524,10 +524,6 @@ class ImportFxAction(SmksAction):
         from smks_studio.flow.common.dcc_scripts.blender.alembic import create_cache_file
         import bpy
 
-        fx_task = self._shot.get_task_of_type(FXTask)
-        fx_work = fx_task.get_default_work()
-        root = fx_work.cache.get_valid_read_path()
-
         bpy.ops.outliner.orphans_purge()
 
         # Create collection FX
@@ -538,34 +534,40 @@ class ImportFxAction(SmksAction):
         # Select FX collection
         select_collection("FX")
 
-        for object in os.listdir(root):
-            object_path = os.path.normpath(os.path.join(root, object))  # Blender needs normpath for reading
-            if os.path.isdir(object_path):
-                for file in os.listdir(object_path):
-                    # Import the first vdb found
-                    if not os.path.splitext(file)[1] == ".vdb":
+        fx_task = self._shot.get_task_of_type(FXTask)
+        for fx_work in fx_task.works.mapped_items():
+            root = fx_work.cache.get_valid_read_path()
+            if not os.path.isdir(root.replace("\\", "/")):
+                continue
+                
+            for obj in os.listdir(root):
+                object_path = os.path.normpath(os.path.join(root, obj))  # Blender needs normpath for reading
+                if os.path.isdir(object_path):
+                    for file in os.listdir(object_path):
+                        # Import the first vdb found
+                        if not os.path.splitext(file)[1] == ".vdb":
+                            continue
+                        filepath = os.path.join(object_path, file)
+
+                        bpy.ops.object.volume_import(filepath=filepath, directory=object_path,
+                                                     relative_path=False, align='WORLD', location=(0, 0, 0),
+                                                     scale=(1, 1, 1), rotation=(0, 0, 0))
+                        bpy.context.selected_objects[0].display_type = "WIRE"
+                        bpy.context.selected_objects[0].data.is_sequence = True
+                        bpy.context.selected_objects[0].data.frame_duration = 100000
+                        break
+
+                else:
+                    extension = os.path.splitext(object_path)[1]
+                    if not extension == ".abc":
+                        logging.getLogger("kabaret.smks_studio.blender").info(
+                            "{} object not imported because '{}' not supported".format(object_path, extension))
                         continue
-                    filepath = os.path.join(object_path, file)
+                    bpy.ops.wm.alembic_import(filepath=object_path, as_background_job=False)
 
-                    bpy.ops.object.volume_import(filepath=filepath, directory=object_path,
-                                                 relative_path=False, align='WORLD', location=(0, 0, 0),
-                                                 scale=(1, 1, 1), rotation=(0, 0, 0))
-                    bpy.context.selected_objects[0].data.is_sequence = True
-                    bpy.context.selected_objects[0].data.frame_duration = len(
-                        os.listdir(object_path))  # Not important if there are too much frame
-                    break
-
-            else:
-                extension = os.path.splitext(object_path)[1]
-                if not extension == ".abc":
-                    logging.getLogger("kabaret.smks_studio.blender").info(
-                        "{} object not imported because '{}' not supported".format(object_path, extension))
-                    continue
-                bpy.ops.wm.alembic_import(filepath=object_path, as_background_job=False)
-
-                split_name = os.path.splitext(object)
-                bpy.context.object.name = split_name[0]
-                bpy.context.object.data.name = split_name[0]
+                    split_name = os.path.splitext(obj)
+                    bpy.context.object.name = split_name[0]
+                    bpy.context.object.data.name = split_name[0]
 
     def run(self, button):
         import threading
@@ -1157,9 +1159,9 @@ class LightingContext(BlenderContext):
         import_fx = flow.Child(ImportFxAction)
         use_fx_locally = flow.Child(UseFxLocallyAction)
 
-    with flow.group("Muster"):
-        muster = flow.Child(LightingContextMusterGroup)
-        submit_muster = flow.Child(SubmitBlenderRenderMirror)
+    with flow.group("Dispatcher"):
+        dispatcher = flow.Child(LightingContextDispatcherGroup)
+        submit_dispatcher = flow.Child(SubmitBlenderRenderMirror)
 
     with flow.group("Utils"):
         switch_actors = flow.Child(ShowActorsManager)
@@ -1342,7 +1344,7 @@ class ConfoAnimContext(LightingContext):
         correct_smoke = flow.Child(CorrectSmokeAction)
         hall_anim_lights_ctrl = flow.Child(CreateCtrlForAnimLight)
 
-    muster = flow.Child(ConfoAnimContextMusterGroup)
+    dispatcher = flow.Child(ConfoAnimContextDispatcherGroup)
     local_blast = flow.Child(ConfoAnimLocalBlastAction)
 
 
@@ -1373,7 +1375,7 @@ class BlenderLightingWork(BlenderWork):
     _shot = flow.Parent(4)
     _task = flow.Parent(2)
     _context = flow.Child(LightingContext)
-    muster = flow.Child(LightingMusterGroup)
+    dispatcher = flow.Child(LightingDispatcherGroup)
 
     # add_blender_cache = flow.Child(AddBlenderCache)
     muster_submit = SmksRelative(default_type=flow.Action)
@@ -1384,12 +1386,12 @@ class BlenderLightingWork(BlenderWork):
 
     def get_child_relative_oid(self, relation):
         if relation is BlenderLightingWork.muster_submit:
-            return self.muster.submit.oid()
+            return self.dispatcher.submit.oid()
         return super(BlenderLightingWork, self).get_child_relative_oid(relation)
 
     def on_validate(self, file):
         super(BlenderLightingWork, self).on_validate(file)
-        return dict(next_action=self.muster.submit.oid())
+        return dict(next_action=self.dispatcher.submit.oid())
 
     def get_context_node(self):
         return self._context
@@ -2161,7 +2163,7 @@ class BlenderLightingWork(BlenderWork):
 
 class BlenderConfoAnimWork(BlenderLightingWork):
     _context = flow.Child(ConfoAnimContext)
-    muster = flow.Child(ConfoAnimMusterGroup)
+    dispatcher = flow.Child(ConfoAnimDispatcherGroup)
 
     def get_default_actor_resolution(self):
         return "Actor Render MD"

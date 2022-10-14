@@ -379,9 +379,14 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
 
     @property
     def logger(self):
+        """
+        property which return a logger with a name depending on the module
+        :rtype: logging.Logger
+        """
         if not self._logger:
+            module = self.__module__
             self._logger = logging.getLogger(
-                "kabaret." + self.__module__
+                "kabaret." + module
             )
         return self._logger
 
@@ -405,7 +410,7 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         """
         relation = relation
         relation.name = name
-        self._relations = self._relations.copy()
+        self._relations = list(self._relations)
         self._relations.append(relation)
         setattr(self, name, relation._create_object(self))
 
@@ -472,6 +477,19 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
     message = flow.SessionParam().ui(editor='label', wrap=True).ui(editable=False, label='',
                                                                    tooltip='')
+
+    def __init__(self, parent, name):
+        super(SmksAction, self).__init__(parent, name)
+        self._logger = None
+
+    @property
+    def logger(self):
+        if not self._logger:
+            module = self.__module__
+            self._logger = logging.getLogger(
+                "kabaret." + module
+            )
+        return self._logger
 
     def allow_context(self, context):
         from smks_kabaret.flow.user import UserType
@@ -771,7 +789,41 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
     def has_mapped_name(self, name):
         return super(SmksMap, self).has_mapped_name(name.replace(' ', '_'))
 
+    @classmethod
+    def _check_name(cls, name):
+        """
+        Check a map item name and raise an error if it's not valid
+
+        Kabaret Map expect a name which can be a variable name because
+        of historical code, we were able to do this `my_map.an_item`
+
+        :param name:
+        :raises ValueError: raise an exception if name is not valid
+        """
+        for c in name:
+            code = ord(c)
+
+            if 48 <= code <= 57:  # digit
+                continue
+            if 65 <= code <= 90:  # upper alpha
+                continue
+            if code == 95:  # underscore
+                continue
+            if 97 <= code <= 122:  # lower alpha
+                continue
+
+            raise ValueError("Cannot add name {} due to '{}'".format(name, c))
+
     def add(self, name, object_type=None):
+        """
+        Override of Map.add() to check the name of the new item and reformat
+        automatically if possible
+        :param name: new item name
+        :param type object_type: type of the new item
+        :return: the new item
+        :rtype: flow.Object
+        """
+        self._check_name(name)
         return super(SmksMap, self).add(name.replace(' ', '_'), object_type)
 
     def set_mapped_score(self, name, score):

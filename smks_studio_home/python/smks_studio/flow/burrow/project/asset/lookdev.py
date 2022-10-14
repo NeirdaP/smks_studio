@@ -14,6 +14,9 @@ from smks_studio.flow.burrow.products.asset_description.blender import BlenderAs
 from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
 from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
+from smks_kabaret.flow import indexed_relation
+from smks_studio.flow.common.task.status import TaskTracker
+from smks_studio.flow.burrow.work_files.maya.lookdev import MayaLookdevWork
 
 
 class LookdevBlenderProduct(BlenderProduct):
@@ -71,10 +74,20 @@ class LookdevBlenderProduct(BlenderProduct):
             self.file.do_publish(message, job.do_validate.get())
 
 
+class LookdevTaskTracker(TaskTracker):
+
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        lookdev = prod_tracker.lookdev_task_name.get()
+
+        return [lookdev]
+
+
 class LookdevTask(AssetDispatcherTask):
     ICON = "lookdev"
 
     _asset = flow.Parent(2)
+    task_tracker = indexed_relation(flow.Child(LookdevTaskTracker), 1)
 
     LOOKDEV_INPUT = "LookdevSet"
     TYPENAME = "Lookdev"
@@ -119,7 +132,7 @@ class LookdevTask(AssetDispatcherTask):
         ]
 
     def available_work_types(self):
-        return [BlenderLookdevWork]
+        return [BlenderLookdevWork, MayaLookdevWork]
 
     def get_default_work_type(self, for_basename=''):
         return BlenderLookdevWork
@@ -144,13 +157,9 @@ class LookdevTask(AssetDispatcherTask):
         from . import SetTask
         from .actors import (
             ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaGPUActor,
-            MayaAnimActor,
-            BlenderActorRenderHI,
-            BlenderActorRenderMD,
-            BlenderActorRenderLO,
-            BlenderActorRenderMDLO,
-            BlenderActorRenderMDHI
-            , SceneDescriptionActor
+            MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderMD,
+            BlenderActorRenderLO, BlenderActorRenderMDLO, BlenderActorRenderMDHI,
+            SceneDescriptionActor
         )
 
         super(LookdevTask, self).on_validate(validated)
