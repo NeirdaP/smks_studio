@@ -445,19 +445,27 @@ class VersioningSystem(smks_flow.SmksObject):
                     prefix = v[0]
         return '%s%03d' % (prefix, last + 1)
 
-    def get_direct_read_path(self, file, revision_path=False, in_repo=True):
+    def get_direct_read_path(
+            self, file, revision_path=False, in_repo=True, ensure_valid=False
+    ):
         """
         return the read path of the file
         :param file: smks_studio.flow.common.file.file.File object
         :param revision_path: if True, should return the revision path rather than the version symlink
         :param in_repo: if True, return the repo path, especially for RVS, it returns the real
         physical path which is faster to read because it does go through the FUSE system
+        :param ensure_valid: In current supa systems, read version is named "VALID", if ensure_valid
+        is True, ensure to get "VALID" version and if not exists it raise an error, otherwise it
+        returns the last available version
         """
         version = self.get_valid_version()
         if revision_path:
             path = self.get_path(file, revision=self.get_version_revision(file, version), in_repo=in_repo)
-        path = self.get_path(file, version=version, in_repo=in_repo)
+        else:
+            path = self.get_path(file, version=version, in_repo=in_repo)
         if not path or not os.path.exists(path):
+            if ensure_valid:
+                raise RuntimeError("Cannot find any \"VALID\" version of {}".format(file))
             path = self.get_path(file, version=self.get_head_version(), in_repo=in_repo)
         return path
 
@@ -1466,6 +1474,9 @@ class Versionable(smks_flow.SmksObject):
     def __init__(self, parent, name):
         super(Versionable, self).__init__(parent, name)
 
+    def __repr__(self):
+        return "%s:%s" % (self.__class__.__name__, self.path())
+
     def versioning_system(self):
         """
         :rtype: smks_studio.flow.common.file.versioning.VersioningSystem
@@ -1658,10 +1669,9 @@ class Versionable(smks_flow.SmksObject):
                                                                                revision_path=revision_path,
                                                                                in_repo=in_repo)
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False):
-        return self.root().project().versioning_system().get_direct_read_path(self,
-                                                                              revision_path=revision_path,
-                                                                              in_repo=in_repo)
+    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_valid=False):
+        vs_system = self.root().project().versioning_system()
+        return vs_system.get_direct_read_path(self, revision_path, in_repo, ensure_valid)
 
     def get_valid_versions(self):
         """

@@ -348,13 +348,13 @@ class RenderFolders(flow.Map, FolderMixin):
 
         return self.mapped_items()[0].default_product(direct_path)
 
-    def products(self, direct_path=False, update=False):
+    def products(self, direct_path=False, update=False, ensure_valid=True):
         """
         :return: dict of (layer_name, [layer_name, first_frame_path, start, end, oid])
         """
         products = dict()
         for layer in self.mapped_items():
-            for key, product in layer.products(direct_path, update).items():
+            for key, product in layer.products(direct_path, update, ensure_valid).items():
                 products[layer.name() + '.' + key] = product
         return products
 

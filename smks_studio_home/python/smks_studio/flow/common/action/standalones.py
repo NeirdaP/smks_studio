@@ -163,9 +163,6 @@ class OpenEmptyResolveAction(ResolveEdit):
         executable = self._get_executable(button)
         return [executable]
 
-    def _get_edited_object(self):
-        return None
-
 
 class OpenEmptyAEAction(AfterEffectsEdit):
 

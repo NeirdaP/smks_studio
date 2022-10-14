@@ -854,7 +854,7 @@ class MayaEnvironment(Environment):
 
         for plugin in self.plugins.mapped_items():
             logger.info("Install plugin: %s" % plugin.name())
-            plugin.install(maya_version) # We get the maya version
+            plugin.install(maya_version)  # We get the maya version
 
     def empty_file_content(self, filename):
         import datetime
