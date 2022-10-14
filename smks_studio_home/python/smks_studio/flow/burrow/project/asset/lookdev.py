@@ -34,9 +34,11 @@ class LookdevBlenderProduct(BlenderProduct):
         utils.remove_all()
 
         if main_source:
-            imported = utils.append_blender_objects(main_source.get_direct_read_path(),
-                                         collection_pattern="*%s*:MODEL*" % self._asset.name(),
-                                         messager=worker.message)
+            imported = utils.append_blender_objects(
+                main_source.get_direct_read_path(),
+                collection_pattern="*%s*:MODEL*" % self._asset.name(),
+                messager=worker.message
+            )
 
         vs_system = self.root().project().versioning_system()
         version = vs_system.get_next_version(self.file)
@@ -50,6 +52,14 @@ class LookdevBlenderProduct(BlenderProduct):
                 object.name = default_namespace + object.name
             if '.' not in object.name:
                 object.name = object.name + '.001'
+
+        for collection in bpy.data.collections:
+            for object in collection.objects:
+                if not object.parent:
+                    continue
+                if collection not in object.parent.users_collection:
+                    print("Clean dirty parent {} -> {}".format(object.name, object.parent))
+                    object.parent = None
 
         utils.save_scene(filepath=self.file.working_path(), messager=worker.message)
         job.set_progress(80, 100, "Publishing Product")
