@@ -287,8 +287,7 @@ class TaskTracker(SmksObject):
     def get_tracked_tasks(self):
         tasks = []
         for name in self.tracked_task_names():
-            attribute_name = self.get_attribute_name(name)
-            tasks.append(self.get_tracked_task(attribute_name))
+            tasks.append(self.get_tracked_task(name))
 
         return tasks
 
@@ -307,8 +306,7 @@ class TaskTracker(SmksObject):
                 attribute.connect_to_prod_tracker()
 
     def is_connected(self):
-        attribute_name = self.get_attribute_name(self.tracked_task_names()[0])
-        return self.get_tracked_task(attribute_name).is_connected()
+        return self.get_tracked_task(self.tracked_task_names()[0]).is_connected()
 
 
 class SupaTaskStatuses(SmksObject):

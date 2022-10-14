@@ -129,5 +129,8 @@ def find_main_window():
     from qtpy import QtWidgets
 
     main_window_ptr = omui.MQtUtil.mainWindow()
-    main_window = wrapInstance(long(main_window_ptr), QtWidgets.QMainWindow)
+    try:
+        main_window = wrapInstance(long(main_window_ptr), QtWidgets.QMainWindow)
+    except NameError:
+        main_window = wrapInstance(int(main_window_ptr), QtWidgets.QMainWindow)
     return main_window

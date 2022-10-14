@@ -11,4 +11,7 @@ def install_smks_core():
     import sys
     import os
 
-    sys.path.append(os.path.join(os.path.dirname(__file__)))
+    smks_core_path = os.path.dirname(__file__)
+
+    if smks_core_path not in sys.path:
+        sys.path.append(smks_core_path)
