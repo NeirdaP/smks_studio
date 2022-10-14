@@ -443,6 +443,25 @@ def get_ffmpeg_sequence_pattern(frame_path):
     return frame_path
 
 
+def get_resolve_sequence_path(frame_path, first_frame, last_frame):
+    """
+    This function make a pattern from a image path which can be used by ffmpeg
+    to retrieve the sequence
+    :return: a pattern path which retrieve all frames/images similar to the given path
+
+        .. code-block: python
+            print(get_sequence_pattern("my/sequence/path/frame.001.png"))
+            # result: my/sequence/path/frame.%03d.png
+
+    :rtype: str
+    """
+    matcher = seq_matcher()
+    match = matcher.search(frame_path)
+    if match:
+        return matcher.sub("{}{}.".format(match.group(1), "[{}-{}]".format(first_frame, last_frame)), frame_path)
+    return frame_path
+
+
 def get_sequence_glob_pattern(frame_path):
     matcher = seq_matcher()
     match = matcher.search(frame_path)
