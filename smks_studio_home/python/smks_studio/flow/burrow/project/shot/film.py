@@ -219,6 +219,99 @@ class Film(SmksObject, FolderMixin):
     def get_settings(self):
         return self.settings
 
+    def make_timelines(self):
+        from opentimelineio import schema, opentime, adapters
+        from smks_studio.utils.file import get_resolve_sequence_path, get_ffmpeg_sequence_pattern
+        from smks_studio.flow.common.dcc_scripts.resolve import utils
+        from smks_studio.flow.burrow.project.shot import AnimTask, LightingTask, CompTask
+
+        frame_rate = self.settings.image.frame_rate.get()
+
+        tasks_types_by_folder = dict({
+            "/{}/BLAST/ANIM".format(self.name()): AnimTask,
+            "/{}/RENDER/LIGHTING".format(self.name()): LightingTask,
+            "/{}/RENDER/COMPO".format(self.name()): CompTask,
+            # "/{}/RENDER/POLISH".format(self.name()): PolishTask,  # Not Yet Implemented
+        })
+
+        clips_per_tracks = dict()
+        for task_type in tasks_types_by_folder.values():
+            clips_per_tracks[task_type.TYPENAME] = []
+
+        for sequence in self.sequences.mapped_items():
+            for shot in sequence.shots.mapped_items():  # type: Shot
+                if not shot.name().startswith('P') and not shot.name().startswith('S'):
+                    continue
+                for folder, task_type in tasks_types_by_folder.items():
+                    # media_pool.SetCurrentFolder(folders[folder])
+                    task = shot.tasks.get_task_of_type(task_type)  # type: ProductTask
+                    if not task:
+                        continue
+                    images = task.default_images_product()
+                    if not images:
+                        continue
+                    image_products = images.folder.products(update=False, ensure_valid=True)
+                    if not image_products:
+                        image_products = images.folder.products(update=True, ensure_valid=True)
+
+                    medias = []
+                    for product_name, product in image_products.items():
+                        if not product:
+                            continue
+                        path = get_resolve_sequence_path(product[1], product[2], product[3])
+                        pattern = get_ffmpeg_sequence_pattern(product[1])
+                        media = {
+                            "FilePath": pattern.replace('\\', '/'),
+                            "ResolveFilePath": path.replace('\\', '/'),
+                            "StartIndex": product[2], "EndIndex": product[3],
+                            "Duration": product[3]-product[2]
+                        }
+                        medias.append(media)
+                    if medias:
+                        # clips = media_pool.ImportMedia(medias)
+                        for media in medias:
+                            clips_per_tracks[task_type.TYPENAME].append(dict(
+                                path=media["ResolveFilePath"],
+                                first=shot.montage.first.get(),
+                                last=shot.montage.last.get(),
+                                duration=shot.montage.nb_frames.get(),
+                                source_duration=media["Duration"]
+                            ))
+
+        timeline = schema.Timeline(
+            name=self.name(), global_start_time=opentime.from_frames(0, frame_rate)
+        )
+        for track, clips in clips_per_tracks.items():
+            track = schema.Track(name=track)
+            timeline.tracks.append(track)
+            last_end = 0
+            for clip in clips:
+                if clip["first"] > last_end + 1:
+                    track.append(schema.Gap(
+                        duration=opentime.from_frames(clip["first"]-last_end, frame_rate)
+                    ))
+                elif clip["first"] < last_end:
+                    continue  # make a new track
+                ref = schema.ExternalReference(
+                    target_url=clip["path"],
+                    # available range is the content available for editing
+                    available_range=opentime.TimeRange(
+                        start_time=opentime.from_frames(0, frame_rate),
+                        duration=opentime.from_frames(clip["source_duration"], frame_rate)
+                    )
+                )
+                track.append(schema.Clip(
+                    name=os.path.basename(clip["path"]),
+                    media_reference=ref
+                ))
+                last_end = clip["last"]
+
+        adapters.write_to_file(timeline, r"E:\system\profiles\firegreen\Desktop\tmp\resolve\{}.aaf".format(self.name()),
+                               use_empty_mob_ids=True)
+        adapters.write_to_file(timeline,
+                               r"E:\system\profiles\firegreen\Desktop\tmp\resolve\{}.fcpxml".format(
+                                   self.name()))
+
 
 class FilmTypeChoice(flow.values.ChoiceValue):
 
