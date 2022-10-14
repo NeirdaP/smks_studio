@@ -38,6 +38,7 @@ from .shot import Shots
 from .asset import Assets
 from .admin import Admin
 from .launchers import Launchers
+from .montage import Montage
 
 
 def register_work_files():
@@ -480,6 +481,7 @@ class BurrowProject(SmksProject):
                                    default_height=250, auto_fit=False)
 
     films = flow.Child(Films).ui(expanded=True, show_filter=True)
+    montage = flow.Child(Montage).ui(expanded=True)
     common_resources = flow.Child(CommonResources)  # type: CommonResources
 
     with flow.group('Tech'):
