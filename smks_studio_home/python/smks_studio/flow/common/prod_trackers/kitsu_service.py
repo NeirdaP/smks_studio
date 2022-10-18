@@ -3,6 +3,7 @@ Module to launch a kitsu service that will update smks studio info
 """
 import sys
 import logging
+import time
 
 import gazu
 
@@ -13,6 +14,8 @@ from smks_kabaret.flow.actors import SmksFlow
 from smks_studio.flow.common.prod_trackers.exceptions import \
     TaskNotFoundError, AssetNotFoundError, ShotNotFoundError, SequenceNotFoundError
 
+start_time = 0
+
 
 class KitsuService(KabaretSession):
 
@@ -22,6 +25,8 @@ class KitsuService(KabaretSession):
     
     def __init__(self, name=None, debug=False):
         super(KitsuService, self).__init__(name, debug)
+        global start_time
+        start_time = time.time()
         # Create logger
         self.kitsu_logger = logging.getLogger('kitsu_service')
         self.kitsu_logger.setLevel(logging.INFO)
@@ -43,6 +48,13 @@ class KitsuService(KabaretSession):
 
     def event(function):
         def handled_function(self, *args, **kwargs):
+            global start_time
+            current_time = time.time()
+            if current_time - start_time >= 432000:  # 5 days
+                self.kitsu_logger.debug("It's been 5 days since Kitsu's connection ! "
+                                        "Refreshing Kitsu's authentication token")
+                self.refresh_token()
+                start_time = current_time
 
             self.kitsu_logger.debug("Triggering event '{}'".format(function.__name__))
             data = args[-1]
@@ -57,12 +69,7 @@ class KitsuService(KabaretSession):
                 self.kitsu_logger.debug("Project '{}' is not supported by Kitsu Service as it is not a "
                                        "BurrowProject type".format(project["name"]))
             else:
-                try:
-                    function(self, *args, **kwargs)
-                except gazu.exception.NotAuthenticatedException:
-                    self.kitsu_logger.debug("Authentication token expired, reconnecting to Kitsu")
-                    self.refresh_token()
-                    function(self, *args, **kwargs)
+                function(self, *args, **kwargs)
 
         return handled_function
 

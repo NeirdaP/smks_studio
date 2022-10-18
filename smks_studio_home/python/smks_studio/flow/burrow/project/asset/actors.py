@@ -348,12 +348,21 @@ class MayaActor(MayaProduct):
                 return self._task.inputs.add_input_from_product(product)
         return None
 
+    def get_mod_input(self):
+        from .mod import ModTask, ModAlembic
+        mod_task = self._asset.get_task_of_type(ModTask)
+        if mod_task:
+            product = mod_task.get_product_of_type(ModAlembic)
+            if product:
+                return self._task.inputs.add_input_from_product(product)
+        return None
+
     def pre_make_product(self):
         setup_input = self.get_setup_input()
         if setup_input:
             self.main_source.set(setup_input)
             return
-        lookdev_input = self.get_lookdev_input()
+        lookdev_input = self.get_mod_input()
         if lookdev_input:
             self.main_source.set(lookdev_input)
 
@@ -519,7 +528,7 @@ class MayaActor(MayaProduct):
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
 
-            if main_source.get_direct_read_path().endswith(".fbx"):
+            if main_source.get_direct_read_path().endswith(".abc"):
                 utils.apply_transforms(utils.ls("|*"))
                 utils.remove_transforms(utils.ls("*"))
                 utils.apply_transforms(utils.ls("*"))
