@@ -14,8 +14,18 @@ from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 
 class MayaTurnScene(MayaWork):
     ICON = "maya"
+
     _task = flow.Parent(3)
     render_set = flow.StringParam()
+
+    _turn = flow.Parent()
+    submit = SmksRelative(default_type=flow.Action).ui(hidden=True)
+
+    def get_child_relative_oid(self, relation):
+        """Used for SmksRelative to forward the submit action"""
+        if relation is MayaTurnScene.submit and hasattr(self._turn.dispatcher, "submit"):
+            return self._turn.dispatcher.submit.oid()
+        return None
 
     def load(self):
         pass
@@ -60,6 +70,15 @@ class BlenderTurnScene(BlenderWork):
     ICON = "blender"
     _task = flow.Parent(3)
     render_set = flow.StringParam()
+
+    _turn = flow.Parent()
+    submit = SmksRelative(default_type=flow.Action).ui(hidden=True)
+
+    def get_child_relative_oid(self, relation):
+        """Used for SmksRelative to forward the submit action"""
+        if relation is MayaTurnScene.submit and hasattr(self._turn.dispatcher, "submit"):
+            return self._turn.dispatcher.submit.oid()
+        return None
 
     def load(self):
         pass
@@ -148,20 +167,9 @@ class AssetTurn(SmksObject, FolderMixin):
 
     # Submit related
     dispatcher = flow.Child(DispatcherSubmitGroup).injectable()
-    submit = SmksRelative(default_type=flow.Action).ui(hidden=True)
 
     def __init__(self, parent, name):
         super(AssetTurn, self).__init__(parent, name)
-        self.update_icon()
-
-    def update_icon(self):
-        self.ICON = self.root().project().settings.global_settings.main_dcc.get()
-
-    def get_child_relative_oid(self, relation):
-        """Used for SmksRelative to forward the submit action"""
-        if relation is AssetTurn.submit and hasattr(self.dispatcher, "submit"):
-            return self.dispatcher.submit.oid()
-        return None
 
     def get_folder_from_scene_name_and_render_name(self, scene_basename, render_name, create=False):
         """
