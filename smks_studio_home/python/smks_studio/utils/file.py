@@ -528,3 +528,23 @@ def get_user_disk():
     except KeyError:
         user_path = os.path.expanduser('~')
     return os.path.splitdrive(user_path)[0]
+
+
+def get_ffmpeg_sequence_pattern(frame_path):
+    """
+    This function make a pattern from a image path which can be used by ffmpeg
+    to retrieve the sequence
+    :return: a pattern path which retrieve all frames/images similar to the given path
+
+        .. code-block: python
+            print(get_sequence_pattern("my/sequence/path/frame.001.png"))
+            # result: my/sequence/path/frame.%03d.png
+
+    :rtype: str
+    """
+    matcher = seq_matcher()
+    match = matcher.search(frame_path)
+    if match:
+        frame_str = match.group(2)
+        return matcher.sub(r'%s%s.' % (match.group(1), '%%0%dd' % len(frame_str)), frame_path)
+    return frame_path

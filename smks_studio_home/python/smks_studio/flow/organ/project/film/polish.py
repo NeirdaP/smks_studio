@@ -116,7 +116,7 @@ class CreateNewRenderVersionAction(flow.Action):
         version = self.version_to_create.resolve_version()
 
         output_folder = self._polish.create_new_render_folder(version)
-        self._polish.script.create_render(output_folder)
+        # self._polish.script.create_render(output_folder)
 
         self._polish.render.touch()
 

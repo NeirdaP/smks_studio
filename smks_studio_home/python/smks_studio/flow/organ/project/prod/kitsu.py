@@ -176,7 +176,7 @@ class KitsuClient(ProdTrackerClient):
         if task:
             return gazu.task.all_tasks_for_entity_and_task_type(shot_dict, task)[0]
         else:
-            return False
+            return None
 
     def get_task_by_episode_sequence_shot_name(self, task_name, episode_name, sequence_name, shot_name):
         """
