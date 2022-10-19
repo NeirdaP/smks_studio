@@ -82,16 +82,16 @@ class CustomPluginEnvironment(PluginEnvironment):
         self._plugin_version = str(self.plugin_version.get())
         self._plugin_root = os.path.join(self.plugin_root.get(), self._plugin_version)
 
-        self.add_environment_path('PYTHONPATH', self.get_path('python'))
-        self.add_environment_path('XBMLANGPATH', self.get_path('icons'))
-        self.add_environment_path('MAYA_SCRIPT_PATH', self.get_path('scripts'))
-        self.add_environment_path('PYTHONPATH', self.get_path('scripts'))
+        self.add_environment_path("PYTHONPATH", self.get_path("python"))
+        self.add_environment_path("XBMLANGPATH", self.get_path("icons"))
+        self.add_environment_path("MAYA_SCRIPT_PATH", self.get_path("scripts"))
+        self.add_environment_path("PYTHONPATH", self.get_path("scripts"))
         sys.path.append(self.get_path("scripts"))
 
         for path in self._get_mll_paths(maya_version):
             logging.getLogger('kabaret.organ.maya').info("Plugin found: %r" % path)
-            self.add_environment_path('MAYA_MODULE_PATH', os.path.dirname(path))
-            self.add_environment_path('MAYA_PLUG_IN_PATH', os.path.dirname(path))
+            self.add_environment_path("MAYA_MODULE_PATH", os.path.dirname(path))
+            self.add_environment_path("MAYA_PLUG_IN_PATH", os.path.dirname(path))
 
     def _load_plugin(self, maya_version):
         plugin_version = str(self.plugin_version.get())
@@ -170,7 +170,7 @@ class VrayEnvironment(PluginEnvironment):
                 return ''
             return str(path)
 
-        self.add_environment_path("MAYA_RENDER_DESC_PATH", get_vray_path('maya_root/bin/rendererDesc'))
+        self.add_environment_path("MAYA_RENDER_DESC_PATH", get_vray_path("maya_root/bin/rendererDesc"))
         prefix = '' if vray_version >= 40000 else "_x64"
 
         os.environ['VRAY_FOR_MAYA%s_MAIN%s' % (maya_version, prefix)] = get_vray_path("maya_vray")
@@ -354,7 +354,7 @@ class VrayNextEnvironment(VrayEnvironment):
                 return ''
             return path
 
-        self.add_environment_path("MAYA_RENDER_DESC_PATH", get_vray_path('maya_root/bin/rendererDesc'))
+        self.add_environment_path("MAYA_RENDER_DESC_PATH", get_vray_path("maya_root/bin/rendererDesc"))
         os.environ['VRAY_FOR_MAYA%s_MAIN' % (maya_version,)] = get_vray_path("maya_vray")
         self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS' % (maya_version,),
                                   get_vray_path("maya_vray/vrayplugins"))
@@ -564,9 +564,9 @@ class GolaemEnvironment(PluginEnvironment):
         self.add_environment_path("PATH", get_golaem_path("bin"))
         self.add_environment_path("MAYA_PLUG_IN_PATH", get_golaem_path('plug-ins'))
         self.add_environment_path("MAYA_SCRIPT_PATH", get_golaem_path("scripts"))
-        self.add_environment_path("VRAY_PLUGINS", get_golaem_path('procedurals/vray/compatibility'))
+        self.add_environment_path("VRAY_PLUGINS", get_golaem_path("procedurals/vray/compatibility"))
         self.add_environment_path(vray_maya_variable, get_golaem_path("procedurals/vray"))
-        self.add_environment_path(vray_maya_variable, get_golaem_path('procedurals/vray/compatibility'))
+        self.add_environment_path(vray_maya_variable, get_golaem_path("procedurals/vray/compatibility"))
         self.add_environment_path("VRAY_FOR_MAYA_SHADERS", get_golaem_path("shaders"))
         self.add_environment_path("PYTHONPATH", get_golaem_path("bin"))
         self.add_environment_path("PYTHONPATH", get_golaem_path("scripts"))
@@ -612,17 +612,17 @@ class YetiEnvironment(PluginEnvironment):
         self.add_environment_path("VRAY_PLUGINS", get_yeti_path("bin"))
         self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS' % (maya_version,), get_yeti_path("bin"))
 
-        self.add_environment_path('ARNOLD_PLUGIN_PATH', get_yeti_path('bin'))
-        self.add_environment_path('MTOA_EXTENSIONS_PATH', get_yeti_path('plug-ins'))
+        self.add_environment_path("ARNOLD_PLUGIN_PATH", get_yeti_path("bin"))
+        self.add_environment_path("MTOA_EXTENSIONS_PATH", get_yeti_path('plug-ins'))
 
-        self.add_environment_path('RFM_PLUGINS_PATH', get_yeti_path('bin'))
+        self.add_environment_path("RFM_PLUGINS_PATH", get_yeti_path("bin"))
 
-        self.add_environment_path('YETI_HOME', root)
-        self.add_environment_path('YETI_DOCS', get_yeti_path('docs'))
-        self.add_environment_path('YETI_BIN', get_yeti_path('bin'))
-        self.add_environment_path('YETI_TMP', tempfile.mkdtemp())
+        self.add_environment_path("YETI_HOME", root)
+        self.add_environment_path("YETI_DOCS", get_yeti_path("docs"))
+        self.add_environment_path("YETI_BIN", get_yeti_path("bin"))
+        self.add_environment_path("YETI_TMP", tempfile.mkdtemp())
 
-        os.environ['PEREGRINEL_LICENSE'] = self.license_server.get()
+        os.environ["PEREGRINEL_LICENSE"] = self.license_server.get()
 
     def _load_plugin(self, maya_version):
         self.load_plugin('pgYetiMaya.mll')
@@ -722,7 +722,7 @@ class MayaPlugins(PluginEnvironments):
 class MayaEnvironments(EditorEnvironments):
 
     NAMESPACE = "Maya"
-    ICON = 'maya'
+    ICON = "maya"
 
     create_environment = flow.Child(AddMayaEnvironment)
 
@@ -902,7 +902,7 @@ class MayaEnvironment(Environment):
         logger = logging.getLogger('kabaret.smks_studio.maya')
         logger.info('Install %r' % supa_tools_install.__file__)
         supa_tools_install.install(self.root().session(), self.oid(),
-                                   os.environ.get('KABARET_CONTEXT_OID'))
+                                   os.environ.get("KABARET_CONTEXT_OID"))
         logger.info('%r successfully installed' % supa_tools_install.__file__)
 
     def prepare_supa_tools(self, tools=None):
@@ -911,7 +911,7 @@ class MayaEnvironment(Environment):
         import maya.utils  # @UnresolvedImport
         import third_party
 
-        tools_root = os.environ.get('SUPA_TOOLS_ROOT')
+        tools_root = os.environ.get("SUPA_TOOLS_ROOT")
 
         if tools is None:
             tools = []
@@ -932,7 +932,7 @@ class MayaEnvironment(Environment):
         import supa_tools_install  # @UnresolvedImport
 
         if os.getenv(self.SMKS_RENDER_ENV) or maya.cmds.about(batch=True):
-            supa_tools_install.install_env(['render'])
+            supa_tools_install.install_env(["render"])
         else:
             supa_tools_install.install_env()
             maya.utils.executeDeferred(self.install_supa_tools)
