@@ -246,19 +246,40 @@ class RenderManEnvironment(PluginEnvironment):
         sub_folder = "Pixar/RenderManForMaya-{}".format(self.renderman_version.get())
         return find_program_folder(sub_folder)
 
-    def _install_plugin(self, maya_version):
+    def _check_override(self):
         import maya.utils
-
-        logger = logging.getLogger('kabaret.smks_studio.maya')
-
         if self.renderman_version.has_been_overridden():
-            logging.getLogger('kabaret.organ.maya').warning("/!\\ You overrode Vray Environment/!\\ ")
+            logger = logging.getLogger('kabaret.smks_studio.maya')
+            logger.warning("/!\\ You overrode Vray Environment/!\\ ")
 
             maya.utils.executeDeferred(
                 "import maya.cmds as cmds\n"
                 "cmds.confirmDialog(title='Confirm', icon='warning',"
-                "message='/!\\\\ You overrode Vray Environment/!\\\\')"
+                "message='/!\\\\ You overrode RenderMan Environment/!\\\\')"
             )
+
+    def _configure_python_libs(self, render_man_dir):
+        logger = logging.getLogger('kabaret.smks_studio.maya')
+
+        rman_python_dir = "lib/{}/Lib/site-packages"
+        if sys.version[0] == "3":
+            if sys.version[2] == "7":
+                rman_python_dir = rman_python_dir.format("Python3.7")
+            else:
+                rman_python_dir = rman_python_dir.format("Python3.9")
+        else:
+            rman_python_dir = rman_python_dir.format("Python2.7")
+        rman_python_dir = os.path.join(render_man_dir, rman_python_dir)
+
+        if not os.path.exists(rman_python_dir):
+            logger.debug("/!\\ The path %r does not exist /!\\ " % rman_python_dir)
+
+        site.addsitedir(rman_python_dir)
+
+    def _install_plugin(self, maya_version):
+        logger = logging.getLogger('kabaret.smks_studio.maya')
+
+        self._check_override()
 
         render_man_dir = self.get_renderman_dir(maya_version)
         render_man_maya_dir = self.get_renderman_for_maya_dir(maya_version)
@@ -280,22 +301,13 @@ class RenderManEnvironment(PluginEnvironment):
         os.environ["RMANTREE"] = get_render_man_path("")
         os.environ["RFMTREE"] = get_render_man_maya_path("")
 
-        rman_python_dir = "lib/{}/Lib/site-packages"
-        if sys.version[0] == "3":
-            if sys.version[2] == "7":
-                rman_python_dir = rman_python_dir.format("Python3.7")
-            else:
-                rman_python_dir = rman_python_dir.format("Python3.9")
-        else:
-            rman_python_dir = rman_python_dir.format("Python2.7")
-        rman_python_dir = get_render_man_path(rman_python_dir)
-        site.addsitedir(rman_python_dir)
+        self._configure_python_libs(render_man_dir)
 
         self.add_environment_path(
             "PATH",
             get_render_man_path("bin") + ';'
             + get_render_man_path("lib") + ';'
-            + get_render_man_maya_path("lib/{}".format(maya_version)) + ';'
+            + get_render_man_maya_path("lib/{}".format(maya_version))
         )
         self.add_environment_path("MAYA_PLUG_IN_PATH", get_render_man_maya_path("plug-ins"))
         self.add_environment_path("MAYA_SCRIPT_PATH", get_render_man_maya_path("scripts"))
