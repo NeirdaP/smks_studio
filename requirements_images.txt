@@ -1,0 +1,2 @@
+OpenImageIO == 2.2.18.0; python_version >="3.6"
+numpy == 1.22.3

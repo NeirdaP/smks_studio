@@ -508,6 +508,33 @@ def get_app_data_folder(subfolder=''):
     return folder
 
 
+def find_program_folder(sub_folder):
+    """
+    Seek the sub_folder into some folder intended for softwares.
+    For now at supamonks it should into one of these:
+    C:/software, C:/, D:/, Windows program folders, I:/bin
+
+    :param sub_folder:
+    :return: if a folder is found, return its path, empty string otherwise
+    """
+    import platform
+
+    system = platform.system().lower()
+    if 'win' in system:
+        folders = [
+            "C:\\software", "D:\\", "C:\\", os.environ["PROGRAMDATA"],
+            os.environ["PROGRAMFILES(X86)"], "I:\\bin"
+        ]
+    else:
+        raise NotImplementedError("Not implemented this OS")
+
+    for f in folders:
+        folder = os.path.join(f, sub_folder)
+        if os.path.exists(folder):
+            return folder
+    return ""
+
+
 def open_file_manager(filepath):
     import subprocess
     import platform

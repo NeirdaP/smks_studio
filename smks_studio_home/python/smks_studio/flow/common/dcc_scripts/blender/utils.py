@@ -1135,7 +1135,7 @@ def get_roots_from_collection(collection):
         to_visit = new_cols
 
     if not roots:
-        to_visit = [collection]
+        to_visit = [collection]  # list[bpy.types.Collection]
         while not roots and to_visit:
             new_cols = []
 

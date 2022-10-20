@@ -32,7 +32,7 @@ class MayaModAlembic(MayaAlembicBaked):
     FAMILY = 'MeshExport'
 
     export_origin = flow.Param("Maya").ui(editable=False)
-    scale_info = flow.Param(0.1).ui(editable=False)
+    scale_info = flow.Param(1).ui(editable=False)
 
 
 class SetupProduct(MayaProduct):
