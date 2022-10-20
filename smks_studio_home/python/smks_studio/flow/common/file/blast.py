@@ -631,10 +631,8 @@ class PublishBlastAction(flow.Action):
         log.info('Sending blast to server ended\nprogress:100')
 
         if blast_folder.can_publish()[0]:
-            print("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
             blast_folder.do_publish(publish_message, also_validate=True)
         else:
-            print("PROUUUUUUUUUUUUUUUUUUUUUUT")
             blast_folder.do_validate_last_version()
 
         task_tracker = self._blast.get_task().task_tracker
