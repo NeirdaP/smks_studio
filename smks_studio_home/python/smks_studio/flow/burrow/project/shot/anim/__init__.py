@@ -32,7 +32,7 @@ from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor, 
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_kabaret.flow import indexed_relation
-from smks_studio.flow.common.action.maya_client_actions import SupaSaveClientAction, SetStatusToWipAction
+from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClientAction, SetStatusToWipAction
 from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.supa_nexus.dpa.file.work_file import PublishAll
 from smks_kabaret.flow import SmksRelative
@@ -425,7 +425,7 @@ class AnimTaskTypeChoice(SmksChoiceValue):
         return status_obj.is_connected()
 
 
-class AnimSupaSave(SupaSaveClientAction):
+class AnimSupaSave(MayaSupaSaveClientAction):
     """
     We override supa save as we need to specify what status task to change as Anim has multiple task trackers
     """
@@ -455,8 +455,15 @@ class BaseMayaAnimWork(MayaWork):
         settings["end"] = last
         return settings
 
-    def build(self, job, worker):
+    def pre_build_work(self):
+        from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
         self._task.inputs.update_from_casting()
+        if self._shot.get_settings().global_settings.use_one_cam_per_sequence.get():
+            cam = self.root().project().assets.get_default_cam()
+            input = self._task.inputs.add_input_from_asset(cam)
+            input.actor.set_actor_type(MayaAnimActor)
+
+    def build(self, job, worker):
         super(BaseMayaAnimWork, self).build(job, worker)
         self.touch()
 

@@ -120,6 +120,7 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
         import tempfile
         import os
         import logging
+        import gazu
         from time import strftime, gmtime
         # Get all relative shots name and start/end frame and loop over it
 
@@ -135,7 +136,7 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
         meta_files = glob.glob1(directory, "*.meta")
         meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
         logger = logging.getLogger("kabaret.smks_studio")
-
+        layout_task_name = project.admin.production_tracker.layout_task_name.get()
         shots_map = self._shot.shots
         for status, shots in shots_by_status.items():
             for shot in shots:
@@ -148,9 +149,11 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                 last = shot.montage.last.get() + start_sequence - 1
                 duration = (last - start) + 1  # Take in count the first frame
 
-                task_status = self._task.task_tracker.get_tracked_task(task_name)
-                prod_tracker_id = task_status.get_prod_tracker_id()
-                if not prod_tracker_id:
+                shot_id = shot.get_prod_tracker_id()
+                task_type = gazu.task.get_task_type_by_name(layout_task_name)
+                try:
+                    prod_tracker_id = gazu.task.get_task_by_name(shot_id, task_type)["id"]
+                except Exception as e:
                     logger.warning("'{}' was not found for '{} - {} - {}'".format(task_name,
                                                                                   film_name,
                                                                                   sequence_name,
@@ -301,7 +304,7 @@ class MayaAnimBlastProduct(MayaProduct):
                                  ('DepthOfFieldDisplayOption', False), ('AntiAliasingDisplayOption', False)]
         hud_options = {'blockSize': u'small', 'text_color': (0.6, 0.6, 0.6), 'text_background': None,
                              'labelFontSize': u'large'}
-        return manager.blast(type=playblast_manager.SEQ, camera=camera, sounds=sounds, start=start, end=end,
+        return manager.blast(blast_type=playblast_manager.SEQ, camera=camera, sounds=sounds, start=start, end=end,
                              width=width, height=height, scale=1, bg_color=None,
                              display_types=display_types, display_options=display_options, hud_options=hud_options)
 

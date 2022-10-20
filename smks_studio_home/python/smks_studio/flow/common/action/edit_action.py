@@ -316,7 +316,7 @@ class EditAction(SmksAction):
             popen = subprocess.Popen(command_args, env=env)  # Not windows
         else:
             try:
-                popen = subprocess.Popen(command_args, env=env, startupinfo=si)
+                popen = subprocess.Popen(command_args, env=env, startupinfo=si, shell=True)
             except OSError as e:
                 popen = subprocess.Popen(command_args, env=env)
 

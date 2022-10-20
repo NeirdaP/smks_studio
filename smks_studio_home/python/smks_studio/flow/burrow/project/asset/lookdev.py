@@ -20,31 +20,6 @@ from smks_studio.flow.burrow.work_files.maya.lookdev import MayaLookdevWork
 from smks_studio.flow.common.task.status import TaskTracker
 
 
-class LookdevMayaProduct(MayaProduct):
-    FAMILY = "LookdevProduct"
-
-    def build(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        super(LookdevMayaProduct, self).build(job, worker)
-        job.set_progress(0, 100, "Initialize")
-
-        maya_utils.save_scene(scene_filename=self.file.working_path(), messager=worker.message)
-
-        job.set_progress(80, 100, "Publishing Product")
-        try:
-            message = job.publish_message.get()
-        except AttributeError:
-            message = ""
-        if not message:
-            message = "Initialize Product"
-
-        if job.do_publish.get():
-            self.file.do_publish(message, job.do_validate.get())
-
-        job.set_progress(100, 100, "Product Published")
-
-
 class LookdevBlenderProduct(BlenderProduct):
     FAMILY = 'LookdevProduct'
 
@@ -60,9 +35,11 @@ class LookdevBlenderProduct(BlenderProduct):
         utils.remove_all()
 
         if main_source:
-            imported = utils.append_blender_objects(main_source.get_direct_read_path(),
-                                                    collection_pattern="*%s*:MODEL*" % self._asset.name(),
-                                                    messager=worker.message)
+            imported = utils.append_blender_objects(
+                main_source.get_direct_read_path(),
+                collection_pattern="*%s*:MODEL*" % self._asset.name(),
+                messager=worker.message
+            )
 
         vs_system = self.root().project().versioning_system()
         version = vs_system.get_next_version(self.file)
@@ -76,6 +53,14 @@ class LookdevBlenderProduct(BlenderProduct):
                 object.name = default_namespace + object.name
             if '.' not in object.name:
                 object.name = object.name + '.001'
+
+        for collection in bpy.data.collections:
+            for object in collection.objects:
+                if not object.parent:
+                    continue
+                if collection not in object.parent.users_collection:
+                    print("Clean dirty parent {} -> {}".format(object.name, object.parent))
+                    object.parent = None
 
         utils.save_scene(filepath=self.file.working_path(), messager=worker.message)
         job.set_progress(80, 100, "Publishing Product")

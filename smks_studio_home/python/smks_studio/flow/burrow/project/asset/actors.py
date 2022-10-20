@@ -348,12 +348,21 @@ class MayaActor(MayaProduct):
                 return self._task.inputs.add_input_from_product(product)
         return None
 
+    def get_mod_input(self):
+        from .mod import ModTask, ModAlembic
+        mod_task = self._asset.get_task_of_type(ModTask)
+        if mod_task:
+            product = mod_task.get_product_of_type(ModAlembic)
+            if product:
+                return self._task.inputs.add_input_from_product(product)
+        return None
+
     def pre_make_product(self):
         setup_input = self.get_setup_input()
         if setup_input:
             self.main_source.set(setup_input)
             return
-        lookdev_input = self.get_lookdev_input()
+        lookdev_input = self.get_mod_input()
         if lookdev_input:
             self.main_source.set(lookdev_input)
 
@@ -519,7 +528,7 @@ class MayaActor(MayaProduct):
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
 
-            if main_source.get_direct_read_path().endswith(".fbx"):
+            if main_source.get_direct_read_path().endswith(".abc"):
                 utils.apply_transforms(utils.ls("|*"))
                 utils.remove_transforms(utils.ls("*"))
                 utils.apply_transforms(utils.ls("*"))
@@ -608,7 +617,7 @@ class MayaLayoutActor(MayaActor):
         else:
             dimension = self.process_actor_dimension(meshes, worker)
             world_ctrl = actorize(meshes, size=max(dimension[0], dimension[2]),
-                                  add_anim_grp=False, add_root_grp=True,
+                                  add_anim_grp=False, add_setup_root_grp=True,
                                   add_vray_attr=False, add_bksn=False, add_fly=True)
             world_ctrl = [str(ctrl) for ctrl in world_ctrl]
             new_meshes = cmds.listRelatives(world_ctrl, allDescendents=True, f=True)
@@ -753,7 +762,7 @@ class MayaGPUActor(MayaActor):
             worker.message("Cannot find controllers, use SMKS Core Actorization")
             dimension = self.process_actor_dimension(source_path, worker)
             world_ctrl = actorize([cache_node], size=max(dimension[0], dimension[2]),
-                                  add_anim_grp=False, add_root_grp=True,
+                                  add_anim_grp=False, add_setup_root_grp=True,
                                   add_vray_attr=False, add_bksn=False, add_fly=True)
             world_ctrl = [str(ctrl) for ctrl in world_ctrl]
         utils.lock_transforms(cache_node)
