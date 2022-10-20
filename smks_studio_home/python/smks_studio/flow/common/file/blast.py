@@ -595,7 +595,7 @@ class PublishBlastAction(flow.Action):
         import shutil
         log = logging.getLogger('kabaret.smks_studio.maya')
 
-        publish_message = "(Blast version: {}) - {}".format(next_version, blast_info["publish_message"])
+        publish_message = "(Blast version: {}) {}".format(next_version, blast_info["publish_message"])
         shots_by_status = blast_info["shots_by_status"]
         status = blast_info["status"]
         task_type = blast_info["task_type"]
@@ -631,8 +631,10 @@ class PublishBlastAction(flow.Action):
         log.info('Sending blast to server ended\nprogress:100')
 
         if blast_folder.can_publish()[0]:
+            print("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
             blast_folder.do_publish(publish_message, also_validate=True)
         else:
+            print("PROUUUUUUUUUUUUUUUUUUUUUUT")
             blast_folder.do_validate_last_version()
 
         task_tracker = self._blast.get_task().task_tracker
@@ -693,15 +695,15 @@ class PublishBlastAction(flow.Action):
 
         # Publish the scene with the auto versions
         anim_scene = self._blast.get_scene()
-        locker, is_you = vs_system.get_locker(anim_scene)
+        can_publish = anim_scene.can_publish()[0]
 
         # Get the blast version
         blast_folder = self._blast.folder
         next_version = blast_folder.compute_new_version(default_prefix='B')
 
-        if locker:
+        if can_publish:
             try:
-                anim_scene.do_publish("(Blast version: {}) - {}".format(next_version, publish_message), validate)
+                anim_scene.do_publish("(Blast version: {}) {}".format(next_version, publish_message), validate)
             except Exception as e:
                 raise Exception('ERROR WHILE PUBLISHING ANIM SCENE WITH BLAST: %r' % e)
 
