@@ -148,12 +148,25 @@ class PluginEnvironment(flow.Object):
             self._load_plugin(maya_version)
 
     def _install_plugin(self, maya_version):
+        """
+        Called at the start of Maya and before the loading of the GUI.
+        Should configure Maya or set env variables to make the plugin
+        available and to make it work
+        """
         raise NotImplementedError()
 
     def _load_plugin(self, maya_version):
         pass
 
     def status(self, editor_version):
+        """
+        Check if the plugin will work. Especially check if needed path
+        exists.
+
+        :return: Return a boolean which tell if it should work and a string
+        explaining why
+        :rtype: (bool, str)
+        """
         return True, "Ready"
 
     def copy(self, other_env):
