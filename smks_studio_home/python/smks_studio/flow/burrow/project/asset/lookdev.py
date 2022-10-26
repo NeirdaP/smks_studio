@@ -4,16 +4,21 @@
 import os
 
 from kabaret import flow
-
 from smks_kabaret.flow import indexed_relation
-from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
+from smks_studio.flow.burrow.products.asset_description.blender import (
+    BlenderAssetDescription,
+)
 from smks_studio.flow.burrow.products.blender import BlenderProduct
-from smks_studio.flow.burrow.products.blender.attributes_json import BlenderAttributesJsonProduct
+from smks_studio.flow.burrow.products.blender.attributes_json import (
+    BlenderAttributesJsonProduct,
+)
 from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
 from smks_studio.flow.burrow.products.images.render import BlenderLookdevRenderProduct
 from smks_studio.flow.burrow.products.maya import MayaProduct
-from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
+from smks_studio.flow.burrow.products.scene_description.blender import (
+    BlenderSceneDescription,
+)
 from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
 from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
 from smks_studio.flow.burrow.work_files.maya.lookdev import MayaLookdevWork
@@ -144,7 +149,7 @@ class LookdevTask(AssetDispatcherTask):
 
     def available_product_types(self):
         return [BlenderFBXforSubstance, BlenderModellingFBX, BlenderLookdevRenderProduct,
-                LookdevBlenderProduct, LookdevMayaProduct, BlenderSceneDescription, BlenderAttributesJsonProduct]
+                LookdevBlenderProduct, BlenderSceneDescription, BlenderAttributesJsonProduct]
 
     def _create_lookdev_outputs(self, from_work):
         self.ensure_product_from_work(from_work, self.get_product_type_from_dcc(), wait_timeout=7)
@@ -155,9 +160,13 @@ class LookdevTask(AssetDispatcherTask):
 
         from . import SetTask
         from .actors import (
-            ActorizationTask, BlenderActorRenderHI, BlenderActorRenderMD,
-            BlenderActorRenderLO, BlenderActorRenderMDLO, BlenderActorRenderMDHI,
-            SceneDescriptionActor
+            ActorizationTask,
+            BlenderActorRenderHI,
+            BlenderActorRenderLO,
+            BlenderActorRenderMD,
+            BlenderActorRenderMDHI,
+            BlenderActorRenderMDLO,
+            SceneDescriptionActor,
         )
 
         super(LookdevTask, self).on_validate(validated)
