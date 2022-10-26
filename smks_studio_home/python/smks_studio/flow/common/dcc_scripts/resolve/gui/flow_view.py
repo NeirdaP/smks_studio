@@ -1,106 +1,151 @@
-import functools
-import os
-from pprint import pprint
-
-import six
 from kabaret.app import resources
-from kabaret.app.ui.view import ViewMixin
-from .utils import make_vertical_layout, make_horizontal_layout
+from qtpy import QtWidgets, QtCore
+from kabaret.app.ui.gui.widgets.flow.flow_view import CustomPageHost
+from smks_kabaret.app.ui.gui.widgets.flow.flow_view import SmksDialogView
+
+from smks_kabaret.app.ui.gui.widgets.flow.flow_view import SmksFlowContextView
+from smks_kabaret.app.ui.gui.widgets.flow.flow_form import SmksFlowForm, SmksActionField
 
 
-class ResolveFlowView(ViewMixin):
+class ResolveActionField(SmksActionField):
+    def build(self):
+        tree = self.treeWidget()
+        self.button = QtWidgets.QPushButton('%s' % (self._label,), tree)
+        self.setItemWidget(0, self.button)
+        self.button.clicked.connect(self.show_action_dialog)
+        icon = self._get_config_icon()
+        if icon is not None:
+            self.button.setIcon(icon)
 
-    WIN_ID = "Kabaret Context"  # should be unique for single instancing
+        if self.ui_config.get('tooltip'):
+            self.button.setToolTip(self.ui_config.get('tooltip'))
+            self.button.setStatusTip(self.ui_config.get('tooltip'))
+        self.setSizeHint(0, QtCore.QSize(100, 50))
+        self.button.setMaximumHeight(40)
+        self.button.setStyleSheet(
+            "border-radius: 20px;"
+        )
 
-    @classmethod
-    def view_type_name(cls):
-        return "FlowView"
 
-    @classmethod
-    def get_context_oid(cls):
-        return os.environ.get('KABARET_CONTEXT_OID')
+class ResolveFlowForm(SmksFlowForm):
 
-    def __init__(self, session, view_id, *args, **kwargs):
-        super(ResolveFlowView, self).__init__(session, view_id)
-        self._dialogs = dict()
-        self._main_window_manager = session.main_window_manager
+    def __init__(self, page, parent):
+        super(ResolveFlowForm, self).__init__(page, parent)
+        self.setIndentation(0)
+        self.form_building_ended.connect(self._update_dialog_size)
+        self.setSelectionMode(self.NoSelection)
 
-        self._loop_running = False
-        self.ui_dispatcher = None
-        self.window = None
-        self._context_oid = self.get_context_oid()
-        self._current_oid = self._context_oid
-        self._config = {
-            "show_hidden_relations": False,
-            "show_protected_relations": False,
-        }
+    def _update_dialog_size(self):
+        margins = self.window().contentsMargins()
+        size = self.sizeHint()
+        size.setHeight(size.height()*1.1+margins.bottom()*4+10)
+        self.window().resize(size)
+
+    def create_field(self, parent_item, related_oid, name,
+                     relation_type, is_action, is_map, ui_config):
+        session = self.page.session
+        if is_action:
+            return ResolveActionField(parent_item, session, related_oid, ui_config)
+        return super(ResolveFlowForm, self).create_field(parent_item, related_oid, name,
+                                                      relation_type, is_action, is_map, ui_config)
+
+
+class ResolveFlowPage(QtWidgets.QWidget):
+
+    def __init__(self, parent, view, start_oid, root_oid):
+        super(ResolveFlowPage, self).__init__(parent)
+
+        self._current_oid = start_oid
+        self._current_oid = root_oid
+
+        self.view = view
+        self.session = view.session
+
+        self.custom_page_host = CustomPageHost(self)
+        self.custom_page_host.hide()
+        self.form = ResolveFlowForm(self, self)
+
+        lo = QtWidgets.QVBoxLayout()
+        lo.setContentsMargins(0, 0, 0, 0)
+        lo.setSpacing(0)
+        self.setLayout(lo)
+        lo.addWidget(self.form, 100)
+        lo.addWidget(self.custom_page_host, 100)
+
+        self._source_view_id = None
+
+    def root_oid(self):
+        return self._root_oid
 
     def current_oid(self):
         return self._current_oid
 
-    def _get_icon(self, icon_name, resource_folder='icons.flow'):
-        if isinstance(icon_name, six.string_types):
-            icon_ref = (resource_folder, icon_name)
-        else:
-            icon_ref = icon_name
-        try:
-            icon = resources.get(*icon_ref)
-        except resources.NotFoundError as err:
-            self.session.log_debug("WARNING: RESOURCE NOT FOUND: %r" % (err,))
-            return None
-        return icon
+    def set_source_view_id(self, source_view_id):
+        '''
+        Used by run_action to find affected vie by stuffs like 'goto' request
+        '''
+        self._source_view_id = source_view_id
 
-    def _get_config_icon(self, ui_config):
-        icon_name = ui_config.get('icon', 'object')
-        if not icon_name:
-            return None
-        return self._get_icon(icon_name)
+    def open(self, oid):
+        self._current_oid = self.session.cmds.Flow.resolve_path(oid)
+        self.refresh()
 
-    def _run_action(self, action_oid, button, *args):
-        from .. import utils
+    def goto(self, oid):
+        self._current_oid = self.session.cmds.Flow.resolve_path(oid)
+        self.refresh()
 
-        fusion = utils.get_fusion_object()
-        ui = fusion.UIManager
+    def goto_connected(self, oid):
+        self._current_oid = self.session.cmds.Flow.resolve_path(oid)
+        self.refresh()
 
-        try:
-            self._dialogs[action_oid]
-        except KeyError:
-            pass
-        else:
-            self._dialogs[action_oid].Close()
-            del self._dialogs[action_oid]
+    def show_action_dialog(self, action_oid):
+        if not self.session.cmds.Flow.action_needs_dialog(action_oid):
+            self.run_action(action_oid, None)
+            return
 
-        dialog = self.ui_dispatcher.AddDialog(
-            {
-                'ID': "MessageInfo",
-                'WindowTitle': "MessageInfo",
-            },
-            ui.VGroup([
-                ui.Label({'ID': 'label_1', 'Text': 'My text'})
-            ])
+        dialog = SmksDialogView(
+            self.session,
+            view_id=None,
+            source_view_id=self.view.view_id(),
+            parent_widget=self.view,
+            start_oid=action_oid,
+            root_oid=action_oid,
+            form_config=self.form.config()
         )
-        dialog.Exec()
+        dialog.flow_page.setStyleSheet("""
+        QAbstractButton {
+            height: 30px;
+            border-radius: 15px;
+        }
+        """)
+        dialog.setMinimumSize(200, 150)
+        dialog.show()
 
-        try:
-            result = self.session.cmds.Flow.run_action(action_oid, button)
-        except Exception:
-            import traceback
-            traceback.print_exc()
-            raise RuntimeError("Cannot Run action {}".format(action_oid))
+    def run_action(self, action_oid, button):
+
+        result = self.session.cmds.Flow.run_action(action_oid, button)
         result = result or {}
 
         if result.get('refresh', False):
-            pass
+            self.refresh()
 
         goto_oid = result.get('goto')
         if goto_oid is not None:
-            view_type_name = result.get('goto_target_type', 'FlowView')
+            target = result.get('goto_target', self._source_view_id)
+            if target is None:
+                target = self.view.view_id()
+            view_type_name = result.get('goto_target_type', 'Flow')
             view = self.session.find_view(
                 view_type_name=view_type_name,
+                view_id=target
             )
             if view is None:
+                new_view_id = None
+                if target != '_NEW_':
+                    new_view_id = target
                 view = self.session.add_view(
-                    view_type_name=view_type_name
+                    view_type_name=view_type_name,
+                    view_id=new_view_id
                 )
             view.goto_request(goto_oid)
 
@@ -110,255 +155,64 @@ class ResolveFlowView(ViewMixin):
             return
 
         if action_oid == self.current_oid() and result.get('close', True):
-            self.on_action_result_close()
+            self.view.on_action_result_close()
 
-    def trigger_action(self, action_oid, *args):
-        import DaVinciResolveScript as bmd
+    def clear(self):
+        self.form.clear()
 
-        from .. import utils
+    def refresh(self):
+        oid = self.current_oid()
+        view_title = self.session.cmds.Flow.get_source_display(oid)
+        self.view.set_view_title(view_title)
 
-        if not self.session.cmds.Flow.action_needs_dialog(action_oid):
-            self._run_action(action_oid, None)
-            return
-        try:
-            self.make_dialog(action_oid)
-        except Exception:
-            import traceback
-            traceback.print_exc()
-            raise
+        self.clear()
 
-    def _create_window(self):
-        from .. import utils
-        import DaVinciResolveScript as bmd
-
-        fusion = utils.get_fusion_object()
-        resolve = utils.get_resolve_object()
-        ui = fusion.UIManager
-
-        self._loop_running = False
-        self.ui_dispatcher = bmd.UIDispatcher(ui)
-
-        self.window = {
-            'ID': self.WIN_ID,
-            'WindowTitle': self.WIN_ID,
-            'Geometry': {1: 100, 2: 100, 3: 500, 4: 300},
-        }
-
-        oid = self._context_oid
-
-        relations, mapped_names = self.session.cmds.Flow.ls(
-            oid,
-            show_hidden=self._config['show_hidden_relations'],
-            show_protected=self._config['show_protected_relations'],
-            context='Flow.details'
-        )
-
-        last_group = None
-        # group_items = {None: parent_item}
-        create_groups = self._config.get('group_relations', False)
-        maps = []
-
-        widgets = []
-        actions = dict()
-
-        for (
-                related_oid, relation_name, relation_type,
-                is_action, is_map, ui_config,
-        ) in relations:
-            if create_groups:
-                group = ui_config.get('group')
-                if group != last_group:
-                    last_group = group
-
-            label = ui_config.get('label')
-            if label is None:
-                label = relation_name.replace('_', ' ').title()
-
-            icon = self._get_config_icon(ui_config)
-
-            if is_action:
-                print(relation_name)
-                widgets.append(ui.Button({'ID': relation_name, 'Text': label, "Icon": icon}))
-                actions[relation_name] = related_oid
-
-            elif is_map:
-                pass  # NotImplemented
-
-            elif relation_type in ('Param', 'Computed'):
-                pass  # NotImplemented
-
-            elif relation_type == 'Child':
-                pass  # NotImplemented
-
-            elif relation_type == 'Parent':
-                pass  # NotImplemented
-
-            elif relation_type == 'Connection':
-                pass  # NotImplemented
-            else:
-                raise ValueError(
-                    'Unsupported relation %r under %r' % (relation_type, oid)
-                )
-
-        def on_close(*args):
-            self.ui_dispatcher.ExitLoop()
-
-        self.window[1] = make_vertical_layout(ui, "KabaretMainLayout", widgets)
-        print(self.window)
-        pprint(self.window)
-        self.window = self.ui_dispatcher.AddWindow(self.window)
-
-        for action_id, oid in actions.items():
-            self.window.On[action_id].Clicked = functools.partial(self.trigger_action, oid)
-        self.window.On[self.window.ID].Close = on_close
-
-    def show(self):
-        if not self.window:
-            self._create_window()
-        self.window.Show()
-        if not self._loop_running:
-            self.ui_dispatcher.RunLoop()
-            self._loop_running = True
-
-    def ensure_visible(self):
-        self.show()
-
-    def on_hide(self):
-        '''
-        Called when the view's dock is hidden.
-        Beware that consecutive hide/show happens when floating a view...
-        '''
-        pass
-
-    def on_show(self):
-        '''
-        Called when the view's dock is shown.
-        Beware that consecutive hide/show happens when floating a view...
-        '''
-        pass
-
-    def delete_view(self):
-        pass
-
-    def _apply_choice_value(self, widget, related_oid, *args):
-        from smks_studio.flow.common.dcc_scripts.resolve import utils
-        fusion = utils.get_fusion_object()
-        ui = fusion.UIManager
-
-        # resolve widget are not instanced locally, so we manage this with names
-        if widget.ClassName == "UIComboBox":
-            self.session.cmds.Flow.set_value(related_oid, widget.CurrentText)
+        ui = self.session.cmds.Flow.get_object_ui(oid)
+        custom_page = ui.get('custom_page')
+        if custom_page:
+            self.custom_page_host.host(oid, custom_page)
+            self.form.hide()
         else:
-            self.session.cmds.Flow.set_value(related_oid, widget.Text)
+            self.custom_page_host.unhost()
+            self.form.show()
+            self.form.build_roots(oid)
 
-    def make_dialog(self, action_oid):
-        from smks_studio.flow.common.dcc_scripts.resolve import utils
+    def receive_event(self, event, data):
+        if event == 'flow_touched':
+            oid = data['oid']
+            self.custom_page_host.dispatch_touch_event(oid)
+            root = self.form.invisibleRootItem()
+            for i in range(root.childCount()):
+                item = root.child(i)
+                item.on_touch_event(oid=oid)
 
-        fusion = utils.get_fusion_object()
-        ui = fusion.UIManager
-        oid = action_oid
 
-        dialog = {
-            'ID': oid,
-            'WindowTitle': oid,
-            'Geometry': {1: 150, 2: 150, 3: 400, 4: 200},
-        }
+class ResolveFlowView(SmksFlowContextView):
 
-        buttons = self.session.cmds.Flow.get_action_buttons(oid)
+    def build_top(self, top_parent, top_layout, header_parent, header_layout):
+        self.menubar.setVisible(False)
 
-        relations, mapped_names = self.session.cmds.Flow.ls(
-            oid,
-            show_hidden=self._config['show_hidden_relations'],
-            show_protected=self._config['show_protected_relations'],
-            context='Flow.details'
+    def apply_skin(self):
+        from .utils import get_resolve_stylesheet
+        from smks_studio.resources import font as _  # mandatory for getting lexend
+
+        self.flow_page.form.setStyleSheet(get_resolve_stylesheet())
+        from qtpy import QtGui
+        id = QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'lexend'))
+        font = QtGui.QFont(QtGui.QFontDatabase.applicationFontFamilies(id)[0], 9)
+        self.setFont(font)
+
+    def build_page(self, main_parent):
+
+        self.flow_page = ResolveFlowPage(
+            main_parent, self, self._start_oid, self._root_oid
         )
 
-        last_group = None
-        # group_items = {None: parent_item}
-        create_groups = self._config.get('group_relations', False)
-        maps = []
+        lo = QtWidgets.QVBoxLayout()
+        lo.setContentsMargins(0, 0, 0, 0)
+        lo.addWidget(self.flow_page)
+        self.flow_page.show()
 
-        widgets = []
-        actions = dict()
-
-        for (
-                related_oid, relation_name, relation_type,
-                is_action, is_map, ui_config,
-        ) in relations:
-            if create_groups:
-                group = ui_config.get('group')
-                if group != last_group:
-                    last_group = group
-
-            label = ui_config.get('label')
-            if label is None:
-                label = relation_name.replace('_', ' ').title()
-
-            icon = self._get_config_icon(ui_config)
-
-            if relation_type in ('Param', 'Computed'):
-                value = self.session.cmds.Flow.get_value(related_oid)
-
-                if ui_config.get("editor_type") in ("choice", "choices"):
-                    combo_box = ui.ComboBox({'ID': relation_name, 'Text': label,
-                                 'Events': {'CurrentIndexChanged': True}})
-                    choices = self.session.cmds.Flow.get_value_choices(related_oid)
-                    combo_box.AddItems([""] + list(choices))
-                    combo_box.CurrentText = value
-                    widgets.append(make_horizontal_layout(
-                        ui, relation_name + "Layout", [ui.Label({"Text": label}), combo_box]
-                    ))
-                elif ui_config.get("editor_type") in ("label",):
-                    label = ui.Label({'ID': relation_name, 'Text': ui_config.get("label") or value,
-                                 'Events': {'EditingFinished': True}})
-                    widgets.append(label)
-                else:
-                    line_edit = ui.LineEdit({'ID': relation_name, 'Text': value,
-                                 'Events': {'EditingFinished': True}})
-                    widgets.append(line_edit)
-            else:
-                raise ValueError(
-                    'Unsupported relation %r under %r' % (relation_type, oid)
-                )
-
-        ui_buttons = []
-
-        for button in self.session.cmds.Flow.get_action_buttons(oid):
-            ui_buttons.append(ui.Button({'ID': button, 'Text': button}))
-
-        ui_buttons = make_horizontal_layout(ui, "DialogButtons", ui_buttons)
-        ui_buttons["Weight"] = 1
-        widgets.append(ui_buttons)
-
-        dialog[1] = make_vertical_layout(ui, "KabaretDialog", widgets)
-        print(dialog)
-        # ui_dispatcher = bmd.UIDispatcher(ui)
-        dialog = self.ui_dispatcher.AddWindow(dialog)
-
-        def on_close(*args):
-            dialog.Hide()
-            dialog.DeleteLater()
-
-        # for action_id, oid in actions.items():
-        #     self.window.On[action_id].Clicked = functools.partial(self.trigger_action, oid)
-
-        for button in self.session.cmds.Flow.get_action_buttons(oid):
-            dialog.On[button].Clicked = functools.partial(self._run_action, action_oid, button)
-
-        for (related_oid, relation_name, relation_type, _, _, ui_config) in relations:
-            if relation_type in ('Param', 'Computed'):
-                if ui_config.get("editor_type") in ("choice", "choices"):
-                    dialog.On[relation_name].CurrentIndexChanged = functools.partial(
-                        self._apply_choice_value, dialog.Find(relation_name), related_oid
-                    )
-                elif ui_config.get("editor_type") in ("label",):
-                    pass
-                else:
-                    dialog.On[relation_name].EditingFinished = functools.partial(
-                        self._apply_choice_value, dialog.Find(relation_name), related_oid
-                    )
-
-        dialog.On[dialog.ID].Close = on_close
-
-        self._dialogs[action_oid] = dialog
-        dialog.Show()
+        main_parent.setLayout(lo)
+        self.flow_page.refresh()
+        self.apply_skin()

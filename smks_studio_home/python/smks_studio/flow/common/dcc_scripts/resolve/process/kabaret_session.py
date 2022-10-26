@@ -4,6 +4,9 @@ import os
 from kabaret.app.session import KabaretSession
 from smks_kabaret.flow.actors import SmksFlow
 
+from ..utils import install_resolve_api
+
+
 SESSION = None
 
 
@@ -31,8 +34,9 @@ class SmksResolveSession(KabaretSession):
         self.main_window_manager = None
         self.tick_every_ms = tick_every_ms
         self.kabaret_context = None
-        self.SESSION_timer = None
         self._end_callback_id = None
+        self._message_box_handler = None
+        self._session_timer = None
 
     def install_kabaret_menu(self):
         pass
@@ -53,16 +57,6 @@ class SmksResolveSession(KabaretSession):
         if context_oid:
             self.kabaret_context = self.get_actor('Flow').get_object(context_oid)
 
-    def start_log(self, debug):
-        import logging
-
-        smks_logger = logging.getLogger('kabaret.smks_studio')
-
-        if debug:
-            smks_logger.setLevel(logging.DEBUG)
-
-        smks_logger.debug("Start smks logging !")
-
     def load_context(self):
         if self.kabaret_context:
             print("CONTEXT LOADING %r" % self.kabaret_context.oid())
@@ -74,25 +68,37 @@ class SmksResolveSession(KabaretSession):
                 self.kabaret_context.on_resolve_load()
             print("-----------------------------------------------")
 
+    def start_log(self, debug):
+        from smks_studio.flow.common.dcc_scripts.resolve.gui.kabaret_gui import ResolveMessageBoxLogger
+        import logging
+
+        smks_logger = logging.getLogger('kabaret.smks_studio')
+
+        self._message_box_handler = ResolveMessageBoxLogger(self.main_window_manager)
+        self._message_box_handler.setLevel(logging.INFO)
+        smks_logger.addHandler(self._message_box_handler)
+
+        if debug:
+            smks_logger.setLevel(logging.DEBUG)
+
+        smks_logger.debug("Start smks logging !")
+
     def start(self, debug=False):
-        from smks_studio.flow.common.dcc_scripts.resolve.gui.kabaret_gui import \
-            ResolveWindowManager
+        from qtpy import QtCore
+        from smks_studio.flow.common.dcc_scripts.resolve.gui.kabaret_gui import ResolveWindowManager
 
-        self.register_view_types()
-
+        self.start_log(debug)
         if not self.main_window_manager:
             self.main_window_manager = ResolveWindowManager(self)
             self.main_window_manager.install()
+            if self._message_box_handler:
+                self._message_box_handler.set_window_manager(self.main_window_manager)
 
-    def resolve_quit_callback(self, *args):
-        from smks_kabaret.flow.actors import Run_Action
-        Run_Action.save_analytics()
+        view = show_kabaret_context()
 
-    def close(self):
-        from smks_kabaret.flow.actors import Run_Action
-
-        self.SESSION_timer.stop()
-        Run_Action.save_analytics()
+        self._session_timer = QtCore.QTimer(view)
+        self._session_timer.timeout.connect(self.tick)
+        self._session_timer.start(self.tick_every_ms)
 
     def tick(self):
         super(SmksResolveSession, self).tick()
@@ -113,8 +119,6 @@ class SmksResolveSession(KabaretSession):
 
 
 def install_kabaret_client():
-    from smks_kabaret.flow.user import UserType
-
     global SESSION
 
     print('Installing Kabaret Embedded Session')
@@ -122,12 +126,33 @@ def install_kabaret_client():
     SESSION = SmksResolveSession(session_name="SmksResolve")
     SESSION.cmds.Cluster.connect_from_env()
 
-    try:
-        current_user = SESSION.cmds.Flow.current_user()
-    except AttributeError:
-        debug = False
-    else:
-        debug = UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.SUP)
-
-    SESSION.start(debug)
     return SESSION
+
+
+def show_kabaret_context(debug=False):
+    from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
+    from smks_kabaret.flow.user import UserType
+
+    try:
+        import DaVinciResolveScript
+    except ImportError:
+        install_resolve_api()
+
+    if not SESSION:
+        session = install_kabaret_client()
+
+        try:
+            current_user = session.cmds.Flow.current_user()
+        except AttributeError:
+            debug = False
+        else:
+            debug = UserType.get_level_of(current_user['type']) \
+                    >= UserType.get_level_of(UserType.SUP)
+        session.start(debug)
+    else:
+        session = SESSION
+
+    view = session.find_view(FlowView.view_type_name(), create=True)
+    if view:
+        view.show()
+    return view

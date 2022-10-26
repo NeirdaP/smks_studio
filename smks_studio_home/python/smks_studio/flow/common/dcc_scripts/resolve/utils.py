@@ -2,8 +2,9 @@ import os
 
 from smks_studio.utils.python import load_source_as_module
 
-Resolve = None
-Fusion = None
+Composition = None  # https://documents.blackmagicdesign.com/UserManuals/Fusion8_Scripting_Guide.pdf
+Resolve = None  # https://resolvedevdoc.readthedocs.io/en/latest/UI_intro.html
+Fusion = None  # https://documents.blackmagicdesign.com/UserManuals/Fusion8_Scripting_Guide.pdf
 
 
 media_pool_mapping = dict()
@@ -20,8 +21,8 @@ class MediaPoolFolder(object):
 
     def __init__(self, resolve_folder_item, parent=None):
         self.resolve_object = resolve_folder_item
-        self.folder_items = dict()
-        self.clip_items = dict()
+        self.folder_items = dict()  # type: dict[str, MediaPoolFolder]
+        self.clip_items = dict()  # type: dict[str, MediaPoolClip]
         self.parent = parent
 
     def compute_items(self):
@@ -29,6 +30,22 @@ class MediaPoolFolder(object):
             self.folder_items[folder.GetName()] = MediaPoolFolder(folder, self)
         for clip in self.resolve_object.GetClipList():
             self.clip_items[clip.GetName()] = MediaPoolClip(clip, self)
+
+    def make_dirs(self, media_pool, path):
+        if not self.folder_items:
+            self.compute_items()
+
+        if path.startswith('./'):
+            path = path[2:]
+
+        split_path = path.split('/', 1)
+        try:
+            sub_folder = self.folder_items[split_path[0]]
+        except KeyError:
+            sub_folder = media_pool.AddSubFolder(split_path[0])
+        if len(split_path) > 1:
+            return sub_folder.make_dirs(media_pool, split_path[1])
+        return sub_folder
 
     def get_folder_item(self, path):
         if not self.folder_items:
@@ -52,7 +69,6 @@ class MediaPoolFolder(object):
         except ValueError:
             return False
         return True
-
 
 
 def install_resolve_api():
@@ -94,6 +110,18 @@ def get_fusion_object():
     return Fusion
 
 
+def get_composition_object():
+    global Composition
+    if not Composition:
+        fusion = get_fusion_object()
+        resolve = get_resolve_object()
+        current_page = resolve.GetCurrentPage()
+        resolve.OpenPage("fusion")
+        resolve.OpenPage(current_page)
+        Composition = fusion.GetCurrentComp()
+    return Composition
+
+
 def get_help(resolve_element):
     global Fusion
     if not Fusion:
@@ -102,7 +130,16 @@ def get_help(resolve_element):
 
 
 def make_dirs(project, folder_path):
-    pass
+    global media_pool_mapping
+    if folder_path.startswith('/'):
+        folder_path = folder_path[1:]
+    media_pool = project.GetMediaPool()
+    try:
+        project_folder = media_pool_mapping[project.GetName()]
+    except KeyError:
+        project_folder = MediaPoolFolder(media_pool.GetRootFolder())
+        media_pool_mapping[project.GetName()] = project_folder
+    return project_folder.make_dirs(media_pool, folder_path)
 
 
 def is_dir(project, item_path):
@@ -123,3 +160,21 @@ def get_items_of_timeline_track(timeline, track_name):
         if timeline.GetTrackName("video", track_id).lower() == track_name:
             return timeline.GetItemListInTrack("video", track_id)
     raise ValueError("The track {} does not exist".format(track_name))
+
+
+def set_current_folder(project, folder_path, media_pool=None):
+    global media_pool_mapping
+
+    if not media_pool:
+        media_pool = project.GetMediaPool()
+
+    if folder_path.startswith('/'):
+        folder_path = folder_path[1:]
+    try:
+        project_folder = media_pool_mapping[project.GetName()]
+    except KeyError:
+        project_folder = MediaPoolFolder(project.GetMediaPool().GetRootFolder())
+        media_pool_mapping[project.GetName()] = project_folder
+    folder = project_folder.get_folder_item(folder_path)
+    media_pool.SetCurrentFolder(folder.resolve_object)
+    return folder.resolve_object

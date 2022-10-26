@@ -1,9 +1,11 @@
+import os
+import tempfile
 import sys
 
 
 def generic_init():
-    from smks_studio.utils.python.install_env import install_maya_python_environment
-    install_maya_python_environment()
+    from smks_studio.utils.python.install_env import install_python_environment
+    install_python_environment()
 
     from smks_studio.flow.common.dcc_scripts.resolve.process.kabaret_session import \
         install_kabaret_client
@@ -11,14 +13,14 @@ def generic_init():
 
     install_resolve_api()
 
-    install_kabaret_client()
+    return install_kabaret_client()
 
 
 def main(*args):
-    from smks_studio.flow.common.dcc_scripts.resolve.process.kabaret_session import \
-        SESSION
-    generic_init()
-    SESSION.load_context()
+    session = generic_init()
+    with open(os.path.join(tempfile.gettempdir(), "resolve_id"), 'w') as fp:
+        fp.write(str(os.getpid()))
+    session.load_context()
 
 
 if __name__ == '__main__':

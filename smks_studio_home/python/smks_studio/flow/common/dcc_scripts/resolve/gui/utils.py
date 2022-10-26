@@ -1,28 +1,20 @@
-from ..utils import get_fusion_object, get_resolve_object
+import os
 
 
-def make_vertical_layout(ui, layout_id, ui_children, spacing=2):
-    ui = get_fusion_object().UIManager
-    v_dict = dict(ID=layout_id)
-
-    i = 1
-    for child in ui_children:
-        v_dict[i] = child
-        v_dict[i+1] = ui.VGap(spacing)
-        i += 2
-
-    return ui.VGroup(v_dict)
+def make_vertical_layout(ui, layout_id, ui_children, spacing=10, margin=0, **kwargs):
+    h_dict = dict(ID=layout_id, Spacing=spacing, **kwargs)
+    if margin:
+        ui_children = [ui.VGap(margin)] + ui_children
+    return ui.VGroup(h_dict, ui_children)
 
 
-def make_horizontal_layout(ui, layout_id, ui_children, spacing=2):
-    ui = get_fusion_object().UIManager
-    h_dict = dict(ID=layout_id)
+def make_horizontal_layout(ui, layout_id, ui_children, spacing=10, margin=0, **kwargs):
+    h_dict = dict(ID=layout_id, Spacing=spacing, **kwargs)
+    if margin:
+        ui_children = [ui.HGap(margin)] + ui_children
+    return ui.HGroup(h_dict, ui_children)
 
-    i = 1
-    for child in ui_children:
-        h_dict[i] = child
-        h_dict[i+1] = ui.HGap(spacing)
-        i += 2
 
-    return ui.HGroup(h_dict)
-
+def get_resolve_stylesheet():
+    with open(os.path.join(os.path.dirname(__file__), "resolve_stylesheet.css")) as fp:
+        return fp.read()
