@@ -80,6 +80,8 @@ def exec_script(ev):
         print("ERROR:\n" + '-' * 20 + '\n%s\n' % traceback.format_exc() + '-' * 20)
 
 
+window = ui_dispatcher.AddWindow(window)
+
 def on_close(*args):
     ui_dispatcher.ExitLoop()
 

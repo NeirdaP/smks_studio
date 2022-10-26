@@ -101,6 +101,8 @@ class KitsuClient(ProdTrackerClient):
     kitsu_url = flow.Param("https://supamonks.cg-wire.com")
     login = flow.Param("steeve@supamonks.com")
     _password = flow.Param("supamonk09,").ui(editor="password")
+
+    # will be useful when we'll ask user to enter kitsu credentials
     _token = flow.Param()
 
     project_name = flow.Param("")
@@ -128,16 +130,7 @@ class KitsuClient(ProdTrackerClient):
         if not gazu.client.host_is_up():
             raise ConnectionError("Cannot access to Kitsu. Restart Kabaret if you want to retry the connection")
 
-        if self._token.get():
-            gazu.client.set_tokens(self._token.get())
-            try:
-                gazu.client.get_current_user()  # If it return an exception the token is expired
-            except:
-                # Todo: Kitsu connect dialog to get login and password
-                self._token.set(gazu.log_in(self.login.get(), self._password.get()))
-        else:
-            # Todo Kitsu connect dialog to get login and password
-            self._token.set(gazu.log_in(self.login.get(), self._password.get()))
+        gazu.log_in(self.login.get(), self._password.get())
 
         self.project = gazu.project.get_project_by_name(self.project_name.get())
         self.project = gazu.project.get_project(self.project["id"])

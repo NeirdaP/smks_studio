@@ -6,7 +6,7 @@ import os
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
+from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, SmksRelative
 
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
@@ -16,6 +16,7 @@ from smks_studio.flow.burrow.project.settings import LightingRenderSettings
 from smks_studio.flow.burrow.project.settings import CompoRenderSettings
 
 from smks_studio.flow.burrow.project.shot.sequence import Sequences
+from .edit import Edit
 
 
 class GlobalSettings(SmksObject):
@@ -71,7 +72,6 @@ class SyncFilmsFromProdTracker(ProdTrackerAction):
     """
 
     _films = flow.Parent()
-
 
     running = flow.BoolParam().ui(hidden=True)
 
@@ -209,9 +209,15 @@ class Film(SmksObject, FolderMixin):
     project = flow.Parent(2)
 
     sequences = flow.Child(Sequences).ui(expanded=True, default_height=300)
+    edit = flow.Child(Edit).ui(expanded=True)
+    open_edit = SmksRelative(default_type=SmksAction).ui(hidden=True)
     settings = flow.Child(FilmSettings)
 
-    _prod_tracker_id = flow.Param()  # Not implemented in Kitsu yet but can be useful for another prod tracker
+    _prod_tracker_id = flow.Param()
+
+    def get_child_relative_oid(self, relation):
+        if relation is Film.open_edit:
+            return self.edit.open_edit.oid()
 
     def path_dirname(self):
         return os.path.join(super(Film, self).path_dirname(), self.FOLDER)
