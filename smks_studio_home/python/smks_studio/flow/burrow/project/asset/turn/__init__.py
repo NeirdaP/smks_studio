@@ -2,6 +2,7 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, GenericRemoveFromMapAction, SmksRelative
 from smks_studio.flow.burrow.products.images.render import RenderFolder
+from smks_studio.flow.burrow.products.maya.render import RibProduct
 from smks_studio.flow.burrow.project.asset.turn.render import BlenderTurnSubmitGroup, MayaTurnSubmitGroup
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.loookdev import RenderSetChoicesMeta
@@ -12,14 +13,24 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 
 
+class RibTurnProduct(RibProduct):
+    _parent = flow.Parent()
+
+    def pre_make_product(self):
+        self.main_source.set(self._parent.file)
+
+
 class MayaTurnScene(MayaWork):
     ICON = "maya"
 
     _task = flow.Parent(3)
     render_set = flow.StringParam()
+    work_file = flow.StringParam()
 
     _turn = flow.Parent()
     submit = SmksRelative(default_type=flow.Action).ui(hidden=True)
+
+    rib_product = flow.Child(RibTurnProduct)
 
     def get_child_relative_oid(self, relation):
         """Used for SmksRelative to forward the submit action"""
@@ -30,29 +41,35 @@ class MayaTurnScene(MayaWork):
     def load(self):
         pass
 
+    def on_validate(self, file):
+        self.rib_product.generate(force=True, do_publish=True, do_validate=True)
+
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.flow.burrow.project.asset.lookdev import LookdevMayaProduct
 
         self.file.add_to_versioning()
 
-        # Open the render set
+        # Get the render set
         if self.render_set.get():
             default_render_set = self.render_set.get()
         else:
             default_render_set = self.root().project().settings.lookdev.get_render_set_for(self.name(), "maya")
-
         render_set = self.get_global_resources().maya_render_sets[default_render_set]
-        maya_utils.open_scene(render_set.path())
 
-        # Reference last published lookdev maya product
-        lookdev_product = None
-        for output_name in self._task.outputs.mapped_names():
-            output = self._task.outputs[output_name]
-            if isinstance(output, LookdevMayaProduct):
-                lookdev_product = output.get_direct_read_path()
+        # Get work scene
+        work_scene = self._task.works[self.work_file]
+        maya_utils.open_scene(work_scene.path())
+        bksn_name = self._asset.get_bksn_set_name()
 
-        maya_utils.add_reference(lookdev_product)
+        import tempfile
+        with tempfile.TemporaryFile() as temp:
+            # Export work BKSN
+            temp_ma = "{}.ma".format(temp)
+            maya_utils.export_scene(temp_ma, bksn_name)
+
+            # Open render set and import work
+            maya_utils.open_scene(render_set.path())
+            maya_utils.import_file(temp_ma)
 
         # Save the scene
         work_path = self.file.working_path()
@@ -126,9 +143,18 @@ class BlenderTurnScene(BlenderWork):
         self.file.do_validate_last_version()
 
 
+class WorkChoice(flow.values.ChoiceValue):
+    _task = flow.Parent(4)
+
+    def choices(self):
+        return self._task.works.mapped_names()
+
+
 class InitializeAssetTurnAction(SmksAction):
     _turn = flow.Parent()  # type: AssetTurn
     _task = flow.Parent(3)
+
+    work_file = flow.Param(None, WorkChoice)
     render_set = flow.Param("", RenderSetChoicesMeta("", inherit_from_project=True, use_default_value=True))
 
     def needs_dialog(self):
@@ -148,6 +174,7 @@ class InitializeAssetTurnAction(SmksAction):
         # Override the render set if set
         if self.render_set.get():
             self._turn.turn_scene.render_set.set(self.render_set.get())
+            self._turn.turn_scene.work_file.set(self.work_file.get())
 
         # Initialize the turn
         self._turn.turn_scene.initialize_action.run('')
