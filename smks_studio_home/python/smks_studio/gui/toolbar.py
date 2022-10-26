@@ -601,7 +601,7 @@ class SmksSessionToolBar(SessionToolBar):
     def change_font(self):
         settings = QtCore.QSettings()
         font = settings.value('font', QtWidgets.QApplication.font())
-        font, ok = QtWidgets.QFontDialog.getFont(font, self, "Change CSS")
+        ok, font = QtWidgets.QFontDialog.getFont(font, self, "Change Font")
         if ok:
             settings.setValue('font', font)
             StylesManager.get().get_style(SmksStyle.STYLE_NAME).update()

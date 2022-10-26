@@ -344,21 +344,36 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         k_logger = logging.getLogger('kabaret')
         smks_logger = logging.getLogger('kabaret.smks_studio')
-        formatter = logging.Formatter("%(asctime)-15s " + self.session_uid() + " :\n%(message)s\n")
+        time_formatter = logging.Formatter("%(asctime)-15s " + self.session_uid() + " :\n%(message)s\n")
+        formatter = logging.Formatter("%(name)s - %(levelname)s: \n%(message)s\n")
+
+        handler = MessageBoxLogger(self.main_window_manager)
+        handler.setLevel(logging.INFO)
+        smks_logger.addHandler(handler)
 
         if not debug:
-            handler = MessageBoxLogger(self.main_window_manager)
-            handler.setLevel(logging.INFO)
-            smks_logger.addHandler(handler)
+            for h in list(k_logger.handlers):
+                k_logger.removeHandler(h)
             handler = logging.StreamHandler(
-                open(os.path.join(self.LOG_PATH, "%s_%s_.log" % (getpass.getuser(), int(time.time()))), 'w'))
+                sys.stderr
+            )
             handler.setLevel(logging.WARN)
             handler.setFormatter(formatter)
+            k_logger.addHandler(handler)
+            handler.setFormatter(time_formatter)
+
+            log_name = "%s_%s_.log" % (getpass.getuser(), int(time.time()))
+            log_path = os.path.join(self.LOG_PATH, log_name)
+            handler = logging.StreamHandler(
+                open(log_path, 'w')
+            )
+            handler.setLevel(logging.WARN)
+            handler.setFormatter(time_formatter)
             k_logger.addHandler(handler)
             handler = MailLogger(("smtp.gmail.com", 465), 'supa.bugs@gmail.com', ['tickets@supamonks.com'],
                                  'Error Occurred !', credentials=('supa.bugs@gmail.com', 'Supamonk09,'))
             handler.setLevel(logging.ERROR)
-            handler.setFormatter(formatter)
+            handler.setFormatter(time_formatter)
             k_logger.addHandler(handler)
         else:
             class ExceptionRaiser(logging.StreamHandler):

@@ -175,10 +175,11 @@ class SmksParamField(ParamField):
 
         if self._label:
             layout.setContentsMargins(2, 4, 2, 4)
-            self.setText(0, self._label)
+            label = QtWidgets.QLabel(self._label, self.treeWidget())
+            tree.setItemWidget(self, 0, label)
             self.setIcon(0, self._get_config_icon())
             self.setItemWidget(1, widget)
-
+            label.setMinimumWidth(label.sizeHint().width()+55)
         else:
             self.setText(0, '')
             # self.setIcon(0, self._get_config_icon())
@@ -358,17 +359,22 @@ class SmksFlowForm(FlowForm):
 
         for i in range(self.invisibleRootItem().childCount()):
             child = self.invisibleRootItem().child(i)
+            widget_height = 0
             for column in range(self.columnCount()):
                 widget = self.itemWidget(child, column)
                 width = child.sizeHint(column).width()
+
                 if widget:
                     widget.update()
-                    height = height + widget.frameGeometry().height()
+                    widget_height = max(widget.frameGeometry().height(), widget_height)
 
                     for j in range(child.childCount()):
-                        sub_size = self.visualItemRect(child.child(j))
-                        height = height + sub_size.height()
+                        sub_child = child.child(j)
+                        sub_size = sub_child.sizeHint(0)
+                        height = height + sub_size.height() + 2
                         width = max(width, sub_size.width())
-                columns_width[column] = max(columns_width[column], width)
 
-        return QtCore.QSize(sum(columns_width) * 1.1, height * 1.1)
+                columns_width[column] = max(columns_width[column], width)
+            height += widget_height + 5
+
+        return QtCore.QSize(sum(columns_width) * 1.1, height)
