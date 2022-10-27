@@ -4,6 +4,7 @@
 import os
 
 from kabaret import flow
+
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.burrow.products.asset_description.blender import (
     BlenderAssetDescription,
@@ -15,7 +16,6 @@ from smks_studio.flow.burrow.products.blender.attributes_json import (
 from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
 from smks_studio.flow.burrow.products.images.render import BlenderLookdevRenderProduct
-from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.scene_description.blender import (
     BlenderSceneDescription,
 )
@@ -111,9 +111,7 @@ class LookdevTask(AssetDispatcherTask):
             return
 
         if len(self.outputs.mapped_names()) < 2:
-            self.get_product_of_type(self.get_product_type_from_dcc(), create=True)
-            # Didn't create the FBX Modelling automatically, it will be reimplement with templates
-            # self.get_product_of_type(BlenderModellingFBX, create=True)
+            self.get_product_of_type(self.get_default_product_type(), create=True)
 
     @classmethod
     def enabled_casting_actor_types(cls):
@@ -135,24 +133,19 @@ class LookdevTask(AssetDispatcherTask):
     def get_default_work_type(self, for_basename=''):
         return BlenderLookdevWork
 
-    def get_product_type_from_dcc(self):
-        """Returns the product type depending on the project settings"""
-        main_dcc = self.root().project().settings.global_settings.main_dcc.get()
-        return globals()["Lookdev{}Product".format(main_dcc.capitalize())]
-
     def get_default_product_type(self):
         from . import SetTask
         if isinstance(self._asset, SetTask):
             return BlenderSceneDescription
         else:
-            return self.get_product_type_from_dcc()
+            return LookdevBlenderProduct
 
     def available_product_types(self):
         return [BlenderFBXforSubstance, BlenderModellingFBX, BlenderLookdevRenderProduct,
                 LookdevBlenderProduct, BlenderSceneDescription, BlenderAttributesJsonProduct]
 
     def _create_lookdev_outputs(self, from_work):
-        self.ensure_product_from_work(from_work, self.get_product_type_from_dcc(), wait_timeout=7)
+        self.ensure_product_from_work(from_work, self.get_default_product_type(), wait_timeout=7)
         self.ensure_product_from_work(from_work, BlenderModellingFBX, wait_timeout=8)
 
     def on_validate(self, validated):
