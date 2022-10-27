@@ -459,7 +459,7 @@ class ExploreProductAction(ExploreEditAction):
 
     def _get_edited_path(self, button):
         head = self._product.folder.get_version_path("HEAD")
-        if os.path.isdir(head) and os.listdir(head):
+        if head and os.path.isdir(head) and os.listdir(head):
             return head
         return self._product.folder.path()
 
