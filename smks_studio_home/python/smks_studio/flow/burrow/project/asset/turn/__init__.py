@@ -21,26 +21,28 @@ class RibTurnProduct(RibProduct):
         self.main_source.set(self._parent.file)
 
 
-class MayaTurnScene(MayaWork):
-    ICON = "maya"
-
+class TurnScene(Work):
+    _turn = flow.Parent()
     _task = flow.Parent(3)
+
     render_set = flow.StringParam()
     work_file = flow.StringParam()
 
-    _turn = flow.Parent()
     submit = SmksRelative(default_type=flow.Action).ui(hidden=True)
-
-    rib_product = flow.Child(RibTurnProduct)
 
     def get_child_relative_oid(self, relation):
         """Used for SmksRelative to forward the submit action"""
-        if relation is MayaTurnScene.submit and hasattr(self._turn.dispatcher, "submit"):
+        if relation is self.__class__.submit and hasattr(self._turn.dispatcher, "submit"):
             return self._turn.dispatcher.submit.oid()
         return None
 
     def load(self):
         pass
+
+
+class MayaTurnScene(TurnScene, MayaWork):
+    ICON = "maya"
+    rib_product = flow.Child(RibTurnProduct)
 
     def on_validate(self, file):
         self.rib_product.generate(force=True, do_publish=True, do_validate=True)
@@ -84,22 +86,8 @@ class MayaTurnScene(MayaWork):
         self.file.do_validate_last_version()
 
 
-class BlenderTurnScene(BlenderWork):
+class BlenderTurnScene(TurnScene, BlenderWork):
     ICON = "blender"
-    _task = flow.Parent(3)
-    render_set = flow.StringParam()
-
-    _turn = flow.Parent()
-    submit = SmksRelative(default_type=flow.Action).ui(hidden=True)
-
-    def get_child_relative_oid(self, relation):
-        """Used for SmksRelative to forward the submit action"""
-        if relation is MayaTurnScene.submit and hasattr(self._turn.dispatcher, "submit"):
-            return self._turn.dispatcher.submit.oid()
-        return None
-
-    def load(self):
-        pass
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
@@ -215,7 +203,7 @@ class AssetTurn(SmksObject, FolderMixin):
         """
         Needed for the submitter, returns the render folder
         """
-        return self.render_folder
+        return self.render_folder.folder
 
     def _injection_provider(self, _slot_name, default_type):
         main_dcc = self.root().project().settings.global_settings.main_dcc.get()
