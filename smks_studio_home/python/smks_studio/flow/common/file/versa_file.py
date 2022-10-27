@@ -8,12 +8,12 @@ import getpass
 import json
 import logging
 import os
+import select
 import shutil
 import socket
 import time
 from threading import Thread
 
-import select
 from kabaret import flow
 from six import string_types as basestring
 
@@ -71,7 +71,7 @@ class VersaSystem(VersioningSystem):
         self.server_address = (self.address.get(), self.port.get())
         self.files_id = dict()
         self.threads = dict()
-        self.connexion_attempts = 0
+        self.connection_attempts = 0
 
     def __del__(self):
         for thread in self.threads.values():
@@ -109,7 +109,7 @@ class VersaSystem(VersioningSystem):
 
     def set_server_address(self, address, port=10042):
         self.server_address = (address, port)
-        self.connexion_attempts = 0
+        self.connection_attempts = 0
 
     def backup(self, file):
         """
@@ -138,10 +138,10 @@ class VersaSystem(VersioningSystem):
         shutil.copyfile(file_path, bck_file)
         self.clean_backup_dir()
 
-    def send_command(self, message, timeout=5):
+    def send_command(self, message, timeout=2):
         logger = logging.getLogger('kabaret.smks_studio.file')
 
-        if self.connexion_attempts > 2:
+        if self.connection_attempts > 2:
             return None
 
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -149,9 +149,9 @@ class VersaSystem(VersioningSystem):
 
         try:
             sock.connect(self.server_address)
-        except (ConnectionError, OSError):
+        except (socket.timeout, OSError):
             logger.debug("Versioning server is not available")
-            self.connexion_attempts += 1
+            self.connection_attempts += 1
             return None
 
         sock.sendall(message.encode())
@@ -362,6 +362,6 @@ class VersaSystem(VersioningSystem):
     def get_path(self, file, version=None, revision=None, in_repo=False):
         file = file.path()
         if version:
-            return self.send_command("version_path \"%s\" \"%s\"" % (file, version))
+            return self.send_command("version_path \"%s\" \"%s\"" % (file, version)) or file
         else:
-            return self.send_command("revision_path %s" % revision)
+            return self.send_command("revision_path %s" % revision) or file
