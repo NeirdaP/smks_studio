@@ -1,6 +1,6 @@
 from kabaret import flow
 
-from smks_studio.flow.burrow.work_files.blender.dispatcher import LookdevSequenceSettingsGroup
+from smks_studio.flow.burrow.work_files.blender.dispatcher import LookdevSequenceSettingsGroup, LayerChoices
 from smks_studio.flow.common.dispatcher.render_jobs import RenderJobs
 from smks_studio.flow.common.dispatcher.submit import DispatcherSubmitGroup, SubmitAction, DispatcherSettingsGroup, \
     SubmitVersion
@@ -11,6 +11,8 @@ from smks_studio.flow.common.dispatcher.submit import JobSettingsGroup
 class TurnRenderSettingsGroup(DispatcherSettingsGroup):
     _main_settings = flow.Parent()
 
+    layers = flow.Param(LayerChoices.get_default(), LayerChoices)
+
     use_simplify = flow.BoolParam(False) \
         .ui(tooltip="Enable/Disable Blender \"simplify\" option before rendering")
 
@@ -20,6 +22,7 @@ class TurnRenderSettingsGroup(DispatcherSettingsGroup):
         return self._with_namespace(namespace, dict(
             # cam_name=self.cam_name.get(),
             use_simplify=self.use_simplify.get(),
+            layers=self.layers.get(),
             # engine=self.engine.resolved(),
             format="EXR",
         ))
