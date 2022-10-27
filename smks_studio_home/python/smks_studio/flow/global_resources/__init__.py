@@ -1,5 +1,4 @@
 from kabaret import flow
-
 from smks_studio.flow.burrow.project.admin import Admin
 from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.file.maya import MayaScene
@@ -14,7 +13,6 @@ class GlobalResourcesProject(SmksProject, FolderMixin):
     """
 
     NAME = "/GLOBAL_RESOURCES"
-    ROOT_PATH = "M:/PROJECTS/PIPE"
 
     with flow.group("Render sets"):
         blender_render_sets = flow.Child(create_render_set_map_type("Blender", BlenderScene))
@@ -22,9 +20,6 @@ class GlobalResourcesProject(SmksProject, FolderMixin):
 
     with flow.group('Tech'):
         admin = flow.Child(Admin)
-
-    def path(self):
-        return self.ROOT_PATH
 
     def production_tracker_client(self, auto_connect=False):
         return self.admin.production_tracker.kitsu
