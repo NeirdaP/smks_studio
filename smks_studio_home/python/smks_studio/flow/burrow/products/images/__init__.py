@@ -1,26 +1,22 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import fnmatch
+import logging
 import os
 import shutil
 import threading
-import logging
-import fnmatch
 
 from kabaret import flow
 from kabaret.app import resources
 
 from smks_kabaret.flow import SmksAction
-
-from smks_studio.flow.common.file.versioning import Versionable, PublishWorkAction, ValidateLastVersionAction
-from smks_studio.flow.common.file.reviewable import ReviewableFolder
-
-from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
-from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_kabaret.flow import SmksRelative
+from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
+from smks_studio.flow.common.file.versioning import Versionable, PublishWorkAction, ValidateLastVersionAction
+from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
-from smks_studio.flow.common.prod_trackers import InvalidIDError
-from smks_studio.flow.common.task.tasks import AddTask
 
 
 class GenerateMultiResolutions(SmksAction):
@@ -45,7 +41,6 @@ class GenerateMultiResolutions(SmksAction):
 
 
 class PublishTextureWorkAction(PublishWorkAction):
-
     versionable_texture = flow.Parent()  # type: TexturesFolder
 
     optimize_validate_images = flow.BoolParam(False).ui(tooltip="This option will optimize images during the "
@@ -56,7 +51,6 @@ class PublishTextureWorkAction(PublishWorkAction):
 
 
 class ValidateTextureLastVersionAction(ValidateLastVersionAction):
-
     _versionable_texture = flow.Parent()  # type: TexturesFolder
     optimize_validate_images = SmksRelative()
 
@@ -259,7 +253,6 @@ class TexturesFolder(ReviewableFolder):
                 break
         return is_gray
 
-
     @staticmethod
     def keep_only_first_channel(image_path, channel_name='Gray'):
         """
@@ -331,7 +324,7 @@ class TexturesFolder(ReviewableFolder):
             image_path = os.path.join(source_path, src_file)
             if os.path.isfile(image_path) and is_image(image_path):
                 logger.info("Analysing {} for optimization"
-                            " \nprogress:{}".format(image_path, 100*(float(i)/file_number)))
+                            " \nprogress:{}".format(image_path, 100 * (float(i) / file_number)))
                 if self.is_image_solid_color(image_path):
                     self.transform_image_into_one_pixel(image_path)
                 elif self.is_image_grayscaled(image_path):
@@ -406,7 +399,6 @@ class TexturesFolderProduct(FolderProduct):
                 os.rmdir(new_folder_name)
             os.rename(old_folder_name, new_folder_name)
 
-
         if os.path.isdir(self.folder.get_direct_read_path()):
             file.ensure_hi_resolution_folder()
             file.generate_multi_resolutions(asynchronous=True, optimize_images=file.optimize_validate_images.get())
@@ -454,7 +446,6 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
 
 
 class SendToProdTracker(ProdTrackerAction):
-
     _product = flow.Parent()
     _task = flow.Parent(3)
     _tasks = flow.Parent(4)
@@ -481,8 +472,8 @@ class SendToProdTracker(ProdTrackerAction):
         return self._task.get_prod_tracker_id() != 0
 
     def send_to_prod_tracker(
-        self, prod_tracker_task_id, preset=None,
-        status=None, comment="", render_version="VALID"
+            self, prod_tracker_task_id, preset=None,
+            status=None, comment="", render_version="VALID"
     ):
         """
         Main function called by the main _process method of this class
@@ -516,7 +507,7 @@ class SendToProdTracker(ProdTrackerAction):
         raise NotImplementedError()
 
     def create_preview_movie(
-        self, preset, fps, supa_burnin=False, render_version="VALID"
+            self, preset, fps, supa_burnin=False, render_version="VALID"
     ):
         """
         Creates a preview movie with the images contained in the product folder
@@ -581,17 +572,20 @@ class SendToProdTracker(ProdTrackerAction):
         if supa_burnin:
             logger.info("Generating Burn'in\nprogress:15")
             user_name = self.root().session().cmds.Flow.current_user()['full_name']
+
             try:
                 version = self._product.get_version_path(version=render_version)[0]
             except IndexError:
-                version = self._product.get_valid_versions()[0]
+                versions = self._product.get_valid_versions()
+                version = versions[0] if versions else "?"
+
             parameters["supa_burnin"] = self.generate_supa_burnin_command(
                 date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
                 version=version,
                 user=user_name,
                 fps=fps,
                 start_frame=start,
-                end_frame=start+duration-1
+                end_frame=start + duration - 1
             )
 
         parameters["verbose"] = True
@@ -668,7 +662,6 @@ class SendToProdTracker(ProdTrackerAction):
         """
         :return: tuple (sequence directory, start frame, duration)
         """
-        import shutil
         import tempfile
         from smks_studio.utils.file import get_ffmpeg_sequence_pattern
         from smks_studio.utils.file import copy_folder
@@ -763,7 +756,6 @@ class SendToProdTracker(ProdTrackerAction):
 
 
 class SendAssetToProdTracker(SendToProdTracker):
-
     _asset = flow.Parent(5)
     _project = flow.Parent(7)
 
@@ -792,7 +784,6 @@ class SendAssetToProdTracker(SendToProdTracker):
         :return:
         """
         from kabaret.app import resources
-        from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
         asset_name = self._asset.name()
         project_name = self._project.name()
         task_name = self._task.name()
@@ -920,7 +911,6 @@ class SendAssetToProdTracker(SendToProdTracker):
 
 
 class SendShotToProdTracker(SendToProdTracker):
-
     _shot = flow.Parent(5)
     _sequence = flow.Parent(7)
     _film = flow.Parent(9)
@@ -950,7 +940,6 @@ class SendShotToProdTracker(SendToProdTracker):
         :return:
         """
         from kabaret.app import resources
-        from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
         sequence_name = self._sequence.name()
         shot_name = self._shot.name()
         project_name = self._film.name()
@@ -1076,4 +1065,3 @@ class SendShotToProdTracker(SendToProdTracker):
         # Here we intentionaly remove the ouput to permit to choose the name after
         filter += ",[1:v]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
         return filter
-

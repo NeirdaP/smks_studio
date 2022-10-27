@@ -1,7 +1,8 @@
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, GenericRemoveFromMapAction, SmksRelative
-from smks_studio.flow.burrow.products.images.render import RenderFolder
+from smks_studio.flow.burrow.products.images import SendAssetToProdTracker
+from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.products.maya.render import RibProduct
 from smks_studio.flow.burrow.project.asset.turn.render import BlenderTurnSubmitGroup, MayaTurnSubmitGroup
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
@@ -182,11 +183,23 @@ class InitializeAssetTurnAction(SmksAction):
         self._turn.touch()
 
 
+class SendTurnToProdTracker(SendAssetToProdTracker):
+    _product = flow.Parent()
+    _task = flow.Parent(4)
+    _tasks = flow.Parent(5)
+    _asset = flow.Parent(6)
+    _project = flow.Parent(8)
+
+
+class TurnRenderProduct(RenderProduct):
+    send_to_prod_tracker = flow.Child(SendTurnToProdTracker)
+
+
 class AssetTurn(SmksObject, FolderMixin):
     # Scenes
     turn_scene = flow.Child(Work).injectable()
     nuke_scene = flow.Child(NukeWork)
-    render_folder = flow.Child(RenderFolder)
+    render_folder = flow.Child(TurnRenderProduct)
 
     # Actions
     initialize = flow.Child(InitializeAssetTurnAction)
