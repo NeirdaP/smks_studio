@@ -6,11 +6,11 @@ import os
 import sys
 
 from kabaret import flow
+
 from smks_kabaret.flow import SmksObject
 
 
 class Dispatcher(SmksObject):
-
     class JOB_PATH_METHOD(object):
         TASK_BY_DEPARTMENT = 0
         DEPARTMENT_BY_TASK = 1
@@ -267,7 +267,7 @@ class Dispatcher(SmksObject):
         raise NotImplementedError()
 
     def submit_blender_render_job(
-            self, template_id, dept,
+            self, dept,
             scene_object, render_folders, render_basename, version, engine, cam_name,
             frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
             environment, layers=None, pools='SUPA_ALL', priority=1,
@@ -276,7 +276,45 @@ class Dispatcher(SmksObject):
     ):
         """
         Submit Blender rendering job
-        :param template_id:
+        :param dept:
+        :param scene_object:
+        :param render_folders:
+        :param render_basename:
+        :param version:
+        :param engine:
+        :param cam_name:
+        :param frames:
+        :param fps:
+        :param image_width:
+        :param image_height:
+        :param format:
+        :param use_scene_settings:
+        :param settings_override:
+        :param environment:
+        :param layers:
+        :param pools:
+        :param priority:
+        :param packet_size:
+        :param paused:
+        :param job_folder_path:
+        :param job_name_prefix:
+        :param job_name_suffix:
+        :param job_end_callback_oid:
+        :param job_start_callback_oid:
+        :return: list of jobs ids
+        """
+        raise NotImplementedError()
+
+    def submit_maya_render_job(
+            self, dept,
+            scene_object, render_folders, render_basename, version, engine, cam_name,
+            frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
+            environment, layers=None, pools='SUPA_ALL', priority=1,
+            packet_size=5, paused=True, job_folder_path=[], job_name_prefix='', job_name_suffix='',
+            job_start_callback_oid="", job_end_callback_oid=""
+    ):
+        """
+        Submit Blender rendering job
         :param dept:
         :param scene_object:
         :param render_folders:

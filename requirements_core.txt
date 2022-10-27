@@ -1,7 +1,7 @@
 importlib-metadata; python_version >= '3.6'
 zipp==1.0.0
 pluggy<1.0.0
-kabaret<=2.2.6
+kabaret<=2.2.10
 kabaret.flow_button_pages
 pywin32; python_version >= '3.6'
 websocket-client<1.3.0; python_version >= '3.6'

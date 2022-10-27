@@ -6,20 +6,18 @@ to learn more about versioning
 
 .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 """
-import time
 import logging
 import os
+import time
 from collections import OrderedDict
-
-from six import string_types as basestring
 
 from kabaret import flow
 from kabaret.app import resources
+from six import string_types as basestring
 
 from smks_kabaret import flow as smks_flow
-from smks_kabaret.utils import find_attr_in_parents
-
 from smks_kabaret.flow.user import UserType
+from smks_kabaret.utils import find_attr_in_parents
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.task.status import PublishTrackedTask
 from ..action.edit_action import ExploreEditAction, ExtensionBasedEditAction
@@ -129,7 +127,7 @@ class VersioningUnitTest(smks_flow.SmksAction):
                         with open(read_path, 'r') as fp:
                             fp.read(size)
                     with open(file.path(), 'r') as fp:
-                        fp.read(int(size/2))
+                        fp.read(int(size / 2))
                     with open(read_path, 'r') as fp:
                         fp.read(size)
                     end = time.time()
@@ -144,7 +142,7 @@ class VersioningUnitTest(smks_flow.SmksAction):
                         fp.write("*" * 800 + '\n')
                         fp.write("." * 800 + '\n')
                 end = time.time()
-                self.write_profiling.append(end-start)
+                self.write_profiling.append(end - start)
 
                 result.append("lock: %s" % str(vs_system.lock(file)))
                 result.append("get_locker: %s" % str(vs_system.get_locker(file)))
@@ -565,7 +563,6 @@ class VersionExploreAction(ExploreEditAction):
 
 
 class ValidateAction(smks_flow.SmksAction):
-
     ICON = 'validate'
 
     _entry = flow.Parent()
@@ -736,7 +733,6 @@ class VersionHistoryEntry(flow.Object):
 
 
 class ToggleRevisions(flow.Action):
-
     _history = flow.Parent()
 
     def needs_dialog(self):
@@ -1170,7 +1166,7 @@ class ValidateLastVersionAction(VersioningAction):
             try:
                 result = self._file.do_validate_last_version()
             except Exception as err:
-                self.set_error_message('ERROR: '+str(err))
+                self.set_error_message('ERROR: ' + str(err))
                 return self.get_result(close=False)
             else:
                 self._file.touch()
@@ -1285,7 +1281,7 @@ class PublishAll(smks_flow.SmksAction):
     def action_brief(self):
         if self._files_to_publish:
             return "Publish %s and make it/them available" % \
-                            ', '.join((os.path.basename(file.path()) for file in self._files_to_publish))
+                   ', '.join((os.path.basename(file.path()) for file in self._files_to_publish))
         return "Not available !"
 
     def update_targets(self):
@@ -1358,7 +1354,6 @@ class PublishAll(smks_flow.SmksAction):
         task_status.publish_status(self.status.get(), self.publish_message.get())
 
 
-
 class VersionChoice(flow.values.ChoiceValue):
     """
     ChoiceValue which list named versions of a `Versionable`
@@ -1403,7 +1398,7 @@ class VersionChoice(flow.values.ChoiceValue):
         file_date = file_modification_date(scene.path())
 
         if file_date <= self._last_update:
-            return [self.get_default_value()]+self._versions
+            return [self.get_default_value()] + self._versions
 
         if not os.path.exists(scene.path()):
             return [self.get_default_value()] if self.ALLOW_NEW_VERSION else ["!NO VERSION!"]
@@ -1412,7 +1407,7 @@ class VersionChoice(flow.values.ChoiceValue):
         self._dirty = True
         self._versions = versions
         self._last_update = file_date
-        return [self.get_default_value()]+self._versions
+        return [self.get_default_value()] + self._versions
 
     def _get_versions(self):
         if not self._versions:
@@ -1521,7 +1516,10 @@ class Versionable(smks_flow.SmksObject):
         return self.root().project().versioning_system().can_edit(self)
 
     def is_versioned(self):
-        return self.root().project().versioning_system().is_versioned(self)
+        try:
+            return self.root().project().versioning_system().is_versioned(self)
+        except AttributeError:
+            return False
 
     def get_valid_filename(self):
         return self.root().project().versioning_system().get_valid_path(self)
@@ -1547,7 +1545,7 @@ class Versionable(smks_flow.SmksObject):
                 except:
                     continue
                 else:
-                    return "{0}{1:03d}".format(default_prefix, version_number+1)
+                    return "{0}{1:03d}".format(default_prefix, version_number + 1)
         return "{}001".format(default_prefix)
 
     def can_publish(self):
@@ -1688,6 +1686,12 @@ class Versionable(smks_flow.SmksObject):
         vs_system = self.root().project().versioning_system()
         return vs_system.get_locker(self)
 
+    def is_initialized(self):
+        """
+        Returns true if the file exists and is initialized
+        """
+        return os.path.exists(self.path())
+
     def file_sum_up(self):
         """
         Return a html formatted text describing the file status
@@ -1740,4 +1744,3 @@ class Versionable(smks_flow.SmksObject):
 
         sum_up += "</table>"
         return sum_up
-

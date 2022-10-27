@@ -2,17 +2,16 @@
 # .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
-import os
 import logging
+import os
 
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
-from smks_kabaret.values.user_value import CustomizableParam
 from smks_kabaret.values.overridable import OverridableComputed
-
+from smks_kabaret.values.user_value import CustomizableParam
 from smks_studio.flow.common.action.environment import (
-    EditorEnvironments, Environment, MusterTemplate
+    EditorEnvironments, Environment
 )
 from smks_studio.flow.common.action.environment.maya_plugin_env import (
     BCSEnvironment, RenderManEnvironment,
@@ -50,7 +49,6 @@ class AddMayaEnvironment(SmksAction):
 
 
 class MayaEnvironments(EditorEnvironments):
-
     NAMESPACE = "Maya"
     ICON = "maya"
 
@@ -75,7 +73,6 @@ class MayaEnvironments(EditorEnvironments):
 
 
 class MayaEnvironment(Environment):
-
     ICON = "maya"
 
     _environments = flow.Parent(2)
@@ -85,7 +82,6 @@ class MayaEnvironment(Environment):
     script_root_path = CustomizableParam(r"P:\DEV\dev\maya_tools")
     users_scripts_path = flow.Param("")
     smks_core_path = CustomizableParam(None)
-    muster_template = flow.Param("Maya VRay", MusterTemplate)
     additionnal_python_path = CustomizableParam("")
     project_tools_path = OverridableComputed()
     maya_project_path = flow.Computed()
@@ -235,7 +231,6 @@ class MayaEnvironment(Environment):
 
     def prepare_supa_tools(self, tools=None):
         import sys
-        import maya.cmds  # @UnresolvedImport
         import maya.utils  # @UnresolvedImport
         import third_party
 
@@ -266,8 +261,6 @@ class MayaEnvironment(Environment):
             maya.utils.executeDeferred(self.install_supa_tools)
 
     def install(self):
-        import maya.cmds  # @UnresolvedImport
-        import maya.mel  # @UnresolvedImport
         import maya.utils  # @UnresolvedImport
 
         logger = logging.getLogger('kabaret.smks_studio.maya')
@@ -286,7 +279,7 @@ class MayaEnvironment(Environment):
         maya_version = str(maya.cmds.about(version=True).split(' ', 1)[0])
         for plugin in self.plugins.mapped_items():
             logger.info("Install plugin: %s" % plugin.name())
-            plugin.install(maya_version) # We get the maya version
+            plugin.install(maya_version)  # We get the maya version
 
     def empty_file_content(self, filename):
         import datetime
@@ -296,9 +289,9 @@ class MayaEnvironment(Environment):
             "//Last modified: %(date)s\n" \
             "//Codeset: 1252\n" \
             "requires maya \"%(version)s\";\n" \
-            "currentUnit -l centimeter -a degree -t pal;\n"\
-            "fileInfo \"application\" \"maya\";\n"\
-            "fileInfo \"product\" \"Maya %(version)s\";\n"\
+            "currentUnit -l centimeter -a degree -t pal;\n" \
+            "fileInfo \"application\" \"maya\";\n" \
+            "fileInfo \"product\" \"Maya %(version)s\";\n" \
             "fileInfo \"version\" \"%(version)s\";\n"
         file_content = file_content % dict(
             version=self.get_value(self.version),
@@ -323,7 +316,6 @@ class MayaEnvironment(Environment):
     def copy(self, other_env):
         super(MayaEnvironment, self).copy(other_env)
         self.script_root_path.set(other_env.script_root_path.get())
-        self.muster_template.set(other_env.muster_template.get())
         self.additionnal_python_path.set(other_env.additionnal_python_path.get())
         self.plugins.clear()
         for plugin in other_env.plugins.mapped_items():
