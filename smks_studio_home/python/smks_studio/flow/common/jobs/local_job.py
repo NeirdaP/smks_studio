@@ -53,20 +53,19 @@ HOW TO
 
 """
 
-import logging
-import subprocess
-import os
 import datetime
+import logging
+import os
+import subprocess
 
 import kabaret.flow as flow
 
-from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from smks_kabaret.flow import SmksAction, SmksObject
+from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from smks_studio.utils.color import WARNING_COLOR
 
 
 class LocalJobLogEditAction(TextEditorsAction):
-
     _job = flow.Parent()
 
     def _get_edited_path(self, button):
@@ -77,7 +76,6 @@ class LocalJobLogEditAction(TextEditorsAction):
 
 
 class ReRunJobAction(flow.Action):
-
     _job = flow.Parent()
 
     def __init__(self, *args, **kwargs):
@@ -93,7 +91,6 @@ class ReRunJobAction(flow.Action):
 
 
 class StopJobAction(flow.Action):
-
     _job = flow.Parent()
 
     def get_buttons(self):
@@ -212,7 +209,11 @@ class LocalJob(SmksObject):
         from .worker import worker
         import smks_studio
 
-        env = self.root().project().get_environment(self.get_environment_namespace())
+        logger = logging.getLogger("kabaret.smks_studio.%s" % self.__class__.__name__)
+        env_namespace = self.get_environment_namespace()
+        logger.debug("Using environment namespace: {}".format(env_namespace))
+
+        env = self.root().project().get_environment(env_namespace)
         env_dict = os.environ.copy()
         if env:
             env_dict = env.get_env(self, base_environment=env_dict)
@@ -331,7 +332,7 @@ class LocalJob(SmksObject):
 
         self.status.set(self.WIP_STATUS)
         self.message.set('%s/%s %s' % (step, nb_step, message))
-        progress = (step*100.0)/nb_step
+        progress = (step * 100.0) / nb_step
         self.progress.set(progress)
         self.root().session().publish(message=json.dumps(dict(
             user=getpass.getuser(),
@@ -458,7 +459,8 @@ class LocalJob(SmksObject):
         logger = logging.getLogger("kabaret.smks_studio.%s" % self.__class__.__name__)
         shell = False
         if self.show_console.get():
-            command_args = ['start', '/W', '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
+            command_args = ['start', '/W', '/min', 'cmd',
+                            '/C'] + command_args  # use /K instead of /C to keep shell open ?
             shell = True
 
         env_dict = self.get_environment_dict()
@@ -521,9 +523,10 @@ class LocalJob(SmksObject):
         '''
         raise NotImplementedError()
         # example:
-#        cmd = ('start', 'cmd', '/C', executable, self.oid()) # use /K instead of /C to keep shell open
-#        env = os.environ.copy()
-#        subprocess.Popen(cmd, shell=True, env=env)
+
+    #        cmd = ('start', 'cmd', '/C', executable, self.oid()) # use /K instead of /C to keep shell open
+    #        env = os.environ.copy()
+    #        subprocess.Popen(cmd, shell=True, env=env)
 
     def process_warning(self, low_line, line):
         if low_line.startswith('error:'):
@@ -611,7 +614,6 @@ class LocalJob(SmksObject):
 
 
 class ShowWarning(LocalJobLogEditAction):
-
     _job = flow.Parent()
 
     def allow_context(self, context):
@@ -638,7 +640,6 @@ class ShowWarning(LocalJobLogEditAction):
 
 
 class ShowFormattedLog(SmksAction):
-
     _job = flow.Parent()
 
     def allow_context(self, context):
@@ -694,7 +695,6 @@ class PythonLocalJob(LocalJob):
 
 
 class MayaLocalJob(LocalJob):
-
     _parent = flow.Parent(3)
     _task = flow.Parent(2)
 
@@ -761,7 +761,6 @@ class HoudiniLocalJob(LocalJob):
 
 
 class ClearJobsAction(flow.Action):
-
     _CONFIRM_MSG = 'Confirm? (NO UNDO!)'
 
     _jobs = flow.Parent()
@@ -781,7 +780,6 @@ class ClearJobsAction(flow.Action):
 
 
 class UpdateStatsAction(flow.Action):
-
     _jobs = flow.Parent()
 
     def __init__(self, *args, **kwargs):
@@ -789,16 +787,15 @@ class UpdateStatsAction(flow.Action):
 
     def get_buttons(self):
         return ['Confirm']
-    
+
     def run(self, button):
         if button == 'Confirm':
             self._jobs._update_stats(self.message)
 
 
 class Jobs(flow.Map):
-    
     ICON = 'job'
-    
+
     _task_job = flow.Parent()
 
     clear_history = flow.Child(ClearJobsAction)
@@ -836,14 +833,14 @@ class Jobs(flow.Map):
 
     def columns(self):
         return ['Date', 'User', 'Status', 'Progress', 'Message']
-    
+
     def rows(self):
         rows = []
         for name in reversed(self.mapped_names()):
             job = self.get_mapped(name)
             row_id = job.oid()
-            infos, user = job.name().rsplit('_',1)
-            name, y, m, d, hm, s, ms = infos.rsplit('_', 6) # we need to cut from the end!
+            infos, user = job.name().rsplit('_', 1)
+            name, y, m, d, hm, s, ms = infos.rsplit('_', 6)  # we need to cut from the end!
             date = '%s-%s-%s %s.%s' % (y, m, d, hm, s)
             row_data = dict(
                 Date=date,
@@ -907,7 +904,7 @@ class RunJobAction(SmksAction):
 
     def needs_dialog(self):
         return True
-        
+
     def run(self, button):
         if button == self.CANCEL:
             return
@@ -947,7 +944,6 @@ class RunJobAction(SmksAction):
 
 
 class StopCurrentJobAction(flow.Action):
-
     _jobs = flow.Parent()
 
     CANCEL, OK = 'Cancel', 'Stop It Now !'
@@ -985,7 +981,7 @@ class SingleRunningJobs(Jobs):
         :param type job_type: the type of the new job, should be a class inheriting from LocalJob
         :rtype: smks_studio.flow.common.jobs.local_job.LocalJob
         """
-        if not self.ALLOW_MULTIPLE_RUNNING and not force and self.running_job.get()\
+        if not self.ALLOW_MULTIPLE_RUNNING and not force and self.running_job.get() \
                 and self.running_job.get().is_running():
             raise RuntimeError("Cannot run a new Job when another is currently running")
         job = super(SingleRunningJobs, self).create_job(show_console, force)

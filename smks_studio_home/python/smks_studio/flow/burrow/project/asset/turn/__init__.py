@@ -24,6 +24,7 @@ class RibTurnProduct(RibProduct):
 class TurnScene(Work):
     _turn = flow.Parent()
     _task = flow.Parent(3)
+    _asset = flow.Parent(5)
 
     render_set = flow.StringParam()
     work_file = flow.StringParam()
@@ -42,10 +43,14 @@ class TurnScene(Work):
 
 class MayaTurnScene(TurnScene, MayaWork):
     ICON = "maya"
+
     rib_product = flow.Child(RibTurnProduct)
 
-    def on_validate(self, file):
-        self.rib_product.generate(force=True, do_publish=True, do_validate=True)
+    # def on_validate(self, file):
+    #     self.rib_product.generate(force=True, do_publish=True, do_validate=True)
+
+    def get_environment_namespace(self):
+        return "Lighting"
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -60,15 +65,16 @@ class MayaTurnScene(TurnScene, MayaWork):
         render_set = self.get_global_resources().maya_render_sets[default_render_set]
 
         # Get work scene
-        work_scene = self._task.works[self.work_file]
-        maya_utils.open_scene(work_scene.path())
+        work_scene = self._task.works[self.work_file.get()]
+        maya_utils.open_scene(work_scene.get_direct_read_path())
         bksn_name = self._asset.get_bksn_set_name()
 
         import tempfile
         with tempfile.TemporaryFile() as temp:
             # Export work BKSN
-            temp_ma = "{}.ma".format(temp)
-            maya_utils.export_scene(temp_ma, bksn_name)
+            temp_ma = "{}.mb".format(temp.name)
+
+            maya_utils.export_scene(temp_ma, objects=[bksn_name])
 
             # Open render set and import work
             maya_utils.open_scene(render_set.path())
@@ -139,11 +145,15 @@ class WorkChoice(flow.values.ChoiceValue):
         return self._task.works.mapped_names()
 
 
+def WorkChoiceMeta(task_depth):
+    return type("WorkChoice", (WorkChoice,), {"_task": flow.Parent(task_depth)})
+
+
 class InitializeAssetTurnAction(SmksAction):
     _turn = flow.Parent()  # type: AssetTurn
     _task = flow.Parent(3)
 
-    work_file = flow.Param(None, WorkChoice)
+    work_file = flow.Param(None, WorkChoiceMeta(task_depth=4))
     render_set = flow.Param("", RenderSetChoicesMeta("", inherit_from_project=True, use_default_value=True))
 
     def needs_dialog(self):
@@ -155,9 +165,6 @@ class InitializeAssetTurnAction(SmksAction):
 
     def run(self, button):
         if button is self.CANCEL:
-            return
-
-        if self._turn.turn_scene.file.is_initialized():
             return
 
         # Override the render set if set
@@ -223,6 +230,7 @@ class AddAssetTurnAction(SmksAction):
     """
     _turns = flow.Parent()
     turn_name = flow.Param("new_turn")
+    work_file = flow.Param(None, WorkChoiceMeta(task_depth=3))
     render_set = flow.Param("", RenderSetChoicesMeta("", inherit_from_project=True, use_default_value=False))
 
     def needs_dialog(self):
@@ -242,6 +250,7 @@ class AddAssetTurnAction(SmksAction):
         # Override the render set if needed
         if self.render_set.get():
             turn.turn_scene.render_set.set(self.render_set.get())
+            turn.turn_scene.work_file.set(self.work_file.get())
 
         # Initialize the turn
         turn.turn_scene.initialize_action.run('')

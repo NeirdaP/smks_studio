@@ -2,9 +2,9 @@
     smks_studio.organ Maya Startup Stuff
 '''
 
-import os
-import logging
 import getpass
+import logging
+import os
 
 _MWW = None
 _SESSION = None
@@ -59,10 +59,11 @@ def clean_maya_covid():
 def unload_useless_plugins():
     import maya.cmds
 
-    print("UNLOAD plugins")
+    print("maya - INFO: Unloading Maya plugins...")
+
     for plugin in maya.cmds.pluginInfo(listPluginsPath=True, q=True):
         if any(name in plugin for name in ('Bifrost', 'hairPhysical', 'MASH', 'game', 'Arnold', 'sceneAssembly')):
-            print("UNLOAD {}".format(plugin))
+            print("maya - INFO: UNLOAD {}".format(plugin))
             maya.cmds.pluginInfo(plugin, e=True, autoload=False)
             maya.cmds.unloadPlugin(plugin, force=True)
 
@@ -281,7 +282,7 @@ def install_kabaret_ui_client():
                                button=['OK'],
                                defaultButton='OK', cancelButton='OK', dismissString='OK'
                                )
-            link_index = random.randint(0, len(self.REMINDER_GIFS)-1)
+            link_index = random.randint(0, len(self.REMINDER_GIFS) - 1)
             os.startfile(self.REMINDER_GIFS[link_index])
             time.sleep(3)
 
@@ -517,4 +518,3 @@ def restart_and_show_kabaret(*args):
         rreload(smks_studio.flow)
 
     return show_kabaret_context()
-

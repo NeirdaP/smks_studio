@@ -1,6 +1,23 @@
 from __future__ import print_function
 
 
+def patch_user_setup_exec():
+    """
+    userSetup.py is not executed in Maya2022 due to safe parameter in Maya
+    See: https://forums.autodesk.com/t5/maya-programming/mayapy2-not-running-usersetup-py-files-from-pythonpath/td-p/10282099
+    """
+    import maya.app.commands
+
+    orig_processCommandList = maya.app.commands.processCommandList
+
+    def new_processCommandList():
+        orig_processCommandList()
+        import maya.cmds as cmds2
+        cmds2.optionVar(iv=('SafeModeExecUserSetupScript', 1))
+
+    maya.app.commands.processCommandList = new_processCommandList
+
+
 if __name__ == '__main__':
     import sys
     import os
@@ -9,7 +26,11 @@ if __name__ == '__main__':
 
     logger = logging.getLogger('kabaret.smks_studio.maya')
     try:
-        import maya.standalone; maya.standalone.initialize()  # NB: this must be done before anything else:
+        patch_user_setup_exec()
+
+        import maya.standalone
+
+        maya.standalone.initialize()  # NB: this must be done before anything else:
     except:
         error_msg = ['--------- ERROR Initializing MAYA ---------',
                      traceback.format_exc(),
@@ -20,7 +41,6 @@ if __name__ == '__main__':
         raise Exception('Error Initializing Maya. Did you use mayapy.exe?!?')
 
     # init pymel, DO NOT REMOVE THIS SHIT because it reset the scene if you import during the process
-    import pymel.core
 
     from smks_studio.utils.python.install_env import install_maya_python_environment
 
@@ -41,4 +61,3 @@ if __name__ == '__main__':
     except AttributeError:
         pass
     exit(return_code)
-

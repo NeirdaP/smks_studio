@@ -8,7 +8,7 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.utils.python.string import titlelized
 
 
-class AddRenderSet(SmksAction):
+class AddRenderSetAction(SmksAction):
     """
     Add a new render set
     Copy the file into the project global resources location
@@ -18,6 +18,10 @@ class AddRenderSet(SmksAction):
 
     def needs_dialog(self):
         return True
+
+    def get_buttons(self):
+        self.message.set("Add a new render set.\nIt will copy the file and version it.")
+        return super(AddRenderSetAction, self).get_buttons()
 
     def run(self, button):
         if button == self.CANCEL:
@@ -37,7 +41,7 @@ class AddRenderSet(SmksAction):
         # Add it to the map
         file = self._render_sets.add(filename_slug)
 
-        # If the file is not already in the resources path, copy it
+        # If the file is not already in the resource path, copy it
         if parent_path not in file_path:
             import shutil
             os.makedirs(parent_path, exist_ok=True)
@@ -59,7 +63,7 @@ class RenderSetMap(SmksMap, FolderMixin):
     # The render set scene type (needs to be overridden)
     SET_TYPE = object
 
-    add_render_set = flow.Child(AddRenderSet)
+    add_render_set = flow.Child(AddRenderSetAction)
 
     @classmethod
     def mapped_type(cls):
@@ -87,6 +91,9 @@ class RenderSet(flow.Object):
     Base class for render sets
     """
     remove = flow.Child(GenericRemoveFromMapAction)
+
+    def get_environment_namespace(self):
+        return "Lighting"
 
 
 def create_render_set_map_type(name, scene_type):

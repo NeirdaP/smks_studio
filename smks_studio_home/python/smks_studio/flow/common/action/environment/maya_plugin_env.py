@@ -1,13 +1,12 @@
+import logging
 import os
 import site
 import sys
-import logging
 
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.values.user_value import CustomizableParam, CustomizableValue
-
 from smks_studio.flow.common.action.environment import (
     Environment, PluginEnvironment, PluginEnvironments
 )
@@ -74,7 +73,7 @@ class CustomPluginEnvironment(PluginEnvironment):
                 logging.getLogger('kabaret.organ.maya').debug("Execute %r" % userSetup)
 
                 try:
-                    exec (open(userSetup).read(), locals(), globals())
+                    exec(open(userSetup).read(), locals(), globals())
                 except:
                     import traceback
                     traceback.print_exc()
@@ -202,6 +201,7 @@ class RenderManEnvironment(PluginEnvironment):
 
     renderman_version = CustomizableParam('24.4')  # type: CustomizableValue
     license_path = CustomizableParam(r"I:\bin\Renderman\pixar.license")
+
     # custom_plugins_path = flow.Param('T:/TOOLZ/vray/custom_plugins')
 
     def get_renderman_dir(self, maya_version):
@@ -265,7 +265,7 @@ class RenderManEnvironment(PluginEnvironment):
         render_man_maya_dir = self.get_renderman_for_maya_dir(maya_version)
 
         os.environ["RMANTREE"] = self._check_path(render_man_dir, "")
-        os.environ["RFMTREE"] = self._check_path(render_man_maya_dir,"")
+        os.environ["RFMTREE"] = self._check_path(render_man_maya_dir, "")
 
         self._configure_python_libs(render_man_dir)
 
@@ -352,7 +352,6 @@ class VrayNextEnvironment(VrayEnvironment):
         # self.add_environment_path("MAYA_MODULE_PATH", get_vray_path("maya_root/modules"))
         os.environ["VRAY_PATH"] = get_vray_path("maya_vray/bin")
         self.add_environment_path('VRAY_TOOLS_MAYA%s' % (maya_version,), get_vray_path("maya_vray/bin"))
-
 
         sys.path.append(get_vray_path("maya_vray/scripts"))
 
@@ -450,7 +449,6 @@ class SOuPEnvironment(PluginEnvironment):
 
 
 class StickerFaceEnvironment(PluginEnvironment):
-
     _maya_env = flow.Parent(2)
 
     custom_root = CustomizableParam('')
@@ -672,7 +670,6 @@ class AddPluginEnvironment(SmksAction):
 
 
 class MayaPlugins(PluginEnvironments):
-
     _maya_env = flow.Parent()
     add_plugin = flow.Child(AddPluginEnvironment)
 
@@ -702,4 +699,3 @@ class MayaPlugins(PluginEnvironments):
             style['Status_background-color'] = (80, 130, 75)
             style['Status_foreground-color'] = (200, 210, 208)
             style["icon"] = ('icons.status', "DONE")
-
