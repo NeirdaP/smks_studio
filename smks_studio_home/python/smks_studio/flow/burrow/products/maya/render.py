@@ -4,6 +4,8 @@ from smks_studio.flow.common.file.versioning import Versionable
 
 
 class RibProduct(MayaProduct):
+    ICON = "renderman"
+
     def _injection_provider(self, slot_name, default_type):
         """
         This is a reviewable folder
@@ -24,34 +26,36 @@ class RibProduct(MayaProduct):
         maya_utils.open_scene(self.main_source.get().path())
 
         output_path = os.path.join(self.file.get_direct_write_path(), self.name()) + ".rib"
-        renderable_camera = [cam for cam in cmds.ls(type="camera") if cmds.getAttr("{}.renderable".format(cam))][0]
+        renderable_cameras = [cam for cam in cmds.ls(type="camera") if cmds.getAttr("{}.renderable".format(cam))]
+        renderable_camera = renderable_cameras[0]
         start_frame = int(cmds.playbackOptions(q=True, animationStartTime=True))
         end_frame = int(cmds.playbackOptions(q=True, animationEndTime=True))
+        n_frames = end_frame - start_frame
 
-        print("RIB output: {}\ncamera: {}\nstart frame: {}\nend frame: {}".format(output_path, renderable_camera,
-                                                                                  start_frame, end_frame))
+        for frame in range(start_frame, end_frame):
+            rman_options_dict = {
+                "rmanExportRIBFormat": 1,  # binary format
+                "rmanExportMultipleFrames": 1,
+                "rmanExportStartFrame": frame,
+                "rmanExportEndFrame": frame,
+                "rmanExportByFrame": 1,  # step
+                "rmanExportRIBArchive": 0,
+                "rmanExportRIBOmitDefaultedAttributes": 0,
+                "rmanExportRIBCamera": renderable_camera
+            }
 
-        rman_options_dict = {
-            "rmanExportRIBFormat": 1,  # binary format
-            "rmanExportMultipleFrames": 1,
-            "rmanExportStartFrame": start_frame,
-            "rmanExportEndFrame": end_frame,
-            "rmanExportByFrame": 1,  # step
-            "rmanExportRIBArchive": 0,
-            "rmanExportRIBOmitDefaultedAttributes": 0,
-            "rmanExportRIBCamera": renderable_camera
-        }
+            rman_options = ";".join(["{}={}".format(k, v) for k, v in rman_options_dict.items()])
 
-        rman_options = ";".join(["{}={}".format(k, v) for k, v in rman_options_dict.items()])
+            cmds.file(
+                output_path,
+                type="RIB",
+                force=True,
+                preserveReferences=True,
+                exportAll=True,
+                options=rman_options
+            )
 
-        cmds.file(
-            output_path,
-            type="RIB",
-            force=True,
-            preserveReferences=True,
-            exportAll=True,
-            options=rman_options
-        )
+            worker.set_progress(frame, n_frames, 'Exported RIB for frame {} / {}'.format(frame, end_frame))
 
         # Validate
         self.file.do_validate_last_version()
