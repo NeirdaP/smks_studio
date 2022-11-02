@@ -75,44 +75,6 @@ class SmksFlowPage(FlowPage):
         size.setHeight(size.height()+self.nav_bar.sizeHint().height())
         return size
 
-    def run_action(self, action_oid, button):
-        result = self.session.cmds.Flow.run_action(action_oid, button)
-        result = result or {}
-
-        if result.get('refresh', False):
-            self.refresh()
-
-        default_view_type = 'Flow'
-        goto_oid = result.get('goto')
-        if goto_oid is not None:
-            target = result.get('goto_target', self._source_view_id)
-            if target is None:
-                target = self.view.view_id()
-            view_type_name = result.get('goto_target_type', default_view_type)
-            view = self.session.find_view(
-                view_type_name=view_type_name,
-                view_id=target
-            )
-            if view is None:
-                new_view_id = None
-                if target != '_NEW_':
-                    new_view_id = target
-                view = self.session.add_view(
-                    view_type_name=view_type_name,
-                    view_id=new_view_id
-                )
-            else:
-                view.ensure_visible()
-            view.goto_request(goto_oid)
-
-        next_oid = result.get('next_action')
-        if next_oid is not None:
-            self.goto(next_oid)
-            return
-
-        if action_oid == self.current_oid() and result.get('close', True):
-            self.view.on_action_result_close()
-
 class DialogPage(SmksFlowPage):
 
     def __init__(self, parent, view, start_oid, root_oid):

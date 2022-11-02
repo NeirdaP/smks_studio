@@ -578,18 +578,6 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         from smks_studio.utils.html import warning_message
         self.message.set("%s<br/><b>%s</b>" % (warning_message(message), solution))
 
-    @classmethod
-    def get_result(
-            cls, close=None, refresh=None,
-            goto=None, goto_target=None, goto_target_type=None,
-            next_action=None, confirm_dialogue=None,
-    ):
-        ret = super(SmksAction, cls).get_result(close, refresh, goto, goto_target, goto_target_type, next_action)
-        if confirm_dialogue is not None:
-            ret["confirm_dialogue"] = confirm_dialogue
-
-        return ret
-
 
 class AddItemAction(flow.Action):
 
