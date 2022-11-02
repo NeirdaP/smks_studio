@@ -11,8 +11,9 @@ from smks_studio.flow.common.dispatcher.submit import JobSettingsGroup
 class TurnRenderSettingsGroup(DispatcherSettingsGroup):
     _main_settings = flow.Parent()
 
-    layers = flow.Param(LayerChoices.get_default(), LayerChoices)
 
+class BlenderTurnRenderSettingsGroup(TurnRenderSettingsGroup):
+    layers = flow.Param(LayerChoices.get_default(), LayerChoices)
     use_simplify = flow.BoolParam(False) \
         .ui(tooltip="Enable/Disable Blender \"simplify\" option before rendering")
 
@@ -20,12 +21,14 @@ class TurnRenderSettingsGroup(DispatcherSettingsGroup):
         if namespace is None:
             namespace = 'render'
         return self._with_namespace(namespace, dict(
-            # cam_name=self.cam_name.get(),
             use_simplify=self.use_simplify.get(),
             layers=self.layers.get(),
-            # engine=self.engine.resolved(),
             format="EXR",
         ))
+
+
+class MayaTurnRenderSettingsGroup(TurnRenderSettingsGroup):
+    pass
 
 
 class SubmitTurnAction(SubmitAction):
@@ -49,13 +52,15 @@ class SubmitTurnAction(SubmitAction):
         return settings
 
 
-class SubmitBlenderTurnRender(SubmitTurnAction):
+class BlenderSubmitTurnAction(SubmitAction):
+    render_settings = flow.Child(BlenderTurnRenderSettingsGroup)
+
     def get_blender_scene(self):
         return self._turn.turn_scene
 
 
-class SubmitMayaTurnRender(SubmitTurnAction):
-    pass
+class MayaSubmitTurnAction(SubmitTurnAction):
+    render_settings = flow.Child(MayaTurnRenderSettingsGroup)
 
 
 class BlenderTurnSubmitGroup(DispatcherSubmitGroup):
@@ -63,7 +68,7 @@ class BlenderTurnSubmitGroup(DispatcherSubmitGroup):
     _turn = flow.Parent()  # type: AssetTurn
 
     jobs = flow.Child(RenderJobs)
-    submit = flow.Child(SubmitBlenderTurnRender)
+    submit = flow.Child(BlenderSubmitTurnAction)
 
     def get_dispatcher_group(self):
         return self
@@ -182,7 +187,7 @@ class MayaTurnSubmitGroup(DispatcherSubmitGroup):
 
     jobs = flow.Child(RenderJobs)
 
-    submit = flow.Child(SubmitMayaTurnRender)
+    submit = flow.Child(MayaSubmitTurnAction)
 
     def get_dispatcher_group(self):
         return self

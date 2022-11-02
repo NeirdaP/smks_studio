@@ -14,13 +14,6 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 
 
-class RibTurnProduct(RibProduct):
-    _parent = flow.Parent()
-
-    def pre_make_product(self):
-        self.main_source.set(self._parent.file)
-
-
 class TurnScene(Work):
     _turn = flow.Parent()
     _task = flow.Parent(3)
@@ -41,13 +34,17 @@ class TurnScene(Work):
         pass
 
 
+class RibTurnProduct(RibProduct):
+    _parent = flow.Parent()
+
+    def pre_make_product(self):
+        self.main_source.set(self._parent.file)
+
+
 class MayaTurnScene(TurnScene, MayaWork):
     ICON = "maya"
 
     rib_product = flow.Child(RibTurnProduct)
-
-    # def on_validate(self, file):
-    #     self.rib_product.generate(force=True, do_publish=True, do_validate=True)
 
     def get_environment_namespace(self):
         return "Lighting"

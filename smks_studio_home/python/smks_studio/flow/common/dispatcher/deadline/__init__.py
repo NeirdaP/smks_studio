@@ -374,7 +374,7 @@ class Deadline(Dispatcher):
             job_env = global_job_env.copy()
 
             job = self.make_job_files(
-                "SmksBlender", job_name, scene_path, destination_folder, output_folder.oid(),
+                "SmksRenderMan", job_name, scene_path, destination_folder, output_folder.oid(),
                 frames, pool, group, job_path, dept, priority, job_env, dict(
                     SceneFile=scene_path,
                     OutputFilename=render_basename,
