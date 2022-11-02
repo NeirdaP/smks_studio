@@ -9,12 +9,7 @@ class AvailableCommonResources(SmksChoiceValue):
 
     @staticmethod
     def get_choices_from_map(resource_map):
-        choices = []
-        items = resource_map.mapped_items()
-        for i in items:
-            name = i.name()
-            choices.append(name)
-        return choices
+        return resource_map.mapped_names()
 
 
 class AvailableAovs(AvailableCommonResources):
