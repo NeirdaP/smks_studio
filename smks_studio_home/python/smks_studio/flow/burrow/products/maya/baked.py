@@ -126,6 +126,9 @@ class CameraBaked(MayaAnimBaked):
         self.do_publish("Product Generation", True)
 
     def export(self):
+        """
+        Function executed in maya to bake
+        """
         from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import export_alembic_camera
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
@@ -197,6 +200,9 @@ class MayaActorAnimBaked(MayaAnimBaked):
         self.file.do_publish("Product Generation", True)
 
     def export(self):
+        """
+        Function executed in maya to bake
+        """
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
         from smks_studio.flow.common.dcc_scripts.maya import bake
@@ -235,6 +241,9 @@ class MayaActorLayoutBaked(MayaAnimBaked):
         self.file.do_publish(job.publish_message.get() or "Product Generation", True)
 
     def export(self):
+        """
+        Function executed in maya to bake
+        """
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
         from smks_studio.flow.burrow.project.asset.actors import MayaLayoutActor, MayaGPUActor
