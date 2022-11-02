@@ -199,8 +199,21 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
     else:
         scale = 1.0
         print("Scale for {} type of file is not defined".format(ext))
-    set_transformations(objects, translates=(0, 0, 0), rotates=(0, 0, 0), scales=(scale, scale, scale))
+
+    scale_objects(objects, (scale, scale, scale,))
     return scale, objects
+
+
+def scale_objects(objects, scale):
+
+    objects = cmds.ls(objects, type="transform")
+    for obj in objects:
+
+        orig_scale = cmds.xform(obj, q=True, s=True)
+        new_scale = []
+        for scale1, scale2 in zip(scale, orig_scale):
+            new_scale.append(scale1 * scale2)
+        cmds.xform(obj, s=new_scale)
 
 
 def apply_transforms(objects):
@@ -468,6 +481,8 @@ def set_export_extra_attributes(object_list, messager=None):
     :param (float) scale_info: Scale information of the export
     """
     messager = messager or print_message
+    print("AAAAAAAAAAAAAAAAAAAAAAAAA")
+    print(object_list)
     for obj in cmds.ls(object_list):
         try:  # Try except if the attribute already exists
             cmds.addAttr(obj, longName='smks_Export_Origin', dataType="string")
@@ -895,16 +910,34 @@ def assert_selection_set_exists(selection_set_name, messager=None):
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
 
-def list_set_content(set_name, relatives=True):
+def list_set_content(set_name, all_descendants=True, meshes_only=True):
+    """
+    Lists all objects in a given set
+    :param set_name: Name of the set
+    :param all_descendants: Look for objects in the set + all objects below them
+    :param meshes_only: Look for objects that have a mesh type shape right below them
+    :return: filtered set content
+    :rtype: list
+    """
     sets = cmds.ls(set_name, sets=True, l=True)
     if not sets:
         return []
     try:
         content = cmds.ls(cmds.sets(sets, q=True), l=True)
     except ValueError:
-        content = []
-    if content and relatives:
-        return content + (cmds.listRelatives(content, allDescendents=True, fullPath=True) or [])
+        return []
+    content = list_and_filter_content(content, all_descendants, meshes_only)
+    return content
+
+
+def list_and_filter_content(content, all_descendants=True, meshes_only=True):
+
+    if all_descendants:
+        content = content + (cmds.listRelatives(content, allDescendents=True, fullPath=True) or [])
+    if meshes_only:
+        content = [obj for obj in content if
+                   cmds.listRelatives(obj, s=True) and cmds.objectType(cmds.listRelatives(obj, s=True)[0]) == "mesh"]
+
     return content
 
 
@@ -1027,7 +1060,7 @@ def import_files(files_by_namespace, messager=None):
                 import_file(file, namespace=namespace, messager=messager)
 
 
-def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=None):
+def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=None, group=False):
     messager = messager or print_message
     messager('Adding Reference to (%s:)%s' % (namespace, scene_path))
 
@@ -1038,14 +1071,27 @@ def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=N
     elif scene_path.endswith('.mb'):
         file_type = "mayaBinary"
 
-    new_nodes = cmds.file(
-        scene_path,
-        reference=True,
-        type=file_type,
-        namespace=namespace,
-        returnNewNodes=True,
-        mergeNamespacesOnClash=True,
-    )
+    if not group:
+        new_nodes = cmds.file(
+            scene_path,
+            reference=True,
+            type=file_type,
+            namespace=namespace,
+            returnNewNodes=True,
+            mergeNamespacesOnClash=True,
+        )
+    else:
+        new_nodes = cmds.file(
+            scene_path,
+            groupReference=True,
+            groupName="{}_ROOT".format(namespace),
+            reference=True,
+            type=file_type,
+            namespace=namespace,
+            returnNewNodes=True,
+            mergeNamespacesOnClash=True
+        )
+
     if not loaded:
         messager('\t Unload Reference %s' % namespace)
         cmds.file(unloadReference='%sRN' % namespace)
@@ -1324,6 +1370,60 @@ def export_obj_file(file_path, messager=None):
         )
     except Exception as e:
         raise RuntimeError('Export of %s impossible because %s' % (file_type, e))
+
+
+def import_aovs(file_path):
+    """
+    Imports aovs of the given file path into the current scene
+    :param file_path: full path of the json aovs
+    """
+    import json
+    import maya.app.renderSetup.model.aovs as aovs
+    import maya.app.renderSetup.model.jsonTranslatorGlobals as jsonTranslatorGlobals
+
+    with open(file_path, "r") as file:
+        data = json.load(file)
+    aovs.decode(data, jsonTranslatorGlobals.DECODE_AND_ADD)
+
+
+def export_aovs(file_path):
+    """
+    Exports aovs of the current scene to the given file path (as a json file)
+    :param file_path: full path of the json
+    """
+    import json
+    import maya.app.renderSetup.model.aovs as aovs
+    data = aovs.encode()
+
+    with open(file_path, "w") as file:
+        json.dump(data, fp=file, indent=2, sort_keys=True, separators=(',', ': '))
+
+
+def import_render_settings(file_path):
+    """
+    Imports render settings of the given file path into the current scene
+    :param file_path: full path of the json render settings
+    """
+    import json
+    import maya.app.renderSetup.model.renderSettings as renderSettings
+
+    with open(file_path, "r") as file:
+        data = json.load(file)
+    renderSettings.decode(data)
+
+
+def export_render_settings(file_path):
+    """
+    Exports render settings of the current scene to the given file path (as a json file)
+    :param file_path: full path of the json
+    """
+    import json
+    import maya.app.renderSetup.model.renderSettings as renderSettings
+
+    data = renderSettings.encode()
+
+    with open(file_path, "w") as file:
+        json.dump(data, fp=file, indent=2, sort_keys=True, separators=(',', ': '))
 
 
 def import_file(file_path, namespace='', preserve_references=True, parent=None, messager=None):
