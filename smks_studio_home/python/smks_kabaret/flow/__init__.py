@@ -140,7 +140,7 @@ class SmksObjectType(flow.object.ObjectType):
             except AttributeError:
                 pass
             else:
-                relations.extend(base_relations)
+                relations.extend([rel for rel in base_relations if rel.name not in class_dict])
 
         relation_index = len(relations)
         relations_doc = []  # ['\n:Relation:']
@@ -661,6 +661,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
             object._destroy()
         except AttributeError:
             pass
+        self.touch()
         super(SmksMap, self).remove(name)
 
     def clear(self):

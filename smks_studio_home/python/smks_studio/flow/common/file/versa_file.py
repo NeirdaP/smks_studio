@@ -4,25 +4,23 @@
 
 from __future__ import absolute_import
 
-# lib imports
-
-import os
-import logging
-import socket
-import select
-import json
 import getpass
-import time
+import json
+import logging
+import os
 import shutil
-
+import socket
+import time
 from threading import Thread
 
+import select
+from kabaret import flow
 from six import string_types as basestring
 
-from kabaret import flow
-
-from .versioning import VersioningSystem
 from . import file_modification_date
+from .versioning import VersioningSystem
+
+# lib imports
 
 VERSA_BCK_DIR = "_VERSA_BCK"
 
@@ -64,7 +62,6 @@ class VersaFileWatcher(Thread):
 
 
 class VersaSystem(VersioningSystem):
-
     address = flow.Param("localhost").watched()
     port = flow.Param(10042).watched()
 
@@ -74,6 +71,7 @@ class VersaSystem(VersioningSystem):
         self.server_address = (self.address.get(), self.port.get())
         self.files_id = dict()
         self.threads = dict()
+        self.connexion_attempts = 0
 
     def __del__(self):
         for thread in self.threads.values():
@@ -111,6 +109,7 @@ class VersaSystem(VersioningSystem):
 
     def set_server_address(self, address, port=10042):
         self.server_address = (address, port)
+        self.connexion_attempts = 0
 
     def backup(self, file):
         """
@@ -139,14 +138,20 @@ class VersaSystem(VersioningSystem):
         shutil.copyfile(file_path, bck_file)
         self.clean_backup_dir()
 
-    def send_command(self, message, timeout=5):
+    def send_command(self, message, timeout=1):
         logger = logging.getLogger('kabaret.smks_studio.file')
+
+        if self.connexion_attempts > 2:
+            return None
+
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(timeout)
 
         try:
             sock.connect(self.server_address)
-        except ConnectionError:
+        except (OSError, socket.timeout):
             logger.debug("Versioning server is not available")
+            self.connexion_attempts += 1
             return None
 
         sock.sendall(message.encode())

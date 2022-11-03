@@ -75,7 +75,6 @@ class SmksFlowPage(FlowPage):
         size.setHeight(size.height()+self.nav_bar.sizeHint().height())
         return size
 
-
 class DialogPage(SmksFlowPage):
 
     def __init__(self, parent, view, start_oid, root_oid):
