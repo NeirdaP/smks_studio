@@ -12,33 +12,30 @@ class AvailableCommonResources(SmksChoiceValue):
         return resource_map.mapped_names()
 
 
-class AvailableAovs(AvailableCommonResources):
-    ICON = "renderman"
+class AvailableJsonChoice(SmksChoiceValue):
+    _action = flow.Parent()
 
     def choices(self):
-        aov_library = self.root().project().common_resources.aov_library
-        return self.get_choices_from_map(aov_library)
+        return self._action.json_map().mapped_names()
 
 
-class AvailableRenderSettings(AvailableCommonResources):
+class AvailableAovs(AvailableJsonChoice):
     ICON = "renderman"
 
-    def choices(self):
-        render_settings = self.root().project().common_resources.render_settings
 
-        return self.get_choices_from_map(render_settings)
+class AvailableRenderSettings(AvailableJsonChoice):
+    ICON = "renderman"
 
 
 class ImportFromJson(SmksAction):
     ICON = "pull"
-    json_name = flow.Param([]).ui(label="Name")
+    json_name = flow.Param([], AvailableJsonChoice).ui(label="Name")
 
     def run(self, button):
         if button == self.CANCEL:
             return
         json_path = self.get_json_path(self.json_name.get())
-        import_function = self.import_function()
-        import_function(json_path)
+        self.execute_import(json_path)
 
     def get_json_path(self, name):
         json = self.json_map().get_mapped(name)
@@ -47,7 +44,11 @@ class ImportFromJson(SmksAction):
     def json_map(self):
         raise NotImplementedError()
 
-    def import_function(self):
+    def execute_import(self, json_path):
+        """
+        Process that will import the json
+        :param str json_path: path of the json
+        """
         raise NotImplementedError()
 
 
@@ -82,30 +83,32 @@ class ExportJson(SmksAction):
         json.add_to_versioning()
         file_path = json.get_direct_write_path()
 
-        export_function = self.export_function()
-        export_function(file_path)
+        self.execute_export(file_path)
 
         json.do_publish(self.description.get(), True)
 
     def json_map(self):
         raise NotImplementedError()
 
-    def export_function(self):
+    def execute_export(self, json_path):
+        """
+        Process that will import the json
+        :param str json_path: path of the json
+        """
         raise NotImplementedError()
 
 
 class ImportAovs(ImportFromJson):
 
     DEFAULT_MESSAGE = "Import Aovs in the current scene"
-    aovs = flow.Param([], AvailableAovs).ui(icon="renderman")
+    json_name = flow.Param([], AvailableAovs).ui(label="Aovs")
 
-    def run(self, button):
+    def execute_import(self, json_path):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        if button == self.CANCEL:
-            return
-        aov_library = self.root().project().common_resources.aov_library
-        json_path = self.get_json_path(aov_library, self.aovs.get())
         maya_utils.import_aovs(json_path)
+
+    def json_map(self):
+        return self.root().project().common_resources.aov_library
 
 
 class ExportAovs(ExportJson):
@@ -115,22 +118,22 @@ class ExportAovs(ExportJson):
     def json_map(self):
         return self.root().project().common_resources.aov_library
 
-    def export_function(self):
+    def execute_export(self, json_path):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
-        return maya_utils.export_aovs
+        maya_utils.export_aovs(json_path)
 
 
 class ImportRenderSettings(ImportFromJson):
     DEFAULT_MESSAGE = "Import Aovs in the current scene"
-    render_settings = flow.Param([], AvailableRenderSettings).ui(icon="renderman")
+    json_name = flow.Param([], AvailableRenderSettings).ui(label="Render Settings")
 
-    def run(self, button):
+    def json_map(self):
+        return self.root().project().common_resources.render_settings
+
+    def execute_import(self, json_path):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        if button == self.CANCEL:
-            return
-        render_settings = self.root().project().common_resources.render_settings
-        json_path = self.get_json_path(render_settings, self.render_settings.get())
+
         maya_utils.import_render_settings(json_path)
 
 
@@ -140,10 +143,10 @@ class ExportRenderSettings(ExportJson):
     def json_map(self):
         return self.root().project().common_resources.render_settings
 
-    def export_function(self):
+    def execute_export(self, json_path):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
-        return maya_utils.export_render_settings
+        maya_utils.export_render_settings(json_path)
 
 
 class MayaLightingContext(MayaContext):

@@ -481,8 +481,7 @@ def set_export_extra_attributes(object_list, messager=None):
     :param (float) scale_info: Scale information of the export
     """
     messager = messager or print_message
-    print("AAAAAAAAAAAAAAAAAAAAAAAAA")
-    print(object_list)
+
     for obj in cmds.ls(object_list):
         try:  # Try except if the attribute already exists
             cmds.addAttr(obj, longName='smks_Export_Origin', dataType="string")
@@ -926,11 +925,19 @@ def list_set_content(set_name, all_descendants=True, meshes_only=True):
         content = cmds.ls(cmds.sets(sets, q=True), l=True)
     except ValueError:
         return []
-    content = list_and_filter_content(content, all_descendants, meshes_only)
+    content = filter_objects(content, all_descendants, meshes_only)
     return content
 
 
-def list_and_filter_content(content, all_descendants=True, meshes_only=True):
+def filter_objects(content, all_descendants=True, meshes_only=True):
+    """
+    Filters the given list of objects
+    Objects must exist in the scene
+    :param content:
+    :param all_descendants:
+    :param meshes_only:
+    :return:
+    """
 
     if all_descendants:
         content = content + (cmds.listRelatives(content, allDescendents=True, fullPath=True) or [])
@@ -2725,18 +2732,16 @@ def get_available_index(node_array_attr):
         Output a new list with unconnected indices if array is sparse.
         """
         start, end = index_list[0], index_list[-1]
-        missing = []
         for i in range(start, end + 1):
             connections = cmds.listConnections("{}[{}]".format(node_array_attr, i))
             if connections is None:
-                missing.append(i)
-        return sorted(missing)
+                return i
 
     indices = cmds.getAttr(node_array_attr, mi=True)
     if not indices:
         return 0
-    missing_indexes = missing_elements(indices)
-    if not missing_indexes:
+    missing_index = missing_elements(indices)
+    if not missing_index:
         return indices[-1] + 1
     else:
-        return missing_indexes[0]
+        return missing_index
