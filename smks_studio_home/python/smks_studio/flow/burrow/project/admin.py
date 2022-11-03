@@ -273,7 +273,7 @@ class ProdTrackerSettings(SmksObject):
         from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask
         from smks_studio.flow.burrow.project.shot.anim import AnimTask
         from smks_studio.flow.burrow.project.shot.fx import FXTask
-        from smks_studio.flow.burrow.project.shot.lighting import LightingTask
+        from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask
         from smks_studio.flow.burrow.project.shot.comp import CompTask
         from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
         from smks_studio.flow.burrow.project.asset.setup import SetupTask
@@ -283,8 +283,8 @@ class ProdTrackerSettings(SmksObject):
         task_dict = {
             self.layout_task_name.get(): LayoutTask.TYPENAME,
             self.fx_task_name.get(): FXTask.TYPENAME,
-            self.lighting_task_name.get(): LightingTask.TYPENAME,
-            self.lighting_render_task_name.get(): LightingTask.TYPENAME,
+            self.lighting_task_name.get(): BlenderLightingTask.TYPENAME,
+            self.lighting_render_task_name.get(): BlenderLightingTask.TYPENAME,
             self.anim_polish_task_name.get(): AnimTask.TYPENAME,
             self.anim_spline_task_name.get(): AnimTask.TYPENAME,
             self.anim_polish_task_name.get(): AnimTask.TYPENAME,

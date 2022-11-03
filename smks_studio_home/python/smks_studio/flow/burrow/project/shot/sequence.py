@@ -7,7 +7,7 @@ from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.file.path import FolderMixin
 
 from smks_studio.flow.burrow.project.shot import Shots, Shot, ShotCasting, ShotTasks, ShotStatus, LayoutTask, CameraTask, \
-    AnimTask, ConfoAnimTask, LightingTask, CompTask
+    AnimTask, ConfoAnimTask, BlenderLightingTask, CompTask
 from smks_studio.flow.burrow.project.shot import Montage
 from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.task.tasks import TasksGroupTask
@@ -235,11 +235,7 @@ class MakeMayaCamerasJobs(SingleRunningJobs):
 class Sequence(TasksGroupTask):
 
     TYPENAME = "Sequence"
-    TASK_TYPES = {
-        "Layout": LayoutTask,
-        "Lighting": LightingTask,
-        "Compositing": CompTask
-    }
+
     SHOT_TYPE = 'Shot'
     SHOT_SHORT_TYPE = ''
     ICON = 'sequence'
@@ -276,6 +272,13 @@ class Sequence(TasksGroupTask):
 
     def __init__(self, parent, name):
         super(Sequence, self).__init__(parent, name)
+        lighting_task_type = self.root().project().settings.get_lighting_task_type()
+        self.TASK_TYPES = {
+            "Layout": LayoutTask,
+            "Lighting": lighting_task_type,
+            "Compositing": CompTask
+        }
+
         if not self.sequence_camera.get():
             self.sequence_camera.set(self.root().project().assets.get_default_cam())
 
