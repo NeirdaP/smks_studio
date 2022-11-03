@@ -778,6 +778,18 @@ class FileHistory(flow.DynamicMap):
                 # was not yet instantiated, nothing to destroy
                 pass
 
+    def get_valid_version_history_entry(self):
+        """
+        Gets the valid VersionHistoryEntry
+        If no valid version, returns None
+        :return: valid version history entry or None
+        :rtype: VersionHistoryEntry or None
+        """
+        for i in self.mapped_items():
+            versions = i.versions.get()
+            if "VALID" in versions:
+                return i
+
     def clear_cache(self):
         '''
         Remove all Objects from the Map.
