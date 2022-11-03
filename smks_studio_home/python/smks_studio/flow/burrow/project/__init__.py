@@ -28,7 +28,8 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.file import Folder, File
 from smks_studio.flow.common.action.video import ConversionPresets
 from smks_studio.flow.common.file.substance import SubstanceCommonProject
-from smks_studio.flow.common.file.json_file import JsonCommonResource
+from smks_studio.flow.common.file.json_file import JsonCommonResource, JsonFile
+from smks_kabaret.values.choices import SmksChoiceValue
 
 from smks_studio.flow.burrow.project.shot.film import Films
 
@@ -253,6 +254,76 @@ class HookScriptsMap(SmksMap, FolderMixin):
         return hooks
 
 
+class RemoveJsonAction(SmksAction):
+    _json = flow.Parent()
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        self._json.remove()
+
+
+class CommonResourceJsonFile(JsonFile):
+    _map = flow.Parent()
+    remove_action = flow.Child(RemoveJsonAction).ui(hidden=True).ui(label="remove")
+
+    def remove(self):
+        self._map.remove(self.name())
+
+
+class RenderManAovs(CommonResourceJsonFile):
+    ICON = "renderman"
+
+
+class MayaRenderSettings(CommonResourceJsonFile):
+    ICON = "maya"
+
+
+class JsonMap(SmksMap, FolderMixin):
+
+    @classmethod
+    def mapped_type(cls):
+        return JsonCommonResource
+
+    def columns(self):
+        return["Name", "Description"]
+
+    def _fill_row_cells(self, row, item):
+        row["Name"] = item.name()
+        row["Description"] = item.get_description() or "No description"
+
+
+class MayaRenderSettingsMap(JsonMap):
+    ICON = "maya"
+
+    @classmethod
+    def mapped_type(cls):
+        return MayaRenderSettings
+
+
+class RenderManAovsMap(SmksMap, FolderMixin):
+    ICON = "renderman"
+
+    @classmethod
+    def mapped_type(cls):
+        return RenderManAovs
+
+    def columns(self):
+        return["Name", "Description"]
+
+    def _fill_row_cells(self, row, item):
+        row["Name"] = item.name()
+        row["Description"] = item.get_description() or "No description"
+
+
+class AovLibraryDummy(File):
+    pass
+
+
+class RenderSettingsDummy(File):
+    pass
+
+
 class CommonResources(SmksObject, FolderMixin):
 
     ICON = 'bank'
@@ -263,8 +334,8 @@ class CommonResources(SmksObject, FolderMixin):
         surfacing_base_file = flow.Child(SubstanceCommonProject)
 
     with flow.group("Lighting"):
-        aov_library = flow.Child(BlenderCommonResource)
-        render_settings = flow.Child(JsonCommonResource)
+        aov_library = flow.Child(AovLibraryDummy).injectable(False)
+        render_settings = flow.Child(RenderSettingsDummy).injectable(False)
         render_layers = flow.Child(JsonCommonResource)
 
     with flow.group("Actors"):
@@ -274,6 +345,24 @@ class CommonResources(SmksObject, FolderMixin):
         hook_scripts = flow.Child(HookScriptsMap)
 
     library = flow.Child(Library)
+
+    def _injection_provider(self, slot_name, default_type):
+        render_software = self.root().project().settings.rendering.render_software
+        class_dict = {
+            render_software.BLENDER: {
+                "aov_library": BlenderCommonResource,
+                "render_settings": JsonCommonResource
+            },
+            render_software.MAYA: {
+                "aov_library": RenderManAovsMap,
+                "render_settings": MayaRenderSettingsMap
+            }
+        }
+        software_dict = class_dict[render_software.get()]
+        if default_type is AovLibraryDummy:
+            return software_dict["aov_library"]
+        if default_type is RenderSettingsDummy:
+            return software_dict["render_settings"]
 
     def path_basename(self):
         return super(CommonResources, self).path_basename().upper()
@@ -351,11 +440,16 @@ class BlenderRenderingSettings(SmksObject):
     device = flow.Param(RenderDeviceValue.default_value(), RenderDeviceValue)
 
 
+class RenderSoftwareChoice(SmksChoiceValue):
+    MAYA = "Maya"
+    BLENDER = "Blender"
+    CHOICES = [MAYA, BLENDER]
+
+
 class RenderingSettings(SmksObject):
     ICON = 'settings'
-
+    render_software = flow.Param(RenderSoftwareChoice.MAYA, RenderSoftwareChoice)
     format = flow.Param('exr (multichannel)', ImageExtensionValue)
-
     blender_local = flow.Child(BlenderRenderingSettings).ui(expanded=True)
     blender_farm = flow.Child(BlenderRenderingSettings).ui(expanded=True)
 
@@ -464,6 +558,14 @@ class Settings(BaseSettings):
         except AttributeError:
             return
         ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.PROD)
+
+    def get_lighting_task_type(self):
+        from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask, MayaLightingTask
+        render_software = self.rendering.render_software.get()
+        if render_software == self.rendering.render_software.MAYA:
+            return MayaLightingTask
+        else:
+            return BlenderLightingTask
 
 
 class BurrowProject(SmksProject):

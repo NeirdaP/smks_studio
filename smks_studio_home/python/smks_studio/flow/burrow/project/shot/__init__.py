@@ -39,8 +39,8 @@ from smks_studio.flow.burrow.project.shot.anim.camera import CameraTask, CameraM
 from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerAction
 
 from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask, ConfoLayoutTask
-from .anim import AnimTask, MayaPreBakeProduct
-from .lighting import LightingTask, ConfoAnimTask
+from .anim import AnimTask
+from .lighting import BlenderLightingTask, MayaLightingTask, ConfoAnimTask
 from .comp import CompTask
 from .fx import FXTask
 from .polish import PolishTask
@@ -410,24 +410,14 @@ class CloneShotAction(SmksAction):
 class Shot(TasksGroupTask):
 
     # Matching dict to synchro kitsu tasks name with kabaret tasks type
-    TASK_TYPES = {
-        # "Layout": LayoutTask, Didn't work for shot now
-        # "Confo_Layout": ConfoLayoutTask, Also the same for this one
-        "Camera": CameraTask,
-        "Animation": AnimTask,
-        "Confo_Anim": ConfoAnimTask,
-        "Lighting": LightingTask,
-        "Compositing": CompTask,
-        "Polish": PolishTask,
-        "FX": FXTask
-    }
 
     TASKS_ORDER = {
         LayoutTask: 20,
         CameraTask: 1,
         AnimTask: 40,
         ConfoAnimTask: 50,
-        LightingTask: 60,
+        BlenderLightingTask: 60,
+        MayaLightingTask: 60,
         CompTask: 70,
         PolishTask: 85,
         FXTask: 65
@@ -458,6 +448,21 @@ class Shot(TasksGroupTask):
 
     def __init__(self, parent, name):
         super(Shot, self).__init__(parent, name)
+        settings = self.root().project().settings
+        lighting_task_type = settings.get_lighting_task_type()
+
+        self.TASK_TYPES = {
+            # "Layout": LayoutTask, Didn't work for shot now
+            # "Confo_Layout": ConfoLayoutTask, Also the same for this one
+            "Camera": CameraTask,
+            "Animation": AnimTask,
+            "Confo_Anim": ConfoAnimTask,
+            "Lighting": lighting_task_type,
+            "Compositing": CompTask,
+            "Polish": PolishTask,
+            "FX": FXTask
+        }
+
         self.reset_tasks_types()
 
     def get_task_order(self, task):
@@ -2553,7 +2558,7 @@ class Shots(Tasks):
             shutil.copyfile(maya_scene, work.file_path())
             work.file.do_publish('Ingest From Anima', also_validate=True)
             note = ''
-            for product_type in [MayaSceneDescription, MayaPreBakeProduct]:
+            for product_type in [MayaSceneDescription]:
                 product = task.outputs.get_product_of_type(product_type)
                 if not product:
                     note = note + '<span style="color:orange;font-weight:bold">{}: No job found </span><br><br>'.format(product_type.FAMILY)

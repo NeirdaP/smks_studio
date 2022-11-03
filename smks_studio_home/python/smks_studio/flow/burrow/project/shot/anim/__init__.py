@@ -23,8 +23,9 @@ from smks_studio.flow.common.action.maya_client_actions import (
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from .anim_export import (
     ExportAnimData, AnimBakeDispatcherGroup, BakeAssetAnimGroup, ExportAnimDataJobs,
-    MayaAnimProduct, MayaPreBakeProduct, ForAfterEffectsProduct
+    MayaAnimProduct, ForAfterEffectsProduct
 )
+from smks_studio.flow.burrow.products.maya.baked import CameraBaked
 from .anim_ingest import AnimaAnimBlastProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor, MayaAnimActor, \
@@ -862,15 +863,11 @@ class AnimTask(BaseAnimTask):
         if anim_baked:
             self.products.remove(anim_baked.name())
 
-        # remove AnimProduct connections since it's the PreBake which generate it
-        anim_product = self.get_product_of_type(MayaAnimProduct, strict=True)
-        if anim_product:
-            anim_product.main_source.set(None)
-
     def available_product_types(self):
         return [MayaAnimProduct, MayaActorAnimBaked, MayaActorLayoutBaked,
                 MayaAnimBlastProduct, AnimaAnimBlastProduct, MayaSceneDescription,
-                ActorsAttributesJsonProduct, CameraDistanceJsonProduct, ForAfterEffectsProduct]
+                ActorsAttributesJsonProduct, CameraDistanceJsonProduct, ForAfterEffectsProduct,
+                CameraBaked]
 
     def get_default_product_type(self):
         return MayaAnimProduct
@@ -905,23 +902,12 @@ class AnimTask(BaseAnimTask):
         Process run when task is validate
         :param  product: object on which you process validation (work or product)
         """
-        from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
-        from smks_studio.flow.burrow.project.shot.fx import FXTask
         from smks_studio.flow.burrow.project.shot.shot_task import BABGroup
-        from smks_studio.flow.burrow.project.shot.anim.anim_export import ForAfterEffectsProduct
         if isinstance(product, BABGroup):
             return
 
         super(AnimTask, self).on_validate(product)
 
-        if isinstance(product, MayaAnimWork):
-            # MayaPreBakeProduct create both anim product and pre bake
-            # TODO: Make a clean Job to generate these two product
-            print("CREATE MAYA ANIM PRODUCT + PRE BAKE")
-            self.ensure_product_from_work(product, MayaPreBakeProduct)
-            self.ensure_camera_product(product)
-
-            self.send_product_to_task(product, task_types=(LightingTask, FXTask))
         self.touch()
 
     def send_product_to_task(self, product, task_types=None):
