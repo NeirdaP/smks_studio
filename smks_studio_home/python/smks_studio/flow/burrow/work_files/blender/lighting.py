@@ -1145,7 +1145,7 @@ class UseFxLocallyAction(SmksAction):
             bpy.app.handlers.save_post.append(self.changed_fx_to_local_path)
 
 
-class LightingContext(BlenderContext):
+class BlenderLightingContext(BlenderContext):
 
     _work = flow.Parent()
     _shot = flow.Parent(2)
@@ -1174,7 +1174,7 @@ class LightingContext(BlenderContext):
         render_layers_settings = flow.Child(RenderLayersIOAction)
 
     def __init__(self, parent, name):
-        super(LightingContext, self).__init__(parent, name)
+        super(BlenderLightingContext, self).__init__(parent, name)
         self.file = self._work.file
         self._fx_changed_list = dict()
 
@@ -1334,7 +1334,7 @@ class MakeInstanceRealAction(SmksAction):
             """
 
 
-class ConfoAnimContext(LightingContext):
+class ConfoAnimContext(BlenderLightingContext):
 
     with flow.group("Utils"):
         select_assets = flow.Child(SelectAsset)
@@ -1374,7 +1374,7 @@ class BlenderLightingWork(BlenderWork):
 
     _shot = flow.Parent(4)
     _task = flow.Parent(2)
-    _context = flow.Child(LightingContext)
+    _context = flow.Child(BlenderLightingContext)
     dispatcher = flow.Child(LightingDispatcherGroup)
 
     # add_blender_cache = flow.Child(AddBlenderCache)
