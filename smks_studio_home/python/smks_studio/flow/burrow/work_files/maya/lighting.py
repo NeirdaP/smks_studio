@@ -157,8 +157,15 @@ class MayaLightingContext(MayaContext):
 
 
 class MayaLightingWork(MayaWork):
-    asset = flow.Parent(4).ui(hidden=True)
+    _task = flow.Parent(2)
     _maya_context = flow.Child(MayaLightingContext)
+
+    def get_maya_settings(self):
+        settings = self._task.get_settings().maya.as_dict()
+        first, last = self._task.get_shot().get_montage().get_scene_range()
+        settings["start"] = first
+        settings["end"] = last
+        return settings
 
     def get_valid_versions(self):
         return self.file.get_valid_versions()
