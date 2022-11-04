@@ -157,8 +157,15 @@ class MayaLightingContext(MayaContext):
 
 
 class MayaLightingWork(MayaWork):
-    asset = flow.Parent(4).ui(hidden=True)
+    _task = flow.Parent(2)
     _maya_context = flow.Child(MayaLightingContext)
+
+    def get_maya_settings(self):
+        settings = self._task.get_settings().maya.as_dict()
+        first, last = self._task.get_shot().get_montage().get_scene_range()
+        settings["start"] = first
+        settings["end"] = last
+        return settings
 
     def get_valid_versions(self):
         return self.file.get_valid_versions()
@@ -190,3 +197,25 @@ class MayaLightingWork(MayaWork):
                     isinstance(opt, CameraBaked):
                 ipt = self._task.inputs.add_input_from_product(opt)
                 ipt.namespace.set(opt.namespace.get())
+
+    def _ingest_input(self, worker, main_source_path, input, is_update):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+        import maya.cmds as cmds
+        super(MayaLightingWork, self)._ingest_input(worker, main_source_path, input, is_update)
+        if isinstance(input, ProductRefInput):
+            input = input.product.get()
+        asset = input.asset_from.get()
+
+        parent = maya_utils.make_transforms(
+            '|'.join(
+                (
+                    "ASSETS",
+                    asset.ASSET_SHORT_TYPE,
+                    asset.name()
+                )
+            )
+        )
+        asset_root_name = "{}_ROOT".format(input.namespace.get(), input.name())
+
+        cmds.parent(asset_root_name, parent)
