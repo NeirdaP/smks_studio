@@ -197,3 +197,25 @@ class MayaLightingWork(MayaWork):
                     isinstance(opt, CameraBaked):
                 ipt = self._task.inputs.add_input_from_product(opt)
                 ipt.namespace.set(opt.namespace.get())
+
+    def _ingest_input(self, worker, main_source_path, input, is_update):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+        import maya.cmds as cmds
+        super(MayaLightingWork, self)._ingest_input(worker, main_source_path, input, is_update)
+        if isinstance(input, ProductRefInput):
+            input = input.product.get()
+        asset = input.asset_from.get()
+
+        parent = maya_utils.make_transforms(
+            '|'.join(
+                (
+                    "ASSETS",
+                    asset.ASSET_SHORT_TYPE,
+                    asset.name()
+                )
+            )
+        )
+        asset_root_name = "{}_ROOT".format(input.namespace.get(), input.name())
+
+        cmds.parent(asset_root_name, parent)

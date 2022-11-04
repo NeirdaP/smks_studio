@@ -909,13 +909,13 @@ def assert_selection_set_exists(selection_set_name, messager=None):
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
 
-def list_set_content(set_name, all_descendants=True, meshes_only=True):
+def list_set_content(set_name, all_descendants=True, object_types=None):
     """
     Lists all objects in a given set
     :param set_name: Name of the set
     :param all_descendants: Look for objects in the set + all objects below them
-    :param meshes_only: Look for objects that have a mesh type shape right below them
-    :return: filtered set content
+    :param list[str] object_types: List of maya object types to filter the content
+    :return: filtered set content (transforms only)
     :rtype: list
     """
     sets = cmds.ls(set_name, sets=True, l=True)
@@ -925,25 +925,28 @@ def list_set_content(set_name, all_descendants=True, meshes_only=True):
         content = cmds.ls(cmds.sets(sets, q=True), l=True)
     except ValueError:
         return []
-    content = filter_objects(content, all_descendants, meshes_only)
+    if not object_types:
+        object_types = ["mesh", "camera"]
+    content = filter_objects(content, all_descendants, object_types)
     return content
 
 
-def filter_objects(content, all_descendants=True, meshes_only=True):
+def filter_objects(content, all_descendants=True, object_types=None):
     """
     Filters the given list of objects
     Objects must exist in the scene
     :param content:
     :param all_descendants:
-    :param meshes_only:
+    :param object_types:
     :return:
     """
 
     if all_descendants:
         content = content + (cmds.listRelatives(content, allDescendents=True, fullPath=True) or [])
-    if meshes_only:
+    if object_types:
         content = [obj for obj in content if
-                   cmds.listRelatives(obj, s=True) and cmds.objectType(cmds.listRelatives(obj, s=True)[0]) == "mesh"]
+                   cmds.listRelatives(obj, s=True)
+                   and cmds.objectType(cmds.listRelatives(obj, s=True)[0]) in object_types]
 
     return content
 
