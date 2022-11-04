@@ -276,7 +276,7 @@ class MayaActorLayoutBaked(MayaAnimBaked):
         if not to_export:
             raise RuntimeError("There is no Layout controller ! "
                                "Looking for {}".format(world_ctrl))
-        meshes = maya_utils.filter_objects(to_export)
+        meshes = maya_utils.filter_objects(to_export, object_types=["mesh"])
         filepath = self.file_path()
         shot_range = self._task.get_shot().get_range_with_preroll()
         abc.export_alembic(filepath, objects_list=meshes, start=shot_range[0], end=shot_range[1])
