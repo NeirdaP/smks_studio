@@ -603,6 +603,12 @@ class MayaPlugins(PluginEnvironments):
     _maya_env = flow.Parent()
     add_plugin = flow.Child(AddPluginEnvironment)
 
+    def mapped_items(self, page_num=0, page_size=None):
+        for key, type in self._mapped_types.get():
+            if "maya_plugin_env" in type:
+                self._mapped_types.set_key(key, type.replace("maya_plugin_env", "maya_env"))
+        return super(MayaPlugins, self).mapped_items(page_num, page_size)
+
     def columns(self):
         return ['Name', 'Status']
 
