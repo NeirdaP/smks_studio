@@ -359,6 +359,67 @@ class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
         ])
 
 
+class CompVersionChoice(VersionChoice):
+    _comp = flow.Parent(3)
+
+    def get_muster_group(self):
+        return self._parent.get_muster_group()
+
+    def set_new_version(self):
+        self.reset()
+
+    def resolved(self):
+        version = self.get_version()
+        if version not in self._versions:
+            # if new version it will be added with the submission
+            self._versions.insert(0, version)
+        return version
+
+    def choices(self):
+        render_folders = self._comp.layers
+        versions = set()
+        for folder in render_folders.mapped_items():
+            versions.update(folder.get_versions())
+        return [self.get_default_value()] + sorted(versions, reverse=True)
+
+    def compute_new_version(self):
+        import re
+
+        render_folders = self._comp.layers
+        versions = set()
+        for folder in render_folders.mapped_items():
+            versions.update(folder.get_versions())
+
+        if versions:
+            matcher = re.compile(r'(\d+)')
+            for version in sorted(versions, reverse=True):
+                try:
+                    version_number = int(matcher.findall(version)[0])
+                except:
+                    continue
+                else:
+                    return matcher.sub("%03d" % (version_number+1), version)
+        return "V001"
+
+    def get_version(self):
+        if not self._versions:
+            self._get_versions()
+        value = self.get()
+
+        if value not in self._versions:
+            if self.ALLOW_NEW_VERSION:
+                value = self.compute_new_version()
+            else:
+                value = self._versions[0]
+
+        if '(' in value:
+            return value.split('(', 1)[0].strip()
+        return value
+
+    def get_versionable(self):
+        return self._comp.layers
+
+
 class CompSubmitAction(muster_submit.SubmitAction):
     """
 This action send a Muster Job configured for running a Nuke Rendering
@@ -376,7 +437,7 @@ You can change the following Job parameters:
     image_settings = flow.Child(ImageSettingsGroup)
 
     sep = flow.Separator()
-    version = flow.Param(muster_submit.SubmitVersion.get_default_value(), muster_submit.SubmitVersion)
+    version = flow.Param(muster_submit.SubmitVersion.get_default_value(), CompVersionChoice)
 
     def __init__(self, parent, name):
         super(CompSubmitAction, self).__init__(parent, name)
@@ -678,13 +739,6 @@ class ShowReadManagerAction(NukeToolActionScript):
         except Exception as e:
             logger.error(str(e))
         return self.get_result(close=True)
-
-
-class CompVersionChoice(VersionChoice):
-    _comp = flow.Parent(3)
-
-    def get_versionable(self):
-        return self._comp.script
 
 
 class NukeLocalRenderFromNukeGUIAction(SmksAction):

@@ -398,28 +398,49 @@ class GoToRenderSettingsAction(flow.Action):
 
 class LightingVersionChoice(muster_submit.SubmitVersion):
 
+    def compute_new_version(self):
+        import re
+
+        render_folders = self.get_muster_group().get_render_folders()
+        versions = set()
+        for folder in render_folders.mapped_items():
+            versions.update(folder.get_versions())
+
+        if versions:
+            matcher = re.compile(r'(\d\d+)')
+            for version in sorted(versions, reverse=True):
+                try:
+                    version_number = int(matcher.findall(version)[0])
+                except:
+                    continue
+                else:
+                    return matcher.sub("%03d" % (version_number + 1), version)
+        return "V001"
+
+    def get_version(self):
+        if not self._versions:
+            self._get_versions()
+        value = self.get()
+
+        if value not in self._versions:
+            if self.ALLOW_NEW_VERSION:
+                value = self.compute_new_version()
+            else:
+                value = self._versions[0]
+
+        if '(' in value:
+            return value.split('(', 1)[0].strip()
+        return value
+
     def choices(self):
-        from smks_studio.flow.common.file import file_modification_date
+        render_folders = self.get_muster_group().get_render_folders()
+        versions = set()
+        for folder in render_folders.mapped_items():
+            versions.update(folder.get_versions())
+        return [self.get_default_value()] + sorted(versions, reverse=True)
 
-        if self._last_update == 0:
-            return super(LightingVersionChoice, self).choices()
-
-        result = None
-        lighting_scene = self.get_muster_group().get_render_file_object()
-        vrak_stage = lighting_scene._shot_task.stage
-        file_date_vrak = file_modification_date(vrak_stage.path())
-
-        bake_archive = lighting_scene._shot_task.shot.bake.archive
-        file_date_bake = file_modification_date(bake_archive.path())
-
-        file_date = max(file_date_vrak, file_date_bake)
-        if file_date > self._last_update:
-            self._last_update = 0  # force refresh
-            result = super(LightingVersionChoice, self).choices()
-            self._last_update = file_date
-            return result
-
-        return super(LightingVersionChoice, self).choices()
+    def get_versionable(self):
+        return self.get_muster_group().get_render_folders()
 
 
 class RenderSubmitAction(muster_submit.SubmitAction):
