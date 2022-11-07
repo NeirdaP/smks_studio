@@ -7,33 +7,50 @@ import MTemplateAPI
 ''' Import Python base lib modules '''
 import os.path
 import re
+import os
+import sys
+
 
 ''' Get the template manager singleton '''
 manager = MTemplateAPI.MManager.getUniqueClass()
+
+
 SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
 DEFAULT_PYTHON_DIR = r"I:\bin\PythonMuster"
+LOCAL_PYTHON_DIR = r"C:\software\PythonMuster"
 
 
 def install_python_environment(job=None):
-    import os
-    import sys
+    """
+    install python environment to run kabaret and add smks_studio to modules path
+    :param MClientAPI.MJob job:
+    :return: smks_studio path
+    """
 
-    system_python_dir = os.getenv("PYTHON3DIR", DEFAULT_PYTHON_DIR)
-    virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
-    if not os.path.isdir(virtual_env_path):
-        virtual_env_path = os.path.join(DEFAULT_PYTHON_DIR, "maya_env", "Scripts")
-    activate_this = os.path.join(virtual_env_path, "activate_this.py")
+    if not os.getenv("VIRTUAL_ENV"):  # if virtualenv has not been already installed
+        # get python directory and use maya_env virtualenv (without qt)
+        system_python_dir = LOCAL_PYTHON_DIR if os.path.isdir(LOCAL_PYTHON_DIR) else DEFAULT_PYTHON_DIR
+        virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
+        if not os.path.isdir(virtual_env_path):
+            virtual_env_path = os.path.join(DEFAULT_PYTHON_DIR, "maya_env", "Scripts")
 
-    PATH = [path for path in os.getenv("PATH").split(';') if path.replace('/', '\\') != virtual_env_path]
-    os.environ["PATH"] = ';'.join(PATH)
+        # activate_this is a python script coming from virtualenv which activate the environment
+        activate_this = os.path.join(virtual_env_path, "activate_this.py")
+        if not os.path.isfile(activate_this):
+            print("Cannot find %s !" % activate_this, job)
+        else:
+            exec(open(activate_this).read(), {'__file__': activate_this})
 
-    exec(open(activate_this).read(), {'__file__': activate_this})
 
+    # install smks_studio path, if the job attribute SMKS_PYTHON_PATH is activated, then use it for
+    # the installation --> useful for debugging
     smks_path = SMKS_PYTHON_PATH
     if job and job.attributeIsEnabled("SMKS_PYTHON_PATH"):
         if os.path.isdir(job.attributeGetString("SMKS_PYTHON_PATH")):
             smks_path = job.attributeGetString("SMKS_PYTHON_PATH")
-
+        for path in list(sys.path):
+            if 'smks_studio' in path:
+                sys.path.remove(path)
     sys.path.append(smks_path)
     return smks_path
 
@@ -86,23 +103,30 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
                 self.get_actor('Flow').on_session_connected()
 
             @staticmethod
-            def muster_log(message, job=None):
+            def get_log_file(job_name):
                 from datetime import datetime
+                import tempfile
+
+                now = datetime.now().strftime('Muster_%Y_%m_%d_%Hh%M')
+                log_folder = 'smks_muster_log/%s' % job_name
+                log_folder = os.path.join(tempfile.gettempdir(), log_folder)
+                try:
+                    os.makedirs(log_folder)
+                except OSError:
+                    pass
+                return os.path.join(log_folder, now + '.log')
+
+            @staticmethod
+            def muster_log(message, job=None):
                 import platform
                 import sys
-                import os
 
                 if job is not None:
                     job_name = job.getName()
                 else:
                     job_name = "Server"
-                now = datetime.now().strftime('Muster_%Y_%m_%d_%Hh%M')
-                log_folder = r'L:\__TEMP__\fire\muster\%s\%s' % (job_name, platform.node())
-                try:
-                    os.makedirs(log_folder)
-                except OSError:
-                    pass
-                log_file = os.path.join(log_folder, now + '.log')
+                log_file = WorkerSession.get_log_file(job_name)
+
                 with open(log_file, 'a') as fp:
                     fp.write("%s: OS: %s" % (sys.executable, platform.platform()))
                     if message:
@@ -372,21 +396,13 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
 
         ''' virtual functions overrides '''
 
-    @staticmethod
-    def make_bat(job, environment, cmd):
-        from datetime import datetime
+    def make_bat(self, job, environment, cmd):
         import platform
-        import sys
-        import os
 
-        now = datetime.now().strftime('Muster_%Y_%m_%d_%Hh%M')
-        log_folder = r'L:\__TEMP__\fire\muster\%s\%s' % (job.getName(), platform.node())
-        try:
-            os.makedirs(log_folder)
-        except OSError:
-            pass
-        log_file = os.path.join(log_folder, now + '.bat')
-        with open(log_file, 'w') as fp:
+        log_bat = self.WorkerSession.get_log_file(job.getName())
+
+        log_bat = log_bat.replace('.log', '.bat')
+        with open(log_bat, 'w') as fp:
             fp.write("%% %s: OS: %s" % (sys.executable, platform.platform()))
             for key, value in environment.map.items():
                 fp.write("SET %s=%r" % (key, value))
