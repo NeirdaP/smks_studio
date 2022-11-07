@@ -545,10 +545,13 @@ class NukeWork(Work):
             'L:/OCIO/filmic-blender-dev-extra/config_02.ocio')
 
         set_enum_value(root["workingSpaceLUT"], "Linear")
-        set_enum_value(root["monitorLut"], "sRGB EOTF")
-        set_enum_value(root["int8Lut"], "sRGB EOTF")
-        set_enum_value(root["int16Lut"], "sRGB EOTF")
-        set_enum_value(root["logLut"], "Filmic Log")
+        try:
+            set_enum_value(root["monitorLut"], "sRGB EOTF")
+            set_enum_value(root["int8Lut"], "sRGB EOTF")
+            set_enum_value(root["int16Lut"], "sRGB EOTF")
+            set_enum_value(root["logLut"], "Filmic Log")
+        except ValueError:
+            pass
         set_enum_value(root["floatLut"], "Linear")
 
         return first, last

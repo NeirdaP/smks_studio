@@ -325,13 +325,20 @@ class MayaWork(Work):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
                     if ext == '.fbx':
                         cmds.loadPlugin('fbxmaya.mll')
-                    new_nodes = maya_utils.add_reference(input_path, namespace=namespace, loaded=enabled,
-                                             messager=worker.message)
+                    new_nodes = maya_utils.add_reference(
+                        input_path,
+                        namespace=namespace,
+                        loaded=enabled,
+                        messager=worker.message,
+                        group=True
+                    )
                     new_objects = cmds.ls(new_nodes)
                     if ext in ('.abc', '.fbx'):
+
                         maya_utils.apply_pipeline_scale(new_objects, ext,
                                                         input.export_origin.get(),
                                                         input.scale_info.get())
+
                     reference = input_path
             elif enabled:
                 if isinstance(input, SceneDescriptionJson):

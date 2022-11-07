@@ -167,7 +167,7 @@ class ProductRefInput(BaseInput):
         if product:
             if not version or version == "VALID":
                 path = product.get_direct_read_path()
-                if os.path.exists(path):
+                if path and os.path.exists(path):
                     return path
                 return product.file_path()
             else:
