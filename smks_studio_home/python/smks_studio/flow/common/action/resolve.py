@@ -56,7 +56,7 @@ class ResolveEdit(EditAction):
 
         env_dict = super(ResolveEdit, self).get_environment_dict(button, for_rendering)
 
-        resolve_data_dir = find_resolve_data_directory()
+        resolve_scripts_dir = find_resolve_data_directory(os.path.join("Fusion", "Scripts"))
         environ = os.environ.copy()
 
         PYTHONPATHS = environ.get('PYTHONPATH', '').split(';')
@@ -76,12 +76,12 @@ class ResolveEdit(EditAction):
             startup_content = """fu:Execute([[!Py: import %(module)s\n%(module)s.main()\n]])"""\
                               % {"module": startup.__name__}
 
-            with open(os.path.join(os.path.join(resolve_data_dir, "Fusion", "Scripts"),
+            with open(os.path.join(resolve_scripts_dir,
                                    "resolve_startup.scriptlib"), 'w') as fs:
                 fs.write(startup_content)
 
             repo_plugins_dir = os.path.dirname(resolve_plugins.__file__)
-            resolve_plugins_dir = os.path.join(resolve_data_dir, "Fusion", "Scripts", "Utility")
+            resolve_plugins_dir = os.path.join(resolve_scripts_dir, "Utility")
 
             copy_folder(repo_plugins_dir, resolve_plugins_dir, if_exists_behavior=REPLACE_IF_EXISTS,
                         skip_pattern="_*")

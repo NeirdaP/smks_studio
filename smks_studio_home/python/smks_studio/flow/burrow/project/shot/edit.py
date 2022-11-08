@@ -46,15 +46,15 @@ class InitProject(SmksAction):
         media_pool.SetCurrentFolder(film_folder)
 
         for folder in ("SOUND", "ANIMATIC", "CONFO", "CONFO_ELEMENTS"):
-            utils.make_dirs(media_pool, folder)
+            utils.make_dirs(project, folder)
 
-        blasts_folder = utils.make_dirs(media_pool, "BLAST")
+        blasts_folder = utils.make_dirs(project, "BLAST")
         for folder in ("LAYOUT", "ANIM", "FX"):
             blasts_folder.make_dirs(media_pool, folder)
 
-        renders_folder = utils.make_dirs(media_pool, "RENDER")
+        renders_folder = utils.make_dirs(project, "RENDER")
         for folder in ("LIGHTING", "COMPO", "POLISH"):
-            renders_folder.makedirs(media_pool, folder)
+            renders_folder.make_dirs(media_pool, folder)
 
         tasks_types_by_folder = dict({
             "/BLAST/ANIM": AnimTask,
@@ -221,6 +221,9 @@ class SendAnimaticToKitsu(SmksAction):
         from smks_studio.flow.common.dcc_scripts.resolve import utils
         from smks_studio.flow.burrow.project.shot import AnimTask
 
+        if button == self.CANCEL:
+            return
+
         resolve = utils.get_resolve_object()
 
         resolve_project = resolve.GetProjectManager().GetCurrentProject()
@@ -251,7 +254,7 @@ class SendAnimaticToKitsu(SmksAction):
         shot_iter = iter(existing_shots)
         i = 1
         animatic_timeline_item = animatic_items[0]
-        animatic_offset = animatic_timeline_item.GetStart()-animatic_timeline_item.GetLeftOffset()
+        animatic_offset = animatic_timeline_item.GetStart()-(animatic_timeline_item.GetLeftOffset() or 0)
         animatic_clip = animatic_timeline_item.GetMediaPoolItem()
 
         animatic_timeline = None
@@ -259,7 +262,7 @@ class SendAnimaticToKitsu(SmksAction):
 
         current_first = 1
         ranges = []
-        destination = r"M:\KABARET_PROJECTS\{}\EDITS\{}\ResolveExport".format(
+        destination = r"M:\KABARET_PROJECTS\{}\EDITS\{}\RESOLVE_EXPORT".format(
             kabaret_project.name(), film_name
         )
         os.makedirs(destination, exist_ok=True)
@@ -409,6 +412,9 @@ class UpdateMontage(SmksAction):
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.resolve import utils
 
+        if button == self.CANCEL:
+            return
+
         resolve = utils.get_resolve_object()
 
         resolve_project = resolve.GetProjectManager().GetCurrentProject()
@@ -432,10 +438,6 @@ class UpdateMontage(SmksAction):
 
         current_first = 1
         ranges = []
-        destination = r"M:\KABARET_PROJECTS\{}\EDITS\{}\ResolveExport".format(
-            kabaret_project.name(), film_name
-        )
-        os.makedirs(destination, exist_ok=True)
 
         for item in cuts_items:
             sequence, shot = next(shot_iter)
@@ -458,7 +460,13 @@ class UpdateMontage(SmksAction):
             shot.montage.last.set(ranges[i][1])
             i += 1
 
-        edit_file = os.path.join(destination, "edit.csv")
+        edit_folder = os.path.join(
+            kabaret_project.path(), kabaret_project.name(), "EDITS", film_name, "RESOLVE_MONTAGE"
+        )
+        edit_file = os.path.join(edit_folder, "edit.csv")
+
+        os.makedirs(edit_folder, exist_ok=True)
+
         with open(edit_file, 'w') as edit_fd:
             csv_writer = csv.writer(edit_fd, delimiter='\t',
                                     quotechar='|', quoting=csv.QUOTE_MINIMAL)
@@ -484,25 +492,84 @@ class UpdateMontage(SmksAction):
                     shot.montage.get_duration_in_seconds()
                 ])
 
+        self.logger.info("Montage exported into:\n\n * {}".format(
+            edit_file
+        ))
+
 
 class ResolveContext(SmksObject):
+
+    _edit = flow.Parent()
+
     init_project = flow.Child(InitProject)
     update_montage = flow.Child(UpdateMontage)
     send_to_kitsu = flow.Child(SendAnimaticToKitsu)
 
     def on_resolve_load(self):
         from smks_studio.flow.common.dcc_scripts.resolve import utils
-        project_name = self.root().project().name()
+        k_project = self.root().project()
+        project_name = k_project.name()
         print("LOADING {} project".format(project_name))
         resolve = utils.get_resolve_object()
+
         project_manager = resolve.GetProjectManager()
-        project_manager.CreateProject(self.root().project().name())
-        project_manager.LoadProject(self.root().project().name())
+        project_manager.SetCurrentDatabase(
+            {'DbType': 'Disk', 'DbName': project_name}
+        )
+
+        project = self._edit.get_film().name()
+        project_manager.CreateProject(project)
+        project_manager.LoadProject(project)
+
+
+class OpenEdit(ResolveEdit):
+
+    def add_project_database(self, db_list_file):
+        k_project = self.root().project()
+        project_name = k_project.name()
+
+        database_path = os.path.join(
+            k_project.path(), "EDITS", "_COMMON_RESSOURCES", "Resolve Disk Database"
+        )
+        os.makedirs(database_path, exist_ok=True)
+
+        with open(db_list_file) as fp:
+            db_list = fp.read().split('\n')
+        for db in db_list:
+            if db.lower().startswith(project_name.lower()):
+                return
+
+        db_list.append("{}:{}:*:::DISK".format(
+            project_name, database_path.replace(':', '')
+        ))
+        with open(db_list_file, 'w') as fp:
+            fp.write('\n'.join(db_list))
+
+    def get_environment_dict(self, button, for_rendering=False):
+        from smks_studio.flow.common.dcc_scripts.resolve.paths import (
+            find_resolve_data_directory
+        )
+        env = super(OpenEdit, self).get_environment_dict(button, for_rendering)
+        try:
+            db_list_file = find_resolve_data_directory(os.path.join("Preferences", "dblist.conf"))
+        except RuntimeError:
+            self.logger.warning("Cannot add new DB since we cannot find Resolve preferences\n"
+                            "(Searching {})".format(os.path.join("Preferences", "dblist.conf")))
+        else:
+            self.add_project_database(db_list_file)
+
+        return env
 
 
 class Edit(SmksObject):
-    open_edit = flow.Child(ResolveEdit).ui(hidden=False)
+
+    _film = flow.Parent()
+
+    open_edit = flow.Child(OpenEdit).ui(hidden=False)
     _resolve_context = flow.Child(ResolveContext)
 
     def get_resolve_context(self):
         return self._resolve_context
+
+    def get_film(self):
+        return self._film

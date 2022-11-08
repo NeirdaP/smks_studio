@@ -42,7 +42,9 @@ class MediaPoolFolder(object):
         try:
             sub_folder = self.folder_items[split_path[0]]
         except KeyError:
-            sub_folder = media_pool.AddSubFolder(split_path[0])
+            sub_folder = media_pool.AddSubFolder(self.resolve_object, split_path[0])
+            sub_folder = MediaPoolFolder(sub_folder, self)
+            self.folder_items[split_path[0]] = sub_folder
         if len(split_path) > 1:
             return sub_folder.make_dirs(media_pool, split_path[1])
         return sub_folder
@@ -85,8 +87,7 @@ def install_resolve_api():
     else:
         return bmd
 
-    data_directory = find_resolve_data_directory()
-    module_path = os.path.join(data_directory, "Support", "Developer", "Scripting", "Modules")
+    module_path = find_resolve_data_directory(os.path.join("Support", "Developer", "Scripting", "Modules"))
     resolve_script = os.path.join(module_path, "DaVinciResolveScript.py")
 
     # check if the default path has it...

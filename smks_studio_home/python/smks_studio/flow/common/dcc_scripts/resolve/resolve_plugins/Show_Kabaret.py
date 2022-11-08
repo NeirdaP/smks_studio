@@ -2,6 +2,7 @@ from smks_studio.utils.python.install_env import install_python_environment
 
 try:
     import kabaret
+    import six
 except ImportError:
     install_python_environment()
 
