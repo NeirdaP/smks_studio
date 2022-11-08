@@ -69,12 +69,12 @@ class SmksResolveSession(KabaretSession):
             print("-----------------------------------------------")
 
     def start_log(self, debug):
-        from smks_studio.flow.common.dcc_scripts.resolve.gui.kabaret_gui import ResolveMessageBoxLogger
+        from smks_studio.gui.message_box_logger import MessageBoxLogger
         import logging
 
         smks_logger = logging.getLogger('kabaret.smks_studio')
 
-        self._message_box_handler = ResolveMessageBoxLogger(self.main_window_manager)
+        self._message_box_handler = MessageBoxLogger(self.main_window_manager)
         self._message_box_handler.setLevel(logging.INFO)
         smks_logger.addHandler(self._message_box_handler)
 

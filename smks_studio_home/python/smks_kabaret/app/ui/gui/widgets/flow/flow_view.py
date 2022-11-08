@@ -149,24 +149,28 @@ class DialogPage(SmksFlowPage):
 
         self.message_label = QtWidgets.QLabel(self)
 
-        self.buttons = QtWidgets.QDialogButtonBox()
-        self.buttons.setContentsMargins(10, 5, 0, 5)
+        self.buttons = QtWidgets.QWidget()
+        self.buttons.setLayout(QtWidgets.QHBoxLayout())
 
         lo = QtWidgets.QVBoxLayout()
-        lo.setContentsMargins(20, 20, 10, 10)
+        lo.setContentsMargins(20, 15, 10, 10)
         lo.setSpacing(0)
 
-        lo.addWidget(self.message_label, 10)
-        lo.addStretch(5)
-        lo.addWidget(self.form, 75)
-        lo.addWidget(self.custom_page_host, 75)
-        lo.addStretch(5)
-        lo.addWidget(self.buttons, 10)
+        lo.addWidget(self.message_label)
+        lo.addSpacerItem(QtWidgets.QSpacerItem(0, 30, hData=QtWidgets.QSizePolicy.MinimumExpanding))
+        lo.addWidget(self.form)
+        lo.addWidget(self.custom_page_host)
+        lo.addSpacerItem(QtWidgets.QSpacerItem(0, 10, hData=QtWidgets.QSizePolicy.MinimumExpanding))
+        lo.addWidget(self.buttons)
 
         self.setLayout(lo)
 
         self._navigator.add_on_current_changed(self.refresh)
         self._source_view_id = None
+
+    def run_action_method(self, object_oid, method_name, button):
+        self.session.cmds.Flow.call(object_oid, method_name, [button], dict())
+        self.window().close()
 
     def refresh(self):
         from kabaret.app import resources as kabaret_resources
@@ -196,35 +200,43 @@ class DialogPage(SmksFlowPage):
 
         # build new buttons
         buttons = self.session.cmds.Flow.get_action_buttons(oid)
-        self.buttons.clear()
+
+        while self.buttons.layout().count():
+            btn_widget = self.buttons.layout().takeAt(0)
+            w = btn_widget.widget()
+            if w:
+                w.deleteLater()
+        self.buttons.layout().addStretch(5)
+
         for button in buttons:
             if isinstance(button, basestring):
-                b = self.buttons.addButton(button.title(), QtWidgets.QDialogButtonBox.ActionRole)
-                b.clicked.connect(
+                btn_widget = QtWidgets.QPushButton(button.title())
+                btn_widget.clicked.connect(
                     lambda checked=None, btn_text=button: self._on_button(btn_text)
                 )
                 icon = self._get_icon_for(button)
                 if icon is not None:
-                    b.setIcon(icon)
+                    btn_widget.setIcon(icon)
             else:
-                run_oid = button['run_oid']
-                b = self.buttons.addButton(
+                run_oid = button.get('run_oid')
+                btn_widget = QtWidgets.QPushButton(
                     button['text'].title(),
-                    self.buttons.ActionRole
                 )
                 if run_oid:
-                    object_oid, method_name = run_oid.rsplit('/', 1)
-                    b.clicked.connect(
-                        functools.partial(self.session.cmds.Flow.call, object_oid, method_name,
-                                          [button['text']], dict())
-                    )
+                    if '/' not in run_oid:
+                        object_oid, method_name = oid, run_oid
+                    else:
+                        object_oid, method_name = run_oid.rsplit('/', 1)
+                    btn_widget.clicked.connect(functools.partial(
+                        self.run_action_method, object_oid, method_name, button['text']
+                    ))
                 else:
-                    b.clicked.connect(self.window().close)
+                    btn_widget.clicked.connect(self.window().close)
                 icon = button.get('icon')
                 if icon:
                     if isinstance(icon, tuple):
                         icon = kabaret_resources.get_icon(icon)
-                    b.setIcon(icon)
+                    btn_widget.setIcon(icon)
 
                 stylesheet = ["QAbstractButton {"]
 
@@ -236,7 +248,8 @@ class DialogPage(SmksFlowPage):
                     stylesheet.append("color: {};".format(foreground))
 
                 stylesheet.append("}")
-                b.setStyleSheet("\n".join(stylesheet))
+                btn_widget.setStyleSheet("\n".join(stylesheet))
+            self.buttons.layout().addWidget(btn_widget)
 
         self.adjust_buttons_size()
 
@@ -266,11 +279,22 @@ class DialogPage(SmksFlowPage):
         super(DialogPage, self).resizeEvent(event)
         self.adjust_buttons_size()
 
+    def get_buttons_list(self):
+        return [b for b in self.buttons.children() if isinstance(b, QtWidgets.QAbstractButton)]
+
     def adjust_buttons_size(self):
-        btn_size = self.width() / len(self.buttons.buttons())
+        buttons = self.get_buttons_list()
+        if not buttons:
+            return
+        btn_size = self.width() / len(buttons)
         btn_size /= 1.5
-        for button in self.buttons.buttons():
+        height = 30
+        for button in buttons:
             button.setMinimumWidth(btn_size)
+            height = max(button.sizeHint().height(), height)
+        for button in buttons:
+            button.setMinimumHeight(height)
+        self.buttons.setMinimumHeight(height+10)
 
     def sizeHint(self):
         label_size = self.message_label.sizeHint()
@@ -284,13 +308,13 @@ class DialogPage(SmksFlowPage):
         buttons_width = 0
         buttons_height = 0
         btn_space = self.buttons.layout().spacing()
-        for button in self.buttons.buttons():
+        for button in self.get_buttons_list():
             btn_size = button.sizeHint()
             buttons_width += btn_space + btn_size.width()
             buttons_height = max(buttons_height, btn_size.height())
         return QtCore.QSize(
             50+max(buttons_width, form_size.width(), label_size.width())+margin.right()+margin.left(),
-            25+form_size.height()+buttons_height+margin.top()+margin.bottom()
+            form_size.height()+buttons_height+margin.top()+margin.bottom()
         )
 
 
@@ -317,10 +341,6 @@ class SmksDialogView(FlowDialogView):
         desktop = QtWidgets.QApplication.desktop()
         screen = desktop.screenGeometry(0)
 
-        sg = QtWidgets.QSizeGrip(self)
-        sg.setMinimumSize(5, 5)
-        self.layout().addWidget(sg, 0, QtCore.Qt.AlignRight)
-        self.setMinimumSize(400, 200)
         self.setMaximumSize(int(screen.width()*0.8), int(screen.height()*0.8))
         self.flow_page.form.form_building_ended.connect(self.fitSize)
 
@@ -329,11 +349,14 @@ class SmksDialogView(FlowDialogView):
             self.flow_page.form.hide()
         else:
             self.flow_page.form.show()
-        size = self.flow_page.sizeHint()
+
+        self.flow_page.form.setMinimumSize(self.flow_page.form.sizeHint())
+        size = self.flow_page.sizeHint()  # type: QtCore.QSize
         desktop = QtWidgets.QApplication.desktop()
         desktop_height = desktop.screenGeometry(0).height()
-        self.setMinimumHeight(int(min(size.height()*0.7, desktop_height*0.8)))
-        self.setMinimumWidth(int(min(max(size.width()*0.7, 400), 600)))
+
+        size = size.grownBy(self.layout().contentsMargins())
+
         self.resize(size)
         if self._position.isNull():
             parent = self.parentWidget()

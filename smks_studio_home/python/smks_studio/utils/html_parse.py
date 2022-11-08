@@ -18,6 +18,30 @@ def warning_message(message):
     return "<font color=%r>%s</font>" % (WARNING_COLOR, message)
 
 
+def basic_markdown_to_html(text):
+    new_content = []
+    in_list = False
+    print(text)
+    for line in text.split('\n'):
+        if in_list:
+            if line.startswith(" * "):
+                new_content.append("<li>{}</li>".format(line[3:]))
+            else:
+                new_content.append(line)
+                new_content.append("</ul>")
+                in_list = False
+        else:
+            if line.startswith(" * "):
+                print("LIST")
+                new_content.append("<ul>")
+                new_content.append("<li>{}</li>".format(line[3:]))
+                in_list = True
+            else:
+                new_content.append(line)
+                new_content.append("<br/>")
+    return ''.join(new_content)
+
+
 class HtmlInfoLine(object):
 
     class Col(object):

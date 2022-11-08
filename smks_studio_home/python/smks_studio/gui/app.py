@@ -29,6 +29,8 @@ from smks_kabaret.flow.actors import SmksFlow
 from .style import SmksStyle
 from .toolbar import SmksSessionToolBar
 from .smks_news_feed import SmksNewsFeed
+from .message_box_logger import MessageBoxLogger
+
 try:
     from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
 except ImportError:
@@ -61,52 +63,6 @@ except ImportError:
     ingrid_view = None
 else:
     ingrid_view = InGridView
-
-
-class MessageBoxLogger(logging.Handler):
-
-    def __init__(self, window_manager=None):
-        import re
-
-        super(MessageBoxLogger, self).__init__()
-        self.window_parent = window_manager
-        self.progress_finder = re.compile(r"progress:(\d*\.?\d+)")
-
-    def message_box(self, msg, info_level, namespace):
-        import datetime
-        match = self.progress_finder.search(msg)
-        if match:
-            msg = msg.replace(match.group(), '')
-            progress = float(match.group(1))
-        else:
-            progress = None
-
-        msg = "<small>%s</small>:<br/>%s" % (datetime.datetime.now().strftime('%b %d %Hh%M'), msg)
-        self.window_parent.message_box(msg.replace('\n', '<br/>'), None, progress, info_level, id=namespace)
-
-    def emit(self, record):
-        import threading
-        """
-        Emit a record.
-        """
-        try:
-            try:
-                msg = record.message % record.args
-            except:
-                try:
-                    msg = record.message
-                except:
-                    msg = self.format(record)
-
-            if record.threadName != threading.current_thread().name:
-                return
-            self.message_box(msg, record.levelno, record.name)
-
-        except (KeyboardInterrupt, SystemExit):
-            raise
-        except:
-            self.handleError(record)
-            raise
 
 
 class StreamRedirection(object):

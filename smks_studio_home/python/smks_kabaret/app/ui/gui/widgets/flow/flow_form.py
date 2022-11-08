@@ -350,7 +350,7 @@ class SmksFlowForm(FlowForm):
         Process the recommended size for the dialog, it's calculated from children
         size hints.
         """
-        height = 20
+        height = 15
 
         columns_width = []
 
@@ -359,22 +359,29 @@ class SmksFlowForm(FlowForm):
 
         for i in range(self.invisibleRootItem().childCount()):
             child = self.invisibleRootItem().child(i)
-            widget_height = 0
+            row_height = 0
             for column in range(self.columnCount()):
                 widget = self.itemWidget(child, column)
                 width = child.sizeHint(column).width()
+                row_height = max(
+                    row_height,
+                    self.rowHeight(self.indexFromItem(child, column))
+                )
 
                 if widget:
                     widget.update()
-                    widget_height = max(widget.frameGeometry().height(), widget_height)
+                    row_height = max(
+                        row_height,
+                        widget.frameGeometry().height(),
+                    )
 
                     for j in range(child.childCount()):
                         sub_child = child.child(j)
-                        sub_size = sub_child.sizeHint(0)
+                        sub_size = sub_child.sizeHint(column)
                         height = height + sub_size.height() + 2
                         width = max(width, sub_size.width())
 
                 columns_width[column] = max(columns_width[column], width)
-            height += widget_height + 5
+            height += row_height + 2
 
         return QtCore.QSize(sum(columns_width) * 1.1, height)

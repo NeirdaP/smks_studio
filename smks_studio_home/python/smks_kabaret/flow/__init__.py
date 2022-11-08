@@ -10,7 +10,10 @@ import os
 import re
 
 from kabaret import flow
-from smks_studio.utils.color import GREEN_BUTTON_COLOR, RED_BUTTON_COLOR, ORANGE_BUTTON_COLOR
+from smks_studio.utils.color import (
+    GREEN_BUTTON_COLOR, RED_BUTTON_COLOR,
+    ORANGE_BUTTON_COLOR, GRAY_BUTTON_COLOR
+)
 
 
 CAP_MATCHER = re.compile('[A-Z][^A-Z]*')
@@ -480,7 +483,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
                                                                    tooltip='')
 
     @classmethod
-    def make_button(cls, run_oid, button_text, button_icon="",
+    def make_button(cls, run_oid="run", button_text="Run", button_icon="",
                     button_background="", button_foreground=""):
         """
         :param str run_oid:
@@ -506,10 +509,10 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     def _buttons_wrapper(self, buttons):
         new_buttons = []
         green_words = [
-            "add", "valid", "run", "init"
+            "add", "valid", "run", "init", "build"
         ]
         red_words = [
-            "remove", "delete"
+            "remove", "delete", "clear"
         ]
         warning_words = [
             "override"
@@ -517,20 +520,27 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         for button in buttons:
             if isinstance(button, dict):
                 new_buttons.append(button)
+            elif button == self.CANCEL:
+                new_buttons.append(self.make_button(
+                    run_oid="", button_text=button, button_background=GRAY_BUTTON_COLOR,
+                ))
             elif any(word in button.lower() for word in green_words):
                 new_buttons.append(self.make_button(
-                    "", button, button_background=GREEN_BUTTON_COLOR, button_foreground="white"
+                    button_text=button, button_background=GREEN_BUTTON_COLOR,
+                    button_foreground="white"
                 ))
             elif any(word in button.lower() for word in red_words):
                 new_buttons.append(self.make_button(
-                    "", button, button_background=RED_BUTTON_COLOR
+                    button_text=button, button_background=RED_BUTTON_COLOR,
+                    button_foreground="white"
                 ))
             elif any(word in button.lower() for word in warning_words):
                 new_buttons.append(self.make_button(
-                    "", button, button_background=ORANGE_BUTTON_COLOR, button_foreground="white"
+                    button_text=button, button_background=ORANGE_BUTTON_COLOR,
+                    button_foreground="white"
                 ))
             else:
-                new_buttons.append(self.make_button("", button))
+                new_buttons.append(self.make_button(button_text=button))
         return new_buttons
 
 

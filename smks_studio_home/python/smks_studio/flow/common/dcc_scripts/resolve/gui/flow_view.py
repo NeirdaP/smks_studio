@@ -112,7 +112,7 @@ class ResolveFlowPage(QtWidgets.QWidget):
             root_oid=action_oid,
             form_config=self.form.config()
         )
-        dialog.flow_page.setStyleSheet("""
+        dialog.setStyleSheet("""
         QAbstractButton {
             height: 30px;
             border-radius: 15px;
@@ -193,13 +193,13 @@ class ResolveFlowView(SmksFlowContextView):
         self.menubar.setVisible(False)
 
     def apply_skin(self):
+        from qtpy import QtGui
+
         from .utils import get_resolve_stylesheet
         from smks_studio.resources import font as _  # mandatory for getting lexend
 
         self.flow_page.form.setStyleSheet(get_resolve_stylesheet())
-        from qtpy import QtGui
-        id = QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'lexend'))
-        font = QtGui.QFont(QtGui.QFontDatabase.applicationFontFamilies(id)[0], 9)
+        font = QtGui.QFont("lexend", 9)
         self.setFont(font)
 
     def build_page(self, main_parent):

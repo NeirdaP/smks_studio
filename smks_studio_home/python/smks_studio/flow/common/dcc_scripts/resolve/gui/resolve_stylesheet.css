@@ -16,6 +16,14 @@ QAbstractButton, QDialogButtonBox {
     border-color: palette(window-text);
 }
 
+MessageBox QPushButton {
+    height: 30px;
+    border-radius: 15px;
+}
+
+MessageBox {
+
+}
 /********** Fields **************/
 
 QTextEdit, QLineEdit, QComboBox, QSpinBox, QWidget QDateTimeEdit

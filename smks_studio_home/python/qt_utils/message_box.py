@@ -78,9 +78,6 @@ class MessageBox(QtWidgets.QDialog):
         self._message_box.accepted.connect(self.accept)
         self._message_box.rejected.connect(self.reject)
 
-        self.setMinimumSize(200, 100)
-        self.setMaximumSize(700, 700)
-
     def setIcon(self, message_box_icon):
         from smks_studio.utils.color import ERROR_COLOR, VALID_COLOR, WARNING_COLOR
         self._message_box.setIcon(message_box_icon)
@@ -94,24 +91,33 @@ class MessageBox(QtWidgets.QDialog):
             self.setStyleSheet("QDialog {{ border: 3px solid {}; }}".format(WARNING_COLOR))
 
     def auto_size(self):
+        try:
+            screen = self.windowHandle().screen()
+            desktop_geometry = screen.availableGeometry()
+        except AttributeError:
+            desktop_geometry = QtCore.QRect(0, 0, 1920, 1080)
+
+        self.setMinimumSize(200, 100)
+        self.setMaximumSize(desktop_geometry.width()/2, desktop_geometry.height()/2)
+
+        message = self.message_lbl.text()
         self.message_lbl.setWordWrap(False)
         detail_size = self.detail.sizeHint()
         text_size = self.message_lbl.sizeHint()
 
         size = QtCore.QSize()
-        size.setHeight(50 + detail_size.height() + text_size.height())
-        size.setWidth(50 + max(detail_size.width(), text_size.width()))
+        size.setHeight(25 + detail_size.height() + text_size.height())
+        width = 25 + max(detail_size.width(), text_size.width())
+        if '<ul>' in message:
+            width += 50
+        size.setWidth(width)
+
         if self._original_pos.isNull() or self.pos() == self._original_pos:
-            try:
-                desktop_geometry = self.screen().availableGeometry()
-            except AttributeError:
-                pass
-            else:
-                self._lock_move = True
-                self.move(desktop_geometry.x() + (desktop_geometry.width() - self.width()) / 2,
-                          (desktop_geometry.height() - self.height()) / 2)
-                self._original_pos = self.pos()
-                self._lock_move = False
+            self._lock_move = True
+            self.move(desktop_geometry.x() + (desktop_geometry.width() - self.width()) / 2,
+                      (desktop_geometry.height() - self.height()) / 2)
+            self._original_pos = self.pos()
+            self._lock_move = False
 
         self.resize(size)
         self.message_lbl.setWordWrap(True)
