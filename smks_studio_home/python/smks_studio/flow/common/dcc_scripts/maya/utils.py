@@ -934,7 +934,7 @@ def list_set_content(set_name, all_descendants=True, object_types=None):
 def bake_visibility(objects, start_frame, end_frame):
     """
     Bake visibility on given objects
-    Checks all parents visibility and connections and set keys accordingly
+    Checks all parents visibility and connections and set keys accordingly directly on each objects
     :param list[str] objects: list of objects to bake visibilities
     :param int start_frame: start frame of bake
     :param int end_frame: end frame of bake
@@ -946,17 +946,16 @@ def bake_visibility(objects, start_frame, end_frame):
         :param list[bool], list_obj: list of booleans
         :param start_index: index to start the search
         """
-        for index, val in enumerate(list_obj[start_index:]):
-            index += start_index
+        for index, val in enumerate(list_obj[start_index:], start_index):
             if val:
                 return index
 
-    def find_controller_connection(object_list, attribute=None, reversed_value=None):
+    def find_controller_connection(object_list, attribute=None, reversed_value=False):
         """
         Recursive function that finds the first controller connected to the given object
         Also tells if the final value has been reversed (by checking if reversed nodes are encountered)
 
-        :param list[str] object_list: WARNING: Don't give this list more than one object,
+        :param list[str] object_list: WARNING: Don't give a list with more than one object,
                                       or you might have unexpected results.
                                       This attribute is a list only for recursive purposes.
         :param attribute: attribute to look for, if None is specified, looks for all connections
@@ -964,8 +963,6 @@ def bake_visibility(objects, start_frame, end_frame):
         :return: controller_name, reversed_value
         :rtype: str, bool
         """
-        if reversed_value is None:
-            reversed_value = False
         if not object_list:
             return
         for obj in object_list:
@@ -977,13 +974,11 @@ def bake_visibility(objects, start_frame, end_frame):
                 return None, False
             nodes = [connection.split(".")[0] for connection in connections]
             for connection in connections:
-                print(connection)
-                node = connection.split(".")[0]
+                node = connection.split(".", 1)[0]
                 if cmds.objectType(node) == "reverse":
                     reversed_value = not reversed_value
                 elif cmds.objectType(node) == "transform" and cmds.objectType(
                         cmds.listRelatives(node, s=True)[0]) == "nurbsCurve":
-                    print(connection, reversed_value)
                     return connection, reversed_value
 
             return find_controller_connection(nodes, reversed_value=reversed_value)
@@ -1042,7 +1037,7 @@ def bake_visibility(objects, start_frame, end_frame):
                 if stored_data:
                     stored_value = stored_data.get("value")
 
-                if stored_value != 1 and value != stored_value:
+                if stored_value != 0 and value != stored_value:
                     keys_data[time] = {"value": compute_value(value, reverse), "ott": ott, "itt": itt}
 
                 if not value:
@@ -1052,18 +1047,23 @@ def bake_visibility(objects, start_frame, end_frame):
                                                   "itt": "spline",
                                                   "ott": "step"}
                     start_range = time
-                    next_visible_index = get_next_true_index(values, i + 1)
-                    if not next_visible_index:
+                    if time == times[-1]:
                         end_range = end_frame
                     else:
-                        end_range = times[next_visible_index]
+                        end_range = times[i + 1]
                     hidden_ranges.update(range(start_range, end_range + 1))
 
         hidden_ranges = list(hidden_ranges)
         hidden_ranges.sort()
 
+        # Set keyframes on object visibility
         for i, frame in enumerate(hidden_ranges):
             attribute = "visibility"
+            # As the visibility attribute on meshes is a native boolean attribute in maya,
+            # we can't choose the tangents we want when creating a keyframe on it,
+            # step is automatic even if tangent is specified in the setKeyframe command
+            # so we have to edit the tangents afterwards
+
             if i == 0:
                 cmds.setKeyframe(
                     [obj],
@@ -1094,10 +1094,7 @@ def bake_visibility(objects, start_frame, end_frame):
                         time=frame,
                         value=keys_data[frame]["value"]
                     )
-                    # As the visibility attribute on meshes is a native boolean attribute in maya,
-                    # we can't choose the tangents we want when creating a keyframe on it,
-                    # step is automatic even if tangent is specified in the setKeyframe command
-                    # so we have to edit the tangents afterwards
+
 
                     cmds.keyTangent(
                         [obj],
