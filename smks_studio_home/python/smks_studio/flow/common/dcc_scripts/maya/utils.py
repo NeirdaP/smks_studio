@@ -931,6 +931,190 @@ def list_set_content(set_name, all_descendants=True, object_types=None):
     return content
 
 
+def bake_visibility(objects, start_frame, end_frame):
+    """
+    Bake visibility on given objects
+    Checks all parents visibility and connections and set keys accordingly
+    :param list[str] objects: list of objects to bake visibilities
+    :param int start_frame: start frame of bake
+    :param int end_frame: end frame of bake
+    """
+
+    def get_next_true_index(list_obj, start_index):
+        """
+        Gets the next true index from a list of boolean and a start index
+        :param list[bool], list_obj: list of booleans
+        :param start_index: index to start the search
+        """
+        for index, val in enumerate(list_obj[start_index:]):
+            index += start_index
+            if val:
+                return index
+
+    def find_controller_connection(object_list, attribute=None, reversed_value=None):
+        """
+        Recursive function that finds the first controller connected to the given object
+        Also tells if the final value has been reversed (by checking if reversed nodes are encountered)
+
+        :param list[str] object_list: WARNING: Don't give this list more than one object,
+                                      or you might have unexpected results.
+                                      This attribute is a list only for recursive purposes.
+        :param attribute: attribute to look for, if None is specified, looks for all connections
+        :param bool reversed_value: Recursive purpose
+        :return: controller_name, reversed_value
+        :rtype: str, bool
+        """
+        if reversed_value is None:
+            reversed_value = False
+        if not object_list:
+            return
+        for obj in object_list:
+            if attribute:
+                obj = "{}.{}".format(obj, attribute)
+            connections = cmds.listConnections(obj, d=False, p=True)
+
+            if not connections:
+                return None, False
+            nodes = [connection.split(".")[0] for connection in connections]
+            for connection in connections:
+                print(connection)
+                node = connection.split(".")[0]
+                if cmds.objectType(node) == "reverse":
+                    reversed_value = not reversed_value
+                elif cmds.objectType(node) == "transform" and cmds.objectType(
+                        cmds.listRelatives(node, s=True)[0]) == "nurbsCurve":
+                    print(connection, reversed_value)
+                    return connection, reversed_value
+
+            return find_controller_connection(nodes, reversed_value=reversed_value)
+
+    def compute_value(value, reverse):
+        """
+        Computes value depending on reverse
+        Reversed value if reverse is True
+        :param bool value: value
+        :param bool reverse: reverse
+        :return: computed value
+        :rtype: bool
+        """
+        if reverse:
+            return not value
+        else:
+            return value
+
+    for obj in objects:
+        keys_data = dict()
+        hidden_ranges = set()
+        # Check all the parents to get there visibilities
+
+        parents = cmds.ls(obj, long=True)[0].split('|')[1:-1]
+        for parent in parents:
+            reverse = False
+            attribute = "{}.visibility".format(parent)
+            num_key_count = cmds.keyframe(attribute, query=True, keyframeCount=True)
+
+            if not num_key_count:
+                # check for direct connections
+                controller_connection, reverse = find_controller_connection([parent], attribute="visibility")
+
+                if controller_connection:
+                    attribute = controller_connection
+                    num_key_count = cmds.keyframe(attribute, query=True, keyframeCount=True)
+
+                if not num_key_count:
+                    visible = cmds.getAttr(attribute)
+                    if not visible:
+                        hidden_ranges.update(range(start_frame, end_frame + 1))
+                        keys_data[start_frame] = {"value": compute_value(False, reverse),
+                                                  "itt": "spline",
+                                                  "ott": "step"}
+                        break
+                    continue
+            times = [int(key) for key in
+                     cmds.keyframe(attribute, query=True, index=(0, num_key_count), timeChange=True)]
+            values = cmds.keyframe(attribute, query=True, index=(0, num_key_count), valueChange=True)
+            otts = cmds.keyTangent(attribute, q=True, index=(0, num_key_count), ott=True)
+            itts = cmds.keyTangent(attribute, q=True, index=(0, num_key_count), itt=True)
+
+            for i, (time, value, ott, itt) in enumerate(zip(times, values, otts, itts)):
+                stored_value = None
+                stored_data = keys_data.get(time)
+                if stored_data:
+                    stored_value = stored_data.get("value")
+
+                if stored_value != 1 and value != stored_value:
+                    keys_data[time] = {"value": compute_value(value, reverse), "ott": ott, "itt": itt}
+
+                if not value:
+                    if i == 0 and not time == start_frame:
+                        hidden_ranges.update(range(start_frame, time))
+                        keys_data[start_frame] = {"value": compute_value(False, reverse),
+                                                  "itt": "spline",
+                                                  "ott": "step"}
+                    start_range = time
+                    next_visible_index = get_next_true_index(values, i + 1)
+                    if not next_visible_index:
+                        end_range = end_frame
+                    else:
+                        end_range = times[next_visible_index]
+                    hidden_ranges.update(range(start_range, end_range + 1))
+
+        hidden_ranges = list(hidden_ranges)
+        hidden_ranges.sort()
+
+        for i, frame in enumerate(hidden_ranges):
+            attribute = "visibility"
+            if i == 0:
+                cmds.setKeyframe(
+                    [obj],
+                    at=attribute,
+                    time=frame,
+                    value=keys_data[frame]["value"])
+                cmds.keyTangent(
+                    [obj],
+                    at=attribute,
+                    time=(frame, frame),
+                    itt=keys_data[frame]["itt"],
+                    ott=keys_data[frame]["ott"]
+                )
+
+            else:
+                previous_frame = hidden_ranges[i - 1]
+
+                if frame - previous_frame >= 2:
+                    cmds.setKeyframe(
+                        [obj],
+                        at=attribute,
+                        time=previous_frame,
+                        value=keys_data[previous_frame]["value"]
+                    )
+                    cmds.setKeyframe(
+                        [obj],
+                        at=attribute,
+                        time=frame,
+                        value=keys_data[frame]["value"]
+                    )
+                    # As the visibility attribute on meshes is a native boolean attribute in maya,
+                    # we can't choose the tangents we want when creating a keyframe on it,
+                    # step is automatic even if tangent is specified in the setKeyframe command
+                    # so we have to edit the tangents afterwards
+
+                    cmds.keyTangent(
+                        [obj],
+                        at=attribute,
+                        time=(previous_frame, previous_frame),
+                        itt=keys_data[previous_frame]["itt"],
+                        ott=keys_data[previous_frame]["ott"]
+                    )
+                    cmds.keyTangent(
+                        [obj],
+                        at=attribute,
+                        time=(frame, frame),
+                        itt=keys_data[frame]["itt"],
+                        ott=keys_data[frame]["ott"]
+                    )
+
+
 def filter_objects(content, all_descendants=True, object_types=None):
     """
     Filters the given list of objects
