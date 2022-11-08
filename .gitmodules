@@ -1,6 +1,6 @@
 [submodule "smks_studio_home/python/third_party/smks_core"]
     path = smks_studio_home/python/third_party/smks_core
-    url = https://supamonks:supamonk09,@supa-git.supamonks.local/smks/smks_core.git
+    url = http://supamonks:supamonk09,@supa-git.supamonks.local/smks/smks_core.git
     branch = master
 [submodule "smks_studio_home/python/third_party/kabaret.blender_session"]
     path = smks_studio_home/python/third_party/kabaret.blender_session
@@ -8,5 +8,5 @@
     branch = master
 [submodule "smks_studio_home/python/third_party/nuke_tools"]
     path = smks_studio_home/python/third_party/nuke_tools
-    url = https://supamonks:supamonk09,@supa-git.supamonks.local/smks/nuke_tools.git
+    url = http://supamonks:supamonk09,@supa-git.supamonks.local/smks/nuke_tools.git
     branch = master
