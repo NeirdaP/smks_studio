@@ -148,6 +148,11 @@ class DialogPage(SmksFlowPage):
         self.custom_page_host.hide()
 
         self.message_label = QtWidgets.QLabel(self)
+        self.message_label.setTextInteractionFlags(
+            QtCore.Qt.TextSelectableByMouse | QtCore.Qt.TextSelectableByKeyboard
+            | QtCore.Qt.LinksAccessibleByMouse
+        )
+        self.message_label.setOpenExternalLinks(True)
 
         self.buttons = QtWidgets.QWidget()
         self.buttons.setLayout(QtWidgets.QHBoxLayout())

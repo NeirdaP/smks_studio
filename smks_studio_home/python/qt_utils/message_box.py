@@ -48,7 +48,11 @@ class MessageBox(QtWidgets.QDialog):
         self.message_lbl.setTextFormat(QtCore.Qt.RichText)
         self.message_lbl.setMargin(7)
         self.message_lbl.setWordWrap(True)
-        self.message_lbl.setTextInteractionFlags(QtCore.Qt.TextEditorInteraction)
+        self.message_lbl.setTextInteractionFlags(
+            QtCore.Qt.TextSelectableByMouse | QtCore.Qt.TextSelectableByKeyboard
+            | QtCore.Qt.LinksAccessibleByMouse
+        )
+        self.message_lbl.setOpenExternalLinks(True)
 
         self._scroll_area.setWidget(self.message_lbl)
         # self.content_layout.addWidget(self.icon_lbl, stretch=20)
@@ -58,7 +62,11 @@ class MessageBox(QtWidgets.QDialog):
         self.detail.setTextFormat(QtCore.Qt.RichText)
         self.detail.setMargin(15)
         self.detail.setWordWrap(True)
-        self.detail.setTextInteractionFlags(QtCore.Qt.TextEditorInteraction)
+        self.detail.setTextInteractionFlags(
+            QtCore.Qt.TextSelectableByMouse | QtCore.Qt.TextSelectableByKeyboard
+            | QtCore.Qt.LinksAccessibleByMouse
+        )
+        self.detail.setOpenExternalLinks(True)
 
         self.buttons_layout = QtWidgets.QHBoxLayout(self)
 
@@ -124,8 +132,12 @@ class MessageBox(QtWidgets.QDialog):
         self.detail.setWordWrap(True)
         self.message_lbl.adjustSize()
         size.setHeight(max(
-            50+self.message_lbl.sizeHint().height(),
+            60+self.message_lbl.sizeHint().height(),
             size.height()
+        ))
+        size.setWidth(max(
+            30+self.message_lbl.sizeHint().width(),
+            size.width()
         ))
         self.resize(size)
 

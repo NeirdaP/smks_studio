@@ -118,8 +118,8 @@ class ResolveFlowPage(QtWidgets.QWidget):
             border-radius: 15px;
         }
         """)
-        dialog.setMinimumSize(200, 150)
         dialog.show()
+        dialog.resize(dialog.sizeHint()*1.1)
 
     def run_action(self, action_oid, button):
 
@@ -148,6 +148,11 @@ class ResolveFlowPage(QtWidgets.QWidget):
                     view_id=new_view_id
                 )
             view.goto_request(goto_oid)
+
+        self.window().raise_()
+        self.window().show()
+        self.window().activateWindow()
+        print("Action {} Ended !".format(action_oid))
 
         next_oid = result.get('next_action')
         if next_oid is not None:

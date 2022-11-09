@@ -125,7 +125,9 @@ class EditAction(SmksAction):
                                    base_environment=base_environment)
         else:
             env_dict = os.environ.copy()
-            env_dict['KABARET_CONTEXT_OID'] = self._get_context_node(button).oid()
+            context = self._get_context_node(button)
+            if context:
+                env_dict['KABARET_CONTEXT_OID'] = context.oid()
 
         settings = self.get_settings_dict()
         if settings.get("ocio_config_file"):

@@ -20,9 +20,8 @@ class MessageBoxLogger(logging.Handler):
             msg = msg.replace(match.group(), '')
             progress = float(match.group(1))
         else:
+            msg = basic_markdown_to_html(msg)
             progress = None
-
-        msg = basic_markdown_to_html(msg)
 
         msg = "<small>%s</small>:<br/>%s" % (datetime.datetime.now().strftime('%b %d %Hh%M'), msg)
         self.window_manager.message_box(msg, None, progress, info_level, id=namespace)

@@ -4,6 +4,7 @@ Utils to manipulate files and paths
 
 import fnmatch
 import os
+import re
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png', '.tx', '.ico']
 VID_EXTS = ['.mp4', '.avi', '.mov', '.mkv', '.webm']
@@ -14,7 +15,8 @@ REPLACE_IF_EXISTS = 1
 UPDATE_IF_EXISTS = 2
 RENAME_IF_EXISTS = 3
 SKIP_IF_EXISTS = 4
-ENV_VAR_MATCHER = None
+ENV_VAR_MATCHER = None  # type: None|re.Pattern
+PATH_MATCHER = None  # type: None|re.Pattern
 
 
 def is_image(file):
@@ -601,6 +603,27 @@ def compute_smart_path(path, environ=None):
         if var_name in environ:
             path = path.replace('$%s' % var_name, environ[var_name])
     return path
+
+
+def path_matcher():
+    global PATH_MATCHER
+
+    if not PATH_MATCHER:
+        PATH_MATCHER = re.compile(r"([a-zA-Z]:([\\/]+)|\$)"  # disk or env variable C:/$(machin)
+                                  r"(\w[\w&=\-. \[\]]*[\\/]+)+"  # path parts loul/coucou
+                                  r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")  # filename VALID=coucou.txt
+    return PATH_MATCHER
+
+
+def replace_path(text, replacement):
+    return path_matcher().sub(replacement, text)
+
+
+def find_path(text):
+    match = path_matcher().search(text)
+    if match:
+        return match.group()
+    return match
 
 
 def find_common_dirs(files, depth_lower_limit=3):

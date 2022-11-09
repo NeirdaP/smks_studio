@@ -197,6 +197,10 @@ class SmksProgressDialog(QtWidgets.QDialog):
         self._lock_move = False
         self.auto_move()
 
+    def resizeEvent(self, event):
+        super(SmksProgressDialog, self).resizeEvent(event)
+        self.auto_move()
+
     def sizeHint(self):
         margin = self._layout.margin() + self._layout.contentsMargins()
         width = margin.left()+margin.right()
@@ -208,7 +212,6 @@ class SmksProgressDialog(QtWidgets.QDialog):
         return QtCore.QSize(max(width, 250), max(height, 100))
 
     def auto_move(self):
-        self.setFixedSize(self.sizeHint())
         if self._original_pos.isNull() or self.pos() == self._original_pos:
             try:
                 desktop_geometry = self.screen().availableGeometry()
