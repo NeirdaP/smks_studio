@@ -18,7 +18,7 @@ MARKER_COLORS = [  # Available color in Resolve
 ]
 
 
-class InitProject(SmksAction):
+class InitResolveProject(SmksAction):
     """
     Scan the Kabaret project and fill the resolve project with found medias
     """
@@ -107,23 +107,30 @@ class InitProject(SmksAction):
                                 first=shot.montage.first.get(),
                                 last=shot.montage.last.get(),
                                 duration=shot.montage.nb_frames.get(),
-                                source_duration=media["Duration"]
+                                source_duration=media["Duration"],
                             ))
 
+        self.logger.debug("Making Timeline")
         timeline = schema.Timeline(
             name=film_name, global_start_time=opentime.from_frames(0, frame_rate)
         )
+        media_count = 0
         for track, clips in clips_per_tracks.items():
             track = schema.Track(name=track)
             timeline.tracks.append(track)
             last_end = 0
             for clip in clips:
+                media_count += 1
                 if clip["first"] > last_end + 1:
                     track.append(schema.Gap(
                         duration=opentime.from_frames(clip["first"] - last_end, frame_rate)
                     ))
                 elif clip["first"] < last_end:
                     continue  # make a new track
+
+                if not os.path.isdir(os.path.dirname(clip["path"])):
+                    continue
+
                 ref = schema.ExternalReference(
                     target_url=clip["path"],
                     # available range is the content available for editing
@@ -143,6 +150,7 @@ class InitProject(SmksAction):
         adapters.write_to_file(timeline, timeline_file + ".fcpxml")
 
         media_pool.SetCurrentFolder(film_folder)
+        self.logger.debug("Importing Timeline")
 
         confo_timeline = media_pool.CreateEmptyTimeline("{} Confo".format(film_name))
         timeline = project.GetMediaPool().ImportTimelineFromFile(
@@ -153,6 +161,9 @@ class InitProject(SmksAction):
                 "sourceClipsFolders": list(film_folders)
             }
         )
+        self.logger.info("Project initialization ended !\n{} media imported".format(
+            media_count
+        ))
 
     def allow_context(self, context):
         return True
@@ -262,8 +273,8 @@ class SendAnimaticToKitsu(SmksAction):
 
         current_first = 1
         ranges = []
-        destination = r"M:\KABARET_PROJECTS\{}\EDITS\{}\RESOLVE_EXPORT".format(
-            kabaret_project.name(), film_name
+        destination = os.path.join(
+            kabaret_project.path(), "EDITS", film_name, "RESOLVE_EXPORT"
         )
         os.makedirs(destination, exist_ok=True)
         base_export_name = "{}_Delivery-Cut-Animatic-{}[{}x{}].".format(
@@ -299,9 +310,9 @@ class SendAnimaticToKitsu(SmksAction):
                 "startFrame": item.GetStart()-animatic_offset,
                 "endFrame": item.GetEnd()-animatic_offset-1,
             }
+            print(new_item)
             new_animatic_items.append(new_item)
             media_pool.AppendToTimeline([new_item])
-            print(new_item)
 
             marker_color = MARKER_COLORS[random.randint(0, len(MARKER_COLORS)) - 1]
             main_timeline.AddMarker(
@@ -327,11 +338,13 @@ class SendAnimaticToKitsu(SmksAction):
             while resolve_project.IsRenderingInProgress():
                 time.sleep(1)
 
+            print(shot, export_name)
             prod_task = prod_tracker.get_task_shot_by_name(shot.get_prod_tracker_id(), animatic_task_name)
             prod_tracker.add_preview(
                 prod_task, os.path.join(destination, export_name), task_status=self.status.get_status()
             )
             media_pool.DeleteTimelines([export_timeline])
+
             ranges.append((current_first, current_first + item.GetDuration()))
             i += 1
             current_first += item.GetDuration() + 1
@@ -461,7 +474,7 @@ class UpdateMontage(SmksAction):
             i += 1
 
         edit_folder = os.path.join(
-            kabaret_project.path(), kabaret_project.name(), "EDITS", film_name, "RESOLVE_MONTAGE"
+            kabaret_project.path(), "EDITS", film_name, "RESOLVE_MONTAGE"
         )
         edit_file = os.path.join(edit_folder, "edit.csv")
 
@@ -501,7 +514,7 @@ class ResolveContext(SmksObject):
 
     _edit = flow.Parent()
 
-    init_project = flow.Child(InitProject)
+    init_project = flow.Child(InitResolveProject)
     update_montage = flow.Child(UpdateMontage)
     send_to_kitsu = flow.Child(SendAnimaticToKitsu)
 
