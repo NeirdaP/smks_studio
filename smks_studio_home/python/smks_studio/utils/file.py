@@ -524,7 +524,7 @@ def find_program_folder(sub_folder):
     system = platform.system().lower()
     if 'win' in system:
         folders = [
-            "C:\\software", "D:\\", "C:\\", os.environ["PROGRAMDATA"],
+            "C:\\software", "D:\\", "C:\\", os.environ["PROGRAMFILES"],
             os.environ["PROGRAMFILES(X86)"], "I:\\bin"
         ]
     else:

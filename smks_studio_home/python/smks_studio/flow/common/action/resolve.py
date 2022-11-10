@@ -3,10 +3,8 @@
 """
 
 import os
-import shutil
 import subprocess
 
-import sys
 
 from .edit_action import EditAction
 
@@ -19,16 +17,12 @@ class ResolveEdit(EditAction):
 
     @classmethod
     def get_default_executable(cls, button):
-        paths = [
-            r'D:\Blackmagic Design\DaVinci Resolve\Resolve.exe',
-            r'C:\Program Files (x86)\Blackmagic Design\DaVinci Resolve\Resolve.exe',
-            r'C:\Program Files\Blackmagic Design\DaVinci Resolve\Resolve.exe',
-        ]
-        for path in paths:
-            if os.path.exists(path):
-                return path
+        from smks_studio.utils.file import find_program_folder
 
-        raise Exception('Could not find Resolve in standard installation paths: %s' % paths)
+        exe = find_program_folder(r"Blackmagic Design\DaVinci Resolve\Resolve.exe")
+        if not exe:
+            raise Exception("Cannot find Resolve !")
+        return exe
 
     def _get_edited_object(self):
         return None

@@ -318,8 +318,9 @@ class DialogPage(SmksFlowPage):
             buttons_width += btn_space + btn_size.width()
             buttons_height = max(buttons_height, btn_size.height())
         return QtCore.QSize(
-            50+max(buttons_width, form_size.width(), label_size.width())+margin.right()+margin.left(),
-            form_size.height()+buttons_height+margin.top()+margin.bottom()
+            50 + max(buttons_width, form_size.width(), label_size.width())
+            + margin.right() + margin.left(),
+            form_size.height() + buttons_height + margin.top() + margin.bottom()
         )
 
 

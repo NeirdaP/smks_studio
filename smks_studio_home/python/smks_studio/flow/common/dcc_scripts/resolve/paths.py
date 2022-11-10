@@ -2,7 +2,7 @@ import os
 
 
 def find_resolve_executable():
-    exec_path = [os.environ['PROGRAMFILES'], os.environ['PROGRAMFILES']]
+    exec_path = [os.environ['PROGRAMFILES'], os.environ['PROGRAMFILES(X86)']]
 
     for data_path in exec_path:
         resolve_exe = os.path.join(data_path, "Blackmagic Design", "DaVinci Resolve", "Resolve.exe")
