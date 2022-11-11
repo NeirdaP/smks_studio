@@ -525,7 +525,7 @@ def find_program_folder(sub_folder):
     if 'win' in system:
         folders = [
             "C:\\software", "D:\\", "C:\\", os.environ["PROGRAMFILES"],
-            os.environ["PROGRAMFILES(X86)"], "I:\\bin"
+            os.environ["PROGRAMDATA"], os.environ["PROGRAMFILES(X86)"], "I:\\bin"
         ]
     else:
         raise NotImplementedError("Not implemented this OS")
