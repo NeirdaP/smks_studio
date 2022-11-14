@@ -213,6 +213,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         meshes = maya_utils.list_set_content("{}:{}".format(namespace, bake.get_bksn_name(asset_name)))
         shot_range = self._task.get_shot().get_range_with_preroll()
+        maya_utils.bake_visibility(meshes, shot_range[0], shot_range[1])
         abc.export_alembic(filepath, objects_list=meshes, start=shot_range[0], end=shot_range[1])
 
 
