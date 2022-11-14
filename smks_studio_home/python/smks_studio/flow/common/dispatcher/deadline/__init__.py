@@ -228,7 +228,7 @@ class Deadline(Dispatcher):
         try:
             valid_version = scene_object.get_valid_versions()[1]  # first is HEAD
         except IndexError:
-            logger.error("Cannot send this scene in Muster, there is no VALID versions !")
+            logger.error("Cannot send this scene in {}, there is no VALID versions !".format(self.name()))
             return
 
         scene_path = str(scene_object.get_version_path(version=valid_version, in_repo=True))
@@ -329,7 +329,8 @@ class Deadline(Dispatcher):
         try:
             valid_version = script_object.get_valid_versions()[1]  # first is HEAD
         except IndexError:
-            logger.error("Cannot send this scene in Muster, there is no VALID versions !")
+            logger.error(
+                "Cannot send this scene in {}, there is no VALID versions !".format(self.name()))
             return
 
         scene_path = str(script_object.get_version_path(version=valid_version, in_repo=True))
@@ -338,7 +339,7 @@ class Deadline(Dispatcher):
         # Nuke options are limited so we defined env variables which will be handled
         # by smks_studio.flow.common.dcc_scripts.nuke.py_render.prepare_write_node
         jobs = []
-        global_job_env = environment.get_env(script_object.get_context_node(), for_rendering=True)
+        global_job_env = dict()
         global_job_env['SMKS_RENDER_OUT_WIDTH'] = str(width)
         global_job_env['SMKS_RENDER_OUT_HEIGHT'] = str(height)
         global_job_env['SMKS_RENDER_OUT_CONFIG_NAME'] = image_extension
