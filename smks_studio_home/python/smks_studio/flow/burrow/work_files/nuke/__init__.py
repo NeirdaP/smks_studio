@@ -315,6 +315,9 @@ class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
     def get_shot(self):
         return self._shot
 
+    def get_task(self):
+        return self._task
+
     def get_render_file_object(self):
         return self._work.file
 
