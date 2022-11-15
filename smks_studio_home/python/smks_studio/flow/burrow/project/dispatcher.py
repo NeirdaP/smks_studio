@@ -57,15 +57,17 @@ class DispatcherTaskMixin(object):
             smks_folder.send_to_prod_tracker.oid(), "send_to_prod_tracker"
         )
 
+        render_task_id = self.get_prod_tracker_render_id()
+
         parameters = {
-            "prod_tracker_task_id": self.get_prod_tracker_render_id(),
+            "prod_tracker_task_id": render_task_id,
             "status": status,
             "comment": "",
             "render_version": vs_system.get_version_from_path(ended_job["output_folder"])
         }
 
         prod_tracker.post_task_comment(
-            self.get_prod_tracker_render_id(), message, status=status
+            render_task_id, message, status=status
         )
 
         dispatcher = project.dispatcher()   # type: Dispatcher
