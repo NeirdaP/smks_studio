@@ -290,9 +290,9 @@ class LocalJob(SmksObject):
         raise NotImplementedError()
 
     def start(self):
-        '''
-        This will be called by the worker before excecuting the job script.
-        '''
+        """
+        This will be called by the worker before executing the job script.
+        """
         import socket
 
         if isinstance(self._jobs, SingleRunningJobs):
@@ -457,6 +457,7 @@ class LocalJob(SmksObject):
         import time
 
         logger = logging.getLogger("kabaret.smks_studio.%s" % self.__class__.__name__)
+
         shell = False
         if self.show_console.get():
             command_args = ['start', '/W', '/min', 'cmd',
@@ -466,13 +467,16 @@ class LocalJob(SmksObject):
         env_dict = self.get_environment_dict()
 
         logger.debug('### LocalJob Command Line ###\n' + subprocess.list2cmdline(command_args))
-        logger.info("Running Process %s\nprogress:0" % command_args[0])
+        logger.info("Running local job...\nprogress:0")
+
         self._process = subprocess.Popen(command_args, shell=shell, env=env_dict)
         time.sleep(1.5)
+
         if self._process.poll() is not None:
             logger.info("Process %s ended\nprogress:100" % command_args[0])
             if self._process.returncode < 0 or self.status.get() == self.WAIT_STATUS:
                 logger.error("Process \"%s\" failed" % ' '.join(command_args))
+
         return self
 
     def kill(self):
@@ -709,7 +713,7 @@ class MayaLocalJob(LocalJob):
         import smks_studio.flow.common.jobs.worker.maya_worker as maya_worker
 
         env = self.root().project().get_environment(self.get_environment_namespace())
-        command_args = [env.get_mayapy(), '-m', maya_worker.__name__, self.oid()]
+        command_args = [env.get_mayapy(), '-u', '-m', maya_worker.__name__, self.oid()]
         return self._create_process(command_args)
 
 
@@ -983,7 +987,9 @@ class SingleRunningJobs(Jobs):
         """
         if not self.ALLOW_MULTIPLE_RUNNING and not force and self.running_job.get() \
                 and self.running_job.get().is_running():
-            raise RuntimeError("Cannot run a new Job when another is currently running")
+            raise RuntimeError(
+                "Cannot run a new Job when another is currently running (ALLOW_MULTIPLE_RUNNING={}, running_job={})".format(
+                    self.ALLOW_MULTIPLE_RUNNING, self.running_job))
         job = super(SingleRunningJobs, self).create_job(show_console, force)
         return job
 
