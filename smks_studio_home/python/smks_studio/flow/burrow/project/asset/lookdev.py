@@ -131,7 +131,8 @@ class LookdevTask(AssetDispatcherTask):
         return [BlenderLookdevWork, MayaLookdevWork]
 
     def get_default_work_type(self, for_basename=''):
-        return BlenderLookdevWork
+        main_dcc = self.root().project().settings.global_settings.main_dcc.get()
+        return globals()["{}LookdevWork".format(main_dcc.capitalize())]
 
     def get_default_product_type(self):
         from . import SetTask
