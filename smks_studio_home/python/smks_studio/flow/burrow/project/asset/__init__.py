@@ -439,6 +439,24 @@ class Asset(TasksGroupTask):
     def get_settings_dict(self):
         return self._assets.get_settings().as_dict()
 
+    def get_turn_frames_from_role(self):
+        """Return the turn duration in frames from the Asset role"""
+        return getattr(self.root().project().settings.asset.roles, self.role.get()).turn_frames
+
+    def get_turn_duration(self):
+        """Return the turn total duration based on asset type"""
+        project = self.root().project()
+        duration_settings = project.settings.asset.turn.duration
+        asset_type = self.ASSET_TYPE.lower()
+
+        if hasattr(duration_settings, asset_type):
+            return getattr(duration_settings, asset_type)
+
+        return duration_settings.default
+
+    def get_turn_step(self):
+        return int(self.get_turn_duration().get() / self.get_turn_frames_from_role().get())
+
 
 class LibraryTask(Asset):
     ICON = "prop"
@@ -1572,6 +1590,7 @@ class AddAsset(AddTask):
 
         # Configure asset
         asset = self.get_tasks().get_mapped(self.task_name.get())
+        asset.role.set(self.role.get())
         asset.change_pack(self.pack.get())
 
 

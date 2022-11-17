@@ -305,7 +305,7 @@ class Dispatcher(SmksObject):
         """
         raise NotImplementedError()
 
-    def submit_maya_render_job(
+    def submit_renderman_render_job(
             self, dept,
             scene_object, render_folders, render_basename, version, engine, cam_name,
             frames, fps, image_width, image_height, format, use_scene_settings, settings_override,

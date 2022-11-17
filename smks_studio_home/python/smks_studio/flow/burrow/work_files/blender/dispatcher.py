@@ -569,84 +569,38 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         return jobs_ids
 
 
-class LookdevRenderSettings:
-    TURN_FRAMES = 100
-    TURN_FRAMES_CHAR = 126
+class LookdevLastFrameValue(dispatcher_submit.MontageValue):
+    _work = flow.Parent(3)
+
+    def get_montage(self):
+        return None
+
+    def get_unset_value(self):
+        return None
+
+    def get_montage_value(self, montage):
+        from smks_studio.flow.burrow.project.asset import CharTask
+        if isinstance(self._work._asset, CharTask):
+            return 126
+        return 100
 
 
 class LookdevFirstFrameValue(dispatcher_submit.MontageValue):
     _work = flow.Parent(3)
 
-    def _fill_ui(self, ui):
-        ui["placeholder"] = "1 (default)"
-
     def get_montage(self):
         return None
 
     def get_unset_value(self):
-        return ""
+        return None
 
     def get_montage_value(self, montage):
         return 1
 
 
-class LookdevLastFrameValue(dispatcher_submit.MontageValue):
-    _work = flow.Parent(3)
-
-    @property
-    def value(self):
-        from smks_studio.flow.burrow.project.asset import CharTask
-        if isinstance(self._work._asset, CharTask):
-            return LookdevRenderSettings.TURN_FRAMES_CHAR
-        return LookdevRenderSettings.TURN_FRAMES
-
-    def _fill_ui(self, ui):
-        ui["placeholder"] = "{} (default turn duration)".format(self.value)
-
-    def get_montage(self):
-        return None
-
-    def get_unset_value(self):
-        return ""
-
-    def get_montage_value(self, montage):
-        return self.value
-
-
-class LookdevStepFrameValue(dispatcher_submit.MontageValue):
-    _parent = flow.Parent()
-
-    def get_role(self):
-        from smks_studio.flow.burrow.project.asset import Asset
-        return self._parent.find_closest_parent_of_type(Asset).role.get()
-
-    def get_asset_role_project_setting(self):
-        return getattr(self.root().project().settings.asset.roles, self.get_role()).turn_frames
-
-    def compute_frame_step_from_role(self):
-        frames = self.get_asset_role_project_setting().get()
-        step = int(LookdevRenderSettings.TURN_FRAMES / frames)
-        return str(step)
-
-    def _fill_ui(self, ui):
-        string = "{} ({})".format(self.compute_frame_step_from_role(), self.get_role())
-        project_setting = self.get_asset_role_project_setting()
-        if project_setting._default_value != project_setting.get():
-            string = "{} (overriden in project settings...)".format(string, project_setting)
-
-        ui["placeholder"] = string
-
-    def get_unset_value(self):
-        return ""
-
-    def get_montage_value(self, montage):
-        return self.compute_frame_step_from_role()
-
-
 class LookdevSequenceSettingsGroup(SequenceSettingsGroup):
     first = flow.Param("", LookdevFirstFrameValue)
     last = flow.Param("", LookdevLastFrameValue)
-    step = flow.Param("", LookdevStepFrameValue)
 
 
 class SubmitLoodevRender(SubmitBlenderRender):

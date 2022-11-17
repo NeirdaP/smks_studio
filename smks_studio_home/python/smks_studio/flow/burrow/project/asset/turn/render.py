@@ -1,11 +1,13 @@
 from kabaret import flow
 
-from smks_studio.flow.burrow.work_files.blender.dispatcher import LookdevSequenceSettingsGroup, LayerChoices
+from smks_studio.flow.burrow.work_files.blender.dispatcher import LayerChoices
 from smks_studio.flow.common.dispatcher.render_jobs import RenderJobs
 from smks_studio.flow.common.dispatcher.submit import DispatcherSubmitGroup, SubmitAction, DispatcherSettingsGroup, \
     SubmitVersion
 from smks_studio.flow.common.dispatcher.submit import ImageSettingsGroup
 from smks_studio.flow.common.dispatcher.submit import JobSettingsGroup
+from smks_studio.flow.common.dispatcher.submit import MontageValue
+from smks_studio.flow.common.dispatcher.submit import SequenceSettingsGroup
 
 
 class TurnRenderSettingsGroup(DispatcherSettingsGroup):
@@ -28,7 +30,86 @@ class BlenderTurnRenderSettingsGroup(TurnRenderSettingsGroup):
 
 
 class MayaTurnRenderSettingsGroup(TurnRenderSettingsGroup):
-    pass
+    def as_dict(self, namespace=None):
+        if namespace is None:
+            namespace = 'render'
+        return self._with_namespace(namespace, dict(
+            format="exr",
+        ))
+
+
+class TurnStepFrameValue(MontageValue):
+    _parent = flow.Parent()
+    _work = flow.Parent(3)
+
+    def __init__(self, parent, name):
+        super(TurnStepFrameValue, self).__init__(parent, name)
+        from smks_studio.flow.burrow.project.asset import Asset
+        self._asset = self._parent.find_closest_parent_of_type(Asset)
+
+    def compute_frame_step_from_asset_role(self):
+        step = int(self._asset.get_turn_duration().get() / self._asset.get_turn_frames_from_role().get())
+        return str(step)
+
+    def _fill_ui(self, ui):
+        string = "{} ({})".format(self.compute_frame_step_from_asset_role(), self._asset.role.get())
+        project_setting = self._asset.get_turn_frames_from_role()
+
+        if project_setting._default_value != project_setting.get():
+            string = "{} (overriden in project settings...)".format(string, project_setting)
+
+        ui["placeholder"] = string
+
+    def get_unset_value(self):
+        return ""
+
+    def get_montage_value(self, montage):
+        return self._asset.get_turn_step()
+
+
+class TurnFirstFrameValue(MontageValue):
+    _work = flow.Parent(3)
+
+    def _fill_ui(self, ui):
+        ui["placeholder"] = "1 (default)"
+
+    def get_montage(self):
+        return None
+
+    def get_unset_value(self):
+        return ""
+
+    def get_montage_value(self, montage):
+        return 1
+
+
+class TurnLastFrameValue(MontageValue):
+    def __init__(self, parent, name):
+        super(TurnLastFrameValue, self).__init__(parent, name)
+        from smks_studio.flow.burrow.project.asset import Asset
+        self._asset = self._parent.find_closest_parent_of_type(Asset)
+
+    @property
+    def value(self):
+        return self._asset.get_turn_duration().get()
+
+    def _fill_ui(self, ui):
+        ui["placeholder"] = "{} (default turn duration)".format(self.value)
+
+    def get_montage(self):
+        return None
+
+    def get_unset_value(self):
+        return ""
+
+    def get_montage_value(self, montage):
+        return self.value
+
+
+class TurnSequenceSettingsGroup(SequenceSettingsGroup):
+    first = flow.Param("", TurnFirstFrameValue)
+    last = flow.Param("", TurnLastFrameValue)
+    step = flow.Param("", TurnStepFrameValue)
 
 
 class SubmitTurnAction(SubmitAction):
@@ -36,7 +117,7 @@ class SubmitTurnAction(SubmitAction):
 
     render_settings = flow.Child(TurnRenderSettingsGroup)
     job_settings = flow.Child(JobSettingsGroup)  # type: JobSettingsGroup
-    sequence_settings = flow.Child(LookdevSequenceSettingsGroup)
+    sequence_settings = flow.Child(TurnSequenceSettingsGroup)
     image_settings = flow.Child(ImageSettingsGroup)
 
     version = flow.Param(SubmitVersion.get_default_value(),
@@ -182,18 +263,32 @@ class BlenderTurnSubmitGroup(DispatcherSubmitGroup):
 
 
 class MayaTurnSubmitGroup(DispatcherSubmitGroup):
-    _asset = flow.Parent(3)
-    _turn = flow.Parent()  # type: AssetTurn
+    _task = flow.Parent(3)
+    _turn = flow.Parent()
+
+    # Hack
+    _asset = _task
 
     jobs = flow.Child(RenderJobs)
 
     submit = flow.Child(MayaSubmitTurnAction)
+
+    def __init__(self, parent, name):
+        super(MayaTurnSubmitGroup, self).__init__(parent, name)
 
     def get_dispatcher_group(self):
         return self
 
     def get_settings(self):
         return self.submit
+
+    def get_on_render_start_callback_oid(self):
+        # Generate .rib archives on the farm using the PreTask
+        # flow.burrow.products.maya.render.RibProduct.force_generate
+        return "{}/force_generate".format(self._turn.turn_scene.rib_product.oid())
+
+    # def get_on_render_end_callback_oid(self):
+    #    return "{}/run".format(self._turn.render_folder.send_to_prod_tracker.oid())
 
     def get_image_settings(self):
         return self.submit.image_settings
@@ -202,22 +297,27 @@ class MayaTurnSubmitGroup(DispatcherSubmitGroup):
         return None
 
     def get_shot_settings(self):
-        return self._asset.get_settings()
+        return self._task.get_settings()
 
     def get_render_file_object(self):
-        return self._turn.turn_scene.file  # .get_direct_read_path()
+        return self._turn.turn_scene.rib_product.file
 
     def get_render_folders(self):
         return self._turn
 
     def get_dept(self):
-        return "Turn"
+        return "{}_Turn".format(self._task.name().capitalize())
+
+    def get_job_prefix(self):
+        return "{}/{}/TURNS/{}".format(
+            self.root().project().name(), self._turn.turn_scene._asset.name(), self._turn.name()
+        )
 
     def get_default_extension(self):
         return self.root().project().get_settings().rendering.extension.get()
 
     def get_environment(self, scene_object):
-        return scene_object.maya_edit.get_environment()
+        return self._turn.turn_scene.file.maya_edit.get_environment()
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
                     vrak_object, render_folders, project_path, settings_dict, environment,
@@ -228,7 +328,6 @@ class MayaTurnSubmitGroup(DispatcherSubmitGroup):
         first = settings_dict['sequence.first']
         last = settings_dict['sequence.last']
         step = settings_dict['sequence.step']
-        custom_frames = settings_dict['sequence.custom_frames']
 
         image_width = settings_dict['image.width']
         image_height = settings_dict['image.height']
@@ -238,8 +337,7 @@ class MayaTurnSubmitGroup(DispatcherSubmitGroup):
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
 
-        use_simplify = settings_dict['render.use_simplify']
-        layers = settings_dict['render.layers']
+        layers = ["defaultRenderLayer"]
         frame_rate = settings_dict['image.frame_rate']
         format = settings_dict['render.format']
 
@@ -247,16 +345,13 @@ class MayaTurnSubmitGroup(DispatcherSubmitGroup):
 
         jobs_ids = []
 
-        settings_override = {"render_use_simplify": use_simplify}
+        settings_override = {}
 
-        if not custom_frames:
-            frames = dispatcher.format_frames_value_from_range(first, last, step)
-        else:
-            frames = custom_frames
+        frames = dispatcher.format_frames_value_from_range(first, last, step)
 
         job_prefix = self.get_job_prefix()
 
-        job_id = dispatcher.submit_maya_render_job(
+        job_id = dispatcher.submit_renderman_render_job(
             dept, scene_object,
             render_folders, render_basename, version,
             "", "", frames, frame_rate, image_width,
