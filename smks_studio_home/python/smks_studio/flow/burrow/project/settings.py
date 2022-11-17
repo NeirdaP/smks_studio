@@ -4,7 +4,7 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksObject
 from smks_studio.flow.burrow.project.asset.role import AssetRoleSettings
-from smks_studio.flow.burrow.work_files.loookdev import RenderSetChoicesMeta
+from smks_studio.flow.burrow.work_files.lookdev import RenderSetChoicesMeta
 from smks_studio.flow.common.settings import BaseSettings
 from smks_studio.flow.common.settings.image import (
     ImageSettings, ImageExtensionValue, BlenderEngineValue, RenderDeviceValue
@@ -138,6 +138,7 @@ class BurrowImageSettings(ImageSettings):
 
 class AssetSettings(SmksObject):
     ICON = "settings"
+    turn = convert_dict_to_flow_tree("AssetTurnSettings", {"duration": {"default": 100, "char": 126}})
     roles = convert_dict_to_flow_tree("AssetRoleSettings", AssetRoleSettings)
 
 

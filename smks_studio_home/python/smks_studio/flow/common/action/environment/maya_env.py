@@ -110,10 +110,6 @@ class MayaEnvironment(Environment):
     def child_value_changed(self, child_value):
         if child_value is self.version and self.version.get():
             self.update_paths()
-            if int(self.version.get()) == 2018:
-                self.muster_template.set('Maya 2018 VRay')
-            else:
-                self.muster_template.set('Maya VRay')
             return
         return super(MayaEnvironment, self).child_value_changed(child_value)
 
@@ -277,8 +273,10 @@ class MayaEnvironment(Environment):
             traceback.print_exc()
 
         maya_version = str(maya.cmds.about(version=True).split(' ', 1)[0])
+
+        logger.info("Installing plugins from Maya Environment...")
         for plugin in self.plugins.mapped_items():
-            logger.info("Install plugin: %s" % plugin.name())
+            logger.info("Loading Maya plugin: {}".format(plugin.name()))
             plugin.install(maya_version)  # We get the maya version
 
     def empty_file_content(self, filename):

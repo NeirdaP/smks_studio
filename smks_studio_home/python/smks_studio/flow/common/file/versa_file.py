@@ -8,12 +8,12 @@ import getpass
 import json
 import logging
 import os
-import select
 import shutil
 import socket
 import time
 from threading import Thread
 
+import select
 from kabaret import flow
 from six import string_types as basestring
 
@@ -302,7 +302,8 @@ class VersaSystem(VersioningSystem):
         return self.send_command("version_revision \"%s\" \"%s\"" % (file, version_id))
 
     def get_revision_versions(self, file, revision_id):
-        versions = dict(self.send_command("revision_versions %s" % revision_id))
+        revision_versions = self.send_command("revision_versions %s" % revision_id)
+        versions = dict(revision_versions)
         return versions
 
     def add_version_to_revision(self, file, new_version, revision_name):

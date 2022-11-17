@@ -1027,7 +1027,6 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         Must return an instance of the ReversionedFile to render.
         '''
         raise NotImplementedError()
-        # return self.get_shot().lighting.scene
 
     def get_vrak_object(self):
         '''
@@ -1076,7 +1075,7 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         return ""
 
     def get_job_prefix(self):
-        return "{}/".format(
+        return "{} / ".format(
             self.root().project().name()
         )
 

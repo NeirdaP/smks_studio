@@ -1,6 +1,5 @@
 from kabaret import flow
-
-from smks_studio.flow.burrow.work_files.loookdev import InitializeLookdevAction
+from smks_studio.flow.burrow.work_files.lookdev import InitializeLookdevAction
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 
 
@@ -10,3 +9,6 @@ class InitializeMayaLookdevAction(InitializeLookdevAction):
 
 class MayaLookdevWork(MayaWork):
     initialize_action = flow.Child(InitializeMayaLookdevAction).ui(label="Initialize...")
+
+    def get_environment_namespace(self):
+        return "Lighting"

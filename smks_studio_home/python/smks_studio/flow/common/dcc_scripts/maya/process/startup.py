@@ -471,6 +471,7 @@ def generic_init():
         install_kabaret_ui_client()
     else:
         install_kabaret_batch_client()
+        
     install_env()
 
     for path in os.getenv("PYTHONPATH", "").split(';'):

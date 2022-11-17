@@ -6,7 +6,7 @@ from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.products.maya.render import RibProduct
 from smks_studio.flow.burrow.project.asset.turn.render import BlenderTurnSubmitGroup, MayaTurnSubmitGroup
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
-from smks_studio.flow.burrow.work_files.loookdev import RenderSetChoicesMeta
+from smks_studio.flow.burrow.work_files.lookdev import RenderSetChoicesMeta
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.burrow.work_files.nuke import NukeWork
 from smks_studio.flow.common.dispatcher.submit import DispatcherSubmitGroup
@@ -65,6 +65,9 @@ class MayaTurnScene(TurnScene, MayaWork):
         work_scene = self._task.works[self.work_file.get()]
         maya_utils.open_scene(work_scene.get_direct_read_path())
         bksn_name = self._asset.get_bksn_set_name()
+
+        if len(maya_utils.cmds.ls("*_BKSN")) == 0:
+            raise Exception("No _BKSN group in the scene, can't export")
 
         import tempfile
         with tempfile.TemporaryFile() as temp:
@@ -182,6 +185,9 @@ class SendTurnToProdTracker(SendAssetToProdTracker):
     _asset = flow.Parent(6)
     _project = flow.Parent(8)
 
+    # Since a turn can be rendered with frame step, we don't want to fill with missing frames
+    fill_missing_frames = False
+
 
 class TurnRenderProduct(RenderProduct):
     send_to_prod_tracker = flow.Child(SendTurnToProdTracker)
@@ -202,6 +208,10 @@ class AssetTurn(SmksObject, FolderMixin):
 
     def __init__(self, parent, name):
         super(AssetTurn, self).__init__(parent, name)
+
+    def on_validate(self, file):
+        """Hack, used when validating"""
+        pass
 
     def get_folder_from_scene_name_and_render_name(self, scene_basename, render_name, create=False):
         """
@@ -281,7 +291,7 @@ class AssetTurns(SmksMap, FolderMixin):
         return AssetTurn
 
     def columns(self):
-        return ['Name', 'Initialized', 'Render set']
+        return ['Name', 'Initialized', 'Render set', 'Work file']
 
     def path_basename(self):
         return "TURNS"
@@ -290,3 +300,4 @@ class AssetTurns(SmksMap, FolderMixin):
         row['Name'] = item.name()
         row["Initialized"] = "Yes" if item.turn_scene.file.is_initialized() else "No"
         row["Render set"] = item.turn_scene.render_set.get() or "not set"
+        row["Work file"] = item.turn_scene.work_file.get() or "not set"

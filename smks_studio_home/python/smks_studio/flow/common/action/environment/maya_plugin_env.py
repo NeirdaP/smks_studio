@@ -215,16 +215,19 @@ class RenderManEnvironment(PluginEnvironment):
         return find_program_folder(sub_folder)
 
     def _check_override(self):
-        import maya.utils
-        if self.renderman_version.has_been_overridden():
-            logger = logging.getLogger('kabaret.smks_studio.maya')
-            logger.warning("/!\\ You overrode Vray Environment/!\\ ")
+        try:
+            import maya.utils
+            if self.renderman_version.has_been_overridden():
+                logger = logging.getLogger('kabaret.smks_studio.maya')
+                logger.warning("/!\\ You overrode Vray Environment/!\\ ")
 
-            maya.utils.executeDeferred(
-                "import maya.cmds as cmds\n"
-                "cmds.confirmDialog(title='Confirm', icon='warning',"
-                "message='/!\\\\ You overrode RenderMan Environment/!\\\\')"
-            )
+                maya.utils.executeDeferred(
+                    "import maya.cmds as cmds\n"
+                    "cmds.confirmDialog(title='Confirm', icon='warning',"
+                    "message='/!\\\\ You overrode RenderMan Environment/!\\\\')"
+                )
+        except ImportError:
+            pass
 
     def _configure_python_libs(self, render_man_dir):
         logger = logging.getLogger('kabaret.smks_studio.maya')

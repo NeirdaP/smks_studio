@@ -8,7 +8,7 @@ import re
 from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_studio.flow.burrow.work_files.blender import BlenderWork, InitSettingsAction
 from smks_studio.flow.burrow.work_files.blender.lighting import RenderLayersIOAction
-from smks_studio.flow.burrow.work_files.loookdev import InitializeLookdevAction
+from smks_studio.flow.burrow.work_files.lookdev import InitializeLookdevAction
 from smks_studio.flow.common.jobs.blender_job import BlenderJob
 from smks_studio.flow.common.jobs.local_job import RunJobAction, SingleRunningJobs
 
