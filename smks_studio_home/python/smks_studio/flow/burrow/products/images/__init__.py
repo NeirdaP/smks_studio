@@ -1,7 +1,6 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-import fnmatch
 import logging
 import os
 import shutil
@@ -453,6 +452,7 @@ class SendToProdTracker(ProdTrackerAction):
     publish_message = SmksRelative().ui(icon="message")
     conversion_preset = flow.Param(ConversionPreset.DEFAULT, ConversionPreset)
     task_status = SmksRelative()
+    fill_missing_frames = True
 
     DEFAULT_MESSAGE = "Do you want to send a preview to the production tracker ?"
 
@@ -613,25 +613,32 @@ class SendToProdTracker(ProdTrackerAction):
         logger.info("Movie sent !\nprogress:100")
         return movie_path
 
-    def _fill_missing_frames(self, start, source_path):
+    @staticmethod
+    def fill_missing_frames(start, source_path):
+        """
+        Fill missing frames in a sequence with Supamonks placeholder
+        """
+
+        import re
         from smks_studio.utils.file import (
-            get_frame_id_and_padding, get_sequence_glob_pattern
+            get_frame_id_and_padding
         )
 
-        SUPA_LOGO = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
+        supa_logo_original = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
         current_frame = start
         directory = os.path.dirname(source_path)
-        frame_pattern = os.path.basename(get_sequence_glob_pattern(source_path))
+        frame_pattern = re.sub(r"%0(\d)d", r"[0-9]{\1}", os.path.basename(source_path))
 
         frame_ext = os.path.splitext(source_path)[-1]
-        supa_logo = os.path.splitext(SUPA_LOGO)[0] + frame_ext
+        supa_logo = os.path.splitext(supa_logo_original)[0] + frame_ext
 
         if not os.path.isfile(supa_logo):
             raise RuntimeError("Cannot fill with placeholder frames\n"
                                "Placeholder {} does not exist".format(supa_logo))
 
         for file in sorted(os.listdir(directory)):
-            if not fnmatch.fnmatch(file, frame_pattern):
+            # Test if the file is a frame like filename.0001.ext
+            if not re.match(frame_pattern, file):
                 continue
 
             try:
@@ -640,7 +647,7 @@ class SendToProdTracker(ProdTrackerAction):
                 continue
 
             ext = os.path.splitext(file)[-1]
-            supa_logo = os.path.splitext(SUPA_LOGO)[0] + ext
+            supa_logo = os.path.splitext(supa_logo_original)[0] + ext
 
             if not supa_logo:
                 continue
@@ -657,8 +664,28 @@ class SendToProdTracker(ProdTrackerAction):
                 current_frame += 1
             current_frame = frame
 
-    def get_product_images_info(self, render_version="VALID"):
+    @staticmethod
+    def rename_file_sequence(source_path_template):
+        """
+        Rename file sequence so holes are filled
+        Useful when converting file sequence with ffmpeg and %04d pattern
+        """
+        import re
 
+        source_basename = os.path.basename(source_path_template)
+        source_folder = os.path.dirname(source_path_template)
+
+        percent_digit_re = r"%0(\d)d"
+        frame_pattern = re.sub(percent_digit_re, r"[0-9]{\1}", source_basename)
+        n_digits = int(re.search(percent_digit_re, source_basename).group(1))
+
+        files = [f for f in sorted(os.listdir(source_folder)) if re.match(frame_pattern, f)]
+
+        for i, file in enumerate(files):
+            new_filename = re.sub(f"[0-9]{{{n_digits}}}", str(i + 1).zfill(n_digits), file)
+            os.rename(os.path.join(source_folder, file), os.path.join(source_folder, new_filename))
+
+    def get_product_images_info(self, render_version="VALID"):
         """
         :return: tuple (sequence directory, start frame, duration)
         """
@@ -684,13 +711,18 @@ class SendToProdTracker(ProdTrackerAction):
         tmp_folder_path = copy_folder(source, tmp_folder_path)
 
         product_basename = os.path.basename(product[1])
-        tmp_product_path = "{}/{}".format(tmp_folder_path, product_basename)
+        tmp_product_path = os.path.join(tmp_folder_path, product_basename)
         source_path = get_ffmpeg_sequence_pattern(tmp_product_path)
 
         start = product[2]
         duration = product[3] - product[2] + 1
 
-        self._fill_missing_frames(start, source_path)
+        if self.fill_missing_frames:
+            # Fill missing frames if holes in the sequence
+            SendToProdTracker.fill_missing_frames(start, source_path)
+        else:
+            # Renumber the file sequence so file numbers which are not consecutive become
+            SendToProdTracker.rename_file_sequence(source_path)
 
         return source_path, start, duration
 
