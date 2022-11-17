@@ -3,19 +3,20 @@ from __future__ import print_function
 
 def patch_user_setup_exec():
     """
-    userSetup.py is not executed in Maya2022 due to safe parameter in Maya
+    userSetup.py is not executed in Maya2022 due to safe parameter
     See: https://forums.autodesk.com/t5/maya-programming/mayapy2-not-running-usersetup-py-files-from-pythonpath/td-p/10282099
     """
     import maya.app.commands
 
-    orig_processCommandList = maya.app.commands.processCommandList
+    orig_process_command_list = maya.app.commands.processCommandList
 
-    def new_processCommandList():
-        orig_processCommandList()
+    def new_process_command_list():
+        orig_process_command_list()
         import maya.cmds as cmds2
         cmds2.optionVar(iv=('SafeModeExecUserSetupScript', 1))
 
-    maya.app.commands.processCommandList = new_processCommandList
+    # Patch the method
+    maya.app.commands.processCommandList = new_process_command_list
 
 
 if __name__ == '__main__':
@@ -25,11 +26,13 @@ if __name__ == '__main__':
     import traceback
 
     logger = logging.getLogger('kabaret.smks_studio.maya')
+
     try:
         patch_user_setup_exec()
 
         import maya.standalone
 
+        logger.info("Initializing Maya Standalone...")
         maya.standalone.initialize()  # NB: this must be done before anything else:
     except:
         error_msg = ['--------- ERROR Initializing MAYA ---------',
@@ -40,7 +43,7 @@ if __name__ == '__main__':
         print(sys.executable, "\n".join("%s=%s" % (key, value) for key, value in os.environ.items()))
         raise Exception('Error Initializing Maya. Did you use mayapy.exe?!?')
 
-    # init pymel, DO NOT REMOVE THIS SHIT because it reset the scene if you import during the process
+    logger.info("Maya Standalone initialized successfully!")
 
     from smks_studio.utils.python.install_env import install_maya_python_environment
 
@@ -54,10 +57,13 @@ if __name__ == '__main__':
 
     args = sys.argv[1:]
     client_action_oid = args[0]
+
+    logger.info("Executing action OID: {}...".format(client_action_oid))
     return_code = execute_job(client_action_oid, "MayaWorker")
 
     try:
         maya.standalone.uninitialize()  # Does not exit in Maya2015
     except AttributeError:
         pass
+
     exit(return_code)
