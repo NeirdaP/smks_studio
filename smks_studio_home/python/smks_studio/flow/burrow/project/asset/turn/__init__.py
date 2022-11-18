@@ -194,6 +194,8 @@ class TurnRenderProduct(RenderProduct):
 
 
 class AssetTurn(SmksObject, FolderMixin):
+    ICON = "turn"
+
     # Scenes
     turn_scene = flow.Child(Work).injectable()
     nuke_scene = flow.Child(NukeWork)
@@ -232,8 +234,7 @@ class AssetTurn(SmksObject, FolderMixin):
 
 class AddAssetTurnAction(SmksAction):
     """
-    Add a new turn to the list
-    Asks for a turn type (Blender, Maya...) for the primary scene
+    Create a new turn, allow to specify a work file and a different render set
     """
     _turns = flow.Parent()
     turn_name = flow.Param("new_turn")
@@ -269,6 +270,7 @@ class AssetTurns(SmksMap, FolderMixin):
     """
     Map of turns
     """
+    ICON = "turn"
     DEFAULT_TURNS = ["intern", "client"]
     add_turn = flow.Child(AddAssetTurnAction)
 
