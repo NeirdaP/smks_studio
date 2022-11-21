@@ -275,7 +275,7 @@ class ProdTrackerSettings(SmksObject):
         from smks_studio.flow.burrow.project.shot.fx import FXTask
         from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask
         from smks_studio.flow.burrow.project.shot.comp import CompTask
-        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
+        from smks_studio.flow.burrow.project.asset.lookdev import BlenderLookdevTask
         from smks_studio.flow.burrow.project.asset.setup import SetupTask
         from smks_studio.flow.burrow.project.asset.mod import ModTask
         from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
@@ -292,7 +292,7 @@ class ProdTrackerSettings(SmksObject):
             self.anim_cam_task_name.get(): AnimTask.TYPENAME,
             self.compositing_task_name.get(): CompTask.TYPENAME,
             self.compositing_render_task_name.get(): CompTask.TYPENAME,
-            self.lookdev_task_name.get(): LookdevTask.TYPENAME,
+            self.lookdev_task_name.get(): BlenderLookdevTask.TYPENAME,
             self.setup_task_name.get(): SetupTask.TYPENAME,
             self.modeling_task_name.get(): ModTask.TYPENAME,
             self.surfacing_task_name.get(): SurfacingTask.TYPENAME
