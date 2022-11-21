@@ -4,4 +4,8 @@ from smks_studio.flow.burrow.work_files.maya import MayaWork
 
 
 class MayaLookdevWork(MayaWork):
-    pass
+
+    def get_valid_versions(self):
+        return self.file.get_valid_versions()
+
+

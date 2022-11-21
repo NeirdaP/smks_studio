@@ -40,7 +40,7 @@ from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerAction
 
 from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask, ConfoLayoutTask
 from .anim import AnimTask
-from .lighting import BlenderLightingTask, MayaLightingTask, ConfoAnimTask
+from .lighting import BlenderLightingTask, MayaLightingTask, MayaPreLightingTask, ConfoAnimTask
 from .comp import CompTask
 from .fx import FXTask
 from .polish import PolishTask
@@ -416,6 +416,7 @@ class Shot(TasksGroupTask):
         CameraTask: 1,
         AnimTask: 40,
         ConfoAnimTask: 50,
+        MayaPreLightingTask: 55,
         BlenderLightingTask: 60,
         MayaLightingTask: 60,
         CompTask: 70,
@@ -457,6 +458,7 @@ class Shot(TasksGroupTask):
             "Camera": CameraTask,
             "Animation": AnimTask,
             "Confo_Anim": ConfoAnimTask,
+            "PreLighting": MayaPreLightingTask,
             "Lighting": lighting_task_type,
             "Compositing": CompTask,
             "Polish": PolishTask,

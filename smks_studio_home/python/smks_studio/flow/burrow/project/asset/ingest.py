@@ -17,7 +17,7 @@ from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.utils.file import is_image, is_video, file_size
 
 from .asset_task import AssetProductTask
-from .lookdev import LookdevTask
+from .lookdev import BlenderLookdevTask
 
 
 class IngestFolderProduct(FolderProduct):
@@ -377,10 +377,10 @@ class IngestTask(AssetProductTask):
         ani_input = ''
 
         try:
-            self._asset.tasks.change_type("Lookdev", LookdevTask)
+            self._asset.tasks.change_type("Lookdev", BlenderLookdevTask)
             lookdev_task = self._asset.get_task("Lookdev")
         except (flow.MappedNameError, ValueError):
-            lookdev_task = self._asset.add_task("Lookdev", LookdevTask)
+            lookdev_task = self._asset.add_task("Lookdev", BlenderLookdevTask)
 
         max_step = float(len(os.listdir(source_folder)) * 10)
 
