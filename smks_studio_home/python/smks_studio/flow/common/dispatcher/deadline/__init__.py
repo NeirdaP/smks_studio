@@ -296,7 +296,7 @@ class Deadline(Dispatcher):
         messager("Submitted\nprogress:100")
         return jobs_id
 
-    def submit_maya_render_job(
+    def submit_renderman_render_job(
             self, dept,
             scene_object, render_folders, render_basename, version, engine, cam_name,
             frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
@@ -317,10 +317,6 @@ class Deadline(Dispatcher):
         dept = str(dept)
         cam_name = str(cam_name)
         format = str(format)
-
-        # in deadline, we manage "pool" as "group"
-        # and pool is used to separate projects
-        # see https://www.awsthinkbox.com/tutorial/demystifying-pools-groups-and-limits
         group = str(pools)
 
         project_name = str(self.root().project().name())
@@ -328,20 +324,16 @@ class Deadline(Dispatcher):
         pool = project_name
 
         messager("Getting scene\nprogress:10")
-        try:
-            valid_version = scene_object.get_valid_versions()[1]  # first is HEAD
-        except IndexError:
-            logger.error("Cannot send this scene in Deadline, there is no VALID versions !")
-            return
 
-        scene_path = str(scene_object.get_version_path(version=valid_version, in_repo=True))
+        # Directly read the rib folder without versioning
+        scene_path = scene_object.get_direct_write_path()
         scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0].split('=', 1)[-1]
 
         jobs = []
         global_job_env = environment.get_env(scene_object.get_context_node(), for_rendering=True)
 
         if not layers:
-            layers = ['']
+            layers = ['defaultRenderLayer']
 
         job_group = ""
         if job_folder_path:
@@ -357,7 +349,7 @@ class Deadline(Dispatcher):
             output_folder = render_folders.get_folder_from_scene_name_and_render_name(
                 scene_basename, layer, True
             )
-            render_basename = os.path.basename(output_folder.path()) + ".####"
+            render_basename = os.path.basename(output_folder.path())
 
             destination_folder, layer_version = self.get_versioned_path(output_folder, version)
 
@@ -376,8 +368,9 @@ class Deadline(Dispatcher):
             job = self.make_job_files(
                 "SmksRenderMan", job_name, scene_path, destination_folder, output_folder.oid(),
                 frames, pool, group, job_path, dept, priority, job_env, dict(
-                    SceneFile=scene_path,
+                    RibFolder=scene_path,
                     OutputFilename=render_basename,
+                    OutputFormat=format,
                     KabaretClusterArgs=kabaret_args,
                     EnvOID=environment.oid() if environment else ''
                 ),

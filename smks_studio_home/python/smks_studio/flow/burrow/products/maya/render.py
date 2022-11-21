@@ -40,8 +40,8 @@ class RibProduct(MayaProduct):
         renderable_camera = renderable_cameras[0]
         start_frame = int(cmds.playbackOptions(q=True, animationStartTime=True))
         end_frame = int(cmds.playbackOptions(q=True, animationEndTime=True))
-        n_frames = end_frame - start_frame + 1
         step = self._asset.get_turn_step() if isinstance(self._asset, Asset) else 1
+        n_frames = len(range(start_frame, end_frame + 1, step))
 
         worker.set_progress(0, 100, 'Exporting RIB sequence {}-{} to {}'.format(start_frame, end_frame,
                                                                                 self.file.get_direct_write_path()))
