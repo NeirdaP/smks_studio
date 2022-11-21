@@ -162,7 +162,7 @@ class ProductRefInput(BaseInput):
         if product:
             if not version or version == "VALID":
                 path = product.get_direct_read_path()
-                if os.path.exists(path):
+                if path and os.path.exists(path):
                     return path
                 return product.file_path()
             else:
@@ -515,7 +515,7 @@ class AddTaskConnectAction(flow.ConnectAction):
 class CleanDirtyInputs(SmksAction):
     _inputs = flow.Parent()
 
-    DEFAULT_MESSAGE = "You are about to remove none and duplicates inputs"
+    DEFAULT_MESSAGE = "You are about to remove broken and duplicate inputs"
 
     CLEAR_NONE_DUPLICATES = "Do it"
 
@@ -717,15 +717,21 @@ class Inputs(SmksMap, FolderMixin):
                         return existing_input
         return None
 
-    def add_input_from_product(self, product):
+    def add_input_from_work(self, work):
+        input_name = os.path.basename(work.file.path_basename()).replace('-', '_').replace(' ', '_').split('.', 1)[0]
+        return self.add_input_from_product(work, input_name)
+
+    def add_input_from_product(self, product, input_name=None):
         """
         Create a ProductRefInput with the given product and add it to this map
         It create a input with a formatted name. If a similar input exists, it does not create
         a new input and returns directly the existing one
         :param BaseProduct product:
+        :param str input_name: Name of the input
         :return: the created input or the existing input
         """
-        input_name = os.path.basename(product.basename.get()).replace('-', '_').replace(' ', '_').split('.', 1)[0]
+        if not input_name:
+            input_name = os.path.basename(product.basename.get()).replace('-', '_').replace(' ', '_').split('.', 1)[0]
 
         existing_input = self.find_product(input_name, product)
         if existing_input:

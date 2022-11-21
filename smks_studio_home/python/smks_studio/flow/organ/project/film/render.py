@@ -504,6 +504,9 @@ class LightingDispatcherSubmit(muster_submit.DispatcherSubmitGroup):
     def get_shot(self):
         return self.render.shot
 
+    def get_task(self):
+        return self.get_shot().lighting
+
     def get_render_file_object(self):
         return self.get_shot().lighting.scene
 

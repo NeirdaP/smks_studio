@@ -1174,6 +1174,15 @@ class File(Versionable, FileMixin):
         self.sum_up.touch()
         return super(File, self).touch()
 
+    def get_description(self):
+        """
+        Gets the publish message from the valid version
+        :return:
+        """
+        version = self.get_history().get_valid_version_history_entry()
+        if version:
+            return version.message.get()
+
     def compute_child_value(self, child_value):
         if child_value is self.filename:
             self.filename.set(self.working_path())

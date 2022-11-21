@@ -23,6 +23,8 @@ from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
 from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
 from smks_studio.flow.burrow.work_files.maya.lookdev import MayaLookdevWork
 from smks_studio.flow.common.task.status import TaskTracker
+from smks_studio.flow.burrow.work_files.maya.lookdev import MayaLookdevWork
+from smks_studio.flow.burrow.project.asset.actors import MayaRenderActor
 
 
 class LookdevBlenderProduct(BlenderProduct):
@@ -89,7 +91,31 @@ class LookdevTaskTracker(TaskTracker):
         return [lookdev]
 
 
-class LookdevTask(AssetDispatcherTask):
+class MayaLookdevTask(AssetDispatcherTask):
+    ICON = "lookdev"
+    TYPENAME = "Lookdev"
+
+    _asset = flow.Parent(2)
+    task_tracker = indexed_relation(flow.Child(LookdevTaskTracker), 1)
+
+    def available_work_types(self):
+        return [MayaLookdevWork]
+
+    def get_default_work_type(self, for_basename=''):
+        return MayaLookdevWork
+
+    def available_product_types(self):
+        return [MayaRenderActor]
+
+    def on_validate(self, validated):
+        from .actors import MayaRenderActor
+
+        super(MayaLookdevTask, self).on_validate(validated)
+        if isinstance(validated, MayaLookdevWork):
+            self.ensure_product_from_work(validated, MayaRenderActor)
+
+
+class BlenderLookdevTask(AssetDispatcherTask):
     ICON = "lookdev"
 
     _asset = flow.Parent(2)
@@ -101,7 +127,7 @@ class LookdevTask(AssetDispatcherTask):
     def __init__(self, parent, name):
         from . import SetTask
 
-        super(LookdevTask, self).__init__(parent, name)
+        super(BlenderLookdevTask, self).__init__(parent, name)
 
         if not len(self.works.mapped_names()):
             self.works.add('', BlenderLookdevWork)
@@ -128,7 +154,7 @@ class LookdevTask(AssetDispatcherTask):
         ]
 
     def available_work_types(self):
-        return [BlenderLookdevWork, MayaLookdevWork]
+        return [BlenderLookdevWork]
 
     def get_default_work_type(self, for_basename=''):
         main_dcc = self.root().project().settings.global_settings.main_dcc.get()
@@ -163,7 +189,7 @@ class LookdevTask(AssetDispatcherTask):
             SceneDescriptionActor,
         )
 
-        super(LookdevTask, self).on_validate(validated)
+        super(BlenderLookdevTask, self).on_validate(validated)
         if isinstance(self._asset, SetTask):
             if isinstance(validated, BlenderLookdevWork):
                 self.ensure_product_from_work(validated, BlenderSceneDescription, wait_timeout=2)

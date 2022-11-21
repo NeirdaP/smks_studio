@@ -341,6 +341,7 @@ class AssetInputs(Inputs):
 
 
 class AssetProductTask(ProductTask):
+    _tasks = flow.Parent()
     _asset = flow.Parent(2)
     inputs = copy_child(ProductTask.inputs, AssetInputs)
     turns = flow.Child(AssetTurns).ui(expanded=True)
@@ -352,10 +353,16 @@ class AssetProductTask(ProductTask):
             work_type = self.get_default_work_type()
             if work_type:
                 self.works.add('', work_type)
-        if not self.outputs.mapped_names():
-            product_type = self.get_default_product_type()
-            if product_type:
-                self.outputs.add('', product_type)
+
+        # Change task type depending on available task types of task group
+        task_type = self._asset.task_types.get(self.name())
+        if task_type and task_type is not type(self):
+            logging.getLogger("kabaret.smks_studio").debug("Task {} is of type {}, changing to {}".format(
+                self.name(),
+                self.__name__,
+                task_type
+            ))
+            self._tasks.change_type(self.name(), task_type)
 
     @classmethod
     def enabled_casting_actor_types(cls):

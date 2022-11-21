@@ -12,3 +12,9 @@ class MayaLookdevWork(MayaWork):
 
     def get_environment_namespace(self):
         return "Lighting"
+
+
+    def get_valid_versions(self):
+        return self.file.get_valid_versions()
+
+

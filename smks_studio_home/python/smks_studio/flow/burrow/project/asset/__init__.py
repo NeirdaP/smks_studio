@@ -25,11 +25,12 @@ from .actors import ActorizationTask
 from .asset_task import AssetProductTask
 from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .ingest import IngestTask
-from .lookdev import LookdevTask
 from .mod import ModTask
 from .role import AssetRoleValue, tooltip as role_tooltip
 from .setup import SetupTask, FacialTask
 from .surfacing import SurfacingTask
+from .lookdev import BlenderLookdevTask, MayaLookdevTask
+from .actors import ActorizationTask
 from ..casting import Casting
 
 
@@ -198,23 +199,14 @@ class Asset(TasksGroupTask):
 
     ICON = "asset"
 
-    TASK_TYPES = {
-        "Ingest": IngestTask,
-        "Setup": SetupTask,
-        "Mod": ModTask,
-        "Facial": FacialTask,
-        "Surfacing": SurfacingTask,
-        "Lookdev": LookdevTask,
-        "Actorize": ActorizationTask,
-    }
-
     TASKS_ORDER = {
         IngestTask: 1,
         SetupTask: 50,
         FacialTask: 51,
         ModTask: 20,
         SurfacingTask: 40,
-        LookdevTask: 45,
+        BlenderLookdevTask: 45,
+        MayaLookdevTask: 45,
         ActorizationTask: 100,
     }
 
@@ -256,6 +248,19 @@ class Asset(TasksGroupTask):
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
         self.pack.set_default_value(self.root().project().name())
+        settings = self.root().project().settings
+        lookdev_task_type = settings.get_lookdev_task_type()
+
+        self.task_types = {
+            "Ingest": IngestTask,
+            "Setup": SetupTask,
+            "Mod": ModTask,
+            "Facial": FacialTask,
+            "Surfacing": SurfacingTask,
+            "Lookdev": lookdev_task_type,
+            "Actorize": ActorizationTask,
+        }
+
         try:
             self.tasks.get_mapped("Product_Creation")
         except flow.MappedNameError:
@@ -307,7 +312,7 @@ class Asset(TasksGroupTask):
         elif relation is Asset.open_setup:
             task = self.get_task_of_type(task_type=SetupTask)
         elif relation is Asset.open_lookdev:
-            task = self.get_task_of_type(task_type=LookdevTask)
+            task = self.get_task_of_type(task_type=BlenderLookdevTask)
 
         if not task:
             # Beware to return Super if there are get_child_relative_oid in a parent
@@ -338,14 +343,14 @@ class Asset(TasksGroupTask):
 
     def reset_tasks_types(self):
         for name in self.tasks.mapped_names():
-            type = self.TASK_TYPES.get(name, AssetProductTask)
+            type = self.task_types.get(name, AssetProductTask)
             self.tasks.change_type(name, type)
 
     def path_dirname(self):
         return os.path.join(super(Asset, self).path_dirname(), self.FOLDER)
 
     def available_task_types(self):
-        return dict((task.TYPENAME, task) for task in self.TASK_TYPES.values())
+        return dict((task.TYPENAME, task) for task in self.task_types.values())
 
     def get_task_type_priority(self):
         pass
@@ -456,6 +461,11 @@ class Asset(TasksGroupTask):
 
     def get_turn_step(self):
         return int(self.get_turn_duration().get() / self.get_turn_frames_from_role().get())
+
+    def get_render_actor(self):
+        from smks_studio.flow.burrow.project.asset.actors import MayaRenderActor
+        lookdev_task = self.get_task_of_type(MayaLookdevTask, create=True)
+        return lookdev_task.get_product_of_type(MayaRenderActor, create=True)
 
 
 class LibraryTask(Asset):
@@ -1186,7 +1196,7 @@ class MakeUbiDelivery(CopyAssetsAction):
         """
         Download inside the given folder all the Reference preview and Lookdev preview of an asset and return paths
         """
-        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
+        from smks_studio.flow.burrow.project.asset.lookdev import BlenderLookdevTask
         to_copy = []
         if self.output_files.reference_previews_from_kitsu.get():
             try:
@@ -1218,7 +1228,7 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         if self.output_files.render_previews_from_kitsu.get():
             try:
-                lookdev_task = asset.get_task_of_type(LookdevTask)
+                lookdev_task = asset.get_task_of_type(BlenderLookdevTask)
             except flow.MappedNameError:
                 pass
             else:

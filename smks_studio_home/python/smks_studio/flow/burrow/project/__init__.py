@@ -15,11 +15,15 @@ from kabaret import flow
 from smks_kabaret.flow import SmksMap, SmksObject, SmksAction
 from smks_studio.flow.burrow.project.settings import Settings
 from smks_studio.flow.burrow.project.shot.film import Films
-from smks_studio.flow.common.action.edit_action import TextEditorsAction
-from smks_studio.flow.common.action.video import ConversionPresets
 from smks_studio.flow.common.file.blender import BlenderCommonResource, BlenderRenderSet
 from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.file.file import Folder, File
+from smks_studio.flow.common.action.video import ConversionPresets
+from smks_studio.flow.common.file.json_file import JsonCommonResource, JsonFile
+from smks_studio.flow.burrow.project.shot.film import Films
+from smks_studio.flow.common.action.edit_action import TextEditorsAction
+from .shot import Shots
+from .asset import Assets
 from smks_studio.flow.common.file.json_file import JsonCommonResource
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.file.path import FolderMixin
@@ -244,6 +248,76 @@ class HookScriptsMap(SmksMap, FolderMixin):
         return hooks
 
 
+class RemoveJsonAction(SmksAction):
+    _json = flow.Parent()
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        self._json.remove()
+
+
+class CommonResourceJsonFile(JsonFile):
+    _map = flow.Parent()
+    remove_action = flow.Child(RemoveJsonAction).ui(hidden=True).ui(label="remove")
+
+    def remove(self):
+        self._map.remove(self.name())
+
+
+class RenderManAovs(CommonResourceJsonFile):
+    ICON = "renderman"
+
+
+class MayaRenderSettings(CommonResourceJsonFile):
+    ICON = "maya"
+
+
+class JsonMap(SmksMap, FolderMixin):
+
+    @classmethod
+    def mapped_type(cls):
+        return JsonCommonResource
+
+    def columns(self):
+        return["Name", "Description"]
+
+    def _fill_row_cells(self, row, item):
+        row["Name"] = item.name()
+        row["Description"] = item.get_description() or "No description"
+
+
+class MayaRenderSettingsMap(JsonMap):
+    ICON = "maya"
+
+    @classmethod
+    def mapped_type(cls):
+        return MayaRenderSettings
+
+
+class RenderManAovsMap(SmksMap, FolderMixin):
+    ICON = "renderman"
+
+    @classmethod
+    def mapped_type(cls):
+        return RenderManAovs
+
+    def columns(self):
+        return["Name", "Description"]
+
+    def _fill_row_cells(self, row, item):
+        row["Name"] = item.name()
+        row["Description"] = item.get_description() or "No description"
+
+
+class AovLibraryDummy(File):
+    pass
+
+
+class RenderSettingsDummy(File):
+    pass
+
+
 class CommonResources(SmksObject, FolderMixin):
     ICON = 'bank'
 
@@ -253,8 +327,8 @@ class CommonResources(SmksObject, FolderMixin):
         surfacing_base_file = flow.Child(SubstanceCommonProject)
 
     with flow.group("Lighting"):
-        aov_library = flow.Child(BlenderCommonResource)
-        render_settings = flow.Child(JsonCommonResource)
+        aov_library = flow.Child(AovLibraryDummy).injectable(False)
+        render_settings = flow.Child(RenderSettingsDummy).injectable(False)
         render_layers = flow.Child(JsonCommonResource)
 
     with flow.group("Actors"):
@@ -264,6 +338,24 @@ class CommonResources(SmksObject, FolderMixin):
         hook_scripts = flow.Child(HookScriptsMap)
 
     library = flow.Child(Library)
+
+    def _injection_provider(self, slot_name, default_type):
+        render_software = self.root().project().settings.rendering.render_software
+        class_dict = {
+            render_software.BLENDER: {
+                "aov_library": BlenderCommonResource,
+                "render_settings": JsonCommonResource
+            },
+            render_software.MAYA: {
+                "aov_library": RenderManAovsMap,
+                "render_settings": MayaRenderSettingsMap
+            }
+        }
+        software_dict = class_dict[render_software.get()]
+        if default_type is AovLibraryDummy:
+            return software_dict["aov_library"]
+        if default_type is RenderSettingsDummy:
+            return software_dict["render_settings"]
 
     def path_basename(self):
         return super(CommonResources, self).path_basename().upper()

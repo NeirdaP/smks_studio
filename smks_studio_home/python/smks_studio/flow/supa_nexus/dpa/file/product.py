@@ -69,9 +69,6 @@ class GenerateProductAction(SmksAction):
     ICON = 'build'
 
     _product = flow.Parent()
-    publish = flow.BoolParam(True)
-    validate = flow.BoolParam(False)
-    force = flow.BoolParam(False).ui(hidden=True)
 
     DEFAULT_MESSAGE = 'Initialize:'
     OK, FORCE = 'Initialize', 'Override'
@@ -87,8 +84,10 @@ class GenerateProductAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._product.generate(force=self.force.get(), do_publish=self.publish.get(),
-                               do_validate=self.validate.get())
+        self._product.generate(
+            force=True,
+            do_publish=True,
+            do_validate=True)
 
     def _fill_ui(self, ui):
         if ui.get("label") is None:
@@ -419,6 +418,11 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     def summary(self):
         return self.file.summary()
 
+    def get_task(self):
+        return self._task
+
+    def get_asset(self):
+        return self._asset
 
 class OpenProductAction(ActionMirror):
     _product = flow.Parent()

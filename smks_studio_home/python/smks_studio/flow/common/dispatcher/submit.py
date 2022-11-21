@@ -796,6 +796,9 @@ class SubmitAction(Dispatcher_MIXIN, SmksAction):
     CANCEL, OK, DRAFT = 'Cancel', 'Submit', 'Submit Draft'
 
     def get_dispatcher_group(self):
+        """
+        :rtype: DispatcherSubmitGroup
+        """
         return self._dispatcher_group
 
     def get_buttons(self):
@@ -858,6 +861,16 @@ class SubmitAction(Dispatcher_MIXIN, SmksAction):
                     ''.join("<li style=\"margin-bottom:20px;\">{}</li>".format(path)
                             for path in job_paths)
                 )
+            )
+
+            # update prod tracker status
+            try:
+                task = self.get_dispatcher_group().get_task()
+            except NotImplementedError:
+                task = None
+            tracker_task = task.task_tracker.get_tracked_tasks()[-1]
+            tracker_task.publish_status(
+                self.root().project().admin.task_statuses.to_render.get().upper()
             )
         else:
             self.logger.error("Nothing has been submitted !")
@@ -1011,9 +1024,15 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         return []
 
     def get_shot(self):
-        '''
+        """
         Must return the instance of the Shot owning the task to render.
-        '''
+        """
+        raise NotImplementedError()
+
+    def get_task(self):
+        """
+        Must return the instance of the Task owning the file to render.
+        """
         raise NotImplementedError()
 
     def get_montage(self):

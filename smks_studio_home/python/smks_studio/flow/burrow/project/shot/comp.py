@@ -81,7 +81,14 @@ class CompTask(ShotDispatcherTask):
         return True
 
     def on_render_start(self, job_id):
-        return self.render_status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
+        """
+        Function called when dispatcher starts rendering
+        :param int job_id: dispatcher's job id
+        """
+        tracker_task = self.task_tracker.get_tracked_tasks()[-1]
+        tracker_task.publish_status(
+            self.root().project().admin.task_statuses.rendering.get().upper()
+        )
 
     def get_output_basename(self, job):
         basename = job.attributeGetString("NUKE_OUTPUT_BASENAME")

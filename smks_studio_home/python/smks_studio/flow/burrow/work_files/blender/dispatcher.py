@@ -461,6 +461,9 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
     def get_montage(self):
         return self._work._shot.montage
 
+    def get_task(self):
+        return self._task
+
     def get_render_folders(self):
         """
         :return: task, let's task manage render folders

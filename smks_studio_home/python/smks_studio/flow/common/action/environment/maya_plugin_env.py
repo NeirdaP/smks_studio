@@ -560,7 +560,7 @@ class GolaemEnvironment(PluginEnvironment):
 
 
 class YetiEnvironment(PluginEnvironment):
-    yeti_root = CustomizableParam('I:/bin/_TMP/Yeti')
+    yeti_root = CustomizableParam('I:/bin/Yeti')
     yeti_version = CustomizableParam("2.0.25")
     license_server = CustomizableParam('4101@SUPAFARM01')
 

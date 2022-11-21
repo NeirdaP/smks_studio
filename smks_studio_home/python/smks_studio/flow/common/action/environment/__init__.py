@@ -113,7 +113,7 @@ class PluginEnvironment(flow.Object):
     @staticmethod
     def add_environment_path(key, value):
         value = str(value).replace('\\', '/')
-        
+
         if len(value) == 0:
             return
 
@@ -357,8 +357,9 @@ class Environment(flow.Object):
         else:
             self._env = dict()
 
-        if "PATH" in self._env:
-            path_var = self._env["PATH"].split(os.pathsep)
+        path_var = self._env.get("PATH")
+        if path_var:
+            path_var = path_var.split(os.pathsep)
             self._env["PATH"] = os.pathsep.join(
                 path for path in path_var if 'python' not in path.lower()
             )
