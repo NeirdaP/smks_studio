@@ -3,6 +3,7 @@ import os
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject
+from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.burrow.project.asset.role import AssetRoleSettings
 from smks_studio.flow.burrow.work_files.lookdev import RenderSetChoicesMeta
 from smks_studio.flow.common.settings import BaseSettings
@@ -17,11 +18,23 @@ class BlenderRenderingSettings(SmksObject):
     device = flow.Param(RenderDeviceValue.default_value(), RenderDeviceValue)
 
 
+class RenderSoftwareChoice(SmksChoiceValue):
+    MAYA = "Maya"
+    BLENDER = "Blender"
+    CHOICES = [MAYA, BLENDER]
+
+
+class RenderEngineChoice(SmksChoiceValue):
+    RENDERMAN = "Renderman"
+    ARNOLD = "Arnold"
+    CHOICES = [RENDERMAN, ARNOLD]
+
+
 class RenderingSettings(SmksObject):
     ICON = 'settings'
-
+    render_software = flow.Param(RenderSoftwareChoice.MAYA, RenderSoftwareChoice)
     format = flow.Param('exr (multichannel)', ImageExtensionValue)
-
+    maya_engine = flow.Param(RenderEngineChoice.ARNOLD, RenderEngineChoice)
     blender_local = flow.Child(BlenderRenderingSettings).ui(expanded=True)
     blender_farm = flow.Child(BlenderRenderingSettings).ui(expanded=True)
 
@@ -300,6 +313,22 @@ class Settings(BaseSettings):
         except AttributeError:
             return
         ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.PROD)
+
+    def get_lighting_task_type(self):
+        from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask, MayaLightingTask
+        render_software = self.rendering.render_software.get()
+        if render_software == self.rendering.render_software.MAYA:
+            return MayaLightingTask
+        else:
+            return BlenderLightingTask
+
+    def get_lookdev_task_type(self):
+        from smks_studio.flow.burrow.project.asset.lookdev import BlenderLookdevTask, MayaLookdevTask
+        render_software = self.rendering.render_software.get()
+        if render_software == self.rendering.render_software.MAYA:
+            return MayaLookdevTask
+        else:
+            return BlenderLookdevTask
 
 # class Settings(BaseSettings):
 #     ICON = 'settings'
