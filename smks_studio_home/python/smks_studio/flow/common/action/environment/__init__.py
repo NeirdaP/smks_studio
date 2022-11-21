@@ -388,10 +388,11 @@ class Environment(flow.Object):
         else:
             self._env = dict()
 
-        path_var = self._env["PATH"].split(os.pathsep)
-        self._env["PATH"] = os.pathsep.join(
-            path for path in path_var if 'python' not in path.lower()
-        )
+        if self._env.get("PATH"):
+            path_var = self._env["PATH"].split(os.pathsep)
+            self._env["PATH"] = os.pathsep.join(
+                path for path in path_var if 'python' not in path.lower()
+            )
 
         self.setup(context, for_rendering)
         new_env = dict()

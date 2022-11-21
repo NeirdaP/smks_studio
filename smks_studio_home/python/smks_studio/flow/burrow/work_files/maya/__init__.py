@@ -330,7 +330,6 @@ class MayaWork(Work):
                         namespace=namespace,
                         loaded=enabled,
                         messager=worker.message,
-                        group=True
                     )
                     new_objects = cmds.ls(new_nodes)
                     if ext in ('.abc', '.fbx'):

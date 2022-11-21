@@ -909,7 +909,7 @@ def assert_selection_set_exists(selection_set_name, messager=None):
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
 
-def list_set_content(set_name, all_descendants=True, object_types=None):
+def filter_set_content(set_name, all_descendants=True, object_types=None):
     """
     Lists all objects in a given set
     :param set_name: Name of the set
@@ -939,16 +939,6 @@ def bake_visibility(objects, start_frame, end_frame):
     :param int start_frame: start frame of bake
     :param int end_frame: end frame of bake
     """
-
-    def get_next_true_index(list_obj, start_index):
-        """
-        Gets the next true index from a list of boolean and a start index
-        :param list[bool], list_obj: list of booleans
-        :param start_index: index to start the search
-        """
-        for index, val in enumerate(list_obj[start_index:], start_index):
-            if val:
-                return index
 
     def find_controller_connection(object_list, attribute=None, reversed_value=False):
         """
@@ -986,7 +976,7 @@ def bake_visibility(objects, start_frame, end_frame):
     def compute_value(value, reverse):
         """
         Computes value depending on reverse
-        Reversed value if reverse is True
+        Reverses value if reverse is True
         :param bool value: value
         :param bool reverse: reverse
         :return: computed value
@@ -1002,8 +992,9 @@ def bake_visibility(objects, start_frame, end_frame):
         hidden_ranges = set()
         # Check all the parents to get there visibilities
 
-        parents = cmds.ls(obj, long=True)[0].split('|')[1:-1]
-        for parent in parents:
+        hierarchy = cmds.ls(obj, long=True)[0].split('|')[1:]
+
+        for parent in hierarchy:
             reverse = False
             attribute = "{}.visibility".format(parent)
             num_key_count = cmds.keyframe(attribute, query=True, keyframeCount=True)
@@ -1251,7 +1242,34 @@ def import_files(files_by_namespace, messager=None):
                 import_file(file, namespace=namespace, messager=messager)
 
 
-def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=None, group=False):
+def merge_alembic(alembic_path, merge_list):
+    """
+    Merges the given alembic to the given objects
+    :param str alembic_path: path of the alembic
+    :param list[str] merge_list: list of object to merge the alembic on
+    :return:
+    """
+    import maya.mel as mel
+    cmd = 'AbcImport -mode import -connect "'
+
+    for obj in merge_list:
+        cmd += obj + " "
+
+    cmd += '" "{}"'.format(alembic_path)
+
+    mel.eval(cmd)
+
+
+def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=None, group=None):
+    """
+    :param str scene_path: path of the scene to reference
+    :param str parent: parent of the added reference, if None is specified, parent is root
+    :param str namespace: namespace to give to the reference
+    :param bool loaded: if False, unload the reference after importing it
+    :param messager: messenger
+    :param str group: group name to add above the imported reference, if None is specified, no group is added
+    :return:
+    """
     messager = messager or print_message
     messager('Adding Reference to (%s:)%s' % (namespace, scene_path))
 
@@ -1275,7 +1293,7 @@ def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=N
         new_nodes = cmds.file(
             scene_path,
             groupReference=True,
-            groupName="{}_ROOT".format(namespace),
+            groupName=group,
             reference=True,
             type=file_type,
             namespace=namespace,
@@ -1616,6 +1634,14 @@ def export_render_settings(file_path):
     with open(file_path, "w") as file:
         json.dump(data, fp=file, indent=2, sort_keys=True, separators=(',', ': '))
 
+
+def import_alembic(file_path, parent=None):
+    ensure_alembic_loaded()
+    if parent:
+        ensure_group_exists(parent)
+
+    cmds.AbcImport(file_path, fitTimeRange=True, setToStartFrame=True, mode="import",
+                   reparent=parent)
 
 def import_file(file_path, namespace='', preserve_references=True, parent=None, messager=None):
     from smks_studio.utils.file import compute_smart_path
