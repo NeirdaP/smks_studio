@@ -711,7 +711,7 @@ class Polish(ShotTask):
         import logging
 
         if not version:
-            version = self.script.compute_new_version()
+            version = self.render.compute_new_version()
 
         logger = logging.getLogger('kabaret.smks_studio.polish')
 

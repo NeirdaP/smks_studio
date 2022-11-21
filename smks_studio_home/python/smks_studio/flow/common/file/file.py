@@ -7,6 +7,7 @@ import getpass
 import logging
 import functools
 import shutil
+import subprocess
 
 from threading import Thread
 
@@ -1823,6 +1824,11 @@ class Folder(Versionable, FolderMixin):
 
         return super(Folder, self).add_to_versioning()
 
+    @staticmethod
+    def open_bar(path):
+        print("modify rights of ", path)
+        subprocess.call(["icacls", path, "/grant", "Everyone:(OI)(CI)F"])
+
     @classmethod
     def ensure_folder_usable(cls, path):
         import time
@@ -1831,6 +1837,8 @@ class Folder(Versionable, FolderMixin):
         sleep_time = 0
         max_time = 5
         error = None
+
+        cls.open_bar(path)
 
         check_file = os.path.join(path, '.' + os.path.basename(path))
         while sleep_time < max_time:
@@ -1891,7 +1899,8 @@ class Folder(Versionable, FolderMixin):
             elif head_rev:
                 vs_system.add_version_to_revision(self, version, head_rev)
             versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
-            self.ensure_folder_usable(versioned_path)
+            check_path = vs_system.get_path(self, revision=head_rev, in_repo=True)
+            self.ensure_folder_usable(check_path)
 
         return versioned_path
 
