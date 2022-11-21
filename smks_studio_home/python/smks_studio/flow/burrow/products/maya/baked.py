@@ -149,10 +149,6 @@ class CameraBaked(MayaAnimBaked):
         )
 
 
-class GPUDescription(MayaProduct):
-    FAMILY = "GPUDescription"
-
-
 class AssetRef(SmksObject):
     ref = SmksConnection(flow.Object)
 
