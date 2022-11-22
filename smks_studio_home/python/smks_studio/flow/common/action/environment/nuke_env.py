@@ -1,7 +1,7 @@
 """
 .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 """
-
+import logging
 import os
 import fnmatch
 

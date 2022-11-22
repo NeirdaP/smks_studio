@@ -360,9 +360,14 @@ class SmksFlowForm(FlowForm):
         for i in range(self.invisibleRootItem().childCount()):
             child = self.invisibleRootItem().child(i)
             row_height = 0
+            sub_height = 0
             for column in range(self.columnCount()):
                 widget = self.itemWidget(child, column)
-                width = child.sizeHint(column).width()
+                size_hint = child.sizeHint(column)
+                if size_hint.isValid():
+                    width = size_hint.width()
+                else:
+                    width = self.columnWidth(column)
                 row_height = max(
                     row_height,
                     self.rowHeight(self.indexFromItem(child, column))
@@ -372,16 +377,21 @@ class SmksFlowForm(FlowForm):
                     widget.update()
                     row_height = max(
                         row_height,
-                        widget.frameGeometry().height(),
+                        widget.frameGeometry().height() + 10,
                     )
 
                     for j in range(child.childCount()):
+                        item_rect = self.visualItemRect(child.child(j))
                         sub_child = child.child(j)
                         sub_size = sub_child.sizeHint(column)
-                        height = height + sub_size.height() + 2
+                        if item_rect.height() > sub_size.height():
+                            sub_size.setHeight(item_rect.height())
+                        if item_rect.width() > sub_size.width():
+                            sub_size.setWidth(item_rect.width())
+                        sub_height = max(sub_height, sub_size.height())
                         width = max(width, sub_size.width())
 
                 columns_width[column] = max(columns_width[column], width)
-            height += row_height + 2
+            height += row_height + sub_height + 2
 
-        return QtCore.QSize(sum(columns_width) * 1.1, height)
+        return QtCore.QSize(sum(columns_width), height)

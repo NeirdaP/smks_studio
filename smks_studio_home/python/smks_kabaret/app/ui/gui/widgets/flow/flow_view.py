@@ -11,10 +11,8 @@ from kabaret.app.ui.gui.widgets.flow.navigator import Navigator
 
 
 from .flow_form import (
-    SmksFlowForm, SmksActionField, SmksParamField,
-    SmksObjectField, ErrorField, ConnectionField
+    SmksFlowForm
 )
-from .map_field import SmksMapField
 
 
 class SmksFlowPage(FlowPage):
@@ -91,43 +89,15 @@ class DialogForm(SmksFlowForm):
 
     def create_field(self, parent_item, related_oid, name,
                      relation_type, is_action, is_map, ui_config):
-        session = self.page.session
-
         if name == "message":
             return None
 
-        if is_action:
-            return SmksActionField(parent_item, session, related_oid, ui_config)
-        if is_map:
-            return SmksMapField(parent_item, session, related_oid, ui_config)
-
-        if relation_type in ('Param', 'Computed'):
-            field = SmksParamField(parent_item, session,
-                               related_oid, ui_config)
-            if relation_type == 'Computed':
-                field.set_read_only()
-            field.update_content()
-            return field
-
         if relation_type == 'Child':
-            return SmksObjectField(parent_item, session, related_oid, ui_config)
+            self.setIndentation(15)
 
-        if relation_type == 'Relative':
-            # cmds.Flow.LS only lists Relative fields when the relation
-            # could not be resolved. Let's show it as an error:
-            field = ErrorField(parent_item, session, related_oid, ui_config)
-            field.set_message(
-                'Invalid oid for Relative "{}": {}'.format(
-                    name,
-                    related_oid
-                )
-            )
-            return field
-
-        if relation_type == 'Connection':
-            return ConnectionField(parent_item, session, related_oid, ui_config)
-        raise ValueError(
-            'Unsupported relation %r under %r' % (relation_type, related_oid)
+        return super(DialogForm, self).create_field(
+            parent_item, related_oid, name,
+            relation_type, is_action, is_map, ui_config
         )
 
 
@@ -302,6 +272,7 @@ class DialogPage(SmksFlowPage):
         self.buttons.setMinimumHeight(height+10)
 
     def sizeHint(self):
+        from qt_utils.utils import sum_of_margins
         label_size = self.message_label.sizeHint()
         if self.form.isVisible():
             form_size = self.form.sizeHint()
@@ -309,7 +280,8 @@ class DialogPage(SmksFlowPage):
             form_size = self.custom_page_host.sizeHint()
         form_size.setHeight(form_size.height()+label_size.height())
 
-        margin = self.contentsMargins() + self.layout().contentsMargins()
+        margin = sum_of_margins(self.contentsMargins(), self.layout().contentsMargins())
+
         buttons_width = 0
         buttons_height = 0
         btn_space = self.buttons.layout().spacing()
@@ -345,9 +317,10 @@ class SmksDialogView(FlowDialogView):
         self.layout().addWidget(self.flow_page)
 
         desktop = QtWidgets.QApplication.desktop()
-        screen = desktop.screenGeometry(0)
+        screen = desktop.screenGeometry(self)
 
-        self.setMaximumSize(int(screen.width()*0.8), int(screen.height()*0.8))
+        self.setMinimumWidth(250)
+        self.setMaximumSize(int(screen.width()*0.5), int(screen.height()*0.5))
         self.flow_page.form.form_building_ended.connect(self.fitSize)
 
     def fitSize(self):
@@ -356,12 +329,15 @@ class SmksDialogView(FlowDialogView):
         else:
             self.flow_page.form.show()
 
-        self.flow_page.form.setMinimumSize(self.flow_page.form.sizeHint())
         size = self.flow_page.sizeHint()  # type: QtCore.QSize
         desktop = QtWidgets.QApplication.desktop()
-        desktop_height = desktop.screenGeometry(0).height()
+        screen = desktop.screenGeometry(self)
+        desktop_height = screen.height()
+        desktop_width = screen.width()
 
-        size = size.grownBy(self.layout().contentsMargins())
+        margins = self.layout().contentsMargins()
+        size.setWidth(min(size.width()+margins.left()+margins.right(), desktop_width*0.5))
+        size.setHeight(min(size.height()+margins.top()+margins.bottom()+20, desktop_height*0.5))
 
         self.resize(size)
         if self._position.isNull():
@@ -554,7 +530,6 @@ class SmksFlowOnePage(FlowPage):
         else:
             size = self.custom_page_host.sizeHint()
         return size
-
 
 
 class SmksFlowOnePageView(SmksFlowView):
