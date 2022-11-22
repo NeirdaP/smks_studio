@@ -1,7 +1,7 @@
 """
 .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 """
-
+import logging
 import os
 import fnmatch
 
@@ -187,10 +187,23 @@ class NukeEnvironment(Environment):
 
         self._env['NUKE_PATH'] = ';'.join(NUKE_PATH).replace('\\', '/')
 
+    def setup_plugins(self):
+        try:
+            import third_party.nuke_tools
+        except ImportError:
+            logging.getLogger("kabaret.smks_studio.nuke").warning(
+                "Cannot find local tools and plugins !"
+            )
+        else:
+            self._env["OFX_PLUGIN_PATH"] = os.path.join(
+                os.path.dirname(third_party.nuke_tools.__file__), "nuke", "OFX"
+            )
+
     def setup(self, context, for_rendering):
         self.setup_python_path()
         self.setup_nuke_project_path()
         self.setup_project_tools_path()
+        self.setup_plugins()
 
         # This is to let the TD install their shit. (see smks_studio.flow.common.dcc_scripts.nuke.startup.generic_init())
         self._env['SUPA_TOOLS_ROOT'] = self.td_tools_script_path.get()

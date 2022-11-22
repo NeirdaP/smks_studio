@@ -285,7 +285,7 @@ class ChangeTaskTypeAction(SmksAction):
     _task = flow.Parent()
 
     type = flow.Param('', AvailableProductTask)
-
+    ICON = "disguise"
     USER_RESTRICTION = UserType.TECH
     DEFAULT_MESSAGE = "Change type to:"
 

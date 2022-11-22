@@ -248,9 +248,9 @@ class AddForModInput(SmksAction):
     OK = "Add"
 
     def allow_context(self, context):
-        from .lookdev import LookdevTask
+        from .lookdev import BlenderLookdevTask
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        lookdev = self._tasks.get_task_of_type(LookdevTask)
+        lookdev = self._tasks.get_task_of_type(BlenderLookdevTask)
         if lookdev:
             fbx = lookdev.get_product_of_type(BlenderModellingFBX)
             if fbx:
