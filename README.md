@@ -8,7 +8,7 @@ It is based on [Kabaret](https://kabaret.readthedocs.io/en/latest/).
 
 ### Virtualenv and dependencies
 
-Use `venv` to install dependencies in a Virtual environment: 
+Use `venv` to install dependencies in a `virtualenv` environment: 
 
 ```bash
 $ cd smks_studio
