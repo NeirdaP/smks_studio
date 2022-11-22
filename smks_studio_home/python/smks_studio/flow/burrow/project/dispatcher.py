@@ -58,17 +58,17 @@ class DispatcherTaskMixin(object):
         )
 
         render_task_id = self.get_prod_tracker_render_id()
-
-        parameters = {
-            "prod_tracker_task_id": render_task_id,
-            "status": status,
-            "comment": "",
-            "render_version": vs_system.get_version_from_path(ended_job["output_folder"])
-        }
-
         prod_tracker.post_task_comment(
             render_task_id, message, status=status
         )
+
+        task_id = self.get_prod_tracker_id()
+        parameters = {
+            "prod_tracker_task_id": task_id,
+            "status": task_statuses.wip.get(),
+            "comment": "",
+            "render_version": vs_system.get_version_from_path(ended_job["output_folder"])
+        }
 
         dispatcher = project.dispatcher()   # type: Dispatcher
         dispatcher.submit_kabaret_process(
