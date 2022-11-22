@@ -65,7 +65,7 @@ class DispatcherTaskMixin(object):
         task_id = self.get_prod_tracker_id()
         parameters = {
             "prod_tracker_task_id": task_id,
-            "status": task_statuses.wip.get(),
+            "status": task_statuses.work_in_progress.get(),
             "comment": "",
             "render_version": vs_system.get_version_from_path(ended_job["output_folder"])
         }
