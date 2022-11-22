@@ -1,0 +1,11 @@
+-r requirements_images.txt
+-r requirements_core.txt
+-r requirements_gui.txt
+
+kabaret.ingrid
+kabaret.script-view
+
+Pillow==5.2.0; python_version <= '2.8'
+Pillow==8.0.1; python_version >= '3.6'
+
+qarnot; python_version >= '3.6'
