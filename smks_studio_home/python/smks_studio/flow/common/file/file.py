@@ -1827,7 +1827,7 @@ class Folder(Versionable, FolderMixin):
     @staticmethod
     def open_bar(path):
         print("modify rights of ", path)
-        subprocess.call(["icacls", path, "/grant", "Everyone:(OI)(CI)F"])
+        subprocess.call(["icacls", path, "/grant", "Everyone:(OI)(CI)F", "/T"])
 
     @classmethod
     def ensure_folder_usable(cls, path):
@@ -1838,6 +1838,7 @@ class Folder(Versionable, FolderMixin):
         max_time = 5
         error = None
 
+        cls.open_bar(os.path.dirname(path))
         cls.open_bar(path)
 
         check_file = os.path.join(path, '.' + os.path.basename(path))
