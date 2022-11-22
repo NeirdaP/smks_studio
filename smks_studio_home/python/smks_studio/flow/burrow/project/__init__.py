@@ -446,10 +446,17 @@ class RenderSoftwareChoice(SmksChoiceValue):
     CHOICES = [MAYA, BLENDER]
 
 
+class RenderEngineChoice(SmksChoiceValue):
+    RENDERMAN = "Renderman"
+    ARNOLD = "Arnold"
+    CHOICES = [RENDERMAN, ARNOLD]
+
+
 class RenderingSettings(SmksObject):
     ICON = 'settings'
     render_software = flow.Param(RenderSoftwareChoice.MAYA, RenderSoftwareChoice)
     format = flow.Param('exr (multichannel)', ImageExtensionValue)
+    maya_engine = flow.Param(RenderEngineChoice.ARNOLD, RenderEngineChoice)
     blender_local = flow.Child(BlenderRenderingSettings).ui(expanded=True)
     blender_farm = flow.Child(BlenderRenderingSettings).ui(expanded=True)
 
@@ -566,6 +573,14 @@ class Settings(BaseSettings):
             return MayaLightingTask
         else:
             return BlenderLightingTask
+
+    def get_lookdev_task_type(self):
+        from smks_studio.flow.burrow.project.asset.lookdev import BlenderLookdevTask, MayaLookdevTask
+        render_software = self.rendering.render_software.get()
+        if render_software == self.rendering.render_software.MAYA:
+            return MayaLookdevTask
+        else:
+            return BlenderLookdevTask
 
 
 class BurrowProject(SmksProject):

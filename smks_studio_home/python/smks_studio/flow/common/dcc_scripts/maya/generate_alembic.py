@@ -11,13 +11,15 @@ from maya import cmds, mel
 from . import utils
 
 
-def export_alembic(alembic_filepath, objects_list, start=0, end=0, messenger=None):
+def export_alembic(alembic_filepath, objects_list, start=0, end=0, root=True, messenger=None):
     """
     Export an alembic
-    :param alembic_filepath: alembic output filepath
-    :param objects_list: all objects to export, all children of these objects are exported too
-    :param start: first frame
-    :param end: last frame
+    :param str alembic_filepath: alembic output filepath
+    :param list[str] objects_list: all objects to export, all children of these objects are exported too
+    :param int start: first frame
+    :param int end: last frame
+    :param bool root: if True, objects in the objects_list will be exported as roots
+                      and hierarchy above them won't be exported
     :param messenger: visitor function to handle messages of this export
     """
     from smks_studio.flow.common.dcc_scripts.maya.utils import ensure_alembic_loaded
@@ -32,19 +34,29 @@ def export_alembic(alembic_filepath, objects_list, start=0, end=0, messenger=Non
         os.makedirs(os.path.dirname(alembic_filepath))
     tmp_path = tempfile.NamedTemporaryFile(suffix='.abc', delete=False).name
 
-    if not start or not end:
-        start = cmds.playbackOptions(min=True, q=True)
-        end = cmds.playbackOptions(max=True, q=True)
-
-    cmd = "-file {} -frameRange {} {} -uvWrite -worldSpace -writeVisibility ".format(tmp_path, start, end)
+    cmd = "-file {} -frameRange {} {} -uvWrite -worldSpace -writeVisibility -dataFormat ogawa".format(tmp_path, start, end)
     cmd += "-attrPrefix smks_ "
+    if root:
+        for obj in objects_list:
+            cmd += "-root {} ".format(obj)
+    else:
+        # Get shapes as selection export will only take the given object and above,
+        # ignoring its shape if it has one shape
+        selection = []
+        for obj in objects_list:
+            shapes = cmds.listRelatives(obj, s=True)
+            if shapes:
+                selection.extend(shapes)
+            else:
+                selection.append(obj)
 
-    for obj in objects_list:
-        cmd += "-root {} ".format(obj)
+        cmds.select(selection, r=True)
+        cmd += "-selection "
 
     messenger("Bake of {} objects from frame {} to {}".format(len(objects_list), start, end))
 
     messenger("Execute {}".format(cmd))
+
     cmds.AbcExport(j=cmd)
     messenger("Copy to file {}".format(alembic_filepath))
     shutil.copyfile(tmp_path, alembic_filepath)
@@ -505,7 +517,7 @@ def generateAlembic(asset_name, objects, path):
     if isinstance(objects, list):
         meshList = objects
     else:
-        meshList = utils.get_shapes_transforms(cmds.ls(utils.list_set_content(objects)))
+        meshList = utils.get_shapes_transforms(cmds.ls(utils.filter_set_content(objects)))
 
     if not meshList:  # if empty:
         meshList = list_all_msh()

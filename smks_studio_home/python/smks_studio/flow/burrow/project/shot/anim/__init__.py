@@ -13,7 +13,7 @@ from smks_studio.flow.burrow.products.maya.attributes_json import (
     CameraDistanceJsonProduct
 )
 from smks_studio.flow.burrow.products.maya.baked import (
-    MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked
+    MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked, MayaActorGPUBaked
 )
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
@@ -22,7 +22,7 @@ from smks_studio.flow.common.action.maya_client_actions import (
 )
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from .anim_export import (
-    ExportAnimData, AnimBakeDispatcherGroup, BakeAssetAnimGroup, ExportAnimDataJobs,
+    ExportAnimData, AnimBakeDispatcherGroup, BakeGroup, ExportAnimDataJobs,
     MayaAnimProduct, ForAfterEffectsProduct
 )
 from smks_studio.flow.burrow.products.maya.baked import CameraBaked
@@ -600,6 +600,7 @@ class BaseMayaAnimWork(MayaWork):
                             worker.message("%s is already loaded" % ref_node)
                     else:
                         input_path = make_smart_path(input_path.replace('\\', '/'))
+
                         maya_utils.ensure_reference(input_path, namespace, parent=parent,
                                                     loaded=enabled, messager=worker.message)
 
@@ -852,8 +853,8 @@ class AnimTask(BaseAnimTask):
 
     with flow.group("Export Stuff"):
         export_anim_data = flow.Child(ExportAnimData)
-        muster_bake_anim_data = flow.Child(AnimBakeDispatcherGroup)
-        actors_anim_to_bake = flow.Child(BakeAssetAnimGroup)
+        # muster_bake_anim_data = flow.Child(AnimBakeDispatcherGroup) # TODO: Deadline bake?
+        actors_to_bake = flow.Child(BakeGroup)
         export_anim_data_jobs = flow.Child(ExportAnimDataJobs)
 
     def __init__(self, parent, name):
@@ -863,14 +864,12 @@ class AnimTask(BaseAnimTask):
         if anim_baked:
             self.products.remove(anim_baked.name())
 
-    def available_product_types(self):
-        return [MayaAnimProduct, MayaActorAnimBaked, MayaActorLayoutBaked,
-                MayaAnimBlastProduct, AnimaAnimBlastProduct, MayaSceneDescription,
-                ActorsAttributesJsonProduct, CameraDistanceJsonProduct, ForAfterEffectsProduct,
-                CameraBaked]
-
     def get_default_product_type(self):
-        return MayaAnimProduct
+        return MayaActorAnimBaked
+
+    def available_product_types(self):
+        return [MayaActorAnimBaked, MayaAnimBlastProduct,
+                CameraBaked, MayaActorGPUBaked]
 
     def default_images_product(self):
         product = self.get_product_of_type(MayaAnimBlastProduct, strict=True)

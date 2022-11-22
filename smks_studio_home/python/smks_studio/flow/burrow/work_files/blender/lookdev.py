@@ -369,6 +369,7 @@ class BlenderQARun(flow.Action):
 
         return self.get_result(close=False)
 
+
 class OpenSelectedAssetAction(SmksAction):
 
     _context = flow.Parent()
@@ -383,7 +384,7 @@ class OpenSelectedAssetAction(SmksAction):
 
     def run(self, button):
         import bpy
-        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
+        from smks_studio.flow.burrow.project.asset.lookdev import BlenderLookdevTask
         logger = logging.getLogger('kabaret.smks_studio.blender')
         selected_objects = bpy.context.selected_objects
         if not selected_objects:
@@ -397,7 +398,7 @@ class OpenSelectedAssetAction(SmksAction):
             return
 
         asset = self._main_asset.casting.get_mapped(reference_id).casted.get()
-        lookdev_task = asset.get_task_of_type(LookdevTask)
+        lookdev_task = asset.get_task_of_type(BlenderLookdevTask)
         asset_work = lookdev_task.default_work()
         asset_work.edit.run(asset_work.edit.OK)
 
@@ -514,8 +515,8 @@ class PublishSelectedAssetsAction(SmksAction):
         :param asset: Asset we want to publish
         :param logger:
         """
-        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
-        lookdev_task = asset.get_task_of_type(LookdevTask)
+        from smks_studio.flow.burrow.project.asset.lookdev import BlenderLookdevTask
+        lookdev_task = asset.get_task_of_type(BlenderLookdevTask)
         asset_work = lookdev_task.default_work().file
         asset_work.do_publish(publish_message=self.publish_message.get(), also_validate=True)
         logger.info("Asset {} as been publish".format(asset.name()))
