@@ -69,5 +69,5 @@ def bake_vray_selection(messager=None):
         set_name = maya_set.rsplit(':', 1)[-1]
         if set_name.startswith(VRAY_SELECTION_SET_PREFIX):
             value = set_name.replace(VRAY_SELECTION_SET_PREFIX, '')
-            utils.set_vray_selection_attributes(utils.list_set_content(maya_set), dict({value: "sel"}),
+            utils.set_vray_selection_attributes(utils.filter_set_content(maya_set), dict({value: "sel"}),
                                                 messager)

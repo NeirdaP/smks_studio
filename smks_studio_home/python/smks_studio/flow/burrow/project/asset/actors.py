@@ -92,8 +92,8 @@ class BlenderActor(BlenderProduct):
         """
         Add Lookdev product into the input and set it as the main source of the actor
         """
-        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
-        product = self._asset.get_task_of_type(LookdevTask, create=True).default_product()
+        from smks_studio.flow.burrow.project.asset.lookdev import BlenderLookdevTask
+        product = self._asset.get_task_of_type(BlenderLookdevTask, create=True).default_product()
         if product:
             input = self._task.inputs.add_input_from_product(product)
             if not self.main_source.get():
@@ -195,13 +195,13 @@ class BlenderActor(BlenderProduct):
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils
-        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
+        from smks_studio.flow.burrow.project.asset.lookdev import BlenderLookdevTask
         super(BlenderProduct, self).build(job, worker)
         main_source = self.main_source.get()
 
         if not main_source:
             try:
-                main_source = self._asset.get_task_of_type(LookdevTask).default_product()
+                main_source = self._asset.get_task_of_type(BlenderLookdevTask).default_product()
             except flow.MappedNameError:
                 raise RuntimeError("Cannot make Actor: there is no Lookdev work possible as main source !")
             else:
@@ -340,8 +340,8 @@ class MayaActor(MayaProduct):
         return None
 
     def get_lookdev_input(self):
-        from .lookdev import LookdevTask, BlenderModellingFBX
-        lookdev_task = self._asset.get_task_of_type(LookdevTask)
+        from .lookdev import BlenderLookdevTask, BlenderModellingFBX
+        lookdev_task = self._asset.get_task_of_type(BlenderLookdevTask)
         if lookdev_task:
             product = lookdev_task.get_product_of_type(BlenderModellingFBX)
             if product:
@@ -552,6 +552,13 @@ class MayaActor(MayaProduct):
             self.file.touch()
 
 
+class MayaRenderActor(MayaActor):
+    FAMILY = "ActorRender"
+
+    def pre_make_product(self):
+        pass
+
+
 class MayaLayoutActor(MayaActor):
     """
     Maya actor which import SetupProduct but clean it to get the less controllers and rig stuff
@@ -667,7 +674,7 @@ class MayaLayoutActor(MayaActor):
         else:
             utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
 
-        bksn_content = utils.list_set_content(bake.get_bksn_name(asset_name))
+        bksn_content = utils.filter_set_content(bake.get_bksn_name(asset_name))
         meshes = utils.get_shapes_transforms(utils.get_shapes(bksn_content))
 
         worker.set_progress(7, 10, "Actorize Meshes")
@@ -858,7 +865,7 @@ class MayaGPUCacheActor(MayaActor):
 
         asset_name = self._asset.name()
 
-        meshes = maya_utils.list_set_content("::{}".format(bake.get_bksn_name(asset_name)))
+        meshes = maya_utils.filter_set_content("::{}".format(bake.get_bksn_name(asset_name)))
         meshes = maya_utils.get_shapes(meshes, worker.message)
 
         if self._task.alembic_from_double_export.get():
@@ -868,7 +875,7 @@ class MayaGPUCacheActor(MayaActor):
             maya_utils.import_file(self.file.local_path())
 
         bake.export_gpu_cache(self.file.local_path(),
-                              objects=utils.list_set_content(bake.get_bksn_name(asset_name)),
+                              objects=utils.filter_set_content(bake.get_bksn_name(asset_name)),
                               start=1, end=1, messager=worker.message)
 
         self.file.push_to_remote(True)
@@ -900,7 +907,7 @@ class MayaGeoActor(MayaActor):
 
         super(MayaGeoActor, self).pre_configure_scene(job, worker)
 
-        meshes = utils.list_set_content(get_bksn_name(self._asset.name()))
+        meshes = utils.filter_set_content(get_bksn_name(self._asset.name()))
         unlock_assets_from_list(meshes)
         unlockChildrenOf("ALL", ["msh_specu"])
 
@@ -974,9 +981,9 @@ class SceneDescriptionActor(SceneDescriptionJson):
     def pre_make_product(self):
         from smks_studio.utils.file import file_modification_date
         from .setup import SetupTask
-        from .lookdev import LookdevTask
+        from .lookdev import BlenderLookdevTask
 
-        lookdev_task = self._asset.get_task_of_type(LookdevTask)
+        lookdev_task = self._asset.get_task_of_type(BlenderLookdevTask)
         product_l = lookdev_task.get_product_of_type(SceneDescriptionJson) if lookdev_task else None
         setup_task = self._asset.get_task_of_type(SetupTask)
         product_s = setup_task.get_product_of_type(SceneDescriptionJson) if setup_task else None
@@ -1014,32 +1021,44 @@ class SceneDescriptionActor(SceneDescriptionJson):
 
 class ActorsChoices(flow.values.MultiChoiceValue):
 
-    CHOICES = OrderedDict([
-        (BlenderActorRenderUHI.type_name(), BlenderActorRenderUHI),
-        (BlenderActorRenderHI.type_name(), BlenderActorRenderHI),
-        (BlenderActorRenderMD.type_name(), BlenderActorRenderMD),
-        (BlenderActorRenderLO.type_name(), BlenderActorRenderLO),
-        (BlenderActorRenderMDHI.type_name(), BlenderActorRenderMDHI),
-        (BlenderActorRenderMDLO.type_name(), BlenderActorRenderMDLO),
-        (BlenderActorRenderProxy.type_name(), BlenderActorRenderProxy),
-        (MayaAnimActor.type_name(), MayaAnimActor),
-        (MayaLayoutActor.type_name(), MayaLayoutActor),
-        (MayaGPUCacheActor.type_name(), MayaGPUCacheActor),
-        (MayaGPUActor.type_name(), MayaGPUActor),
-        (MayaGeoActor.type_name(), MayaGeoActor),
-        (MayaAssemblyActor.type_name(), MayaAssemblyActor),
-        (SceneDescriptionActor.type_name(), SceneDescriptionActor),
-    ])
+    def __init__(self, parent, name):
+        super(ActorsChoices, self).__init__(parent, name)
+        self.choices_dict = OrderedDict([
+            (MayaAnimActor.type_name(), MayaAnimActor),
+            (MayaLayoutActor.type_name(), MayaLayoutActor),
+            (MayaGPUCacheActor.type_name(), MayaGPUCacheActor),
+            (MayaGPUActor.type_name(), MayaGPUActor),
+            (MayaAssemblyActor.type_name(), MayaAssemblyActor)
+        ])
 
-    @classmethod
-    def default(cls):
-        return list(cls.CHOICES.keys())
+        render_settings = self.root().project().settings.rendering
+
+        if render_settings.render_software.get() == render_settings.render_software.MAYA:
+            self.choices_dict.update({MayaRenderActor.type_name(): MayaRenderActor})
+
+        else:
+            self.choices_dict.update(
+                {
+                    BlenderActorRenderUHI: BlenderActorRenderUHI,
+                    BlenderActorRenderHI: BlenderActorRenderHI,
+                    BlenderActorRenderMDHI: BlenderActorRenderMDHI,
+                    BlenderActorRenderMD: BlenderActorRenderMD,
+                    BlenderActorRenderMDLO: BlenderActorRenderMDLO,
+                    BlenderActorRenderLO: BlenderActorRenderLO,
+                    BlenderActorRenderProxy: BlenderActorRenderProxy,
+                    SceneDescriptionActor: SceneDescriptionActor
+                }
+            )
 
     def choices(self):
-        return list(self.CHOICES.keys())
+
+        return list(self.choices_dict.keys())
 
     def get_actors_type(self):
-        return [self.CHOICES[key] for key in self.get()]
+        return [self.choices_dict[key] for key in self.get()]
+
+    def get_available_types(self):
+        return list(self.choices_dict.values())
 
 
 class AddActorsAction(SmksAction):
@@ -1047,7 +1066,7 @@ class AddActorsAction(SmksAction):
 
     _task = flow.Parent()
 
-    actors = flow.Param(ActorsChoices.default(), ActorsChoices)
+    actors = flow.Param([], ActorsChoices)
 
     DEFAULT_MESSAGE = "Add Actors:"
     OK = "Add"
@@ -1060,7 +1079,6 @@ class AddActorsAction(SmksAction):
         if button is self.CANCEL:
             return
         self._task.add_actors(self.actors.get_actors_type(), build=True)
-
 
 
 class ExistingActorsChoices(flow.values.MultiChoiceValue):
@@ -1143,7 +1161,11 @@ class GenerateActorsAction(SmksAction):
 class ActorOutputs(Products):
 
     PREDEFINED = (
-        MayaAnimActor, MayaLayoutActor, BlenderActorRenderHI, BlenderActorRenderLO
+        MayaAnimActor,
+        MayaLayoutActor,
+        MayaRenderActor,
+        BlenderActorRenderHI,
+        BlenderActorRenderLO,
     )
 
     def __init__(self, parent, name):
@@ -1258,8 +1280,11 @@ class ActorizationTask(AssetProductTask):
     add_actors_action = flow.Child(AddActorsAction).ui(label="Add Actors...")
     generate_actors_action = flow.Child(GenerateActorsAction).ui(label="Generate Actors...")
     sanity_check_jobs = flow.Child(ActorSanityCheckJobs)
-    alembic_from_double_export = flow.BoolParam().ui(icon="actor", tooltip="This option allow to make a double alembic export by geocache "
-                                                                           "before exporting meshes into the Maya GPU Actor")
+    alembic_from_double_export = flow.BoolParam().ui(
+        icon="actor",
+        tooltip="This option allow to make a double alembic export by geocache "
+                "before exporting meshes into the Maya GPU Actor"
+    )
 
     def __init__(self, parent, name):
         super(ActorizationTask, self).__init__(parent, name)
@@ -1272,9 +1297,7 @@ class ActorizationTask(AssetProductTask):
         return None
 
     def available_product_types(self):
-        return [BlenderActorRenderUHI, BlenderActorRenderHI, BlenderActorRenderMD, BlenderActorRenderLO,
-                BlenderActorRenderProxy, MayaAnimActor, MayaAssemblyActor, MayaGPUCacheActor, MayaGPUActor,
-                SceneDescriptionActor]
+        return self.add_actors_action.actors.get_available_types()
 
     def process_actors(self, actors, build=True):
         import time

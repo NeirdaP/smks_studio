@@ -417,6 +417,11 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     def summary(self):
         return self.file.summary()
 
+    def get_task(self):
+        return self._task
+
+    def get_asset(self):
+        return self._asset
 
 class OpenProductAction(ActionMirror):
     _product = flow.Parent()

@@ -48,13 +48,11 @@ class ModAlembic(Product):
         worker.set_progress(1, 2, 'Baking Scene.')
 
         bksn_name = get_bksn_name(self._asset.name())
-        objects = maya_utils.list_set_content(bksn_name)
-
+        objects = maya_utils.filter_set_content(bksn_name)
         if not objects:
             raise RuntimeError("The selection set {} does not contain valid shapes".format(bksn_name))
 
-        generate_alembic.export_static_alembic(product_file, objects_list=objects,
-                                               scale=self.scale_info.get())
+        generate_alembic.export_alembic(product_file, objects_list=objects, root=False)
 
     def build_from_blender(self, job, worker):
         import bpy

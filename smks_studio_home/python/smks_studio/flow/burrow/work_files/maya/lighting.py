@@ -3,6 +3,7 @@ from smks_kabaret.flow import SmksAction
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_kabaret.values.choices import SmksChoiceValue
+from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
 
 class AvailableCommonResources(SmksChoiceValue):
@@ -156,7 +157,122 @@ class MayaLightingContext(MayaContext):
     export_render_settings = flow.Child(ExportRenderSettings)
 
 
-class MayaLightingWork(MayaWork):
+class MayaPreLightingWork(MayaWork):
+    """
+    This Work will be referenced in the Lighting work
+    We use it to be able to reinitialize the lighting without loosing the lighting artist's work
+    """
+    _task = flow.Parent(2)
+    _maya_context = flow.Child(MayaLightingContext)
+
+    def get_maya_settings(self):
+        settings = self._task.get_settings().maya.as_dict()
+        first, last = self._task.get_shot().get_montage().get_scene_range()
+
+        settings["start"] = first
+        settings["end"] = last
+
+        return settings
+
+    def get_valid_versions(self):
+        return self.file.get_valid_versions()
+
+    def pre_build_work(self):
+        """
+        Function called before the build method
+        Used to get the inputs we need from anim, and the render actors
+        """
+        from smks_studio.flow.burrow.project.shot.anim import AnimTask
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked, MayaActorGPUBaked
+
+        anim_outputs = self._task.get_shot().get_task_of_type(AnimTask).outputs
+        for opt in anim_outputs.mapped_items():
+            # TODO: Handle ActorLayout
+            if isinstance(opt, (MayaActorAnimBaked, MayaActorGPUBaked)):
+                ipt = self._task.inputs.add_input_from_product(opt)
+                ipt.namespace.set(opt.namespace.get())
+
+    @staticmethod
+    def make_parent_object_from_asset(asset):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        return maya_utils.make_transforms("|".join((
+            "ASSETS",
+            asset.ASSET_SHORT_TYPE,
+            asset.name()
+        )))
+
+    def _ingest_input(self, worker, main_source_path, input, is_update):
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked, MayaActorGPUBaked
+        from smks_studio.flow.burrow.project.asset import CameraAsset
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        if isinstance(input, ProductRefInput):
+            product = input.product.get()
+
+            if isinstance(product, MayaActorAnimBaked):
+                namespace = product.namespace.get()
+                product_path = product.get_direct_read_path()
+                # Check if a corresponding render actor exists in inputs
+
+                asset = product.asset_from.get()
+                parent = self.make_parent_object_from_asset(asset)
+                if not isinstance(product.asset_from.get(), CameraAsset):
+                    render_actor = asset.get_render_actor()
+
+                    maya_utils.import_file(
+                        render_actor.get_direct_read_path(),
+                        namespace=namespace,
+                        parent=parent
+                    )
+                    maya_utils.merge_alembic(
+                        product_path,
+                        maya_utils.filter_objects(
+                            maya_utils.cmds.ls("{}:*".format(namespace)),
+                            object_types=["mesh"],
+                            all_descendants=False
+                        )
+                    )
+                else:
+                    maya_utils.import_file(
+                        product.get_direct_read_path(),
+                        namespace=namespace,
+                        parent=parent)
+
+            if isinstance(product, MayaActorGPUBaked):
+                # Here we will parent the actor renders under the groups created by the gpu alembic
+                # To do so, we use namespaces to match actor renders to there corresponding groups in the gpu alembic
+                # The namespace is stored in the alembic, but if it does not exists yet in the scene, it will not add it
+                # So we first import the render actors, that will also import there namespaces
+                # Then we import the Gpu alembic, and namespaces should be added to there name
+                # We use the AbcImport() and not the cmds.file(),
+                # as this one does not add the namespace to the names for some reason
+                # Then we parent the actor renders to their gpu alembic group and voila !
+
+                actor_roots_dict = {}
+                for asset_ref in product.assets.mapped_items():
+                    render_actor = asset_ref.ref.get().get_render_actor()
+                    namespace = asset_ref.name()
+
+                    maya_utils.import_file(render_actor.get_direct_read_path(), namespace=namespace)
+                    render_actor_roots = maya_utils.roots_of(
+                        maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
+                    )
+                    parent = self.make_parent_object_from_asset(asset_ref.ref.get())
+                    actor_roots_dict[namespace] = {"roots": set(render_actor_roots), "parent": parent}
+
+                maya_utils.import_alembic(product.get_direct_read_path())
+
+                for namespace, namespace_dict in actor_roots_dict.items():
+                    namespace_content = maya_utils.roots_of(
+                        maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
+                    )
+                    namespace_content = set(namespace_content)
+                    namespace_gpu_root = list(namespace_content - namespace_dict["roots"])[0]
+                    maya_utils.cmds.parent(namespace_dict["roots"], namespace_gpu_root)
+                    maya_utils.cmds.parent(namespace_gpu_root, namespace_dict["parent"])
+
+
+class MayaLightingWork(MayaPreLightingWork):
+    _shot = flow.Parent(4)
     _task = flow.Parent(2)
     _maya_context = flow.Child(MayaLightingContext)
 
@@ -170,6 +286,14 @@ class MayaLightingWork(MayaWork):
     def get_valid_versions(self):
         return self.file.get_valid_versions()
 
+    def pre_build_work(self):
+        from smks_studio.flow.burrow.project.shot.lighting import MayaPreLightingTask
+        # Get pre lighting work
+        pre_lighting_task = self._shot.get_task_of_type(MayaPreLightingTask)
+        pre_lighting_work = pre_lighting_task.get_work_of_type(MayaPreLightingWork)
+        pre_lighting_input = self._task.inputs.add_input_from_work(pre_lighting_work)
+        pre_lighting_input.namespace.set(pre_lighting_input.name())
+
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import renderman
@@ -181,41 +305,11 @@ class MayaLightingWork(MayaWork):
         if job.do_publish.get():
             self.file.do_publish("", job.do_validate.get())
 
-    def pre_build_work(self):
-        """
-        Function called before the build method
-        Used to get the inputs we need from anim
-        """
-        from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
-        from smks_studio.flow.burrow.project.shot.anim import AnimTask
-        from smks_studio.flow.burrow.products.maya.baked import CameraBaked
-
-        anim_outputs = self._task.get_shot().get_task_of_type(AnimTask).outputs
-        for opt in anim_outputs.mapped_items():
-            # TODO: Handle ActorGPU and ActorLayout
-            if isinstance(opt, MayaActorAnimBaked) or \
-                    isinstance(opt, CameraBaked):
-                ipt = self._task.inputs.add_input_from_product(opt)
-                ipt.namespace.set(opt.namespace.get())
-
     def _ingest_input(self, worker, main_source_path, input, is_update):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-        import maya.cmds as cmds
         super(MayaLightingWork, self)._ingest_input(worker, main_source_path, input, is_update)
         if isinstance(input, ProductRefInput):
-            input = input.product.get()
-        asset = input.asset_from.get()
+            product = input.product.get()
+            if isinstance(product, MayaWork):
+                from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+                maya_utils.add_reference(product.get_direct_read_path())
 
-        parent = maya_utils.make_transforms(
-            '|'.join(
-                (
-                    "ASSETS",
-                    asset.ASSET_SHORT_TYPE,
-                    asset.name()
-                )
-            )
-        )
-        asset_root_name = "{}_ROOT".format(input.namespace.get(), input.name())
-
-        cmds.parent(asset_root_name, parent)

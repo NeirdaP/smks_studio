@@ -190,3 +190,4 @@ class AssetActorInput(BaseInput):
         if asset:
             ui["icon"] = asset.ICON
             asset._fill_ui(ui)
+
