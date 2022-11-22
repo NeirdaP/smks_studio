@@ -298,7 +298,6 @@ class MayaLightingWork(MayaPreLightingWork):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import renderman
         super(MayaLightingWork, self).build(job, worker)
-        maya_utils.cmds.loadPlugin("RenderMan_for_Maya")
         renderman.set_as_current_renderer()
 
         maya_utils.save_scene()
