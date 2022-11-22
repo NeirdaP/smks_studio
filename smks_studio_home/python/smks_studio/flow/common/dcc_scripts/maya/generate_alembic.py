@@ -34,10 +34,6 @@ def export_alembic(alembic_filepath, objects_list, start=0, end=0, root=True, me
         os.makedirs(os.path.dirname(alembic_filepath))
     tmp_path = tempfile.NamedTemporaryFile(suffix='.abc', delete=False).name
 
-    if not start or not end:
-        start = cmds.playbackOptions(min=True, q=True)
-        end = cmds.playbackOptions(max=True, q=True)
-
     cmd = "-file {} -frameRange {} {} -uvWrite -worldSpace -writeVisibility -dataFormat ogawa".format(tmp_path, start, end)
     cmd += "-attrPrefix smks_ "
     if root:
