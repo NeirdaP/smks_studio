@@ -13,7 +13,13 @@ except ImportError:
 try:
     import rfm2
 except ImportError:
-    raise Exception("Cant use Renderman module without renderman plugin loaded")
+    print("WARNING: please load renderman before using this module", __name__)
+    try:
+        cmds.loadPlugin("RenderMan_for_Maya")
+    except ImportError:
+        raise Exception("Cant use Renderman module without renderman plugin loaded")
+    else:
+        import rfm2
 
 FMT_NMSG = "{}.msg"
 
