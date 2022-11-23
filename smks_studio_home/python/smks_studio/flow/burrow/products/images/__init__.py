@@ -16,6 +16,7 @@ from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.file.versioning import Versionable, PublishWorkAction, ValidateLastVersionAction
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
+from smks_studio.utils.file import ffmpeg_sequence_pattern_to_regex
 
 
 class GenerateMultiResolutions(SmksAction):
@@ -445,6 +446,9 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
 
 
 class SendToProdTracker(ProdTrackerAction):
+    FILL_MISSING_FRAMES = True
+    DEFAULT_MESSAGE = "Do you want to send a preview to the production tracker ?"
+
     _product = flow.Parent()
     _task = flow.Parent(3)
     _tasks = flow.Parent(4)
@@ -452,9 +456,6 @@ class SendToProdTracker(ProdTrackerAction):
     publish_message = SmksRelative().ui(icon="message")
     conversion_preset = flow.Param(ConversionPreset.DEFAULT, ConversionPreset)
     task_status = SmksRelative()
-    fill_missing_frames = True
-
-    DEFAULT_MESSAGE = "Do you want to send a preview to the production tracker ?"
 
     def get_child_relative_oid(self, relation):
         if relation is SendToProdTracker.task_status:
@@ -627,7 +628,7 @@ class SendToProdTracker(ProdTrackerAction):
         supa_logo_original = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
         current_frame = start
         directory = os.path.dirname(source_path)
-        frame_pattern = re.sub(r"%0(\d)d", r"[0-9]{\1}", os.path.basename(source_path))
+        frame_pattern_regex = ffmpeg_sequence_pattern_to_regex(os.path.basename(source_path))
 
         frame_ext = os.path.splitext(source_path)[-1]
         supa_logo = os.path.splitext(supa_logo_original)[0] + frame_ext
@@ -638,7 +639,7 @@ class SendToProdTracker(ProdTrackerAction):
 
         for file in sorted(os.listdir(directory)):
             # Test if the file is a frame like filename.0001.ext
-            if not re.match(frame_pattern, file):
+            if not re.match(frame_pattern_regex, file):
                 continue
 
             try:
@@ -667,8 +668,12 @@ class SendToProdTracker(ProdTrackerAction):
     @staticmethod
     def rename_file_sequence(source_path_template):
         """
-        Rename file sequence so holes are filled
-        Useful when converting file sequence with ffmpeg and %04d pattern
+        Rename a file sequence to get consecutive frames
+        Useful since ffmpeg doesn't handle non-consecutive frames with the %0Xd syntax
+
+        Ex: frame.0001.exr      frame.0001.exr
+            frame.0006.exr  ->  frame.0002.exr
+            frame.0011.exr      frame.0003.exr
         """
         import re
 
@@ -676,13 +681,14 @@ class SendToProdTracker(ProdTrackerAction):
         source_folder = os.path.dirname(source_path_template)
 
         percent_digit_re = r"%0(\d)d"
-        frame_pattern = re.sub(percent_digit_re, r"[0-9]{\1}", source_basename)
         n_digits = int(re.search(percent_digit_re, source_basename).group(1))
+        frame_pattern_regex = ffmpeg_sequence_pattern_to_regex(source_basename)
+        frame_expr = frame_pattern_regex.split(".")[1]
 
-        files = [f for f in sorted(os.listdir(source_folder)) if re.match(frame_pattern, f)]
+        files = [f for f in sorted(os.listdir(source_folder)) if re.match(frame_pattern_regex, f)]
 
         for i, file in enumerate(files):
-            new_filename = re.sub(f"[0-9]{{{n_digits}}}", str(i + 1).zfill(n_digits), file)
+            new_filename = re.sub(frame_expr, str(i + 1).zfill(n_digits), file)
             os.rename(os.path.join(source_folder, file), os.path.join(source_folder, new_filename))
 
     def get_product_images_info(self, render_version="VALID"):
@@ -717,7 +723,7 @@ class SendToProdTracker(ProdTrackerAction):
         start = product[2]
         duration = product[3] - product[2] + 1
 
-        if self.fill_missing_frames:
+        if self.FILL_MISSING_FRAMES:
             # Fill missing frames if holes in the sequence
             SendToProdTracker.fill_missing_frames(start, source_path)
         else:

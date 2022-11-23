@@ -186,7 +186,7 @@ class SendTurnToProdTracker(SendAssetToProdTracker):
     _project = flow.Parent(8)
 
     # Since a turn can be rendered with frame step, we don't want to fill with missing frames
-    fill_missing_frames = False
+    FILL_MISSING_FRAMES = False
 
 
 class TurnRenderProduct(RenderProduct):

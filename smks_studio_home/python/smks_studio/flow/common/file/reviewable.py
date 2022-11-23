@@ -469,7 +469,7 @@ class ReviewableFolder(Folder):
         frames = sorted(frames)
         for i in range(len(frames) - 1):
             for j in range(frames[i] + 1, frames[i + 1]):
-                warnings.append("frame %s is missing" % j)
+                warnings.append("frame {} is missing".format(j))
 
         if warnings:
             logging.getLogger("kabaret.smks_studio.image").warning(
