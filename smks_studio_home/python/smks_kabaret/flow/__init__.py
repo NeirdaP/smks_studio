@@ -638,10 +638,20 @@ class GenericRemoveFromMapAction(SmksAction):
     _item = flow.Parent(1)
     _map = flow.Parent(2)  # type: SmksMap
 
-    def run(self, _):
+    OK = "Remove"
+    DEFAULT_MESSAGE = "Remove this item?"
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+
         # Save it here because it will no longer exist
         map = self._map
         self._map.remove(self._item.name())
+
         # Update the view
         map.touch()
 
