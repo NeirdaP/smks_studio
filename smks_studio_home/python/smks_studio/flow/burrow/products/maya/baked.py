@@ -11,8 +11,9 @@ from smks_kabaret.flow import SmksObject
 
 class MayaAlembicGPUCache(MayaProduct):
 
-    FAMILY = 'GPUCache'
+    FAMILY = "GPUCache"
 
+    @classmethod
     def type_name(cls):
         return "Maya GPU Cache"
 
