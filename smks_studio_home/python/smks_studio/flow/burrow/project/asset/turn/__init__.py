@@ -1,3 +1,5 @@
+import tempfile
+
 from kabaret import flow
 
 from smks_kabaret.flow import (
@@ -83,10 +85,8 @@ class MayaTurnScene(TurnScene, MayaWork):
         maya_utils.open_scene(work_scene.get_direct_read_path())
         bksn_name = self._asset.get_bksn_set_name()
 
-        if len(maya_utils.cmds.ls("*_BKSN")) == 0:
-            raise Exception("No _BKSN group in the scene, can't export")
-
-        import tempfile
+        if len(maya_utils.cmds.ls(bksn_name)) == 0:
+            raise Exception("No {} group in the scene, can't export".format(bksn_name))
 
         with tempfile.TemporaryFile() as temp:
             # Export work BKSN
