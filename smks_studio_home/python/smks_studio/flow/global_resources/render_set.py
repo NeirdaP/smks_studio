@@ -4,6 +4,8 @@ import os
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction, SmksMap, GenericRemoveFromMapAction
+from smks_studio.flow.common.file.blender import BlenderScene
+from smks_studio.flow.common.file.maya import MayaScene
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.utils.python.string import titlelized
 
@@ -13,6 +15,7 @@ class AddRenderSetAction(SmksAction):
     Add a new render set
     Copy the file into the project global resources location
     """
+
     _render_sets = flow.Parent()
     render_set_path = flow.StringParam("").ui(editor="path")
 
@@ -44,12 +47,15 @@ class AddRenderSetAction(SmksAction):
         # If the file is not already in the resource path, copy it
         if parent_path not in file_path:
             import shutil
+
             os.makedirs(parent_path, exist_ok=True)
-            destination_path = os.path.join(parent_path, os.path.basename(file_path_slug))
+            destination_path = os.path.join(
+                parent_path, os.path.basename(file_path_slug)
+            )
             shutil.copy2(file_path, destination_path)
 
         file.add_to_versioning()
-        file.do_publish('init version')
+        file.do_publish("init version")
         file.do_validate_last_version()
 
         self._render_sets.touch()
@@ -60,6 +66,7 @@ class RenderSetMap(SmksMap, FolderMixin):
     Map of render sets
     Can be of different types
     """
+
     # The render set scene type (needs to be overridden)
     SET_TYPE = object
 
@@ -70,17 +77,19 @@ class RenderSetMap(SmksMap, FolderMixin):
         return cls.SET_TYPE
 
     def columns(self):
-        return ['Name', 'Type', 'Summary', 'Date']
+        return ["Name", "Type", "Summary", "Date"]
 
     def _fill_row_cells(self, row, item):
-        row['Name'] = os.path.relpath(item.path(), self.path())
-        row['Type'] = titlelized(self.SET_TYPE.__name__)
-        row['Summary'] = item.summary()
+        row["Name"] = os.path.relpath(item.path(), self.path())
+        row["Type"] = titlelized(self.SET_TYPE.__name__)
+        row["Summary"] = item.summary()
         date = item.last_modification.get()
         if date:
-            row['Date'] = datetime.datetime.fromtimestamp(date).strftime('%Y/%m/%d %Hh%M')
+            row["Date"] = datetime.datetime.fromtimestamp(date).strftime(
+                "%Y/%m/%d %Hh%M"
+            )
         else:
-            row['Date'] = "?"
+            row["Date"] = "?"
 
     def _fill_row_style(self, style, item, row):
         item._fill_ui(style)
@@ -90,15 +99,26 @@ class RenderSet(flow.Object):
     """
     Base class for render sets
     """
+
     remove = flow.Child(GenericRemoveFromMapAction)
 
     def get_environment_namespace(self):
         return "Lighting"
 
 
-def create_render_set_map_type(name, scene_type):
-    """Creates a RenderSetMap from a scene type (e.g. BlenderScene -> BlenderRenderSetMap)"""
-    render_set_name = "{}RenderSet".format(name.capitalize())
-    render_set_type = type(render_set_name, (scene_type, RenderSet), {})
-    attributes = {"SET_TYPE": render_set_type, "ICON": name.lower()}
-    return type("{}Map".format(render_set_name), (RenderSetMap,), attributes)
+class BlenderRenderSet(BlenderScene, RenderSet):
+    pass
+
+
+class BlenderRenderSetMap(RenderSetMap):
+    SET_TYPE = BlenderRenderSet
+    ICON = "blender"
+
+
+class MayaRenderSet(MayaScene, RenderSet):
+    pass
+
+
+class MayaRenderSetMap(RenderSetMap):
+    SET_TYPE = MayaRenderSet
+    ICON = "maya"
