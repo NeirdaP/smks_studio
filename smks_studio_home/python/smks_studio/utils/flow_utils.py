@@ -208,7 +208,7 @@ def convert_dict_to_flow_tree(name, dic):
 
     Example:
         dic = {
-          "parent": {
+          "root": {
             "integer": 0,
             "custom_type": CustomChoiceValue
           }
@@ -217,7 +217,7 @@ def convert_dict_to_flow_tree(name, dic):
         convert_dict_to_flow_tree("CustomParameters", dic)
 
         class CustomParameters:
-          parent = flow.Child(<type parent>)
+          root = flow.Child(<type root>)
 
         class parent:
           integer = flow.IntParam(0)
