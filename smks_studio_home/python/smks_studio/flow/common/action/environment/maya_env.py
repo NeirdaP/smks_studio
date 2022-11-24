@@ -135,15 +135,7 @@ class MayaEnvironment(Environment):
         return os.path.abspath(os.path.join(self.install_path.get(), "bin", 'mayapy.exe'))
 
     def setup_python_path(self):
-        import sys
-        import socket  # socket is imported from native Lib
-
-        python_dir = os.path.realpath(os.path.dirname(os.path.dirname(socket.__file__)))
-        PYTHONPATH = [
-            os.path.abspath(path) for path in sys.path
-            if python_dir not in os.path.realpath(path)
-               and "maya" not in path.lower()  # carry maya autocompletion pseudo-lib
-        ]
+        PYTHONPATH = []
 
         # This will let maya exec the userSetup.py in smks_sutdio\organ\maya\startup\
         import smks_studio.flow.common.dcc_scripts.maya.process.startup as maya_startup
