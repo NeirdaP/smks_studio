@@ -22,15 +22,15 @@ from smks_studio.flow.common.task.tasks import AddTask, TaskName
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssetsAction
 from smks_studio.utils.flow_utils import ActionMirror
 from .actors import ActorizationTask
+from .actors import ActorizationTask
 from .asset_task import AssetProductTask
 from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .ingest import IngestTask
+from .lookdev import BlenderLookdevTask, MayaLookdevTask
 from .mod import ModTask
 from .role import AssetRoleValue, tooltip as role_tooltip
 from .setup import SetupTask, FacialTask
 from .surfacing import SurfacingTask
-from .lookdev import BlenderLookdevTask, MayaLookdevTask
-from .actors import ActorizationTask
 from ..casting import Casting
 
 
@@ -225,7 +225,6 @@ class Asset(TasksGroupTask):
     status = flow.Param("").ui(hidden=True)
     pack = flow.Param("").ui(hidden=True)
     role = flow.Param("", AssetRoleValue).ui(tooltip=role_tooltip)
-    connected = flow.BoolParam(False).ui(hidden=True)
 
     sources = flow.Child(AssetSourcesFolder)
     casting = flow.Child(Casting).ui(show_filter=True)
