@@ -1,10 +1,19 @@
 from kabaret import flow
 
-from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, GenericRemoveFromMapAction, SmksRelative
+from smks_kabaret.flow import (
+    SmksObject,
+    SmksMap,
+    SmksAction,
+    GenericRemoveFromMapAction,
+    SmksRelative,
+)
 from smks_studio.flow.burrow.products.images import SendAssetToProdTracker
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.products.maya.render import RibProduct
-from smks_studio.flow.burrow.project.asset.turn.render import BlenderTurnSubmitGroup, MayaTurnSubmitGroup
+from smks_studio.flow.burrow.project.asset.turn.render import (
+    BlenderTurnSubmitGroup,
+    MayaTurnSubmitGroup,
+)
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.lookdev import RenderSetChoicesMeta
 from smks_studio.flow.burrow.work_files.maya import MayaWork
@@ -26,7 +35,9 @@ class TurnScene(Work):
 
     def get_child_relative_oid(self, relation):
         """Used for SmksRelative to forward the submit action"""
-        if relation is self.__class__.submit and hasattr(self._turn.dispatcher, "submit"):
+        if relation is self.__class__.submit and hasattr(
+            self._turn.dispatcher, "submit"
+        ):
             return self._turn.dispatcher.submit.oid()
         return None
 
@@ -58,11 +69,17 @@ class MayaTurnScene(TurnScene, MayaWork):
         if self.render_set.get():
             default_render_set = self.render_set.get()
         else:
-            default_render_set = self.root().project().settings.lookdev.get_render_set_for(self.name(), "maya")
-        render_set = self.get_global_resources().maya_render_sets[default_render_set]
+            default_render_set = (
+                self.root()
+                .project()
+                .settings.lookdev.get_render_set_for(self.name(), "maya")
+            )
+        render_set = self.get_global_resources().maya_render_sets.get_mapped(
+            default_render_set
+        )
 
         # Get work scene
-        work_scene = self._task.works[self.work_file.get()]
+        work_scene = self._task.works.get_mapped(self.work_file.get())
         maya_utils.open_scene(work_scene.get_direct_read_path())
         bksn_name = self._asset.get_bksn_set_name()
 
@@ -70,6 +87,7 @@ class MayaTurnScene(TurnScene, MayaWork):
             raise Exception("No _BKSN group in the scene, can't export")
 
         import tempfile
+
         with tempfile.TemporaryFile() as temp:
             # Export work BKSN
             temp_ma = "{}.mb".format(temp.name)
@@ -86,7 +104,9 @@ class MayaTurnScene(TurnScene, MayaWork):
 
         # Publish if needed
         if job.do_publish.get():
-            self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+            self.file.do_publish(
+                job.publish_message.get() or "Build Work", job.do_validate.get()
+            )
 
         # Validate
         self.file.do_validate_last_version()
@@ -108,19 +128,27 @@ class BlenderTurnScene(TurnScene, BlenderWork):
         if self.render_set.get():
             default_render_set = self.render_set.get()
         else:
-            default_render_set = self.root().project().settings.lookdev.get_render_set_for(self.name(), "blender")
+            default_render_set = (
+                self.root()
+                .project()
+                .settings.lookdev.get_render_set_for(self.name(), "blender")
+            )
 
-        render_set = self.get_global_resources().blender_render_sets[default_render_set]
+        render_set = self.get_global_resources().blender_render_sets.get_mapped(
+            default_render_set
+        )
         bpy.ops.wm.open_mainfile(filepath=render_set.path())
 
         # Create host collection
-        default_collection = blender_utils.create_collection(self.default_collection_name())
+        default_collection = blender_utils.create_collection(
+            self.default_collection_name()
+        )
         blender_utils.set_active_collection(default_collection.name)
 
         # Reference last published lookdev blender product
         lookdev_product = None
         for output_name in self._task.outputs.mapped_names():
-            output = self._task.outputs[output_name]
+            output = self._task.outputs.get_mapped(output_name)
             if isinstance(output, LookdevBlenderProduct):
                 lookdev_product = output.get_direct_read_path()
 
@@ -132,7 +160,9 @@ class BlenderTurnScene(TurnScene, BlenderWork):
 
         # Publish if needed
         if job.do_publish.get():
-            self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+            self.file.do_publish(
+                job.publish_message.get() or "Build Work", job.do_validate.get()
+            )
 
         # Validate
         self.file.do_validate_last_version()
@@ -154,13 +184,17 @@ class InitializeAssetTurnAction(SmksAction):
     _task = flow.Parent(3)
 
     work_file = flow.Param(None, WorkChoiceMeta(task_depth=4))
-    render_set = flow.Param("", RenderSetChoicesMeta("", inherit_from_project=True, use_default_value=True))
+    render_set = flow.Param(
+        "", RenderSetChoicesMeta("", inherit_from_project=True, use_default_value=True)
+    )
 
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
-        self.message.set("Initialize the turn scene.\nYou can specify a different render set.")
+        self.message.set(
+            "Initialize the turn scene.\nYou can specify a different render set."
+        )
         return super(InitializeAssetTurnAction, self).get_buttons()
 
     def run(self, button):
@@ -173,7 +207,7 @@ class InitializeAssetTurnAction(SmksAction):
             self._turn.turn_scene.work_file.set(self.work_file.get())
 
         # Initialize the turn
-        self._turn.turn_scene.initialize_action.run('')
+        self._turn.turn_scene.initialize_action.run("")
 
         self._turn.touch()
 
@@ -215,7 +249,9 @@ class AssetTurn(SmksObject, FolderMixin):
         """Hack, used when validating"""
         pass
 
-    def get_folder_from_scene_name_and_render_name(self, scene_basename, render_name, create=False):
+    def get_folder_from_scene_name_and_render_name(
+        self, scene_basename, render_name, create=False
+    ):
         """
         Needed for the submitter, returns the render folder
         """
@@ -236,10 +272,13 @@ class AddAssetTurnAction(SmksAction):
     """
     Create a new turn, allow to specify a work file and a different render set
     """
+
     _turns = flow.Parent()
     turn_name = flow.Param("new_turn")
     work_file = flow.Param(None, WorkChoiceMeta(task_depth=3))
-    render_set = flow.Param("", RenderSetChoicesMeta("", inherit_from_project=True, use_default_value=False))
+    render_set = flow.Param(
+        "", RenderSetChoicesMeta("", inherit_from_project=True, use_default_value=False)
+    )
 
     def needs_dialog(self):
         return True
@@ -261,7 +300,7 @@ class AddAssetTurnAction(SmksAction):
             turn.turn_scene.work_file.set(self.work_file.get())
 
         # Initialize the turn
-        turn.turn_scene.initialize_action.run('')
+        turn.turn_scene.initialize_action.run("")
 
         self._turns.touch()
 
@@ -270,6 +309,7 @@ class AssetTurns(SmksMap, FolderMixin):
     """
     Map of turns
     """
+
     ICON = "turn"
     DEFAULT_TURNS = ["intern", "client"]
     add_turn = flow.Child(AddAssetTurnAction)
@@ -293,13 +333,13 @@ class AssetTurns(SmksMap, FolderMixin):
         return AssetTurn
 
     def columns(self):
-        return ['Name', 'Initialized', 'Render set', 'Work file']
+        return ["Name", "Initialized", "Render set", "Work file"]
 
     def path_basename(self):
         return "TURNS"
 
     def _fill_row_cells(self, row, item):
-        row['Name'] = item.name()
+        row["Name"] = item.name()
         row["Initialized"] = "Yes" if item.turn_scene.file.is_initialized() else "No"
         row["Render set"] = item.turn_scene.render_set.get() or "not set"
         row["Work file"] = item.turn_scene.work_file.get() or "not set"
