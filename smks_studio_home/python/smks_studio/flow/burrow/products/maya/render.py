@@ -41,7 +41,7 @@ class RibProduct(MayaProduct):
         start_frame = int(cmds.playbackOptions(q=True, animationStartTime=True))
         end_frame = int(cmds.playbackOptions(q=True, animationEndTime=True))
         step = self._asset.get_turn_step() if isinstance(self._asset, Asset) else 1
-        n_frames = len(range(start_frame, end_frame + 1, step))
+        n_frames = int((end_frame - start_frame + 1) / step)
 
         worker.set_progress(0, 100, 'Exporting RIB sequence {}-{} to {}'.format(start_frame, end_frame,
                                                                                 self.file.get_direct_write_path()))
