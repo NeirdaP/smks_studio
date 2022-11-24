@@ -1,5 +1,6 @@
 from kabaret import flow
 
+from smks_kabaret.utils import find_closest_parent_of_type
 from smks_studio.flow.burrow.work_files.blender.dispatcher import LayerChoices
 from smks_studio.flow.common.dispatcher.render_jobs import RenderJobs
 from smks_studio.flow.common.dispatcher.submit import DispatcherSubmitGroup, SubmitAction, DispatcherSettingsGroup, \
@@ -45,7 +46,7 @@ class TurnStepFrameValue(MontageValue):
     def __init__(self, parent, name):
         super(TurnStepFrameValue, self).__init__(parent, name)
         from smks_studio.flow.burrow.project.asset import Asset
-        self._asset = self._parent.find_closest_parent_of_type(Asset)
+        self._asset = find_closest_parent_of_type(self, Asset)
 
     def compute_frame_step_from_asset_role(self):
         step = int(self._asset.get_turn_duration().get() / self._asset.get_turn_frames_from_role().get())
@@ -87,7 +88,7 @@ class TurnLastFrameValue(MontageValue):
     def __init__(self, parent, name):
         super(TurnLastFrameValue, self).__init__(parent, name)
         from smks_studio.flow.burrow.project.asset import Asset
-        self._asset = self._parent.find_closest_parent_of_type(Asset)
+        self._asset = find_closest_parent_of_type(self, Asset)
 
     @property
     def value(self):

@@ -9,6 +9,7 @@ from smks_kabaret.flow import (
     GenericRemoveFromMapAction,
     SmksRelative,
 )
+from smks_kabaret.utils import find_closest_parent_of_type
 from smks_studio.flow.burrow.products.images import SendAssetToProdTracker
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.products.maya.render import RibProduct
@@ -172,18 +173,16 @@ class WorkChoice(flow.values.ChoiceValue):
     _task = flow.Parent(4)
 
     def choices(self):
-        return self._task.works.mapped_names()
-
-
-def WorkChoiceMeta(task_depth):
-    return type("WorkChoice", (WorkChoice,), {"_task": flow.Parent(task_depth)})
+        from smks_studio.flow.common.task import Task
+        task = find_closest_parent_of_type(self, Task)
+        return task.works.mapped_names()
 
 
 class InitializeAssetTurnAction(SmksAction):
     _turn = flow.Parent()  # type: AssetTurn
     _task = flow.Parent(3)
 
-    work_file = flow.Param(None, WorkChoiceMeta(task_depth=4))
+    work_file = flow.Param(None, WorkChoice)
     render_set = flow.Param(
         "", RenderSetChoicesMeta("", inherit_from_project=True, use_default_value=True)
     )
@@ -275,7 +274,7 @@ class AddAssetTurnAction(SmksAction):
 
     _turns = flow.Parent()
     turn_name = flow.Param("new_turn")
-    work_file = flow.Param(None, WorkChoiceMeta(task_depth=3))
+    work_file = flow.Param(None, WorkChoice)
     render_set = flow.Param(
         "", RenderSetChoicesMeta("", inherit_from_project=True, use_default_value=False)
     )

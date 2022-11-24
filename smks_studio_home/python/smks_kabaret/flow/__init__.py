@@ -173,21 +173,6 @@ class SmksObjectType(flow.object.ObjectType):
 
         class_dict["__doc__"] = class_dict.get("__doc__", '').strip() + "\n".join(relations_doc) + '\n'
 
-        def find_closest_parent_of_type(self, object_type):
-            """
-            Recursively finds the closest parent of the specified type in the flow hierarchy
-            Useful to reuse components in different depth so that you can still get the same parent
-            """
-            if isinstance(self, object_type):
-                return self
-
-            if self._mng.parent:
-                return self._mng.parent.find_closest_parent_of_type(object_type)
-
-            return None
-
-        class_dict["find_closest_parent_of_type"] = find_closest_parent_of_type
-
         instance = super(SmksObjectType, cls).__new__(cls, class_name, bases, class_dict)
         return instance
 
