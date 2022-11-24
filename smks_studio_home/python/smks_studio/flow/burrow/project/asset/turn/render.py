@@ -234,32 +234,6 @@ class BlenderTurnSubmitGroup(DispatcherSubmitGroup):
 
         jobs_ids += job_id
 
-        """if self.submit.job_settings.check_frames_job.get():
-            project_name = str(self.root().project().name())
-            job_folder_path = ['__Priority', project_name]
-
-            frames = dispatcher.format_frames_value_from_list(
-                (int(first), int((int(last) + int(first)) / 2), int(last)))
-
-            jobs_ids += dispatcher.submit_blender_render_job(
-                template_id, dept, scene_object,
-                render_folders, render_basename,
-                "HEAD", "", "", frames, frame_rate,
-                image_width, image_height, format,
-                use_scene_settings, settings_override,
-                environment, layers=layers,
-                pools='GPU', priority=10,
-                packet_size=1, paused=False,
-                job_folder_path=job_folder_path,
-                job_name_prefix=job_prefix,
-                job_name_suffix=' CHECK FRAMES',
-                job_start_callback_oid=job_start_callback_oid,
-                job_end_callback_oid=job_end_callback_oid
-            )
-            # do not rerender these frames
-            first += 1
-            last -= 1"""
-
         return jobs_ids
 
 
@@ -366,31 +340,5 @@ class MayaTurnSubmitGroup(DispatcherSubmitGroup):
         )
 
         jobs_ids += job_id
-
-        """if self.submit.job_settings.check_frames_job.get():
-            project_name = str(self.root().project().name())
-            job_folder_path = ['__Priority', project_name]
-
-            frames = dispatcher.format_frames_value_from_list(
-                (int(first), int((int(last) + int(first)) / 2), int(last)))
-
-            jobs_ids += dispatcher.submit_blender_render_job(
-                template_id, dept, scene_object,
-                render_folders, render_basename,
-                "HEAD", "", "", frames, frame_rate,
-                image_width, image_height, format,
-                use_scene_settings, settings_override,
-                environment, layers=layers,
-                pools='GPU', priority=10,
-                packet_size=1, paused=False,
-                job_folder_path=job_folder_path,
-                job_name_prefix=job_prefix,
-                job_name_suffix=' CHECK FRAMES',
-                job_start_callback_oid=job_start_callback_oid,
-                job_end_callback_oid=job_end_callback_oid
-            )
-            # do not rerender these frames
-            first += 1
-            last -= 1"""
 
         return jobs_ids

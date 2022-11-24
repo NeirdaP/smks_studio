@@ -446,6 +446,7 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
 
 
 class SendToProdTracker(ProdTrackerAction):
+    """Set this to False if you don't want to fill missing frames with placeholders"""
     FILL_MISSING_FRAMES = True
     DEFAULT_MESSAGE = "Do you want to send a preview to the production tracker ?"
 
