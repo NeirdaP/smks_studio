@@ -359,7 +359,7 @@ class AssetProductTask(ProductTask):
         if task_type and task_type is not type(self):
             logging.getLogger("kabaret.smks_studio").debug("Task {} is of type {}, changing to {}".format(
                 self.name(),
-                self.__name__,
+                self.__class__.__name__,
                 task_type
             ))
             self._tasks.change_type(self.name(), task_type)
