@@ -329,30 +329,3 @@ class Settings(BaseSettings):
             return MayaLookdevTask
         else:
             return BlenderLookdevTask
-
-# class Settings(BaseSettings):
-#     ICON = 'settings'
-#
-#     image = flow.Child(ImageSettings)
-#     maya = flow.Child(MayaSettings).ui(hidden=True)
-#
-#     def get_maya_settings_dict(self):
-#         settings = self.image.as_dict()
-#         settings.update(self.maya.as_dict())
-#         return settings
-#
-#     def set_settings(self, settings):
-#         self.image.set_settings(settings.image)
-#
-#     def as_dict(self):
-#         result_dict = self.image.as_dict()
-#         result_dict.update(self.maya.as_dict())
-#         return result_dict
-#
-#     def _fill_ui(self, ui):
-#         from smks_kabaret.flow.user import UserType
-#         try:
-#             current_user = self.root().session().cmds.Flow.current_user()
-#         except AttributeError:
-#             return
-#         ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST)

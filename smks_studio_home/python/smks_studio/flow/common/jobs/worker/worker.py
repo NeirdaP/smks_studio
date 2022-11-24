@@ -2,6 +2,7 @@ from __future__ import print_function
 
 import logging
 import os
+import sys
 import threading
 import time
 
@@ -84,13 +85,13 @@ class WorkerSession(KabaretSession):
 
         self.job_oid = job_oid
 
-        """self.logger = logging.getLogger("kabaret.smks_studio")
+        self.logger = logging.getLogger("kabaret.smks_studio")
         self.log_formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s: %(message)s')
         self.logger.setLevel(logging.DEBUG)
 
         default_log_handler = logging.StreamHandler(sys.stdout)
         default_log_handler.setFormatter(self.log_formatter)
-        self.logger.addHandler(default_log_handler)"""
+        self.logger.addHandler(default_log_handler)
 
         if signal:
             for sig in (signal.SIGABRT, signal.SIGTERM):

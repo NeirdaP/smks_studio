@@ -713,7 +713,7 @@ class MayaLocalJob(LocalJob):
         import smks_studio.flow.common.jobs.worker.maya_worker as maya_worker
 
         env = self.root().project().get_environment(self.get_environment_namespace())
-        command_args = [env.get_mayapy(), '-u', '-m', maya_worker.__name__, self.oid()]
+        command_args = [env.get_mayapy(), '-m', maya_worker.__name__, self.oid()]
         return self._create_process(command_args)
 
 

@@ -184,7 +184,7 @@ class InitializeAssetTurnAction(SmksAction):
 
     work_file = flow.Param(None, WorkChoice)
     render_set = flow.Param(
-        "", RenderSetChoicesMeta("", inherit_from_project=True, use_default_value=True)
+        "", RenderSetChoicesMeta("", use_project_main_dcc_type=True, use_default_value=True)
     )
 
     def needs_dialog(self):
@@ -276,7 +276,7 @@ class AddAssetTurnAction(SmksAction):
     turn_name = flow.Param("new_turn")
     work_file = flow.Param(None, WorkChoice)
     render_set = flow.Param(
-        "", RenderSetChoicesMeta("", inherit_from_project=True, use_default_value=False)
+        "", RenderSetChoicesMeta("", use_project_main_dcc_type=True, use_default_value=False)
     )
 
     def needs_dialog(self):

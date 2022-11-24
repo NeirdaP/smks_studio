@@ -1,7 +1,6 @@
 """
 Blender Work classes
 """
-import functools
 import json
 import logging
 import os
@@ -357,7 +356,6 @@ class BlenderWork(Work):
                                   len(os.listdir(os.path.dirname(node.base_path))))
                 scene.render.filepath = ""
                 self._rendered.add(scene.render.frame_path())
-                scene.render.filepath = ""
 
             @persistent
             def remove_rough_render(scene):
