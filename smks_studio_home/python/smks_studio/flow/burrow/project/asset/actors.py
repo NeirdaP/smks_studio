@@ -512,9 +512,19 @@ class MayaActor(MayaProduct):
 
         self.fix_broken_textures()
         utils.fix_broken_shader()
-        utils.clean_renders_nodes()
+        utils.unload_useless_plugins()
         self.clean_eyes()
         self.repath_textures_to_low(worker)
+
+        # Rename ShapeDeformed shapes to make sure they match the mod
+        for shape_deformed in utils.cmds.ls("*ShapeDeformed", type="mesh"):
+            original_name = shape_deformed.replace("ShapeDeformed", "Shape")
+
+            if utils.cmds.objExists(original_name):
+                orig_name = original_name.replace("Shape", "ShapeOrig")
+                utils.cmds.rename(original_name, orig_name)
+
+            utils.cmds.rename(shape_deformed, original_name)
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -557,6 +567,17 @@ class MayaRenderActor(MayaActor):
 
     def pre_make_product(self):
         pass
+
+    def get_environment_namespace(self):
+        return "Lighting"
+
+    def pre_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        super(MayaRenderActor, self).pre_configure_scene(job, worker)
+        # Reset all transforms
+        objects = utils.cmds.ls(type="transform")
+        utils.cmds.makeIdentity(objects, t=True, r=True, s=True)
 
 
 class MayaLayoutActor(MayaActor):
@@ -1159,25 +1180,6 @@ class GenerateActorsAction(SmksAction):
 
 
 class ActorOutputs(Products):
-
-    PREDEFINED = (
-        MayaAnimActor,
-        MayaLayoutActor,
-        MayaRenderActor,
-        BlenderActorRenderHI,
-        BlenderActorRenderLO,
-    )
-
-    def __init__(self, parent, name):
-        from . import SetTask
-        super(ActorOutputs, self).__init__(parent, name)
-        if isinstance(self._asset, SetTask):
-            if not self.mapped_names():
-                self.add('', SceneDescriptionActor)
-        else:
-            if len(self.mapped_names()) < 3:
-                for actor in self.PREDEFINED:
-                    self.add('', actor)
 
     def add(self, basename, object_type=None, main_source=None):
         product = self.get_product_of_type(object_type)

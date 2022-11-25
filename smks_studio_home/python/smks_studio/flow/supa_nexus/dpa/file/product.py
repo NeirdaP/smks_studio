@@ -653,3 +653,13 @@ class Products(SmksMap, FolderMixin):
         if create:
             return self.add('', product_type)
         return None
+
+    def mapped_names(self, page_num=0, page_size=None):
+        names = super(Products, self).mapped_names(page_num, page_size)
+        filtered = list()
+        for name in names:
+            object_type = self._get_mapped_item_type(name)
+            if object_type in self._task.available_product_types():
+                filtered.append(name)
+
+        return filtered
