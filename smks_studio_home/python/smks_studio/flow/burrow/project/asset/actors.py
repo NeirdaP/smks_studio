@@ -571,14 +571,6 @@ class MayaRenderActor(MayaActor):
     def get_environment_namespace(self):
         return "Lighting"
 
-    def pre_configure_scene(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-
-        super(MayaRenderActor, self).pre_configure_scene(job, worker)
-        # Reset all transforms
-        objects = utils.cmds.ls(type="transform")
-        utils.cmds.makeIdentity(objects, t=True, r=True, s=True)
-
 
 class MayaLayoutActor(MayaActor):
     """
