@@ -39,24 +39,32 @@ $ pytest # Inside venv
 
 We use [Black](https://black.readthedocs.io/en/stable/index.html) as the code formatter.
 
-To format a file or an entire folder, do:
+1) Manual formatting
 
-```bash
-$ black ./blast.py
-reformatted blast.py
+    To format a file or an entire folder, do:
 
-All done! ✨ 🍰 ✨
-1 file reformatted.
+    ```bash
+    $ black ./blast.py
+    reformatted blast.py
 
-# -------------------------------
+    All done! ✨ 🍰 ✨
+    1 file reformatted.
 
-$ black houdini
-reformatted houdini/blast.py
-reformatted houdini/__init__.py
+    # -------------------------------
 
-All done! ✨ 🍰 ✨
-2 files reformatted.
-```
+    $ black houdini
+    reformatted houdini/blast.py
+    reformatted houdini/__init__.py
+
+    All done! ✨ 🍰 ✨
+    2 files reformatted.
+    ```
+
+2) Pycharm Black integration
+
+    To integrate Black in Pycharm and have **format on save**, follow the instructions [here](https://black.readthedocs.io/en/stable/integrations/editors.html#pycharm-intellij-idea).
+
+    > Make sure to install `black[d]` in the virtualenv created above.
 
 ## Usage
 
