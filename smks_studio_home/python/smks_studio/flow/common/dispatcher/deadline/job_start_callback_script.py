@@ -1,7 +1,6 @@
 import os
 
 from Deadline.Scripting import *
-from Deadline.Plugins import DeadlinePlugin
 
 
 def __main__(job_plugin, *args):
@@ -46,4 +45,5 @@ def __main__(job_plugin, *args):
         "smks_studio.bash.execute_flow_method",
         start_callback, json.dumps([job.JobId])
     ]
+
     subprocess.check_call(args, env=python_env, cwd=os.path.expanduser("~"))

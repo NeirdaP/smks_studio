@@ -137,9 +137,6 @@ class ConfoAnimTask(BaseLightingTask):
             blast.main_source.set(None)
         self.lighting_requirements = 0
 
-    def available_product_types(self):
-        return super(ConfoAnimTask, self).available_product_types() + [BlenderBlastProduct]
-
     def available_work_types(self):
         return [BlenderLightingWork, BlenderConfoAnimWork]
 

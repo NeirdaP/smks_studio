@@ -273,7 +273,7 @@ class Sequence(TasksGroupTask):
     def __init__(self, parent, name):
         super(Sequence, self).__init__(parent, name)
         lighting_task_type = self.root().project().settings.get_lighting_task_type()
-        self.TASK_TYPES = {
+        self.task_types = {
             "Layout": LayoutTask,
             "Lighting": lighting_task_type,
             "Compositing": CompTask
@@ -317,7 +317,7 @@ class Sequence(TasksGroupTask):
         return settings
 
     def available_task_types(self):
-        return self.TASK_TYPES
+        return self.task_types
 
     def files_prefix(self):
         return '%s_%s' % (self.film.name(), self.name())

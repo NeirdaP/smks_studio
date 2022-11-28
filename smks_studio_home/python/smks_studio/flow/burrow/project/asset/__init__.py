@@ -1,40 +1,37 @@
 """
 Asset Module
 """
-import os
 import logging
+import os
 
 from kabaret import flow
+
 from smks_kabaret import flow as smks_flow
-
+from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection, indexed_relation
 from smks_kabaret.utils import copy_child
-from smks_studio.flow.common.file import copy_folder
 from smks_kabaret.values.choices import SmksMultiChoice
-from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection
-
-from smks_studio.utils.flow_utils import ActionMirror
-
-from smks_studio.flow.common.settings.project_settings import Settings
+from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue, ConnectToProdTrackerAction
 from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.file import copy_folder
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
-
-from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE, ChangeTaskTypeAction
+from smks_studio.flow.common.settings.project_settings import Settings
 from smks_studio.flow.common.task import OpenProdTracker
-from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssetsAction
+from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE, ChangeTaskTypeAction
 from smks_studio.flow.common.task import UpdateFromProdTracker
 from smks_studio.flow.common.task.tasks import AddTask, TaskName
-from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue, ConnectToProdTrackerAction
-
-from ..casting import Casting
-
-from .asset_task import AssetProductTask
-from .ingest import IngestTask
-from .mod import ModTask
-from .setup import SetupTask, FacialTask
-from .camera import MakeCameraJobs, SubmitMakeCameraJob
-from .surfacing import SurfacingTask
-from .lookdev import BlenderLookdevTask, MayaLookdevTask
+from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssetsAction
+from smks_studio.utils.flow_utils import ActionMirror
 from .actors import ActorizationTask
+from .actors import ActorizationTask
+from .asset_task import AssetProductTask
+from .camera import MakeCameraJobs, SubmitMakeCameraJob
+from .ingest import IngestTask
+from .lookdev import BlenderLookdevTask, MayaLookdevTask
+from .mod import ModTask
+from .role import AssetRoleValue, tooltip as role_tooltip
+from .setup import SetupTask, FacialTask
+from .surfacing import SurfacingTask
+from ..casting import Casting
 
 
 class IngestAction(ActionMirror):
@@ -58,7 +55,6 @@ class IngestAction(ActionMirror):
 
 
 class AssetTasks(Tasks):
-
     _asset = flow.Parent()
 
     def columns(self):
@@ -136,14 +132,13 @@ class OpenAssetProdTracker(OpenProdTracker):
 
 
 class AssetSourcesFolder(Browser):
-
     """
     Copied from smks_studio.flow.organ.project.bank.asset.AssetSourcesFolder
     """
     asset = flow.Parent()
 
     def get_root_path(self):
-        return self.asset.path()+'/'+self.name()
+        return self.asset.path() + '/' + self.name()
 
 
 class ChangeAssetTypeAction(ChangeTaskTypeAction):
@@ -229,6 +224,7 @@ class Asset(TasksGroupTask):
     ingest = flow.Child(IngestAction).ui(hidden=True)
     status = flow.Param("").ui(hidden=True)
     pack = flow.Param("").ui(hidden=True)
+    role = flow.Param("", AssetRoleValue).ui(tooltip=role_tooltip)
 
     sources = flow.Child(AssetSourcesFolder)
     casting = flow.Child(Casting).ui(show_filter=True)
@@ -447,6 +443,24 @@ class Asset(TasksGroupTask):
     def get_settings_dict(self):
         return self._assets.get_settings().as_dict()
 
+    def get_turn_frames_from_role(self):
+        """Return the turn duration in frames from the Asset role"""
+        return getattr(self.root().project().settings.asset.roles, self.role.get()).turn_frames
+
+    def get_turn_duration(self):
+        """Return the turn total duration based on asset type"""
+        project = self.root().project()
+        duration_settings = project.settings.asset.turn.duration
+        asset_type = self.ASSET_TYPE.lower()
+
+        if hasattr(duration_settings, asset_type):
+            return getattr(duration_settings, asset_type)
+
+        return duration_settings.default
+
+    def get_turn_step(self):
+        return int(self.get_turn_duration().get() / self.get_turn_frames_from_role().get())
+
     def get_render_actor(self):
         from smks_studio.flow.burrow.project.asset.actors import MayaRenderActor
         lookdev_task = self.get_task_of_type(MayaLookdevTask, create=True)
@@ -644,7 +658,7 @@ class SyncFromProdTracker(ProdTrackerAction):
 
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.prod_tracker')
-        #self._running.set(getpass.getuser())
+        # self._running.set(getpass.getuser())
 
         max = float(len(prod_tracker_assets))
         for i, asset in enumerate(prod_tracker_assets):
@@ -1113,7 +1127,7 @@ class MakeUbiDelivery(CopyAssetsAction):
             if actor_number < actor_type_number:
                 if not is_background:
                     logger.warning("Asset %s : %d valid actor(s) or json asset description is missing" % (
-                    asset.name(), actor_type_number - actor_number))
+                        asset.name(), actor_type_number - actor_number))
                 else:
                     logger.warning("Asset %s background : scene Description is missing" % asset.name())
                 bool_retake = True
@@ -1487,7 +1501,8 @@ class MakeUbiDelivery(CopyAssetsAction):
                             if src_path.replace('\\', '/') in src.replace('\\', '/'):
                                 dst = os.path.join(dst_folder, os.path.relpath(src.replace('\\', '/'), src_path))
                             else:
-                                logger.warning("%s is not in %s" % (src.replace('\\', '/'), src_path.replace('\\', '/')))
+                                logger.warning(
+                                    "%s is not in %s" % (src.replace('\\', '/'), src_path.replace('\\', '/')))
                                 continue
 
                         result[src] = dst
@@ -1543,7 +1558,8 @@ class MakeUbiDelivery(CopyAssetsAction):
                         logger.info("Copy Common Resources will take a some times... Please be patient \nprogress:%s"
                                     % ("80"))
                         copy_folder("Q:\\UBI_Asset_deliver\\2021_07_06_communRessources\\RRSpecial\\COMMON_RESOURCES",
-                                    dst, if_exists_behavior=UPDATE_IF_EXISTS, logger=logging.getLogger("kabaret.smks_studio.common_resources").info)
+                                    dst, if_exists_behavior=UPDATE_IF_EXISTS,
+                                    logger=logging.getLogger("kabaret.smks_studio.common_resources").info)
             else:
                 logger.warning("Nothing to copy !")
         except Exception as e:
@@ -1551,7 +1567,8 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         logger.info("assets Packaging\nPost Process")
 
-        self.log_info_deliver_and_omitted(logger, asset_already_get, omit_assets, not_in_kitsu_assets,kitsu_already_deliver)
+        self.log_info_deliver_and_omitted(logger, asset_already_get, omit_assets, not_in_kitsu_assets,
+                                          kitsu_already_deliver)
 
         self.close_report()
 
@@ -1572,11 +1589,17 @@ class AddAsset(AddTask):
                                                                                   "and links it to the "
                                                                                   "corresponding asset in kabaret")
 
+    role = indexed_relation(flow.Param("", AssetRoleValue), 4).ui(tooltip=role_tooltip)
+
     def run(self, button):
+        if button is self.CANCEL:
+            return
+
         super(AddAsset, self).run(button)
 
-        # Add to pack
+        # Configure asset
         asset = self.get_tasks().get_mapped(self.task_name.get())
+        asset.role.set(self.role.get())
         asset.change_pack(self.pack.get())
 
 
@@ -1602,9 +1625,8 @@ class Assets(Tasks):
 
     def columns(self):
         columns = super(Assets, self).columns()
-        columns.append("Pack")
-        columns.append("Connected")
-
+        columns.insert(2, "Role")
+        columns.extend(["Pack", "Connected"])
         return columns
 
     def _fill_row_cells(self, row, task):
@@ -1614,8 +1636,10 @@ class Assets(Tasks):
             message = "<font color={}>Yes<font/>".format(color.VALID_COLOR)
         else:
             message = "<font color={}>No<font/>".format(color.SECONDARY_COLOR)
+
         row["Pack"] = task.pack.get()
         row["Connected"] = message
+        row["Role"] = task.role.get()
 
     def mapped_type(cls):
         return Asset
@@ -1717,4 +1741,3 @@ class Assets(Tasks):
                     if result:
                         return result
         return None
-

@@ -156,6 +156,22 @@ class MayaLightingContext(MayaContext):
     import_render_settings = flow.Child(ImportRenderSettings)
     export_render_settings = flow.Child(ExportRenderSettings)
 
+    def on_maya_load(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        maya_engine = self.root().project().settings.rendering.maya_engine
+        render_engine = maya_engine.get()
+
+        if render_engine == maya_engine.RENDERMAN:
+            from smks_studio.flow.common.dcc_scripts.maya import renderman
+            maya_utils.cmds.loadPlugin("RenderMan_for_Maya")
+            renderman.set_as_current_renderer()
+
+        elif render_engine == maya_engine.ARNOLD:
+            from smks_studio.flow.common.dcc_scripts.maya import arnold
+            maya_utils.cmds.loadPlugin("mtoa")
+            arnold.set_as_current_renderer()
+
 
 class MayaPreLightingWork(MayaWork):
     """
@@ -218,11 +234,16 @@ class MayaPreLightingWork(MayaWork):
                 if not isinstance(product.asset_from.get(), CameraAsset):
                     render_actor = asset.get_render_actor()
 
-                    maya_utils.import_file(
+                    new_nodes = maya_utils.import_file(
                         render_actor.get_direct_read_path(),
                         namespace=namespace,
                         parent=parent
                     )
+                    # Reset all transforms  of render actor before merging alembic,
+                    # as all of the transforms (including hierarchy) will be applied by the alembic
+                    to_reset = maya_utils.cmds.ls(new_nodes, type="transform")
+                    maya_utils.cmds.makeIdentity(to_reset, t=True, r=True, s=True)
+
                     maya_utils.merge_alembic(
                         product_path,
                         maya_utils.filter_objects(
@@ -296,10 +317,8 @@ class MayaLightingWork(MayaPreLightingWork):
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.flow.common.dcc_scripts.maya import renderman
+
         super(MayaLightingWork, self).build(job, worker)
-        maya_utils.cmds.loadPlugin("RenderMan_for_Maya")
-        renderman.set_as_current_renderer()
 
         maya_utils.save_scene()
         if job.do_publish.get():

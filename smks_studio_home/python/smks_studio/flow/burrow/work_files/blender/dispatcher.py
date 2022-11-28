@@ -1,18 +1,16 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import contextlib
 import logging
 import os
-import contextlib
 
 from kabaret import flow
-from smks_kabaret.flow import SmksAction
-from smks_studio.utils.flow_utils import ActionMirror
 
+from smks_kabaret.flow import SmksAction
 from smks_studio.flow.common.dispatcher import submit as dispatcher_submit
 from smks_studio.flow.common.dispatcher.render_jobs import RenderJobs
-
-from smks_studio.flow.common.action.environment import MusterTemplate
+from smks_studio.utils.flow_utils import ActionMirror
 
 
 def get_view_layers_in_blender(result_flag=None):
@@ -268,16 +266,9 @@ class PacketSizeValue(dispatcher_submit.PacketSizeValue):
         return self._default_value
 
 
-class MusterTemplateSettings(MusterTemplate):
-
-    def reset(self):
-        self.set(self._default_value)
-
-
 class JobSettingsGroup(dispatcher_submit.JobSettingsGroup):
     _submit = flow.Parent(1)
 
-    template = flow.Param(None, MusterTemplate)
     pool = flow.Param(["GPU"], dispatcher_submit.MultiPoolValue)
     packet_size = flow.Param(1, PacketSizeValue)
     paused = flow.Param(False, PausedValue).ui(editor='bool')
@@ -297,7 +288,6 @@ class JobSettingsGroup(dispatcher_submit.JobSettingsGroup):
             (self.priority.name(), self.priority),
             (self.packet_size.name(), self.packet_size),
             (self.paused.name(), self.paused),
-            (self.template.name(), self.template),
             (self.check_frames_job.name(), self.check_frames_job)
         ])
 
@@ -528,8 +518,6 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         format = settings_dict['render.format']
 
         render_basename = render_folders.path_basename() + ".####"
-        template_id = settings_dict['job.template'] or int(
-            environment.muster_template.get_template_id())
 
         jobs_ids = []
 
@@ -543,7 +531,7 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         job_prefix = self.get_job_prefix()
 
         jobs_ids += dispatcher.submit_blender_render_job(
-            template_id, dept, scene_object,
+            dept, scene_object,
             render_folders, render_basename, version,
             "", "", frames, frame_rate, image_width,
             image_height, format, use_scene_settings,
@@ -563,7 +551,7 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
                 (int(first), int((int(last) + int(first)) / 2), int(last)))
 
             jobs_ids += dispatcher.submit_blender_render_job(
-                template_id, dept, scene_object,
+                dept, scene_object,
                 render_folders, render_basename,
                 "HEAD", "", "", frames, frame_rate,
                 image_width, image_height, format,
@@ -614,8 +602,8 @@ class LookdevFirstFrameValue(dispatcher_submit.MontageValue):
 
 
 class LookdevSequenceSettingsGroup(SequenceSettingsGroup):
-    first = flow.Param(None, LookdevFirstFrameValue)
-    last = flow.Param(None, LookdevLastFrameValue)
+    first = flow.Param("", LookdevFirstFrameValue)
+    last = flow.Param("", LookdevLastFrameValue)
 
 
 class SubmitLoodevRender(SubmitBlenderRender):
@@ -652,7 +640,6 @@ class LookdevContextDispatcherGroup(LookdevDispatcherGroup):
 
 
 class LightingDispatcherGroup(BlenderDispatcherGroup):
-
     _asset = flow.Parent(5)  # type: smks_studio.flow.burrow.project.shot.Shot
 
     def get_dept(self):

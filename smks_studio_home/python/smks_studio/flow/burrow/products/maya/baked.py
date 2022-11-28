@@ -11,8 +11,9 @@ from smks_kabaret.flow import SmksObject
 
 class MayaAlembicGPUCache(MayaProduct):
 
-    FAMILY = 'GPUCache'
+    FAMILY = "GPUCache"
 
+    @classmethod
     def type_name(cls):
         return "Maya GPU Cache"
 
@@ -73,10 +74,8 @@ class MayaAlembicBaked(MayaProduct):
         worker.set_progress(1, 2, 'Baking Scene.')
 
         bksn_name = get_bksn_name(self._asset.name())
-        objects = maya_utils.get_shapes(maya_utils.filter_set_content(bksn_name))
-
-        generate_alembic.export_static_alembic(product_file, objects_list=objects,
-                                               scale=self.scale_info.get())
+        objects = maya_utils.filter_set_content(bksn_name)
+        generate_alembic.export_alembic(product_file, objects_list=objects, root=False)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         self._publish_from_job(worker, job)
