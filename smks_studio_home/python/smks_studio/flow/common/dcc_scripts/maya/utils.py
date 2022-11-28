@@ -2964,7 +2964,7 @@ def unload_useless_plugins():
     for plugin in maya.cmds.pluginInfo(listPluginsPath=True, q=True):
         try:
             maya.cmds.pluginInfo(plugin, e=True, autoload=False)
-            maya.cmds.unloadPlugin(plugin, force=True)
+            maya.cmds.unloadPlugin(plugin)
             print("Successfully unloaded {}".format(plugin))
         except RuntimeError:
             print("Cant unload plugin {} as it is still in use".format(plugin))
