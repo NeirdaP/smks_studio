@@ -1173,6 +1173,25 @@ class GenerateActorsAction(SmksAction):
 
 class ActorOutputs(Products):
 
+    PREDEFINED = (
+        MayaAnimActor,
+        MayaLayoutActor,
+        MayaRenderActor,
+        BlenderActorRenderHI,
+        BlenderActorRenderLO,
+    )
+
+    def __init__(self, parent, name):
+        from . import SetTask
+        super(ActorOutputs, self).__init__(parent, name)
+        if isinstance(self._asset, SetTask):
+            if not self.mapped_names():
+                self.add('', SceneDescriptionActor)
+        else:
+            if len(self.mapped_names()) < 3:
+                for actor in self.PREDEFINED:
+                    self.add('', actor)
+
     def add(self, basename, object_type=None, main_source=None):
         product = self.get_product_of_type(object_type)
         if not product:
