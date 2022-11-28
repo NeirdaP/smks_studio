@@ -143,6 +143,8 @@ class Deadline(Dispatcher):
             "ExtraInfo0={}\n".format('/'.join(job_path)),
             "ExtraInfoKeyValue0=smks_folder_oid={}\n".format(destination_oid),
             "ExtraInfoKeyValue1=output_folder={}\n".format(destination_path),
+            "OverrideJobFailureDetection=true\n",
+            "FailureDetectionJobErrors=2\n"
         ]
 
         if job_start_callback_oid:

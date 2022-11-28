@@ -220,3 +220,7 @@ class BlenderLookdevTask(AssetDispatcherTask):
         output_file = job.attributeGetString("BLENDEROUTPUTFILE")
         basename = os.path.splitext(output_file)[0]
         return basename
+
+
+class LookdevTask(BlenderLookdevTask):
+    pass

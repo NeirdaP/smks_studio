@@ -1138,6 +1138,16 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
             inherit_previous_render, job_start_callback_oid, job_end_callback_oid
         )
 
+        project = self.root().project()
+        render_task_id = self.get_task().get_prod_tracker_render_id()
+        prod_tracker = project.production_tracker_client()
+        task_statuses = project.admin.task_statuses
+
+        prod_tracker.post_task_comment(
+            render_task_id, "Submit Render from {}".format(getpass.getuser()),
+            status=task_statuses.to_render.get()
+        )
+
         for job_id in job_ids:
             job = self.jobs.add(job_id)
             job.configure(job_id, settings, environment)
