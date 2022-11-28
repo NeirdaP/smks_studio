@@ -234,11 +234,16 @@ class MayaPreLightingWork(MayaWork):
                 if not isinstance(product.asset_from.get(), CameraAsset):
                     render_actor = asset.get_render_actor()
 
-                    maya_utils.import_file(
+                    new_nodes = maya_utils.import_file(
                         render_actor.get_direct_read_path(),
                         namespace=namespace,
                         parent=parent
                     )
+                    # Reset all transforms  of render actor before merging alembic,
+                    # as all of the transforms (including hierarchy) will be applied by the alembic
+                    to_reset = maya_utils.cmds.ls(new_nodes, type="transform")
+                    maya_utils.cmds.makeIdentity(to_reset, t=True, r=True, s=True)
+
                     maya_utils.merge_alembic(
                         product_path,
                         maya_utils.filter_objects(

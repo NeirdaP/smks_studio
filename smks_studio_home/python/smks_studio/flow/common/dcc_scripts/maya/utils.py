@@ -2955,3 +2955,20 @@ def get_available_index(node_array_attr):
         return indices[-1] + 1
     else:
         return missing_index
+
+
+def unload_useless_plugins():
+    """
+    Unload all plugins that are not used in the scene,
+    potentially making the scene lighter
+    """
+    import maya.cmds
+
+    print("UNLOAD plugins")
+    for plugin in maya.cmds.pluginInfo(listPluginsPath=True, q=True):
+        try:
+            maya.cmds.pluginInfo(plugin, e=True, autoload=False)
+            maya.cmds.unloadPlugin(plugin)
+            print("Successfully unloaded {}".format(plugin))
+        except RuntimeError:
+            print("Cant unload plugin {} as it is still in use".format(plugin))
