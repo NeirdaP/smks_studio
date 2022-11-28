@@ -1,19 +1,16 @@
-import os
 import logging
-
-from six import string_types as basestring
+import os
 
 from kabaret import flow
+from six import string_types as basestring
 
 from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap, SmksObject, SmksRelative
-
-from smks_studio.utils.flow_utils import ActionMirror
-
 from smks_studio.flow.common.action.edit_action import ExploreEditAction, EditAction
-from smks_studio.flow.common.file.file import Versionable, File, Folder
-from smks_studio.flow.common.file.reviewable import ReviewableFolder
+from smks_studio.flow.common.file.file import Versionable, File
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.jobs.local_job import LocalJob, PythonLocalJob, SingleRunningJobs
+from smks_studio.utils.flow_utils import ActionMirror
 
 
 class Bank(flow.Map):
@@ -117,7 +114,11 @@ class AvailableProductType(flow.values.ChoiceValue):
                 default = self._task.get_default_product_type()
                 if default:
                     self.set_default_value(default.type_name())
-                    self.set(default.type_name())
+
+                    try:
+                        self.set(default.type_name())
+                    except ValueError as e:
+                        print(e)
                 else:
                     default = next(iter(self.choices_dict.keys()))
                     self.set_default_value(default)
@@ -462,7 +463,7 @@ class ExploreProductAction(ExploreEditAction):
 
     def _get_edited_path(self, button):
         head = self._product.folder.get_version_path("HEAD")
-        if os.path.isdir(head) and os.listdir(head):
+        if head and os.path.isdir(head) and os.listdir(head):
             return head
         return self._product.folder.path()
 

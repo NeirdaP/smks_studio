@@ -4,28 +4,28 @@
 import functools
 import os
 import logging
+import os
 
 from kabaret import flow
 from kabaret.flow import MappedNameError
+
 from smks_kabaret.flow import SmksAction, SmksRelative
-
-from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-
-from smks_studio.flow.burrow.work_files.blender import BlenderWork, InitSettingsAction
-from smks_studio.flow.common.action.blender import BlenderContext
-from smks_studio.flow.burrow.work_files.blender.dispatcher import SubmitBlenderRenderMirror, ConfoAnimContextDispatcherGroup, \
-    ConfoAnimDispatcherGroup, LightingContextDispatcherGroup, LightingDispatcherGroup
-from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderMD,\
-    BlenderActorRenderLO, BlenderActorRenderProxy, BlenderActor, SceneDescriptionActor
-
+from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
+from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct, \
+    CameraAttributesJsonProduct
+from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
 from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
 from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
-from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
-from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct, \
-    CameraDistanceJsonProduct, CameraAttributesJsonProduct
+from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderMD, \
+    BlenderActorRenderLO, BlenderActorRenderProxy, BlenderActor
+from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+from smks_studio.flow.burrow.work_files.blender import BlenderWork, InitSettingsAction
 from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
-from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
+from smks_studio.flow.burrow.work_files.blender.dispatcher import SubmitBlenderRenderMirror, \
+    ConfoAnimContextDispatcherGroup, \
+    ConfoAnimDispatcherGroup, LightingContextDispatcherGroup, LightingDispatcherGroup
+from smks_studio.flow.common.action.blender import BlenderContext
+from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
 
 class ExcludeAsset(flow.Action):
@@ -53,6 +53,7 @@ class UpdateInputsAction(SmksAction):
     _work = flow.Parent(2)
 
     DEFAULT_MESSAGE = "Import asset that are not in the scene and update all assets"
+
     # selected_assets = flow.BoolParam(False)
     # only_missing = flow.BoolParam(True)
     # extra_attributes = flow.BoolParam(False)
@@ -64,7 +65,6 @@ class UpdateInputsAction(SmksAction):
         return True
 
     def run(self, button):
-
         if button == self.CANCEL:
             return
 
@@ -128,7 +128,7 @@ class SynchronizeCasting(flow.Action):
                 else:
                     print("Not Found, add %s" % sub_asset)
                     shot.casting.add(sub_asset, id,
-                                          origin="Synchro Casting of %s" % self._work.file.path_basename())
+                                     origin="Synchro Casting of %s" % self._work.file.path_basename())
                     added.append(dict(asset=sub_asset, cast_id=id))
 
             if casted:
@@ -182,7 +182,6 @@ class UpdateAlembicAction(flow.Action):
 
 
 class ExcludeFromViewLayerAction(flow.Action):
-
     master = flow.BoolParam(True)
     fx = flow.BoolParam(True)
     glass = flow.BoolParam(True)
@@ -229,16 +228,16 @@ class CorrectSmokeAction(flow.Action):
     randomize = flow.FloatParam(5.690).ui(tooltip="Set the random factor parameter")  # Parameter see on Gontran's scene
     scale_particle_size = flow.FloatParam(0.869)
     # multiply_number = flow.FloatParam(70).ui(tooltip="Set number to (start_frame*end_frame)*multiply_number")
-    bake_animation = flow.BoolParam(False).ui(tooltip="Check the first and latest frame of any emission and bake the animation")
+    bake_animation = flow.BoolParam(False).ui(
+        tooltip="Check the first and latest frame of any emission and bake the animation")
 
     def run(self, button):
         import bpy
-        from math import ceil
 
         frame_start_emission_min = None
         frame_end_emission_max = None
 
-        #Check all the smoke in the scene
+        # Check all the smoke in the scene
         for collection in bpy.data.collections:
             # Check if Smoke in the collection name
             if "Smoke" in collection.name:
@@ -274,7 +273,7 @@ class CorrectSmokeAction(flow.Action):
 
                         # Set the settings correctly
                         # Velocity > Normal
-                                # Force to cast because the normal_factor want a float not a FloatType
+                        # Force to cast because the normal_factor want a float not a FloatType
                         settings.normal_factor = self.velocity_normal.get()
                         # Velocity > Object Aligned X,Y,Z
                         settings.object_align_factor[0] = self.object_aligned_X.get()
@@ -288,10 +287,10 @@ class CorrectSmokeAction(flow.Action):
                         settings.particle_size = self.scale_particle_size.get()
 
                         # Emission > Number
-                        #settings.count = (emission_frame_end - emission_frame_start) * self.multiply_number
+                        # settings.count = (emission_frame_end - emission_frame_start) * self.multiply_number
                         settings.count = self.number_emission.get()
 
-                        #settings.lifetime = (emission_frame_end - emission_frame_start)
+                        # settings.lifetime = (emission_frame_end - emission_frame_start)
                         settings.lifetime = self.lifetime.get()
 
                         # Emission > Frame Start
@@ -308,8 +307,10 @@ class CorrectSmokeAction(flow.Action):
                 frame_start_emission_min = bpy.context.scene.frame_start
                 frame_end_emission_max = bpy.context.scene.frame_end
 
-            print("Bake the animation from ", str(int(frame_start_emission_min)), " to ", str(int(frame_end_emission_max)) )
-            bpy.ops.nla.bake(frame_start=frame_start_emission_min, frame_end=frame_end_emission_max, visual_keying=True, clear_constraints=True, clear_parents=True, bake_types={'OBJECT'})
+            print("Bake the animation from ", str(int(frame_start_emission_min)), " to ",
+                  str(int(frame_end_emission_max)))
+            bpy.ops.nla.bake(frame_start=frame_start_emission_min, frame_end=frame_end_emission_max, visual_keying=True,
+                             clear_constraints=True, clear_parents=True, bake_types={'OBJECT'})
 
 
 class CreateCtrlForAnimLight(flow.Action):
@@ -333,7 +334,6 @@ class CreateCtrlForAnimLight(flow.Action):
         return obj
 
     def connect_attributes(self, driven_obj, driver_obj, attribute):
-        import bpy
         drv = driven_obj.driver_add('["%s"]' % attribute, -1)
         if len(drv.driver.variables) > 0:
             var = drv.driver.variables[0]
@@ -521,7 +521,6 @@ class ImportFxAction(SmksAction):
 
         from smks_studio.flow.burrow.project.shot.fx import FXTask
         from smks_studio.flow.common.dcc_scripts.blender.utils import find_collection, select_collection
-        from smks_studio.flow.common.dcc_scripts.blender.alembic import create_cache_file
         import bpy
 
         bpy.ops.outliner.orphans_purge()
@@ -539,7 +538,7 @@ class ImportFxAction(SmksAction):
             root = fx_work.cache.get_valid_read_path()
             if not os.path.isdir(root.replace("\\", "/")):
                 continue
-                
+
             for obj in os.listdir(root):
                 object_path = os.path.normpath(os.path.join(root, obj))  # Blender needs normpath for reading
                 if os.path.isdir(object_path):
@@ -579,7 +578,6 @@ class ImportFxAction(SmksAction):
 
 
 class ShowActorsManager(flow.Object):
-
     _asset = flow.Parent(6)
     _task = flow.Parent(4)
     _work = flow.Parent(2)
@@ -674,7 +672,6 @@ class ConstraintsObjectAction(SmksAction):
 
     def apply_constraint(self):
         import bpy
-        import bmesh
         from smks_studio.flow.common.dcc_scripts.blender.utils import select_vertices, compute_vectors_mean
         logger = logging.getLogger("kabaret.smks_studio.blender")
 
@@ -721,7 +718,6 @@ class ConstraintsObjectAction(SmksAction):
 
 
 class LockAssetForExport(SmksAction):
-
     OK_BTN, DEL_BTN, CANCEL_BTN = "Set", "Remove", "Cancel"
 
     def needs_dialog(self):
@@ -763,7 +759,6 @@ class LockAssetForExport(SmksAction):
 
 
 class FixCanopyDamaged(flow.Action):
-
     ALL_BTN, SELECTION_BTN, CANCEL_BTN = "All", "Selection", "Cancel"
 
     def needs_dialog(self):
@@ -846,7 +841,6 @@ class AddDisplacement(flow.Action):
 
 
 class RenderSettingJsonExport(flow.Action):
-
     IMPORT_JSON_RENDER_SETTINGS, CANCEL = "Import", "Cancel"
 
     path_destination = flow.Param(r"C:\my_render_settings.json")
@@ -878,7 +872,6 @@ class RenderSettingJsonExport(flow.Action):
 
 
 class RenderLayersIOAction(SmksAction):
-
     DEFAULT_MESSAGE = "Export or Import layers from project settings\n" \
                       "It checks all FileOutput nodes from the compositing or" \
                       "create them\n" \
@@ -936,7 +929,8 @@ class ImportLightingKeyshot(SmksAction):
 
     with flow.group("Search option"):
         info_one = flow.StringParam("Search keyshot with the nomenclature bellow :").ui(editor="label")
-        info_two = flow.StringParam("SHOT or SEQ:SHOT or FILM:SEQ:SHOT").ui(editor="label")  # See with Lam if it's correct
+        info_two = flow.StringParam("SHOT or SEQ:SHOT or FILM:SEQ:SHOT").ui(
+            editor="label")  # See with Lam if it's correct
         keyshot_name = flow.Param("")
 
     def needs_dialog(self):
@@ -979,21 +973,23 @@ class ImportLightingKeyshot(SmksAction):
             try:
                 relative_shot_film = shot.root().project().films.get_mapped(relative_shot_split_name[0])
             except MappedNameError:
-                logger.info("{} film not found in project {}".format(relative_shot_split_name[0], shot.root().project().name()))
+                logger.info(
+                    "{} film not found in project {}".format(relative_shot_split_name[0], shot.root().project().name()))
                 return
             try:
                 relative_shot_sequence = relative_shot_film.sequences.get_mapped(relative_shot_split_name[1])
             except MappedNameError:
-                logger.info("{} sequence not found in film {}".format(relative_shot_split_name[1], relative_shot_film.name()))
+                logger.info(
+                    "{} sequence not found in film {}".format(relative_shot_split_name[1], relative_shot_film.name()))
                 return
             try:
                 relative_shot = relative_shot_sequence.shots.get_mapped(relative_shot_split_name[2])
             except MappedNameError:
-                logger.info("{} not found in sequence {}".format(relative_shot_split_name[2], relative_shot_sequence.name()))
+                logger.info(
+                    "{} not found in sequence {}".format(relative_shot_split_name[2], relative_shot_sequence.name()))
                 return
 
         return relative_shot
-
 
     def run(self, button):
 
@@ -1005,7 +1001,9 @@ class ImportLightingKeyshot(SmksAction):
         logger = logging.getLogger('kabaret.smks_studio.blender')
 
         if blender_utils.find_collection("LT"):
-            logger.info("Collection LT already exists in your scene. Skip adding LT collection from keyshot {}. ".format(keyshot.name()))
+            logger.info(
+                "Collection LT already exists in your scene. Skip adding LT collection from keyshot {}. ".format(
+                    keyshot.name()))
             return
 
         # If old objects was named similarly, we need to clean orphan for avoiding automatic name increment
@@ -1030,6 +1028,7 @@ class ImportLightingKeyshot(SmksAction):
         work_file = work.get_direct_read_path()
 
         blender_utils.append_blender_objects(work_file, collection_pattern="LT", suffix=False)
+
 
 class UseFxLocallyAction(SmksAction):
     """
@@ -1089,7 +1088,6 @@ class UseFxLocallyAction(SmksAction):
         import bpy
         from smks_studio.flow.burrow.project.shot.fx import FXTask
         logger = logging.getLogger('kabaret.smks_studio.blender')
-
 
         try:
             fx_col = bpy.data.collections['FX']
@@ -1180,7 +1178,6 @@ class BlenderLightingContext(BlenderContext):
 
 
 class ConfoAnimLocalBlastAction(SmksAction):
-
     _asset = flow.Parent(6)
     _task = flow.Parent(4)
     _work = flow.Parent(2)
@@ -1197,7 +1194,7 @@ class ConfoAnimLocalBlastAction(SmksAction):
 
     def watch_render(self, source, render_movie):
         import time
-        from smks_studio.utils.file import file_modification_date, file_size
+        from smks_studio.utils.file import file_modification_date
         from smks_studio.flow.common.action.video import ConvertVideo
 
         init_time = file_modification_date(source)
@@ -1210,7 +1207,6 @@ class ConfoAnimLocalBlastAction(SmksAction):
         self._send_movie(source, render_movie)
 
     def _send_movie(self, source, render_movie, *args):
-        import bpy
         import shutil
         import time
         time.sleep(5)
@@ -1233,7 +1229,6 @@ class ConfoAnimLocalBlastAction(SmksAction):
     def run(self, button):
         import tempfile
         import bpy
-        import functools
         import threading
         from smks_studio.flow.common.dcc_scripts.blender import utils
         from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
@@ -1378,14 +1373,14 @@ class BlenderLightingWork(BlenderWork):
     dispatcher = flow.Child(LightingDispatcherGroup)
 
     # add_blender_cache = flow.Child(AddBlenderCache)
-    muster_submit = SmksRelative(default_type=flow.Action)
+    submit = SmksRelative(default_type=flow.Action)
 
     def __init__(self, parent, name):
         super(BlenderLightingWork, self).__init__(parent, name)
         self.list_changed_elements = []
 
     def get_child_relative_oid(self, relation):
-        if relation is BlenderLightingWork.muster_submit:
+        if relation is BlenderLightingWork.submit:
             return self.dispatcher.submit.oid()
         return super(BlenderLightingWork, self).get_child_relative_oid(relation)
 
@@ -1452,8 +1447,9 @@ class BlenderLightingWork(BlenderWork):
                 currently_selected_index_vertices = select_vertices(bpy.context.object.data, selected_vertices)
 
                 if len(currently_selected_index_vertices) < len(selected_vertices):
-                    logging.getLogger("kabaret.smks_studio.blender").warning("Problem occured with the mesh {}. Some vertices hasn't been found to "
-                                "parent the empty {}", connected_mesh_name, object.name)
+                    logging.getLogger("kabaret.smks_studio.blender").warning(
+                        "Problem occured with the mesh {}. Some vertices hasn't been found to "
+                        "parent the empty {}", connected_mesh_name, object.name)
                     continue
 
                 bpy.ops.object.mode_set(mode='EDIT')
@@ -1584,7 +1580,8 @@ class BlenderLightingWork(BlenderWork):
                     to_ingest.append(obj_input)
 
                 if kwargs.get("only_missing"):
-                    if isinstance(product, BlenderActor) and not utils.get_root_from_reference(namespace, get_type="object"):
+                    if isinstance(product, BlenderActor) and not utils.get_root_from_reference(namespace,
+                                                                                               get_type="object"):
                         missing_assets.append(namespace)
                     elif namespace == "keyshot":
                         missing_assets.append(namespace)
@@ -1646,7 +1643,7 @@ class BlenderLightingWork(BlenderWork):
 
             if errors:
                 logging.getLogger("kabaret.smks_studio.blender").info("Errors happened during input update:\n-%s" %
-                                                                       "\n-".join(errors))
+                                                                      "\n-".join(errors))
         else:
             super(BlenderWork, self).update(**kwargs)
 
@@ -1714,7 +1711,7 @@ class BlenderLightingWork(BlenderWork):
                         blender_fx.bake_particles(emitters)
 
         # Very weak condition but allow to drag and drop blend file into the input as Keyshot
-        elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend"\
+        elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend" \
                 and not self._shot.name() in product.get_direct_read_path():
             self.ingest_keyshot(worker, input=input)
 
@@ -1759,8 +1756,7 @@ class BlenderLightingWork(BlenderWork):
 
     def ingest_actor_render(self, input, worker):
         from smks_studio.flow.burrow.project.asset import MattePaintingTask
-        from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, append_blender_objects, \
-            import_external_scene, get_root_from_reference, find_layer_collection, replace_drivers
+        from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, import_external_scene, get_root_from_reference
         logger = logging.getLogger("kabaret.smks_studio.blender")
         namespace = input.namespace.get()
         actor_res = input.actor.get()
@@ -1865,25 +1861,9 @@ class BlenderLightingWork(BlenderWork):
         if obj_namespace != namespace:
             return False
 
-        return self._compare_name(obj["maya_name"], path)
-
-    def ingest_anim_baked(self, input, worker):
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-        from smks_studio.flow.common.dcc_scripts.blender.alembic import assign_alembic_to_objects, have_alembic
-
-        namespace = input.namespace.get()
-        product = input.product.get()  # type: ActorAnimBaked
-
-        asset_collection = utils.get_root_from_reference(namespace, get_type="collection")
-        abc_filepath = product.get_direct_read_path()
-        scale = 0.1 / product.scale_info.get()
-
-        if not asset_collection:
-            worker.warning("%s : cannot find collection" % namespace)
-            return
-
-        if not self.is_actor_anim(namespace):
-            return
+            maya_name = "%s" % obj["maya_name"].lower().replace("_", "").replace("-", "")
+            path = path.lower().replace("_", "").replace("-", "")
+            return fnmatch(path, maya_name)
 
         worker.message("%s : apply ActorAnimBaked into %s" % (namespace, asset_collection))
 
@@ -1933,7 +1913,7 @@ class BlenderLightingWork(BlenderWork):
 
     def ingest_layout_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
-        from smks_studio.flow.common.dcc_scripts.blender.alembic import assign_alembic_to_objects, have_alembic
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import assign_alembic_to_objects
 
         namespace = input.namespace.get()
         product = input.product.get()
@@ -1965,7 +1945,7 @@ class BlenderLightingWork(BlenderWork):
     def ingest_camera(self, input, worker, is_update=False):
         from smks_studio.flow.burrow.products.maya.attributes_json import CameraAttributesJsonProduct
         from smks_studio.flow.common.dcc_scripts.blender.alembic import import_alembic, SKIP_IF_EXISTS
-        from smks_studio.flow.common.dcc_scripts.blender.utils import get_camera, create_collection,\
+        from smks_studio.flow.common.dcc_scripts.blender.utils import get_camera, create_collection, \
             set_active_collection, get_user_cameras
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         import bpy
@@ -1998,7 +1978,7 @@ class BlenderLightingWork(BlenderWork):
                 blender_utils.remove(obj)
 
         camera_json = next(ipt for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
-                       and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
+                           and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
 
         try:
             camera = get_camera(self._shot.get_cameras())
@@ -2121,7 +2101,8 @@ class BlenderLightingWork(BlenderWork):
             protected_col_names.append(view_layer.name)
             to_affect_col = [vl.name for vl in view_layers if vl.name != view_layer.name]
 
-            main_layers_col = [layer for root_layer in view_layer.layer_collection.children for layer in root_layer.children]
+            main_layers_col = [layer for root_layer in view_layer.layer_collection.children for layer in
+                               root_layer.children]
 
             for layer_col in main_layers_col:
 
@@ -2205,7 +2186,7 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         try:
             camera = blender_utils.get_camera(self._shot.get_cameras())
         except ValueError:
-            #camera = blender_utils.get_user_cameras()[0]
+            # camera = blender_utils.get_user_cameras()[0]
             camera = None
         if camera:
             blender_utils.set_active_camera(camera)
