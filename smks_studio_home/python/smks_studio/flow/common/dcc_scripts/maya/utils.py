@@ -2958,6 +2958,10 @@ def get_available_index(node_array_attr):
 
 
 def unload_useless_plugins():
+    """
+    Unload all plugins that are not used in the scene,
+    potentially making the scene lighter
+    """
     import maya.cmds
 
     print("UNLOAD plugins")
