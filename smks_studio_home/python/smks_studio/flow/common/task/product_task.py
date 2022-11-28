@@ -4,6 +4,7 @@ Module which describe a task using DPA system (product/conso)
 """
 import os
 import shutil
+import logging
 
 from kabaret import flow
 
@@ -282,6 +283,19 @@ class ProductTask(Task):
         super(ProductTask, self).__init__(parent, name)
         self.products = self.outputs
 
+        # Change task type depending on available task types of task group
+        task_type = self._group.task_types.get(self.name())
+        if task_type and task_type is not type(self):
+            logging.getLogger("kabaret.smks_studio").debug("Task {} is of type {}, changing to {}".format(
+                self.name(),
+                self,
+                task_type
+            ))
+            self._tasks.change_type(self.name(), task_type)
+
+            # Clear inputs in case the new task type does not super previous inputs
+            self.inputs.clear()
+
     @classmethod
     def register_work_file_class(cls, work_file_class):
         cls.AVAILABLE_FILE_TYPES.add(work_file_class)
@@ -370,6 +384,9 @@ class ProductTask(Task):
 
     def get_default_work_type(self, for_basename=''):
         return None
+
+    def available_input_types(self):
+        return self.AVAILABLE_INPUT_TYPES
 
     def get_default_work(self, create=False):
         type = self.get_default_work_type()
@@ -472,7 +489,6 @@ class ProductTask(Task):
 
     def get_prod_tracker_id(self):
         return self.task_tracker.get_tracked_tasks()[0].get_prod_tracker_id()
-
 
 
 

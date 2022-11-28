@@ -635,6 +635,16 @@ class Works(SmksMap, FolderMixin):
         new_entry.file._basename.set(new_entry.basename.get())
         return new_entry
 
+    def mapped_names(self, page_num=0, page_size=None):
+        names = super(Works, self).mapped_names(page_num, page_size)
+        filtered = list()
+        for name in names:
+            object_type = self._get_mapped_item_type(name)
+            if object_type in self._task.available_work_types():
+                filtered.append(name)
+
+        return filtered
+
 
 class FolderWork(Work):
     ICON = 'folder'
