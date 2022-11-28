@@ -354,16 +354,6 @@ class AssetProductTask(ProductTask):
             if work_type:
                 self.works.add('', work_type)
 
-        # Change task type depending on available task types of task group
-        task_type = self._asset.task_types.get(self.name())
-        if task_type and task_type is not type(self):
-            logging.getLogger("kabaret.smks_studio").debug("Task {} is of type {}, changing to {}".format(
-                self.name(),
-                self.__class__.__name__,
-                task_type
-            ))
-            self._tasks.change_type(self.name(), task_type)
-
     @classmethod
     def enabled_casting_actor_types(cls):
         return []
