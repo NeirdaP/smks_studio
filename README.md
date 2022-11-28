@@ -16,10 +16,11 @@ $ python -m venv env
 $ ./env/Scripts/activate
 ```
 
-Then install dependencies from the `requirements.txt` file:
+Then install dependencies from the `requirements.txt` files:
 
 ```bash
 $ pip install -r ./requirements.txt --find-links I:/python_packages/dists
+$ pip install -r ./requirements_dev.txt # Use development dependencies
 ```
 
 (The `--find-links` option allow Pip to search packages into a folder)

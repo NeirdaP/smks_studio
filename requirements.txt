@@ -1,2 +1,1 @@
 -r requirements_standalone.txt
--r requirements_dev.txt
