@@ -1,3 +1,5 @@
 QtPy==1.9
 PySide2==5.15.0; python_version >= '3.6'
 PySide; python_version < '3.6'
+kabaret.ingrid
+kabaret.script-view
