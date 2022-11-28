@@ -25,6 +25,8 @@ $ pip install -r ./requirements_dev.txt # Use development dependencies
 
 (The `--find-links` option allow Pip to search packages into a folder)
 
+> You can also run the `smks_studio_home/bin/Install_dev_env.bat` file to do that automatically
+
 ### Run tests
 
 We use [Pytest](https://docs.pytest.org) as the unit testing library.
