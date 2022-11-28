@@ -35,6 +35,7 @@ if __name__ == '__main__':
     import logging
     import traceback
     import maya.cmds as cmds
+    import maya.standalone
 
     logger = logging.getLogger('kabaret.smks_studio.maya')
     maya_init()
@@ -51,13 +52,11 @@ if __name__ == '__main__':
 
     args = sys.argv[1:]
     client_action_oid = args[0]
-
-    logger.info("Executing action OID: {}...".format(client_action_oid))
     return_code = execute_job(client_action_oid, "MayaWorker")
 
     try:
         maya.standalone.uninitialize()  # Does not exit in Maya2015
     except AttributeError:
         pass
-
     exit(return_code)
+
