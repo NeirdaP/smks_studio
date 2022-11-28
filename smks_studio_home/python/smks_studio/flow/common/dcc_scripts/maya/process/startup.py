@@ -2,9 +2,9 @@
     smks_studio.organ Maya Startup Stuff
 '''
 
-import os
-import logging
 import getpass
+import logging
+import os
 
 _MWW = None
 _SESSION = None
@@ -270,7 +270,7 @@ def install_kabaret_ui_client():
                                button=['OK'],
                                defaultButton='OK', cancelButton='OK', dismissString='OK'
                                )
-            link_index = random.randint(0, len(self.REMINDER_GIFS)-1)
+            link_index = random.randint(0, len(self.REMINDER_GIFS) - 1)
             os.startfile(self.REMINDER_GIFS[link_index])
             time.sleep(3)
 
@@ -461,6 +461,7 @@ def generic_init():
         install_kabaret_ui_client()
     else:
         install_kabaret_batch_client()
+
     install_env()
 
     for path in os.getenv("PYTHONPATH", "").split(';'):
@@ -508,4 +509,3 @@ def restart_and_show_kabaret(*args):
         rreload(smks_studio.flow)
 
     return show_kabaret_context()
-

@@ -1,5 +1,5 @@
-import os
 import logging
+import os
 
 from kabaret import flow
 
@@ -59,6 +59,21 @@ def find_attr_in_parents(start_object, attribute_name, level=-1):
     return None
 
 
+def find_closest_parent_of_type(current, object_type):
+    """
+    Recursively finds the closest parent of the specified type in the flow hierarchy
+    Useful to reuse components in different depth so that you can still get the same parent
+    """
+    parent = current._mng.parent
+
+    if parent:
+        if isinstance(parent, object_type):
+            return parent
+        return find_closest_parent_of_type(parent, object_type)
+
+    return None
+
+
 def inherited(method):
     def inherited_method(*args, **kwargs):
         self = args[0]
@@ -113,8 +128,8 @@ class ParentLoggedFuncAction(flow.Action):
             self._stop_log()
 
     def _start_log(self):
-        import time
         import os
+        import time
 
         path = (
             self.root().project().get_work_path()

@@ -4,14 +4,14 @@ smks_studio.organ blender Startup Stuff
 .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 """
 
-import os
 import logging
-import bpy
+import os
 import threading
+
+import bpy
 
 _MWW = None
 _SESSION = None
-
 
 bl_info = {
     "name": "Kabaret Context",
@@ -53,7 +53,6 @@ class SMKS_OT_Report(bpy.types.Operator):
 
 
 class BlenderMessageBoxLogger(logging.Handler):
-
     LEVEL_TO_ICON = {
         logging.NOTSET: "NONE",
         logging.DEBUG: "DEBUG",
@@ -99,7 +98,6 @@ class BlenderMessageBoxLogger(logging.Handler):
         except ValueError:
             bpy.context.window_manager.popup_menu(draw, title=title, icon="INFO")
 
-
     def emit(self, record):
         """
         Emit a record.
@@ -124,7 +122,6 @@ class BlenderMessageBoxLogger(logging.Handler):
 def install_kabaret_client():
     import bpy
     import third_party
-    import sys
 
     third_party.activate_kabaret_blender_session()
     third_party.install_smks_core()
@@ -135,13 +132,13 @@ def install_kabaret_client():
     from smks_kabaret.flow.actors import SmksFlow  # ugly should have its own package
 
     global _SESSION
-    
+
     class SmksFlowView(FlowView):
 
         @classmethod
         def view_type_name(cls):
             return FlowView.__name__
-        
+
         def __init__(self, *args, **kwargs):
             self.panels = []
             super(SmksFlowView, self).__init__(*args, **kwargs)
@@ -317,7 +314,12 @@ def register():
     logger.debug("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
     install_blender_environment()
 
-    install_kabaret_client()
+    import bpy
+    try:
+        install_kabaret_client()
+    except Exception as e:
+        if bpy.app.background:
+            sys.exit(-1)
 
 
 if __name__ == '__main__':

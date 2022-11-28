@@ -2230,7 +2230,6 @@ def delete_history(asset_list, remove_connections=False, **kwargs):
         ))
 
 
-
 def remove_attribute_incoming_connections(attribute):
     """
     Remove all incoming connections (such as constraints)

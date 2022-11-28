@@ -1,15 +1,14 @@
 from __future__ import print_function
 
+import logging
 import os
 import sys
-import time
-import logging
 import threading
-
-from six import text_type as unicode
-
+import time
 
 from kabaret.app.session import KabaretSession
+from six import text_type as unicode
+
 from smks_kabaret.flow.actors import SmksFlow
 
 
@@ -25,7 +24,7 @@ class WriteTee(object):
         return self._orig.fileno()
 
     def write(self, text):
-        text = text.replace('\n', '\n'+self._prefix)
+        text = text.replace('\n', '\n' + self._prefix)
         if not self._fh.closed:
             self._fh.write(text)
         self._orig.write(text)
@@ -159,8 +158,7 @@ class WorkerSession(KabaretSession):
             self.job.start()
             namespace = globals()
             namespace['worker'] = self
-            print(getpass.getuser(), getpass.getuser() in ('firegreen', ))
-            if getpass.getuser() in ('firegreen', ):
+            if getpass.getuser() in ('firegreen',):
                 # TODO: find a better condition even if I know we will not do that
                 profile_file = os.path.join("./.profiling",
                                             "%s_worker_%s_%s_.log" % (self._session_name, getpass.getuser(),
@@ -225,8 +223,8 @@ class WorkerSession(KabaretSession):
         handler.setFormatter(self.log_formatter)
         self.logger.addHandler(handler)
 
-        sys.stdout.write("Start LOGGING\n")
         self.message("Start LOGGING %r\n" % self._log_filename)
+
         if self.job:
             self.job.log_filename.set(self._log_filename)
 
@@ -310,7 +308,6 @@ class FakeWorker(object):
         handler = logging.StreamHandler(self._log_fh)
         handler.setLevel(logging.INFO)
         self.logger.addHandler(handler)
-        sys.stdout.write("Start LOGGING\n")
         self.message("Start LOGGING %r\n" % self._log_filename)
 
     def close_log(self):
