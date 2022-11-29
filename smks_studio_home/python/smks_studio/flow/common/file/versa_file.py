@@ -48,9 +48,9 @@ class VersaFileWatcher(Thread):
         last_backup = last_modification
 
         while self._continue and self.process.poll() is None:
-            time.sleep(2)
+            time.sleep(1)
             file_date = file_modification_date(file_path)
-            if (file_date - last_modification) > 30:
+            if (file_date - last_modification) > 15:
                 if self.file.can_publish()[0]:
                     self.vs_system.lock(self.file)
                     if (file_date - last_backup) > 360:
@@ -138,7 +138,7 @@ class VersaSystem(VersioningSystem):
         shutil.copyfile(file_path, bck_file)
         self.clean_backup_dir()
 
-    def send_command(self, message, timeout=2):
+    def send_command(self, message, timeout=5):
         logger = logging.getLogger('kabaret.smks_studio.file')
 
         if self.connexion_attempts > 2:
