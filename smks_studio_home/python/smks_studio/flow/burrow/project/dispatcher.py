@@ -57,17 +57,27 @@ class DispatcherTaskMixin(object):
             smks_folder.send_to_prod_tracker.oid(), "send_to_prod_tracker"
         )
 
+        version = vs_system.get_version_from_path(ended_job["output_folder"])
+        base_comment = "**{}**:\n{}\n\n".format(
+            version, ended_job["output_folder"].replace('\\', '/')
+        )
+
         render_task_id = self.get_prod_tracker_render_id()
         prod_tracker.post_task_comment(
-            render_task_id, message, status=status
+            render_task_id, base_comment+message, status=status
         )
 
         task_id = self.get_prod_tracker_id()
+
+        comment = base_comment
+        if 'error' in status:
+            comment += "\n\n**ERROR**"
+
         parameters = {
             "prod_tracker_task_id": task_id,
             "status": task_statuses.work_in_progress.get(),
-            "comment": "",
-            "render_version": vs_system.get_version_from_path(ended_job["output_folder"])
+            "comment": comment,
+            "render_version": version
         }
 
         dispatcher = project.dispatcher()   # type: Dispatcher

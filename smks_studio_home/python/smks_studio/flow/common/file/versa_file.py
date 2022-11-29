@@ -181,6 +181,8 @@ class VersaSystem(VersioningSystem):
 
     def is_versioned(self, file):
         file = file.path()
+        if not os.path.isdir(os.path.join(os.path.dirname(file), '.versa')):
+            return False
         try:
             return self.files_id[file] > 0
         except KeyError:
