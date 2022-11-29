@@ -16,13 +16,11 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 
 from smks_studio.flow.burrow.products.maya import MayaProduct
-from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
 from .asset_task import AssetInputs, AssetProductTask
-
-from ...products.maya.attributes_json import AttributesJsonProduct
+from .actors import MayaGPUActor, MayaGPUCacheActor, MayaGeoActor, MayaLayoutActor, MayaAnimActor
 from ...work_files.maya.setup import MayaSetupWork
 
 from smks_kabaret.flow import indexed_relation
@@ -297,15 +295,11 @@ class SetupTask(AssetProductTask):
 
     def __init__(self, parent, name):
         super(SetupTask, self).__init__(parent, name)
-        if len(self.outputs.mapped_names()) < 1:
-            self.get_product_of_type(SetupProduct, create=True)
+
+        self._thread = None
 
     @classmethod
     def enabled_casting_actor_types(cls):
-        from .actors import (
-            MayaGPUActor, MayaGeoActor,
-            MayaLayoutActor, MayaAnimActor
-        )
         return [
             MayaAnimActor, MayaGeoActor,
             MayaLayoutActor, MayaGPUActor
@@ -321,30 +315,46 @@ class SetupTask(AssetProductTask):
         return MayaSetupWork
 
     def available_product_types(self):
-        return [SetupProduct, MayaModAlembic, AttributesJsonProduct, MayaAssetDescription]
+        return [MayaModAlembic, MayaAnimActor, MayaGPUActor, MayaGPUCacheActor]
 
     def get_default_product_type(self):
-        return SetupProduct
+        return
+
+    def process_actors(self, actors, build=True):
+        import time
+        for actor in actors:
+            time.sleep(1)
+            if not self._thread:
+                break
+            path = actor.get_direct_read_path()
+            if build or not os.path.exists(path):
+                try:
+                    actor.generate(do_publish=True, do_validate=True).wait()
+                except Exception as e:
+                    print(e)
+
+    def build_actors(self):
+        import threading
+
+        actor_types = [MayaAnimActor, MayaGPUCacheActor, MayaGPUActor]
+        actors = []
+
+        for actor_type in actor_types:
+            actor = self.outputs.get_product_of_type(actor_type, create=True)
+            actor.pre_make_product()
+            actors.append(actor)
+        self._thread = threading.Thread(target=self.process_actors, args=[actors, True])
+        self._thread.start()
+        self.outputs.touch()
 
     def on_validate(self, product):
-        from .actors import ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor
-
         super(SetupTask, self).on_validate(product)
 
         if isinstance(product, MayaSetupWork):
-            asset_description = self.products.get_product_of_type(MayaAssetDescription, create=True)
-            if not asset_description.main_source.get():
-                asset_description.main_source.set(product)
-                asset_description.generate(force=True, do_publish=True, do_validate=True)
-            self.ensure_product_from_work(product, SetupProduct, wait_timeout=2)
+            # TODO: What to do with the Maya Layout Actor?
 
-            # Todo: Create Maya Mod Alembic if exists
-            # Todo: Add main_source of the product when adding product to put it on main source
-            # Todo: Add tool-tip to explain that if the main_source is validate it will init the file
+            self.build_actors()
 
-        if isinstance(product, SetupProduct):
-            actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-            actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
         self.works.touch()
 
 

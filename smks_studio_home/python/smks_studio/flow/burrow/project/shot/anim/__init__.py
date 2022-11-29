@@ -91,7 +91,7 @@ class KabaretAssemblyController(controller.AssemblyController):
             return self.available_actors_type()
 
     def switch_actor(self, ref, actor_namespace, target_type):
-        from smks_studio.flow.common.dcc_scripts.maya.utils import change_reference
+        from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.utils.file import make_smart_path
         input = self._task.inputs.get_mapped(actor_namespace.replace(':', ''))
         try:
@@ -100,14 +100,30 @@ class KabaretAssemblyController(controller.AssemblyController):
             # TODO: what can we do ?
             pass
 
+        ref_transforms = utils.cmds.ls("{}:*".format(actor_namespace), type="transform")
+        if not ref_transforms:
+            original_parent = None
+        else:
+            original_parent = utils.cmds.listRelatives(utils.roots_of([ref_transforms[0]]), p=True)
+
         if self._work.file.is_local():
             local_path = input.pull_to_local()
-            change_reference(ref, local_path)
+            new_nodes = utils.change_reference(ref, local_path)
             self._work.file.notify_local_dependency(local_path, input)
         else:
             path = make_smart_path(input.get_direct_read_path())
-            change_reference(ref, path)
+            new_nodes = utils.change_reference(ref, path)
             self._work.file.notify_dependency(path, input)
+
+        new_nodes = utils.cmds.ls(new_nodes, type="transform")
+        if not new_nodes or not original_parent:
+            return
+
+        ref_roots = utils.roots_of(new_nodes)
+        for ref_root in ref_roots:
+            ref_parent = utils.cmds.listRelatives(ref_root, p=True)
+            if not ref_parent == original_parent[0]:
+                utils.cmds.parent(ref_root, original_parent[0])
 
 
 class ShowActorsManager(SmksAction):

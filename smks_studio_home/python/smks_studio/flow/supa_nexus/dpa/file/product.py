@@ -424,6 +424,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     def get_asset(self):
         return self._asset
 
+
 class OpenProductAction(ActionMirror):
     _product = flow.Parent()
 
@@ -664,3 +665,4 @@ class Products(SmksMap, FolderMixin):
                 filtered.append(name)
 
         return filtered
+
