@@ -5,6 +5,7 @@ import os
 from kabaret import flow
 
 from smks_studio.flow.burrow.products.blender import BlenderProduct
+from smks_studio.flow.burrow.project.asset.actors import MayaActor
 
 from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
 from smks_studio.flow.burrow.products.images.render import BlenderLookdevRenderProduct
@@ -17,7 +18,6 @@ from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.burrow.work_files.maya.lookdev import MayaLookdevWork
-from smks_studio.flow.burrow.project.asset.actors import MayaRenderActor
 
 
 class LookdevBlenderProduct(BlenderProduct):
@@ -101,8 +101,6 @@ class MayaLookdevTask(AssetDispatcherTask):
         return [MayaRenderActor]
 
     def on_validate(self, validated):
-        from .actors import MayaRenderActor
-
         super(MayaLookdevTask, self).on_validate(validated)
         if isinstance(validated, MayaLookdevWork):
             self.ensure_product_from_work(validated, MayaRenderActor)
@@ -181,8 +179,7 @@ class BlenderLookdevTask(AssetDispatcherTask):
         import threading
         from . import SetTask
         from .actors import (
-            ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaGPUActor,
-            MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderMD,
+            ActorizationTask, BlenderActorRenderHI, BlenderActorRenderMD,
             BlenderActorRenderLO, BlenderActorRenderMDLO, BlenderActorRenderMDHI,
             SceneDescriptionActor
         )
@@ -222,3 +219,10 @@ class BlenderLookdevTask(AssetDispatcherTask):
 
 class LookdevTask(BlenderLookdevTask):
     pass
+
+
+class MayaRenderActor(MayaActor):
+    FAMILY = "ActorRender"
+
+    def get_environment_namespace(self):
+        return "Lighting"

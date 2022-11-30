@@ -20,7 +20,7 @@ from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJo
 
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 
-from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor, MayaGPUActor
+from smks_studio.flow.burrow.project.asset import MayaAnimActor, MayaGPUActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.products.maya import MayaProduct
 

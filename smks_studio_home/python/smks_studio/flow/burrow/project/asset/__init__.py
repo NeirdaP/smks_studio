@@ -30,10 +30,10 @@ from ..casting import Casting
 from .asset_task import AssetProductTask
 from .ingest import IngestTask
 from .mod import ModTask
-from .setup import SetupTask, FacialTask
+from .setup import SetupTask, FacialTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
 from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .surfacing import SurfacingTask
-from .lookdev import BlenderLookdevTask, MayaLookdevTask
+from .lookdev import BlenderLookdevTask, MayaLookdevTask, MayaRenderActor
 from .actors import ActorizationTask
 
 
@@ -448,7 +448,6 @@ class Asset(TasksGroupTask):
         return self._assets.get_settings().as_dict()
 
     def get_render_actor(self):
-        from smks_studio.flow.burrow.project.asset.actors import MayaRenderActor
         lookdev_task = self.get_task_of_type(MayaLookdevTask, create=True)
         return lookdev_task.get_product_of_type(MayaRenderActor, create=True)
 
@@ -559,7 +558,6 @@ class CameraAsset(Asset):
         return init_job
 
     def get_maya_cam_actor(self):
-        from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
         return self.get_task_of_type(SetupTask, create=True).get_product_of_type(MayaAnimActor, create=True)
 
 
@@ -794,7 +792,8 @@ class MakeAnimaDelivery(CopyAssetsAction):
         import logging
         import json
         from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
-        from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor
+        from smks_studio.flow.burrow.project.asset.actors import MayaActor
+        from . import MayaAnimActor
         logger = logging.getLogger("kabaret.smks_studio")
 
         environ = dict()
@@ -1070,8 +1069,9 @@ class MakeUbiDelivery(CopyAssetsAction):
         """
 
         import logging
-        from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor, BlenderActorRenderHI, \
-            BlenderActorRenderLO, BlenderActorRenderMD, MayaLayoutActor, MayaGPUActor, SceneDescriptionActor
+        from smks_studio.flow.burrow.project.asset.actors import MayaActor, BlenderActorRenderHI, \
+            BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor
+        from . import MayaAnimActor
         from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
         logger = logging.getLogger("kabaret.smks_studio")
@@ -1659,7 +1659,7 @@ class Assets(Tasks):
         :return: Camera asset
         :rtype: CameraAsset
         """
-        from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
+        from . import MayaAnimActor
         cam = self.default_cam.get()
         if not cam:
             for asset in self.mapped_items():

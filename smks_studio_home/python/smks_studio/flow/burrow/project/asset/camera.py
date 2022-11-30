@@ -12,7 +12,7 @@ class MakeCameraJob(MayaLocalJob):
 
     def run_job(self, worker):
         from .setup import SetupTask
-        from .actors import MayaAnimActor
+        from smks_studio.flow.burrow.project.asset import MayaAnimActor
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import bake
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
@@ -70,7 +70,7 @@ class SubmitMakeCameraJob(RunJobAction):
 
     def _configure_job(self, job, button):
         from .setup import SetupTask
-        from .actors import MayaAnimActor
+        from smks_studio.flow.burrow.project.asset import MayaAnimActor
 
         task = self._cam.get_task_of_type(SetupTask, create=True)
         task.get_default_work(create=True)  # create work before running maya process

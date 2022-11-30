@@ -28,8 +28,8 @@ from .anim_export import (
 from smks_studio.flow.burrow.products.maya.baked import CameraBaked
 from .anim_ingest import AnimaAnimBlastProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
-from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor, MayaAnimActor, \
-    MayaAssemblyActor, MayaGPUActor, MayaLayoutActor
+from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor, MayaAssemblyActor
+from ...asset import MayaLayoutActor, MayaAnimActor, MayaGPUActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_kabaret.flow import indexed_relation
@@ -828,7 +828,7 @@ class BaseAnimTask(ShotProductTask):
 
     @classmethod
     def enabled_casting_actor_types(cls):
-        return [MayaGPUActor, SceneDescriptionActor, MayaAnimActor, MayaAssemblyActor, MayaLayoutActor]
+        return [MayaAnimActor, MayaLayoutActor, MayaGPUActor]
 
     def get_environment_namespace(self):
         return "Anim"

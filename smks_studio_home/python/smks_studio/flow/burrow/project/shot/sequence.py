@@ -15,8 +15,7 @@ from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJo
 from smks_kabaret.flow import indexed_relation
 from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue, ConnectToProdTrackerAction
-from smks_studio.flow.burrow.project.asset import CameraAsset
-
+from smks_studio.flow.burrow.project.asset import CameraAsset, MayaAnimActor
 
 
 class RemoveThisSequenceAction(SmksAction):
@@ -207,7 +206,6 @@ class MakeMayaCamerasJobs(SingleRunningJobs):
 
     def update_is_needed(self):
         from smks_studio.utils.file import file_modification_date
-        from ..asset.actors import MayaAnimActor
         from ..shot.anim.camera import CameraMayaProduct
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
 
