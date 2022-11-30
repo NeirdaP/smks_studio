@@ -2,18 +2,28 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+
 from kabaret import flow
 
+from smks_kabaret.flow import indexed_relation
+from smks_studio.flow.burrow.products.asset_description.blender import (
+    BlenderAssetDescription,
+)
 from smks_studio.flow.burrow.products.blender import BlenderProduct
-
-from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
-from smks_studio.flow.burrow.products.images.render import BlenderLookdevRenderProduct
-from smks_studio.flow.burrow.products.blender.attributes_json import BlenderAttributesJsonProduct
-from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
-from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
-from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
+from smks_studio.flow.burrow.products.blender.attributes_json import (
+    BlenderAttributesJsonProduct,
+)
 from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
+from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
+from smks_studio.flow.burrow.products.images.render import BlenderLookdevRenderProduct
+from smks_studio.flow.burrow.products.scene_description.blender import (
+    BlenderSceneDescription,
+)
+from smks_studio.flow.burrow.project.asset.actors import MayaRenderActor
 from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
+from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
+from smks_studio.flow.burrow.work_files.maya.lookdev import MayaLookdevWork
+from smks_studio.flow.common.task.status import TaskTracker
 
 
 class LookdevBlenderProduct(BlenderProduct):
@@ -31,9 +41,11 @@ class LookdevBlenderProduct(BlenderProduct):
         utils.remove_all()
 
         if main_source:
-            imported = utils.append_blender_objects(main_source.get_direct_read_path(),
-                                                    collection_pattern="*%s*:MODEL*" % self._asset.name(),
-                                                    messager=worker.message)
+            imported = utils.append_blender_objects(
+                main_source.get_direct_read_path(),
+                collection_pattern="*%s*:MODEL*" % self._asset.name(),
+                messager=worker.message
+            )
 
         vs_system = self.root().project().versioning_system()
         version = vs_system.get_next_version(self.file)
@@ -48,6 +60,14 @@ class LookdevBlenderProduct(BlenderProduct):
             if '.' not in object.name:
                 object.name = object.name + '.001'
 
+        for collection in bpy.data.collections:
+            for object in collection.objects:
+                if not object.parent:
+                    continue
+                if collection not in object.parent.users_collection:
+                    print("Clean dirty parent {} -> {}".format(object.name, object.parent))
+                    object.parent = None
+
         utils.save_scene(filepath=self.file.working_path(), messager=worker.message)
         job.set_progress(80, 100, "Publishing Product")
         try:
@@ -61,47 +81,71 @@ class LookdevBlenderProduct(BlenderProduct):
             self.file.do_publish(message, job.do_validate.get())
 
 
-class LookdevTask(AssetDispatcherTask):
+class LookdevTaskTracker(TaskTracker):
+
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        lookdev = prod_tracker.lookdev_task_name.get()
+
+        return [lookdev]
+
+
+class MayaLookdevTask(AssetDispatcherTask):
+    ICON = "lookdev"
+    TYPENAME = "Lookdev"
+
+    _asset = flow.Parent(2)
+    task_tracker = indexed_relation(flow.Child(LookdevTaskTracker), 1)
+
+    def available_work_types(self):
+        return [MayaLookdevWork]
+
+    def get_default_work_type(self, for_basename=''):
+        return MayaLookdevWork
+
+    def available_product_types(self):
+        return [MayaRenderActor]
+
+    def on_validate(self, validated):
+        from .actors import MayaRenderActor
+
+        super(MayaLookdevTask, self).on_validate(validated)
+        if isinstance(validated, MayaLookdevWork):
+            self.ensure_product_from_work(validated, MayaRenderActor)
+
+
+class BlenderLookdevTask(AssetDispatcherTask):
     ICON = "lookdev"
 
     _asset = flow.Parent(2)
+    task_tracker = indexed_relation(flow.Child(LookdevTaskTracker), 1)
 
     LOOKDEV_INPUT = "LookdevSet"
     TYPENAME = "Lookdev"
 
     def __init__(self, parent, name):
         from . import SetTask
-        from smks_studio.flow.burrow.project.asset import CharTask
 
-        super(LookdevTask, self).__init__(parent, name)
+        super(BlenderLookdevTask, self).__init__(parent, name)
 
         if not len(self.works.mapped_names()):
             self.works.add('', BlenderLookdevWork)
 
         if isinstance(self._asset, SetTask):
             self.get_product_of_type(BlenderSceneDescription, create=True)
-        else:
-            try:
-                lookdev_set = self.inputs.get_mapped(self.LOOKDEV_INPUT)
-            except flow.MappedNameError:
-                project = self.root().project()
-                if isinstance(self._asset, CharTask):
-                    render_settings = project.common_resources.lookdev_render_set_character
-                else:
-                    render_settings = project.common_resources.lookdev_render_set
-                lookdev_set = self.inputs.add_input_from_file(render_settings,
-                                                              self.LOOKDEV_INPUT)
-            lookdev_set.namespace.set("Lookdev Set")
-            if len(self.outputs.mapped_names()) < 2:
-                self.get_product_of_type(LookdevBlenderProduct, create=True)
-                # Didn't create the FBX Modelling automatically, it will be reimplement with templates
-                # self.get_product_of_type(BlenderModellingFBX, create=True)
+            return
+
+        if len(self.outputs.mapped_names()) < 2:
+            self.get_product_of_type(self.get_default_product_type(), create=True)
 
     @classmethod
     def enabled_casting_actor_types(cls):
         from .actors import (
-            BlenderActorRenderHI, BlenderActorRenderMD, BlenderActorRenderLO,
-            BlenderActorRenderProxy, BlenderActorRenderUHI
+            BlenderActorRenderHI,
+            BlenderActorRenderLO,
+            BlenderActorRenderMD,
+            BlenderActorRenderProxy,
+            BlenderActorRenderUHI,
         )
         return [
             BlenderActorRenderHI, BlenderActorRenderMD, BlenderActorRenderLO,
@@ -112,7 +156,8 @@ class LookdevTask(AssetDispatcherTask):
         return [BlenderLookdevWork]
 
     def get_default_work_type(self, for_basename=''):
-        return BlenderLookdevWork
+        main_dcc = self.root().project().settings.global_settings.main_dcc.get()
+        return globals()["{}LookdevWork".format(main_dcc.capitalize())]
 
     def get_default_product_type(self):
         from . import SetTask
@@ -126,24 +171,24 @@ class LookdevTask(AssetDispatcherTask):
                 LookdevBlenderProduct, BlenderSceneDescription, BlenderAttributesJsonProduct]
 
     def _create_lookdev_outputs(self, from_work):
-        self.ensure_product_from_work(from_work, LookdevBlenderProduct, wait_timeout=7)
+        self.ensure_product_from_work(from_work, self.get_default_product_type(), wait_timeout=7)
         self.ensure_product_from_work(from_work, BlenderModellingFBX, wait_timeout=8)
 
     def on_validate(self, validated):
         import threading
+
         from . import SetTask
         from .actors import (
-            ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaGPUActor,
-            MayaAnimActor,
+            ActorizationTask,
             BlenderActorRenderHI,
-            BlenderActorRenderMD,
             BlenderActorRenderLO,
+            BlenderActorRenderMD,
+            BlenderActorRenderMDHI,
             BlenderActorRenderMDLO,
-            BlenderActorRenderMDHI
-        , SceneDescriptionActor
+            SceneDescriptionActor,
         )
 
-        super(LookdevTask, self).on_validate(validated)
+        super(BlenderLookdevTask, self).on_validate(validated)
         if isinstance(self._asset, SetTask):
             if isinstance(validated, BlenderLookdevWork):
                 self.ensure_product_from_work(validated, BlenderSceneDescription, wait_timeout=2)
@@ -174,3 +219,7 @@ class LookdevTask(AssetDispatcherTask):
         output_file = job.attributeGetString("BLENDEROUTPUTFILE")
         basename = os.path.splitext(output_file)[0]
         return basename
+
+
+class LookdevTask(BlenderLookdevTask):
+    pass

@@ -4,28 +4,23 @@
 import logging
 
 from kabaret import flow
+
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.utils import copy_child
+from smks_studio.flow.burrow.project.asset.turn import AssetTurns
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-
-from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, AddProductConnectAction, ProductRefInput
-
-from smks_studio.flow.common.task.product_task import ProductTask
-from smks_studio.flow.supa_nexus.dpa.file.product import BaseProduct
 from smks_studio.flow.burrow.project.dispatcher import DispatcherTaskMixin
+from smks_studio.flow.common.task.product_task import ProductTask
+from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, AddProductConnectAction, ProductRefInput
+from smks_studio.flow.supa_nexus.dpa.file.product import BaseProduct
 
 
 class AddAssetAsInputConnectAction(flow.ConnectAction):
-
     _inputs = flow.Parent()
 
     def accept_label(self, objects, urls):
         from . import Asset
         from ..casting import CastingItem
-        from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
-        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
-
 
         files = []
         for o in objects:
@@ -57,7 +52,6 @@ class AddAssetAsInputConnectAction(flow.ConnectAction):
 
 
 class UpdateInputsFromCastingAction(SmksAction):
-
     _inputs = flow.Parent()
     _task = flow.Parent(2)
     _asset = flow.Parent(4)
@@ -74,7 +68,6 @@ class UpdateInputsFromCastingAction(SmksAction):
 
 
 class TaskChoice(flow.values.ChoiceValue):
-
     _tasks = flow.Parent(4)
     _task = flow.Parent(3)
     _inputs = flow.Parent(2)
@@ -143,7 +136,6 @@ class GeometryOutputChoice(flow.values.ChoiceValue):
 
 
 class AddGeometryInput(SmksAction):
-
     ICON = "model"
 
     _inputs = flow.Parent()
@@ -152,6 +144,9 @@ class AddGeometryInput(SmksAction):
     source_task = flow.Param('', TaskChoice).watched()  # type: TaskChoice
     geometry = flow.Param('', GeometryOutputChoice)  # type: GeometryOutputChoice
     namespace = flow.Param('')
+    replace_current_input = flow.BoolParam(True).watched("If checked, the "
+                                                         "current geometry input"
+                                                         "will be replaced by this new one")
 
     DEFAULT_MESSAGE = "Add Geometry Input from the choosen task :"
     OK = "Add"
@@ -168,20 +163,28 @@ class AddGeometryInput(SmksAction):
                     id_number += 1
             self.namespace.set("{}{:03d}".format(task_name, id_number))
 
-
-
     def run(self, button):
+        from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
+        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
+
         if button is self.CANCEL:
             return
+
+        replace = self.replace_current_input.get()
+        mod_types = (MayaModAlembic, ModAlembic, BlenderModellingFBX)
 
         # Check if the input already exists
         for object_input in self._inputs.mapped_items():
             if isinstance(object_input, ProductRefInput):
-                if object_input.product.get() == self.geometry.get_output():
+                product = object_input.product.get()
+                if replace and isinstance(product, mod_types):
+                    self._inputs.remove(object_input.name())
+                elif product == self.geometry.get_output():
                     self.message.set("{} <br/> <font color='orange'>  "
                                      "<b> Output {} already exists in your"
                                      "task inputs</b></font>".format(self.DEFAULT_MESSAGE,
-                                                                    self.geometry.get()))
+                                                                     self.geometry.get()))
                     return self.get_result(close=False)
 
         input = self._inputs.add_input_from_product(self.geometry.get_output())
@@ -210,7 +213,7 @@ class AddAssetProductConnectAction(AddProductConnectAction):
                 for input_object in self._inputs.mapped_items():
                     if isinstance(input_object, ProductRefInput):
                         if input_object.product.get() == product:
-                            logging.getLogger("kabaret.smks_studio")\
+                            logging.getLogger("kabaret.smks_studio") \
                                 .info("{} has not been added because "
                                       "it already exists in inputs".format(product.name()))
                             already_exists = True
@@ -338,9 +341,10 @@ class AssetInputs(Inputs):
 
 
 class AssetProductTask(ProductTask):
-
+    _tasks = flow.Parent()
     _asset = flow.Parent(2)
     inputs = copy_child(ProductTask.inputs, AssetInputs)
+    turns = flow.Child(AssetTurns).ui(expanded=True)
 
     def __init__(self, parent, name):
         super(AssetProductTask, self).__init__(parent, name)
@@ -349,10 +353,6 @@ class AssetProductTask(ProductTask):
             work_type = self.get_default_work_type()
             if work_type:
                 self.works.add('', work_type)
-        if not self.outputs.mapped_names():
-            product_type = self.get_default_product_type()
-            if product_type:
-                self.outputs.add('', product_type)
 
     @classmethod
     def enabled_casting_actor_types(cls):
@@ -360,6 +360,54 @@ class AssetProductTask(ProductTask):
 
     def get_asset(self):
         return self._asset
+
+    def make_folder_key(self, name):
+        return name.replace('.', '').replace('-', '_')
+
+    def get_render_folder(self, basename, create=True):
+        """
+        For Dispatcher, get the folder object which correspond to the given
+        basename, if it does not exist, it will be created if create is True
+        :param basename:
+        :param create: if True creates the render folder
+        :rtype: smks_studio.flow.burrow.products.images.render.RenderFolder
+        """
+        from smks_studio.flow.burrow.products.images.render import RenderProduct
+
+        name = self.make_folder_key(basename)
+        try:
+            render = self.products.get_mapped(name)
+        except flow.MappedNameError:
+            render_product_type = next(
+                product_type for product_type in self.available_product_types()
+                if issubclass(product_type, RenderProduct)
+            )
+            if create:
+                render = self.products.direct_add_product(name, render_product_type)
+            else:
+                raise KeyError("There is no folder with name %r" % basename)
+        return render.folder
+
+    def get_folder_from_scene_name_and_render_name(self, scene_basename, render_name, create=False):
+        """
+        For Dispatcher, get the render folder for the scene name and the render name
+        :param scene_basename:
+        :param render_name: could be the layer name or the node used to render
+        :param create: if True creates the render folder
+        """
+        basename = self.make_folder_name(scene_basename, render_name)
+        return self.get_render_folder(basename, create)
+
+    def make_folder_name(self, scene_basename, render_name):
+        """
+        For Dispatcher, format the render folder name according to the scene name and
+        write node name
+        :param scene_basename:
+        :param render_name:
+        """
+        if render_name == "All":
+            return "{}-Rendered".format(self.get_default_product_name())
+        return "{}-Rendered_{}".format(self.get_default_product_name(), render_name)
 
     def get_default_work_type(self, for_basename=''):
         from smks_studio.flow.burrow.work_files.maya import MayaWork, MayaBinaryWork
@@ -372,37 +420,11 @@ class AssetProductTask(ProductTask):
     def title(self):
         return "%s %s" % (self._asset.name().title(), self.name().title())
 
-    def get_prod_tracker_task(self):
-
-        from smks_studio.flow.common.prod_trackers import InvalidIDError
-
-        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
-
-        prod_tracker = self.root().project().production_tracker_client()
-        asset = self.get_asset()
-        try:
-            task_dict = prod_tracker.get_asset_task_by_name(
-                task_name=self.name(),
-                asset_name=asset.name(),
-                name_comparator=self.conform_name_for_prod_tracker
-            )
-            return task_dict
-        except InvalidIDError as e:
-            logger.debug(e)
-            return dict()
+    def full_name(self):
+        return "{}_{}".format(self.get_asset().name(), self.name())
 
 
 class AssetDispatcherTask(AssetProductTask, DispatcherTaskMixin):
 
     def on_render_start(self, job_id):
         return self.status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
-
-    def get_prod_tracker_task_id(self):
-        project = self.root().project()
-        prod_tracker = project.production_tracker_client()
-        task_name = self.name()
-        asset = self.get_asset()
-        prod_tracker_task_id = prod_tracker.get_asset_task_by_name(task_name,
-                                                                   asset.name(),
-                                                                   name_comparator=self.conform_name_for_prod_tracker)
-        return prod_tracker_task_id

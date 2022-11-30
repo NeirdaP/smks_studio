@@ -611,7 +611,7 @@ class HoudiniFXWork(HoudiniWork):
         from smks_studio.flow.common.dcc_scripts.houdini import utils
 
         name = self.get_name_from_input(ipt)
-        scale = 1
+        scale = 0.1
 
         if isinstance(ipt, ProductRefInput):
             ipt = ipt.product.get()
@@ -622,7 +622,6 @@ class HoudiniFXWork(HoudiniWork):
             if isinstance(actor, MayaGPUCacheActor):
                 ipt = actor
                 # Set the scale to 0.1 for Gpu Caches
-                scale = 0.1
 
             elif isinstance(actor, MayaLayoutActor):
                 # Here we get the Gpu Cache and connect it to the its related node imported from actor layout baked

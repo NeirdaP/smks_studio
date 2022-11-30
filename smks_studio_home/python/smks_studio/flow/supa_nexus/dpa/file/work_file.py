@@ -17,14 +17,11 @@ from smks_kabaret.flow import (
 from smks_kabaret import flow as smks_flow
 
 from smks_studio.utils.flow_utils import ActionMirror
-
 from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.jobs.local_job import PythonLocalJob, LocalJob, SingleRunningJobs
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
-
 from smks_studio.flow.common.file.file import Versionable
-
 from smks_studio.flow.common.file.versioning import PublishAll
 
 
@@ -38,7 +35,8 @@ class AvailableWorkType(flow.values.ChoiceValue):
     def choices(self):
         from smks_studio.utils.python.string import titlelized
         if not self.choices_dict:
-            self.choices_dict = dict((titlelized(type.__name__), type) for type in self._task.available_work_types())
+            self.choices_dict = dict(
+                (titlelized(type.__name__), type) for type in self._task.available_work_types())
             default = self._task.get_default_work_type()
             if default:
                 self.set(titlelized(default.__name__))
@@ -197,7 +195,8 @@ class SanityCheckerAction(SmksAction):
         return False
 
     def run(self, button):
-        import smks_studio.flow.common.dcc_scripts.maya.unit_test.sanitychecker_maya as sanitychecker_maya
+        import \
+            smks_studio.flow.common.dcc_scripts.maya.unit_test.sanitychecker_maya as sanitychecker_maya
         category = self._task.title().split(' ')[-1]
         sanitychecker_maya.launch_ui(category=category)
 
@@ -282,7 +281,9 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
     initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
     edit = flow.Child(EditFile).ui(hidden=True)  # Hidden for non-contextual menu
-    QA = flow.Child(QAGroup).ui(hidden=True)  # Maybe change the name in the futur (e.g: Sanity Check, Sanity Status)
+
+    # Maybe change the name in the futur (e.g: Sanity Check, Sanity Status)
+    QA = flow.Child(QAGroup).ui(hidden=True)
     publish = flow.Child(PublishAll)
 
     with flow.group("Versioning"):
@@ -343,8 +344,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         elif relation is BaseWork.inject_file:
             return self.file.inject_file.oid()
 
-    def get_direct_read_path(self):
-        return self.file.get_direct_read_path()
+    def get_direct_read_path(self, revision_path=False, in_repo=False):
+        return self.file.get_direct_read_path(revision_path, in_repo)
 
     def get_environment_namespace(self):
         return self._task.get_environment_namespace()
@@ -486,7 +487,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
                 # TODO: check a way to wait a certain time for a job but not too long according to the
                 # complexity of the product generation (use -2 to use Product default wait time ?)
                 try:
-                    session.cmds.Flow.call(parent_oid, "update_from_source", [self], dict(wait_timeout=20))
+                    session.cmds.Flow.call(parent_oid, "update_from_source", [self],
+                                           dict(wait_timeout=20))
                 except Exception as e:
                     import traceback
                     logging.getLogger("kabaret.smks_studio.burrow").debug(traceback.format_exc())
@@ -506,9 +508,6 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
     def get_scarf_test_types(self):
         return [NoQATest]
-
-    def get_task(self):
-        return self._task
 
 
 class Work(BaseWork):
@@ -633,6 +632,16 @@ class Works(SmksMap, FolderMixin):
         new_entry.file._basename.set(new_entry.basename.get())
         return new_entry
 
+    def mapped_names(self, page_num=0, page_size=None):
+        names = super(Works, self).mapped_names(page_num, page_size)
+        filtered = list()
+        for name in names:
+            object_type = self._get_mapped_item_type(name)
+            if object_type in self._task.available_work_types():
+                filtered.append(name)
+
+        return filtered
+
 
 class FolderWork(Work):
     ICON = 'folder'
@@ -645,7 +654,3 @@ class FolderWork(Work):
         if issubclass(File, default_type):
             return ReviewableFolder
         return super(FolderWork, self)._injection_provider(slot_name, default_type)
-
-    # def on_validate(self, file):
-    #     self.folder.update_products_list()
-    #     super(FolderWork, self).on_validate(file)

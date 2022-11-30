@@ -4,6 +4,7 @@ Utils to manipulate files and paths
 
 import fnmatch
 import os
+import re
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png', '.tx', '.ico']
 VID_EXTS = ['.mp4', '.avi', '.mov', '.mkv', '.webm']
@@ -443,6 +444,13 @@ def get_ffmpeg_sequence_pattern(frame_path):
     return frame_path
 
 
+def ffmpeg_sequence_pattern_to_regex(ffmpeg_pattern):
+    """
+    Converts a ffmpeg sequence pattern into a regular expression
+    Ex: frame.%04d.exr -> frame.[0-9]{4}.exr
+    """
+    return re.sub(r"%0(\d)d", r"[0-9]{\1}", ffmpeg_pattern)
+
 def get_sequence_glob_pattern(frame_path):
     matcher = seq_matcher()
     match = matcher.search(frame_path)
@@ -487,6 +495,33 @@ def get_app_data_folder(subfolder=''):
     except OSError:
         pass
     return folder
+
+
+def find_program_folder(sub_folder):
+    """
+    Seek the sub_folder into some folder intended for softwares.
+    For now at supamonks it should into one of these:
+    C:/software, C:/, D:/, Windows program folders, I:/bin
+
+    :param sub_folder:
+    :return: if a folder is found, return its path, empty string otherwise
+    """
+    import platform
+
+    system = platform.system().lower()
+    if 'win' in system:
+        folders = [
+            "C:\\software", "D:\\", "C:\\", os.environ["PROGRAMDATA"],
+            os.environ["PROGRAMFILES(X86)"], "I:\\bin"
+        ]
+    else:
+        raise NotImplementedError("Not implemented this OS")
+
+    for f in folders:
+        folder = os.path.join(f, sub_folder)
+        if os.path.exists(folder):
+            return folder
+    return ""
 
 
 def open_file_manager(filepath):

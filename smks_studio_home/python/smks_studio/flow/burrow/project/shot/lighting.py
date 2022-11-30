@@ -9,6 +9,11 @@ from kabaret import flow
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow import indexed_relation
 from smks_kabaret.utils import copy_child
+# Work file
+from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
+from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
+from smks_studio.flow.burrow.work_files.maya.lighting import MayaLightingWork, MayaPreLightingWork
+
 # Product
 from smks_studio.flow.burrow.products.blender import BlenderProduct
 from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
@@ -22,11 +27,18 @@ from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, B
 from smks_studio.flow.burrow.project.shot import CameraTask
 from smks_studio.flow.burrow.project.shot.shot_task import ShotDispatcherTask, ShotInputs
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
+from smks_studio.flow.common.task.status import TaskTracker
+from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
+from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
+from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
+from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
 from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
 # Work file
 from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
 from smks_studio.flow.common.task.status import SmksTaskStatusChoice
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+from smks_kabaret.flow import indexed_relation
 
 
 class GetKeyLights(SmksAction):
@@ -76,76 +88,25 @@ class BaseLightingInputs(ShotInputs):
     add_anim_inputs = flow.Child(AddAnimInputs)
 
 
+class LightingTaskTracker(TaskTracker):
+
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        lighting = prod_tracker.lighting_task_name.get()
+        lighting_render = prod_tracker.lighting_render_task_name.get()
+
+        return [lighting, lighting_render]
+
+
 class BaseLightingTask(ShotDispatcherTask):
     inputs = copy_child(ShotProductTask.inputs, BaseLightingInputs).ui(show_filter=True)
-
-    @classmethod
-    def enabled_casting_actor_types(cls):
-        return [BlenderActorRenderMD, BlenderActorRenderHI, BlenderActorRenderMDLO,
-                BlenderActorRenderMDHI, BlenderActorRenderLO, BlenderActorRenderUHI,
-                SceneDescriptionActor]
-
-    def available_work_types(self):
-        return [BlenderLightingWork, BlenderConfoAnimWork, ]
-
-    def get_default_work_type(self, for_basename=''):
-        return BlenderConfoAnimWork
-
-    def available_product_types(self):
-        return [BlenderProduct, BlenderLightingRenderProduct]
-
-    def get_default_product_type(self):
-        return BlenderProduct
+    task_tracker = indexed_relation(flow.Child(LightingTaskTracker), 1)
 
     def allow_bab(self):
         return True
 
-    def copy_fx_cache(self, fx_cache, blender_work, blender_product):
-        from smks_studio.utils.file import file_modification_date
-
-        last_product_version = blender_work.file.get_valid_versions()[-1]
-        last_work_version = fx_cache.file.get_valid_versions()[-1]
-
-        vs_system = self.root().project().versioning_system()
-
-        work_revision = vs_system.get_version_revision(fx_cache.file, last_work_version)
-        vs_system.add_version_to_revision(fx_cache.file, last_product_version, work_revision)
-
-        product_name = blender_product.file.path_basename()
-
-        new_FX_product = self.get_product_of_type(FXCacheProduct, create=True)
-        new_FX_product.basename.set('blendcache_%s' % product_name.split('.')[0])
-
-        if fx_cache.file.can_publish()[0]:
-            fx_cache.file.do_publish('Auto publish from scene validation')
-
-        work_path = fx_cache.get_direct_read_path()
-        product_path = new_FX_product.file_path()
-
-        work_fxs = os.listdir(work_path)
-
-        if work_fxs:
-            if file_modification_date(os.path.join(work_path, work_fxs[0])) > file_modification_date(product_path):
-                shutil.copytree(work_path, product_path, dirs_exist_ok=True)
-                new_FX_product.file.do_publish('Copy cache from %s' % fx_cache.basename.get(), True)
-
     def get_prod_tracker_render_task_name(self):
         return self.root().project().admin.production_tracker.lighting_render_task_name.get()
-
-    def on_validate(self, product):
-        super(BaseLightingTask, self).on_validate(product)
-
-        if isinstance(product, BlenderLightingWork):
-            self.get_product_of_type(BlenderLightingRenderProduct, create=True)
-
-            new_product = self.get_product_of_type(BlenderProduct, create=True, strict=True)
-            new_product.main_source.set(product)
-            new_product.generate(force=True, do_publish=True, do_validate=True)
-
-            fx_cache = self.get_work_of_type(FXCacheWork)
-
-            if fx_cache:
-                self.copy_fx_cache(fx_cache, product, new_product)
 
     def send_product_to_task(self, product, task_types=None):
 
@@ -165,6 +126,14 @@ class BaseLightingTask(ShotDispatcherTask):
             elif isinstance(product, MayaActorLayoutBaked):
                 input.namespace.set(product.assets_linked.get())
 
+    def on_render_start(self, job_id):
+        """
+        Function called when dispatcher starts rendering
+        :param int job_id: dispatcher's job id
+        """
+        tracker_task = self.task_tracker.get_tracked_tasks()[0]
+        tracker_task.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
+
 
 class ConfoAnimTask(BaseLightingTask):
     TYPENAME = 'Confo Anim'
@@ -176,9 +145,6 @@ class ConfoAnimTask(BaseLightingTask):
         if blast:
             blast.main_source.set(None)
         self.lighting_requirements = 0
-
-    def available_product_types(self):
-        return super(ConfoAnimTask, self).available_product_types() + [BlenderBlastProduct]
 
     def available_work_types(self):
         return [BlenderLightingWork, BlenderConfoAnimWork]
@@ -217,7 +183,7 @@ class ConfoAnimTask(BaseLightingTask):
         if isinstance(product, BlenderActorsAttributesJsonProduct):
             self.lighting_requirements += 1
 
-            for task_type in (LightingTask):
+            for task_type in (BlenderLightingTask):
                 next_task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
                 next_task.inputs.add_input_from_product(product)
 
@@ -227,14 +193,14 @@ class ConfoAnimTask(BaseLightingTask):
                             next_task.inputs.remove(input.name())
 
         if type(product) is BlenderProduct:
-            for task_type in (LightingTask):
+            for task_type in (BlenderLightingTask):
                 next_task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
                 work = next_task.get_default_work(create=True)
                 work.main_source.set(product)
                 self.lighting_requirements += 1
 
         if isinstance(product, FXCacheProduct):
-            next_task = self.get_shot().get_task_of_type(LightingTask, create=True, strict=True)
+            next_task = self.get_shot().get_task_of_type(BlenderLightingTask, create=True, strict=True)
             work = next_task.get_work_of_type(FXCacheWork, create=True)
             work.main_source.set(product)
             work_path = work.file_path()
@@ -247,11 +213,11 @@ class ConfoAnimTask(BaseLightingTask):
         if self.lighting_requirements >= 2:  # Need at least the ActorAttributesJSON and a BlenderProduct
 
             # Generate Lighting
-            for task_type in (LightingTask):
+            for task_type in (BlenderLightingTask):
                 next_task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
                 next_task.inputs.update_from_casting()
 
-                if task_type is LightingTask:
+                if task_type is BlenderLightingTask:
                     keyshot_product = self._shot.get_keyshot_task_product(next_task)
                     if keyshot_product:
                         next_task.inputs.add_input_from_product(keyshot_product)
@@ -272,43 +238,99 @@ class ReinitRenderProductsAction(SmksAction):
         self._task.outputs.touch()
 
 
-class LightingTaskStatusChoice(SmksTaskStatusChoice):
+class MayaPreLightingTask(BaseLightingTask):
+    TYPENAME = "PreLighting"
+    ICON = "lighting"
 
-    def prod_tracker_task_dict(self):
-        task_name = self.root().project().admin.production_tracker.lighting_task_name.get()
-        return self.get_prod_tracker_task_from_name(task_name)
+    def available_work_types(self):
+        return [MayaPreLightingWork]
+
+    def get_default_work_type(self, for_basename=''):
+        return MayaPreLightingWork
+
+    def available_product_types(self):
+        return []
+
+    def default_product(self):
+        return None
+
+    def get_default_product_type(self):
+        return None
 
 
-class LightingRenderTaskStatusChoice(SmksTaskStatusChoice):
+class MayaLightingTask(BaseLightingTask):
+    TYPENAME = "Lighting"
+    ICON = "lighting"
 
-    def prod_tracker_task_dict(self):
-        task_name = self.root().project().admin.production_tracker.lighting_render_task_name.get()
-        return self.get_prod_tracker_task_from_name(task_name)
+    def available_work_types(self):
+        return [MayaLightingWork]
+
+    def get_default_work_type(self, for_basename=''):
+        return MayaLightingWork
+
+    def get_output_basename(self, job):
+        output_file = job.attributeGetString("BLENDEROUTPUTFILE")
+        basename = os.path.splitext(output_file)[0]
+        return basename
+
+    def default_images_product(self):
+        return self.get_product_of_type(BlenderLightingRenderProduct, create=True)
 
 
-class LightingTask(BaseLightingTask):
+class BlenderLightingTask(BaseLightingTask):
     TYPENAME = 'Lighting'
     TASK_SHORT_TYPE = "LGT"
     ICON = 'lighting'
-    status = indexed_relation(flow.Param("", LightingTaskStatusChoice).ui(label="Lighting", hidden=True), 1)
-    render_status = indexed_relation(flow.Param("", LightingRenderTaskStatusChoice).ui(label="Render", hidden=True), 1)
-    reinit_render_products = flow.Child(ReinitRenderProductsAction)
 
     with flow.group("Pipe Stuff"):
         get_keylight = flow.Child(GetKeyLights)
+
+    def copy_fx_cache(self, fx_cache, blender_work, blender_product):
+        from smks_studio.utils.file import file_modification_date
+
+        last_product_version = blender_work.file.get_valid_versions()[-1]
+        last_work_version = fx_cache.file.get_valid_versions()[-1]
+
+        vs_system = self.root().project().versioning_system()
+
+        work_revision = vs_system.get_version_revision(fx_cache.file, last_work_version)
+        vs_system.add_version_to_revision(fx_cache.file, last_product_version, work_revision)
+
+        product_name = blender_product.file.path_basename()
+
+        new_FX_product = self.get_product_of_type(FXCacheProduct, create=True)
+        new_FX_product.basename.set('blendcache_%s' % product_name.split('.')[0])
+
+        if fx_cache.file.can_publish()[0]:
+            fx_cache.file.do_publish('Auto publish from scene validation')
+
+        work_path = fx_cache.get_direct_read_path()
+        product_path = new_FX_product.file_path()
+
+        work_fxs = os.listdir(work_path)
+
+        if work_fxs:
+            if file_modification_date(os.path.join(work_path, work_fxs[0])) > file_modification_date(product_path):
+                shutil.copytree(work_path, product_path, dirs_exist_ok=True)
+                new_FX_product.file.do_publish('Copy cache from %s' % fx_cache.basename.get(), True)
+
+    def available_product_types(self):
+        return [BlenderProduct, BlenderLightingRenderProduct]
+
+    def get_default_product_type(self):
+        return BlenderProduct
+
+    @classmethod
+    def enabled_casting_actor_types(cls):
+        return [BlenderActorRenderMD, BlenderActorRenderHI, BlenderActorRenderMDLO,
+                BlenderActorRenderMDHI, BlenderActorRenderLO, BlenderActorRenderUHI,
+                SceneDescriptionActor]
 
     def available_work_types(self):
         return [BlenderLightingWork]
 
     def get_default_work_type(self, for_basename=''):
         return BlenderLightingWork
-
-    def on_render_start(self, job_id):
-        """
-        Function called when dispatcher starts rendering
-        :param int job_id: dispatcher's job id
-        """
-        self.render_status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
 
     def get_output_basename(self, job):
 
@@ -326,8 +348,7 @@ class LightingTask(BaseLightingTask):
         """
         from smks_studio.flow.burrow.project.shot.comp import CompTask
 
-        super(LightingTask, self).on_validate(product)
-        comp_task = None
+        super(BlenderLightingTask, self).on_validate(product)
 
         if isinstance(product, RenderProduct):
             # when validate blender product send render product to comp

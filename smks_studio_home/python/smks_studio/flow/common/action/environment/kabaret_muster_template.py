@@ -123,7 +123,7 @@ class ShellTemplate(MTemplateAPI.MTemplate):
                 else:
                     job_name = "Server"
                 now = datetime.now().strftime('Muster_%Y_%m_%d_%Hh%M')
-                log_folder = r'L:\__TEMP__\fire\muster\%s\%s' % (job_name, platform.node())
+                log_folder = r'L:\__TEMP__\fire\dispatcher\%s\%s' % (job_name, platform.node())
                 try:
                     os.makedirs(log_folder)
                 except OSError:

@@ -2,6 +2,7 @@
 Module which describe a task using DPA system (product/conso)
 # TODO: move supa_nexus.dpa here
 """
+import logging
 import os
 import shutil
 
@@ -9,8 +10,9 @@ from kabaret import flow
 
 from smks_kabaret import flow as smks_flow
 from smks_kabaret.flow import indexed_relation
+from smks_studio.flow.burrow.project.admin import ConnectTaskToProdTrackerAction
 from smks_studio.flow.common.file.path import FileMixin, FolderMixin
-from smks_studio.flow.common.task.status import SmksTaskStatusChoice
+from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import Inputs
 from smks_studio.flow.supa_nexus.dpa.file.product import Products
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Works
@@ -263,8 +265,8 @@ class ProductTask(Task):
     _tasks = flow.Parent()
     _group = flow.Parent(2)
     _references = flow.Child(References).ui(inline_view=True, expanded=True)  # Maybe useless so we hide it for now
-
-    status = indexed_relation(flow.Param("", SmksTaskStatusChoice).ui(hidden=True), 1)
+    task_tracker = indexed_relation(flow.Child(TaskTracker), 1)
+    connect_to_prod_tracker_action = flow.Child(ConnectTaskToProdTrackerAction)
     works = flow.Child(Works).ui(expanded=True)
     inputs = flow.Child(Inputs).ui(expanded=False)
     outputs = flow.Child(Products).ui(expanded=False)
@@ -274,9 +276,19 @@ class ProductTask(Task):
     def __init__(self, parent, name):
         super(ProductTask, self).__init__(parent, name)
         self.products = self.outputs
-        if isinstance(self.status, SmksTaskStatusChoice):
-            if self.status.is_task_connected():
-                self.status.set_task_status_from_prod_tracker()
+
+        # Change task type depending on available task types of task group
+        task_type = self._group.task_types.get(self.name())
+        if task_type and task_type is not type(self):
+            logging.getLogger("kabaret.smks_studio").debug("Task {} is of type {}, changing to {}".format(
+                self.name(),
+                self,
+                task_type
+            ))
+            self._tasks.change_type(self.name(), task_type)
+
+            # Clear inputs in case the new task type does not super previous inputs
+            self.inputs.clear()
 
     @classmethod
     def register_work_file_class(cls, work_file_class):
@@ -367,6 +379,9 @@ class ProductTask(Task):
     def get_default_work_type(self, for_basename=''):
         return None
 
+    def available_input_types(self):
+        return self.AVAILABLE_INPUT_TYPES
+
     def get_default_work(self, create=False):
         type = self.get_default_work_type()
         if type is not None:
@@ -440,16 +455,6 @@ class ProductTask(Task):
             return job
         return None
 
-    def get_prod_tracker_task(self):
-        """
-        Override this by returning the prod tracker dict you want to associate with this task
-        Returning an empty dict will make the task disconnected from prod tracker
-        :return: prod tracker's task dict
-        :rtype: dict
-        """
-
-        return dict()
-
     @classmethod
     def conform_name_for_prod_tracker(cls, smks_task_name, prod_tracker_task_name):
         """
@@ -465,8 +470,24 @@ class ProductTask(Task):
         """
         return smks_task_name.lower().replace("_", " ") == prod_tracker_task_name.lower().replace("_", " ")
 
-    def get_prod_tracker_id(self):
-        return self._prod_tracker_id.get()
+    def full_name(self):
+        """
+        Implement this by returning the conformed name of the entire path of the task
+        Can be used for scene names for example
+        """
+        raise NotImplementedError()
 
-    def set_prod_tracker_id(self, prod_tracker_id):
-        self._prod_tracker_id.set(prod_tracker_id)
+    def connect_to_prod_tracker(self):
+
+        self.task_tracker.connect_to_prod_tracker()
+
+    def get_prod_tracker_id(self):
+        return self.task_tracker.get_tracked_tasks()[0].get_prod_tracker_id()
+
+
+
+
+
+
+
+

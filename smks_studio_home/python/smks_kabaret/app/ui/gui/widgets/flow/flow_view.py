@@ -43,6 +43,13 @@ class SmksFlowPage(FlowPage):
 
         self._source_view_id = None
 
+    def receive_event(self, event, data):
+
+        if event == "flow_touched":
+            oid = data["oid"]
+            self.custom_page_host.dispatch_touch_event(oid)
+            self.form.dispatch_touch_event(oid)
+
     def show_action_dialog(self, action_oid):
         if not self.session.cmds.Flow.action_needs_dialog(action_oid):
             self.run_action(action_oid, None)
@@ -67,7 +74,6 @@ class SmksFlowPage(FlowPage):
             size = self.custom_page_host.sizeHint()
         size.setHeight(size.height()+self.nav_bar.sizeHint().height())
         return size
-
 
 class DialogPage(SmksFlowPage):
 

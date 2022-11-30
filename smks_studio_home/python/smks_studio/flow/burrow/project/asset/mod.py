@@ -7,6 +7,7 @@ import os
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import indexed_relation
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
@@ -14,6 +15,7 @@ from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import AddToBKSNAction, RemoveFromBKSNAction
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.common.file.maya import MayaBinaryScene
+from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from .asset_task import AssetProductTask, AssetInputs
@@ -237,9 +239,9 @@ class AddForModInput(SmksAction):
     OK = "Add"
 
     def allow_context(self, context):
-        from .lookdev import LookdevTask
+        from .lookdev import BlenderLookdevTask
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        lookdev = self._tasks.get_task_of_type(LookdevTask)
+        lookdev = self._tasks.get_task_of_type(BlenderLookdevTask)
         if lookdev:
             fbx = lookdev.get_product_of_type(BlenderModellingFBX)
             if fbx:
@@ -278,12 +280,20 @@ class MayaModWork(MayaWork):
         return self._maya_context
 
 
+class ModTaskTracker(TaskTracker):
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        mod = prod_tracker.modeling_task_name.get()
+
+        return [mod]
+
+
 class ModTask(AssetProductTask):
     USE_ASSET_CASTING = True
     TYPENAME = 'Mod'
     TASK_SHORT_TYPE = "MOD"
     ICON = 'mod'
-
+    task_tracker = indexed_relation(flow.Child(ModTaskTracker), 1)
     inputs = copy_child(AssetProductTask.inputs, ModInputs)
 
     @classmethod
@@ -315,3 +325,4 @@ class ModTask(AssetProductTask):
 
         if isinstance(product, MayaWork) or isinstance(product, BlenderWork):
             self.ensure_product_from_work(product, ModAlembic)
+

@@ -1,17 +1,14 @@
-from qtpy import QtWidgets, QtGui, QtCore
 from kabaret.app.ui.gui.widgets import event_filters
 from kabaret.app.ui.gui.widgets.editors import editor_factory
 from kabaret.app.ui.gui.widgets.flow.flow_field import ObjectActionsMenu
-from kabaret.app import resources
-
 from kabaret.app.ui.gui.widgets.flow.flow_form import (
-    FlowForm, MapField,
-    ObjectField, ObjectSummary, ReferencesField,
+    FlowForm, ObjectField, ObjectSummary, ReferencesField,
     ParamField, ParentField, ActionField,
     ConnectionField, GroupField, ErrorField
 )
+from qtpy import QtWidgets, QtCore
 
-from .flow_field import ActionsMenu, SmksActionsMenuButton, SmksSpaceField
+from .flow_field import SmksActionsMenuButton, SmksSpaceField
 from .map_field import SmksMapField
 
 
@@ -126,10 +123,12 @@ class SmksParamField(ParamField):
 
     def update_content(self):
         super(SmksParamField, self).update_content()
+        self.ui_config = self.session.cmds.Flow.get_object_ui(self.oid)
         tooltip = self.ui_config.get("tooltip")
         tooltip = tooltip if tooltip is not None else "No Tooltip, ask the dev to add it !"
         self.setToolTip(0, tooltip)
         self.setToolTip(1, tooltip)
+        self.setIcon(0, self._get_config_icon())
 
     def build(self):
         """
@@ -184,9 +183,13 @@ class SmksParamField(ParamField):
 
         self._editor.update()
 
+    def _get_value_and_choices(self):
+        choices = self.session.cmds.Flow.get_value_choices(self.oid)
+        value = self._get_value()
+        return value, choices
+
 
 class SmksFlowForm(FlowForm):
-
     form_building_ended = QtCore.Signal()
 
     NO_GROUP = "_None_"
@@ -201,6 +204,12 @@ class SmksFlowForm(FlowForm):
         self._current_builds = set()
         self._built = dict()
 
+    def dispatch_touch_event(self, oid):
+        root = self.invisibleRootItem()
+        for i in range(root.childCount()):
+            item = root.child(i)
+            item.on_touch_event(oid=oid)
+
     def create_field(self, parent_item, related_oid, name,
                      relation_type, is_action, is_map, ui_config):
         session = self.page.session
@@ -212,7 +221,7 @@ class SmksFlowForm(FlowForm):
 
         if relation_type in ('Param', 'Computed'):
             field = SmksParamField(parent_item, session,
-                               related_oid, ui_config)
+                                   related_oid, ui_config)
             if relation_type == 'Computed':
                 field.set_read_only()
             field.update_content()
@@ -316,6 +325,7 @@ class SmksFlowForm(FlowForm):
     def _build(self, oid, parent_item):
         if parent_item is self and not self.topLevelItemCount():
             self._built.clear()
+            self._current_builds.clear()
 
         if oid in self._current_builds:  # avoid duplicates when refresh while building
             return

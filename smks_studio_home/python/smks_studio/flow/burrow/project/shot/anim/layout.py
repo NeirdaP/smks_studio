@@ -25,6 +25,8 @@ from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.burrow.project.asset import CameraAsset
 from smks_studio.flow.common.action.maya_client_actions import ShowPlayBlastManager
 from smks_studio.flow.burrow.project.shot.anim import BaseMayaContextTools
+from smks_kabaret.flow import indexed_relation
+from smks_studio.flow.common.task.status import TaskTracker
 
 
 class ShowKabaretEditShotAction(SmksAction):
@@ -161,10 +163,20 @@ class MayaLayoutWork(BaseMayaAnimWork):
             self.create_n_import_camera(camera_parent, messager)
 
 
+class LayoutTaskTracker(TaskTracker):
+
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        layout = prod_tracker.layout_task_name.get()
+
+        return [layout]
+
+
 class LayoutTask(BaseAnimTask):
     TYPENAME = 'Layout'
     TASK_SHORT_TYPE = "LYT"
 
+    task_tracker = indexed_relation(flow.Child(LayoutTaskTracker), 1)
     edit_shot = flow.Child(ShowKabaretEditShotAction)
     split = flow.Child(SplitMirror)
 

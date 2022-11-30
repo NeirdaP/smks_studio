@@ -3,17 +3,17 @@ Video utils
 Especially contains :class:`ConvertVideo` which abstract ffmpeg usage.
 Also contains video player actions.
 """
-import os
 import logging
-import tempfile
-from datetime import datetime
+import os
 import platform
 import subprocess
+import tempfile
+import time
+from datetime import datetime
 
 from kabaret import flow
-from kabaret.app import resources
 
-from .edit_action import EditAction, ExtensionBasedEditAction
+from .edit_action import EditAction
 
 
 class _Player(EditAction):
@@ -216,7 +216,6 @@ class ConvertAudioSamples(flow.values.ChoiceValue):
 
 
 class RemoveConversionParameters(flow.Action):
-
     _parameters = flow.Parent()
     _param_map = flow.Parent(2)
     _grant_parent = flow.Parent(3)
@@ -242,7 +241,6 @@ class RemoveConversionParameters(flow.Action):
 
 
 class ConversionParameters(flow.Object):
-
     _presets = flow.Parent()
 
     decode_mode = flow.Param("", DecodeMode)
@@ -281,7 +279,6 @@ class ConversionParameters(flow.Object):
 
 
 class AddExportPresetAction(flow.Action):
-
     _presets = flow.Parent()
 
     preset_name = flow.SessionParam("")
@@ -301,7 +298,6 @@ class AddExportPresetAction(flow.Action):
 
 
 class AddExportPresetConnectAction(flow.ConnectAction):
-
     ICON = ('icons.gui', 'plus-symbol-in-a-rounded-black-square')
 
     _presets = flow.Parent()
@@ -318,7 +314,7 @@ class AddExportPresetConnectAction(flow.ConnectAction):
         if not connectable:
             return None
         return 'Add {}\n here'.format(
-            ', '.join(['"'+o.name()+'"' for o in connectable])
+            ', '.join(['"' + o.name() + '"' for o in connectable])
         )
 
     def run(self, objects, urls):
@@ -326,8 +322,8 @@ class AddExportPresetConnectAction(flow.ConnectAction):
             self._presets.add_preset_from_drag_and_drop(connectable)
         self._presets.touch()
 
-class ConversionPresets(flow.Map):
 
+class ConversionPresets(flow.Map):
     add_preset = flow.Child(AddExportPresetAction)
     _add_preset = flow.Child(AddExportPresetConnectAction)
 
@@ -422,7 +418,9 @@ class ConvertVideo(object):
             if is_image(file):
                 if not pattern_base:
                     pattern = get_ffmpeg_sequence_pattern(file)
-                    pattern_base = pattern.split('.', 1)[0]
+                    # frame number is flagged with string format character
+                    # like %04d
+                    pattern_base = pattern.split('%', 1)[0]
                 if file.startswith(pattern_base):
                     frame = get_frame_id(file)
                     start = min(start, frame) if start >= 0 else frame
@@ -441,7 +439,8 @@ class ConvertVideo(object):
         import re
 
         result = {}
-        process = subprocess.Popen([cls.executable(), '-i', source_path], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        process = subprocess.Popen([cls.executable(), '-i', source_path], stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE)
         output = process.communicate()
         output = (output[0].decode('latin-1'), output[1].decode('latin-1'))
         match = re.search("Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
@@ -550,11 +549,11 @@ class ConvertVideo(object):
         if stream_label[0] != '[':
             stream_label = "[{}]".format(stream_label)
         base_cmd = "{stream_label}drawtext='" \
-                    "fontsize={font_size}:" \
-                    "fontfile={font}:" \
-                    "x={x}:y={y}:" \
-                    "fontcolor={font_color}:" \
-                    "{text_parameter}" \
+                   "fontsize={font_size}:" \
+                   "fontfile={font}:" \
+                   "x={x}:y={y}:" \
+                   "fontcolor={font_color}:" \
+                   "{text_parameter}" \
                    "'{stream_label}"
         return base_cmd.format(
             stream_label=stream_label, font=font.replace(":", "\\:"),
@@ -846,7 +845,6 @@ class ConvertVideo(object):
             pattern = os.path.relpath(pattern, working_directory)
         args += ['-i', pattern]
 
-
         if supa_burnin:
             burnin_logo = resources.get("icons.flow",
                                         "SUPAMONKS-LOGO_small.png")
@@ -900,7 +898,7 @@ class ConvertVideo(object):
                 args += ['-i', sound["path"]]
 
                 source_end = source_end + sound.get("source_end", 0)
-                end_timecode = frames_to_timecode(min(source_end-source_start, duration), frame_rate)
+                end_timecode = frames_to_timecode(min(source_end - source_start, duration), frame_rate)
                 if sum(end_timecode) > 1:
                     args += ["-t", str_timecode(end_timecode)]
 
@@ -913,8 +911,7 @@ class ConvertVideo(object):
                      "{output}volume={volume}{output}".format(input=audio_input_names,
                                                               output=audio_output_name,
                                                               nb_sounds=nb_sounds,
-                                                              volume=nb_sounds+1)
-
+                                                              volume=nb_sounds + 1)
 
             filter_complex += mixout
             maps += ['-metadata:s:a', 'language=fra']
@@ -960,7 +957,7 @@ class ConvertVideo(object):
                      '%sk' % int(video_bits_rate * 1.25), "-minrate:v", '%sk' % int(video_bits_rate * 0.75),
                      "-bufsize", '%sk' % int(video_bits_rate * 2)]
         if audio_bits_rate:
-            args += ['-b:a', '%sk'% audio_bits_rate]
+            args += ['-b:a', '%sk' % audio_bits_rate]
         if audio_sampling_frequency:
             args += ['-ar:a', str(audio_sampling_frequency)]
         if double_audio:
@@ -980,12 +977,12 @@ class ConvertVideo(object):
 
     @classmethod
     def build_multi_sequences_conversion_command_args(
-        cls, sequences, destination_path, output_video_format, duration=0, resolution=(0, 0),
-        sound_file="", input_decode_mode="", output_video_codec="", output_pixel_format="",
-        output_encode_mode="", video_bits_rate=0, output_audio_codec="",
-        output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
-        double_audio=False, sounds=None, layer=None, gamma=None,
-        frame_rate=24, working_directory="", verbose=False
+            cls, sequences, destination_path, output_video_format, duration=0, resolution=(0, 0),
+            sound_file="", input_decode_mode="", output_video_codec="", output_pixel_format="",
+            output_encode_mode="", video_bits_rate=0, output_audio_codec="",
+            output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
+            double_audio=False, sounds=None, layer=None, gamma=None,
+            frame_rate=24, working_directory="", verbose=False
     ):
         """
         Build a list of command arguments (including the executable) to execute ffmpeg for
@@ -1162,7 +1159,7 @@ class ConvertVideo(object):
                      '%sk' % int(video_bits_rate * 1.25), "-minrate:v", '%sk' % int(video_bits_rate * 0.75),
                      "-bufsize", '%sk' % int(video_bits_rate * 2)]
         if audio_bits_rate:
-            args += ['-b:a', '%sk'% audio_bits_rate]
+            args += ['-b:a', '%sk' % audio_bits_rate]
         if audio_sampling_frequency:
             args += ['-ar:a', str(audio_sampling_frequency)]
         if double_audio:
@@ -1210,7 +1207,7 @@ class ConvertVideo(object):
                          output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
                          output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
                          double_audio=False, sounds=None, layer=None,
-                         gamma=None, supa_burnin=None):
+                         gamma=None, supa_burnin=None, verbose=False):
         """
         Run a ffmpeg process (with subprocess) for converting an images sequence
         with the given parameters. For most of these parameters, if 0 or empty string are given,
@@ -1228,16 +1225,18 @@ class ConvertVideo(object):
             output_video_codec, output_pixel_format,
             output_encode_mode, video_bits_rate, output_audio_codec, output_audio_samples,
             audio_sampling_frequency, audio_bits_rate, double_audio, sounds=sounds, layer=layer,
-            gamma=gamma, supa_burnin=supa_burnin
+            gamma=gamma, supa_burnin=supa_burnin, verbose=verbose
         )
 
         logging.getLogger('kabaret.smks_studio.file').debug(repr(command_args))
         process = subprocess.Popen(command_args, cwd=os.path.dirname(pattern),
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        out, err = process.communicate()
-        if process.returncode != 0:
-            raise RuntimeError("Export of {} failed ! {}".format(pattern, err))
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   stdin=subprocess.PIPE, shell=True)
+        time.sleep(1)
+        out, err = process.communicate(b"\n")
 
+        if process.returncode != 0:
+            raise RuntimeError("Export of {} failed ! {}".format(pattern, err.decode('utf-8')))
 
     @classmethod
     def convert_multi_sequences(cls, sequences, destination_path, output_video_format, duration=0,
@@ -1245,7 +1244,6 @@ class ConvertVideo(object):
                                 output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
                                 output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
                                 double_audio=False, sounds=None, layer=None, gamma=None):
-        import shutil
         from smks_studio.utils import file as file_utils
 
         logger = logging.getLogger('kabaret.organ.file')
@@ -1268,7 +1266,7 @@ class ConvertVideo(object):
                 pass
             count = len(sequences)
             for i, sequence in enumerate(sequences):
-                logger.info("Downloading images %s...\nprogress:%s" % (sequence['path'], 80*i/count))
+                logger.info("Downloading images %s...\nprogress:%s" % (sequence['path'], 80 * i / count))
                 seq_dir = os.path.dirname(sequence['path'])
                 for file in os.listdir(seq_dir):
                     file_utils.copy_file(os.path.join(seq_dir, file), cwd,
@@ -1277,7 +1275,7 @@ class ConvertVideo(object):
 
             count = len(sounds)
             for i, sound in enumerate(sounds):
-                logger.info("Downloading sounds...\nprogress:%s" % (80+20*i/count))
+                logger.info("Downloading sounds...\nprogress:%s" % (80 + 20 * i / count))
                 seq_dir = os.path.dirname(sound['path'])
                 for file in os.listdir(seq_dir):
                     if file_utils.is_audio(file):
@@ -1308,7 +1306,8 @@ class ConvertVideo(object):
         import subprocess
         args = [cls.executable(), '-hide_banner', '-formats']
         out = subprocess.check_output(args)
-        formats = [format for format in out.decode().replace('\r', '').split('\n') if ' DE ' in format or ' E ' in format]
+        formats = [format for format in out.decode().replace('\r', '').split('\n') if
+                   ' DE ' in format or ' E ' in format]
         formats = [format.replace(' DE ', ' E ').replace(' E ', '').strip() for format in formats]
         result = ['']
         for format in formats:
@@ -1328,7 +1327,8 @@ class ConvertVideo(object):
         import subprocess
         args = [cls.executable(), '-hide_banner', '-pix_fmts']
         out = subprocess.check_output(args)
-        formats = [format for format in out.decode().replace('\r', '').split('\n') if 'IO' in format and ' 3 ' in format]
+        formats = [format for format in out.decode().replace('\r', '').split('\n') if
+                   'IO' in format and ' 3 ' in format]
         formats = [format.strip().split(' ', 1)[1] for format in formats]
         result = ['']
         for format in formats:
@@ -1436,7 +1436,6 @@ class ConvertVideo(object):
 
 
 class ConversionPreset(flow.values.ChoiceValue):
-
     DEFAULT = ""
 
     def choices(self):
@@ -1475,7 +1474,6 @@ class ConversionPreset(flow.values.ChoiceValue):
 
 
 class ConvertVideoAction(EditAction):
-
     EDITOR_NAME = 'FFmpeg'
 
     conversion_preset = flow.Param("", ConversionPreset).watched()
@@ -1543,7 +1541,8 @@ class ConvertVideoAction(EditAction):
                 else:
                     try:
                         seconds = len([filename for filename in os.listdir(path)
-                                       if not filename.startswith('.') and not filename.endswith('.db')]) / int(frame_rate)
+                                       if not filename.startswith('.') and not filename.endswith('.db')]) / int(
+                            frame_rate)
                     except OSError:
                         seconds = 0
                     mins, seconds = ('%02d' % int(seconds / 60)), ('%02d' % (seconds % 60))
@@ -1557,10 +1556,10 @@ class ConvertVideoAction(EditAction):
 
             if width and height:
                 self.export_name.set("%s[%sx%s_%smin%s].%s" % (
-                                     basename, width, height,
-                                     mins, seconds,
-                                     format
-                                     ))
+                    basename, width, height,
+                    mins, seconds,
+                    format
+                ))
             if not self.export_path.get() or not os.path.exists(self.export_path.get()):
                 self.export_path.set(os.path.dirname(path))
         self.message.set("Convert %r to:" % path[:255])
@@ -1573,7 +1572,8 @@ class ConvertVideoAction(EditAction):
             export_name = self.export_name.get()
             match = re.search("\d+x\d+", export_name)
             if match:
-                export_name = export_name.replace(match.group(), "%dx%d" % (preset.frame_width.get(), preset.frame_height.get()))
+                export_name = export_name.replace(match.group(),
+                                                  "%dx%d" % (preset.frame_width.get(), preset.frame_height.get()))
                 self.export_name.set(export_name)
             return
         return super(ConvertVideoAction, self).child_value_changed(child_value)
@@ -1653,7 +1653,6 @@ class ConvertVideoAction(EditAction):
     def run(self, button):
         import subprocess
         import re
-        from smks_studio.utils.process import watch_process
 
         if button in [self.CANCEL, self.FAIL]:
             return
@@ -1682,7 +1681,6 @@ class ConvertVideoAction(EditAction):
 
 
 class VideoPlayerChoice(flow.values.ChoiceValue):
-
     CHOICES = {
         VLC.EDITOR_NAME: VLC.get_default_executable(),
         PDPlayer.EDITOR_NAME: PDPlayer.get_default_executable(),

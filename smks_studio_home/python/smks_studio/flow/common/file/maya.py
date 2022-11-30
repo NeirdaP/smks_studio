@@ -3,20 +3,16 @@
 # """
 
 from __future__ import absolute_import
-# lib imports
 
 import kabaret.flow as flow
 
-# kabaret.flow.objects imports
-
+from smks_studio.flow.common.action.edit_action import TextEditorsAction
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.action.maya import MayaEdit
-from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from smks_studio.flow.common.file.file import File
 
 
 class MayaScene(File):
-
     ICON = 'maya'
     IS_TEXT_FILE = True
 
@@ -31,9 +27,15 @@ class MayaScene(File):
     def get_edit_action(self):
         return self.maya_edit
 
+    def get_context_node(self):
+        from smks_kabaret.utils import find_attr_in_parents
+        get_context_node = find_attr_in_parents(self, "get_context_node")
+        if get_context_node:
+            return get_context_node()
+        return None
+
 
 class MayaBinaryScene(File):
-
     ICON = 'maya'
 
     maya_edit = flow.Child(MayaEdit).ui(label='Open in Maya')
@@ -46,10 +48,9 @@ class MayaBinaryScene(File):
 
 
 class MayaEdits(File):
-    
     ICON = 'maya'
-    
+
     text_edit = flow.Child(TextEditorsAction)
-    
+
     def path_extension(self):
         return 'editMA'

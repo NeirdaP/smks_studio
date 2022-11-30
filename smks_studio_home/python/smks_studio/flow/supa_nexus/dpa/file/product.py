@@ -58,7 +58,8 @@ class MakeProductJobs(SingleRunningJobs):
     def add(self, name, object_type=None):
         if not object_type:
             try:
-                object_type = self._product.get_make_product_job_type(self._product.main_source.get())
+                object_type = self._product.get_make_product_job_type(
+                    self._product.main_source.get())
             except (NotImplementedError, AttributeError):
                 object_type = MakeProductJob
         return super(MakeProductJobs, self).add(name, object_type)
@@ -68,9 +69,6 @@ class GenerateProductAction(SmksAction):
     ICON = 'build'
 
     _product = flow.Parent()
-    publish = flow.BoolParam(True)
-    validate = flow.BoolParam(False)
-    force = flow.BoolParam(False).ui(hidden=True)
 
     DEFAULT_MESSAGE = 'Initialize:'
     OK, FORCE = 'Initialize', 'Override'
@@ -86,7 +84,10 @@ class GenerateProductAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._product.generate(force=self.force.get(), do_publish=self.publish.get(), do_validate=self.validate.get())
+        self._product.generate(
+            force=True,
+            do_publish=True,
+            do_validate=True)
 
     def _fill_ui(self, ui):
         if ui.get("label") is None:
@@ -107,12 +108,17 @@ class AvailableProductType(flow.values.ChoiceValue):
 
     def choices(self):
         if not self.choices_dict:
-            self.choices_dict = dict((type.type_name(), type) for type in self._task.available_product_types())
+            self.choices_dict = dict(
+                (type.type_name(), type) for type in self._task.available_product_types())
             if self.choices_dict:
                 default = self._task.get_default_product_type()
                 if default:
                     self.set_default_value(default.type_name())
-                    self.set(default.type_name())
+
+                    try:
+                        self.set(default.type_name())
+                    except ValueError as e:
+                        print(e)
                 else:
                     default = next(iter(self.choices_dict.keys()))
                     self.set_default_value(default)
@@ -228,8 +234,19 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     def path(self):
         return self._products.path()
 
-    def get_direct_read_path(self):
-        return self.file.get_direct_read_path()
+    def get_direct_read_path(self, revision_path=False, in_repo=False):
+        """
+        return path to use when using the product for reading (usage only and no writing).
+        It returns the "VALID" version
+
+        :param revision_path: return the actual physical path rather than a named alias
+        :param in_repo: this parameter is actually relevant only for Reversion system which
+        has a mirrored folder which is connected to the actual repo (it is faster to read from the
+        actual repo)
+
+        :rtype: str
+        """
+        return self.file.get_direct_read_path(revision_path, in_repo)
 
     def do_publish(self, message, also_validate=False):
         self.file.do_publish(message, also_validate)
@@ -250,7 +267,8 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         """
         method used by kabaret to override a child type, override it to make a product specific to a DCC
         """
-        logging.getLogger('kabaret.smks_studio.dev').debug("WARNING: you should override this method")
+        logging.getLogger('kabaret.smks_studio.dev').debug(
+            "WARNING: you should override this method")
         return File
 
     def child_value_changed(self, child_value):
@@ -400,6 +418,11 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     def summary(self):
         return self.file.summary()
 
+    def get_task(self):
+        return self._task
+
+    def get_asset(self):
+        return self._asset
 
 class OpenProductAction(ActionMirror):
     _product = flow.Parent()
@@ -440,7 +463,7 @@ class ExploreProductAction(ExploreEditAction):
 
     def _get_edited_path(self, button):
         head = self._product.folder.get_version_path("HEAD")
-        if os.path.isdir(head) and os.listdir(head):
+        if head and os.path.isdir(head) and os.listdir(head):
             return head
         return self._product.folder.path()
 
@@ -589,12 +612,12 @@ class Products(SmksMap, FolderMixin):
             basename = "{}-{}_{}".format(basename, family_to_camel, self._task.TASK_SHORT_TYPE)
 
         mapped_name = basename.replace('-', '_')
-        try:
-            new_entry = super(Products, self).add(mapped_name, object_type)
-        except (ValueError, TypeError):
+        if self.has_mapped_name(mapped_name):
             if object_type:
                 self.change_type(mapped_name, object_type)
             return self.get_mapped(mapped_name)
+        new_entry = super(Products, self).add(mapped_name, object_type)
+
         new_entry.basename.set(basename)
         basename, ext = os.path.splitext(basename)
         i = 1
@@ -611,10 +634,10 @@ class Products(SmksMap, FolderMixin):
         like add method but without name process or other shits
         """
         try:
-            new_entry = super(Products, self).add(basename, object_type)
+            new_entry = super(Products, self).add(basename.replace("-", "_"), object_type)
         except (ValueError, TypeError) as e:
             print(e)
-            return self.get_mapped(basename)
+            return self.get_mapped(basename.replace("-", "_"))
         new_entry.basename.set(basename)
         new_entry.file._basename.set(new_entry.basename.get())
         return new_entry
@@ -633,3 +656,13 @@ class Products(SmksMap, FolderMixin):
         if create:
             return self.add('', product_type)
         return None
+
+    def mapped_names(self, page_num=0, page_size=None):
+        names = super(Products, self).mapped_names(page_num, page_size)
+        filtered = list()
+        for name in names:
+            object_type = self._get_mapped_item_type(name)
+            if object_type in self._task.available_product_types():
+                filtered.append(name)
+
+        return filtered

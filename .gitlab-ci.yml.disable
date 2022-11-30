@@ -28,7 +28,7 @@ before_script:
   - pip install PySide2
   - pip install kabaret
   - pip install PyOpenGL
-  - git clone https://supamonks:supamonk09,@gitlab.com/smks/kabaret.git $SMKS_KABARET_DIR
+  - git clone http://supamonks:supamonk09,@gitlab.com/smks/kabaret.git $SMKS_KABARET_DIR
 #
 #test:
 #  services:

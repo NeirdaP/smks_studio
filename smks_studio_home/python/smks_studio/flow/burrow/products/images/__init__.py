@@ -1,25 +1,22 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import logging
 import os
 import shutil
 import threading
-import logging
-import fnmatch
 
 from kabaret import flow
+from kabaret.app import resources
 
 from smks_kabaret.flow import SmksAction
-
-from smks_studio.flow.common.file.versioning import Versionable, PublishWorkAction, ValidateLastVersionAction
-from smks_studio.flow.common.file.reviewable import ReviewableFolder
-
-from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
-from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_kabaret.flow import SmksRelative
+from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
+from smks_studio.flow.common.file.versioning import Versionable, PublishWorkAction, ValidateLastVersionAction
+from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
-from smks_studio.flow.common.prod_trackers import InvalidIDError
-from smks_studio.flow.common.task.tasks import AddTask
+from smks_studio.utils.file import ffmpeg_sequence_pattern_to_regex
 
 
 class GenerateMultiResolutions(SmksAction):
@@ -349,10 +346,24 @@ class TexturesFolderProduct(FolderProduct):
             return TexturesFolder
         return super(FolderProduct, self)._injection_provider(slot_name, default_type)
 
-    def get_direct_read_path(self, folder=TexturesFolder.HIGH_DIR):
+    def get_direct_read_path(self, revision_path=False, in_repo=False, folder=TexturesFolder.HIGH_DIR):
+        """
+        return path to use when using the product for reading (usage only and no writing).
+        It returns the "VALID" version
+
+        it asks an additional parameter to get a specific folder within the product,
+        especially used to get a specific resolution of the textures
+
+        :param revision_path: return the actual physical path rather than a named alias
+        :param in_repo: this parameter is actually relevant only for Reversion system which
+        has a mirrored folder which is connected to the actual repo (it is faster to read from the
+        actual repo)
+
+        :rtype: str
+        """
         if not folder:
-            return super(TexturesFolderProduct, self).get_direct_read_path()
-        return os.path.join(super(TexturesFolderProduct, self).get_direct_read_path(), folder)
+            return super(TexturesFolderProduct, self).get_direct_read_path(revision_path, in_repo)
+        return os.path.join(super(TexturesFolderProduct, self).get_direct_read_path(revision_path, in_repo), folder)
 
     def get_direct_write_path(self, folder=TexturesFolder.HIGH_DIR):
         if not folder:
@@ -435,6 +446,10 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
 
 
 class SendToProdTracker(ProdTrackerAction):
+    """Set this to False if you don't want to fill missing frames with placeholders"""
+    FILL_MISSING_FRAMES = True
+    DEFAULT_MESSAGE = "Do you want to send a preview to the production tracker ?"
+
     _product = flow.Parent()
     _task = flow.Parent(3)
     _tasks = flow.Parent(4)
@@ -442,8 +457,6 @@ class SendToProdTracker(ProdTrackerAction):
     publish_message = SmksRelative().ui(icon="message")
     conversion_preset = flow.Param(ConversionPreset.DEFAULT, ConversionPreset)
     task_status = SmksRelative()
-
-    DEFAULT_MESSAGE = "Do you want to send a preview to the production tracker ?"
 
     def get_child_relative_oid(self, relation):
         if relation is SendToProdTracker.task_status:
@@ -455,12 +468,15 @@ class SendToProdTracker(ProdTrackerAction):
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         ui["icon"] = prod_tracker.ICON
+        ui["hidden"] = True
 
-    def send_to_prod_tracker(self,
-                             prod_tracker_task_id,
-                             preset=None,
-                             status=None,
-                             comment=""):
+    def allow_context(self, context):
+        return self._task.get_prod_tracker_id() != 0
+
+    def send_to_prod_tracker(
+            self, prod_tracker_task_id, preset=None,
+            status=None, comment="", render_version="VALID"
+    ):
         """
         Main function called by the main _process method of this class
         This will create a preview movie and send it to prod tracker with the given status and comment
@@ -468,11 +484,14 @@ class SendToProdTracker(ProdTrackerAction):
         :param ConversionPreset preset: Presets of the created video
         :param str status: Status to set on prod tracker when sending the preview
         :param str comment: Comment to add on prod tracker when sending the preview
+        :param str render_version: version of render to send to prod tracker
         """
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         fps = project.get_settings().image.frame_rate.get()
-        movie_path = self.create_preview_movie(preset, fps, supa_burnin=True)
+        movie_path = self.create_preview_movie(
+            preset, fps, supa_burnin=True, render_version=render_version
+        )
 
         if status:
             task_status = status
@@ -489,12 +508,15 @@ class SendToProdTracker(ProdTrackerAction):
                                      camera_lens=None, timecode=False):
         raise NotImplementedError()
 
-    def create_preview_movie(self, preset, fps, supa_burnin=False):
+    def create_preview_movie(
+            self, preset, fps, supa_burnin=False, render_version="VALID"
+    ):
         """
         Creates a preview movie with the images contained in the product folder
         :param supa_burnin: Option to add supa burnin to the preview (burn into image)
         :param preset: preset to convert the movie to
         :param int fps: fps of the created movie
+        :param render_version: version from which we create the movie
         :return: path of the created movie
         :rtype: str
         """
@@ -506,9 +528,11 @@ class SendToProdTracker(ProdTrackerAction):
         from time import gmtime
 
         logger = logging.getLogger("kabaret.smks_studio.images")
-        logger.info("Sending movie to Kitsu\nprogress:0")
+        logger.info("Sending movie from {}.{} to Kitsu\nprogress:0".format(
+            self._product.path(), render_version
+        ))
 
-        source_path, start, duration = self.get_product_images_info()
+        source_path, start, duration = self.get_product_images_info(render_version)
         directory = os.path.dirname(source_path)
 
         logger.info("Analyse images\nprogress:10")
@@ -550,17 +574,23 @@ class SendToProdTracker(ProdTrackerAction):
         if supa_burnin:
             logger.info("Generating Burn'in\nprogress:15")
             user_name = self.root().session().cmds.Flow.current_user()['full_name']
+
             try:
-                version = self._product.get_valid_versions()[1]
+                version = self._product.get_version_path(version=render_version)[0]
             except IndexError:
-                version = self._product.get_valid_versions()[0]
+                versions = self._product.get_valid_versions()
+                version = versions[0] if versions else "?"
+
             parameters["supa_burnin"] = self.generate_supa_burnin_command(
                 date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
                 version=version,
                 user=user_name,
                 fps=fps,
                 start_frame=start,
-                end_frame=start + duration - 1)
+                end_frame=start + duration - 1
+            )
+
+        parameters["verbose"] = True
 
         logger.info("Converting Video\nprogress:20")
         try:
@@ -574,7 +604,9 @@ class SendToProdTracker(ProdTrackerAction):
         try:
             copy_file(movie_path, self._product.movie.path())
         except AttributeError as e:
-            logger.error(e)
+            # import traceback
+            # traceback.print_exc()
+            logger.debug("{} has no movie attribute: {}".format(self._product, e))
         else:
             logger.info("Sending to Prod Tracker\nprogress:90")
             self._product.movie.do_publish("Created preview movie to send to production tracker", also_validate=True)
@@ -583,24 +615,32 @@ class SendToProdTracker(ProdTrackerAction):
         logger.info("Movie sent !\nprogress:100")
         return movie_path
 
-    def _fill_missing_frames(self, product):
-        from smks_studio.utils.file import get_frame_id_and_padding, get_sequence_glob_pattern
+    @staticmethod
+    def fill_missing_frames(start, source_path):
+        """
+        Fill missing frames in a sequence with Supamonks placeholder
+        """
 
-        source_path = product[1]
-        current_frame = product[2]
+        import re
+        from smks_studio.utils.file import (
+            get_frame_id_and_padding
+        )
+
+        supa_logo_original = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
+        current_frame = start
         directory = os.path.dirname(source_path)
-        frame_pattern = os.path.basename(get_sequence_glob_pattern(source_path))
-        files = os.listdir(directory)
+        frame_pattern_regex = ffmpeg_sequence_pattern_to_regex(os.path.basename(source_path))
 
         frame_ext = os.path.splitext(source_path)[-1]
-        supa_logo = os.path.splitext(SUPA_LOGO)[0] + frame_ext
+        supa_logo = os.path.splitext(supa_logo_original)[0] + frame_ext
 
         if not os.path.isfile(supa_logo):
             raise RuntimeError("Cannot fill with placeholder frames\n"
                                "Placeholder {} does not exist".format(supa_logo))
 
-        for file in sorted(files):
-            if not fnmatch.fnmatch(file, frame_pattern):
+        for file in sorted(os.listdir(directory)):
+            # Test if the file is a frame like filename.0001.ext
+            if not re.match(frame_pattern_regex, file):
                 continue
 
             try:
@@ -608,7 +648,13 @@ class SendToProdTracker(ProdTrackerAction):
             except ValueError:
                 continue
 
-            while current_frame + 1 < frame:
+            ext = os.path.splitext(file)[-1]
+            supa_logo = os.path.splitext(supa_logo_original)[0] + ext
+
+            if not supa_logo:
+                continue
+
+            while frame > current_frame + 1:
                 basename = file.split('.')[0]
 
                 frame_format = "{{:0{}d}}".format(padding)
@@ -620,20 +666,42 @@ class SendToProdTracker(ProdTrackerAction):
                 current_frame += 1
             current_frame = frame
 
-    def get_product_images_info(self):
+    @staticmethod
+    def rename_file_sequence(source_path_template):
+        """
+        Rename a file sequence to get consecutive frames
+        Useful since ffmpeg doesn't handle non-consecutive frames with the %0Xd syntax
 
+        Ex: frame.0001.exr      frame.0001.exr
+            frame.0006.exr  ->  frame.0002.exr
+            frame.0011.exr      frame.0003.exr
+        """
+        import re
+
+        source_basename = os.path.basename(source_path_template)
+        source_folder = os.path.dirname(source_path_template)
+
+        percent_digit_re = r"%0(\d)d"
+        n_digits = int(re.search(percent_digit_re, source_basename).group(1))
+        frame_pattern_regex = ffmpeg_sequence_pattern_to_regex(source_basename)
+        frame_expr = frame_pattern_regex.split(".")[1]
+
+        files = [f for f in sorted(os.listdir(source_folder)) if re.match(frame_pattern_regex, f)]
+
+        for i, file in enumerate(files):
+            new_filename = re.sub(frame_expr, str(i + 1).zfill(n_digits), file)
+            os.rename(os.path.join(source_folder, file), os.path.join(source_folder, new_filename))
+
+    def get_product_images_info(self, render_version="VALID"):
         """
         :return: tuple (sequence directory, start frame, duration)
         """
-        import shutil
         import tempfile
-        from kabaret.app import resources
-        from smks_studio.utils.file import is_image, get_ffmpeg_sequence_pattern, get_frame_id
-        from smks_studio.utils.file import copy_file, copy_folder
-        SUPA_LOGO = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
+        from smks_studio.utils.file import get_ffmpeg_sequence_pattern
+        from smks_studio.utils.file import copy_folder
 
         folder = self._product.folder
-        product = folder.default_product(force_update=True)
+        product = folder.default_product(force_update=True, version=render_version)
         if not product:
             product = folder.products(True, True)
             if not product:
@@ -643,37 +711,26 @@ class SendToProdTracker(ProdTrackerAction):
         # Copy images to a temp folder to not create placeholders in the render folder
         # in case there are missing frames
         tmp_folder_path = tempfile.mkdtemp()
-        tmp_folder_path = copy_folder(self._product.get_direct_read_path(), tmp_folder_path)
+
+        vs_system = self.root().project().versioning_system()
+        source = vs_system.get_path(folder, version=render_version, in_repo=True)
+
+        tmp_folder_path = copy_folder(source, tmp_folder_path)
 
         product_basename = os.path.basename(product[1])
-        tmp_product_path = "{}/{}".format(tmp_folder_path, product_basename)
+        tmp_product_path = os.path.join(tmp_folder_path, product_basename)
         source_path = get_ffmpeg_sequence_pattern(tmp_product_path)
 
         start = product[2]
         duration = product[3] - product[2] + 1
-        current_frame = start
-        directory = os.path.dirname(source_path)
-        for file in sorted(os.listdir(directory)):
-            try:
-                frame = get_frame_id(file)
-            except ValueError:
-                pass
-            else:
-                if is_image(file):  # Avoid audio pattern that can match inside get_frame_id
-                    ext = os.path.splitext(file)[-1]
-                    supa_logo = os.path.splitext(SUPA_LOGO)[0] + ext
-                    if supa_logo:
-                        while frame > current_frame + 1:
-                            basename = file.split('.')[0]
-                            shutil.copyfile(supa_logo,
-                                            os.path.join(directory,
-                                                         "%s.%04d%s" %
-                                                         (basename,
-                                                          current_frame + 1,
-                                                          ext))
-                                            )
-                            current_frame += 1
-                        current_frame += 1
+
+        if self.FILL_MISSING_FRAMES:
+            # Fill missing frames if holes in the sequence
+            SendToProdTracker.fill_missing_frames(start, source_path)
+        else:
+            # Renumber the file sequence so file numbers which are not consecutive become
+            SendToProdTracker.rename_file_sequence(source_path)
+
         return source_path, start, duration
 
     def get_sounds(self):
@@ -698,41 +755,6 @@ class SendToProdTracker(ProdTrackerAction):
                 sounds[i]["path"] = os.path.join(directory, sounds[i]["filename"])
         return sounds
 
-    def _get_prod_tracker_asset_task_id_by_name(self, task_name, asset_name):
-        """ Get the asset's task ID with the given task name and asset name
-        :param task_name:  Name of the task to find
-        :param asset_name: Name of the asset
-        :return: Return the production tracker id of the task, return False if it didn't found it
-        """
-        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
-        prod_tracker = self.root().project().production_tracker_client()
-        try:
-            asset = prod_tracker.get_asset_task_by_name(task_name, asset_name)
-
-        except InvalidIDError as e:
-            logger.debug(e)
-            return
-
-        return asset["id"]
-
-    def _get_prod_tracker_shot_task_id_by_name(self, task_name, film_name, sequence_name, shot_name):
-        """ Get the task ID with the given task name, film name, sequence name, and shot name
-        :param task_name: Name of the task to find
-        :param film_name: Name of the film name (or episode)
-        :param sequence_name: Name of the sequence
-        :param shot_name: Name of the shot
-        :return: Return the production tracker id of the task, return False if it didn't found it
-        """
-        prod_tracker = self.root().project().production_tracker_client()
-        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
-        try:
-            shot = prod_tracker.get_task_by_episode_sequence_shot_name(task_name, film_name, sequence_name, shot_name)
-        except InvalidIDError as e:
-            logger.debug(e)
-            return
-
-        return shot["id"]
-
     def get_prod_tracker_task_id(self):
         """
         You can overwrite this method by returning the prod tracker task id you want to send the images to
@@ -740,21 +762,9 @@ class SendToProdTracker(ProdTrackerAction):
         :return: production tracker task id or 0 if no id is found in the task
         :rtype: str or int (0)
         """
-        prod_tracker_task_id = self._task.get_prod_tracker_id()
-        if prod_tracker_task_id == 0:
-            prod_tracker = self.root().project().production_tracker_client()
-            shot = self._task.get_shot()
-            sequence = shot.get_sequence()
-            film = sequence.get_film()
+        prod_tracker_id = self._task.task_tracker.get_tracked_tasks()[0].get_prod_tracker_id()
 
-            prod_tracker_task = prod_tracker.get_task_by_episode_sequence_shot_name(self._task.name(),
-                                                                                    film.name(),
-                                                                                    sequence.name(),
-                                                                                    shot.name())
-            prod_tracker_task_id = prod_tracker_task.get("id")
-            self._task.set_prod_tracker_id(prod_tracker_task_id)
-
-        return prod_tracker_task_id
+        return prod_tracker_id
 
     def _process(self):
 
@@ -763,10 +773,13 @@ class SendToProdTracker(ProdTrackerAction):
         prod_tracker_id = self.get_prod_tracker_task_id()
 
         try:
-            self.send_to_prod_tracker(prod_tracker_id,
-                                      preset=preset, comment=self.publish_message.get())
+            self.send_to_prod_tracker(
+                prod_tracker_id, preset=preset, comment=self.publish_message.get()
+            )
         except Exception as e:
-            logging.getLogger("kabaret.smks_studio.image").error(str(e))
+            logging.getLogger("kabaret.smks_studio.image").exception(
+                "Error happened when sending to Kitsu: {}".format(e)
+            )
         else:
             source_path = self._product.get_direct_read_path()
             directory = os.path.dirname(source_path)
@@ -810,14 +823,13 @@ class SendAssetToProdTracker(SendToProdTracker):
         :return:
         """
         from kabaret.app import resources
-        from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
         asset_name = self._asset.name()
         project_name = self._project.name()
         task_name = self._task.name()
 
         # Replace "\\" by "/" and ":" by "\:" for FFMPEG syntax
-        font_bold = resources.get("font", "Montserrat-Bold.ttf").replace("\\", "/").replace(":", "\\:")
-        font_extrabold = resources.get("font", "Montserrat-ExtraBold.ttf").replace("\\", "/").replace(":", "\\:")
+        font_bold = resources.get("font", "Montserrat-Bold.ttf").replace("\\", "/")
+        font_extrabold = resources.get("font", "Montserrat-ExtraBold.ttf").replace("\\", "/")
 
         # Padding
         # So there are y padding at the top and h-ih-y a the bottom
@@ -967,15 +979,14 @@ class SendShotToProdTracker(SendToProdTracker):
         :return:
         """
         from kabaret.app import resources
-        from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
         sequence_name = self._sequence.name()
         shot_name = self._shot.name()
         project_name = self._film.name()
         task_name = self._task.name()
 
         # Replace "\\" by "/" and ":" by "\:" for FFMPEG syntax
-        font_bold = resources.get("font", "Montserrat-Bold.ttf").replace("\\", "/").replace(":", "\\:")
-        font_extrabold = resources.get("font", "Montserrat-ExtraBold.ttf").replace("\\", "/").replace(":", "\\:")
+        font_bold = resources.get("font", "Montserrat-Bold.ttf").replace("\\", "/")
+        font_extrabold = resources.get("font", "Montserrat-ExtraBold.ttf").replace("\\", "/")
 
         # Padding
         # So there are y padding at the top and h-ih-y a the bottom

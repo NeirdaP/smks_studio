@@ -3,19 +3,17 @@
 # """
 import os
 
-import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
 from kabaret import flow
 
-from smks_studio.flow.common.file.reviewable import ReviewableFolder
-
+import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
+from smks_kabaret.flow import SmksRelative
+from smks_studio.flow.burrow.products.images import SendShotToProdTracker
+from smks_studio.flow.common.action.video import ConvertVideo
 from smks_studio.flow.common.file.blast import BlastPlayAction, PublishBlastAction
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.file.versioning import Versionable
 from smks_studio.flow.common.file.video import Video
-
 from . import MakeMayaProductJob, MayaProduct
-from smks_kabaret.flow import SmksRelative
-from smks_studio.flow.common.action.video import ConvertVideo
-from smks_studio.flow.burrow.products.images import SendShotToProdTracker
 
 
 class SendAnimBlastToProdTracker(SendShotToProdTracker):
@@ -32,15 +30,9 @@ class SendAnimBlastToProdTracker(SendShotToProdTracker):
         return super(SendAnimBlastToProdTracker, self).get_child_relative_oid(relation)
 
     def get_prod_tracker_task_id(self):
-        prod_tracker = self.root().project().production_tracker_client()
-        shot = self._task.get_shot()
-        sequence = shot.get_sequence()
-        film = sequence.get_film()
-
-        task_id = prod_tracker.get_task_by_episode_sequence_shot_name(self.anim_type.get(),
-                                                                      film.name(),
-                                                                      sequence.name(),
-                                                                      shot.name())
+        task_tracker = self._task.task_tracker
+        task_status = task_tracker.get_tracked_task(self.anim_type.get())
+        task_id = task_status.get_prod_tracker_id()
 
         return task_id
 
@@ -51,7 +43,6 @@ class SendAnimBlastToProdTracker(SendShotToProdTracker):
 class SendLayoutBlastToProdTracker(SendShotToProdTracker):
     """
     Sends layout blast to prod tracker
-    TODO: Split sequence's blast to related shots in prod tracker
     """
 
     def send_to_prod_tracker(self,
@@ -66,9 +57,9 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                                                                        comment)
         sequence = self._task.get_shot()
         film = sequence.get_film()
-        shots = sequence.shots.mapped_items()
+        shots_names = sequence.shots.mapped_names()
         shots_by_status = dict()
-        shots_by_status[status] = shots
+        shots_by_status[status] = shots_names
         self.send_sequence_to_split_to_prod_tracker(self._task.name(),
                                                     film.name(),
                                                     sequence.name(),
@@ -93,6 +84,7 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
 
         sequence = self._task.get_shot()
         film = sequence.get_film()
+        prod_tracker_task_id = self.get_prod_tracker_task_id()
         super(SendLayoutBlastToProdTracker, self).send_to_prod_tracker(prod_tracker_task_id,
                                                                        preset,
                                                                        status,
@@ -103,18 +95,6 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                                                     sequence.name(),
                                                     shots_by_status=shots_by_status,
                                                     preset=preset)
-
-    def get_prod_tracker_task_id(self):
-        project = self.root().project()
-        prod_tracker = project.production_tracker_client()
-        shot_name = self.root().project().admin.production_tracker.sequence_name.get()
-        sequence = self._task.get_shot()
-        film = sequence.get_film()
-
-        return prod_tracker.get_task_by_episode_sequence_shot_name(self._task.name(),
-                                                                   film.name(),
-                                                                   sequence.name(),
-                                                                   shot_name)
 
     def send_sequence_to_split_to_prod_tracker(self,
                                                task_name,
@@ -137,6 +117,7 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
         import tempfile
         import os
         import logging
+        import gazu
         from time import strftime, gmtime
         # Get all relative shots name and start/end frame and loop over it
 
@@ -152,11 +133,10 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
         meta_files = glob.glob1(directory, "*.meta")
         meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
         logger = logging.getLogger("kabaret.smks_studio")
-
+        layout_task_name = project.admin.production_tracker.layout_task_name.get()
         shots_map = self._shot.shots
         for status, shots in shots_by_status.items():
             for shot in shots:
-
                 if not shots_map.has_mapped_name(shot):
                     continue
                 shot = shots_map.get_mapped(shot)
@@ -166,11 +146,11 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                 last = shot.montage.last.get() + start_sequence - 1
                 duration = (last - start) + 1  # Take in count the first frame
 
-                prod_tracker_id = self._get_prod_tracker_shot_task_id_by_name(task_name,
-                                                                              film_name,
-                                                                              sequence_name,
-                                                                              shot_name)
-                if not prod_tracker_id:
+                shot_id = shot.get_prod_tracker_id()
+                task_type = gazu.task.get_task_type_by_name(layout_task_name)
+                try:
+                    prod_tracker_id = gazu.task.get_task_by_name(shot_id, task_type)["id"]
+                except Exception as e:
                     logger.warning("'{}' was not found for '{} - {} - {}'".format(task_name,
                                                                                   film_name,
                                                                                   sequence_name,
@@ -224,7 +204,7 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                                                                 user=user_name,
                                                                 fps=fps,
                                                                 start_frame=start,
-                                                                end_frame=start + duration - 1)
+                                                                end_frame=start+duration-1)
                 ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, format,
                                               sounds=sounds, supa_burnin=supa_burnin, **parameters)
 
@@ -235,6 +215,12 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                     task_status = self.task_status.get_status()
 
                 prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=task_status)
+
+    def get_prod_tracker_task_id(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        task_tracker = self._task.task_tracker
+        task_status = task_tracker.get_tracked_task(prod_tracker.layout_task_name.get())
+        return task_status.get_prod_tracker_id()
 
 
 class BlastVideo(Video):
@@ -315,8 +301,8 @@ class MayaAnimBlastProduct(MayaProduct):
         display_options = [('AmbiantOcclusionDisplayOption', True), ('MotionBlurDisplayOption', False),
                            ('DepthOfFieldDisplayOption', False), ('AntiAliasingDisplayOption', False)]
         hud_options = {'blockSize': u'small', 'text_color': (0.6, 0.6, 0.6), 'text_background': None,
-                       'labelFontSize': u'large'}
-        return manager.blast(type=playblast_manager.SEQ, camera=camera, sounds=sounds, start=start, end=end,
+                             'labelFontSize': u'large'}
+        return manager.blast(blast_type=playblast_manager.SEQ, camera=camera, sounds=sounds, start=start, end=end,
                              width=width, height=height, scale=1, bg_color=None,
                              display_types=display_types, display_options=display_options, hud_options=hud_options)
 

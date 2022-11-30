@@ -1,6 +1,7 @@
-from qtpy import QtWidgets, QtCore
 import logging
+
 from kabaret.app.ui.gui.widgets.editors.choice_value import ChoiceValueEditor
+from qtpy import QtWidgets, QtCore
 
 from qt_utils.item_delegate import ColoredItemDelegate
 from qt_utils.utils import draw_text
@@ -33,11 +34,26 @@ class SmksChoiceEditor(ChoiceValueEditor):
         else:
             self._show_applied()
 
+    def fetch_value(self):
+        """
+        Returns the value to display using the getter used
+        on last configure() call.
+        Override because original fetch_value make kabaret crash if getter
+        does not work
+        """
+        if self._getter is None:
+            raise Exception('Editor getter not configured. (use configure())')
+        try:
+            return self._getter()
+        except Exception as err:
+            self.show_exception(err)
+        return "", [""]
+
     def update(self):
-        '''
-        Must be implemnented to show the value returned by self.fetch_value()
+        """
+        Must be implemented to show the value returned by self.fetch_value()
         Your code should call self._on_updated() at the end.
-        '''
+        """
         value, choices = self.fetch_value()  # this is because needs_choices() returns True
 
         if self._sorted:
@@ -80,6 +96,8 @@ class SmksChoiceEditor(ChoiceValueEditor):
             logger.debug("Warning : Default value has been set automatically. \n"
                          "You should define the default value")
 
+        self._on_updated()
+
     def apply_options(self, options):
         super(SmksChoiceEditor, self).apply_options(options)
         self._choice_colors = options.get("choice_colors") or dict()
@@ -88,7 +106,6 @@ class SmksChoiceEditor(ChoiceValueEditor):
         super(SmksChoiceEditor, self)._show_applied()
 
     def paintEvent(self, event):
-
         # Initialize options with app settings
         painter = QtWidgets.QStylePainter(self)
         option = QtWidgets.QStyleOptionComboBox()
@@ -108,9 +125,3 @@ class SmksChoiceEditor(ChoiceValueEditor):
 
     def sizeHint(self):
         return QtCore.QSize(100, 35)
-
-
-
-
-
-

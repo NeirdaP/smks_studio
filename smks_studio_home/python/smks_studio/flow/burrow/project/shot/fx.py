@@ -3,15 +3,14 @@
 # """
 from kabaret import flow
 
+from smks_kabaret.flow import indexed_relation
+from smks_studio.flow.burrow.products.houdini import HoudiniProduct
+from smks_studio.flow.burrow.products.houdini.blast import HoudiniFxBlastProduct
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor
-from smks_studio.flow.burrow.project.shot.lighting import LightingTask
+from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask
 from smks_studio.flow.burrow.work_files.houdini import HoudiniFXWork
-from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor
-from smks_studio.flow.common.task.status import SmksTaskStatusChoice
-from smks_kabaret.flow import indexed_relation
-from smks_studio.flow.burrow.products.houdini.blast import HoudiniFxBlastProduct
-from smks_studio.flow.burrow.products.houdini import HoudiniProduct
+from smks_studio.flow.common.task.status import TaskTracker
 
 
 class InitRenderAction(flow.Action):
@@ -34,35 +33,25 @@ class FXRenderProduct(RenderProduct):
         return "FX Render"
 
 
-class FXTaskStatusChoice(SmksTaskStatusChoice):
-    def prod_tracker_task_dict(self):
+class FxTaskTracker(TaskTracker):
 
-        task_name = self.root().project().admin.production_tracker.fx_task_name.get()
-        return self.get_prod_tracker_task_from_name(task_name)
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        fx = prod_tracker.fx_task_name.get()
 
-
-class FXRenderTaskStatusChoice(SmksTaskStatusChoice):
-
-    def prod_tracker_task_dict(self):
-
-        task_name = self.root().project().admin.production_tracker.fx_render_task_name.get()
-        return self.get_prod_tracker_task_from_name(task_name)
+        return [fx]
 
 
-class FXTask(LightingTask):
+class FXTask(BlenderLightingTask):
     TYPENAME = "FX"
     TASK_SHORT_TYPE = "FXS"
     ICON = "fxs"
-    status = indexed_relation(flow.Param("", FXTaskStatusChoice).ui(label="Fx", hidden=True), 1)
-    render_status = indexed_relation(flow.Param("", FXRenderTaskStatusChoice).ui(label="Render", hidden=True), 1)
+    task_tracker = indexed_relation(flow.Child(FxTaskTracker), 1)
 
     @classmethod
     def departments(cls):
         from smks_kabaret.flow.user import UserDepartments
         return [UserDepartments.FX]
-
-    def make_folder_key(self, name):
-        return name.replace(".", "").replace("-", "_")
 
     def get_default_work_type(self):
         return HoudiniFXWork
@@ -70,29 +59,11 @@ class FXTask(LightingTask):
     def available_work_types(self):
         return [HoudiniFXWork]
 
-    def get_folder(self, basename, create=True):
-        """
-        For FX Muster, create a folder for the given pass
-        :param basename:
-        :param create:
-        :return:
-        """
-        name = self.make_folder_key(basename)
-        try:
-            render = self.products.get_mapped(name)
-        except flow.MappedNameError:
-            if create:
-                render = self.products.direct_add_product(name, FXRenderProduct)
-            else:
-                raise KeyError("There is no folder with name %r" % basename)
-        return render.folder
-
     def enabled_casting_actor_types(self):
-
         return [MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor]
 
     def available_product_types(self):
-        return [HoudiniProduct, HoudiniFxBlastProduct]
+        return [HoudiniProduct, HoudiniFxBlastProduct, FXRenderProduct]
 
     def get_default_product_type(self):
         return HoudiniProduct

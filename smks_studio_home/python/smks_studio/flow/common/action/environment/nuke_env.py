@@ -1,15 +1,17 @@
 """
 .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 """
-
+import logging
 import os
+
 import fnmatch
+import os
 
 from kabaret import flow
 
-from smks_kabaret.values.user_value import CustomizableParam
 from smks_kabaret.flow import SmksMap
-from smks_studio.flow.common.action.environment import EditorEnvironments, Environment, MusterTemplate
+from smks_kabaret.values.user_value import CustomizableParam
+from smks_studio.flow.common.action.environment import EditorEnvironments, Environment
 
 
 class AddNukeEnvironment(flow.Action):
@@ -44,7 +46,6 @@ class AddNukeEnvironment(flow.Action):
 
 
 class NukeEnvironments(EditorEnvironments):
-
     ICON = "nuke"
     NAMESPACE = "Nuke"
 
@@ -66,8 +67,12 @@ class CustomLicenceServers(SmksMap):
 
     def __init__(self, parent, name):
         super(CustomLicenceServers, self).__init__(parent, name)
-        if not len(self):
-            self.add("OMAR")
+        # there was a trick to dispatch licenses into different server
+        # originally asked by Zwib then Thomas and Yannick ask to remove it
+        try:
+            self.remove("OMAR")
+        except flow.MappedNameError:
+            pass
 
     def mapped_type(cls):
         return LicenceServer
@@ -77,13 +82,12 @@ class CustomLicenceServers(SmksMap):
 
 
 class NukeEnvironment(Environment):
-
     DEFAULT_VERSION = "10.5v5"
 
-    muster_template = flow.Param("Nuke", MusterTemplate)
-    use_local_tools = flow.BoolParam(True).ui(tooltip="This option will use tools from the repo https://gitlab.com/smks/nuke_tools \n "
-                                                      "It will load the plugin quickly. If you want to add more tools in it, please \n"
-                                                      "Look at the notion documentation : https://www.notion.so/supamonks/Optimize-nuke-tools-loading-50fb2766a2a64ea0baf132398a8081d8#88ad92472b5844a097a1d0414320962b")
+    use_local_tools = flow.BoolParam(True).ui(
+        tooltip="This option will use tools from the repo https://gitlab.com/smks/nuke_tools \n "
+                "It will load the plugin quickly. If you want to add more tools in it, please \n"
+                "Look at the notion documentation : https://www.notion.so/supamonks/Optimize-nuke-tools-loading-50fb2766a2a64ea0baf132398a8081d8#88ad92472b5844a097a1d0414320962b")
     td_tools_script_path = CustomizableParam("T:/TOOLZ/SCRIPT/_NUKE")
     additionnal_python_path = CustomizableParam([])
     project_tools_path = flow.Computed()
@@ -183,10 +187,23 @@ class NukeEnvironment(Environment):
 
         self._env['NUKE_PATH'] = ';'.join(NUKE_PATH).replace('\\', '/')
 
+    def setup_plugins(self):
+        try:
+            import third_party.nuke_tools
+        except ImportError:
+            logging.getLogger("kabaret.smks_studio.nuke").warning(
+                "Cannot find local tools and plugins !"
+            )
+        else:
+            self._env["OFX_PLUGIN_PATH"] = os.path.join(
+                os.path.dirname(third_party.nuke_tools.__file__), "nuke", "OFX"
+            )
+
     def setup(self, context, for_rendering):
         self.setup_python_path()
         self.setup_nuke_project_path()
         self.setup_project_tools_path()
+        self.setup_plugins()
 
         # This is to let the TD install their shit. (see smks_studio.flow.common.dcc_scripts.nuke.startup.generic_init())
         self._env['SUPA_TOOLS_ROOT'] = self.td_tools_script_path.get()
@@ -214,7 +231,6 @@ class MariEnvironments(EditorEnvironments):
 
 
 class MariEnvironment(Environment):
-
     DEFAULT_VERSION = "4.0v1"
     license_server = flow.Param('4101@supafarm01')
 

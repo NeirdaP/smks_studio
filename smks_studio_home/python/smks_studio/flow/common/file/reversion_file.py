@@ -234,7 +234,7 @@ class ReversionSystem(VersioningSystem):
             return False, "You don't have the lock"
         return True, ""
 
-    def publish(self, file, message, also_validate):
+    def publish(self, file, message, also_validate, version_name=""):
         rvs = self.get_client(file)
 
         file_path = file if isinstance(file, basestring) else file.path()

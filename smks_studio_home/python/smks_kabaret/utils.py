@@ -1,4 +1,5 @@
 import logging
+import os
 
 from kabaret import flow
 
@@ -39,6 +40,7 @@ def print_time(message=''):
     print("Local time -{}- : ".format(message), local_time)
     return time.time()
 
+
 def find_attr_in_parents(start_object, attribute_name, level=-1):
     """
     Check all parents to find an attribute corresponding to attribute_name
@@ -54,6 +56,21 @@ def find_attr_in_parents(start_object, attribute_name, level=-1):
         except AttributeError:
             parent = parent._mng.parent
         level -= 1
+    return None
+
+
+def find_closest_parent_of_type(current, object_type):
+    """
+    Recursively finds the closest parent of the specified type in the flow hierarchy
+    Useful to reuse components in different depth so that you can still get the same parent
+    """
+    parent = current._mng.parent
+
+    if parent:
+        if isinstance(parent, object_type):
+            return parent
+        return find_closest_parent_of_type(parent, object_type)
+
     return None
 
 
@@ -111,8 +128,8 @@ class ParentLoggedFuncAction(flow.Action):
             self._stop_log()
 
     def _start_log(self):
-        import time
         import os
+        import time
 
         path = (
             self.root().project().get_work_path()
@@ -182,3 +199,20 @@ class OnValidateOptions(flow.Object):
                     value = "<font color='#0A0'>ON</font>" if boolean else "<font color='#A00'>OFF</font>"
                 result.append("\t%s:\t%s" % (name.replace('_', ' ').title(), value))
         return '<ul>%s</ul>' % '\n'.join(['<li>%s</li>' % item for item in result])
+
+
+def get_current_kabaret_environment():
+    """
+    When instancing a Kabaret session, some environment variables are set
+    to store connexion info (see kabaret.app.actors.cluster.Connect)
+    This function return all variables set by Kabaret
+    :return: dict of environments variables with their values
+    :rtype: dict[str, str]
+    """
+    env = dict()
+    for key, value in os.environ.items():
+        if 'kabaret' in key.lower():
+            if os.path.exists(value):
+                value = os.path.abspath(value)
+            env[key] = value
+    return env

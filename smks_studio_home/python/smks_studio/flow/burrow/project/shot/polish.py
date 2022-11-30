@@ -68,7 +68,7 @@ class PolishTask(ShotProductTask):
 
     def get_folder(self, basename, create=True):
         """
-        For Comp Muster, create a folder for the given pass
+        For Dispatcher, create a folder for the given pass
         :param basename:
         :param create:
         :return:

@@ -12,7 +12,7 @@ from smks_kabaret.flow.user import UserType, AssignedUser
 from smks_kabaret.utils import find_attr_in_parents
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
-from .status import SmksTaskStatusChoice
+from .status import TrackedTask
 from ..file.path import FolderMixin
 
 STATUS_TODO, STATUS_WIP, STATUS_DONE, STATUS_CANCELLED = 'TODO', 'WIP', 'DONE', 'OMIT'
@@ -107,7 +107,7 @@ class TaskStatusValue(flow.values.ChoiceValue):
         if task_id:
             prod_tracker = self.root().project().production_tracker_client()
             try:
-                value = prod_tracker.get_task_status(task_id)
+                value = prod_tracker.get_tracked_task(task_id)
             except Exception:
                 raise RuntimeError("Cannot update status of %s, cannot find corresponding info in prod tracker !"
                                    % self.oid())
@@ -274,7 +274,7 @@ class ChangeTaskTypeAction(SmksAction):
     _task = flow.Parent()
 
     type = flow.Param('', AvailableProductTask)
-
+    ICON = "disguise"
     USER_RESTRICTION = UserType.TECH
     DEFAULT_MESSAGE = "Change type to:"
 
@@ -413,3 +413,12 @@ class Task(SmksObject, FolderMixin):
                 prod_tracker.post_task_comment(self._prod_tracker_id.get(), message, status=status)
             except InvalidIDError:
                 print("Cannot post comment !")
+
+    def set_prod_tracker_id(self, prod_tracker_id):
+        self._prod_tracker_id.set(prod_tracker_id)
+
+    def get_prod_tracker_id(self):
+        return self._prod_tracker_id.get()
+
+    def is_connected(self):
+        return self.get_prod_tracker_id() != 0

@@ -7,19 +7,17 @@ import json
 import logging
 import os
 
-from kabaret.app._actor import Actor
-from kabaret.app.actors.flow.utils import import_object
-from kabaret.app.actors.flow.actor import ProjectRoot
-
-from six import text_type as unicode
-
 from kabaret import flow
-from kabaret.flow.object import Root
+from kabaret.app._actor import Actor
 from kabaret.app.actors.flow.actor import Flow, FlowCmds, Cmd
+from kabaret.app.actors.flow.actor import ProjectRoot
 from kabaret.app.actors.flow.generic_home_flow import AbstractHomeRoot
 from kabaret.app.actors.flow.generic_home_flow import ProjectsMap, CreateProjectAction, ProjectStatusChoiceValue
-
+from kabaret.app.actors.flow.utils import import_object
+from kabaret.flow.object import Root
 from kabaret.flow_button_pages import button_home
+from kabaret.flow_button_pages.button_home import HomeSettings
+from six import text_type as unicode
 
 from .user import Users, User
 
@@ -105,6 +103,7 @@ class Assign_User_Project(Cmd):
     """
     Assign a project to the given user
     """
+
     def _decode(self, username, project_name):
         self._username = username
         self._project_name = project_name
@@ -262,8 +261,8 @@ class Run_Action(Cmd):
         exc_type, exc_value, exc_traceback = sys.exc_info()
         d = {'traceback': ''.join(traceback.format_exception(exc_type, exc_value, exc_traceback))}
         exception_content = [str(arg) for arg in exception.args]
-        logging.getLogger('kabaret.smks_studio').error("Error when running {}:\n{} - {}".format(
-            self.oid, exception.__class__.__name__, unicode(' '.join(exception_content))
+        logging.getLogger('kabaret.smks_studio').error("Error when running {}:\n\n<b>{}</b>".format(
+            self.oid, unicode(' '.join(exception_content))
         ), extra=d)
         traceback.print_exc()
 
@@ -281,7 +280,7 @@ class Run_Action(Cmd):
             # count should not be used anymore
             self.ANALYTICS_DATA[action_name] = dict(usages=dict(), count=0)
 
-        current_time = int(time.time()*10)
+        current_time = int(time.time() * 10)
         if isinstance(self.ANALYTICS_DATA[action_name]["usages"], dict):  # retro compatibility
             self.ANALYTICS_DATA[action_name]["usages"][current_time] = [
                 o.oid(), getpass.getuser(), "button" if is_button else "script",
@@ -293,6 +292,38 @@ class Run_Action(Cmd):
         except Exception as e:
             self.handle_error(e)
             self.ANALYTICS_DATA[action_name]["usages"][current_time][-2] = "ERROR ({})".format(e)
+
+
+@SmksFlowCmds.cmd
+class Get_Object_UI(Cmd):
+    """
+    Returns the ui dict for the given oid
+    """
+
+    def _decode(self, oid):
+        self.oid = oid
+
+    def _execute(self):
+        o = self.actor().get_object(self.oid)
+        parent = o._mng.parent
+        root = o.root()
+        if (
+            parent is None                          # means o is a Root
+            or parent is root                       # means o is a Project
+            or isinstance(parent, flow.MAP_TYPES)   # means o is a Mapped Item
+        ):
+            # Those object have no parent relation
+            # so there is no default ui values:
+            ui = {}
+            o._fill_ui(ui)
+        else:
+            # Doing this for dynamic relations (added with SmksObject.add_relation())
+            ui = {}
+            for relation in parent._mng.relations():
+                if relation.name == o.name():
+                    ui = relation.get_ui(of=parent)
+                    break
+        return ui
 
 
 @SmksFlowCmds.cmd
@@ -419,7 +450,6 @@ class UsersRoot(Root):
 
 
 class ChooseImageAction(flow.Action):
-
     _value = flow.Parent()
     _project = flow.Parent(2)
 
@@ -540,7 +570,6 @@ class AddUserAction(flow.Action):
 
 
 class UsersMap(flow.Map):
-
     ICON = 'asset_family'
 
     add_user = flow.Child(AddUserAction).ui(group='Admin')
@@ -574,7 +603,6 @@ class UsersMap(flow.Map):
 
 
 class GoToCurrentUser(flow.Action):
-
     _project = flow.Parent()
 
     def needs_dialog(self):
@@ -599,7 +627,7 @@ class SwitchDisplayAction(flow.Action):
         return False
 
     def run(self, button):
-        self._home.use_custom_page = not self._home.use_custom_page
+        self._home.use_custom_page.set(not self._home.use_custom_page.get())
         return self.get_result(goto=self._home.oid())
 
 
@@ -621,7 +649,7 @@ class GoToUsersAction(flow.Action):
         return self.get_result(goto=self._home.users.oid())
 
 
-class SmksHome(button_home.ButtonHome):
+class SmksHome(flow.Object):
     """
     The really first page displayed when using SmksFlow actor in a
     kabaret session
@@ -634,8 +662,11 @@ class SmksHome(button_home.ButtonHome):
 
     welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser())
     projects = flow.Child(OrganProjectMap).ui(expanded=True)
+    home_settings = flow.Child(HomeSettings)
     projects_settings = flow.Child(ProjectsSettings).ui(hidden=True)
     users = flow.Child(UsersMap).ui(expanded=True)
+
+    use_custom_page = flow.BoolParam(default_value=True)
 
     def _fill_ui(self, ui):
         from smks_studio.gui.smks_home_widget import SmksButtonHomePage
@@ -643,7 +674,7 @@ class SmksHome(button_home.ButtonHome):
 
         current_user = self.root().flow_actor.current_user()
         ui['editable'] = current_user.type.get() >= UserType.LEAD_ARTIST
-        if self.use_custom_page:
+        if self.use_custom_page.get():
             ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
 
 
@@ -716,9 +747,7 @@ class FlowSettings(flow.Object):
 
 
 class SettingsRoot(Root):
-
     settings = flow.Child(FlowSettings)  # type: FlowSettings
-
 
     def _fill_ui(self, ui):
         from smks_studio.gui.smks_home_widget import SmksButtonHomePage
@@ -892,7 +921,7 @@ class SmksFlow(Flow):
 
     def set_project_status(self, project_name, status):
         result = super(SmksFlow, self).set_project_status(project_name, status)
-        if status .lower() not in ("done", "archived"):
+        if status.lower() not in ("done", "archived"):
             return result
         project = self.get_project_root(project_name).project()
         users = []
@@ -1038,5 +1067,3 @@ class MessageHandlerActor(Actor):
     def die(self):
         if self.touch_unsubscribe is not None:
             self.touch_unsubscribe()
-
-

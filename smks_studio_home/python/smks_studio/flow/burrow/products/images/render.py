@@ -10,7 +10,8 @@ from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction, SmksRelative
 
 from smks_studio.flow.common.file.file import Versionable, File, Folder
-from smks_studio.flow.common.file.render_folder import RenderFolder as _RenderFolder, PlayerProgramChoice
+from smks_studio.flow.common.file.render_folder import RenderFolder as _RenderFolder, \
+    PlayerProgramChoice
 from smks_studio.flow.common.file.video import Video
 from smks_studio.flow.common.action.video import VideoPlayerChoice
 from smks_studio.utils.flow_utils import ActionMirror
@@ -222,7 +223,7 @@ class RenderProduct(FolderProduct):
     generate_action = flow.Child(flow.Object).ui(hidden=True)
     files_list = flow.HashParam().ui(hidden=True)
     send_to_prod_tracker = flow.Child(SendToProdTracker)
-    movie = flow.Child(RenderVideo)
+    movie = flow.Child(RenderVideo)  # type: RenderVideo
 
     def _injection_provider(self, slot_name, default_type):
         if default_type is Versionable:
@@ -250,10 +251,10 @@ class RenderProduct(FolderProduct):
     def get_main_exr_layer(self):
         return ""
 
-    def get_direct_read_path(self):
+    def get_direct_read_path(self, revision_path=False, in_repo=False):
         if not os.path.isdir(self.folder.path()) and os.path.isfile(self.movie.path()):
-            return self.movie.get_direct_read_path()
-        return super(RenderProduct, self).get_direct_read_path()
+            return self.movie.get_direct_read_path(revision_path, in_repo)
+        return super(RenderProduct, self).get_direct_read_path(revision_path, in_repo)
 
     def summary(self):
         if not os.path.isdir(self.folder.path()):

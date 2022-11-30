@@ -13,31 +13,44 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksAction, SmksObject
 from smks_kabaret.values.choices import SmksMultiChoice
-from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import (
     MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
+
+MayaActorLayoutBaked, MayaActorAnimBaked, MayaActorGPUBaked, CameraBaked
 )
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
-from smks_studio.flow.burrow.project.asset import CameraAsset
-from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
+
+from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor, MayaGPUActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, PythonLocalJob
 from smks_studio.flow.muster import submit as muster_submit
 
+from smks_studio.flow.burrow.products.maya import MayaProduct
 
 class ActorAnimChoices(SmksMultiChoice):
+
+class BakeChoices(SmksMultiChoice):
+
     _anim = flow.Parent(3)
 
     def unfiltered_choices(self):
-        return [ipt.namespace.get() for ipt in self._anim.inputs.mapped_items() if isinstance(ipt, AssetActorInput) and
-                ipt.actor.get() == MayaAnimActor.type_name()]
+        choices = set()
+        for i in self._anim.inputs.mapped_items():
+            if isinstance(i, AssetActorInput):
+                actor_type = i.actor.get_actor_type()
+                if actor_type is MayaAnimActor:
+                    choices.update([i.namespace.get()])
+                elif actor_type is MayaGPUActor:
+                    choices.update([MayaActorGPUBaked.FAMILY])
+
+        return list(choices)
 
 
 class ExportAnimData(SmksAction):
     _task = flow.Parent(1)
     _shot = flow.Parent(3)
 
-    send_to_muster = flow.Param(False).ui(editor="bool", hidden=True)
+    send_to_muster = flow.Param(False).ui(editor="bool", hidden=True)  # TODO: Remove or replace with Deadline?
     run_blast = flow.BoolParam(False)
     make_confo_anim = flow.BoolParam(False)
 
@@ -80,13 +93,17 @@ class ExportAnimData(SmksAction):
         cam_work.main_source.set(anim_input)
         cam_work.initialize(force=True, do_publish=True, do_validate=True, is_anim=True).wait()
 
-    def generate_actor_anim_baked(self):
-        job = self._task.actors_anim_to_bake.jobs.create_job()
-        self._task.actors_anim_to_bake.submit._configure_job(job, SubmitBakeAssetAnim.OK_ALL)
+    def generate_bakes(self):
+        job = self._task.actors_to_bake.jobs.create_job()
+        self._task.actors_to_bake.submit._configure_job(job, SubmitBake.OK_ALL)
         job.submit()
         job.wait()
 
     def create_confo_anim(self):
+        """
+        Not used anymore, confo anim should get his inputs on its own
+        :return:
+        """
         from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
         from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask
 
@@ -102,13 +119,16 @@ class ExportAnimData(SmksAction):
             blast.generate(force=True, do_publish=True, do_validate=False, update_prod_tracker=True).wait()
 
     def create_lighting(self):
+        """
+        Not used anymore, lighting should get his inputs on its own
+        """
         from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
-        from smks_studio.flow.burrow.project.shot.lighting import LightingTask
+        from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask
 
         for product in self._task.products.mapped_items():
-            self._task.send_product_to_task(product, task_types=[LightingTask])
+            self._task.send_product_to_task(product, task_types=[BlenderLightingTask])
 
-        lighting_task = self._task.get_shot().get_task_of_type(LightingTask, create=True, strict=True)
+        lighting_task = self._task.get_shot().get_task_of_type(BlenderLightingTask, create=True, strict=True)
         work = lighting_task.get_default_work(create=True)
         if not os.path.isfile(work.file_path()):  # or lighting_task.status.get() in ("TODO", "WTS")
             work.initialize(do_publish=True, do_validate=False).wait()
@@ -117,65 +137,37 @@ class ExportAnimData(SmksAction):
             blast.generate(force=True, do_publish=True, do_validate=False, update_prod_tracker=True).wait()
 
     def thread_process(self):
-        from smks_studio.flow.burrow.products.maya.attributes_json import \
-            ActorsAttributesJsonProduct, CameraDistanceJsonProduct
-        from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 
-        anim_product = self._task.get_product_of_type(MayaAnimProduct, strict=True)
-        # self.generate_camera_alembic(anim_product)
-
-        # Generate scene description and layout abc
-        for product_type in (MayaSceneDescription, MayaActorLayoutBaked, ActorsAttributesJsonProduct,
-                             CameraDistanceJsonProduct):
-            product_json = self._task.get_product_of_type(product_type, create=True)
-            product_json.main_source.set(anim_product)
-            job = product_json.generate(force=True, do_publish=True, do_validate=True)
-
-            if isinstance(product_type, ActorsAttributesJsonProduct):
-                if self.send_to_muster.get():
-                    job.wait(5)
-                else:
-                    job.wait()
-
-        self.generate_actor_anim_baked()
-        self.create_lighting()
-
-        if self.make_confo_anim.get():
-            self.create_confo_anim()
+        self.generate_bakes()
 
 
-class AssetAnimBakedJobs(SingleRunningJobs):
+class BakeJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
-        return AssetAnimBakedJob
+        return BakeJob
 
 
-class AssetAnimBakedJob(MayaLocalJob):
+class BakeJob(MayaLocalJob):
+
     _task = flow.Parent(3)
-    anim_actor = flow.Param([])
+    to_bake = flow.Param([])
     rescale = flow.BoolParam()
     parallel = flow.BoolParam()
 
     def run_job(self, worker):
-        from maya import cmds
+        from smks_studio.flow.burrow.project.shot.anim import MayaAnimWork
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
-        from smks_studio.flow.common.dcc_scripts.maya import bake
-
-        scale = 0.1
-        if not self.rescale.get():
-            scale = 1
 
         worker.set_log_filename(self.get_log_filename())
 
-        source = self._task.get_product_of_type(MayaPreBakeProduct, create=True)
+        source = self._task.get_work_of_type(MayaAnimWork, create=True)
 
-        max = 1 + len(self.anim_actor.get())
+        max = 1 + len(self.to_bake.get())
 
         worker.set_progress(0, max, 'Opening Scene')
         maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
-        range = self._task._shot.get_range_with_preroll()
+        shot_range = self._task.get_shot().get_range_with_preroll()
 
         if self.parallel.get():
             maya_utils.switch_eval_mode("parallel")
@@ -183,79 +175,47 @@ class AssetAnimBakedJob(MayaLocalJob):
             maya_utils.switch_eval_mode("dg")
         errors = []
 
-        for n, namespace in enumerate(self.anim_actor.get()):
+        for n, namespace in enumerate(self.to_bake.get()):
 
-            # INITIALIAZE PRODUCT
-            product_name = "%s_%s" % (self._task._shot.name(), namespace)
+            # INITIALIZE PRODUCT
+            if namespace == MayaActorGPUBaked.FAMILY:
+                product_type = MayaActorGPUBaked
+                product_name = self._task.get_shot().name()
+            else:
+                product_type = MayaActorAnimBaked
+                product_name = "{}_{}".format(self._task.get_shot().name(), namespace)
 
             if product_name in [opt.name() for opt in self._task.outputs.mapped_items()]:
-                product = self._task.outputs.get_mapped("%s-%s" % (product_name, MayaActorAnimBaked.TYPENAME))
+                product = self._task.outputs.get_mapped("%s-%s" % (product_name, product_type.FAMILY))
             else:
-                product = self._task.outputs.add(product_name, object_type=MayaActorAnimBaked)
+                product = self._task.outputs.add(product_name, object_type=product_type)
             product.main_source.set(source)
             product.namespace.set(namespace)
             product.file.add_to_versioning()
 
-            if not product.link_to_asset():
-                worker.warning("%s : cannot find asset from" % namespace)
-                continue
-
-            # Don't bake camera as it is done in Camera Task
-            if isinstance(product.asset_from.get(), CameraAsset):
-                product_name = self._task.outputs.get_product_name(product_name, type(product))
-                self._task.outputs.remove(product_name)
-                continue
-
-            asset_name = product.asset_from.get().name()
-            maya_name = "%s:%s" % (namespace, asset_name)
-            filepath = product.file.path().replace("\\", "/")
-
             # EXPORT ABC
-            worker.set_progress(1 + n, max, 'exporting alembic {} from {} to {}.'.format(namespace, range[0], range[1]))
-            maya_utils.load_reference(namespace)
+            worker.set_progress(1 + n, max, 'Exporting alembic {} from {} to {}.'.format(namespace, shot_range[0], shot_range[1]))
 
-            meshes = maya_utils.list_set_content("{}:{}".format(namespace, bake.get_bksn_name(asset_name)))
-            worker.message("Content {}:{}".format(bake.get_bksn_name(asset_name), len(meshes)))
-            meshes = maya_utils.get_shapes(meshes, worker.message)
-            roots = maya_utils.roots_of(meshes)
-
-            try:
-                abc.double_alembic_export(meshes, filepath, start=range[0], end=range[1],
-                                          scale=scale)
-            except Exception as error:
-                worker.message("%s : cannot export normal abc because %s" % (namespace, error))
-                maya_utils.reap_reference(namespace, False)
-                try:
-                    abc.double_alembic_export_by_geocache(meshes, roots, filepath, start=range[0],
-                                                          end=range[1], scale=scale)
-                except Exception as error:
-                    import traceback
-                    traceback.print_exc()
-                    errors.append("%s : cannot export geocache because %s" % (namespace, error))
-                # TODO/WARNING: if something is done after the export, it cannot use this asset
-                cmds.delete("{}:*".format(namespace))
-            else:
-                maya_utils.unload_reference(namespace)
-
-            product.file.do_publish("Product Generation", True)
-
+            product.export()
+            product.do_publish("Product Generation", True)
         if errors:
             raise RuntimeError("These objects cannot be exported:\n-{}".format(
                 '\n-'.join(errors)
             ))
 
 
-class SubmitBakeAssetAnim(RunJobAction):
+class SubmitBake(RunJobAction):
+
     _anim = flow.Parent(3)
-    anim_actor = flow.Param([], ActorAnimChoices)
-    rescale = flow.BoolParam(True)
-    parallel = flow.BoolParam(True)
+    to_bake = flow.Param([], BakeChoices)
+    rescale = flow.BoolParam(True).ui(hidden=True)
+    parallel = flow.BoolParam(False).ui(hidden=True)
 
     CANCEL, OK, OK_ALL = 'Cancel', 'Run', 'All'
 
     def __init__(self, parent, name):
-        super(SubmitBakeAssetAnim, self).__init__(parent, name)
-        self.anim_actor.set(self.anim_actor.unfiltered_choices())
+        super(SubmitBake, self).__init__(parent, name)
+        self.to_bake.set(self.to_bake.unfiltered_choices())
 
     def get_buttons(self):
         return [self.CANCEL, self.OK]
@@ -266,26 +226,28 @@ class SubmitBakeAssetAnim(RunJobAction):
         job.parallel.set(self.parallel.get())
 
         if button == self.OK:
-            job.anim_actor.set(self.anim_actor.get())
+            job.to_bake.set(self.to_bake.get())
         if button == self.OK_ALL:
-            job.anim_actor.set(self.anim_actor.unfiltered_choices())
+            job.to_bake.set(self.to_bake.unfiltered_choices())
 
 
-class BakeAssetAnimGroup(SmksObject):
+class BakeGroup(SmksObject):
     ICON = 'job'
 
-    submit = flow.Child(SubmitBakeAssetAnim)
-    jobs = flow.Child(AssetAnimBakedJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
+    submit = flow.Child(SubmitBake)
+    jobs = flow.Child(BakeJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
 class BakeAssetJobSettingsGroup(muster_submit.JobSettingsGroup):
-    ICON = 'muster'
+
+    ICON = 'deadline'
 
     pool = flow.Param("MID", muster_submit.PoolValue)
     paused = flow.Param(False, muster_submit.PausedValue).ui(editor='bool')
 
 
 class SubmitBakeAssetToMuster(muster_submit.SubmitAction):
+
     # anim_actor = flow.Param([], ActorAnimChoices)
     run_blast = flow.BoolParam(True)
     job_settings = flow.Child(BakeAssetJobSettingsGroup)
@@ -298,7 +260,7 @@ class SubmitBakeAssetToMuster(muster_submit.SubmitAction):
         return super(SubmitBakeAssetToMuster, self).get_buttons()
 
     def get_shot(self):
-        return self._muster_group.render.shot
+        return self._dispatcher_group.render.shot
 
     def get_montage(self):
         return self.get_shot().montage
@@ -313,7 +275,8 @@ class SubmitBakeAssetToMuster(muster_submit.SubmitAction):
         return settings
 
 
-class AnimBakeMusterGroup(muster_submit.MusterSubmitGroup):
+class AnimBakeDispatcherGroup(muster_submit.DispatcherSubmitGroup):
+
     _shot = flow.Parent(2)
     _task = flow.Parent()
     submit = flow.Child(SubmitBakeAssetToMuster)
@@ -328,7 +291,7 @@ class AnimBakeMusterGroup(muster_submit.MusterSubmitGroup):
         return self._shot
 
     def get_render_file_object(self):
-        return self._task.actors_anim_to_bake
+        return self._task.actors_to_bake
 
     def get_render_folders(self):
         return self._task
@@ -339,26 +302,19 @@ class AnimBakeMusterGroup(muster_submit.MusterSubmitGroup):
     def get_project_path(self):
         return ''
 
-    def _submit_job(
-            self, muster, project_name, project_tools_path, dept,
-            anim_task, vrak_object, render_folders, project_path,
-            settings_dict, environment, muster_template_params, inherit_previous_render
-    ):
-        from smks_studio.flow.muster import Muster
+    def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
+                    vrak_object, render_folders, project_path, settings_dict, environment,
+                    inherit_previous_render, job_start_callback_oid, job_end_callback_oid):
         job = self._task.export_anim_data_jobs.create_job(force=True)
         job.run_blast.set(settings_dict.get("run_blast", False))
 
-        pools = settings_dict['job.pool']
-        priority = settings_dict['job.priority']
-        packet_size = settings_dict['job.packet_size']
-        paused = settings_dict['job.paused']
-        worker_module_name = "smks_studio.flow.common.jobs.run_job"
-        flags = '-m {} {}'.format(worker_module_name, job.oid())
-        job_ids = muster.submit_script_job(anim_task, "I:/bin/Python3KBR/python.exe",
-                                           flags, dept, anim_task, env={},
-                                           pools=pools, priority=priority,
-                                           packet_size=packet_size, paused=paused,
-                                           job_path_method=Muster.JOB_PATH_METHOD.TASK_BY_DEPARTMENT)
+        job_name = "Export of {} Anim Bake".format(self._shot.name())
+
+        job_ids = dispatcher.submit_kabaret_process(
+            job_name, dept, job.oid() + "/submit", {}, {},
+            job_start_callback_oid=job_start_callback_oid,
+            job_end_callback_oid=job_end_callback_oid
+        )
         return job_ids
 
 
@@ -369,34 +325,12 @@ class ExportAnimDataJob(PythonLocalJob):
     run_blast = flow.BoolParam(False)
 
     def run_job(self, worker):
-        from smks_studio.flow.burrow.products.maya.attributes_json import \
-            ActorsAttributesJsonProduct, CameraDistanceJsonProduct
-        from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
         worker.set_log_filename(self.get_log_filename())
-
-        anim_product = self._task.get_product_of_type(MayaAnimProduct, strict=True)
-
+        self._task.outputs.clear()
         STEPS = 10
 
-        worker.set_progress(1, STEPS, "Generate Camera")
-        # self.generate_camera_alembic(anim_product)
-
-        # Generate scene description and layout abc
-        for i, product_type in enumerate((
-                MayaSceneDescription, MayaActorLayoutBaked,
-                ActorsAttributesJsonProduct, CameraDistanceJsonProduct
-        )):
-            worker.set_progress(1 + i, STEPS, "Generate %s" % product_type.type_name())
-
-            product_json = self._task.get_product_of_type(product_type, create=True)
-            product_json.main_source.set(anim_product)
-            job = product_json.generate(force=True, do_publish=True, do_validate=True)
-
-            if isinstance(product_type, ActorsAttributesJsonProduct):
-                job.wait()
-
         worker.set_progress(7, STEPS, "Generate Asset Bakes")
-        self.generate_actor_anim_baked()
+        self.generate_bakes()
 
         worker.set_progress(8, STEPS, "Make Confo Anim")
         self.create_confo_anim()
@@ -422,14 +356,14 @@ class ExportAnimDataJob(PythonLocalJob):
         cam_work.main_source.set(anim_input)
         cam_work.initialize(do_publish=True, do_validate=True, is_anim=True).wait()
 
-    def generate_actor_anim_baked(self):
-        job = self._task.actors_anim_to_bake.jobs.create_job()
-        self._task.actors_anim_to_bake.submit._configure_job(job, SubmitBakeAssetAnim.OK_ALL)
+    def generate_bakes(self):
+        job = self._task.actors_to_bake.jobs.create_job()
+        self._task.actors_to_bake.submit._configure_job(job, SubmitBake.OK_ALL)
         job.submit()
         job.wait()
 
     def create_confo_anim(self):
-        from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
+        from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, BlenderLightingTask
         from smks_studio.flow.burrow.project.shot.fx import FXTask
 
         for product in self._task.products.mapped_items():
@@ -437,7 +371,7 @@ class ExportAnimDataJob(PythonLocalJob):
                     or type(product) not in self._task.available_product_types():
                 continue
 
-            self._task.send_product_to_task(product, task_types=(ConfoAnimTask, LightingTask, FXTask))
+            self._task.send_product_to_task(product, task_types=(ConfoAnimTask, BlenderLightingTask, FXTask))
 
         confo_task = self._task.get_shot().get_task_of_type(ConfoAnimTask, create=True, strict=True)
         work = confo_task.get_default_work(create=True)
@@ -561,7 +495,7 @@ class MayaPreBakeProduct(MayaAnimProduct):
                                 messager=worker.message)
         maya_utils.export_scene(cam_product.file_path(), objects=[camera], keep_reference=False,
                                 messager=worker.message)
-        export_alembic_camera(camera, cam_bake.file_path(), messager=worker.message)
+        export_alembic_camera(camera, cam_bake.file_path(), messenger=worker.message)
         cam_attributes.export(cam_attributes.file_path(), worker)
         cam_task.scene_cameras.set([camera] + maya_utils.cmds.listRelatives(camera, parent=True))
         return cam_work, cam_product, cam_bake, cam_attributes
@@ -575,7 +509,9 @@ class MayaPreBakeProduct(MayaAnimProduct):
         STEPS = 4
 
         worker.set_progress(0, STEPS, 'Initializing Scene')
-        maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+        maya_utils.open_scene(
+            source.get_direct_read_path(), self.get_maya_settings(), worker.message
+        )
 
         anim_product = self._task.get_product_of_type(MayaAnimProduct, strict=True)
         maya_utils.save_scene(anim_product.file.path(), worker.message)

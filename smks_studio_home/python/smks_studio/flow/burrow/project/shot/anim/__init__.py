@@ -13,11 +13,11 @@ from smks_kabaret.flow import indexed_relation
 from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.burrow.products.maya import local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.attributes_json import (
-    AttributesJsonProduct, ActorsAttributesJsonProduct,
-    CameraDistanceJsonProduct
+    AttributesJsonProduct
 )
+from smks_studio.flow.burrow.products.maya.baked import CameraBaked
 from smks_studio.flow.burrow.products.maya.baked import (
-    MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked
+    MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked, MayaActorGPUBaked
 )
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
@@ -30,14 +30,13 @@ from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, ShowPlayBlastManager, CreateAdditionalBksnClientAction
 )
-from smks_studio.flow.common.action.maya_client_actions import SupaSaveClientAction, SetStatusToWipAction
+from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClientAction
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
-from smks_studio.flow.common.task import SmksTaskStatusChoice
-from smks_studio.flow.common.task.status import PublishTaskStatusChoice
+from smks_studio.flow.common.task.status import PublishTrackedTask, TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.work_file import PublishAll
 from .anim_export import (
-    ExportAnimData, AnimBakeMusterGroup, BakeAssetAnimGroup, ExportAnimDataJobs,
-    MayaAnimProduct, MayaPreBakeProduct, ForAfterEffectsProduct
+    ExportAnimData, AnimBakeDispatcherGroup, BakeGroup, ExportAnimDataJobs,
+    MayaAnimProduct, ForAfterEffectsProduct
 )
 from .anim_ingest import AnimaAnimBlastProduct
 
@@ -389,20 +388,19 @@ class BaseMayaContextTools(MayaContext):
     edit_shot = flow.Child(ShowMayaEditShotAction)
 
 
-class AnimTaskTypeChoices(SmksChoiceValue):
+class AnimTaskTypeChoice(SmksChoiceValue):
+
     _parent = flow.Parent()
 
     def choices(self):
-        prod_tracker_task_names = self.root().project().admin.production_tracker
-        return [prod_tracker_task_names.anim_blocking_task_name.get(),
-                prod_tracker_task_names.anim_spline_task_name.get(),
-                prod_tracker_task_names.anim_polish_task_name.get(),
-                prod_tracker_task_names.anim_clean_task_name.get()]
+        task = self._parent.get_task()
+        choices = task.task_tracker.tracked_task_names()
+        return choices
 
     def _fill_ui(self, ui):
         from smks_studio.utils.color import VALID_COLOR, SECONDARY_COLOR
 
-        if self._parent.status.is_task_connected():
+        if self._parent.status.is_connected():
             prod_tracker = self.root().project().production_tracker_client()
             ui["icon"] = prod_tracker.ICON
             ui["tooltip"] = "Task type<br> <font style='color:{}'> " \
@@ -413,8 +411,14 @@ class AnimTaskTypeChoices(SmksChoiceValue):
             ui["tooltip"] = "Task type<br> <font style='color:{}'> " \
                             "Not connected to prod tracker".format(SECONDARY_COLOR)
 
+    def is_connected(self):
+        task_tracker = self._parent.get_task().task_tracker
+        default = self.choices()[0]
+        status_obj = task_tracker.get_tracked_task(self.get() or default)
+        return status_obj.is_connected()
 
-class AnimSupaSave(SupaSaveClientAction):
+
+class AnimSupaSave(MayaSupaSaveClientAction):
     """
     We override supa save as we need to specify what status task to change as Anim has multiple task trackers
     """
@@ -426,37 +430,6 @@ class AnimSupaSave(SupaSaveClientAction):
             return self._work.publish.task.oid()
 
         return super(AnimSupaSave, self).get_child_relative_oid(relation)
-
-
-class SetAnimStatusToWipAction(SetStatusToWipAction):
-    task = flow.Param("", AnimTaskTypeChoices)
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        wip_status = self.root().project().admin.task_statuses.work_in_progress.get().upper()
-        self.OK = "Set to {}".format(wip_status)
-
-        self.message.set("Select the task you want to switch to <font color=yellow><b>{}</b></font>".format(wip_status))
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        if button == self.CANCEL:
-            return
-
-        project = self.root().project()
-        smks_task_names = project.admin.production_tracker
-        task_name = self.task.get()
-
-        task_status = self._context.blocking
-        if task_name == smks_task_names.anim_spline_task_name.get():
-            task_status = self._context.spline
-        elif task_name == smks_task_names.anim_polish_task_name.get():
-            task_status = self._context.polish
-
-        smks_task_statuses = project.admin.task_statuses
-        task_status.set(smks_task_statuses.work_in_progress.get().upper())
 
 
 class MayaAnimContext(BaseMayaContextTools):
@@ -474,8 +447,15 @@ class BaseMayaAnimWork(MayaWork):
         settings["end"] = last
         return settings
 
-    def build(self, job, worker):
+    def pre_build_work(self):
+        from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
         self._task.inputs.update_from_casting()
+        if self._shot.get_settings().global_settings.use_one_cam_per_sequence.get():
+            cam = self.root().project().assets.get_default_cam()
+            input = self._task.inputs.add_input_from_asset(cam)
+            input.actor.set_actor_type(MayaAnimActor)
+
+    def build(self, job, worker):
         super(BaseMayaAnimWork, self).build(job, worker)
         self.touch()
 
@@ -611,6 +591,7 @@ class BaseMayaAnimWork(MayaWork):
                             worker.message("%s is already loaded" % ref_node)
                     else:
                         input_path = make_smart_path(input_path.replace('\\', '/'))
+
                         maya_utils.ensure_reference(input_path, namespace, parent=parent,
                                                     loaded=enabled, messager=worker.message)
 
@@ -782,17 +763,10 @@ class BaseMayaAnimWork(MayaWork):
         self._shot.set_scene_range(first, last)
 
 
-class AnimPublishTaskStatusChoice(PublishTaskStatusChoice):
+class AnimPublishTrackedTask(PublishTrackedTask):
 
-    def prod_tracker_task_dict(self):
-        """
-        Here we track the spline task in prod tracker as it is supposedly always needed
-        It's dirty but meh
-        :return: spline prod tracker task dict
-        :rtype: dict()
-        """
-        task_name = self.root().project().admin.production_tracker.anim_spline_task_name.get()
-        return self.get_prod_tracker_task_from_name(task_name)
+    def is_connected(self):
+        return self._parent.task.is_connected()
 
 
 class SendBlastToProdTrackerValue(SendToProdTrackerValue):
@@ -800,7 +774,7 @@ class SendBlastToProdTrackerValue(SendToProdTrackerValue):
 
     def _fill_ui(self, ui):
         super(SendBlastToProdTrackerValue, self)._fill_ui(ui)
-        if not self._parent.status.is_task_connected():
+        if not self._parent.status.is_connected():
             ui["hidden"] = True
 
 
@@ -808,63 +782,19 @@ class AnimPublishAction(PublishAll):
     """
     We override Publish action as we need to specify what status task to change as Anim has multiple task trackers
     """
-
-    status = indexed_relation(flow.Param("", AnimPublishTaskStatusChoice), 4)
-    task = indexed_relation(flow.Param("", AnimTaskTypeChoices).ui(tooltip="Task to change the status"), 4)
+    task = indexed_relation(flow.Param("", AnimTaskTypeChoice).ui(tooltip="Task to change the status"), 4)
 
     def apply_status(self):
 
-        try:
-            task_name = self.task.get()
-            task = self._parent.get_task()
-            smks_task_names = self.root().project().admin.production_tracker
-
-            smks_task = task.blocking
-            if task_name == smks_task_names.anim_spline_task_name.get():
-                smks_task = task.spline
-            elif task_name == smks_task_names.anim_polish_task_name.get():
-                smks_task = task.polish
-            elif task_name == smks_task_names.anim_clean_task_name.get():
-                smks_task = task.clean
-
-            smks_task.publish_status(self.status.get(), self.publish_message.get())
-
-        except AttributeError as e:
-            logger = logging.getLogger("kabaret.smks_studio")
-            logger.debug(e)
+        task_name = self.task.get()
+        task_tracker = self._parent.get_task().task_tracker
+        task_obj = task_tracker.get_tracked_task(task_name)
+        task_obj.publish_status(self.status.get(), self.publish_message.get())
 
 
 class MayaAnimWork(BaseMayaAnimWork):
     _maya_context = flow.Child(MayaAnimContext)
     publish = flow.Child(AnimPublishAction)
-
-
-class AnimBlockingTaskStatusChoice(SmksTaskStatusChoice):
-
-    def prod_tracker_task_dict(self):
-        task_name = self.root().project().admin.production_tracker.anim_blocking_task_name.get()
-        return self.get_prod_tracker_task_from_name(task_name)
-
-
-class AnimSplineTaskStatusChoice(SmksTaskStatusChoice):
-
-    def prod_tracker_task_dict(self):
-        task_name = self.root().project().admin.production_tracker.anim_spline_task_name.get()
-        return self.get_prod_tracker_task_from_name(task_name)
-
-
-class AnimPolishTaskStatusChoice(SmksTaskStatusChoice):
-
-    def prod_tracker_task_dict(self):
-        task_name = self.root().project().admin.production_tracker.anim_polish_task_name.get()
-        return self.get_prod_tracker_task_from_name(task_name)
-
-
-class AnimCleanTaskStatusChoice(SmksTaskStatusChoice):
-
-    def prod_tracker_task_dict(self):
-        task_name = self.root().project().admin.production_tracker.anim_clean_task_name.get()
-        return self.get_prod_tracker_task_from_name(task_name)
 
 
 class BaseAnimTask(ShotProductTask):
@@ -895,44 +825,43 @@ class BaseAnimTask(ShotProductTask):
         return True
 
 
+class AnimTaskTracker(TaskTracker):
+
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        blocking = prod_tracker.anim_blocking_task_name.get()
+        spline = prod_tracker.anim_spline_task_name.get()
+        polish = prod_tracker.anim_polish_task_name.get()
+        clean = prod_tracker.anim_clean_task_name.get()
+        cam = prod_tracker.anim_cam_task_name.get()
+
+        return [blocking, spline, polish, clean, cam]
+
+
 class AnimTask(BaseAnimTask):
     TYPENAME = 'Animation'
 
-    blocking = indexed_relation(flow.Param("", AnimBlockingTaskStatusChoice), 1).ui(hidden=True)
-    spline = indexed_relation(flow.Param("", AnimSplineTaskStatusChoice), 1).ui(hidden=True)
-    polish = indexed_relation(flow.Param("", AnimPolishTaskStatusChoice), 1).ui(hidden=True)
-    clean = indexed_relation(flow.Param("", AnimCleanTaskStatusChoice), 1).ui(hidden=True)
-    status = flow.Param("").ui(hidden=True)
+    task_tracker = indexed_relation(flow.Child(AnimTaskTracker), 1)
 
     with flow.group("Export Stuff"):
         export_anim_data = flow.Child(ExportAnimData)
-        muster_bake_anim_data = flow.Child(AnimBakeMusterGroup)
-        actors_anim_to_bake = flow.Child(BakeAssetAnimGroup)
+        # muster_bake_anim_data = flow.Child(AnimBakeDispatcherGroup) # TODO: Deadline bake?
+        actors_to_bake = flow.Child(BakeGroup)
         export_anim_data_jobs = flow.Child(ExportAnimDataJobs)
 
     def __init__(self, parent, name):
         super(AnimTask, self).__init__(parent, name)
-        for status_param in (self.blocking, self.spline, self.polish):
-            if isinstance(status_param, SmksTaskStatusChoice):
-                if status_param.is_task_connected():
-                    status_param.set_task_status_from_prod_tracker()
 
         anim_baked = self.products.get_product_of_type(MayaAnimBaked, strict=True)
         if anim_baked:
             self.products.remove(anim_baked.name())
 
-        # remove AnimProduct connections since it's the PreBake which generate it
-        anim_product = self.get_product_of_type(MayaAnimProduct, strict=True)
-        if anim_product:
-            anim_product.main_source.set(None)
+    def get_default_product_type(self):
+        return MayaActorAnimBaked
 
     def available_product_types(self):
-        return [MayaAnimProduct, MayaActorAnimBaked, MayaActorLayoutBaked,
-                MayaAnimBlastProduct, AnimaAnimBlastProduct, MayaSceneDescription,
-                ActorsAttributesJsonProduct, CameraDistanceJsonProduct, ForAfterEffectsProduct]
-
-    def get_default_product_type(self):
-        return MayaAnimProduct
+        return [MayaActorAnimBaked, MayaAnimBlastProduct,
+                CameraBaked, MayaActorGPUBaked]
 
     def default_images_product(self):
         product = self.get_product_of_type(MayaAnimBlastProduct, strict=True)
@@ -964,23 +893,12 @@ class AnimTask(BaseAnimTask):
         Process run when task is validate
         :param  product: object on which you process validation (work or product)
         """
-        from smks_studio.flow.burrow.project.shot.lighting import LightingTask
-        from smks_studio.flow.burrow.project.shot.fx import FXTask
         from smks_studio.flow.burrow.project.shot.shot_task import BABGroup
-        from smks_studio.flow.burrow.project.shot.anim.anim_export import ForAfterEffectsProduct
         if isinstance(product, BABGroup):
             return
 
         super(AnimTask, self).on_validate(product)
 
-        if isinstance(product, MayaAnimWork):
-            # MayaPreBakeProduct create both anim product and pre bake
-            # TODO: Make a clean Job to generate these two product
-            print("CREATE MAYA ANIM PRODUCT + PRE BAKE")
-            self.ensure_product_from_work(product, MayaPreBakeProduct)
-            self.ensure_camera_product(product)
-
-            self.send_product_to_task(product, task_types=(LightingTask, FXTask))
         self.touch()
 
     def send_product_to_task(self, product, task_types=None):

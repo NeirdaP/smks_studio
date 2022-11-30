@@ -7,10 +7,10 @@ import os
 from kabaret import flow
 
 from smks_kabaret import flow as smks_flow
-from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection
+from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection, indexed_relation
 from smks_kabaret.utils import copy_child
 from smks_kabaret.values.choices import SmksMultiChoice
-from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
+from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue, ConnectToProdTrackerAction
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.file import copy_folder
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
@@ -18,15 +18,19 @@ from smks_studio.flow.common.settings.project_settings import Settings
 from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE, ChangeTaskTypeAction
 from smks_studio.flow.common.task import UpdateFromProdTracker
-from smks_studio.flow.common.task.tasks import AddTask
+from smks_studio.flow.common.task.tasks import AddTask, TaskName
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssetsAction
 from smks_studio.utils.flow_utils import ActionMirror
+from .actors import ActorizationTask
+from .actors import ActorizationTask
 from .actors import ActorizationTask
 from .asset_task import AssetProductTask
 from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .ingest import IngestTask
+from .lookdev import BlenderLookdevTask, MayaLookdevTask
 from .lookdev import LookdevTask
 from .mod import ModTask
+from .role import AssetRoleValue, tooltip as role_tooltip
 from .setup import SetupTask, FacialTask
 from .surfacing import SurfacingTask
 from ..casting import Casting
@@ -75,6 +79,9 @@ class AssetTasks(Tasks):
                 return None
         return item
 
+    def get_asset(self):
+        return self._asset
+
 
 class AssetStatus(TaskStatusValue):
 
@@ -88,7 +95,7 @@ class AssetStatus(TaskStatusValue):
         if task_id:
             prod_tracker = self.root().project().production_tracker_client()
             try:
-                self.set(prod_tracker.get_task_status(task_id))
+                self.set(prod_tracker.get_tracked_task(task_id))
             except Exception:
                 pass
 
@@ -194,23 +201,14 @@ class Asset(TasksGroupTask):
 
     ICON = "asset"
 
-    TASK_TYPES = {
-        "Ingest": IngestTask,
-        "Setup": SetupTask,
-        "Mod": ModTask,
-        "Facial": FacialTask,
-        "Surfacing": SurfacingTask,
-        "Lookdev": LookdevTask,
-        "Actorize": ActorizationTask,
-    }
-
     TASKS_ORDER = {
         IngestTask: 1,
         SetupTask: 50,
         FacialTask: 51,
         ModTask: 20,
         SurfacingTask: 40,
-        LookdevTask: 45,
+        BlenderLookdevTask: 45,
+        MayaLookdevTask: 45,
         ActorizationTask: 100,
     }
 
@@ -228,13 +226,14 @@ class Asset(TasksGroupTask):
     ingest = flow.Child(IngestAction).ui(hidden=True)
     status = flow.Param("").ui(hidden=True)
     pack = flow.Param("").ui(hidden=True)
-    connected = flow.BoolParam(False).ui(hidden=True)
+    role = flow.Param("", AssetRoleValue).ui(tooltip=role_tooltip)
 
     sources = flow.Child(AssetSourcesFolder)
     casting = flow.Child(Casting).ui(show_filter=True)
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
 
     change_pack_action = flow.Child(ChangePack).ui(label="Change Pack")
+    connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
     open_mod = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Mod")
     open_surfacing = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Surfacing")
     open_lookdev = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Lookdev")
@@ -250,6 +249,19 @@ class Asset(TasksGroupTask):
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
         self.pack.set_default_value(self.root().project().name())
+        settings = self.root().project().settings
+        lookdev_task_type = settings.get_lookdev_task_type()
+
+        self.task_types = {
+            "Ingest": IngestTask,
+            "Setup": SetupTask,
+            "Mod": ModTask,
+            "Facial": FacialTask,
+            "Surfacing": SurfacingTask,
+            "Lookdev": lookdev_task_type,
+            "Actorize": ActorizationTask,
+        }
+
         try:
             self.tasks.get_mapped("Product_Creation")
         except flow.MappedNameError:
@@ -259,23 +271,38 @@ class Asset(TasksGroupTask):
         if not self.tasks.has_mapped_name(ActorizationTask.TYPENAME):
             self.get_task_of_type(ActorizationTask, create=True)
 
-    def is_asset_connected(self):
-        return self.connected.get()
-
-    def set_connected(self):
-        self.connected.set(True)
-
-    def set_disconnected(self):
-        self.connected.set(False)
-
     def change_pack(self, pack_name):
         project = self.root().project()
         self.pack.set(pack_name)
-        if self.is_asset_connected():
+        if self.is_connected():
             prod_tracker = project.production_tracker_client()
             if pack_name == project.name():
                 pack_name = None
             prod_tracker.change_pack(self.name(), pack_name)
+
+    def connect_to_prod_tracker(self):
+        project = self.root().project()
+        prod_tracker = self.root().project().production_tracker_client()
+        asset_types = project.admin.asset_types
+        prod_tracker_task_types = {PropTask.TYPENAME: asset_types.prop.get(),
+                                   MattePaintingTask.TYPENAME: asset_types.matte_painting.get(),
+                                   CharTask.TYPENAME: asset_types.character.get(),
+                                   SetTask.TYPENAME: asset_types.set.get(),
+                                   CameraAsset.TYPENAME: asset_types.camera.get()}
+
+        asset_type_name = self.TYPENAME
+        prod_tracker_asset_type_name = prod_tracker_task_types[asset_type_name]
+
+        asset = prod_tracker.ensure_asset_exists(self.name(), prod_tracker_asset_type_name,
+                                                 episode_name=self.pack.get())
+        self.set_prod_tracker_id(asset["id"])
+        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
+        logger.debug("Successfully connected asset '{}' to prod tracker".format(self.name()))
+        # Also connect all tasks of asset
+        for task in self.tasks.mapped_items():
+            task.connect_to_prod_tracker()
+
+        self.touch()
 
     def get_child_relative_oid(self, relation):
         task = ""
@@ -286,7 +313,7 @@ class Asset(TasksGroupTask):
         elif relation is Asset.open_setup:
             task = self.get_task_of_type(task_type=SetupTask)
         elif relation is Asset.open_lookdev:
-            task = self.get_task_of_type(task_type=LookdevTask)
+            task = self.get_task_of_type(task_type=BlenderLookdevTask)
 
         if not task:
             # Beware to return Super if there are get_child_relative_oid in a parent
@@ -317,14 +344,14 @@ class Asset(TasksGroupTask):
 
     def reset_tasks_types(self):
         for name in self.tasks.mapped_names():
-            type = self.TASK_TYPES.get(name, AssetProductTask)
+            type = self.task_types.get(name, AssetProductTask)
             self.tasks.change_type(name, type)
 
     def path_dirname(self):
         return os.path.join(super(Asset, self).path_dirname(), self.FOLDER)
 
     def available_task_types(self):
-        return dict((task.TYPENAME, task) for task in self.TASK_TYPES.values())
+        return dict((task.TYPENAME, task) for task in self.task_types.values())
 
     def get_task_type_priority(self):
         pass
@@ -417,6 +444,29 @@ class Asset(TasksGroupTask):
 
     def get_settings_dict(self):
         return self._assets.get_settings().as_dict()
+
+    def get_turn_frames_from_role(self):
+        """Return the turn duration in frames from the Asset role"""
+        return getattr(self.root().project().settings.asset.roles, self.role.get()).turn_frames
+
+    def get_turn_duration(self):
+        """Return the turn total duration based on asset type"""
+        project = self.root().project()
+        duration_settings = project.settings.asset.turn.duration
+        asset_type = self.ASSET_TYPE.lower()
+
+        if hasattr(duration_settings, asset_type):
+            return getattr(duration_settings, asset_type)
+
+        return duration_settings.default
+
+    def get_turn_step(self):
+        return int(self.get_turn_duration().get() / self.get_turn_frames_from_role().get())
+
+    def get_render_actor(self):
+        from smks_studio.flow.burrow.project.asset.actors import MayaRenderActor
+        lookdev_task = self.get_task_of_type(MayaLookdevTask, create=True)
+        return lookdev_task.get_product_of_type(MayaRenderActor, create=True)
 
 
 class LibraryTask(Asset):
@@ -644,7 +694,7 @@ class SyncFromProdTracker(ProdTrackerAction):
                     # asset_object.tasks.set_mapped_score(task_name, task['type']['priority'])
 
                     task_object.assigned.update_from_prod_tracker()
-                    task_object.status.set(prod_tracker.get_task_status(task))
+                    task_object.status.set(prod_tracker.get_tracked_task(task))
                     if task_object.assigned.get():
                         task_object.assigned.get().touch()
 
@@ -923,7 +973,7 @@ class MakeUbiDelivery(CopyAssetsAction):
     REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
 
     def __init__(self, parent, name):
-        super().__init__(parent, name)
+        super(MakeUbiDelivery, self).__init__(parent, name)
 
     def get_different_texture_levels(self, texture_path, list_path):
         """
@@ -1147,7 +1197,7 @@ class MakeUbiDelivery(CopyAssetsAction):
         """
         Download inside the given folder all the Reference preview and Lookdev preview of an asset and return paths
         """
-        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
+        from smks_studio.flow.burrow.project.asset.lookdev import BlenderLookdevTask
         to_copy = []
         if self.output_files.reference_previews_from_kitsu.get():
             try:
@@ -1179,7 +1229,7 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         if self.output_files.render_previews_from_kitsu.get():
             try:
-                lookdev_task = asset.get_task_of_type(LookdevTask)
+                lookdev_task = asset.get_task_of_type(BlenderLookdevTask)
             except flow.MappedNameError:
                 pass
             else:
@@ -1529,6 +1579,8 @@ class MakeUbiDelivery(CopyAssetsAction):
 
 
 class AddAsset(AddTask):
+    _asset = flow.Parent()
+    task_name = flow.Param("", TaskName)
     pack = flow.Param("", PackValue).ui(tooltip="Define specific pack for this asset, \n"
                                                 "for now, existing packs corresponds to movies,\n"
                                                 "set it to the name of the project if you don't want "
@@ -1539,30 +1591,18 @@ class AddAsset(AddTask):
                                                                                   "and links it to the "
                                                                                   "corresponding asset in kabaret")
 
+    role = indexed_relation(flow.Param("", AssetRoleValue), 4).ui(tooltip=role_tooltip)
+
     def run(self, button):
+        if button is self.CANCEL:
+            return
+
         super(AddAsset, self).run(button)
 
-        # Add to pack
+        # Configure asset
         asset = self.get_tasks().get_mapped(self.task_name.get())
-        asset.pack.set(self.pack.get())
-
-        # Connect to prod tracker
-        if self.connect_to_prod_tracker.get() and self.root().project().admin.production_tracker.is_enabled():
-            project = self.root().project()
-            prod_tracker = self.root().project().production_tracker_client()
-            asset_types = project.admin.asset_types
-            prod_tracker_task_types = {PropTask.TYPENAME: asset_types.prop.get(),
-                                       MattePaintingTask.TYPENAME: asset_types.matte_painting.get(),
-                                       CharTask.TYPENAME: asset_types.character.get(),
-                                       SetTask.TYPENAME: asset_types.set.get(),
-                                       CameraAsset.TYPENAME: asset_types.camera.get()}
-
-            asset_type_name = self.task_type.get()
-            prod_tracker_asset_type_name = prod_tracker_task_types[asset_type_name]
-
-            prod_tracker.ensure_asset_exists(self.task_name.get(), prod_tracker_asset_type_name,
-                                             episode_name=self.pack.get())
-            asset.set_connected()
+        asset.role.set(self.role.get())
+        asset.change_pack(self.pack.get())
 
 
 class Assets(Tasks):
@@ -1587,20 +1627,21 @@ class Assets(Tasks):
 
     def columns(self):
         columns = super(Assets, self).columns()
-        columns.append("Pack")
-        columns.append("Connected")
-
+        columns.insert(2, "Role")
+        columns.extend(["Pack", "Connected"])
         return columns
 
     def _fill_row_cells(self, row, task):
         from smks_studio.utils import color
         super(Assets, self)._fill_row_cells(row, task)
-        if task.connected.get():
+        if task.is_connected():
             message = "<font color={}>Yes<font/>".format(color.VALID_COLOR)
         else:
             message = "<font color={}>No<font/>".format(color.SECONDARY_COLOR)
+
         row["Pack"] = task.pack.get()
         row["Connected"] = message
+        row["Role"] = task.role.get()
 
     def mapped_type(cls):
         return Asset

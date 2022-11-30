@@ -19,6 +19,7 @@ logger = logging.getLogger('kabaret.smks_studio.blender')
 def print_message(text, *args):
     logger.debug(text, *args)
 
+
 ADDON_FOLDER = 'T:\TOOLZ\SCRIPT\Blender\Addon'
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
 blender_id_suffix_regex = re.compile(r"\.(\d{3})$")
@@ -419,6 +420,31 @@ def clone_collection(collection):
     return collection
 
 
+def create_empty(empty_name, children=None, translate=(0, 0, 0),
+                 rotation=(0,0,0), scale=(1, 1, 1)):
+    """
+    Create an "Empty" (similar to "Transform" in Maya)
+    :param str empty_name: name of the empty
+    :param list children: blender objects to put under the new empty
+    :param tuple[float, float, float] translate: translate value of the new empty
+    :param tuple[float, float, float] rotation: translate value of the new empty
+    :param tuple[float, float, float] scale: translate value of the new empty
+    :return: the new blender empty object
+    """
+    import math
+    empty = bpy.data.objects.new(empty_name, None)  # Create new empty object
+    bpy.context.collection.objects.link(empty)
+    empty.name = empty_name
+    empty.empty_display_type = 'PLAIN_AXES'
+    empty.location = translate
+    empty.rotation_euler = [r*math.pi/180.0 for r in rotation]
+    empty.scale = scale
+    if children:
+        for child in children:
+            child.parent = empty
+    return empty
+
+
 def import_external_scene(filepath, collection_pattern, id=None, link=True,
                           instanciate=True, destination=None, with_worlds=False):
     """
@@ -760,7 +786,7 @@ def create_collection(collectionName, parent=None, objects=None, suffix=True):
     """
     Create a collection if doesn't exists
     :param str collectionName: the collection name to create.
-    :param bpy.types.Object parent: a collection to link inside
+    :param bpy.types.Collection parent: a collection to link inside
     :rtype: bpy.types.Collection
     """
     if suffix and not collectionName.rsplit('.', 1)[-1].startswith('0'):
@@ -958,7 +984,10 @@ def force_absolute_path(override_save=False):
     before saving
     """
     bpy.context.preferences.filepaths.use_relative_paths = False
-    bpy.ops.file.make_paths_absolute()
+    try:
+        bpy.ops.file.make_paths_absolute()
+    except AttributeError as e:  # does not work in render mode
+        print(e)
     if override_save:
         bpy.app.handlers.save_pre.append(force_absolute_path)
 
@@ -1065,6 +1094,58 @@ def get_root_object(root=None):
     while root.parent and root.parent.name:
         root = root.parent
     return root
+
+
+def get_root_objects(objects):
+    """
+    :param list[bpy.types.Object] objects:
+    :return: set of blender objects which are roots of given objects
+    :rtype: set[bpy.types.Object]
+    """
+    if not objects:
+        objects = bpy.data.objects[0]
+    roots = set()
+
+    for o in objects:
+        parent = o
+        while parent.parent:
+            parent = parent.parent
+        roots.add(parent)
+
+    return roots
+
+
+def get_roots_from_collection(collection):
+    """
+    :param bpy.types.Collection collection:
+    :return: object which are directly under the given collection, if it haves
+    only collections as children, then it tries to find the first roots objets
+    :rtype: list[bpy.types.Object]
+    """
+    roots = []
+    to_visit = [collection]
+
+    while not roots and to_visit:
+        new_cols = []
+
+        for col in to_visit:
+            roots += [o for o in col.objects if not o.parent or col not in o.parent.users_collection]
+            new_cols += col.children
+
+        to_visit = new_cols
+
+    if not roots:
+        to_visit = [collection]  # list[bpy.types.Collection]
+        while not roots and to_visit:
+            new_cols = []
+
+            for col in to_visit:
+                roots += [o for o in col.objects if not o.parent]
+                new_cols += col.children
+
+            to_visit = new_cols
+
+    return roots
 
 
 def conform_names(objects):
@@ -1700,3 +1781,12 @@ def get_asset_transforms(blender_asset):
         'rotation': [brotation[0], brotation[1], brotation[2]],
         'scale': [bscale[0], bscale[1], bscale[2]],
     }
+
+
+def lock_transforms(object):
+    """
+    Lock transforms of the given blender objects
+    """
+    object.lock_location = [False, False, False]
+    object.lock_rotation = [False, False, False]
+    object.lock_scale = [False, False, False]

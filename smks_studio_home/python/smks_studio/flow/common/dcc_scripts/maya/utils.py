@@ -1,16 +1,15 @@
 """
 This module give several functions to manipulate Maya scene. These functions are specific to the Organ pipe
 """
-import os
-import re
+import contextlib
 import datetime
 import logging
-import contextlib
-
+import os
+import re
 from math import floor
+
 from smks_studio.utils.file import (
-    copy_file, REPLACE_IF_EXISTS, RENAME_IF_EXISTS, SKIP_IF_EXISTS,
-    UPDATE_IF_EXISTS
+    copy_file, UPDATE_IF_EXISTS
 )
 
 try:
@@ -18,13 +17,13 @@ try:
     import maya.mel as mel
     import maya.OpenMaya as OpenMaya
 except (ImportError, SyntaxError) as e:
-    logging.getLogger("kabaret.smks_studio.maya").error(
-        "Cannot import cmds ! You should use this module in Maya", exc_info=True
+    raise
+    logging.getLogger("kabaret.smks_studio.maya").exception(
+        "Cannot import cmds ! You should use this module in Maya"
     )
     cmds = None
     mel = None
     OpenMaya = None
-
 
 logger = None
 _to_unit = {
@@ -200,8 +199,21 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
     else:
         scale = 1.0
         print("Scale for {} type of file is not defined".format(ext))
-    set_transformations(objects, translates=(0, 0, 0), rotates=(0, 0, 0), scales=(scale, scale, scale))
+
+    scale_objects(objects, (scale, scale, scale,))
     return scale, objects
+
+
+def scale_objects(objects, scale):
+
+    objects = cmds.ls(objects, type="transform")
+    for obj in objects:
+
+        orig_scale = cmds.xform(obj, q=True, s=True)
+        new_scale = []
+        for scale1, scale2 in zip(scale, orig_scale):
+            new_scale.append(scale1 * scale2)
+        cmds.xform(obj, s=new_scale)
 
 
 def apply_transforms(objects):
@@ -469,6 +481,7 @@ def set_export_extra_attributes(object_list, messager=None):
     :param (float) scale_info: Scale information of the export
     """
     messager = messager or print_message
+
     for obj in cmds.ls(object_list):
         try:  # Try except if the attribute already exists
             cmds.addAttr(obj, longName='smks_Export_Origin', dataType="string")
@@ -896,16 +909,217 @@ def assert_selection_set_exists(selection_set_name, messager=None):
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
 
-def list_set_content(set_name, relatives=True):
+def filter_set_content(set_name, all_descendants=True, object_types=None):
+    """
+    Lists all objects in a given set
+    :param set_name: Name of the set
+    :param all_descendants: Look for objects in the set + all objects below them
+    :param list[str] object_types: List of maya object types to filter the content
+    :return: filtered set content (transforms only)
+    :rtype: list
+    """
     sets = cmds.ls(set_name, sets=True, l=True)
     if not sets:
         return []
     try:
         content = cmds.ls(cmds.sets(sets, q=True), l=True)
     except ValueError:
-        content = []
-    if content and relatives:
-        return content + (cmds.listRelatives(content, allDescendents=True, fullPath=True) or [])
+        return []
+    if not object_types:
+        object_types = ["mesh", "camera"]
+    content = filter_objects(content, all_descendants, object_types)
+    return content
+
+
+def bake_visibility(objects, start_frame, end_frame):
+    """
+    Bake visibility on given objects
+    Checks all parents visibility and connections and set keys accordingly directly on each objects
+    :param list[str] objects: list of objects to bake visibilities
+    :param int start_frame: start frame of bake
+    :param int end_frame: end frame of bake
+    """
+
+    def find_controller_connection(object_list, attribute=None, reversed_value=False):
+        """
+        Recursive function that finds the first controller connected to the given object
+        Also tells if the final value has been reversed (by checking if reversed nodes are encountered)
+
+        :param list[str] object_list: WARNING: Don't give a list with more than one object,
+                                      or you might have unexpected results.
+                                      This attribute is a list only for recursive purposes.
+        :param attribute: attribute to look for, if None is specified, looks for all connections
+        :param bool reversed_value: Recursive purpose
+        :return: controller_name, reversed_value
+        :rtype: str, bool
+        """
+        if not object_list:
+            return
+        for obj in object_list:
+            if attribute:
+                obj = "{}.{}".format(obj, attribute)
+            connections = cmds.listConnections(obj, d=False, p=True)
+
+            if not connections:
+                return None, False
+            nodes = [connection.split(".")[0] for connection in connections]
+            for connection in connections:
+                node = connection.split(".", 1)[0]
+                if cmds.objectType(node) == "reverse":
+                    reversed_value = not reversed_value
+                elif cmds.objectType(node) == "transform" and cmds.objectType(
+                        cmds.listRelatives(node, s=True)[0]) == "nurbsCurve":
+                    return connection, reversed_value
+
+            return find_controller_connection(nodes, reversed_value=reversed_value)
+
+    def compute_value(value, reverse):
+        """
+        Computes value depending on reverse
+        Reverses value if reverse is True
+        :param bool value: value
+        :param bool reverse: reverse
+        :return: computed value
+        :rtype: bool
+        """
+        if reverse:
+            return not value
+        else:
+            return value
+
+    for obj in objects:
+        keys_data = dict()
+        hidden_ranges = set()
+        # Check all the parents to get there visibilities
+
+        hierarchy = cmds.ls(obj, long=True)[0].split('|')[1:]
+
+        for parent in hierarchy:
+            reverse = False
+            attribute = "{}.visibility".format(parent)
+            num_key_count = cmds.keyframe(attribute, query=True, keyframeCount=True)
+
+            if not num_key_count:
+                # check for direct connections
+                controller_connection, reverse = find_controller_connection([parent], attribute="visibility")
+
+                if controller_connection:
+                    attribute = controller_connection
+                    num_key_count = cmds.keyframe(attribute, query=True, keyframeCount=True)
+
+                if not num_key_count:
+                    visible = cmds.getAttr(attribute)
+                    if not visible:
+                        hidden_ranges.update(range(start_frame, end_frame + 1))
+                        keys_data[start_frame] = {"value": compute_value(False, reverse),
+                                                  "itt": "spline",
+                                                  "ott": "step"}
+                        break
+                    continue
+            times = [int(key) for key in
+                     cmds.keyframe(attribute, query=True, index=(0, num_key_count), timeChange=True)]
+            values = cmds.keyframe(attribute, query=True, index=(0, num_key_count), valueChange=True)
+            otts = cmds.keyTangent(attribute, q=True, index=(0, num_key_count), ott=True)
+            itts = cmds.keyTangent(attribute, q=True, index=(0, num_key_count), itt=True)
+
+            for i, (time, value, ott, itt) in enumerate(zip(times, values, otts, itts)):
+                stored_value = None
+                stored_data = keys_data.get(time)
+                if stored_data:
+                    stored_value = stored_data.get("value")
+
+                if stored_value != 0 and value != stored_value:
+                    keys_data[time] = {"value": compute_value(value, reverse), "ott": ott, "itt": itt}
+
+                if not value:
+                    if i == 0 and not time == start_frame:
+                        hidden_ranges.update(range(start_frame, time))
+                        keys_data[start_frame] = {"value": compute_value(False, reverse),
+                                                  "itt": "spline",
+                                                  "ott": "step"}
+                    start_range = time
+                    if time == times[-1]:
+                        end_range = end_frame
+                    else:
+                        end_range = times[i + 1]
+                    hidden_ranges.update(range(start_range, end_range + 1))
+
+        hidden_ranges = list(hidden_ranges)
+        hidden_ranges.sort()
+
+        # Set keyframes on object visibility
+        for i, frame in enumerate(hidden_ranges):
+            attribute = "visibility"
+            # As the visibility attribute on meshes is a native boolean attribute in maya,
+            # we can't choose the tangents we want when creating a keyframe on it,
+            # step is automatic even if tangent is specified in the setKeyframe command
+            # so we have to edit the tangents afterwards
+
+            if i == 0:
+                cmds.setKeyframe(
+                    [obj],
+                    at=attribute,
+                    time=frame,
+                    value=keys_data[frame]["value"])
+                cmds.keyTangent(
+                    [obj],
+                    at=attribute,
+                    time=(frame, frame),
+                    itt=keys_data[frame]["itt"],
+                    ott=keys_data[frame]["ott"]
+                )
+
+            else:
+                previous_frame = hidden_ranges[i - 1]
+
+                if frame - previous_frame >= 2:
+                    cmds.setKeyframe(
+                        [obj],
+                        at=attribute,
+                        time=previous_frame,
+                        value=keys_data[previous_frame]["value"]
+                    )
+                    cmds.setKeyframe(
+                        [obj],
+                        at=attribute,
+                        time=frame,
+                        value=keys_data[frame]["value"]
+                    )
+
+
+                    cmds.keyTangent(
+                        [obj],
+                        at=attribute,
+                        time=(previous_frame, previous_frame),
+                        itt=keys_data[previous_frame]["itt"],
+                        ott=keys_data[previous_frame]["ott"]
+                    )
+                    cmds.keyTangent(
+                        [obj],
+                        at=attribute,
+                        time=(frame, frame),
+                        itt=keys_data[frame]["itt"],
+                        ott=keys_data[frame]["ott"]
+                    )
+
+
+def filter_objects(content, all_descendants=True, object_types=None):
+    """
+    Filters the given list of objects
+    Objects must exist in the scene
+    :param content:
+    :param all_descendants:
+    :param object_types:
+    :return:
+    """
+
+    if all_descendants:
+        content = content + (cmds.listRelatives(content, allDescendents=True, fullPath=True) or [])
+    if object_types:
+        content = [obj for obj in content if
+                   cmds.listRelatives(obj, s=True)
+                   and cmds.objectType(cmds.listRelatives(obj, s=True)[0]) in object_types]
+
     return content
 
 
@@ -1028,7 +1242,34 @@ def import_files(files_by_namespace, messager=None):
                 import_file(file, namespace=namespace, messager=messager)
 
 
-def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=None):
+def merge_alembic(alembic_path, merge_list):
+    """
+    Merges the given alembic to the given objects
+    :param str alembic_path: path of the alembic
+    :param list[str] merge_list: list of object to merge the alembic on
+    :return:
+    """
+    import maya.mel as mel
+    cmd = 'AbcImport -mode import -connect "'
+
+    for obj in merge_list:
+        cmd += obj + " "
+
+    cmd += '" "{}"'.format(alembic_path)
+
+    mel.eval(cmd)
+
+
+def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=None, group=None):
+    """
+    :param str scene_path: path of the scene to reference
+    :param str parent: parent of the added reference, if None is specified, parent is root
+    :param str namespace: namespace to give to the reference
+    :param bool loaded: if False, unload the reference after importing it
+    :param messager: messenger
+    :param str group: group name to add above the imported reference, if None is specified, no group is added
+    :return:
+    """
     messager = messager or print_message
     messager('Adding Reference to (%s:)%s' % (namespace, scene_path))
 
@@ -1039,14 +1280,27 @@ def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=N
     elif scene_path.endswith('.mb'):
         file_type = "mayaBinary"
 
-    new_nodes = cmds.file(
-        scene_path,
-        reference=True,
-        type=file_type,
-        namespace=namespace,
-        returnNewNodes=True,
-        mergeNamespacesOnClash=True,
-    )
+    if not group:
+        new_nodes = cmds.file(
+            scene_path,
+            reference=True,
+            type=file_type,
+            namespace=namespace,
+            returnNewNodes=True,
+            mergeNamespacesOnClash=True,
+        )
+    else:
+        new_nodes = cmds.file(
+            scene_path,
+            groupReference=True,
+            groupName=group,
+            reference=True,
+            type=file_type,
+            namespace=namespace,
+            returnNewNodes=True,
+            mergeNamespacesOnClash=True
+        )
+
     if not loaded:
         messager('\t Unload Reference %s' % namespace)
         cmds.file(unloadReference='%sRN' % namespace)
@@ -1133,11 +1387,8 @@ def load_reference(ref, messager=None):
         node = ref
         if 'RN' not in node:
             node += 'RN'
-        try:
-            ref_scene_path = cmds.referenceQuery(node, filename=True, unresolvedName=True)
-        except Exception as e:
-            messager("ERROR when loading %r: %r" % (node, e))
-            return
+        ref_scene_path = cmds.referenceQuery(node, filename=True, unresolvedName=True)
+
     try:
         cmds.file(ref_scene_path, loadReference=node)
     except RuntimeError as e:
@@ -1206,7 +1457,7 @@ def reload_reference(ref_scene_path, namespace, messager=None):
     messager = messager or print_message
     messager('Reloading Reference to (%s:)%s' % (namespace, ref_scene_path))
 
-    ref_node = cmds.ls(namespace+'RN', rf=True)
+    ref_node = cmds.ls(namespace + 'RN', rf=True)
     if ref_node:
         ref_scene_path = cmds.referenceQuery(ref_node, filename=True)
 
@@ -1229,27 +1480,21 @@ def reference_path(ref, resolved=False):
         filepath = cmds.referenceQuery(node, filename=True, unresolvedName=not resolved)
     except RuntimeError as e:
         print(e)
-        filepath = cmds.referenceQuery(node+'RN', filename=True, unresolvedName=not resolved)
+        filepath = cmds.referenceQuery(node + 'RN', filename=True, unresolvedName=not resolved)
 
     filepath = re.sub(r"{\d*}", "", filepath)
     return filepath
 
 
-def get_reference_of(objects=None):
+def get_reference_of(objects):
     """
     :param objects:
     :return list: list of references linked to given objects, return an empty list if objects are not referenced
     """
-    if not objects:
-        objects = cmds.ls(sl=True)
-
-    references = []
+    references = set()
     for object in objects:
-        namespace = object.split(':')[0]
-        for ref in cmds.ls(rf=True):
-            if ref.startswith("%sRN" % namespace):
-                references.append(ref)
-    return list(set(references))
+        references.add(cmds.referenceQuery(object, referenceNode=True))
+    return list(references)
 
 
 def roots_of(objects, reference=True):
@@ -1336,6 +1581,68 @@ def export_obj_file(file_path, messager=None):
         raise RuntimeError('Export of %s impossible because %s' % (file_type, e))
 
 
+def import_aovs(file_path):
+    """
+    Imports aovs of the given file path into the current scene
+    :param file_path: full path of the json aovs
+    """
+    import json
+    import maya.app.renderSetup.model.aovs as aovs
+    import maya.app.renderSetup.model.jsonTranslatorGlobals as jsonTranslatorGlobals
+
+    with open(file_path, "r") as file:
+        data = json.load(file)
+    aovs.decode(data, jsonTranslatorGlobals.DECODE_AND_ADD)
+
+
+def export_aovs(file_path):
+    """
+    Exports aovs of the current scene to the given file path (as a json file)
+    :param file_path: full path of the json
+    """
+    import json
+    import maya.app.renderSetup.model.aovs as aovs
+    data = aovs.encode()
+
+    with open(file_path, "w") as file:
+        json.dump(data, fp=file, indent=2, sort_keys=True, separators=(',', ': '))
+
+
+def import_render_settings(file_path):
+    """
+    Imports render settings of the given file path into the current scene
+    :param file_path: full path of the json render settings
+    """
+    import json
+    import maya.app.renderSetup.model.renderSettings as renderSettings
+
+    with open(file_path, "r") as file:
+        data = json.load(file)
+    renderSettings.decode(data)
+
+
+def export_render_settings(file_path):
+    """
+    Exports render settings of the current scene to the given file path (as a json file)
+    :param file_path: full path of the json
+    """
+    import json
+    import maya.app.renderSetup.model.renderSettings as renderSettings
+
+    data = renderSettings.encode()
+
+    with open(file_path, "w") as file:
+        json.dump(data, fp=file, indent=2, sort_keys=True, separators=(',', ': '))
+
+
+def import_alembic(file_path, parent=None):
+    ensure_alembic_loaded()
+    if parent:
+        ensure_group_exists(parent)
+
+    cmds.AbcImport(file_path, fitTimeRange=True, setToStartFrame=True, mode="import",
+                   reparent=parent)
+
 def import_file(file_path, namespace='', preserve_references=True, parent=None, messager=None):
     from smks_studio.utils.file import compute_smart_path
     messager = messager or print_message
@@ -1406,7 +1713,9 @@ def bake_constrained_ctrls(*args, **kwargs):
 
     for constraint in constraints:
         try:
-            ctrls = ctrls + [cmds.connectionInfo(constraint + '.constraintParentInverseMatrix', sourceFromDestination=True).split('.')[0]]
+            ctrls = ctrls + [
+                cmds.connectionInfo(constraint + '.constraintParentInverseMatrix', sourceFromDestination=True).split(
+                    '.')[0]]
         except (ValueError, IndexError, AttributeError):
             pass
     ctrls = [i for i in ctrls if i]  # Remove empty constraints
@@ -1547,9 +1856,9 @@ def conform_objects_names(messager=None):
 
 
 def get_relatives(o):
-    return (cmds.listRelatives(o, p=True, f=True) or []) +\
-            (cmds.listRelatives(o, allDescendents=True, f=True) or []) +\
-             (cmds.listRelatives(o, shapes=True, f=True) or [])
+    return (cmds.listRelatives(o, p=True, f=True) or []) + \
+           (cmds.listRelatives(o, allDescendents=True, f=True) or []) + \
+           (cmds.listRelatives(o, shapes=True, f=True) or [])
 
 
 def move_to_matrix_position(asset, translateValues, rotateValues, scaleValues):
@@ -1559,7 +1868,7 @@ def move_to_matrix_position(asset, translateValues, rotateValues, scaleValues):
     except RuntimeError:
         # if cannot scale with ordinary attrs, try a rigging special attribute
         # cmds.setAttr(asset + ".lineupSize", lock=False)
-        cmds.setAttr(asset + ".lineupSize", sum(scaleValues)/len(scaleValues))
+        cmds.setAttr(asset + ".lineupSize", sum(scaleValues) / len(scaleValues))
         # cmds.setAttr(asset + ".lineupSize", lock=True)
 
 
@@ -1697,7 +2006,7 @@ def set_vray_selection_attributes(nodes, attributes, messager=None):
             except AttributeError:
                 cmds.addAttr(node, ln='vrayUserAttributes', dt="string")
         else:
-            vray_attr = (cmds.getAttr(node+'.vrayUserAttributes') or "") + ';'
+            vray_attr = (cmds.getAttr(node + '.vrayUserAttributes') or "") + ';'
         messager("Set vray attribute on %s" % node)
         value = vray_attr + attributes
         messager("\t" + value)
@@ -1709,6 +2018,10 @@ def set_vray_selection_attributes(nodes, attributes, messager=None):
 def unlock_all(messager):
     messager("Unlock all nodes")
     cmds.lockNode(cmds.ls('*'), lock=False)
+
+
+def unlock_nodes(nodes):
+    cmds.lockNode(nodes, lock=False)
 
 
 def get_alembic_start_frame(alembic_node):
@@ -1811,7 +2124,7 @@ def create_camera_for_board(board_path, is_mov=True, parent='', offset=0, frame_
         camera=sh_camera[0],
         lookThrough=sh_camera[0],
         fileName=board_path
-        )
+    )
 
     for ip_node in ip_node_list:
         if 'ipShape' in ip_node:
@@ -1835,7 +2148,6 @@ def create_camera_for_board(board_path, is_mov=True, parent='', offset=0, frame_
 
 
 def tear_off_clean_camera(shot_camera, w=1280, h=720, display_resolution=True, safe_action=True, safe_title=True):
-
     global WIN
 
     if 'WIN' in globals():
@@ -1900,14 +2212,22 @@ def get_all_audios(start, end):
 
 
 def delete_history(asset_list, remove_connections=False, **kwargs):
+    errors = []
     for asset in asset_list:
         try:
             cmds.delete(asset, constructionHistory=True, **kwargs)
         except ValueError as e:
-            print(e)
+            errors.append(str(e))
         else:
             if remove_connections:
-                unlock_transforms(asset, remove_connections=True)
+                try:
+                    unlock_transforms(asset, remove_connections=True)
+                except RuntimeError as e:
+                    errors.append(str(e))
+    if errors:
+        raise RuntimeError("Some errors happened:\n - {}".format(
+            "\n - ".join(errors)
+        ))
 
 
 def remove_attribute_incoming_connections(attribute):
@@ -1951,7 +2271,6 @@ def remove_objects_incoming_connections(objects):
 
 
 def get_all_actors_by_type(actor_type):
-
     ref_paths = [path for path in cmds.file(query=True, reference=True) if actor_type in path]
 
     all_actors = []
@@ -2049,9 +2368,9 @@ def export_mcx_cache(objects, cache_file='', start_frame=1, end_frame=100, use_t
     mel_cmd = 'doCreateGeometryCache %s {"3", "%s", "%s", "%s", "%s", "%s", "%s", "%s", ' \
               '"%s", "%s", "%s", "1", "1", "0", "1", "mcx", "1"' \
               '};' % (
-            version, start_frame, end_frame, cache_dist, refresh, cache_dir,
-            int(cache_per_geo), base_name, use_prefix, cache_action, int(force_export)
-    )
+                  version, start_frame, end_frame, cache_dist, refresh, cache_dir,
+                  int(cache_per_geo), base_name, use_prefix, cache_action, int(force_export)
+              )
 
     messager("Execute Geo Export: {}".format(mel_cmd))
     mel.eval(mel_cmd)
@@ -2114,7 +2433,6 @@ def import_mcx_cache(geo, cache_file):
     '''
     import os
     from .rigging_anim import remove_objects_animation_keys
-
 
     # Check geo
     if not cmds.objExists(geo):
@@ -2311,7 +2629,7 @@ def compare_transformations(transform_1, transform_2, epsilon=0.01):
     :return: True if the two transforms are equal (according to an epsilon diff)
     """
     for i in range(3):
-        diff = sum(abs(value_1-value_2) for (value_1, value_2) in zip(transform_1[i], transform_2[i]))
+        diff = sum(abs(value_1 - value_2) for (value_1, value_2) in zip(transform_1[i], transform_2[i]))
         if diff > epsilon:
             return False
     return True
@@ -2323,7 +2641,7 @@ def transform_is_identity(similar_transforms):
             if abs(similar_transforms[i][j]) > 0.001:
                 return False
     for j in range(3):
-        if abs(similar_transforms[2][j]-1) > 0.001:
+        if abs(similar_transforms[2][j] - 1) > 0.001:
             return False
     return True
 
@@ -2375,13 +2693,14 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
             max_bb = [0, 0, 0, 0, 0, 0]
 
             print(namespace)
-            if not cmds.objExists("%sRN" % namespace,):
+            if not cmds.objExists("{}RN".format(namespace)):
                 messager('%s : cannot find reference node' % namespace)
                 namespaces_list.remove(namespace)
                 continue
 
             # create the asset bbox
-            for shape in cmds.ls(cmds.referenceQuery("%sRN" % namespace, nodes=True), l=True, et=("mesh", "gpuCache")):
+            for shape in cmds.ls(cmds.referenceQuery("{}RN".format(namespace), nodes=True), l=True,
+                                 et=("mesh", "gpuCache")):
                 for transform in cmds.listRelatives(shape, parent=True, type="transform", f=True):
 
                     for n, coord in enumerate(cmds.xform(transform, q=True, bb=True, ws=True)):
@@ -2403,8 +2722,8 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
 
             size = x_size * y_size * z_size
 
-            cam_x, cam_y, cam_z= get_world_transformations(camera)[0]
-            distance = math.sqrt((x - cam_x)**2 + (y - cam_y)**2 + (z - cam_z) ** 2)
+            cam_x, cam_y, cam_z = get_world_transformations(camera)[0]
+            distance = math.sqrt((x - cam_x) ** 2 + (y - cam_y) ** 2 + (z - cam_z) ** 2)
             data[namespace]["distance"].append(distance)
             data[namespace]["size"].append(size)
 
@@ -2450,9 +2769,7 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
                     if visible_objs and transform not in visible_objs:
                         data[namespace]["visible"] = False
 
-
     for namespace in namespaces_list:
-
         data[namespace]["distance"] = min(data[namespace]["distance"])
         data[namespace]["size"] = min(data[namespace]["size"])
 
@@ -2497,7 +2814,6 @@ def list_objects_in_camera_frustum(cam, cam_shape):
 
 
 def switch_eval_mode(mode):
-
     valid_modes = ["parallel", "dg", "off", "serial", "serialuncached"]
 
     l_mode = mode.lower()
@@ -2571,7 +2887,6 @@ def clean_unused_references():
 
 
 def repath_paths(to_replace_path, replacing_path):
-
     unloaded = []
     ref_paths = cmds.file(query=True, reference=True)
     for path in ref_paths:
@@ -2599,8 +2914,8 @@ def get_all_scene_paths():
     files = []
     for directory in dirs:
         items = cmds.filePathEditor(query=True, listFiles=directory, withAttribute=True)
-        for i in range(len(items)-1):
-            files.append((items[i+1], items[i]))
+        for i in range(len(items) - 1):
+            files.append((items[i + 1], items[i]))
             i += 1
     return files
 
@@ -2611,3 +2926,48 @@ def get_all_scene_path_objects():
     for directory in dirs:
         files += cmds.filePathEditor(query=True, listFiles=directory, attributeOnly=True)
     return files
+
+
+def get_available_index(node_array_attr):
+    """
+    Return the first unconnected index of an array attribute.
+    :param str node_array_attr: maya node's array attribute
+    :return: first free index
+    :rtype: index
+    """
+
+    def missing_elements(index_list):
+        """
+        Output a new list with unconnected indices if array is sparse.
+        """
+        start, end = index_list[0], index_list[-1]
+        for i in range(start, end + 1):
+            connections = cmds.listConnections("{}[{}]".format(node_array_attr, i))
+            if connections is None:
+                return i
+
+    indices = cmds.getAttr(node_array_attr, mi=True)
+    if not indices:
+        return 0
+    missing_index = missing_elements(indices)
+    if not missing_index:
+        return indices[-1] + 1
+    else:
+        return missing_index
+
+
+def unload_useless_plugins():
+    """
+    Unload all plugins that are not used in the scene,
+    potentially making the scene lighter
+    """
+    import maya.cmds
+
+    print("UNLOAD plugins")
+    for plugin in maya.cmds.pluginInfo(listPluginsPath=True, q=True):
+        try:
+            maya.cmds.pluginInfo(plugin, e=True, autoload=False)
+            maya.cmds.unloadPlugin(plugin)
+            print("Successfully unloaded {}".format(plugin))
+        except RuntimeError:
+            print("Cant unload plugin {} as it is still in use".format(plugin))
