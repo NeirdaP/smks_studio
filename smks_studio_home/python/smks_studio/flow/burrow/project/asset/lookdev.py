@@ -18,7 +18,6 @@ from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.burrow.work_files.maya.lookdev import MayaLookdevWork
-from smks_studio.flow.burrow.project.asset.actors import MayaRenderActor
 
 
 class LookdevBlenderProduct(BlenderProduct):
