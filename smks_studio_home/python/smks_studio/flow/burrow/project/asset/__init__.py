@@ -22,16 +22,15 @@ from smks_studio.flow.common.task.tasks import AddTask, TaskName
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssetsAction
 from smks_studio.utils.flow_utils import ActionMirror
 from .actors import ActorizationTask
-from .actors import ActorizationTask
 from .asset_task import AssetProductTask
-from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .ingest import IngestTask
-from .lookdev import BlenderLookdevTask, MayaLookdevTask
 from .mod import ModTask
 from .role import AssetRoleValue, tooltip as role_tooltip
-from .setup import SetupTask, FacialTask
+from .setup import SetupTask, FacialTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
+from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .surfacing import SurfacingTask
 from ..casting import Casting
+from .lookdev import BlenderLookdevTask, MayaLookdevTask, MayaRenderActor
 
 
 class IngestAction(ActionMirror):
@@ -132,6 +131,7 @@ class OpenAssetProdTracker(OpenProdTracker):
 
 
 class AssetSourcesFolder(Browser):
+
     """
     Copied from smks_studio.flow.organ.project.bank.asset.AssetSourcesFolder
     """
@@ -462,7 +462,6 @@ class Asset(TasksGroupTask):
         return int(self.get_turn_duration().get() / self.get_turn_frames_from_role().get())
 
     def get_render_actor(self):
-        from smks_studio.flow.burrow.project.asset.actors import MayaRenderActor
         lookdev_task = self.get_task_of_type(MayaLookdevTask, create=True)
         return lookdev_task.get_product_of_type(MayaRenderActor, create=True)
 
@@ -564,7 +563,7 @@ class CameraAsset(Asset):
     TYPENAME = ASSET_TYPE
 
     make_cam_jobs = flow.Child(MakeCameraJobs).ui(hidden=True)
-    make_cam_action = flow.Child(SubmitMakeCameraJob).ui(label="Initialise Camera")
+    make_cam_action = flow.Child(SubmitMakeCameraJob).ui(label="Initialize Camera")
     cam_object_name = flow.Param("")
 
     def generate_maya_cam(self):
@@ -573,8 +572,7 @@ class CameraAsset(Asset):
         return init_job
 
     def get_maya_cam_actor(self):
-        from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
-        return self.get_task_of_type(ActorizationTask, create=True).get_product_of_type(MayaAnimActor, create=True)
+        return self.get_task_of_type(SetupTask, create=True).get_product_of_type(MayaAnimActor, create=True)
 
 
 class GlobalSettings(SmksObject):
@@ -808,7 +806,8 @@ class MakeAnimaDelivery(CopyAssetsAction):
         import logging
         import json
         from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
-        from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor
+        from smks_studio.flow.burrow.project.asset.actors import MayaActor
+        from . import MayaAnimActor
         logger = logging.getLogger("kabaret.smks_studio")
 
         environ = dict()
@@ -1084,8 +1083,9 @@ class MakeUbiDelivery(CopyAssetsAction):
         """
 
         import logging
-        from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor, BlenderActorRenderHI, \
-            BlenderActorRenderLO, BlenderActorRenderMD, MayaLayoutActor, MayaGPUActor, SceneDescriptionActor
+        from smks_studio.flow.burrow.project.asset.actors import MayaActor, BlenderActorRenderHI, \
+            BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor
+        from . import MayaAnimActor
         from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
         logger = logging.getLogger("kabaret.smks_studio")
@@ -1677,13 +1677,13 @@ class Assets(Tasks):
 
     def get_default_cam(self, create=True):
         """
-        Gets the default asset camera (first CameraAsset founded in the bank if not defined)
+        Gets the default asset camera (first CameraAsset found in the bank if not defined)
         and creates a Camera Asset named "Camera" if the 'create' option is True.
         :param create: Option that creates the camera if it doesn't exists
         :return: Camera asset
         :rtype: CameraAsset
         """
-        from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
+        from .setup import MayaAnimActor
         cam = self.default_cam.get()
         if not cam:
             for asset in self.mapped_items():
@@ -1694,9 +1694,9 @@ class Assets(Tasks):
             if not cam:
                 cam = self.add("Camera", CameraAsset)
         if create:
-            actor = cam.get_task_of_type(ActorizationTask)
-            if actor:
-                product = actor.get_product_of_type(MayaAnimActor)
+            setup_task = cam.get_task_of_type(SetupTask)
+            if setup_task:
+                product = setup_task.get_product_of_type(MayaAnimActor)
                 if not product or not os.path.exists(product.path()):
                     cam.generate_maya_cam()
         return cam
@@ -1741,3 +1741,4 @@ class Assets(Tasks):
                     if result:
                         return result
         return None
+

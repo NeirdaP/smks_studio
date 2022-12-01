@@ -15,7 +15,8 @@ from smks_studio.flow.burrow.products.scene_description.houdini import HoudiniSc
 from smks_studio.flow.burrow.products.maya.baked import CameraBaked, MayaActorLayoutBaked
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor, MayaLayoutActor
+from smks_studio.flow.burrow.project.asset.setup import MayaGPUCacheActor
+from smks_studio.flow.burrow.project.asset import MayaLayoutActor, MayaGPUActor
 
 
 class BuildHoudiniSceneJob(HoudiniLocalJob):
@@ -710,7 +711,7 @@ class HoudiniFXWork(HoudiniWork):
         Function called before the build method
         Here we take the inputs of animation task and add all GPU Actors found in the FXTask inputs
         """
-        from smks_studio.flow.burrow.project.asset.actors import MayaGPUActor, MayaLayoutActor
+        from smks_studio.flow.burrow.project.asset.actors import MayaLayoutActor
         from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.shot.anim import AnimTask

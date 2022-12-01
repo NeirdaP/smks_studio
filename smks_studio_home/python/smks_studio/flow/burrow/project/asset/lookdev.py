@@ -2,26 +2,20 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
-
 from kabaret import flow
 
-from smks_kabaret.flow import indexed_relation
-from smks_studio.flow.burrow.products.asset_description.blender import (
-    BlenderAssetDescription,
-)
 from smks_studio.flow.burrow.products.blender import BlenderProduct
-from smks_studio.flow.burrow.products.blender.attributes_json import (
-    BlenderAttributesJsonProduct,
-)
-from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
-from smks_studio.flow.burrow.products.images.render import BlenderLookdevRenderProduct
-from smks_studio.flow.burrow.products.scene_description.blender import (
-    BlenderSceneDescription,
-)
-from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
+from smks_studio.flow.burrow.project.asset.actors import MayaActor
+
 from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
-from smks_studio.flow.burrow.work_files.maya.lookdev import MayaLookdevWork
+from smks_studio.flow.burrow.products.images.render import BlenderLookdevRenderProduct
+from smks_studio.flow.burrow.products.blender.attributes_json import BlenderAttributesJsonProduct
+from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
+from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
+from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
+from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
+from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
+from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.burrow.work_files.maya.lookdev import MayaLookdevWork
 from smks_studio.flow.burrow.project.asset.actors import MayaRenderActor
@@ -108,8 +102,6 @@ class MayaLookdevTask(AssetDispatcherTask):
         return [MayaRenderActor]
 
     def on_validate(self, validated):
-        from .actors import MayaRenderActor
-
         super(MayaLookdevTask, self).on_validate(validated)
         if isinstance(validated, MayaLookdevWork):
             self.ensure_product_from_work(validated, MayaRenderActor)
@@ -172,12 +164,11 @@ class BlenderLookdevTask(AssetDispatcherTask):
                 LookdevBlenderProduct, BlenderSceneDescription, BlenderAttributesJsonProduct]
 
     def _create_lookdev_outputs(self, from_work):
-        self.ensure_product_from_work(from_work, self.get_default_product_type(), wait_timeout=7)
+        self.ensure_product_from_work(from_work, LookdevBlenderProduct, wait_timeout=7)
         self.ensure_product_from_work(from_work, BlenderModellingFBX, wait_timeout=8)
 
     def on_validate(self, validated):
         import threading
-
         from . import SetTask
         from .actors import (
             ActorizationTask,
@@ -224,3 +215,10 @@ class BlenderLookdevTask(AssetDispatcherTask):
 
 class LookdevTask(BlenderLookdevTask):
     pass
+
+
+class MayaRenderActor(MayaActor):
+    FAMILY = "ActorRender"
+
+    def get_environment_namespace(self):
+        return "Lighting"
