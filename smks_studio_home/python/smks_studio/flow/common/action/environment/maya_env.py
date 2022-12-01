@@ -172,9 +172,12 @@ class MayaEnvironment(Environment):
             additionnal_path = additionnal_path.split(';')
         for path in additionnal_path:
             PYTHONPATH.append(os.path.abspath(path))
+
         self._env["PYTHONPATH"] = str(';'.join(PYTHONPATH))
 
     def setup_editor_variable(self, for_rendering):
+        from smks_studio.flow.common.dispatcher.deadline import Deadline
+
         super(MayaEnvironment, self).setup_editor_variable(for_rendering)
         self._env["MAYA"] = self.get_maya_exe()
         self._env["MAYABATCH"] = self.get_maya_batch()
@@ -200,11 +203,16 @@ class MayaEnvironment(Environment):
         self._env["MAYA_DISABLE_OPENCL"] = '1'
         self._env["MAYA_ENABLE_LEGACY_VIEWPORT"] = '1'
 
-        self._env["MAYA_SCRIPT_PATH"] = ';'.join([
+        script_paths = [
             script_root_path + "/Scripts",
             script_root_path + "/AE",
             script_root_path + "/Scripts/others",
-        ])
+        ]
+        dispatcher = self.root().project().dispatcher()
+        if isinstance(dispatcher, Deadline):
+            script_paths.append(dispatcher.get_maya_plugin_path())
+
+        self._env["MAYA_SCRIPT_PATH"] = ';'.join(script_paths)
         if int(self.get_value(self.version)) >= 2018:
             self._env["QT_API"] = "pyside2"
 

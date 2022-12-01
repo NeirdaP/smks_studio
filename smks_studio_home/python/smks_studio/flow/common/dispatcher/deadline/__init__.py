@@ -303,6 +303,11 @@ class Deadline(Dispatcher):
         messager("Submitted\nprogress:100")
         return jobs_id
 
+    def get_maya_plugin_path(self):
+        return os.path.join(
+            self.repository_path.get(), "submission", "Maya", "Client"
+        )
+
     def submit_nuke_job(self, template_id, dept, project_tools_path, script_object, render_folders,
                         version, render_node_names, first, last, step, image_extension, environment,
                         width, height, color_space="", pools='SUPA_ALL', priority=1, packet_size=5,
