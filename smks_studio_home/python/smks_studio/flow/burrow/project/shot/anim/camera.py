@@ -15,7 +15,6 @@ from smks_studio.flow.burrow.products.maya.baked import (
     CameraBaked
 )
 from smks_studio.flow.burrow.project.asset import MayaAnimActor
-from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
 from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask, MayaAnimWork
 
 

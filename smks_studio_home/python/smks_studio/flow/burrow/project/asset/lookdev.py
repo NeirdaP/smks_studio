@@ -16,7 +16,6 @@ from smks_studio.flow.burrow.products.scene_description.blender import (
     BlenderSceneDescription,
 )
 from smks_studio.flow.burrow.project.asset.actors import MayaActor
-from smks_studio.flow.burrow.project.asset.actors import MayaRenderActor
 from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
 from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
 from smks_studio.flow.burrow.work_files.maya.lookdev import MayaLookdevWork

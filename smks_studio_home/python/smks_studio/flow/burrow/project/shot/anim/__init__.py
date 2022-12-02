@@ -22,8 +22,7 @@ from smks_studio.flow.burrow.products.maya.baked import (
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
-from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor, MayaAnimActor, \
-    MayaAssemblyActor, MayaGPUActor, MayaLayoutActor
+from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_studio.flow.burrow.work_files.maya import MayaWork
@@ -39,18 +38,7 @@ from .anim_export import (
     MayaAnimProduct, ForAfterEffectsProduct
 )
 from .anim_ingest import AnimaAnimBlastProduct
-from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
-from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor, MayaAssemblyActor
 from ...asset import MayaLayoutActor, MayaAnimActor, MayaGPUActor
-from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-from smks_studio.flow.burrow.work_files.maya import MayaWork
-from smks_kabaret.flow import indexed_relation
-from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClientAction, SetStatusToWipAction
-from smks_kabaret.values.choices import SmksChoiceValue
-from smks_studio.flow.supa_nexus.dpa.file.work_file import PublishAll
-from smks_kabaret.flow import SmksRelative
-from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
-from smks_studio.flow.common.task.status import PublishTrackedTask, TaskTracker
 
 
 class ShowAnimPlayBlastManager(ShowPlayBlastManager):
@@ -476,7 +464,6 @@ class BaseMayaAnimWork(MayaWork):
         return settings
 
     def pre_build_work(self):
-        from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
         self._task.inputs.update_from_casting()
         if self._shot.get_settings().global_settings.use_one_cam_per_sequence.get():
             cam = self.root().project().assets.get_default_cam()
