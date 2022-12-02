@@ -206,7 +206,7 @@ class MayaActorGPUBaked(MayaAnimBaked):
         abc.export_alembic(self.file_path(), objects_list=gpus, start=shot_range[0], end=shot_range[1])
 
     def link_assets(self):
-        from smks_studio.flow.burrow.project.asset.actors import MayaGPUActor
+        from smks_studio.flow.burrow.project.asset import MayaGPUActor
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 
         gpu_actors = [ipt for ipt in self.get_task().inputs.mapped_items() if isinstance(ipt, AssetActorInput)
@@ -321,7 +321,8 @@ class MayaActorLayoutBaked(MayaAnimBaked):
         """
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
-        from smks_studio.flow.burrow.project.asset.actors import MayaLayoutActor, MayaGPUActor
+        from smks_studio.flow.burrow.project.asset import MayaGPUActor
+        from smks_studio.flow.burrow.project.asset import MayaLayoutActor
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_core.naming_conventions import get_convention
 

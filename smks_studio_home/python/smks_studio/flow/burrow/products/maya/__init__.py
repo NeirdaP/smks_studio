@@ -145,7 +145,8 @@ class MayaProduct(Product):
 
     def fix_actors_paths(self, job, worker):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor
+        from smks_studio.flow.burrow.project.asset.actors import MayaActor
+        from smks_studio.flow.burrow.project.asset import MayaAnimActor
 
         def matching_switch(namespace):
             from maya import cmds

@@ -1744,7 +1744,7 @@ class BlenderLightingWork(BlenderWork):
         :return: True if the actor is an Actor Anim, False if it is a GPU/Layout Actor or the namespace isn't found
         :rtype: bool
         """
-        from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
+        from smks_studio.flow.burrow.project.asset import MayaAnimActor
         from smks_studio.flow.burrow.project.shot.anim import AnimTask
 
         anim_inputs = self._shot.get_task_of_type(AnimTask).inputs

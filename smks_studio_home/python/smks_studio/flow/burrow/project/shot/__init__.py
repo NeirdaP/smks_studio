@@ -1615,7 +1615,8 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
     def _add_camera_task(self, task, to_copy, asset_dependencies):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask, MayaAnimActor
+        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
+        from ..asset import MayaAnimActor
         from smks_studio.flow.burrow.project.asset import SetTask
 
         # get all pertinent files from task

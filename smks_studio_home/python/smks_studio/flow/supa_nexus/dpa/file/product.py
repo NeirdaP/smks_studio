@@ -703,3 +703,4 @@ class Products(SmksMap, FolderMixin):
                 filtered.append(name)
 
         return filtered
+

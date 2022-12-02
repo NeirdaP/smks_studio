@@ -5,7 +5,7 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksMap, SmksAction, SmksConnection
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue, ConnectToProdTrackerAction
-from smks_studio.flow.burrow.project.asset import CameraAsset
+from smks_studio.flow.burrow.project.asset import CameraAsset, MayaAnimActor
 from smks_studio.flow.burrow.project.shot import Montage
 from smks_studio.flow.burrow.project.shot import Shots, Shot, ShotCasting, ShotTasks, ShotStatus, LayoutTask, \
     CameraTask, \
@@ -206,7 +206,6 @@ class MakeMayaCamerasJobs(SingleRunningJobs):
 
     def update_is_needed(self):
         from smks_studio.utils.file import file_modification_date
-        from ..asset.actors import MayaAnimActor
         from ..shot.anim.camera import CameraMayaProduct
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
 

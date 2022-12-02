@@ -138,7 +138,7 @@ class VersaSystem(VersioningSystem):
         shutil.copyfile(file_path, bck_file)
         self.clean_backup_dir()
 
-    def send_command(self, message, timeout=2):
+    def send_command(self, message, timeout=5):
         logger = logging.getLogger('kabaret.smks_studio.file')
 
         if self.connection_attempts > 2:
