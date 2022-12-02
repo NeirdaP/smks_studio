@@ -727,7 +727,12 @@ class MayaGPUActor(MayaActor):
             self.main_source.set(gpu_cache)
             return
 
-        product = self._asset.get_task_of_type(SetupTask).get_product_of_type(MayaAlembicBaked)
+        setup_task = self._asset.get_task_of_type(SetupTask)
+
+        if setup_task is None:
+            return
+
+        product = setup_task.get_product_of_type(MayaAlembicBaked)
         if product and not self.main_source.get():
             input = self._task.inputs.add_input_from_product(product)
             self.main_source.set(input)
@@ -934,7 +939,7 @@ class MayaGeoActor(MayaActor):
 
 
 class MayaAssemblyActor(MayaActor):
-    TYPENAME = 'ActorAssembly_AD'
+    TYPENAME = 'ActorAssembly'
 
     @classmethod
     def type_name(cls):
@@ -942,7 +947,12 @@ class MayaAssemblyActor(MayaActor):
 
     def pre_make_product(self):
         from .setup import SetupTask, MayaAlembicBaked
-        product = self._asset.get_task_of_type(SetupTask).get_product_of_type(MayaAlembicBaked)
+        setup_task = self._asset.get_task_of_type(SetupTask)
+
+        if setup_task is None:
+            return
+
+        product = setup_task.get_product_of_type(MayaAlembicBaked)
         if product:
             self._task.inputs.add_input_from_product(product)
 
@@ -1034,6 +1044,7 @@ class ActorsChoices(flow.values.MultiChoiceValue):
     def __init__(self, parent, name):
         super(ActorsChoices, self).__init__(parent, name)
         self.choices_dict = OrderedDict([
+            (SceneDescriptionActor.type_name(), SceneDescriptionActor),
             (MayaAnimActor.type_name(), MayaAnimActor),
             (MayaLayoutActor.type_name(), MayaLayoutActor),
             (MayaGPUCacheActor.type_name(), MayaGPUCacheActor),
@@ -1173,8 +1184,6 @@ class ActorOutputs(Products):
         MayaAnimActor,
         MayaLayoutActor,
         MayaRenderActor,
-        BlenderActorRenderHI,
-        BlenderActorRenderLO,
     )
 
     def __init__(self, parent, name):
@@ -1275,6 +1284,7 @@ class ActorSanityCheckJobs(SingleRunningJobs):
 
 class ActorizationTask(AssetProductTask):
     TYPENAME = 'Actorize'
+    TASK_SHORT_TYPE = "ACT"
     ICON = "actor"
 
     _last_check = flow.Param(0)

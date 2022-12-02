@@ -77,6 +77,7 @@ class IngestOutputs(Products):
 
 class IngestTask(AssetProductTask):
     TYPENAME = 'Ingest'
+    TASK_SHORT_TYPE = ""
 
     TO_HANDLE_STATUS = ("TODO", "RTK TECH",)
 

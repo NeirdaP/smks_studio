@@ -202,7 +202,6 @@ class Asset(TasksGroupTask):
     ICON = "asset"
 
     TASKS_ORDER = {
-        IngestTask: 1,
         SetupTask: 50,
         FacialTask: 51,
         ModTask: 20,
@@ -253,7 +252,6 @@ class Asset(TasksGroupTask):
         lookdev_task_type = settings.get_lookdev_task_type()
 
         self.task_types = {
-            "Ingest": IngestTask,
             "Setup": SetupTask,
             "Mod": ModTask,
             "Facial": FacialTask,

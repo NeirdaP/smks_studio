@@ -1,27 +1,21 @@
 import logging
+
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksMap, SmksAction, SmksConnection
 from smks_kabaret.flow import indexed_relation
-from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
+from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue, ConnectToProdTrackerAction
 from smks_studio.flow.burrow.project.asset import CameraAsset
 from smks_studio.flow.burrow.project.shot import Montage
 from smks_studio.flow.burrow.project.shot import Shots, Shot, ShotCasting, ShotTasks, ShotStatus, LayoutTask, \
     CameraTask, \
-    LightingTask, CompTask
+    CompTask
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.file.path import FolderMixin
-
-from smks_studio.flow.burrow.project.shot import Shots, Shot, ShotCasting, ShotTasks, ShotStatus, LayoutTask, CameraTask, \
-    AnimTask, ConfoAnimTask, BlenderLightingTask, CompTask
-from smks_studio.flow.burrow.project.shot import Montage
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.task.tasks import TasksGroupTask
 from smks_studio.utils.flow_utils import ActionMirror
-from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue, ConnectToProdTrackerAction
-from smks_studio.flow.burrow.project.asset import CameraAsset
-
 
 
 class RemoveThisSequenceAction(SmksAction):
@@ -322,7 +316,7 @@ class Sequence(TasksGroupTask):
         return self.task_types
 
     def files_prefix(self):
-        return '%s_%s' % (self.root().project().name(), self.name())
+        return "{}_{}".format(self.root().project().name(), self.name())
 
     def get_sequence_shots(self, get_sorted=True):
         shots = self.shots.mapped_items()

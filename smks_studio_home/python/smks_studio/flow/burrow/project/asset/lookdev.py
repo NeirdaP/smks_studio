@@ -93,6 +93,7 @@ class LookdevTaskTracker(TaskTracker):
 class MayaLookdevTask(AssetDispatcherTask):
     ICON = "lookdev"
     TYPENAME = "Lookdev"
+    TASK_SHORT_TYPE = "LKD"
 
     _asset = flow.Parent(2)
     task_tracker = indexed_relation(flow.Child(LookdevTaskTracker), 1)

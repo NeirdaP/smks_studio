@@ -13,21 +13,16 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksAction, SmksObject
 from smks_kabaret.values.choices import SmksMultiChoice
+from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import (
-    MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
-
-MayaActorLayoutBaked, MayaActorAnimBaked, MayaActorGPUBaked, CameraBaked
+    MayaActorAnimBaked, MayaActorGPUBaked, CameraBaked
 )
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
-
 from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor, MayaGPUActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+from smks_studio.flow.common.dispatcher import submit as muster_submit
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, PythonLocalJob
-from smks_studio.flow.muster import submit as muster_submit
 
-from smks_studio.flow.burrow.products.maya import MayaProduct
-
-class ActorAnimChoices(SmksMultiChoice):
 
 class BakeChoices(SmksMultiChoice):
 

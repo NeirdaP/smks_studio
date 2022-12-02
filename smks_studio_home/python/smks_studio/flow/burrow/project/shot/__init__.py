@@ -772,7 +772,7 @@ class Shot(TasksGroupTask):
         return self.name()
 
     def files_prefix(self):
-        return '%s_%s' % (self._sequence.files_prefix(), self.name())
+        return "{}_{}".format(self._sequence.files_prefix(), self.name())
 
     def get_settings(self):
         return self._film.settings

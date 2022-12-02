@@ -36,7 +36,6 @@ from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
 from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
 # Work file
 from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
-from smks_studio.flow.common.task.status import SmksTaskStatusChoice
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_kabaret.flow import indexed_relation
 
@@ -99,6 +98,8 @@ class LightingTaskTracker(TaskTracker):
 
 
 class BaseLightingTask(ShotDispatcherTask):
+    TASK_SHORT_TYPE = "LGT"
+
     inputs = copy_child(ShotProductTask.inputs, BaseLightingInputs).ui(show_filter=True)
     task_tracker = indexed_relation(flow.Child(LightingTaskTracker), 1)
 
@@ -279,7 +280,6 @@ class MayaLightingTask(BaseLightingTask):
 
 class BlenderLightingTask(BaseLightingTask):
     TYPENAME = 'Lighting'
-    TASK_SHORT_TYPE = "LGT"
     ICON = 'lighting'
 
     with flow.group("Pipe Stuff"):
