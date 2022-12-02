@@ -203,7 +203,7 @@ class BakeJob(MayaLocalJob):
 
 class SubmitBake(RunJobAction):
 
-    _anim = flow.Parent(3)
+    _anim = flow.Parent(2)
     to_bake = flow.Param([], BakeChoices)
     rescale = flow.BoolParam(True).ui(hidden=True)
     parallel = flow.BoolParam(False).ui(hidden=True)
@@ -225,6 +225,7 @@ class SubmitBake(RunJobAction):
         if button == self.OK:
             job.to_bake.set(self.to_bake.get())
         if button == self.OK_ALL:
+            self._anim.outputs.clear()
             job.to_bake.set(self.to_bake.unfiltered_choices())
 
 
