@@ -16,6 +16,7 @@ except ImportError:
     from PySide import QtCore
 
 _THE_PANEL = None
+ADD_ICON = resources.get_icon(("icons.flow", "plus"))
 LOCK_ICON = resources.get_icon(("icons.flow", "lock"))
 UNLOCK_ICON = resources.get_icon(("icons.flow", "unlock"))
 SINGLE_ICON = resources.get_icon(("icons.flow", "arrow_bracket"))
@@ -361,8 +362,8 @@ class Shot(object):
             return
         else:
             self.label += '\nEdit: [%s->%s]' % (
-                int(self.first+self._edited_infos.get('move_first', 0)),
-                int(self.last+self._edited_infos.get('move_last', 0)),
+                self.first+self._edited_infos.get('move_first', 0),
+                self.last+self._edited_infos.get('move_last', 0),
             )
             
     def update_colors(self):
@@ -459,6 +460,22 @@ class Signal(object):
             callback(*args)
 
 
+class TimeCursor(QtWidgets.QWidget):
+    
+    def __init__(self, shot_line):
+        super(TimeCursor, self).__init__(shot_line)
+        self.shot_line = shot_line
+        self._current_frame = 1
+
+    def paintEvent(self, event):
+        p = QtGui.QPainter(self)
+        p.setRenderHint(p.Antialiasing, False)
+        p.drawRect(self._current_frame, 0, 1, self.shot_line.height())
+
+    def move_to(self, frame):
+        self._current_frame = frame
+
+
 class ShotLine(QtWidgets.QWidget):
     
     LOCKED = 90
@@ -471,12 +488,11 @@ class ShotLine(QtWidgets.QWidget):
     def __init__(self, layout_panel):
         super(ShotLine, self).__init__(layout_panel)
         self.layout_panel = layout_panel
-
         self._shots = []
 
         self.frame_width = 1
         self.frame_center = 0
-        self.zoom_factor = 1
+        self.zoom_factor = 3
 
         self._press_pos = None
         self._edited = None
@@ -484,7 +500,7 @@ class ShotLine(QtWidgets.QWidget):
         self._panning = False
         self._shot_clipboard = None
         self._time_offset = 0
-        
+
         self.dirty = True
         
         self._edit_mode = self.LOCKED
@@ -576,14 +592,16 @@ class ShotLine(QtWidgets.QWidget):
         self.dirty = False
     
     def update_shot_layout(self, shot):
+        point_of_interest = self.width()/2
 
+        x_end_pos = int((self._time_offset + shot.edited_first() - 1) * self.zoom_factor + point_of_interest)
         rect = QtCore.QRect(
-            (self._time_offset + shot.edited_first()-1)*self.zoom_factor + self.width()/2,
+            x_end_pos,
             0,
-            self.frame_width*shot.edited_nb_frames()*self.zoom_factor,
+            self.frame_width * shot.edited_nb_frames() * self.zoom_factor,
             self.height(),
         )
-        rect.adjust(1,1,-1,-1)
+        rect.adjust(1, 1, -1, -1)
         shot.set_rect(rect)
 
     def zoom_layout(self):
@@ -603,9 +621,6 @@ class ShotLine(QtWidgets.QWidget):
         )
         rect.adjust(1, 1, -1, -1)
         shot.set_rect(rect)
-
-    def get_center_offset(self):
-        return self._time_offset + self.width()/2
 
     def _do_popup(self, shot, pos):
         menu = QtWidgets.QMenu(self)
@@ -760,14 +775,7 @@ class ShotLine(QtWidgets.QWidget):
     def mouseMoveEvent(self, event):
         self.frame_at(event.pos().x())
         if self._panning:
-            fwo = (event.pos().y() - self._press_pos.y())/40.0
-            if fwo:
-                prev = self.frame_at(event.pos().x())
-
-                now = self.frame_at(event.pos().x())
-                self._panning[0] += (now-prev)*self.frame_width*self.zoom_factor
-
-            self._time_offset = (self._panning[0] + (event.pos().x() - self._press_pos.x())/self.zoom_factor)
+            self._time_offset = int((self._panning[0] + (event.pos().x() - self._press_pos.x()) / self.zoom_factor))
 
             self.dirty = True
             
@@ -799,8 +807,8 @@ class ShotLine(QtWidgets.QWidget):
                 
         else:
             # apply edit
-            xo = (event.pos().x() - self._edit_pos.x())/self.zoom_factor
-            nb_frames = xo/self.frame_width
+            xo = int((int(event.pos().x()) - int(self._edit_pos.x()))/self.zoom_factor)
+            nb_frames = int(xo/self.frame_width)
             for shot, left, center, right in self._edited:
                 if left:
                     shot.move_first(nb_frames)
@@ -839,14 +847,16 @@ class ShotLine(QtWidgets.QWidget):
                     i.close()
 
     def wheelEvent(self, event):
-        zoom_threshold = 0.1
-
+        import ctypes
+        zoom_threshold = 0.5
+        user32 = ctypes.windll.user32
+        screen_size_x = user32.GetSystemMetrics(0)
         if event.modifiers() == QtCore.Qt.AltModifier:
-            self.zoom_factor += float(event.delta()) / 4000
+            self.zoom_factor += float(event.delta()) / screen_size_x
             if self.zoom_factor <= zoom_threshold:
                 self.zoom_factor = zoom_threshold
         else:
-            self.zoom_factor += float(event.delta())/1000
+            self.zoom_factor += float(event.delta()) / screen_size_x * 2
             if self.zoom_factor <= zoom_threshold:
                 self.zoom_factor = zoom_threshold
 
@@ -865,13 +875,14 @@ class ShotLine(QtWidgets.QWidget):
         for shot in self._shots:
             shot.paint(p, view_rect)
 
-        # Frame 0:
+        # Frame 1:
         p.setRenderHint(p.Antialiasing, True)
-        p.setPen(QtGui.QPen(QtGui.QColor('#70deff')))
-        p.setBrush(QtGui.QBrush(QtGui.QColor('#70deff')))
-        frame_0 = int(self.width()/2 + self._time_offset*self.zoom_factor)
-        p.drawRect(frame_0, 0, self.frame_width*2, self.height())
-        p.drawText(frame_0, self.height()/10, ' 0')
+        p.setPen(QtGui.QPen(QtGui.QColor("#b0b0b0")))
+        p.setBrush(QtGui.QBrush(QtGui.QColor("#b0b0b0")))
+        frame_1 = int(self.width()/2 + self.frame_width + self._time_offset * self.zoom_factor)
+        frame_1_rect = QtCore.QRect(frame_1, 0, self.frame_width*2, self.height())
+        p.fillRect(frame_1_rect, p.brush())
+        p.drawText(frame_1, self.height()/10, " 1")
 
         # Frame center:
         p.setRenderHint(p.Antialiasing, True)
@@ -880,9 +891,9 @@ class ShotLine(QtWidgets.QWidget):
         p.setPen(QtCore.Qt.NoPen)
 
         p.setBrush(QtCore.Qt.NoBrush)
-        p.setPen(QtGui.QPen(QtGui.QColor('#ffd92e')))
+        p.setPen(QtGui.QPen(QtGui.QColor("#ffd92e")))
         p.drawRect(aw, 0, self.frame_width, self.height())
-        p.drawText(aw, int(self.height()/2), ' %i' % (self.frame_at(aw) - self.width()/2,))
+        p.drawText(aw, int(self.height()/2), " {}".format(int(self.frame_center + 1 - self.width()/2)))
 
     def _open_shot_settings(self, shot):
         if self.edit_mode() is not self.LOCKED:
@@ -1030,13 +1041,24 @@ class ShotLineCtrls(QtWidgets.QToolBar):
         self.addAction(a)
         self.select_b = self.widgetForAction(a)
 
+        self.addSeparator()
+
+        # Add Shot
+        a = QtWidgets.QAction("Add Shot", modes)
+        a.setIcon(ADD_ICON)
+        a.triggered.connect(self._open_add_shot)
+        self.addAction(a)
+
+        # Add Space
         space = QtWidgets.QWidget()
         space.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Preferred)
         self.addWidget(space)
-        
+
+        # Auto arrange shots
         self._auto_arrange_action = self.addAction('Auto Arrange Shots', self._on_auto_arrange_shots)
         self._auto_arrange_action.setEnabled(False)
 
+        # Reload shot view
         a = QtWidgets.QAction('Reload All', modes)
         a.setIcon(UPDATE_ICON)
         self.addAction(a)
@@ -1159,6 +1181,127 @@ class ShotLineCtrls(QtWidgets.QToolBar):
             return
 
         self.layout_panel.auto_arrange_shots()
+
+    def _open_add_shot(self):
+        AddShot(shot_line=self.shot_line, parent=self.shot_line)
+
+
+class AddShot(QtWidgets.QDialog):
+
+    def __init__(self, shot_line, parent=None):
+        super(AddShot, self).__init__(parent)
+
+        self.shot_line = shot_line
+
+        self.setWindowTitle("Add Shot")
+        self.setWindowIcon(ADD_ICON)
+        self.resize(150, 150)
+
+        self.main_layout = QtWidgets.QVBoxLayout()
+        self.setLayout(self.main_layout)
+
+        self.grid_layout = QtWidgets.QGridLayout()
+        self.main_layout.addLayout(self.grid_layout)
+
+        self.shot_lbl_layout = QtWidgets.QHBoxLayout()
+        self.main_layout.addLayout(self.shot_lbl_layout)
+
+        self.btn_layout = QtWidgets.QHBoxLayout()
+        self.main_layout.addLayout(self.btn_layout)
+
+        int_validator = QtGui.QIntValidator()
+
+        self.shot_name_qle = QtWidgets.QLineEdit("SH0010")
+        self.shot_name_qle.setToolTip("Shot's name")
+
+        self.first_frame_qle = QtWidgets.QLineEdit("1")
+        self.first_frame_qle.setMaxLength(4)
+        self.first_frame_qle.setValidator(int_validator)
+        self.first_frame_qle.setToolTip("First frame (included)")
+
+        self.last_frame_qle = QtWidgets.QLineEdit("100")
+        self.last_frame_qle.setMaxLength(4)
+        self.last_frame_qle.setValidator(int_validator)
+        self.last_frame_qle.setToolTip("Last frame (included)")
+
+        self.shot_name_lbl = QtWidgets.QLabel("Name")
+        self.first_frame_lbl = QtWidgets.QLabel("Start")
+        self.last_frame_lbl = QtWidgets.QLabel("End")
+        self.connect_lbl = QtWidgets.QLabel("Connect")
+
+        self.connect_check_box = QtWidgets.QCheckBox()
+        self.connect_check_box.setChecked(True)
+        self.connect_check_box.setToolTip("Connect to prod tracker")
+
+        self.grid_layout.addWidget(self.shot_name_lbl, 1, 0)
+        self.grid_layout.addWidget(self.shot_name_qle, 1, 1)
+        self.grid_layout.addWidget(self.first_frame_lbl, 2, 0)
+        self.grid_layout.addWidget(self.first_frame_qle, 2, 1)
+        self.grid_layout.addWidget(self.last_frame_lbl, 3, 0)
+        self.grid_layout.addWidget(self.last_frame_qle, 3, 1)
+        self.grid_layout.addWidget(self.connect_lbl, 4, 0)
+        self.grid_layout.addWidget(self.connect_check_box, 4, 1)
+
+        self.cancel_btn = QtWidgets.QPushButton()
+        self.cancel_btn.setIcon(CANCEL_ICON)
+        self.cancel_btn.setToolTip("Cancel")
+        self.cancel_btn.clicked.connect(self._on_cancel_pressed)
+
+        self.ok_btn = QtWidgets.QPushButton()
+        self.ok_btn.setIcon(OK_ICON)
+        self.ok_btn.setToolTip("Apply")
+        self.ok_btn.clicked.connect(self._on_ok_pressed)
+
+        self.btn_layout.addWidget(self.cancel_btn)
+        self.btn_layout.addWidget(self.ok_btn)
+
+        self.show()
+
+    def _on_ok_pressed(self):
+        from qt_utils.message_box import show_message_box
+        shot_name = self.shot_name_qle.text()
+        if not shot_name:
+            return
+
+        shots = self.shot_line.layout_panel.layout_task.get_shot().shots
+        if shots.has_mapped_name(shot_name):
+            show_message_box(
+                parent=self,
+                text="A shot already exists with the name {}".format(shot_name),
+                informative_text="Please choose another name"
+            )
+            return
+
+        first_frame = int(self.first_frame_qle.text())
+        last_frame = int(self.last_frame_qle.text())
+        connected = self.connect_check_box.isChecked()
+
+        add_task = shots.add_task
+        add_task.task_name.set(shot_name)
+        add_task.connect_to_prod_tracker.set(connected)
+
+
+        try:
+            add_task.run("OK")
+            self.close()
+        except Exception as e:
+            raise RuntimeError(e)
+        else:
+            shot = shots.get_mapped(shot_name)
+            shot.montage.first.set(first_frame)
+            shot.montage.last.set(last_frame)
+            self.shot_line.layout_panel.update_shots()
+
+    def _on_cancel_pressed(self):
+        self.close()
+
+    def keyPressEvent(self, event):
+        super(AddShot, self).keyPressEvent(event)
+
+        if event.key() == QtCore.Qt.Key_Return:
+            self._on_ok_pressed()
+        elif event.key() == QtCore.Qt.Key_Escape:
+            self._on_cancel_pressed()
 
 
 class ShotSettings(QtWidgets.QDialog):
