@@ -2,13 +2,10 @@ import re
 from typing import Type, List, Tuple
 
 import pytest
-from kabaret.app.actors.flow.actor import ProjectRoot
-from kabaret.flow.value_store import MemoryValueStore
 
 import tests.burrow.nomenclature as nomenclature
 from smks_studio.flow.burrow.products.houdini.blast import HoudiniFxBlastProduct
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
-from smks_studio.flow.burrow.project import BurrowProject
 from smks_studio.flow.burrow.project.asset import (
     Asset,
     LibraryTask,
@@ -19,14 +16,13 @@ from smks_studio.flow.burrow.project.asset import (
     SetTask,
     CameraAsset,
 )
-from smks_studio.flow.burrow.project.shot import Shot
 from smks_studio.flow.burrow.project.shot.film import Film
 from smks_studio.flow.burrow.project.shot.sequence import Sequence
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
-
+from tests.fixtures.entities import create_project
 
 ASSET_TYPES = [
     LibraryTask,
@@ -37,33 +33,6 @@ ASSET_TYPES = [
     SetTask,
     CameraAsset,
 ]
-
-
-def create_project() -> BurrowProject:
-    root = ProjectRoot(MemoryValueStore())
-    # Hack because it's not set at construction time
-    root._project = None
-    return BurrowProject(parent=root, name="PROJ")
-
-
-@pytest.fixture
-def project() -> BurrowProject:
-    return create_project()
-
-
-@pytest.fixture
-def film(project) -> Film:
-    return project.films.add(nomenclature.FILM_NAME)
-
-
-@pytest.fixture
-def sequence(film) -> Sequence:
-    return film.sequences.add(nomenclature.SEQUENCE_NAME)
-
-
-@pytest.fixture
-def shot(sequence) -> Shot:
-    return sequence.shots.add(nomenclature.SHOT_NAME)
 
 
 def collect_asset_tests():
@@ -119,6 +88,7 @@ def collect_shot_tests():
     return shot_task_type_work_types, shot_task_type_product_types
 
 
+# Collecting test cases (available work/product types for asset/shot)
 (
     ASSET_TYPE_TASK_TYPE_WORK_TYPES,
     ASSET_TYPE_TASK_TYPE_PRODUCT_TYPES,
@@ -130,6 +100,9 @@ SHOT_TASK_TYPE_WORK_TYPES, SHOT_TASK_TYPE_PRODUCT_TYPES = collect_shot_tests()
     "asset_type, task_type, work_type", ASSET_TYPE_TASK_TYPE_WORK_TYPES
 )
 def test_asset_task_work_nomenclature(project, asset_type, task_type, work_type):
+    """
+    Test that each work type filename for each task / asset type is correct
+    """
     asset = project.assets.add(f"A{asset_type.__name__}", asset_type)
     task = asset.tasks.add(f"T{task_type.__name__}", task_type)
     work = task.works.add("", work_type)
@@ -142,6 +115,9 @@ def test_asset_task_work_nomenclature(project, asset_type, task_type, work_type)
     "asset_type, task_type, product_type", ASSET_TYPE_TASK_TYPE_PRODUCT_TYPES
 )
 def test_asset_task_product_nomenclature(project, asset_type, task_type, product_type):
+    """
+    Test that each product filename for each asset task is correct
+    """
     asset = project.assets.add(f"A{asset_type.__name__}", asset_type)
     task = asset.tasks.add(f"T{task_type.__name__}", task_type)
     product = task.products.add(f"P{product_type.__name__}", product_type)
@@ -158,6 +134,9 @@ def test_asset_task_product_nomenclature(project, asset_type, task_type, product
 
 @pytest.mark.parametrize("task_type, work_type", SHOT_TASK_TYPE_WORK_TYPES)
 def test_shot_task_work_nomenclature(shot, task_type, work_type):
+    """
+    Test that each work type filename for each shot task is correct
+    """
     task: ProductTask = shot.tasks.add(f"T{task_type.__name__}", task_type)
     work = task.works.add("", work_type)
     work_file_path_basename = work.file.path_basename()
@@ -167,6 +146,9 @@ def test_shot_task_work_nomenclature(shot, task_type, work_type):
 
 @pytest.mark.parametrize("task_type, product_type", SHOT_TASK_TYPE_PRODUCT_TYPES)
 def test_shot_task_product_nomenclature(shot, task_type, product_type):
+    """
+    Test that each product filename for every shot task is correct
+    """
     task = shot.tasks.add(f"T{task_type.__name__}", task_type)
     product = task.products.add(f"P{product_type.__name__}", product_type)
 

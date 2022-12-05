@@ -48,8 +48,8 @@ class SurfacingTaskTracker(TaskTracker):
 
 
 class SurfacingTask(AssetProductTask):
-    TYPENAME = 'Surfacing'
-    TASK_SHORT_TYPE = 'SRF'
+    TYPENAME = 'Texturing'
+    TASK_SHORT_TYPE = 'TEX'
     ICON = 'shad'
     outputs = flow.Child(SurfacingProducts)
     task_tracker = indexed_relation(flow.Child(SurfacingTaskTracker), 1)

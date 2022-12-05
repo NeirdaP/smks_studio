@@ -253,12 +253,12 @@ class Asset(TasksGroupTask):
         lookdev_task_type = settings.get_lookdev_task_type()
 
         self.task_types = {
-            "Setup": SetupTask,
-            "Mod": ModTask,
-            "Facial": FacialTask,
-            "Surfacing": SurfacingTask,
-            "Lookdev": lookdev_task_type,
-            "Actorize": ActorizationTask,
+            SetupTask.TYPENAME: SetupTask,
+            ModTask.TYPENAME: ModTask,
+            FacialTask.TYPENAME: FacialTask,
+            SurfacingTask.TYPENAME: SurfacingTask,
+            lookdev_task_type.TYPENAME: lookdev_task_type,
+            ActorizationTask.TYPENAME: ActorizationTask,
         }
 
         try:
@@ -1157,7 +1157,7 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         # TODO: Get Surfacing task OUT
         if get_textures_folder:
-            task_name = "Surfacing"
+            task_name = "Texturing"
             try:
                 surfacing_task = asset.get_task(task_name)
             except flow.MappedNameError:

@@ -88,8 +88,8 @@ class LookdevTaskTracker(TaskTracker):
 
 class MayaLookdevTask(AssetDispatcherTask):
     ICON = "lookdev"
-    TYPENAME = "Lookdev"
-    TASK_SHORT_TYPE = "LKD"
+    TYPENAME = "Shading"
+    TASK_SHORT_TYPE = "SHD"
 
     _asset = flow.Parent(2)
     task_tracker = indexed_relation(flow.Child(LookdevTaskTracker), 1)
@@ -116,7 +116,8 @@ class BlenderLookdevTask(AssetDispatcherTask):
     task_tracker = indexed_relation(flow.Child(LookdevTaskTracker), 1)
 
     LOOKDEV_INPUT = "LookdevSet"
-    TYPENAME = "Lookdev"
+    TYPENAME = "Shading"
+    TASK_SHORT_TYPE = "SHD"
 
     def __init__(self, parent, name):
         from . import SetTask

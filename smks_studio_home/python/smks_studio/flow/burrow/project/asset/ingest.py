@@ -129,9 +129,9 @@ class IngestTask(AssetProductTask):
         from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
 
         try:
-            surfacing_task = self._asset.get_task("Surfacing")
+            surfacing_task = self._asset.get_task(SurfacingTask.TYPENAME)
         except flow.MappedNameError:
-            surfacing_task = self._asset.add_task("Surfacing", SurfacingTask)
+            surfacing_task = self._asset.add_task(SurfacingTask.TYPENAME, SurfacingTask)
 
         textures_product = surfacing_task.get_product_of_type(TexturesFolderProduct, create=True)
         textures_product.folder.create_new_version('', False)
@@ -336,7 +336,7 @@ class IngestTask(AssetProductTask):
                         self._asset.get_task("Lookdev").inputs.add_input_from_product(mod_product)
                     textures_product = None
                     try:
-                        surfacing = asset_object.get_task("Surfacing")
+                        surfacing = asset_object.get_task("Texturing")
                     except flow.MappedNameError:
                         pass
                     else:
@@ -377,10 +377,10 @@ class IngestTask(AssetProductTask):
         ani_input = ''
 
         try:
-            self._asset.tasks.change_type("Lookdev", BlenderLookdevTask)
-            lookdev_task = self._asset.get_task("Lookdev")
+            self._asset.tasks.change_type(BlenderLookdevTask.TYPENAME, BlenderLookdevTask)
+            lookdev_task = self._asset.get_task(BlenderLookdevTask.TYPENAME)
         except (flow.MappedNameError, ValueError):
-            lookdev_task = self._asset.add_task("Lookdev", BlenderLookdevTask)
+            lookdev_task = self._asset.add_task(BlenderLookdevTask.TYPENAME, BlenderLookdevTask)
 
         max_step = float(len(os.listdir(source_folder)) * 10)
 

@@ -41,7 +41,7 @@ def repath_broken_textures(job, messager=None):
                 pass
             else:
                 try:
-                    surfacing = asset.get_task("Surfacing")
+                    surfacing = asset.get_task("Texturing")
                 except flow.MappedNameError:
                     pass
                 else:

@@ -5,7 +5,8 @@ def or_join(words: List[str]) -> str:
     return "(" + "|".join(words) + ")"
 
 
-FILM_NAME = "PROJ001"
+PROJECT_NAME = "PROJ"
+FILM_NAME = f"{PROJECT_NAME}001"
 SEQUENCE_NAME = "SEQ0001"
 SHOT_NAME = "SH0010"
 
@@ -24,7 +25,7 @@ VS_VERSION = "(VALID|WORK|HEAD|V[0-9]{4})"
 EXTENSION = "[a-z]{,5}"
 
 TASK_ASSETS = or_join(
-    ["MOD", "TEX", "SRF", "RIG", "FAC", "ACT", "GRM", "FUR", "CTH", "LKD"]
+    ["MOD", "TEX", "RIG", "FAC", "ACT", "GRM", "FUR", "CTH", "SHD"]
 )
 TASK_SHOTS = or_join(
     ["CAM", "LYT", "ANM", "CFL", "CFA", "LGT", "FXS", "CMP", "CRD", "PLH"]
