@@ -1268,7 +1268,7 @@ class AddShot(QtWidgets.QDialog):
             show_message_box(
                 parent=self,
                 text="A shot already exists with the name {}".format(shot_name),
-                informative_text="Please choose another name"
+                informative_text="Please choose another name."
             )
             return
 
