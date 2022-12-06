@@ -54,7 +54,7 @@ class ShotTasks(Tasks):
         ))
 
     def _filter_item(self, item_name, filters, extra_filters):
-        if item_name.lower() in ('shot_status', 'shot_statut', 'breakdown', 'spline', 'blocking'):
+        if item_name.lower() in ('shot_status', 'shot_status', 'breakdown', 'spline', 'blocking'):
             return None
         item = super(ShotTasks, self)._filter_item(item_name, filters, extra_filters)
         if item:

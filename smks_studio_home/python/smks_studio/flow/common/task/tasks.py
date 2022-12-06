@@ -567,7 +567,8 @@ class Tasks(SmksMap, FolderMixin):
         while parent:
             try:
                 return parent.available_task_types()
-            except (AttributeError, NotImplementedError):
+            except (AttributeError, NotImplementedError) as err:
+                print(err)
                 parent = parent._mng.parent
 
     def default_tasks_type(self):

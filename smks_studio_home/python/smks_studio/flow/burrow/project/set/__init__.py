@@ -1,0 +1,113 @@
+from smks_studio.flow.burrow.project.shot import MayaPreLightingTask, MayaLightingTask
+from smks_studio.flow.common.task.tasks import TasksGroupTask, AddTask
+from kabaret import flow
+from smks_studio.flow.common.task.tasks import Tasks
+from smks_studio.flow.burrow.project.set.dress import SetDressTask
+from smks_studio.flow.burrow.project.casting import Casting
+
+
+class SetTasks(Tasks):
+    _shots = flow.Parent()
+
+    def columns(self):
+        return ["Title"]
+
+    def path(self):
+        return self.path_dirname()
+
+    def _fill_row_cells(self, row, task):
+        row.update(dict(Title=task.name()))
+
+    def _filter_item(self, item_name, filters, extra_filters):
+        item = super(SetTasks, self)._filter_item(item_name, filters, extra_filters)
+        return item
+
+    def get_shot(self):
+        return self._shots
+
+
+class SetCasting(Casting):
+    pass
+
+
+class Set(TasksGroupTask):
+    ICON = "set"
+    TYPENAME = "Set"
+
+    TASKS_ORDER = {
+        SetDressTask: 50,
+        MayaPreLightingTask: 55,
+        MayaLightingTask: 60,
+    }
+
+    casting = flow.Child(SetCasting).ui(show_filter=True)
+    tasks = flow.Child(SetTasks).ui(inline_view=True, default_height=130, expanded=True)
+
+    def __init__(self, parent, name):
+        super(Set, self).__init__(parent, name)
+
+        # Must define task_types as an attribute
+        self.task_types = {
+            "SetDress": SetDressTask,
+            "PreLighting": MayaPreLightingTask,
+            "Lighting": self.root().project().settings.get_lighting_task_type(),
+        }
+
+        # Create SetDress task by default
+        if not self.tasks.has_mapped_name(SetDressTask.TYPENAME):
+            self.get_task_of_type(SetDressTask, create=True)
+
+    def get_task_order(self, task):
+        return self.TASKS_ORDER.get(task.__class__, 50) + (
+            1 if "confo" in task.name().lower() else 0
+        )
+
+    def is_sequence(self):
+        return False
+
+    def available_task_types(self):
+        return self.task_types
+
+
+class AddSet(AddTask):
+    ICON = "add"
+    CANCEL, OK, OK_N_KEEP_GOING = "Cancel", "Add set", "Add set and keep going"
+
+    _sets = flow.Parent()
+    task_name = flow.Param("beach").ui(label="Set Name")
+
+    def get_buttons(self):
+        self.message.set("Create a new set")
+        return [self.CANCEL, self.OK, self.OK_N_KEEP_GOING]
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+
+        self._sets.add(self.task_name.get())
+        self._sets.touch()
+
+        if button is self.OK_N_KEEP_GOING:
+            return self.get_result(close=False)
+
+
+class Sets(Tasks):
+    ICON = "set"
+    FOLDER = "SHOTS"
+
+    add_task = flow.Child(AddSet).ui(label="Add Set")
+
+    def __init__(self, parent, name):
+        super(Sets, self).__init__(parent, name)
+
+    @classmethod
+    def mapped_type(cls):
+        return Set
+
+    def available_task_types(self):
+        """
+        Available set type (not task) when calling add_task
+        """
+        return {
+            Set.TYPENAME: Set,
+        }

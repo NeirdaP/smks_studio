@@ -24,6 +24,7 @@ from smks_studio.flow.burrow.project.shot.film import Films
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from .shot import Shots
 from .asset import Assets
+from smks_studio.flow.burrow.project.set import Sets
 from smks_studio.flow.common.file.json_file import JsonCommonResource
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.file.path import FolderMixin
@@ -394,6 +395,8 @@ class BurrowProject(SmksProject):
     products = flow.Child(ProductsReferences).ui(hidden=True)
     assets = flow.Child(Assets).ui(expanded=True, show_filter=True, columns_width=(25, 8, 8, 15, 15, 8),
                                    default_height=250, auto_fit=False)
+
+    sets = flow.Child(Sets).ui(expanded=True, show_filter=True)
 
     films = flow.Child(Films).ui(expanded=True, show_filter=True)
     common_resources = flow.Child(CommonResources)  # type: CommonResources
