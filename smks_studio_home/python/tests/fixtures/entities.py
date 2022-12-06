@@ -2,7 +2,7 @@ import pytest
 from kabaret.app.actors.flow.actor import ProjectRoot
 from kabaret.flow.value_store import MemoryValueStore
 
-import tests.burrow.nomenclature as nomenclature
+import tests.burrow.nomenclature.nomenclature as nomenclature
 from smks_studio.flow.burrow.project import BurrowProject
 from smks_studio.flow.burrow.project.asset import (
     Asset,
