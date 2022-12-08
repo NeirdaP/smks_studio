@@ -1,5 +1,6 @@
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
+from smks_kabaret.utils import find_closest_parent_of_type
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_kabaret.values.choices import SmksChoiceValue
@@ -182,11 +183,15 @@ class MayaPreLightingWork(MayaWork):
     _maya_context = flow.Child(MayaLightingContext)
 
     def get_maya_settings(self):
-        settings = self._task.get_settings().maya.as_dict()
-        first, last = self._task.get_shot().get_montage().get_scene_range()
+        from smks_studio.flow.burrow.project.shot import Shot
 
-        settings["start"] = first
-        settings["end"] = last
+        settings = self._task.get_settings().maya.as_dict()
+
+        if find_closest_parent_of_type(self, Shot) is not None:
+            first, last = self._task.get_shot().get_montage().get_scene_range()
+
+            settings["start"] = first
+            settings["end"] = last
 
         return settings
 
@@ -200,9 +205,19 @@ class MayaPreLightingWork(MayaWork):
         """
         from smks_studio.flow.burrow.project.shot.anim import AnimTask
         from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked, MayaActorGPUBaked
+        from smks_studio.flow.burrow.project.set import Set, SetDressTask
 
-        anim_outputs = self._task.get_shot().get_task_of_type(AnimTask).outputs
-        for opt in anim_outputs.mapped_items():
+        # Determine if we are in a Set or in a Shot and choose the right input task type
+        is_set = find_closest_parent_of_type(self, Set) is not None
+        input_task_type = SetDressTask if is_set else AnimTask
+        input_task = self._task._tasks.get_task_of_type(input_task_type)
+
+        if not input_task:
+            raise Exception("Can't build PreLighting because task of type {} does not exist".format(input_task_type))
+
+        input_task_outputs = input_task.outputs
+
+        for opt in input_task_outputs.mapped_items():
             # TODO: Handle ActorLayout
             if isinstance(opt, (MayaActorAnimBaked, MayaActorGPUBaked)):
                 ipt = self._task.inputs.add_input_from_product(opt)
@@ -298,10 +313,15 @@ class MayaLightingWork(MayaPreLightingWork):
     _maya_context = flow.Child(MayaLightingContext)
 
     def get_maya_settings(self):
+        from smks_studio.flow.burrow.project.shot import Shot
+
         settings = self._task.get_settings().maya.as_dict()
-        first, last = self._task.get_shot().get_montage().get_scene_range()
-        settings["start"] = first
-        settings["end"] = last
+
+        if find_closest_parent_of_type(self, Shot) is not None:
+            first, last = shot.get_montage().get_scene_range()
+            settings["start"] = first
+            settings["end"] = last
+
         return settings
 
     def get_valid_versions(self):

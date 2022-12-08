@@ -220,12 +220,12 @@ class VersioningSettings(SmksObject):
 class ProdTrackerClientChoice(flow.values.ChoiceValue):
     NONE, AQUARIUM, KITSU = "None", "Aquarium", "Kitsu"
     CHOICES = [KITSU, AQUARIUM, NONE]
-    DEFAULT = KITSU
+    DEFAULT = NONE
 
 
 class ProdTrackerSettings(SmksObject):
 
-    system = flow.Param(VersioningSystemChoice.DEFAULT, ProdTrackerClientChoice)
+    system = flow.Param(ProdTrackerClientChoice.DEFAULT, ProdTrackerClientChoice)
     aquarium = flow.Child(AquariumClient)
     kitsu = flow.Child(KitsuClient)
 
@@ -253,9 +253,13 @@ class ProdTrackerSettings(SmksObject):
     def __init__(self, parent, name):
         super(ProdTrackerSettings, self).__init__(parent, name)
         self.statuses = dict()
-        prod_tracker_statuses = self.root().project().production_tracker_client().get_statuses_by_short_name()
-        for status_name, status_dict in prod_tracker_statuses.items():
-            self.statuses[status_name] = status_dict["color"]
+
+        production_tracker_client = self.root().project().production_tracker_client()
+
+        if production_tracker_client is not None:
+            prod_tracker_statuses = production_tracker_client.get_statuses_by_short_name()
+            for status_name, status_dict in prod_tracker_statuses.items():
+                self.statuses[status_name] = status_dict["color"]
 
     def is_enabled(self):
         return self.system.get() != self.system.NONE

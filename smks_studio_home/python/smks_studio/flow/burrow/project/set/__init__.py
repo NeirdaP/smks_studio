@@ -1,14 +1,13 @@
-from smks_studio.flow.burrow.project.shot import MayaPreLightingTask, MayaLightingTask
-from smks_studio.flow.common.task.tasks import TasksGroupTask, AddTask
 from kabaret import flow
-from smks_studio.flow.common.task.tasks import Tasks
-from smks_studio.flow.burrow.project.set.dress import SetDressTask
+
 from smks_studio.flow.burrow.project.casting import Casting
+from smks_studio.flow.burrow.project.set.dress import SetDressTask
+from smks_studio.flow.burrow.project.shot import MayaPreLightingTask, MayaLightingTask
+from smks_studio.flow.common.task.tasks import Tasks
+from smks_studio.flow.common.task.tasks import TasksGroupTask, AddTask
 
 
 class SetTasks(Tasks):
-    _shots = flow.Parent()
-
     def columns(self):
         return ["Title"]
 
@@ -21,9 +20,6 @@ class SetTasks(Tasks):
     def _filter_item(self, item_name, filters, extra_filters):
         item = super(SetTasks, self)._filter_item(item_name, filters, extra_filters)
         return item
-
-    def get_shot(self):
-        return self._shots
 
 
 class SetCasting(Casting):
@@ -64,6 +60,9 @@ class Set(TasksGroupTask):
 
     def is_sequence(self):
         return False
+
+    def files_prefix(self):
+        return "{}_ST_{}".format(self.root().project().name(), self.name())
 
     def available_task_types(self):
         return self.task_types

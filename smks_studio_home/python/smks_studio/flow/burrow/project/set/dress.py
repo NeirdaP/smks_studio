@@ -6,11 +6,14 @@ from smks_studio.flow.common.task.product_task import ProductTask
 
 
 class SetProductTask(ProductTask):
-    inputs = copy_child(ProductTask.inputs, WithCastingInputs).ui(show_filter=True)
+    inputs = copy_child(ProductTask.inputs, WithCastingInputs).ui(
+        show_filter=True
+    )  # type: WithCastingInputs
 
 
 class SetDressTask(SetProductTask):
     TYPENAME = "SetDress"
+    TASK_SHORT_TYPE = "SDR"
     ICON = "set"
 
     def available_work_types(self):

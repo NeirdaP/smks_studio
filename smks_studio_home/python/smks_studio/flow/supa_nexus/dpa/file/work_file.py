@@ -101,7 +101,7 @@ class InitializeAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._work.initialize(do_publish=self.publish.get(), do_validate=self.validate.get())
+        return self._work.initialize(do_publish=self.publish.get(), do_validate=self.validate.get())
 
 
 class EditFile(ActionMirror):
@@ -279,7 +279,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     file = indexed_relation(flow.Child(Versionable), 50).injectable(inherit_default=False).ui(
         expanded=True)
 
-    initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
+    initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")  # type: InitializeAction
     edit = flow.Child(EditFile).ui(hidden=True)  # Hidden for non-contextual menu
 
     # Maybe change the name in the futur (e.g: Sanity Check, Sanity Status)
@@ -563,7 +563,7 @@ class Works(SmksMap, FolderMixin):
     _task = flow.Parent()
 
     copy_inputs_into_works = flow.Child(CopyInputsIntoWorks)
-    add_work_file = flow.Child(AddWorkAction)
+    add_work_file = flow.Child(AddWorkAction)  # type: AddWorkAction
 
     @classmethod
     def mapped_type(cls):

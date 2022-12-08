@@ -1,29 +1,72 @@
+from typing import Optional
+
 import pytest
 from kabaret.app.actors.flow.actor import ProjectRoot
+from kabaret.app.session import KabaretSession
 from kabaret.flow.value_store import MemoryValueStore
 
 import tests.burrow.nomenclature.nomenclature as nomenclature
+from smks_kabaret.flow.actors import SmksFlow
 from smks_studio.flow.burrow.project import BurrowProject
 from smks_studio.flow.burrow.project.asset import (
     Asset,
     PropTask,
 )
+from smks_studio.flow.burrow.project.set import Set
 from smks_studio.flow.burrow.project.shot import Shot
 from smks_studio.flow.burrow.project.shot.film import Film
 from smks_studio.flow.burrow.project.shot.sequence import Sequence
 
 
-def create_project() -> BurrowProject:
+class KabaretUnitTestSession(KabaretSession):
+    def _set_layout_state(self, state):
+        pass
+
+    def _create_actors(self):
+        SmksFlow(self)
+
+
+def create_project(
+    session: Optional[KabaretSession] = None, tmp_store_path: Optional[str] = None
+) -> BurrowProject:
+    # Store values in memory, so it doesn't write any data in a database
     root = ProjectRoot(MemoryValueStore())
+
     # Hack because it's not set at construction time
     root._project = None
-    return BurrowProject(parent=root, name=nomenclature.PROJECT_NAME)
+
+    if session is not None:
+        root._session = session
+
+    burrow_project = BurrowProject(parent=root, name=nomenclature.PROJECT_NAME)
+
+    # Setting temporary directory for project files
+    if tmp_store_path:
+        burrow_project.store.set(tmp_store_path)
+
+    return burrow_project
+
+
+@pytest.fixture(scope="session")
+def kabaret_session() -> KabaretSession:
+    return KabaretUnitTestSession(session_name="pytest")
+
+
+@pytest.fixture(scope="session")
+def kabaret_projects_tmp_dir(tmp_path_factory):
+    """
+    Use a session scoped temporary folder for all the files
+    See: https://docs.pytest.org/en/7.1.x/how-to/tmp_path.html
+    """
+    return tmp_path_factory.mktemp("KABARET_PROJECTS")
 
 
 @pytest.fixture
-def project() -> BurrowProject:
+def project(kabaret_session, kabaret_projects_tmp_dir) -> BurrowProject:
     """Creates an empty Burrow project with values stored in memory"""
-    return create_project()
+    return create_project(
+        session=kabaret_session, tmp_store_path=kabaret_projects_tmp_dir
+    )
 
 
 @pytest.fixture
@@ -38,13 +81,25 @@ def sequence(film) -> Sequence:
 
 @pytest.fixture
 def shot(sequence) -> Shot:
-    return sequence.shots.add(nomenclature.SHOT_NAME)
+    shot = sequence.shots.add(nomenclature.SHOT_NAME)
+    shot.tasks.empty()
+    return shot
+
+
+@pytest.fixture
+def new_set(project) -> Set:
+    n_set = project.sets.add(nomenclature.SET_NAME)
+    n_set.tasks.empty()
+    return n_set
 
 
 @pytest.fixture
 def any_asset(project) -> Asset:
     """Return a new asset in case we want to test with any asset type"""
-    return project.assets.add(
+    asset = project.assets.add(
         "TestAsset",
         PropTask,
     )
+
+    asset.tasks.empty()
+    return asset
