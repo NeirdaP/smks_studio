@@ -4,6 +4,7 @@ Utils to manipulate files and paths
 
 import fnmatch
 import os
+import re
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png', '.tx', '.ico']
 VID_EXTS = ['.mp4', '.avi', '.mov', '.mkv', '.webm']
@@ -442,6 +443,13 @@ def get_ffmpeg_sequence_pattern(frame_path):
         return matcher.sub(r'%s%s.' % (match.group(1), '%%0%dd' % len(frame_str)), frame_path)
     return frame_path
 
+
+def ffmpeg_sequence_pattern_to_regex(ffmpeg_pattern):
+    """
+    Converts a ffmpeg sequence pattern into a regular expression
+    Ex: frame.%04d.exr -> frame.[0-9]{4}.exr
+    """
+    return re.sub(r"%0(\d)d", r"[0-9]{\1}", ffmpeg_pattern)
 
 def get_sequence_glob_pattern(frame_path):
     matcher = seq_matcher()

@@ -452,7 +452,7 @@ class Shot(TasksGroupTask):
         settings = self.root().project().settings
         lighting_task_type = settings.get_lighting_task_type()
 
-        self.TASK_TYPES = {
+        self.task_types = {
             # "Layout": LayoutTask, Didn't work for shot now
             # "Confo_Layout": ConfoLayoutTask, Also the same for this one
             "Camera": CameraTask,
@@ -764,13 +764,13 @@ class Shot(TasksGroupTask):
         Use TASK_TYPES dict to redefine task types
         """
         for name in self.tasks.mapped_names():
-            type = self.TASK_TYPES.get(name, None)
+            type = self.task_types.get(name, None)
             if type is not None:
                 self.tasks.change_type(name, type)
         self.tasks.mapped_items()  # call reordering
 
     def available_task_types(self):
-        return self.TASK_TYPES
+        return self.task_types
 
     def path_dirname(self):
         return os.path.join(super(Shot, self).path_dirname(), self.FOLDER)
@@ -1627,7 +1627,8 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
     def _add_camera_task(self, task, to_copy, asset_dependencies):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask, MayaAnimActor
+        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
+        from ..asset import MayaAnimActor
         from smks_studio.flow.burrow.project.asset import SetTask
 
         # get all pertinent files from task

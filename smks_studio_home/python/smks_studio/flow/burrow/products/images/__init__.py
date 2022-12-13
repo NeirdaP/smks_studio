@@ -1,26 +1,22 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import logging
 import os
 import shutil
 import threading
-import logging
-import fnmatch
 
 from kabaret import flow
 from kabaret.app import resources
 
 from smks_kabaret.flow import SmksAction
-
-from smks_studio.flow.common.file.versioning import Versionable, PublishWorkAction, ValidateLastVersionAction
-from smks_studio.flow.common.file.reviewable import ReviewableFolder
-
-from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
-from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_kabaret.flow import SmksRelative
+from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
+from smks_studio.flow.common.file.versioning import Versionable, PublishWorkAction, ValidateLastVersionAction
+from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
-from smks_studio.flow.common.prod_trackers import InvalidIDError
-from smks_studio.flow.common.task.tasks import AddTask
+from smks_studio.utils.file import ffmpeg_sequence_pattern_to_regex
 
 
 class GenerateMultiResolutions(SmksAction):
@@ -45,7 +41,6 @@ class GenerateMultiResolutions(SmksAction):
 
 
 class PublishTextureWorkAction(PublishWorkAction):
-
     versionable_texture = flow.Parent()  # type: TexturesFolder
 
     optimize_validate_images = flow.BoolParam(False).ui(tooltip="This option will optimize images during the "
@@ -56,7 +51,6 @@ class PublishTextureWorkAction(PublishWorkAction):
 
 
 class ValidateTextureLastVersionAction(ValidateLastVersionAction):
-
     _versionable_texture = flow.Parent()  # type: TexturesFolder
     optimize_validate_images = SmksRelative()
 
@@ -259,7 +253,6 @@ class TexturesFolder(ReviewableFolder):
                 break
         return is_gray
 
-
     @staticmethod
     def keep_only_first_channel(image_path, channel_name='Gray'):
         """
@@ -331,7 +324,7 @@ class TexturesFolder(ReviewableFolder):
             image_path = os.path.join(source_path, src_file)
             if os.path.isfile(image_path) and is_image(image_path):
                 logger.info("Analysing {} for optimization"
-                            " \nprogress:{}".format(image_path, 100*(float(i)/file_number)))
+                            " \nprogress:{}".format(image_path, 100 * (float(i) / file_number)))
                 if self.is_image_solid_color(image_path):
                     self.transform_image_into_one_pixel(image_path)
                 elif self.is_image_grayscaled(image_path):
@@ -406,7 +399,6 @@ class TexturesFolderProduct(FolderProduct):
                 os.rmdir(new_folder_name)
             os.rename(old_folder_name, new_folder_name)
 
-
         if os.path.isdir(self.folder.get_direct_read_path()):
             file.ensure_hi_resolution_folder()
             file.generate_multi_resolutions(asynchronous=True, optimize_images=file.optimize_validate_images.get())
@@ -454,6 +446,9 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
 
 
 class SendToProdTracker(ProdTrackerAction):
+    """Set this to False if you don't want to fill missing frames with placeholders"""
+    FILL_MISSING_FRAMES = True
+    DEFAULT_MESSAGE = "Do you want to send a preview to the production tracker ?"
 
     _product = flow.Parent()
     _task = flow.Parent(3)
@@ -462,8 +457,6 @@ class SendToProdTracker(ProdTrackerAction):
     publish_message = SmksRelative().ui(icon="message")
     conversion_preset = flow.Param(ConversionPreset.DEFAULT, ConversionPreset)
     task_status = SmksRelative()
-
-    DEFAULT_MESSAGE = "Do you want to send a preview to the production tracker ?"
 
     def get_child_relative_oid(self, relation):
         if relation is SendToProdTracker.task_status:
@@ -481,8 +474,8 @@ class SendToProdTracker(ProdTrackerAction):
         return self._task.get_prod_tracker_id() != 0
 
     def send_to_prod_tracker(
-        self, prod_tracker_task_id, preset=None,
-        status=None, comment="", render_version="VALID"
+            self, prod_tracker_task_id, preset=None,
+            status=None, comment="", render_version="VALID"
     ):
         """
         Main function called by the main _process method of this class
@@ -516,7 +509,7 @@ class SendToProdTracker(ProdTrackerAction):
         raise NotImplementedError()
 
     def create_preview_movie(
-        self, preset, fps, supa_burnin=False, render_version="VALID"
+            self, preset, fps, supa_burnin=False, render_version="VALID"
     ):
         """
         Creates a preview movie with the images contained in the product folder
@@ -581,17 +574,20 @@ class SendToProdTracker(ProdTrackerAction):
         if supa_burnin:
             logger.info("Generating Burn'in\nprogress:15")
             user_name = self.root().session().cmds.Flow.current_user()['full_name']
+
             try:
                 version = self._product.get_version_path(version=render_version)[0]
             except IndexError:
-                version = self._product.get_valid_versions()[0]
+                versions = self._product.get_valid_versions()
+                version = versions[0] if versions else "?"
+
             parameters["supa_burnin"] = self.generate_supa_burnin_command(
                 date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
                 version=version,
                 user=user_name,
                 fps=fps,
                 start_frame=start,
-                end_frame=start+duration-1
+                end_frame=start + duration - 1
             )
 
         parameters["verbose"] = True
@@ -619,25 +615,32 @@ class SendToProdTracker(ProdTrackerAction):
         logger.info("Movie sent !\nprogress:100")
         return movie_path
 
-    def _fill_missing_frames(self, start, source_path):
+    @staticmethod
+    def fill_missing_frames(start, source_path):
+        """
+        Fill missing frames in a sequence with Supamonks placeholder
+        """
+
+        import re
         from smks_studio.utils.file import (
-            get_frame_id_and_padding, get_sequence_glob_pattern
+            get_frame_id_and_padding
         )
 
-        SUPA_LOGO = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
+        supa_logo_original = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
         current_frame = start
         directory = os.path.dirname(source_path)
-        frame_pattern = os.path.basename(get_sequence_glob_pattern(source_path))
+        frame_pattern_regex = ffmpeg_sequence_pattern_to_regex(os.path.basename(source_path))
 
         frame_ext = os.path.splitext(source_path)[-1]
-        supa_logo = os.path.splitext(SUPA_LOGO)[0] + frame_ext
+        supa_logo = os.path.splitext(supa_logo_original)[0] + frame_ext
 
         if not os.path.isfile(supa_logo):
             raise RuntimeError("Cannot fill with placeholder frames\n"
                                "Placeholder {} does not exist".format(supa_logo))
 
         for file in sorted(os.listdir(directory)):
-            if not fnmatch.fnmatch(file, frame_pattern):
+            # Test if the file is a frame like filename.0001.ext
+            if not re.match(frame_pattern_regex, file):
                 continue
 
             try:
@@ -646,7 +649,7 @@ class SendToProdTracker(ProdTrackerAction):
                 continue
 
             ext = os.path.splitext(file)[-1]
-            supa_logo = os.path.splitext(SUPA_LOGO)[0] + ext
+            supa_logo = os.path.splitext(supa_logo_original)[0] + ext
 
             if not supa_logo:
                 continue
@@ -663,12 +666,36 @@ class SendToProdTracker(ProdTrackerAction):
                 current_frame += 1
             current_frame = frame
 
-    def get_product_images_info(self, render_version="VALID"):
+    @staticmethod
+    def rename_file_sequence(source_path_template):
+        """
+        Rename a file sequence to get consecutive frames
+        Useful since ffmpeg doesn't handle non-consecutive frames with the %0Xd syntax
 
+        Ex: frame.0001.exr      frame.0001.exr
+            frame.0006.exr  ->  frame.0002.exr
+            frame.0011.exr      frame.0003.exr
+        """
+        import re
+
+        source_basename = os.path.basename(source_path_template)
+        source_folder = os.path.dirname(source_path_template)
+
+        percent_digit_re = r"%0(\d)d"
+        n_digits = int(re.search(percent_digit_re, source_basename).group(1))
+        frame_pattern_regex = ffmpeg_sequence_pattern_to_regex(source_basename)
+        frame_expr = frame_pattern_regex.split(".")[1]
+
+        files = [f for f in sorted(os.listdir(source_folder)) if re.match(frame_pattern_regex, f)]
+
+        for i, file in enumerate(files):
+            new_filename = re.sub(frame_expr, str(i + 1).zfill(n_digits), file)
+            os.rename(os.path.join(source_folder, file), os.path.join(source_folder, new_filename))
+
+    def get_product_images_info(self, render_version="VALID"):
         """
         :return: tuple (sequence directory, start frame, duration)
         """
-        import shutil
         import tempfile
         from smks_studio.utils.file import get_ffmpeg_sequence_pattern
         from smks_studio.utils.file import copy_folder
@@ -691,13 +718,18 @@ class SendToProdTracker(ProdTrackerAction):
         tmp_folder_path = copy_folder(source, tmp_folder_path)
 
         product_basename = os.path.basename(product[1])
-        tmp_product_path = "{}/{}".format(tmp_folder_path, product_basename)
+        tmp_product_path = os.path.join(tmp_folder_path, product_basename)
         source_path = get_ffmpeg_sequence_pattern(tmp_product_path)
 
         start = product[2]
         duration = product[3] - product[2] + 1
 
-        self._fill_missing_frames(start, source_path)
+        if self.FILL_MISSING_FRAMES:
+            # Fill missing frames if holes in the sequence
+            SendToProdTracker.fill_missing_frames(start, source_path)
+        else:
+            # Renumber the file sequence so file numbers which are not consecutive become
+            SendToProdTracker.rename_file_sequence(source_path)
 
         return source_path, start, duration
 
@@ -763,7 +795,6 @@ class SendToProdTracker(ProdTrackerAction):
 
 
 class SendAssetToProdTracker(SendToProdTracker):
-
     _asset = flow.Parent(5)
     _project = flow.Parent(7)
 
@@ -792,7 +823,6 @@ class SendAssetToProdTracker(SendToProdTracker):
         :return:
         """
         from kabaret.app import resources
-        from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
         asset_name = self._asset.name()
         project_name = self._project.name()
         task_name = self._task.name()
@@ -920,7 +950,6 @@ class SendAssetToProdTracker(SendToProdTracker):
 
 
 class SendShotToProdTracker(SendToProdTracker):
-
     _shot = flow.Parent(5)
     _sequence = flow.Parent(7)
     _film = flow.Parent(9)
@@ -950,7 +979,6 @@ class SendShotToProdTracker(SendToProdTracker):
         :return:
         """
         from kabaret.app import resources
-        from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
         sequence_name = self._sequence.name()
         shot_name = self._shot.name()
         project_name = self._film.name()
@@ -1076,4 +1104,3 @@ class SendShotToProdTracker(SendToProdTracker):
         # Here we intentionaly remove the ouput to permit to choose the name after
         filter += ",[1:v]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
         return filter
-

@@ -12,7 +12,7 @@ class MakeCameraJob(MayaLocalJob):
 
     def run_job(self, worker):
         from .setup import SetupTask
-        from .actors import ActorizationTask, MayaAnimActor
+        from smks_studio.flow.burrow.project.asset import MayaAnimActor
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import bake
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
@@ -24,7 +24,7 @@ class MakeCameraJob(MayaLocalJob):
 
         task = self._cam.get_task_of_type(SetupTask, create=True)
         cam_work = task.get_default_work(create=True)  # create work before running maya process
-        task = self._cam.get_task_of_type(ActorizationTask, create=True)
+        task = self._cam.get_task_of_type(SetupTask, create=True)
         cam_actor = task.get_product_of_type(MayaAnimActor, create=True)
 
         setup_scene = cam_work.file
@@ -36,7 +36,7 @@ class MakeCameraJob(MayaLocalJob):
         utils.open_new_scene(setup_scene.path(), maya_settings)
         worker.set_progress(2, 5, "Create Camera")
         cam, cam_shape = cameras.create_default_camera(cam_name)
-        cam_rigging.rig_cam(self._cam, cam_name)
+        cam_rigging.rig_cams(self._cam, [cam_name])
         rigging_anim.add_to_bksn([cam], bake.get_bksn_name(self._cam.name()))
 
         worker.set_progress(4, 5, "Save & Publish")
@@ -44,6 +44,7 @@ class MakeCameraJob(MayaLocalJob):
         setup_scene.do_publish("Init Cam", False)
         utils.save_scene(actor_scene.path())
         actor_scene.do_publish("Init Cam", True)
+        cam_actor.send_to_actorize_task()
 
         self._cam.cam_object_name.set("%s" % cam_name)
         worker.set_progress(5, 5, "End")
@@ -69,11 +70,10 @@ class SubmitMakeCameraJob(RunJobAction):
 
     def _configure_job(self, job, button):
         from .setup import SetupTask
-        from .actors import ActorizationTask, MayaAnimActor
+        from smks_studio.flow.burrow.project.asset import MayaAnimActor
 
         task = self._cam.get_task_of_type(SetupTask, create=True)
         task.get_default_work(create=True)  # create work before running maya process
-        task = self._cam.get_task_of_type(ActorizationTask, create=True)
         task.get_product_of_type(MayaAnimActor, create=True)
         self._cam.touch()
 

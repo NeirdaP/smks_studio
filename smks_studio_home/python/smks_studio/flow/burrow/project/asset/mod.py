@@ -309,8 +309,11 @@ class ModTask(AssetProductTask):
     @classmethod
     def enabled_casting_actor_types(cls):
         from .actors import (
-            MayaGPUActor, MayaGeoActor, MayaLayoutActor, MayaAnimActor
+            MayaGeoActor
         )
+        from . import MayaGPUActor
+        from . import MayaAnimActor
+        from . import MayaLayoutActor
         return [
             MayaAnimActor, MayaGeoActor, MayaLayoutActor, MayaGPUActor
         ]

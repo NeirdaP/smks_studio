@@ -1150,5 +1150,5 @@ class SubmitMakeCameraJob(RunJobAction):
 class Cam(Asset):
 
     make_cam_jobs = flow.Child(MakeCameraJobs).ui(hidden=True)
-    make_cam_action = flow.Child(SubmitMakeCameraJob).ui(label="Initialise Camera")
+    make_cam_action = flow.Child(SubmitMakeCameraJob).ui(label="Initialize Camera")
     asset_config = flow.Child(CamAssetConfig)

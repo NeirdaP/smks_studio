@@ -6,3 +6,5 @@
 .idea
 .ssh_key
 .ssh_key.pub
+env
+.pytest_cache

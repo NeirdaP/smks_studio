@@ -188,6 +188,8 @@ class ShotInputs(Inputs):
         """
         :rtype: AssetActorInput
         """
+        from ..asset import MayaAnimActor
+
         input_name = asset.name()
         if cast_id:
             input_name = "%s_id%s" % (input_name, cast_id)
@@ -197,6 +199,7 @@ class ShotInputs(Inputs):
         input.namespace.set(input_name)
         input.cast_id.set(cast_id)
         input.asset.set(asset)
+
         return input
 
 

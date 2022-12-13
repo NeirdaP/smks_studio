@@ -35,6 +35,7 @@ if __name__ == '__main__':
     import logging
     import traceback
     import maya.cmds as cmds
+    import maya.standalone
 
     logger = logging.getLogger('kabaret.smks_studio.maya')
     maya_init()
@@ -44,7 +45,7 @@ if __name__ == '__main__':
     logger.debug("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
     install_maya_python_environment()
 
-    from smks_studio.flow.common.dcc_scripts.maya.process.startup import unload_useless_plugins
+    from smks_studio.flow.common.dcc_scripts.maya.utils import unload_useless_plugins
     from worker import execute_job
 
     unload_useless_plugins()
