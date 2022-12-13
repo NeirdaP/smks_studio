@@ -73,7 +73,7 @@ def repair_texture_path(path, low=False, environ=None):
 
 class BlenderActor(BlenderProduct):
     """
-    A blender Actor take the lookdev product and add some stuff to make it renderable
+    A blender Actor take the shading product and add some stuff to make it renderable
     especially it takes AOV library to define custom render pass ()
     """
 
@@ -91,10 +91,10 @@ class BlenderActor(BlenderProduct):
 
     def pre_make_product(self):
         """
-        Add Lookdev product into the input and set it as the main source of the actor
+        Add Shading product into the input and set it as the main source of the actor
         """
-        from smks_studio.flow.burrow.project.asset.lookdev import BlenderLookdevTask
-        product = self._asset.get_task_of_type(BlenderLookdevTask, create=True).default_product()
+        from smks_studio.flow.burrow.project.asset.shading import BlenderShadingTask
+        product = self._asset.get_task_of_type(BlenderShadingTask, create=True).default_product()
         if product:
             input = self._task.inputs.add_input_from_product(product)
             if not self.main_source.get():
@@ -196,15 +196,15 @@ class BlenderActor(BlenderProduct):
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils
-        from smks_studio.flow.burrow.project.asset.lookdev import BlenderLookdevTask
+        from smks_studio.flow.burrow.project.asset.shading import BlenderShadingTask
         super(BlenderProduct, self).build(job, worker)
         main_source = self.main_source.get()
 
         if not main_source:
             try:
-                main_source = self._asset.get_task_of_type(BlenderLookdevTask).default_product()
+                main_source = self._asset.get_task_of_type(BlenderShadingTask).default_product()
             except flow.MappedNameError:
-                raise RuntimeError("Cannot make Actor: there is no Lookdev work possible as main source !")
+                raise RuntimeError("Cannot make Actor: there is no Shading work possible as main source !")
             else:
                 self.main_source.set(main_source)
 
@@ -389,7 +389,7 @@ class MayaActor(MayaProduct):
         :return:
         """
         from smks_studio.utils.python.string import titlelized
-        from .surfacing import SurfacingTask
+        from .texturing import TexturingTask
 
         basename = os.path.basename(original_path)
 
@@ -410,9 +410,9 @@ class MayaActor(MayaProduct):
         except flow.MappedNameError:
             pass
         else:
-            surfacing = asset.get_task_of_type(SurfacingTask)
-            if surfacing:
-                for output in surfacing.outputs.mapped_items():
+            texturing = asset.get_task_of_type(TexturingTask)
+            if texturing:
+                for output in texturing.outputs.mapped_items():
                     output_path = output.file.path()
                     if not os.path.isdir(output_path):
                         continue
@@ -454,13 +454,13 @@ class MayaActor(MayaProduct):
     def fix_broken_textures(self):
         import maya.cmds as cmds
         from smks_studio.utils.file import compute_smart_path, make_smart_path
-        from .surfacing import SurfacingTask
+        from .texturing import TexturingTask
 
         available_textures = dict()
-        surfacing = self._asset.get_task_of_type(SurfacingTask)
-        if not surfacing:
+        texturing = self._asset.get_task_of_type(TexturingTask)
+        if not texturing:
             return
-        for output in surfacing.outputs.mapped_items():
+        for output in texturing.outputs.mapped_items():
             output_valid_path = output.get_direct_read_path()
             if output_valid_path and os.path.isdir(output_valid_path):
                 for image in os.listdir(output_valid_path):
@@ -631,10 +631,10 @@ class SceneDescriptionActor(SceneDescriptionJson):
     def pre_make_product(self):
         from smks_studio.utils.file import file_modification_date
         from .setup import SetupTask
-        from .lookdev import BlenderLookdevTask
+        from .shading import BlenderShadingTask
 
-        lookdev_task = self._asset.get_task_of_type(BlenderLookdevTask)
-        product_l = lookdev_task.get_product_of_type(SceneDescriptionJson) if lookdev_task else None
+        shading_task = self._asset.get_task_of_type(BlenderShadingTask)
+        product_l = shading_task.get_product_of_type(SceneDescriptionJson) if shading_task else None
         setup_task = self._asset.get_task_of_type(SetupTask)
         product_s = setup_task.get_product_of_type(SceneDescriptionJson) if setup_task else None
 
@@ -673,7 +673,7 @@ class ActorsChoices(flow.values.MultiChoiceValue):
 
     def __init__(self, parent, name):
         from .setup import MayaLayoutActor, MayaAnimActor, MayaGPUActor, MayaGPUCacheActor
-        from .lookdev import MayaRenderActor
+        from .shading import MayaRenderActor
 
         super(ActorsChoices, self).__init__(parent, name)
         self.choices_dict = OrderedDict([
@@ -1026,10 +1026,10 @@ class ActorizationTask(AssetProductTask):
                 warnings.append("(%s) Texture %s has some errors:\n\t- %s"
                                 % (description_name, texture, '\n\t- '.join(errors)))
 
-    def check_blender_root_and_ids(self, lookdev_description, warnings):
+    def check_blender_root_and_ids(self, shading_description, warnings):
         from smks_studio.utils.math_utils import transform_is_identity
         try:
-            roots = lookdev_description['extra'].get('roots', dict())
+            roots = shading_description['extra'].get('roots', dict())
         except KeyError as e:
             print(e)
             return
@@ -1045,7 +1045,7 @@ class ActorizationTask(AssetProductTask):
                 if not transform_is_identity((transforms["translation"], transforms["rotation"],
                                               transforms["scale"])):
                     warnings.append("Please freeze Blender ROOT %s" % root_name)
-            for name, mesh in lookdev_description['meshes'].items():
+            for name, mesh in shading_description['meshes'].items():
                 id = name.rsplit('.', 1)[-1]
                 try:
                     id = int(id)
@@ -1081,29 +1081,29 @@ class ActorizationTask(AssetProductTask):
         import time
         import json
 
-        lookdev_description = self.get_product_of_type(BlenderAssetDescription)
+        shading_description = self.get_product_of_type(BlenderAssetDescription)
         setup_description = self.get_product_of_type(MayaAssetDescription)
 
-        if not lookdev_description or not setup_description:
+        if not shading_description or not setup_description:
             return
 
-        lookdev_path = lookdev_description.get_direct_read_path()
+        shading_path = shading_description.get_direct_read_path()
         setup_path = setup_description.get_direct_read_path()
-        if not os.path.isfile(lookdev_path):
+        if not os.path.isfile(shading_path):
             return
         if not os.path.isfile(setup_path):
             return
         warnings = []
 
         logger = logging.getLogger("kabaret.smks_studio.asset")
-        with open(lookdev_path) as fp:
-            lookdev_description = json.load(fp)
+        with open(shading_path) as fp:
+            shading_description = json.load(fp)
 
         with open(setup_path) as fp:
             setup_description = json.load(fp)
 
         self.check_textures(setup_description, "Maya", warnings)
-        self.check_textures(lookdev_description, "Blender", warnings, check_lo=False)
+        self.check_textures(shading_description, "Blender", warnings, check_lo=False)
 
         setup_meshes = set(
             mesh['shape'].rsplit(':', 1)[-1].lower().replace('_', '').replace('-', '')
@@ -1114,7 +1114,7 @@ class ActorizationTask(AssetProductTask):
             if not isinstance(self._asset, LibraryTask):
                 warnings.append("Cannot find any mesh in Maya Setup ! (Please check BKSN)")
         else:
-            for mesh_name, data in lookdev_description.get("meshes", dict()).items():
+            for mesh_name, data in shading_description.get("meshes", dict()).items():
                 if not data.get('parent'):
                     warnings.append("Blender object %s has not parent !" % mesh_name)
                 user_attributes = data.get("user_attributes", dict())
@@ -1133,7 +1133,7 @@ class ActorizationTask(AssetProductTask):
                                     "\n\t%s" % (mesh_name, user_attributes["maya_name"], maya_name, ', '.join(match)))
 
         self.check_c_rig_add(setup_description, warnings)
-        self.check_blender_root_and_ids(lookdev_description, warnings)
+        self.check_blender_root_and_ids(shading_description, warnings)
 
         if warnings:
             for warning in warnings:

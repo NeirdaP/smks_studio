@@ -5,7 +5,7 @@ from kabaret import flow
 from smks_kabaret.flow import SmksObject
 from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.burrow.project.asset.role import AssetRoleSettings
-from smks_studio.flow.burrow.work_files.lookdev import RenderSetChoicesMeta
+from smks_studio.flow.burrow.work_files.shading import RenderSetChoicesMeta
 from smks_studio.flow.common.settings import BaseSettings
 from smks_studio.flow.common.settings.image import (
     ImageSettings, ImageExtensionValue, BlenderEngineValue, RenderDeviceValue
@@ -79,7 +79,7 @@ class CompositingSettings(SmksObject):
         return ret
 
 
-class LookdevSettings(SmksObject):
+class ShadingSettings(SmksObject):
     ICON = "settings"
 
     MAYA_TURN = RenderSetChoicesMeta("MAYA")
@@ -291,7 +291,7 @@ class Settings(BaseSettings):
     rendering = flow.Child(RenderingSettings)
     compositing = flow.Child(CompositingSettings)
     asset = flow.Child(AssetSettings)
-    lookdev = flow.Child(LookdevSettings)
+    shading = flow.Child(ShadingSettings)
 
     def set_settings(self, settings):
         super(Settings, self).set_settings(settings)
@@ -322,10 +322,10 @@ class Settings(BaseSettings):
         else:
             return BlenderLightingTask
 
-    def get_lookdev_task_type(self):
-        from smks_studio.flow.burrow.project.asset.lookdev import BlenderLookdevTask, MayaLookdevTask
+    def get_shading_task_type(self):
+        from smks_studio.flow.burrow.project.asset.shading import BlenderShadingTask, MayaShadingTask
         render_software = self.rendering.render_software.get()
         if render_software == self.rendering.render_software.MAYA:
-            return MayaLookdevTask
+            return MayaShadingTask
         else:
-            return BlenderLookdevTask
+            return BlenderShadingTask

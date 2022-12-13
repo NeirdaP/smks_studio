@@ -18,7 +18,7 @@ from smks_studio.flow.burrow.project.asset.turn.render import (
     MayaTurnSubmitGroup,
 )
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
-from smks_studio.flow.burrow.work_files.lookdev import RenderSetChoicesMeta
+from smks_studio.flow.burrow.work_files.shading import RenderSetChoicesMeta
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.burrow.work_files.nuke import NukeWork
 from smks_studio.flow.common.dispatcher.submit import DispatcherSubmitGroup
@@ -75,7 +75,7 @@ class MayaTurnScene(TurnScene, MayaWork):
             default_render_set = (
                 self.root()
                 .project()
-                .settings.lookdev.get_render_set_for(self.name(), "maya")
+                .settings.shading.get_render_set_for(self.name(), "maya")
             )
         render_set = self.get_global_resources().maya_render_sets.get_mapped(
             default_render_set
@@ -118,7 +118,7 @@ class BlenderTurnScene(TurnScene, BlenderWork):
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-        from smks_studio.flow.burrow.project.asset.lookdev import LookdevBlenderProduct
+        from smks_studio.flow.burrow.project.asset.shading import ShadingBlenderProduct
 
         import bpy
 
@@ -132,7 +132,7 @@ class BlenderTurnScene(TurnScene, BlenderWork):
             default_render_set = (
                 self.root()
                 .project()
-                .settings.lookdev.get_render_set_for(self.name(), "blender")
+                .settings.shading.get_render_set_for(self.name(), "blender")
             )
 
         render_set = self.get_global_resources().blender_render_sets.get_mapped(
@@ -146,14 +146,14 @@ class BlenderTurnScene(TurnScene, BlenderWork):
         )
         blender_utils.set_active_collection(default_collection.name)
 
-        # Reference last published lookdev blender product
-        lookdev_product = None
+        # Reference last published shading blender product
+        shading_product = None
         for output_name in self._task.outputs.mapped_names():
             output = self._task.outputs.get_mapped(output_name)
-            if isinstance(output, LookdevBlenderProduct):
-                lookdev_product = output.get_direct_read_path()
+            if isinstance(output, ShadingBlenderProduct):
+                shading_product = output.get_direct_read_path()
 
-        blender_utils.reference_external_scene(lookdev_product, messager=worker.message)
+        blender_utils.reference_external_scene(shading_product, messager=worker.message)
 
         # Save file
         work_path = self.file.working_path()

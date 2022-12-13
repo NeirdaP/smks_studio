@@ -273,9 +273,9 @@ class SendLightingToProdTracker(SendShotToProdTracker):
         return [dict(path=sound) for sound in self._shot.get_sounds()]
 
 
-class SendLookdevRenderToProdTracker(SendAssetToProdTracker):
+class SendShadingRenderToProdTracker(SendAssetToProdTracker):
     """
-    Override of SendAssetToProdTracker to remove sounds as lookdev does not have sound
+    Override of SendAssetToProdTracker to remove sounds as shading does not have sound
     """
 
     def get_sounds(self):
@@ -292,5 +292,5 @@ class BlenderLightingRenderProduct(RenderProduct):
         return "rgba"
 
 
-class BlenderLookdevRenderProduct(BlenderLightingRenderProduct):
-    send_to_prod_tracker = flow.Child(SendLookdevRenderToProdTracker)
+class BlenderShadingRenderProduct(BlenderLightingRenderProduct):
+    send_to_prod_tracker = flow.Child(SendShadingRenderToProdTracker)

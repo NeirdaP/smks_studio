@@ -31,7 +31,7 @@ def repath_broken_textures(job, messager=None):
 
     for node in file_nodes:
         image_path = cmds.getAttr(node + '.fileTextureName')
-        asset = image_path.replace('\\', '/').split('/Surfacing/')[0].split('/')[-1]
+        asset = image_path.replace('\\', '/').split('/Texturing/')[0].split('/')[-1]
         new_path = ''
         if asset:
             basename = os.path.basename(image_path)
@@ -41,11 +41,11 @@ def repath_broken_textures(job, messager=None):
                 pass
             else:
                 try:
-                    surfacing = asset.get_task("Texturing")
+                    texturing = asset.get_task("Texturing")
                 except flow.MappedNameError:
                     pass
                 else:
-                    for output in surfacing.outputs.mapped_items():
+                    for output in texturing.outputs.mapped_items():
                         if output.folder.can_publish()[0]:
                             path = output.folder.path()
                             copy_dir = os.path.join(tempfile.gettempdir(), os.path.basename(path))
