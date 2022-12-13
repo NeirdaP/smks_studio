@@ -34,6 +34,7 @@ from .admin import Admin
 from .asset import Assets
 from .launchers import Launchers
 from .shot import Shots
+from smks_studio.flow.burrow.project.shot.edit import Edit
 
 
 def register_work_files():

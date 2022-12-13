@@ -251,10 +251,10 @@ class RenderProduct(FolderProduct):
     def get_main_exr_layer(self):
         return ""
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False):
+    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_valid=True):
         if not os.path.isdir(self.folder.path()) and os.path.isfile(self.movie.path()):
-            return self.movie.get_direct_read_path(revision_path, in_repo)
-        return super(RenderProduct, self).get_direct_read_path(revision_path, in_repo)
+            return self.movie.get_direct_read_path(revision_path, in_repo, ensure_valid)
+        return super(RenderProduct, self).get_direct_read_path(revision_path, in_repo, ensure_valid)
 
     def summary(self):
         if not os.path.isdir(self.folder.path()):

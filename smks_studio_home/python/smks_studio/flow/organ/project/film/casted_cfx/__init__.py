@@ -11,7 +11,7 @@ from .for_cfx import InitForCFXSceneGroup, ForCFXScene
 from ..casted_task import CastedTask
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.event_log import EventLog
-from smks_studio.utils.html import HtmlInfoLine
+from smks_studio.utils.html_parse import HtmlInfoLine
 
 from smks_studio.flow.common.jobs.local_job import GoToLastJobAction
 

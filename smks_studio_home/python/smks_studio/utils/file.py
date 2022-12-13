@@ -15,7 +15,8 @@ REPLACE_IF_EXISTS = 1
 UPDATE_IF_EXISTS = 2
 RENAME_IF_EXISTS = 3
 SKIP_IF_EXISTS = 4
-ENV_VAR_MATCHER = None
+ENV_VAR_MATCHER = None  # type: None|re.Pattern
+PATH_MATCHER = None  # type: None|re.Pattern
 
 
 def is_image(file):
@@ -451,6 +452,25 @@ def ffmpeg_sequence_pattern_to_regex(ffmpeg_pattern):
     """
     return re.sub(r"%0(\d)d", r"[0-9]{\1}", ffmpeg_pattern)
 
+def get_resolve_sequence_path(frame_path, first_frame, last_frame):
+    """
+    This function make a pattern from a image path which can be used by ffmpeg
+    to retrieve the sequence
+    :return: a pattern path which retrieve all frames/images similar to the given path
+
+        .. code-block: python
+            print(get_sequence_pattern("my/sequence/path/frame.001.png"))
+            # result: my/sequence/path/frame.%03d.png
+
+    :rtype: str
+    """
+    matcher = seq_matcher()
+    match = matcher.search(frame_path)
+    if match:
+        return matcher.sub("{}{}.".format(match.group(1), "[{}-{}]".format(first_frame, last_frame)), frame_path)
+    return frame_path
+
+
 def get_sequence_glob_pattern(frame_path):
     matcher = seq_matcher()
     match = matcher.search(frame_path)
@@ -511,8 +531,8 @@ def find_program_folder(sub_folder):
     system = platform.system().lower()
     if 'win' in system:
         folders = [
-            "C:\\software", "D:\\", "C:\\", os.environ["PROGRAMDATA"],
-            os.environ["PROGRAMFILES(X86)"], "I:\\bin"
+            "C:\\software", "D:\\", "C:\\", os.environ["PROGRAMFILES"],
+            os.environ["PROGRAMDATA"], os.environ["PROGRAMFILES(X86)"], "I:\\bin"
         ]
     else:
         raise NotImplementedError("Not implemented this OS")
@@ -590,6 +610,27 @@ def compute_smart_path(path, environ=None):
         if var_name in environ:
             path = path.replace('$%s' % var_name, environ[var_name])
     return path
+
+
+def path_matcher():
+    global PATH_MATCHER
+
+    if not PATH_MATCHER:
+        PATH_MATCHER = re.compile(r"([a-zA-Z]:([\\/]+)|\$)"  # disk or env variable C:/$(machin)
+                                  r"(\w[\w&=\-. \[\]]*[\\/]+)+"  # path parts loul/coucou
+                                  r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")  # filename VALID=coucou.txt
+    return PATH_MATCHER
+
+
+def replace_path(text, replacement):
+    return path_matcher().sub(replacement, text)
+
+
+def find_path(text):
+    match = path_matcher().search(text)
+    if match:
+        return match.group()
+    return match
 
 
 def find_common_dirs(files, depth_lower_limit=3):

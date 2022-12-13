@@ -1,36 +1,12 @@
-# """
-#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-# """
-
-# lib imports
+"""
+ .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+"""
 
 import os
-import logging
-
-# smks_studio.flow.organ imports
-from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
+import subprocess
 
 
-class ResolveEnv(object):
-
-    def __init__(self, env):
-        super(ResolveEnv, self).__init__()
-        self._env = env
-        self._set_up = False
-
-
-    def get_env(self):
-        if not self._set_up:
-            self.setup()
-            self._set_up = True
-        return self._env
-    
-    def setup(self):
-        logging.getLogger('kabaret.smks_studio.resolve').debug('Setting Up %s Environment...' % self.__class__.__name__)
-
-        logging.getLogger('kabaret.smks_studio.resolve').debug('---------- Resolve ENV')
-        for k, v in sorted(self._env.items()):
-            logging.getLogger('kabaret.smks_studio.resolve').debug('%30s %r' % (k, v))
+from .edit_action import EditAction
 
 
 class ResolveEdit(EditAction):
@@ -41,33 +17,67 @@ class ResolveEdit(EditAction):
 
     @classmethod
     def get_default_executable(cls, button):
-        paths = [
-            r'D:\Blackmagic Design\DaVinci Resolve\Resolve.exe',
-            r'C:\Program Files (x86)\Blackmagic Design\DaVinci Resolve\Resolve.exe',
-            r'C:\Program Files\Blackmagic Design\DaVinci Resolve\Resolve.exe',
-        ]
-        for path in paths:
-            if os.path.exists(path):
-                return path
+        from smks_studio.utils.file import find_program_folder
 
-        raise Exception('Could not find Resolve in standard installation paths: %s' % paths)
+        exe = find_program_folder(r"Blackmagic Design\DaVinci Resolve\Resolve.exe")
+        if not exe:
+            raise Exception("Cannot find Resolve !")
+        return exe
 
     def _get_edited_object(self):
         return None
-    
-    
-@ExtensionBasedEditAction.add_editor
-class ResolveEditor(AbstractEditor):
-    
-    LABEL = 'Resolve'
 
-    @classmethod
-    def accepts_extension(cls, extension):
-        return extension.lower() in ('xml', 'fcpxml', 'edl')
+    def allow_context(self, context):
+        return True
 
-    def get_executable(self):
-        return ResolveEdit.get_default_executable('')
-    
-    def get_environment_dict(self, for_rendering=False):
-        env = ResolveEnv(os.environ.copy())
-        return env.get_env()
+    def _get_context_node(self, button):
+        parent = self._mng.parent
+        try:
+            context_node = parent.get_resolve_context()
+        except:
+            import traceback
+            context_node = parent
+        return context_node
+
+    def get_environment_dict(self, button, for_rendering=False):
+        import smks_studio
+        from smks_studio.utils.file import copy_folder, REPLACE_IF_EXISTS
+        from smks_studio.flow.common.dcc_scripts.resolve.process import startup
+        from smks_studio.flow.common.dcc_scripts.resolve import resolve_plugins
+        from smks_studio.flow.common.dcc_scripts.resolve.paths import (
+            find_resolve_executable, find_resolve_data_directory
+        )
+
+        env_dict = super(ResolveEdit, self).get_environment_dict(button, for_rendering)
+
+        resolve_scripts_dir = find_resolve_data_directory(os.path.join("Fusion", "Scripts"))
+        environ = os.environ.copy()
+
+        PYTHONPATHS = environ.get('PYTHONPATH', '').split(';')
+        PYTHONPATHS = [path for path in PYTHONPATHS if "Python" not in path] \
+                      + [os.path.dirname(smks_studio.__file__)]
+        environ['PYTHONPATH'] = ';'.join(PYTHONPATHS)
+
+        python36 = os.path.join(environ["LOCALAPPDATA"], "Programs", "Python", "Python36")
+        try:
+            subprocess.check_call([os.path.join(python36, "python"), "--version"])
+        except subprocess.CalledProcessError:
+            self.logger.warning("Cannot find python36 which is expected "
+                                "for having kabaret features in Resolve")
+        else:
+            environ['PATH'] += ';' + python36
+
+            startup_content = """fu:Execute([[!Py: import %(module)s\n%(module)s.main()\n]])"""\
+                              % {"module": startup.__name__}
+
+            with open(os.path.join(resolve_scripts_dir,
+                                   "resolve_startup.scriptlib"), 'w') as fs:
+                fs.write(startup_content)
+
+            repo_plugins_dir = os.path.dirname(resolve_plugins.__file__)
+            resolve_plugins_dir = os.path.join(resolve_scripts_dir, "Utility")
+
+            copy_folder(repo_plugins_dir, resolve_plugins_dir, if_exists_behavior=REPLACE_IF_EXISTS,
+                        skip_pattern="_*")
+
+        return env_dict
