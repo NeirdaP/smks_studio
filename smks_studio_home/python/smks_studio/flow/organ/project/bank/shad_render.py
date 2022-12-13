@@ -1,5 +1,5 @@
 """
-Shad Render (Surfacing/Texturing) Module
+Shad Render (Texturing/Texturing) Module
 """
 
 # lib imports
@@ -155,7 +155,7 @@ set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)\n\n
         self.run(self.INIT_EMTPY_TXT)
 
 
-class PublishSurfacing(PublishFilesAction):
+class PublishTexturing(PublishFilesAction):
 
     _shader_render = flow.Parent()
 
@@ -274,7 +274,7 @@ class VrakTaskStage(VrakStage):
 
 class ShadRender(AssetTask):
 
-    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/surfacing"
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/texturing"
     ICON = 'shad'
 
     initialize = flow.Child(InitializeShadRenderAction).ui(label="Initialize All").ui(hidden=True)

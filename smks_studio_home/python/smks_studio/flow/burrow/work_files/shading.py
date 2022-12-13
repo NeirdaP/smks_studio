@@ -41,9 +41,9 @@ class RenderSetChoices(flow.values.ChoiceValue):
 
         self._choices = render_sets.mapped_names()
 
-        # Set default value from project lookdev settings and turn name
+        # Set default value from project shading settings and turn name
         if self.USE_DEFAULT_VALUE and not self.RENDER_SET_TYPE:
-            default_value = self.root().project().settings.lookdev.get_render_set_for(
+            default_value = self.root().project().settings.shading.get_render_set_for(
                 self._turn.name(),
                 inherit_from_project=self.USE_PROJECT_MAIN_DCC_TYPE
             )
@@ -70,9 +70,9 @@ def RenderSetChoicesMeta(render_set_type, use_project_main_dcc_type=False, use_d
     return type(name, (RenderSetChoices,), props)
 
 
-class InitializeLookdevAction(InitializeAction):
+class InitializeShadingAction(InitializeAction):
     """
-    Generic action that initializes the lookdev
+    Generic action that initializes the shading
     Will fill a combo box with choices from global render sets
     """
     # Will get global resources "test_render_sets" attribute
@@ -86,7 +86,7 @@ class InitializeLookdevAction(InitializeAction):
     def get_buttons(self):
         # Refresh render set choices when viewing it again
         self.render_set.invalidate()
-        return super(InitializeLookdevAction, self).get_buttons()
+        return super(InitializeShadingAction, self).get_buttons()
 
     def run(self, button):
         from smks_studio.flow.global_resources import GlobalResourcesProject
@@ -100,4 +100,4 @@ class InitializeLookdevAction(InitializeAction):
 
         self._task.inputs.add_input_from_file(render_sets[render_set], render_set)
 
-        return super(InitializeLookdevAction, self).run(button)
+        return super(InitializeShadingAction, self).run(button)

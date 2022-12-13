@@ -572,7 +572,7 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         return jobs_ids
 
 
-class LookdevLastFrameValue(dispatcher_submit.MontageValue):
+class ShadingLastFrameValue(dispatcher_submit.MontageValue):
     _work = flow.Parent(3)
 
     def get_montage(self):
@@ -588,7 +588,7 @@ class LookdevLastFrameValue(dispatcher_submit.MontageValue):
         return 100
 
 
-class LookdevFirstFrameValue(dispatcher_submit.MontageValue):
+class ShadingFirstFrameValue(dispatcher_submit.MontageValue):
     _work = flow.Parent(3)
 
     def get_montage(self):
@@ -601,16 +601,16 @@ class LookdevFirstFrameValue(dispatcher_submit.MontageValue):
         return 1
 
 
-class LookdevSequenceSettingsGroup(SequenceSettingsGroup):
-    first = flow.Param("", LookdevFirstFrameValue)
-    last = flow.Param("", LookdevLastFrameValue)
+class ShadingSequenceSettingsGroup(SequenceSettingsGroup):
+    first = flow.Param("", ShadingFirstFrameValue)
+    last = flow.Param("", ShadingLastFrameValue)
 
 
 class SubmitLoodevRender(SubmitBlenderRender):
-    sequence_settings = flow.Child(LookdevSequenceSettingsGroup)
+    sequence_settings = flow.Child(ShadingSequenceSettingsGroup)
 
 
-class LookdevDispatcherGroup(BlenderDispatcherGroup):
+class ShadingDispatcherGroup(BlenderDispatcherGroup):
     """
     TODO: you did shit man, why did you do this ! little scumbag.
     Stop to be a dev
@@ -619,10 +619,10 @@ class LookdevDispatcherGroup(BlenderDispatcherGroup):
     submit = flow.Child(SubmitLoodevRender)
 
     def get_settings(self):
-        return super(LookdevDispatcherGroup, self).get_settings()
+        return super(ShadingDispatcherGroup, self).get_settings()
 
     def get_dept(self):
-        return 'Lookdev'
+        return 'Shading'
 
     def get_job_prefix(self):
         return "{}_{}/".format(
@@ -633,7 +633,7 @@ class LookdevDispatcherGroup(BlenderDispatcherGroup):
         return None
 
 
-class LookdevContextDispatcherGroup(LookdevDispatcherGroup):
+class ShadingContextDispatcherGroup(ShadingDispatcherGroup):
     _asset = flow.Parent(6)
     _task = flow.Parent(4)
     _work = flow.Parent(2)
