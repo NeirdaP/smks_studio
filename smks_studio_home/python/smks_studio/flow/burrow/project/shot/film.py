@@ -229,13 +229,14 @@ class Film(SmksObject, FolderMixin):
         from opentimelineio import schema, opentime, adapters
         from smks_studio.utils.file import get_resolve_sequence_path, get_ffmpeg_sequence_pattern
         from smks_studio.flow.common.dcc_scripts.resolve import utils
-        from smks_studio.flow.burrow.project.shot import AnimTask, LightingTask, CompTask
+        from smks_studio.flow.burrow.project.shot import AnimTask, CompTask
+        from smks_studio.flow.burrow.project.shot.lighting import BaseLightingTask
 
         frame_rate = self.settings.image.frame_rate.get()
 
         tasks_types_by_folder = dict({
             "/{}/BLAST/ANIM".format(self.name()): AnimTask,
-            "/{}/RENDER/LIGHTING".format(self.name()): LightingTask,
+            "/{}/RENDER/LIGHTING".format(self.name()): BaseLightingTask,
             "/{}/RENDER/COMPO".format(self.name()): CompTask,
             # "/{}/RENDER/POLISH".format(self.name()): PolishTask,  # Not Yet Implemented
         })

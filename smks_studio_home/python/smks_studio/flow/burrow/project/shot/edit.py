@@ -31,7 +31,8 @@ class InitResolveProject(SmksAction):
             get_ffmpeg_sequence_pattern, get_resolve_sequence_path
         )
         from smks_studio.flow.common.dcc_scripts.resolve import utils
-        from smks_studio.flow.burrow.project.shot import AnimTask, LightingTask, CompTask
+        from smks_studio.flow.burrow.project.shot import AnimTask, CompTask
+        from smks_studio.flow.burrow.project.shot.lighting import BaseLightingTask
 
         film = self._film
         film_name = film.name()
@@ -58,7 +59,7 @@ class InitResolveProject(SmksAction):
 
         tasks_types_by_folder = dict({
             "/BLAST/ANIM": AnimTask,
-            # "/{}/RENDER/LIGHTING".format(film_name): LightingTask,
+            # "/{}/RENDER/LIGHTING".format(film_name): BaseLightingTask,
             "/RENDER/COMPO": CompTask,
             # "/{}/RENDER/POLISH".format(film_name): PolishTask,  # Not Yet Implemented
         })
