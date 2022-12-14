@@ -901,7 +901,7 @@ def get_collections_hierarchy(obj):
 
 def list_meshes(collection_pattern='*', get_hierarchy=False):
     """
-    List all meshes in scene to meshList, except the ones from the lookdev base scene
+    List all meshes in scene to meshList, except the ones from the shading base scene
     """
     import fnmatch
     meshList = []
@@ -913,7 +913,7 @@ def list_meshes(collection_pattern='*', get_hierarchy=False):
             if object.instance_type == "COLLECTION":
                 meshList.append(object)
             elif object.type == 'MESH':
-                if 'CAM_LOOKDEV_TURN' in str(object):
+                if 'CAM_SHADING_TURN' in str(object):
                     continue
                 meshList.append(object)
             elif object.name == 'WORLD':
@@ -1257,7 +1257,7 @@ def select_collection(collection_name):
 
 def list_controllers(collection_pattern='*', get_hierarchy=False):
     """
-    List all meshes in scene to meshList, except the ones from the lookdev base scene
+    List all meshes in scene to meshList, except the ones from the shading base scene
     """
     import fnmatch
     controllers = []

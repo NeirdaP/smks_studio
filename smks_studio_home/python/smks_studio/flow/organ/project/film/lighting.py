@@ -470,7 +470,7 @@ class ExportToShadRender(flow.Action):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.utils import print_message
         from smks_core.utils.maya import shapes as shapes_utils
-        from smks_core.utils.maya.surfacing import shading as shading_utils
+        from smks_core.utils.maya.texturing import shading as shading_utils
 
         try:
             asset = self.get_asset()

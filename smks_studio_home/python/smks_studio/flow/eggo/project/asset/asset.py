@@ -19,7 +19,7 @@ from .mod import Mod
 from .setup import Setup
 from .for_anim import ForAnim
 from .anim import Anim
-from .surfacing import Surfacing
+from .texturing import Texturing
 from .outputs import Outputs
 
 
@@ -396,7 +396,7 @@ class Asset(SmksObject, FolderMixin):
         tasks = OrderedDict([
             ("Modeling", Mod),
             ("Setup", Setup),
-            ("Surfacing", Surfacing),
+            ("Texturing", Texturing),
             ("Outputs", Outputs)
         ])
 
@@ -459,7 +459,7 @@ class Char(Asset):
             ("Setup", Setup),
             ("ForAnim", ForAnim),
             ("Anim", Anim),
-            ("Surfacing", Surfacing),
+            ("Texturing", Texturing),
             ("Outputs", Outputs)
         ])
 

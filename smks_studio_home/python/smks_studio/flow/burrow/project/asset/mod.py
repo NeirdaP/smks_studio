@@ -31,7 +31,7 @@ class ModProduct(MayaProduct):
         :return:
         """
         from smks_studio.utils.python.string import titlelized
-        from .surfacing import SurfacingTask
+        from .texturing import TexturingTask
 
         basename = os.path.basename(original_path)
 
@@ -52,9 +52,9 @@ class ModProduct(MayaProduct):
         except flow.MappedNameError:
             pass
         else:
-            surfacing = asset.get_task_of_type(SurfacingTask)
-            if surfacing:
-                for output in surfacing.outputs.mapped_items():
+            texturing = asset.get_task_of_type(TexturingTask)
+            if texturing:
+                for output in texturing.outputs.mapped_items():
                     output_path = output.file.path()
                     if not os.path.isdir(output_path):
                         continue
@@ -239,11 +239,11 @@ class AddForModInput(SmksAction):
     OK = "Add"
 
     def allow_context(self, context):
-        from .lookdev import BlenderLookdevTask
+        from .shading import BlenderShadingTask
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        lookdev = self._tasks.get_task_of_type(BlenderLookdevTask)
-        if lookdev:
-            fbx = lookdev.get_product_of_type(BlenderModellingFBX)
+        shading = self._tasks.get_task_of_type(BlenderShadingTask)
+        if shading:
+            fbx = shading.get_product_of_type(BlenderModellingFBX)
             if fbx:
                 self.source.set(fbx)
         return super(AddForModInput, self).allow_context(context)

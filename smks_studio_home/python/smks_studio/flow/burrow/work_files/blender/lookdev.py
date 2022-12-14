@@ -8,7 +8,7 @@ import re
 from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_studio.flow.burrow.work_files.blender import BlenderWork, InitSettingsAction
 from smks_studio.flow.burrow.work_files.blender.lighting import RenderLayersIOAction
-from smks_studio.flow.burrow.work_files.lookdev import InitializeLookdevAction
+from smks_studio.flow.burrow.work_files.shading import InitializeShadingAction
 from smks_studio.flow.common.jobs.blender_job import BlenderJob
 from smks_studio.flow.common.jobs.local_job import RunJobAction, SingleRunningJobs
 
@@ -19,8 +19,8 @@ except ImportError:
 
 from kabaret import flow
 from smks_studio.flow.burrow.work_files.blender.dispatcher import (
-    LookdevContextDispatcherGroup,
-    LookdevDispatcherGroup,
+    ShadingContextDispatcherGroup,
+    ShadingDispatcherGroup,
     SubmitBlenderRenderMirror,
 )
 from smks_studio.flow.common.action.blender import BlenderContext, SupaSaveAction
@@ -45,7 +45,7 @@ def repath_broken_textures(job, messager=None):
 
     for image in bpy.data.images:
         image_path = image.filepath
-        asset = image_path.replace('\\', '/').split('/Surfacing/')[0].split('/')[-1]
+        asset = image_path.replace('\\', '/').split('/Texturing/')[0].split('/')[-1]
         new_path = ''
         if asset:
             basename = os.path.basename(image_path)
@@ -55,11 +55,11 @@ def repath_broken_textures(job, messager=None):
                 pass
             else:
                 try:
-                    surfacing = asset.get_task("Texturing")
+                    texturing = asset.get_task("Texturing")
                 except flow.MappedNameError:
-                    logger.warning("There are no Surfacing task")
+                    logger.warning("There are no Texturing task")
                 else:
-                    for output in surfacing.outputs.mapped_items():
+                    for output in texturing.outputs.mapped_items():
                         if output.folder.can_publish()[0]:
                             path = output.folder.path()
                             copy_dir = os.path.join(tempfile.gettempdir(), os.path.basename(path))
@@ -249,17 +249,17 @@ class OpenSubstanceAction(flow.Action):
 
         from smks_studio.utils import clipboard
         from smks_studio.flow.common.dcc_scripts.blender import utils
-        from ...products.blender.surfacing import BlenderFBXforSubstance
-        from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
-        # TODO: transfer this action/context to lookdev task
+        from ...products.blender.texturing import BlenderFBXforSubstance
+        from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
+        # TODO: transfer this action/context to shading task
 
         asset = self._work._asset
 
         fbx = self._task.get_product_of_type(BlenderFBXforSubstance, create=True)
         fbx.basename.set(asset.name())
 
-        surfacing = asset.get_task_of_type(SurfacingTask, create=True)
-        work = surfacing.default_work()
+        texturing = asset.get_task_of_type(TexturingTask, create=True)
+        work = texturing.default_work()
 
         logging.getLogger("kabaret.smks_studio").info(work.file.path())
 
@@ -382,7 +382,7 @@ class OpenSelectedAssetAction(SmksAction):
 
     def run(self, button):
         import bpy
-        from smks_studio.flow.burrow.project.asset.lookdev import BlenderLookdevTask
+        from smks_studio.flow.burrow.project.asset.shading import BlenderShadingTask
         logger = logging.getLogger('kabaret.smks_studio.blender')
         selected_objects = bpy.context.selected_objects
         if not selected_objects:
@@ -396,8 +396,8 @@ class OpenSelectedAssetAction(SmksAction):
             return
 
         asset = self._main_asset.casting.get_mapped(reference_id).casted.get()
-        lookdev_task = asset.get_task_of_type(BlenderLookdevTask)
-        asset_work = lookdev_task.default_work()
+        shading_task = asset.get_task_of_type(BlenderShadingTask)
+        asset_work = shading_task.default_work()
         asset_work.edit.run(asset_work.edit.OK)
 
         # Switching asset to the Work to get modification without publishing
@@ -432,7 +432,7 @@ class ReloadOpenedAsset(SmksAction):
             logging.getLogger('kabaret.smks_studio.blender').info("Open assets has been updated")
 
 
-class LookdevSupaSaveAction(SupaSaveAction):
+class ShadingSupaSaveAction(SupaSaveAction):
     """
     Override of classic SupaSave, switch to valid files all the libraries that point into the working file.
     Then publish and reswitch again. Notice that there will be a warning for each asset that has been open
@@ -457,7 +457,7 @@ class LookdevSupaSaveAction(SupaSaveAction):
         work_lib = dict()
 
         if not isinstance(self._context._asset, SetTask):
-            super(LookdevSupaSaveAction, self).run(button)
+            super(ShadingSupaSaveAction, self).run(button)
             return
 
         # Feature only for Sets : switching all assets that has been opened to the valid file before saving and reswitch after
@@ -466,7 +466,7 @@ class LookdevSupaSaveAction(SupaSaveAction):
             if lib_path.split(os.sep)[-2] == "WORKS":
                 asset_name = self.extract_asset_name_from_file(os.path.basename(lib_path))
                 asset = self.root().project().assets.get_mapped(asset_name)
-                task = asset.get_task('Lookdev')
+                task = asset.get_task('Shading')
                 work_file = task.get_default_work().get_work_file()
                 valid_work_file = work_file.get_direct_read_path()
 
@@ -478,7 +478,7 @@ class LookdevSupaSaveAction(SupaSaveAction):
                     logging.getLogger('kabaret.smks_studio.blender').info(
                         "Problem with {}, please publish the asset that has been opened".format(asset_name))
 
-        super(LookdevSupaSaveAction, self).run(button)
+        super(ShadingSupaSaveAction, self).run(button)
 
         # Then we switch again to the work file for the asset that has been changed
         for asset, value in work_lib.items():
@@ -505,15 +505,15 @@ class PublishSelectedAssetsAction(SmksAction):
     def needs_dialog(self):
         return True
 
-    def publish_asset_lookdev(self, asset, logger):
+    def publish_asset_shading(self, asset, logger):
         """
-        Publish and validate the lookdev of the asset
+        Publish and validate the shading of the asset
         :param asset: Asset we want to publish
         :param logger:
         """
-        from smks_studio.flow.burrow.project.asset.lookdev import BlenderLookdevTask
-        lookdev_task = asset.get_task_of_type(BlenderLookdevTask)
-        asset_work = lookdev_task.default_work().file
+        from smks_studio.flow.burrow.project.asset.shading import BlenderShadingTask
+        shading_task = asset.get_task_of_type(BlenderShadingTask)
+        asset_work = shading_task.default_work().file
         asset_work.do_publish(publish_message=self.publish_message.get(), also_validate=True)
         logger.info("Asset {} as been publish".format(asset.name()))
 
@@ -535,7 +535,7 @@ class PublishSelectedAssetsAction(SmksAction):
                     continue
 
                 asset = self._main_asset.casting.get_mapped(reference_id).casted.get()
-                self.publish_asset_lookdev(asset, logger)
+                self.publish_asset_shading(asset, logger)
         else:
             opened_asset = self._context._opened_asset_list
             if not opened_asset:
@@ -543,7 +543,7 @@ class PublishSelectedAssetsAction(SmksAction):
                 return
             for asset_name in opened_asset:
                 asset = self.root().project().assets.get_mapped(asset_name)
-                self.publish_asset_lookdev(asset, logger)
+                self.publish_asset_shading(asset, logger)
             logger.info("All opened assets has been publish")
 
 
@@ -559,12 +559,12 @@ class FixTextureAction(SmksAction):
     Todo: Remove this action when the problem is definitively outdated in all assets
     """
 
-    _context = flow.Parent()  # type: LookdevContext
+    _context = flow.Parent()  # type: ShadingContext
 
     def run(self, button):
         import bpy
         import os
-        from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
+        from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
 
         for image in bpy.data.images:
@@ -578,8 +578,8 @@ class FixTextureAction(SmksAction):
                 Old problem that was due to some artists that have put texture directly into valid folder 
                 without creating a "hi" folder so we create now a 4096 folder to correct it
                 """
-                surfacing_task = self._context._asset.get_task_of_type(SurfacingTask)
-                valid_dir = surfacing_task.outputs.get_product_of_type(TexturesFolderProduct).get_direct_read_path()
+                texturing_task = self._context._asset.get_task_of_type(TexturingTask)
+                valid_dir = texturing_task.outputs.get_product_of_type(TexturesFolderProduct).get_direct_read_path()
                 basename = os.path.basename(image.filepath)
                 new_filepath = os.path.join(valid_dir, basename)
                 if not os.path.isfile(new_filepath):
@@ -588,12 +588,12 @@ class FixTextureAction(SmksAction):
                 image.filepath = new_filepath
 
 
-class LookdevContext(BlenderContext):
+class ShadingContext(BlenderContext):
     _work = flow.Parent()
     _asset = flow.Parent(5)
 
     _opened_asset_list = []
-    supa_save = flow.Child(LookdevSupaSaveAction)
+    supa_save = flow.Child(ShadingSupaSaveAction)
     update_inputs = flow.Child(UpdateInputsAction)
     synchronize_casting = flow.Child(SynchronizeCasting)
     open_substance = flow.Child(OpenSubstanceAction)
@@ -603,7 +603,7 @@ class LookdevContext(BlenderContext):
         publish_selected_asset = flow.Child(PublishSelectedAssetsAction)
 
     with flow.group("Dispatcher"):
-        dispatcher = flow.Child(LookdevContextDispatcherGroup)
+        dispatcher = flow.Child(ShadingContextDispatcherGroup)
         submit_dispatcher = flow.Child(SubmitBlenderRenderMirror)
 
     with flow.group("Check"):
@@ -617,13 +617,13 @@ class LookdevContext(BlenderContext):
     add_to_shot_casting = flow.Child(SynchronizeShotCasting)
 
     def __init__(self, parent, name):
-        super(LookdevContext, self).__init__(parent, name)
+        super(ShadingContext, self).__init__(parent, name)
         self.file = self._work.file
 
     def load(self):
         import bpy
         from bpy.app.handlers import persistent
-        super(LookdevContext, self).load()
+        super(ShadingContext, self).load()
 
         if not os.environ.get("SMKS_BLENDER_USE_SCENE_SETTINGS", "True") == "True":
             if not bpy.app.background:
@@ -701,7 +701,7 @@ class RescaleJob(BlenderJob):
             prod_tracker = self.root().project().production_tracker_client()
             metadata = {
                 "rescale-setup": "SUP REV",
-                "rescale-lookdev": "SUP REV"
+                "rescale-shading": "SUP REV"
             }
             prod_tracker.update_asset_metada(id, **metadata)
         self._group.done.set(True)
@@ -782,7 +782,7 @@ class RepathTexturesGroup(flow.Object):
 
 class FlowTests(QATest):
     """
-    LookDev work tests.
+    Shading work tests.
 
     Checks/Fixes flow stuff that are really really
     important but I can't tell what because I have
@@ -809,7 +809,7 @@ class FlowTests(QATest):
     def test(self, context):
         work = context.get('TESTED')
         if work is None:
-            return False, "Lookdev work oject not found in context."
+            return False, "Shading work oject not found in context."
 
         passed = True
         why = 'GG !'
@@ -837,7 +837,7 @@ class SceneIsSaved(QATest):
 
 class DefaultCollectionExists(QATest):
     """
-    Blender LookDev work content tests/fixes.
+    Blender Shading work content tests/fixes.
 
     Only relevant when run from inside blender.
 
@@ -903,14 +903,14 @@ class SceneContentTests(QATest):
             return True, ""
 
 
-class LookdevQATests(QATest):
+class ShadingQATests(QATest):
     """
-    Ensuring and Fixing LookDev work scene.
+    Ensuring and Fixing Shading work scene.
     """
 
     @classmethod
     def test_name(cls):
-        return "LookDev Work"
+        return "Shading Work"
 
     @classmethod
     def get_sub_test_types(cls):
@@ -921,17 +921,17 @@ class LookdevQATests(QATest):
         return True, ""
 
 
-class InitializeBlenderLookdevAction(InitializeLookdevAction):
+class InitializeBlenderShadingAction(InitializeShadingAction):
     RENDER_SET_TYPE = "blender"
 
 
-class BlenderLookdevWork(BlenderWork):
-    _context = flow.Child(LookdevContext)
-    dispatcher = flow.Child(LookdevDispatcherGroup)
+class BlenderShadingWork(BlenderWork):
+    _context = flow.Child(ShadingContext)
+    dispatcher = flow.Child(ShadingDispatcherGroup)
     rescale_jobs = flow.Child(RescaleJobsGroup).ui(hidden=True)
     repath_jobs = flow.Child(RepathTexturesGroup).ui(hidden=True)
 
-    initialize_action = flow.Child(InitializeBlenderLookdevAction).ui(label="Initialize...")
+    initialize_action = flow.Child(InitializeBlenderShadingAction).ui(label="Initialize...")
 
     with flow.group("More Actions"):
         submit = SmksRelative(default_type=flow.Action)
@@ -939,9 +939,9 @@ class BlenderLookdevWork(BlenderWork):
     NUMBER_REGEX = re.compile(r"_0\d+")
 
     def get_child_relative_oid(self, relation):
-        if relation is BlenderLookdevWork.submit:
+        if relation is BlenderShadingWork.submit:
             return self.dispatcher.submit.oid()
-        return super(BlenderLookdevWork, self).get_child_relative_oid(relation)
+        return super(BlenderShadingWork, self).get_child_relative_oid(relation)
 
     def rename_object(self, obj, asset_type, asset_name):
         obj.name = "{}_{}:{}.001".format(asset_type, asset_name, obj.name)
@@ -1015,7 +1015,7 @@ class BlenderLookdevWork(BlenderWork):
                                                            destination=asset_collection,
                                                            messager=worker.message)
                 except Exception as e:
-                    logging.getLogger("kabaret.smks_studio.lookdev").info(
+                    logging.getLogger("kabaret.smks_studio.shading").info(
                         "Error when importing %s: %s" % (input_path, str(e))
                     )
                 handled = True
@@ -1062,7 +1062,7 @@ class BlenderLookdevWork(BlenderWork):
                 self.clean_n_configure_meshes(new_objects, asset_type, asset_name)
                 handled = True
         if not handled:
-            super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
+            super(BlenderShadingWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
     def load(self):
         import bpy
@@ -1071,4 +1071,4 @@ class BlenderLookdevWork(BlenderWork):
             session.create_view(bl_space_type="VIEW_3D")
 
     def get_scarf_test_types(self):
-        return [LookdevQATests]
+        return [ShadingQATests]
