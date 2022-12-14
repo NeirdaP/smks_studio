@@ -2,16 +2,13 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
-# """
-#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-# """
-
 import logging
 import os
 
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction, SmksObject
+from smks_kabaret.utils import find_optional_closest_parent_of_type
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import (
@@ -151,18 +148,25 @@ class BakeJob(MayaLocalJob):
     parallel = flow.BoolParam()
 
     def run_job(self, worker):
-        from smks_studio.flow.burrow.project.shot.anim import MayaAnimWork
+        from smks_studio.flow.burrow.work_files.maya import MayaWork
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.shot import Shot
+        from smks_studio.flow.burrow.project.set import Set
 
         worker.set_log_filename(self.get_log_filename())
 
-        source = self._task.get_work_of_type(MayaAnimWork, create=True)
+        source = self._task.get_work_of_type(MayaWork, create=True)
 
         max = 1 + len(self.to_bake.get())
 
         worker.set_progress(0, max, 'Opening Scene')
         maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
-        shot_range = self._task.get_shot().get_range_with_preroll()
+
+        parent = find_optional_closest_parent_of_type(self, [Shot, Set])
+
+        shot_range = [1, 1]
+        if isinstance(parent, Shot):
+            shot_range = parent.get_range_with_preroll()
 
         if self.parallel.get():
             maya_utils.switch_eval_mode("parallel")
@@ -175,10 +179,10 @@ class BakeJob(MayaLocalJob):
             # INITIALIZE PRODUCT
             if namespace == MayaActorGPUBaked.FAMILY:
                 product_type = MayaActorGPUBaked
-                product_name = self._task.get_shot().name()
+                product_name = parent.name()
             else:
                 product_type = MayaActorAnimBaked
-                product_name = "{}_{}".format(self._task.get_shot().name(), namespace)
+                product_name = "{}_{}".format(parent.name(), namespace)
 
             if product_name in [opt.name() for opt in self._task.outputs.mapped_items()]:
                 product = self._task.outputs.get_mapped("%s-%s" % (product_name, product_type.FAMILY))

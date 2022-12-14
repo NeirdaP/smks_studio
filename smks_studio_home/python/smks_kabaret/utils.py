@@ -74,6 +74,18 @@ def find_closest_parent_of_type(current, object_type):
     return None
 
 
+def find_optional_closest_parent_of_type(current, object_types):
+    """
+    Same as find_closest_parent_of_type but you can provide multiple types
+    and it will return the first that matches
+
+    Example: find_optional_closest_parent_of_type(self, [Shot, Asset]) -> CharAsset
+    """
+    for object_type in object_types:
+        found = find_closest_parent_of_type(current, object_type)
+        if found:
+            return found
+
 def inherited(method):
     def inherited_method(*args, **kwargs):
         self = args[0]

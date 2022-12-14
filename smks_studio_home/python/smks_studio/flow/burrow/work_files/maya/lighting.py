@@ -275,10 +275,10 @@ class MayaPreLightingWork(MayaWork):
 
             if isinstance(product, MayaActorGPUBaked):
                 # Here we will parent the actor renders under the groups created by the gpu alembic
-                # To do so, we use namespaces to match actor renders to there corresponding groups in the gpu alembic
-                # The namespace is stored in the alembic, but if it does not exists yet in the scene, it will not add it
-                # So we first import the render actors, that will also import there namespaces
-                # Then we import the Gpu alembic, and namespaces should be added to there name
+                # To do so, we use namespaces to match actor renders to their corresponding groups in the gpu alembic
+                # The namespace is stored in the alembic, but if it does not exist yet in the scene, it will not add it
+                # So we first import the render actors, that will also import their namespaces
+                # Then we import the Gpu alembic, and namespaces should be added to their name
                 # We use the AbcImport() and not the cmds.file(),
                 # as this one does not add the namespace to the names for some reason
                 # Then we parent the actor renders to their gpu alembic group and voila !
@@ -317,7 +317,8 @@ class MayaLightingWork(MayaPreLightingWork):
 
         settings = self._task.get_settings().maya.as_dict()
 
-        if find_closest_parent_of_type(self, Shot) is not None:
+        shot = find_closest_parent_of_type(self, Shot)
+        if shot is not None:
             first, last = shot.get_montage().get_scene_range()
             settings["start"] = first
             settings["end"] = last

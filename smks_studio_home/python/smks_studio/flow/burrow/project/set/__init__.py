@@ -2,6 +2,7 @@ from kabaret import flow
 
 from smks_studio.flow.burrow.project.casting import Casting
 from smks_studio.flow.burrow.project.set.dress import SetDressTask
+from smks_studio.flow.burrow.project.set.lighting import MayaPreLightingSetTask
 from smks_studio.flow.burrow.project.shot import MayaPreLightingTask, MayaLightingTask
 from smks_studio.flow.common.task.tasks import Tasks
 from smks_studio.flow.common.task.tasks import TasksGroupTask, AddTask
@@ -45,7 +46,7 @@ class Set(TasksGroupTask):
         # Must define task_types as an attribute
         self.task_types = {
             "SetDress": SetDressTask,
-            "PreLighting": MayaPreLightingTask,
+            "PreLighting": MayaPreLightingSetTask,
             "Lighting": self.root().project().settings.get_lighting_task_type(),
         }
 

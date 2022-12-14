@@ -36,7 +36,8 @@ class ActorProductChoice(flow.values.ChoiceValue):
             return []
         if isinstance(asset, TasksGroupTask):
             task = asset.get_task_of_type(SetupTask)
-
+            if not task:
+                return []
         elif isinstance(asset, SetupTask):
             task = asset
         else:
