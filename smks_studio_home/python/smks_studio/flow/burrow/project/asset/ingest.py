@@ -21,7 +21,7 @@ from .lookdev import BlenderLookdevTask
 
 
 class IngestFolderProduct(FolderProduct):
-    FAMILY = 'Ingest'
+    TYPENAME = 'Ingest'
 
 
 class IngestAction(SmksAction):
@@ -51,7 +51,6 @@ class IngestAction(SmksAction):
 
 
 class ExploreIngestSource(ExploreEditAction):
-
     _ingest = flow.Parent()
 
     def allow_context(self, context):
@@ -78,6 +77,7 @@ class IngestOutputs(Products):
 
 class IngestTask(AssetProductTask):
     TYPENAME = 'Ingest'
+    TASK_SHORT_TYPE = ""
 
     TO_HANDLE_STATUS = ("TODO", "RTK TECH",)
 
@@ -118,7 +118,7 @@ class IngestTask(AssetProductTask):
                         handled[file_path] = []
             if references:
                 sent = reference_task._references.add_references_from_file(references, True,
-                                                                          True, status="Supervisor review")
+                                                                           True, status="Supervisor review")
                 for path in sent:
                     handled[path] = ["Update Kitsu"]
                 return reference_task
@@ -129,9 +129,9 @@ class IngestTask(AssetProductTask):
         from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
 
         try:
-            surfacing_task = self._asset.get_task("Surfacing")
+            surfacing_task = self._asset.get_task(SurfacingTask.TYPENAME)
         except flow.MappedNameError:
-            surfacing_task = self._asset.add_task("Surfacing", SurfacingTask)
+            surfacing_task = self._asset.add_task(SurfacingTask.TYPENAME, SurfacingTask)
 
         textures_product = surfacing_task.get_product_of_type(TexturesFolderProduct, create=True)
         textures_product.folder.create_new_version('', False)
@@ -237,14 +237,14 @@ class IngestTask(AssetProductTask):
                                 path = new_path
                                 dependencies.add(product)
                                 break
-                maps[data_path+'/'+key] = path
+                maps[data_path + '/' + key] = path
             elif isinstance(value, dict):
-                self._list_dependencies_from_data(lib_root, data_path+'/'+key, value,
+                self._list_dependencies_from_data(lib_root, data_path + '/' + key, value,
                                                   maps, dependencies, assets)
             elif isinstance(value, list):
                 for i, sub_value in enumerate(value):
                     if isinstance(sub_value, dict):
-                        self._list_dependencies_from_data(lib_root, data_path+'/'+key+'/%d' % i, sub_value,
+                        self._list_dependencies_from_data(lib_root, data_path + '/' + key + '/%d' % i, sub_value,
                                                           maps, dependencies, assets)
 
     def list_dependencies_from_assignment_file(self, file_path):
@@ -267,7 +267,7 @@ class IngestTask(AssetProductTask):
         assignment_file = None
 
         for file in files:
-            progress_visitor("Ingest %s" % file, step/max_step)
+            progress_visitor("Ingest %s" % file, step / max_step)
             file_path = os.path.join(root, file)
             if is_image(file):
                 if file.rsplit('.', 1)[-1] in ('png', 'jpg', 'jpeg'):
@@ -336,7 +336,7 @@ class IngestTask(AssetProductTask):
                         self._asset.get_task("Lookdev").inputs.add_input_from_product(mod_product)
                     textures_product = None
                     try:
-                        surfacing = asset_object.get_task("Surfacing")
+                        surfacing = asset_object.get_task("Texturing")
                     except flow.MappedNameError:
                         pass
                     else:
@@ -377,10 +377,10 @@ class IngestTask(AssetProductTask):
         ani_input = ''
 
         try:
-            self._asset.tasks.change_type("Lookdev", BlenderLookdevTask)
-            lookdev_task = self._asset.get_task("Lookdev")
+            self._asset.tasks.change_type(BlenderLookdevTask.TYPENAME, BlenderLookdevTask)
+            lookdev_task = self._asset.get_task(BlenderLookdevTask.TYPENAME)
         except (flow.MappedNameError, ValueError):
-            lookdev_task = self._asset.add_task("Lookdev", BlenderLookdevTask)
+            lookdev_task = self._asset.add_task(BlenderLookdevTask.TYPENAME, BlenderLookdevTask)
 
         max_step = float(len(os.listdir(source_folder)) * 10)
 
@@ -405,13 +405,19 @@ class IngestTask(AssetProductTask):
                 textures_product = self._ingest_surfacing()
             elif root_basename == "setup":
                 setup_task, setup_work, setup_product, baked_product = self._ingest_setup(root, files, found_files,
-                    lambda message, progress: logger.info("%s\nprogress:%s" % (message, (step + 10 * progress) * coef))
-                )
+                                                                                          lambda message,
+                                                                                                 progress: logger.info(
+                                                                                              "%s\nprogress:%s" % (
+                                                                                              message, (
+                                                                                                          step + 10 * progress) * coef))
+                                                                                          )
 
             if 'surfacing' in root and textures_product:
-                _result = self._ingest_surfacing_sub_folder(root, files, textures_product, found_files, copies_to_process,
-                    lambda message, progress: logger.info("%s\nprogress:%s" % (message, step * coef))
-                )
+                _result = self._ingest_surfacing_sub_folder(root, files, textures_product, found_files,
+                                                            copies_to_process,
+                                                            lambda message, progress: logger.info(
+                                                                "%s\nprogress:%s" % (message, step * coef))
+                                                            )
                 if _result:
                     found_files[_result] = ["Referenced in Lookdev"]
                     assignment_file = _result
@@ -478,7 +484,8 @@ class IngestTask(AssetProductTask):
                         rel_path = os.path.basename(source_folder)
                     handled_list.append(" * %s -> %s" % (rel_path, handled_files))
                 else:
-                    handled_list.append(" * <span style=\"color:orange\">%s</span>" % os.path.relpath(key, source_folder))
+                    handled_list.append(
+                        " * <span style=\"color:orange\">%s</span>" % os.path.relpath(key, source_folder))
 
             if not textures_product:
                 handled_list.append(" * <span style=\"color:#ef5566\">Textures Not Found</span>")
@@ -525,9 +532,9 @@ class IngestTask(AssetProductTask):
             prod_tracker.post_task_comment(
                 prod_id,
                 "Ingest processed with folder %s into %s\n\nfile handled:\n\n%s" % (
-                        source_folder,
-                        self._asset.path(),
-                        '\n'.join(handled_list)
+                    source_folder,
+                    self._asset.path(),
+                    '\n'.join(handled_list)
                 ),
                 "Supervisor review",
                 attachments
@@ -537,17 +544,18 @@ class IngestTask(AssetProductTask):
         if setup_work:
             if setup_task.status.get() in self.TO_HANDLE_STATUS:
                 job = setup_work.initialize(force=True,
-                                      do_publish=True,
-                                      publish_message="Ingest from %s" % ani_input,
-                                      do_validate=True)
+                                            do_publish=True,
+                                            publish_message="Ingest from %s" % ani_input,
+                                            do_validate=True)
                 if wait_jobs:
                     job.wait()
                     if lookdev_task and lookdev_task.status.get() == "TODO":
                         time.sleep(10)
                         job = lookdev_work.initialize(force=True,
-                                              do_publish=True,
-                                              publish_message="Ingest from %s" % os.path.basename(source_folder),
-                                              do_validate=False)
+                                                      do_publish=True,
+                                                      publish_message="Ingest from %s" % os.path.basename(
+                                                          source_folder),
+                                                      do_validate=False)
                         job.wait()
         logger.info("Ingest Ended\nprogress:100")
         logger.info("Ingest of %s Ended !" % asset_name)

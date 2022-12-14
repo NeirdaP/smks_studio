@@ -2,29 +2,28 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import glob
-import os
 import logging
+import os
 from collections import OrderedDict
+
 from kabaret import flow
 
-
-from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction, indexed_relation
-from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+from smks_kabaret.utils import copy_child
+from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
+from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
+from smks_studio.flow.burrow.products.blender import BlenderProduct
+from smks_studio.flow.burrow.products.images import TexturesFolder
+from smks_studio.flow.burrow.products.maya import MayaProduct
+from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
+from smks_studio.flow.burrow.project.asset.asset_task import AssetInputs
+from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.jobs.local_job import (
     PythonLocalJob, RunJobAction, SingleRunningJobs, ShowWarning, ShowFormattedLog
 )
-from smks_studio.flow.common.file.file import File
-
+from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
-from smks_studio.flow.burrow.products.blender import BlenderProduct
-from smks_studio.flow.burrow.products.maya import MayaProduct
-from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
-from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
-from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
-from smks_studio.flow.burrow.project.asset.asset_task import AssetInputs
 from .asset_task import AssetProductTask
-from smks_studio.flow.burrow.products.images import TexturesFolder
 
 REPATH_REGEX = None
 
@@ -50,7 +49,8 @@ def repair_texture_path(path, low=False, environ=None):
         textures_outputs = os.path.join(texture_root, 'OUTPUTS')
         if os.path.isdir(textures_outputs):
             for texture_folder in os.listdir(textures_outputs):
-                texture_folder = 'VERSIONS/%s.VALID/%s' % (texture_folder, TexturesFolder.LOW_DIR if low else TexturesFolder.HIGH_DIR)
+                texture_folder = 'VERSIONS/%s.VALID/%s' % (
+                texture_folder, TexturesFolder.LOW_DIR if low else TexturesFolder.HIGH_DIR)
                 texture_folder = '%s/OUTPUTS/%s' % (texture_root, texture_folder)
                 if os.path.isfile(os.path.join(texture_folder, texture_basename)):
                     new_path = os.path.join(texture_folder, texture_basename)
@@ -138,7 +138,8 @@ class BlenderActor(BlenderProduct):
 
             new_path = image.filepath.replace('\\', '/')
             if '/hi/' not in new_path:
-                new_path = new_path.replace("/{}/".format(TexturesFolder.HIGH_DIR), "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
+                new_path = new_path.replace("/{}/".format(TexturesFolder.HIGH_DIR),
+                                            "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
                     .replace("/{}/".format(TexturesFolder.LOW_DIR), "/{}/".format(self.TEXTURES_MAP_QUALITY))
             else:  # Condition for old asset with older texture folder name
                 new_path = new_path.replace("/hi/", "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
@@ -228,7 +229,7 @@ class BlenderActor(BlenderProduct):
 
 
 class BlenderActorRenderUHI(BlenderActor):
-    FAMILY = 'ActorRenderUHI'
+    TYPENAME = 'ActorRenderUHI'
 
     @classmethod
     def type_name(cls):
@@ -236,7 +237,7 @@ class BlenderActorRenderUHI(BlenderActor):
 
 
 class BlenderActorRenderHI(BlenderActor):
-    FAMILY = 'ActorRender{}'.format(TexturesFolder.HIGH_DIR)
+    TYPENAME = 'ActorRender{}'.format(TexturesFolder.HIGH_DIR)
 
     @classmethod
     def type_name(cls):
@@ -244,7 +245,7 @@ class BlenderActorRenderHI(BlenderActor):
 
 
 class BlenderActorRenderMD(BlenderActor):
-    FAMILY = 'ActorRender{}'.format(TexturesFolder.MIDDLE_DIR)
+    TYPENAME = 'ActorRender{}'.format(TexturesFolder.MIDDLE_DIR)
     MATERIALS_OUTPUT_NAMES = [TexturesFolder.MIDDLE_DIR, TexturesFolder.LOW_DIR]
     TEXTURES_MAP_QUALITY = TexturesFolder.MIDDLE_DIR
 
@@ -254,7 +255,7 @@ class BlenderActorRenderMD(BlenderActor):
 
 
 class BlenderActorRenderMDLO(BlenderActor):
-    FAMILY = 'ActorRender{}'.format(TexturesFolder.MIDDLE_LOW_DIR)
+    TYPENAME = 'ActorRender{}'.format(TexturesFolder.MIDDLE_LOW_DIR)
     MATERIALS_OUTPUT_NAMES = [TexturesFolder.MIDDLE_LOW_DIR, TexturesFolder.LOW_DIR]
     TEXTURES_MAP_QUALITY = TexturesFolder.MIDDLE_LOW_DIR
 
@@ -264,7 +265,7 @@ class BlenderActorRenderMDLO(BlenderActor):
 
 
 class BlenderActorRenderMDHI(BlenderActor):
-    FAMILY = "ActorRender{}".format(TexturesFolder.MIDDLE_HIGH_DIR)
+    TYPENAME = "ActorRender{}".format(TexturesFolder.MIDDLE_HIGH_DIR)
     MATERIALS_OUTPUT_NAMES = [TexturesFolder.MIDDLE_HIGH_DIR, TexturesFolder.MIDDLE_DIR]
     TEXTURES_MAP_QUALITY = TexturesFolder.MIDDLE_HIGH_DIR
 
@@ -274,7 +275,7 @@ class BlenderActorRenderMDHI(BlenderActor):
 
 
 class BlenderActorRenderLO(BlenderActor):
-    FAMILY = "ActorRender{}".format(TexturesFolder.LOW_DIR)
+    TYPENAME = "ActorRender{}".format(TexturesFolder.LOW_DIR)
     MATERIALS_OUTPUT_NAMES = [TexturesFolder.LOW_DIR, TexturesFolder.MIDDLE_DIR]
     TEXTURES_MAP_QUALITY = TexturesFolder.LOW_DIR
 
@@ -298,7 +299,7 @@ class BlenderActorRenderLO(BlenderActor):
 
 
 class BlenderActorRenderProxy(BlenderActor):
-    FAMILY = 'ActorRenderProxy'
+    TYPENAME = 'ActorRenderProxy'
     MATERIALS_OUTPUT_NAMES = [TexturesFolder.LOW_DIR, TexturesFolder.MIDDLE_DIR]
     TEXTURES_MAP_QUALITY = TexturesFolder.LOW_DIR
 
@@ -463,7 +464,8 @@ class MayaActor(MayaProduct):
             output_valid_path = output.get_direct_read_path()
             if output_valid_path and os.path.isdir(output_valid_path):
                 for image in os.listdir(output_valid_path):
-                    available_textures[image.rsplit('.', 1)[0].lower().replace('_', '')] = os.path.join(output_valid_path, image)
+                    available_textures[image.rsplit('.', 1)[0].lower().replace('_', '')] = os.path.join(
+                        output_valid_path, image)
 
         for node in cmds.ls(type='file'):
             path = cmds.getAttr("%s.fileTextureName" % node)
@@ -537,7 +539,7 @@ class MayaActor(MayaProduct):
 
 
 class MayaGeoActor(MayaActor):
-    FAMILY = 'ActorGEO'
+    TYPENAME = 'ActorGEO'
 
     @classmethod
     def type_name(cls):
@@ -567,7 +569,7 @@ class MayaGeoActor(MayaActor):
 
 
 class MayaAssemblyActor(MayaActor):
-    FAMILY = 'ActorAssembly_AD'
+    TYPENAME = 'ActorAssembly'
 
     @classmethod
     def type_name(cls):
@@ -575,7 +577,12 @@ class MayaAssemblyActor(MayaActor):
 
     def pre_make_product(self):
         from .setup import SetupTask, MayaAlembicBaked
-        product = self._asset.get_task_of_type(SetupTask).get_product_of_type(MayaAlembicBaked)
+        setup_task = self._asset.get_task_of_type(SetupTask)
+
+        if setup_task is None:
+            return
+
+        product = setup_task.get_product_of_type(MayaAlembicBaked)
         if product:
             self._task.inputs.add_input_from_product(product)
 
@@ -670,6 +677,7 @@ class ActorsChoices(flow.values.MultiChoiceValue):
 
         super(ActorsChoices, self).__init__(parent, name)
         self.choices_dict = OrderedDict([
+            (SceneDescriptionActor.type_name(), SceneDescriptionActor),
             (MayaAnimActor.type_name(), MayaAnimActor),
             (MayaLayoutActor.type_name(), MayaLayoutActor),
             (MayaGPUCacheActor.type_name(), MayaGPUCacheActor),
@@ -841,7 +849,6 @@ class ActorInputs(AssetInputs):
 
 
 class ActorSanityCheckJob(PythonLocalJob):
-
     _actor = flow.Parent(2)
     show_warnings = flow.Child(ShowWarning)
     show_formatted_log = flow.Child(ShowFormattedLog)
@@ -887,7 +894,6 @@ class ActorSanityCheckJob(PythonLocalJob):
 
 
 class SubmitSanityCheck(RunJobAction):
-
     _jobs = flow.Parent()
 
     def _configure_job(self, job, button):
@@ -904,7 +910,6 @@ class HTMLFile(File):
 
 
 class ActorSanityCheckJobs(SingleRunningJobs):
-
     _actor = flow.Parent()
 
     submit = flow.Child(SubmitSanityCheck)
@@ -920,6 +925,7 @@ class ActorSanityCheckJobs(SingleRunningJobs):
 
 class ActorizationTask(AssetProductTask):
     TYPENAME = 'Actorize'
+    TASK_SHORT_TYPE = "ACT"
     ICON = "actor"
 
     _last_check = flow.Param(0)

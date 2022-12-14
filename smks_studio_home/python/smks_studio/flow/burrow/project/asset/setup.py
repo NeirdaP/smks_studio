@@ -5,29 +5,24 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
-from smks_studio.flow.common.task.status import TaskTracker
-
-from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
-from smks_studio.flow.supa_nexus.dpa.file.product import Product
-
-from smks_studio.flow.common.file.maya import MayaBinaryScene
-
+from smks_kabaret.flow import indexed_relation
+from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
-
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
-from .asset_task import AssetInputs, AssetProductTask
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.file.maya import MayaBinaryScene
+from smks_studio.flow.common.task.status import TaskTracker
+from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
+from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from .actors import MayaGeoActor, MayaActor
+from .asset_task import AssetInputs, AssetProductTask
 from ...work_files.maya.setup import MayaSetupWork
-
-from smks_kabaret.flow import indexed_relation
 
 
 class MayaModAlembic(MayaAlembicBaked):
-    FAMILY = 'MeshExport'
+    TYPENAME = 'MeshExport'
 
     export_origin = flow.Param("Maya").ui(editable=False)
     scale_info = flow.Param(1).ui(editable=False)
@@ -288,6 +283,7 @@ class SetupTaskTracker(TaskTracker):
 class SetupTask(AssetProductTask):
     USE_ASSET_CASTING = True
     TYPENAME = 'Setup'
+    TASK_SHORT_TYPE = "RIG"
     ICON = 'setup'
     task_tracker = indexed_relation(flow.Child(SetupTaskTracker), 1)
 
@@ -359,13 +355,14 @@ class SetupTask(AssetProductTask):
 
 
 class MayaFacialWork(MayaSetupWork):
-    FAMILY = 'Facial'
+    TYPENAME = 'Facial'
     pass
 
 
 class FacialTask(AssetProductTask):
     USE_ASSET_CASTING = True
     TYPENAME = 'Facial'
+    TASK_SHORT_TYPE = 'FAC'
     ICON = 'facial'
 
     @classmethod
@@ -672,11 +669,8 @@ class MayaGPUCacheActor(MayaActor):
         return super(MayaGPUCacheActor, self)._injection_provider(slot_name, default_type)
 
     def build(self, job, worker):
-        import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import bake
-        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         self.file.add_to_versioning()

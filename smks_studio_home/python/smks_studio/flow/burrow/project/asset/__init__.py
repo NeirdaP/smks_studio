@@ -22,15 +22,19 @@ from smks_studio.flow.common.task.tasks import AddTask, TaskName
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssetsAction
 from smks_studio.utils.flow_utils import ActionMirror
 from .actors import ActorizationTask
+from .actors import ActorizationTask
+from .actors import ActorizationTask
 from .asset_task import AssetProductTask
+from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .ingest import IngestTask
+from .lookdev import BlenderLookdevTask, MayaLookdevTask
+from .lookdev import BlenderLookdevTask, MayaLookdevTask, MayaRenderActor
+from .lookdev import LookdevTask
 from .mod import ModTask
 from .role import AssetRoleValue, tooltip as role_tooltip
 from .setup import SetupTask, FacialTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
-from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .surfacing import SurfacingTask
 from ..casting import Casting
-from .lookdev import BlenderLookdevTask, MayaLookdevTask, MayaRenderActor
 
 
 class IngestAction(ActionMirror):
@@ -131,7 +135,6 @@ class OpenAssetProdTracker(OpenProdTracker):
 
 
 class AssetSourcesFolder(Browser):
-
     """
     Copied from smks_studio.flow.organ.project.bank.asset.AssetSourcesFolder
     """
@@ -200,7 +203,6 @@ class Asset(TasksGroupTask):
     ICON = "asset"
 
     TASKS_ORDER = {
-        IngestTask: 1,
         SetupTask: 50,
         FacialTask: 51,
         ModTask: 20,
@@ -251,13 +253,12 @@ class Asset(TasksGroupTask):
         lookdev_task_type = settings.get_lookdev_task_type()
 
         self.task_types = {
-            "Ingest": IngestTask,
-            "Setup": SetupTask,
-            "Mod": ModTask,
-            "Facial": FacialTask,
-            "Surfacing": SurfacingTask,
-            "Lookdev": lookdev_task_type,
-            "Actorize": ActorizationTask,
+            SetupTask.TYPENAME: SetupTask,
+            ModTask.TYPENAME: ModTask,
+            FacialTask.TYPENAME: FacialTask,
+            SurfacingTask.TYPENAME: SurfacingTask,
+            lookdev_task_type.TYPENAME: lookdev_task_type,
+            ActorizationTask.TYPENAME: ActorizationTask,
         }
 
         try:
@@ -355,7 +356,7 @@ class Asset(TasksGroupTask):
         pass
 
     def files_prefix(self):
-        return '%s_%s' % (self.ASSET_SHORT_TYPE, self.name())
+        return '{}_{}_{}'.format(self.root().project().name(), self.ASSET_SHORT_TYPE, self.name())
 
     def update_from_prod_tracker(self):
         """
@@ -1156,7 +1157,7 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         # TODO: Get Surfacing task OUT
         if get_textures_folder:
-            task_name = "Surfacing"
+            task_name = "Texturing"
             try:
                 surfacing_task = asset.get_task(task_name)
             except flow.MappedNameError:
@@ -1741,4 +1742,3 @@ class Assets(Tasks):
                     if result:
                         return result
         return None
-

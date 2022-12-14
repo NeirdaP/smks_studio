@@ -84,8 +84,6 @@ class TaskChoice(flow.values.ChoiceValue):
     def _compute_tasks(self):
         for task in self._tasks.mapped_items():
             self._tasks_dict[task.name()] = task
-            if task.name() == "Lookdev":
-                self.set_default_value(task.name())
         return self._tasks_dict
 
     def get_task(self):

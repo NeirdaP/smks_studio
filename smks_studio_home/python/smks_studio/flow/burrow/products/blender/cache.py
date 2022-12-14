@@ -4,8 +4,7 @@ from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
 
 
 class FXCacheProduct(FolderProduct):
-
-    FAMILY = 'Lighting'
+    TYPENAME = 'Lighting'
 
     generate_action = flow.Child(flow.Action).ui(hidden=True)
     files_list = flow.HashParam().ui(hidden=True)

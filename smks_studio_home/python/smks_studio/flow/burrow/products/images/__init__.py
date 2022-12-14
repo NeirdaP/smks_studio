@@ -332,7 +332,7 @@ class TexturesFolder(ReviewableFolder):
 
 
 class TexturesFolderProduct(FolderProduct):
-    FAMILY = 'Textures'
+    TYPENAME = 'Textures'
 
     generate_action = flow.Child(flow.Action).ui(hidden=True)
     generate_multi_resolutions_action = flow.Child(GenerateMultiResolutions).ui(label="Generate Multi Resolutions...")

@@ -214,7 +214,7 @@ class InitializeRenderProductFolderAction(SmksAction):
 
 
 class RenderProduct(FolderProduct):
-    FAMILY = 'Rendered'
+    TYPENAME = 'Rendered'
 
     publish = SmksRelative(default_type=flow.Action)
     open_with = flow.Child(OpenWithAction)
@@ -294,4 +294,3 @@ class BlenderLightingRenderProduct(RenderProduct):
 
 class BlenderLookdevRenderProduct(BlenderLightingRenderProduct):
     send_to_prod_tracker = flow.Child(SendLookdevRenderToProdTracker)
-

@@ -2,26 +2,28 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+
 from kabaret import flow
 
-from smks_studio.flow.burrow.products.blender import BlenderProduct
-from smks_studio.flow.burrow.project.asset.actors import MayaActor
-
-from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
-from smks_studio.flow.burrow.products.images.render import BlenderLookdevRenderProduct
-from smks_studio.flow.burrow.products.blender.attributes_json import BlenderAttributesJsonProduct
-from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
-from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
-from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
-from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
 from smks_kabaret.flow import indexed_relation
-from smks_studio.flow.common.task.status import TaskTracker
+from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
+from smks_studio.flow.burrow.products.blender import BlenderProduct
+from smks_studio.flow.burrow.products.blender.attributes_json import BlenderAttributesJsonProduct
+from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
+from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
+from smks_studio.flow.burrow.products.images.render import BlenderLookdevRenderProduct
+from smks_studio.flow.burrow.products.scene_description.blender import (
+    BlenderSceneDescription,
+)
+from smks_studio.flow.burrow.project.asset.actors import MayaActor
+from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
+from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
 from smks_studio.flow.burrow.work_files.maya.lookdev import MayaLookdevWork
+from smks_studio.flow.common.task.status import TaskTracker
 
 
 class LookdevBlenderProduct(BlenderProduct):
-    FAMILY = 'LookdevProduct'
+    TYPENAME = 'LookdevProduct'
 
     def build(self, job, worker):
         import bpy
@@ -86,7 +88,8 @@ class LookdevTaskTracker(TaskTracker):
 
 class MayaLookdevTask(AssetDispatcherTask):
     ICON = "lookdev"
-    TYPENAME = "Lookdev"
+    TYPENAME = "Shading"
+    TASK_SHORT_TYPE = "SHD"
 
     _asset = flow.Parent(2)
     task_tracker = indexed_relation(flow.Child(LookdevTaskTracker), 1)
@@ -113,7 +116,8 @@ class BlenderLookdevTask(AssetDispatcherTask):
     task_tracker = indexed_relation(flow.Child(LookdevTaskTracker), 1)
 
     LOOKDEV_INPUT = "LookdevSet"
-    TYPENAME = "Lookdev"
+    TYPENAME = "Shading"
+    TASK_SHORT_TYPE = "SHD"
 
     def __init__(self, parent, name):
         from . import SetTask

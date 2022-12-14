@@ -9,7 +9,7 @@ class SceneDescriptionJson(Product):
     """
 
     INGEST_PRIORITY = 300
-    FAMILY = 'SceneDescription'
+    TYPENAME = 'SceneDescription'
     asset = flow.Parent(4)
     task = flow.Parent(2)
 
@@ -82,7 +82,7 @@ class SceneDescriptionJson(Product):
                 sd["casting"][reference_id] = self.get_asset_info(reference_id, casted.name())
             except RuntimeError:
                 raise RuntimeError(reference_id + " is invalid in the scene")
-            
+
             if not sd["casting"][reference_id]:
                 worker.warning("Cannot find any object corresponding to %s" % reference_id)
 
