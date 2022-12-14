@@ -25,51 +25,6 @@ from ..casting.asset_actor_input import AssetActorInput
 from ..dispatcher import DispatcherTaskMixin
 
 
-class AddAssetAsInputConnectAction(flow.ConnectAction):
-
-    _inputs = flow.Parent()
-
-    def accept_label(self, objects, urls):
-        from ..asset import Asset
-        from ..casting import CastingItem
-
-        files = []
-        for o in objects:
-            if isinstance(o, Asset) or isinstance(o, CastingItem):
-                files.append(o)
-        if files:
-            return "Add %i assets" % len(files)
-        return None
-
-    def run(self, objects, urls):
-        from ..asset import Asset
-        from ..casting import CastingItem
-
-        for asset in objects:
-            cast_id = None
-            if isinstance(asset, CastingItem):
-                cast_id = asset.cast_id.get()
-                asset = asset.asset.get()
-            if not isinstance(asset, Asset):
-                continue
-            self._inputs.add_input_from_asset(asset, cast_id)
-        self._inputs.touch()
-
-
-class UpdateInputsFromCastingAction(SmksAction):
-
-    _inputs = flow.Parent()
-    _task = flow.Parent(2)
-    _shot = flow.Parent(4)
-
-    def allow_context(self, context):
-        return self._task.enabled_casting_actor_types() and self._shot.casting.mapped_names()
-
-    def run(self, button):
-        self._inputs.update_from_casting()
-        self._inputs.touch()
-
-
 class BurninOptions(flow.values.MultiChoiceValue):
 
     _bab = flow.Parent(2)
