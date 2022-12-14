@@ -51,7 +51,7 @@ class SubstanceWork(Work):
 
         super(SubstanceWork, self).build(job, worker)
         project = self.root().project()
-        base_file = project.common_resources.surfacing_base_file.get_direct_read_path()
+        base_file = project.common_resources.texturing_base_file.get_direct_read_path()
         shutil.copyfile(base_file, self.file.working_path())
         if job.do_publish.get():
             self.file.do_publish("Initialize", job.do_validate.get())

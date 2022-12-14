@@ -10,20 +10,20 @@ from smks_studio.flow.burrow.products.asset_description.blender import BlenderAs
 from smks_studio.flow.burrow.products.blender import BlenderProduct
 from smks_studio.flow.burrow.products.blender.attributes_json import BlenderAttributesJsonProduct
 from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
-from smks_studio.flow.burrow.products.images.render import BlenderLookdevRenderProduct
+from smks_studio.flow.burrow.products.blender.texturing import BlenderFBXforSubstance
+from smks_studio.flow.burrow.products.images.render import BlenderShadingRenderProduct
 from smks_studio.flow.burrow.products.scene_description.blender import (
     BlenderSceneDescription,
 )
 from smks_studio.flow.burrow.project.asset.actors import MayaActor
 from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
-from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
-from smks_studio.flow.burrow.work_files.maya.lookdev import MayaLookdevWork
+from smks_studio.flow.burrow.work_files.blender.shading import BlenderShadingWork
+from smks_studio.flow.burrow.work_files.maya.shading import MayaShadingWork
 from smks_studio.flow.common.task.status import TaskTracker
 
 
-class LookdevBlenderProduct(BlenderProduct):
-    TYPENAME = 'LookdevProduct'
+class ShadingBlenderProduct(BlenderProduct):
+    TYPENAME = 'ShadingProduct'
 
     def build(self, job, worker):
         import bpy
@@ -49,7 +49,7 @@ class LookdevBlenderProduct(BlenderProduct):
 
         for object in bpy.data.objects:
             if ("%s:ROOT" % self._asset.name()) in object.name:
-                object["Lookdev_Version"] = version
+                object["Shading_Version"] = version
                 utils.set_maya_name_attribute([object])
             if ":" not in object.name:
                 object.name = default_namespace + object.name
@@ -77,55 +77,55 @@ class LookdevBlenderProduct(BlenderProduct):
             self.file.do_publish(message, job.do_validate.get())
 
 
-class LookdevTaskTracker(TaskTracker):
+class ShadingTaskTracker(TaskTracker):
 
     def tracked_task_names(self):
         prod_tracker = self.root().project().admin.production_tracker
-        lookdev = prod_tracker.lookdev_task_name.get()
+        shading = prod_tracker.shading_task_name.get()
 
-        return [lookdev]
+        return [shading]
 
 
-class MayaLookdevTask(AssetDispatcherTask):
-    ICON = "lookdev"
+class MayaShadingTask(AssetDispatcherTask):
+    ICON = "shading"
     TYPENAME = "Shading"
     TASK_SHORT_TYPE = "SHD"
 
     _asset = flow.Parent(2)
-    task_tracker = indexed_relation(flow.Child(LookdevTaskTracker), 1)
+    task_tracker = indexed_relation(flow.Child(ShadingTaskTracker), 1)
 
     def available_work_types(self):
-        return [MayaLookdevWork]
+        return [MayaShadingWork]
 
     def get_default_work_type(self, for_basename=''):
-        return MayaLookdevWork
+        return MayaShadingWork
 
     def available_product_types(self):
         return [MayaRenderActor]
 
     def on_validate(self, validated):
-        super(MayaLookdevTask, self).on_validate(validated)
-        if isinstance(validated, MayaLookdevWork):
+        super(MayaShadingTask, self).on_validate(validated)
+        if isinstance(validated, MayaShadingWork):
             self.ensure_product_from_work(validated, MayaRenderActor)
 
 
-class BlenderLookdevTask(AssetDispatcherTask):
-    ICON = "lookdev"
+class BlenderShadingTask(AssetDispatcherTask):
+    ICON = "shading"
 
     _asset = flow.Parent(2)
-    task_tracker = indexed_relation(flow.Child(LookdevTaskTracker), 1)
+    task_tracker = indexed_relation(flow.Child(ShadingTaskTracker), 1)
 
-    LOOKDEV_INPUT = "LookdevSet"
+    SHADING_INPUT = "ShadingSet"
     TYPENAME = "Shading"
     TASK_SHORT_TYPE = "SHD"
 
     def __init__(self, parent, name):
         from . import SetTask
 
-        super(BlenderLookdevTask, self).__init__(parent, name)
+        super(BlenderShadingTask, self).__init__(parent, name)
 
         if not len(self.works.mapped_names()):
-            self.works.add('', BlenderLookdevWork)
+            self.works.add('', BlenderShadingWork)
 
         if isinstance(self._asset, SetTask):
             self.get_product_of_type(BlenderSceneDescription, create=True)
@@ -149,25 +149,25 @@ class BlenderLookdevTask(AssetDispatcherTask):
         ]
 
     def available_work_types(self):
-        return [BlenderLookdevWork]
+        return [BlenderShadingWork]
 
     def get_default_work_type(self, for_basename=''):
         main_dcc = self.root().project().settings.global_settings.main_dcc.get()
-        return globals()["{}LookdevWork".format(main_dcc.capitalize())]
+        return globals()["{}ShadingWork".format(main_dcc.capitalize())]
 
     def get_default_product_type(self):
         from . import SetTask
         if isinstance(self._asset, SetTask):
             return BlenderSceneDescription
         else:
-            return LookdevBlenderProduct
+            return ShadingBlenderProduct
 
     def available_product_types(self):
-        return [BlenderFBXforSubstance, BlenderModellingFBX, BlenderLookdevRenderProduct,
-                LookdevBlenderProduct, BlenderSceneDescription, BlenderAttributesJsonProduct]
+        return [BlenderFBXforSubstance, BlenderModellingFBX, BlenderShadingRenderProduct,
+                ShadingBlenderProduct, BlenderSceneDescription, BlenderAttributesJsonProduct]
 
-    def _create_lookdev_outputs(self, from_work):
-        self.ensure_product_from_work(from_work, LookdevBlenderProduct, wait_timeout=7)
+    def _create_shading_outputs(self, from_work):
+        self.ensure_product_from_work(from_work, ShadingBlenderProduct, wait_timeout=7)
         self.ensure_product_from_work(from_work, BlenderModellingFBX, wait_timeout=8)
 
     def on_validate(self, validated):
@@ -183,18 +183,18 @@ class BlenderLookdevTask(AssetDispatcherTask):
             SceneDescriptionActor,
         )
 
-        super(BlenderLookdevTask, self).on_validate(validated)
+        super(BlenderShadingTask, self).on_validate(validated)
         if isinstance(self._asset, SetTask):
-            if isinstance(validated, BlenderLookdevWork):
+            if isinstance(validated, BlenderShadingWork):
                 self.ensure_product_from_work(validated, BlenderSceneDescription, wait_timeout=2)
             if isinstance(validated, BlenderSceneDescription):
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
                 actor_task.ensure_product_from_work(validated, SceneDescriptionActor, wait_timeout=2)
         else:
-            if isinstance(validated, BlenderLookdevWork):
-                thread = threading.Thread(target=self._create_lookdev_outputs, args=[validated])
+            if isinstance(validated, BlenderShadingWork):
+                thread = threading.Thread(target=self._create_shading_outputs, args=[validated])
                 thread.start()
-            elif isinstance(validated, LookdevBlenderProduct):
+            elif isinstance(validated, ShadingBlenderProduct):
                 self.ensure_product_from_work(validated, BlenderAssetDescription)
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
                 actor_task.add_actors([BlenderActorRenderHI,
@@ -216,7 +216,7 @@ class BlenderLookdevTask(AssetDispatcherTask):
         return basename
 
 
-class LookdevTask(BlenderLookdevTask):
+class ShadingTask(BlenderShadingTask):
     pass
 
 

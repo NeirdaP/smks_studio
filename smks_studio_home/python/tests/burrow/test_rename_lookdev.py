@@ -1,9 +1,8 @@
 import pytest
 
 from smks_studio.flow.burrow.project.asset import Asset
-from smks_studio.flow.burrow.project.asset import MayaLookdevTask
-from smks_studio.flow.burrow.project.asset.lookdev import BlenderLookdevTask
-from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
+from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask, BlenderShadingTask
+from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
 from smks_studio.flow.common.task.tasks import AddTask
 
 
@@ -17,7 +16,7 @@ def run_add_task_action_for(asset: Asset, name: str) -> None:
     add_task.run("")
 
 
-@pytest.mark.parametrize("lookdev_type", [MayaLookdevTask, BlenderLookdevTask])
+@pytest.mark.parametrize("lookdev_type", [MayaShadingTask, BlenderShadingTask])
 def test_rename_lookdev_to_shading(any_asset, lookdev_type):
     """
     Renaming Lookdev -> Shading
@@ -37,9 +36,9 @@ def test_rename_surfacing_to_texturing(any_asset):
     """
     Renaming Surfacing -> Texturing
     """
-    type_name = SurfacingTask.TYPENAME
+    type_name = TexturingTask.TYPENAME
     assert type_name == "Texturing"
-    assert SurfacingTask.TASK_SHORT_TYPE == "TEX"
+    assert TexturingTask.TASK_SHORT_TYPE == "TEX"
 
     run_add_task_action_for(any_asset, type_name)
     assert any_asset.get_task(type_name).name() == type_name

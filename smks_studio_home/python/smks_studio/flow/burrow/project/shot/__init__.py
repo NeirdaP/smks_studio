@@ -1601,7 +1601,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
         cameras = flow.BoolParam()
 
     with flow.group("Post process"):
-        # force_surfacing = flow.BoolParam()
+        # force_texturing = flow.BoolParam()
         force_relative_paths = flow.BoolParam()
         force_import_camera_from_ref = flow.BoolParam()
         validate_delivery = flow.BoolParam()
@@ -1675,7 +1675,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.asset import SetTask
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask, MayaActor
-        from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
+        from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
         from smks_studio.flow.common.dcc_scripts.maya import mayapy_subprocess
 
@@ -1694,10 +1694,10 @@ class MakeAnimaDelivery(CopyAssetsAction):
                     continue
                 asset_dependencies.add(asset)
 
-                # add surfacing
-                surfacing_task = asset.get_task_of_type(SurfacingTask)
-                if surfacing_task:
-                    for output in surfacing_task.outputs.mapped_items():
+                # add texturing
+                texturing_task = asset.get_task_of_type(TexturingTask)
+                if texturing_task:
+                    for output in texturing_task.outputs.mapped_items():
                         if output.file.is_versioned():
                             to_copy.add(output.get_direct_read_path(None))
                         else:
