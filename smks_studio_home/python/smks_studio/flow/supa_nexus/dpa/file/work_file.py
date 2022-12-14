@@ -101,7 +101,7 @@ class InitializeAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        return self._work.initialize(do_publish=self.publish.get(), do_validate=self.validate.get())
+        self._work.initialize(do_publish=self.publish.get(), do_validate=self.validate.get())
 
 
 class EditFile(ActionMirror):
