@@ -309,7 +309,7 @@ class Asset(TasksGroupTask):
             task = self.get_task_of_type(task_type=ModTask)
         elif relation is Asset.open_texturing:
             task = self.get_task_of_type(task_type=TexturingTask)
-        elif relation is Asset.open_setup:
+        elif relation is Asset.open_rig:
             task = self.get_task_of_type(task_type=RigTask)
         elif relation is Asset.open_shading:
             task = self.get_task_of_type(task_type=BlenderShadingTask)

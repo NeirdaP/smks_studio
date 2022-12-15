@@ -268,16 +268,16 @@ class AddForRigInput(SmksAction):
 
 
 class RigInputs(AssetInputs):
-    add_for_setup_input = flow.Child(AddForRigInput)
+    add_for_rig_input = flow.Child(AddForRigInput)
 
 
 class RigTaskTracker(TaskTracker):
 
     def tracked_task_names(self):
         prod_tracker = self.root().project().admin.production_tracker
-        setup = prod_tracker.rig_task_name.get()
+        rig = prod_tracker.rig_task_name.get()
 
-        return [setup]
+        return [rig]
 
 
 class RigTask(AssetProductTask):
