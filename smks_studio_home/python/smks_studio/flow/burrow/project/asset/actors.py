@@ -1054,11 +1054,11 @@ class ActorizationTask(AssetProductTask):
                 if id != root_id:
                     warnings.append("Blender object %s ID does not match to root ID (%03d)" % (name, root_id))
 
-    def check_c_rig_add(self, setup_description, warnings):
+    def check_c_rig_add(self, rig_description, warnings):
         setup_attributes = set()
-        if "extra" not in setup_description:
+        if "extra" not in rig_description:
             return
-        maya_c_rig_adds = setup_description["extra"].get("controllers", dict())
+        maya_c_rig_adds = rig_description["extra"].get("controllers", dict())
         if maya_c_rig_adds:
             for c_rig_add, data in maya_c_rig_adds.items():
                 for attr, value in data['user_attributes'].items():
@@ -1067,7 +1067,7 @@ class ActorizationTask(AssetProductTask):
             if not setup_attributes:
                 warnings.append("Cannot find any C Rig Add attributes in Maya Setup !")
             else:
-                blender_c_rig_adds = setup_description["extra"].get("controllers", dict())
+                blender_c_rig_adds = rig_description["extra"].get("controllers", dict())
                 for c_rig_add, data in blender_c_rig_adds.items():
                     for attr, value in data['user_attributes'].items():
                         maya_attr = attr.split('__')[0]
@@ -1082,13 +1082,13 @@ class ActorizationTask(AssetProductTask):
         import json
 
         shading_description = self.get_product_of_type(BlenderAssetDescription)
-        setup_description = self.get_product_of_type(MayaAssetDescription)
+        rig_description = self.get_product_of_type(MayaAssetDescription)
 
-        if not shading_description or not setup_description:
+        if not shading_description or not rig_description:
             return
 
         shading_path = shading_description.get_direct_read_path()
-        setup_path = setup_description.get_direct_read_path()
+        setup_path = rig_description.get_direct_read_path()
         if not os.path.isfile(shading_path):
             return
         if not os.path.isfile(setup_path):
@@ -1100,17 +1100,17 @@ class ActorizationTask(AssetProductTask):
             shading_description = json.load(fp)
 
         with open(setup_path) as fp:
-            setup_description = json.load(fp)
+            rig_description = json.load(fp)
 
-        self.check_textures(setup_description, "Maya", warnings)
+        self.check_textures(rig_description, "Maya", warnings)
         self.check_textures(shading_description, "Blender", warnings, check_lo=False)
 
         setup_meshes = set(
             mesh['shape'].rsplit(':', 1)[-1].lower().replace('_', '').replace('-', '')
-            for mesh in setup_description.get("meshes", dict()).values() if 'shape' in mesh
+            for mesh in rig_description.get("meshes", dict()).values() if 'shape' in mesh
         )
 
-        if not setup_description["meshes"]:
+        if not rig_description["meshes"]:
             if not isinstance(self._asset, LibraryTask):
                 warnings.append("Cannot find any mesh in Maya Setup ! (Please check BKSN)")
         else:
@@ -1132,7 +1132,7 @@ class ActorizationTask(AssetProductTask):
                     warnings.append("Too many match for Blender object %s (maya_name: %s, short_name: %s) in Maya !"
                                     "\n\t%s" % (mesh_name, user_attributes["maya_name"], maya_name, ', '.join(match)))
 
-        self.check_c_rig_add(setup_description, warnings)
+        self.check_c_rig_add(rig_description, warnings)
         self.check_blender_root_and_ids(shading_description, warnings)
 
         if warnings:
