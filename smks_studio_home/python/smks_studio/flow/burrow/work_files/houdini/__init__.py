@@ -8,7 +8,7 @@ from smks_studio.flow.burrow.products.maya.baked import CameraBaked, MayaActorLa
 from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
 from smks_studio.flow.burrow.products.scene_description.houdini import HoudiniSceneDescription
 from smks_studio.flow.burrow.project.asset import MayaLayoutActor, MayaGPUActor
-from smks_studio.flow.burrow.project.asset.setup import MayaGPUCacheActor
+from smks_studio.flow.burrow.project.asset.rig import MayaGPUCacheActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.action.houdini_client_actions import HoudiniContext

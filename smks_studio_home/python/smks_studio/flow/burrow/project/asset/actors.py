@@ -576,20 +576,20 @@ class MayaAssemblyActor(MayaActor):
         return "Maya Assembly"
 
     def pre_make_product(self):
-        from .setup import SetupTask, MayaAlembicBaked
-        setup_task = self._asset.get_task_of_type(SetupTask)
+        from .rig import RigTask, MayaAlembicBaked
+        rig_task = self._asset.get_task_of_type(RigTask)
 
-        if setup_task is None:
+        if rig_task is None:
             return
 
-        product = setup_task.get_product_of_type(MayaAlembicBaked)
+        product = rig_task.get_product_of_type(MayaAlembicBaked)
         if product:
             self._task.inputs.add_input_from_product(product)
 
     def build(self, job, worker):
         import maya.cmds as cmds
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-        from .setup import MayaAlembicBaked
+        from .rig import MayaAlembicBaked
 
         super(MayaProduct, self).build(job, worker)
         job.set_progress(0, 100, "Initialize")
@@ -630,13 +630,13 @@ class SceneDescriptionActor(SceneDescriptionJson):
 
     def pre_make_product(self):
         from smks_studio.utils.file import file_modification_date
-        from .setup import SetupTask
+        from .rig import RigTask
         from .shading import BlenderShadingTask
 
         shading_task = self._asset.get_task_of_type(BlenderShadingTask)
         product_l = shading_task.get_product_of_type(SceneDescriptionJson) if shading_task else None
-        setup_task = self._asset.get_task_of_type(SetupTask)
-        product_s = setup_task.get_product_of_type(SceneDescriptionJson) if setup_task else None
+        rig_task = self._asset.get_task_of_type(RigTask)
+        product_s = rig_task.get_product_of_type(SceneDescriptionJson) if rig_task else None
 
         product = None
         file_date = 0
@@ -672,7 +672,7 @@ class SceneDescriptionActor(SceneDescriptionJson):
 class ActorsChoices(flow.values.MultiChoiceValue):
 
     def __init__(self, parent, name):
-        from .setup import MayaLayoutActor, MayaAnimActor, MayaGPUActor, MayaGPUCacheActor
+        from .rig import MayaLayoutActor, MayaAnimActor, MayaGPUActor, MayaGPUCacheActor
         from .shading import MayaRenderActor
 
         super(ActorsChoices, self).__init__(parent, name)

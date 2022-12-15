@@ -246,7 +246,7 @@ class ProdTrackerSettings(SmksObject):
     compositing_task_name = flow.Param("Compositing")
     compositing_render_task_name = flow.Param("Render Compositing")
     shading_task_name = flow.Param("Shading")
-    setup_task_name = flow.Param("Setup")
+    rig_task_name = flow.Param("Rig")
     modeling_task_name = flow.Param("Modeling")
     texturing_task_name = flow.Param("Texturing")
 
@@ -276,7 +276,7 @@ class ProdTrackerSettings(SmksObject):
         from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask
         from smks_studio.flow.burrow.project.shot.comp import CompTask
         from smks_studio.flow.burrow.project.asset.shading import BlenderShadingTask
-        from smks_studio.flow.burrow.project.asset.setup import SetupTask
+        from smks_studio.flow.burrow.project.asset.rig import RigTask
         from smks_studio.flow.burrow.project.asset.mod import ModTask
         from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
 
@@ -293,7 +293,7 @@ class ProdTrackerSettings(SmksObject):
             self.compositing_task_name.get(): CompTask.TYPENAME,
             self.compositing_render_task_name.get(): CompTask.TYPENAME,
             self.shading_task_name.get(): BlenderShadingTask.TYPENAME,
-            self.setup_task_name.get(): SetupTask.TYPENAME,
+            self.rig_task_name.get(): RigTask.TYPENAME,
             self.modeling_task_name.get(): ModTask.TYPENAME,
             self.texturing_task_name.get(): TexturingTask.TYPENAME
         }

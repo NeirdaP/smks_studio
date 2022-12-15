@@ -9,7 +9,7 @@ from .asset_task import AssetTask, MayaTaskScene
 from smks_studio.flow.common.jobs.local_job import RunJobAction, SingleRunningJobs, MayaLocalJob
 from smks_studio.utils.flow_utils import ActionMirror
 
-from smks_studio.flow.organ.project.shared.crowd import CrowdSetupContext
+from smks_studio.flow.organ.project.shared.crowd import CrowdRigContext
 
 from smks_studio.flow.common.file.golaem import GolaemChar, GolaemMod, GolaemMotionMapping
 
@@ -41,7 +41,7 @@ class InitializeCrowdActionShortcut(ActionMirror):
         self.set_mirrored_action(self._crowd.scene.initialize)
 
 
-class InitializeCrowdSetupAction(RunJobAction):
+class InitializeCrowdRigAction(RunJobAction):
     """
     Button to initialize Crowd Setup scene
     """
@@ -69,7 +69,7 @@ class InitializeCrowdSetupAction(RunJobAction):
         pass
 
 
-class InitCrowdSetupJob(MayaLocalJob):
+class InitCrowdRigJob(MayaLocalJob):
     """
     Job that initialize Crowd Setup scene
     Import in reference the crowd anim scene of the asset
@@ -110,27 +110,27 @@ class InitCrowdSetupJob(MayaLocalJob):
         return self._crowd.asset.shad_anim.for_anim_scene.get_valid_filename().replace('\\', '/')
 
 
-class InitCrowdSetupJobs(SingleRunningJobs):
+class InitCrowdRigJobs(SingleRunningJobs):
     """
     Initialize Crowd Setup Jobs
     """
 
     @classmethod
     def mapped_type(cls):
-        return InitCrowdSetupJob
+        return InitCrowdRigJob
 
 
-class CrowdSetupMayaScene(MayaTaskScene):
+class CrowdRigMayaScene(MayaTaskScene):
     """
     Crowd Setup Scene
     Imports in reference For Anim scene when initialized
     """
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd/crowd-setup?authuser=3"
-    initialize = flow.Child(InitializeCrowdSetupAction)
-    init_jobs = flow.Child(InitCrowdSetupJobs).ui(hidden=True)
+    initialize = flow.Child(InitializeCrowdRigAction)
+    init_jobs = flow.Child(InitCrowdRigJobs).ui(hidden=True)
 
 
-class CrowdSetup(AssetTask):
+class CrowdRig(AssetTask):
     """
     Crowd Setup Task
     Containing:
@@ -144,7 +144,7 @@ class CrowdSetup(AssetTask):
     ICON = "crowd_setup"
 
     asset = flow.Parent(2).ui(hidden=True)
-    scene = flow.Child(CrowdSetupMayaScene)
+    scene = flow.Child(CrowdRigMayaScene)
     for_crowd = flow.Child(ForCrowd)
     with flow.group("Golaem Files"):
         golaem_character = flow.Child(GolaemChar)
@@ -153,7 +153,7 @@ class CrowdSetup(AssetTask):
 
     open_scene_shortcut = flow.Child(OpenSceneAction).ui(label="Open Scene")
     init_shortcut = flow.Child(InitializeCrowdActionShortcut)
-    tools = flow.Child(CrowdSetupContext).ui(hidden=True)
+    tools = flow.Child(CrowdRigContext).ui(hidden=True)
 
     @classmethod
     def departments(cls):
@@ -199,7 +199,7 @@ class CrowdSetup(AssetTask):
         return self.for_crowd.scene.get_valid_filename()
 
     def on_validate(self, rvs_file):
-        super(CrowdSetup, self).on_validate(rvs_file)
+        super(CrowdRig, self).on_validate(rvs_file)
 
         if rvs_file is self.scene:
 

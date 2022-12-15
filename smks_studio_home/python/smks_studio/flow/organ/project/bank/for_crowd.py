@@ -11,7 +11,7 @@ from smks_studio.flow.organ.project.bank.asset_task import MayaTaskScene
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from smks_studio.utils.flow_utils import ActionMirror
 
-from ..shared.crowd import CrowdSetupContext
+from ..shared.crowd import CrowdRigContext
 
 
 class InitForCrowdSceneJob(MayaLocalJob):
@@ -118,7 +118,7 @@ class ForCrowdScene(MayaTaskScene):
     init_jobs = flow.Child(InitForCrowdSceneJobs).ui(hidden=True)
 
 
-class ForCrowdContext(CrowdSetupContext):
+class ForCrowdContext(CrowdRigContext):
     """
     Tools for For Crowd
     """
