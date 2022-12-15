@@ -371,8 +371,7 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
             if isinstance(child, SmksObject) or isinstance(child, SmksAction) or isinstance(child, SmksMap):
                 child._destroy()
             elif isinstance(child, flow.values.Value):
-                if hasattr(child._mng.value_store, "_db"):
-                    child._mng.value_store._db.delete(child._mng.value_store._key(child.oid()))
+                child._mng.value_store.delete(child.oid())
 
     def __repr__(self):
         return "%s <%s>" % (self.__class__.__name__, self.name())
@@ -526,8 +525,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
             if isinstance(child, SmksObject) or isinstance(child, SmksAction) or isinstance(child, SmksMap):
                 child._destroy()
             elif isinstance(child, flow.values.Value):
-                if hasattr(child._mng.value_store, "_db"):
-                    child._mng.value_store._db.delete(child._mng.value_store._key(child.oid()))
+                child._mng.value_store.delete(child.oid())
 
     def needs_dialog(self):
         return bool(self.DEFAULT_MESSAGE)
@@ -686,7 +684,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
             if isinstance(child, SmksObject) or isinstance(child, SmksAction) or isinstance(child, SmksMap):
                 child._destroy()
             elif isinstance(child, flow.values.Value):
-                child._mng.value_store._db.delete(child._mng.value_store._key(child.oid()))
+                child._mng.value_store.delete(child.oid())
 
     def remove(self, name):
         object = self.get_mapped(name)

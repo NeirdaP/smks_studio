@@ -152,7 +152,7 @@ class Current_User(Cmd):
 
     def _execute(self):
         user = self.actor().current_user()
-        return user.info()
+        return None if not user else user.info()
 
 
 @SmksFlowCmds.cmd

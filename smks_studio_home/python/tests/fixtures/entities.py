@@ -44,6 +44,9 @@ def create_project(
     if tmp_store_path:
         burrow_project.store.set(tmp_store_path)
 
+    # Set the main DCC
+    burrow_project.settings.global_settings.main_dcc.set("MAYA")
+
     return burrow_project
 
 
@@ -82,14 +85,14 @@ def sequence(film) -> Sequence:
 @pytest.fixture
 def shot(sequence) -> Shot:
     shot = sequence.shots.add(nomenclature.SHOT_NAME)
-    shot.tasks.empty()
+    shot.tasks.clear()
     return shot
 
 
 @pytest.fixture
 def new_set(project) -> Set:
     n_set = project.sets.add(nomenclature.SET_NAME)
-    n_set.tasks.empty()
+    n_set.tasks.clear()
     return n_set
 
 
@@ -101,5 +104,5 @@ def any_asset(project) -> Asset:
         PropTask,
     )
 
-    asset.tasks.empty()
+    asset.tasks.clear()
     return asset
