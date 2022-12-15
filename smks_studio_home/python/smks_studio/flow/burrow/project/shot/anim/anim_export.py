@@ -8,7 +8,7 @@ import os
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction, SmksObject
-from smks_kabaret.utils import find_optional_closest_parent_of_type
+from smks_kabaret.utils import find_closest_parent_of_type
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import (
@@ -162,7 +162,7 @@ class BakeJob(MayaLocalJob):
         worker.set_progress(0, max, 'Opening Scene')
         maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
 
-        parent = find_optional_closest_parent_of_type(self, [Shot, Set])
+        parent = find_closest_parent_of_type(self, (Shot, Set))
 
         shot_range = [1, 1]
         if isinstance(parent, Shot):

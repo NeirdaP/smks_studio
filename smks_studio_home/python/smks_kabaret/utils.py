@@ -59,32 +59,22 @@ def find_attr_in_parents(start_object, attribute_name, level=-1):
     return None
 
 
-def find_closest_parent_of_type(current, object_type):
+def find_closest_parent_of_type(current, object_types):
     """
     Recursively finds the closest parent of the specified type in the flow hierarchy
     Useful to reuse components in different depth so that you can still get the same parent
+
+    object_types can be a single type or a tuple of types
     """
     parent = current._mng.parent
 
     if parent:
-        if isinstance(parent, object_type):
+        if isinstance(parent, object_types):
             return parent
-        return find_closest_parent_of_type(parent, object_type)
+        return find_closest_parent_of_type(parent, object_types)
 
     return None
 
-
-def find_optional_closest_parent_of_type(current, object_types):
-    """
-    Same as find_closest_parent_of_type but you can provide multiple types
-    and it will return the first that matches
-
-    Example: find_optional_closest_parent_of_type(self, [Shot, Asset]) -> CharAsset
-    """
-    for object_type in object_types:
-        found = find_closest_parent_of_type(current, object_type)
-        if found:
-            return found
 
 def inherited(method):
     def inherited_method(*args, **kwargs):
