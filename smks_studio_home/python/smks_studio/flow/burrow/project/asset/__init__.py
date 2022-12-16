@@ -35,6 +35,7 @@ from .role import AssetRoleValue, tooltip as role_tooltip
 from .setup import SetupTask, FacialTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
 from .surfacing import SurfacingTask
 from ..casting import Casting
+from ..entity import Entity
 
 
 class IngestAction(ActionMirror):
@@ -187,7 +188,7 @@ class ChangePack(SmksAction):
             self._asset.root().project().assets.touch()
 
 
-class Asset(TasksGroupTask):
+class Asset(Entity):
     """
     Asset Object
 

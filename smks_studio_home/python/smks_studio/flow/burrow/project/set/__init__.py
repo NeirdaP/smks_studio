@@ -1,6 +1,7 @@
 from kabaret import flow
 
 from smks_studio.flow.burrow.project.casting import Casting
+from smks_studio.flow.burrow.project.entity import EntityWithMontage
 from smks_studio.flow.burrow.project.set.dress import SetDressTask
 from smks_studio.flow.burrow.project.set.lighting import MayaPreLightingSetTask
 from smks_studio.flow.burrow.project.shot import MayaPreLightingTask, MayaLightingTask
@@ -27,7 +28,7 @@ class SetCasting(Casting):
     pass
 
 
-class Set(TasksGroupTask):
+class Set(EntityWithMontage):
     ICON = "set"
     TYPENAME = "Set"
 
@@ -67,6 +68,9 @@ class Set(TasksGroupTask):
 
     def available_task_types(self):
         return self.task_types
+
+    def get_range_with_preroll(self):
+        return 1, 1
 
 
 class AddSet(AddTask):

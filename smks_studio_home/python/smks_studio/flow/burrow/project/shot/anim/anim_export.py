@@ -163,10 +163,7 @@ class BakeJob(MayaLocalJob):
         maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
 
         parent = find_closest_parent_of_type(self, (Shot, Set))
-
-        shot_range = [1, 1]
-        if isinstance(parent, Shot):
-            shot_range = parent.get_range_with_preroll()
+        montage_range = parent.get_range_with_preroll()
 
         if self.parallel.get():
             maya_utils.switch_eval_mode("parallel")
@@ -193,7 +190,7 @@ class BakeJob(MayaLocalJob):
             product.file.add_to_versioning()
 
             # EXPORT ABC
-            worker.set_progress(1 + n, max, 'Exporting alembic {} from {} to {}.'.format(namespace, shot_range[0], shot_range[1]))
+            worker.set_progress(1 + n, max, 'Exporting alembic {} from {} to {}.'.format(namespace, montage_range[0], montage_range[1]))
 
             product.export()
             product.do_publish("Product Generation", True)

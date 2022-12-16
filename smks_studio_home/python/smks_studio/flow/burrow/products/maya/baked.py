@@ -176,6 +176,7 @@ class MayaActorGPUBaked(MayaAnimBaked):
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.shot import Shot
+        from smks_studio.flow.burrow.project.set import Set
 
         source = self.main_source.get()
 
@@ -183,14 +184,14 @@ class MayaActorGPUBaked(MayaAnimBaked):
 
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
 
-        if find_closest_parent_of_type(self, Shot):
-            range_with_preroll = self._shot.get_range_with_preroll()
+        parent = find_closest_parent_of_type(self, (Shot, Set))
+        range_with_preroll = parent.get_range_with_preroll()
 
-            worker.set_progress(1, 2, "Exporting alembic GPU caches from {} to {}.".format(
-                    range_with_preroll[0],
-                    range_with_preroll[1]
-                )
+        worker.set_progress(1, 2, "Exporting alembic GPU caches from {} to {}.".format(
+                range_with_preroll[0],
+                range_with_preroll[1]
             )
+        )
 
         self.export()
         worker.set_progress(2, 2, "Publishing Bake.")
@@ -200,15 +201,15 @@ class MayaActorGPUBaked(MayaAnimBaked):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
         from smks_studio.flow.burrow.project.shot import Shot
+        from smks_studio.flow.burrow.project.set import Set
 
         self.link_assets()
 
         gpus = [maya_utils.cmds.listRelatives(
             gpu_node, p=True, f=True)[0] for gpu_node in maya_utils.cmds.ls(type="gpuCache")]
 
-        export_range = (1, 1)
-        if find_closest_parent_of_type(self, Shot):
-            export_range = self._task.get_shot().get_range_with_preroll()
+        parent = find_closest_parent_of_type(self, (Shot, Set))
+        export_range = parent.get_range_with_preroll()
 
         maya_utils.bake_visibility(gpus, export_range[0], export_range[1])
         abc.export_alembic(self.file_path(), objects_list=gpus, start=export_range[0], end=export_range[1])

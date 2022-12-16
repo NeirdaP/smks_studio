@@ -37,6 +37,7 @@ from .lighting import BlenderLightingTask, MayaLightingTask, MayaPreLightingTask
 from .lighting import ConfoAnimTask
 from .polish import PolishTask
 from .shot_task import ShotProductTask, WhichToSend, BurninOptions
+from ..entity import EntityWithMontage
 
 
 class ShotTasks(Tasks):
@@ -396,7 +397,7 @@ class CloneShotAction(SmksAction):
         self._shots.clone_shot(self._shot, self.shot_name.get())
 
 
-class Shot(TasksGroupTask):
+class Shot(EntityWithMontage):
     # Matching dict to synchro kitsu tasks name with kabaret tasks type
 
     TASKS_ORDER = {
