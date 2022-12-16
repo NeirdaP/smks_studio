@@ -7,7 +7,8 @@ from kabaret.flow.value_store import MemoryValueStore
 
 import tests.burrow.nomenclature.nomenclature as nomenclature
 from smks_kabaret.flow.actors import SmksFlow
-from smks_studio.flow.burrow.project import BurrowProject
+from smks_studio.flow.burrow.project import BurrowProject, ProdTrackerClientChoice
+from smks_studio.flow.burrow.project.admin import ProdTrackerSettings
 from smks_studio.flow.burrow.project.asset import (
     Asset,
     PropTask,
@@ -38,6 +39,10 @@ def create_project(
     if session is not None:
         root._session = session
 
+    # Set the prod tracker to NONE
+    ProdTrackerSettings.system.get_default_value = lambda: ProdTrackerClientChoice.NONE
+
+    # Create the project
     burrow_project = BurrowProject(parent=root, name=nomenclature.PROJECT_NAME)
 
     # Setting temporary directory for project files

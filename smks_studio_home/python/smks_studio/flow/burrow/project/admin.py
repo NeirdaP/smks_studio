@@ -220,7 +220,7 @@ class VersioningSettings(SmksObject):
 class ProdTrackerClientChoice(flow.values.ChoiceValue):
     NONE, AQUARIUM, KITSU = "None", "Aquarium", "Kitsu"
     CHOICES = [KITSU, AQUARIUM, NONE]
-    DEFAULT = NONE
+    DEFAULT = KITSU
 
 
 class ProdTrackerSettings(SmksObject):

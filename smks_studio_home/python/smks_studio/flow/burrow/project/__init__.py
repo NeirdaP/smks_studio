@@ -469,7 +469,7 @@ class BurrowProject(SmksProject):
                 client.connect()
             except Exception:
                 self._prod_tracker_attempt += 1
-                print(traceback.format_exc())
+                traceback.print_exc()
                 logging.getLogger('kabaret.smks_studio').error("Cannot connect Prod Tracker Client")
             else:
                 statuses = self.admin.task_statuses
