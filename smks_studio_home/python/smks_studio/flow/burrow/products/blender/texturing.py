@@ -7,8 +7,8 @@ from smks_studio.flow.common.file.fbx import FBXScene
 from . import BlenderProduct
 
 
-class BlenderSurfacing(BlenderProduct):
-    TYPENAME = 'Surfacing'
+class BlenderTexturing(BlenderProduct):
+    TYPENAME = 'Texturing'
 
 
 class BlenderFBXforSubstance(BlenderProduct):

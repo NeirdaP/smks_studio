@@ -1,5 +1,5 @@
 """
-Create a clean asset hierarchy from ingest asset and export it to alembic for lookdev
+Create a clean asset hierarchy from ingest asset and export it to alembic for shading
 """
 
 import os
