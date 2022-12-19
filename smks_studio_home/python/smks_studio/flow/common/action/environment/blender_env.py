@@ -6,16 +6,15 @@
 # .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
+import logging
 import os
 import sys
-import logging
 
 from kabaret import flow
 
 from smks_kabaret.values.user_value import CustomizableParam
-
 from smks_studio.flow.common.action.environment import EditorEnvironments, Environment, \
-    PluginEnvironment, PluginEnvironments, MusterTemplate
+    PluginEnvironment, PluginEnvironments
 
 
 class AddBlenderEnvironment(flow.Action):
@@ -101,7 +100,7 @@ class CustomPluginEnvironment(PluginEnvironment):
                 logging.getLogger('kabaret.organ.blender').debug("Execute %r" % userSetup)
 
                 try:
-                    exec (open(userSetup).read(), locals(), globals())
+                    exec(open(userSetup).read(), locals(), globals())
                 except:
                     import traceback
                     traceback.print_exc()
@@ -187,7 +186,6 @@ class AddPluginEnvironment(flow.Action):
 
 
 class BlenderPlugins(PluginEnvironments):
-
     _blender_env = flow.Parent()
     add_plugin = flow.Child(AddPluginEnvironment)
 
@@ -213,7 +211,6 @@ class BlenderPlugins(PluginEnvironments):
 
 
 class BlenderEnvironments(EditorEnvironments):
-
     ICON = "blender"
     NAMESPACE = "Blender"
 
@@ -234,7 +231,6 @@ class BlenderEnvironments(EditorEnvironments):
 
 
 class BlenderEnvironment(Environment):
-
     _environments = flow.Parent(2)
 
     DEFAULT_VERSION = "Blender 2.90"
@@ -242,7 +238,6 @@ class BlenderEnvironment(Environment):
 
     version = flow.Param("", value_type=Environment.version.related_type).watched()
     smks_core_path = CustomizableParam(None)
-    muster_template = flow.Param("Blender", MusterTemplate)
     additionnal_python_path = CustomizableParam("")
     addon_folder = flow.Param(r"T:\TOOLZ\SCRIPT\Blender\Addon")
     blender_project_path = flow.Computed()
@@ -361,4 +356,3 @@ class BlenderEnvironment(Environment):
         for plugin in other_env.plugins.mapped_items():
             self_plugin = self.plugins.add(plugin.name(), plugin.__class__)
             self_plugin.copy(plugin)
-

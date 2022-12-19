@@ -5,6 +5,7 @@ import os
 from kabaret import flow
 
 from smks_studio.flow.burrow.products.blender import BlenderProduct
+from smks_studio.flow.burrow.project.asset.actors import MayaActor
 
 from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
 from smks_studio.flow.burrow.products.images.render import BlenderLookdevRenderProduct
@@ -17,7 +18,6 @@ from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.burrow.work_files.maya.lookdev import MayaLookdevWork
-from smks_studio.flow.burrow.project.asset.actors import MayaRenderActor
 
 
 class LookdevBlenderProduct(BlenderProduct):
@@ -101,8 +101,6 @@ class MayaLookdevTask(AssetDispatcherTask):
         return [MayaRenderActor]
 
     def on_validate(self, validated):
-        from .actors import MayaRenderActor
-
         super(MayaLookdevTask, self).on_validate(validated)
         if isinstance(validated, MayaLookdevWork):
             self.ensure_product_from_work(validated, MayaRenderActor)
@@ -119,7 +117,6 @@ class BlenderLookdevTask(AssetDispatcherTask):
 
     def __init__(self, parent, name):
         from . import SetTask
-        from smks_studio.flow.burrow.project.asset import CharTask
 
         super(BlenderLookdevTask, self).__init__(parent, name)
 
@@ -128,28 +125,19 @@ class BlenderLookdevTask(AssetDispatcherTask):
 
         if isinstance(self._asset, SetTask):
             self.get_product_of_type(BlenderSceneDescription, create=True)
-        else:
-            try:
-                lookdev_set = self.inputs.get_mapped(self.LOOKDEV_INPUT)
-            except flow.MappedNameError:
-                project = self.root().project()
-                if isinstance(self._asset, CharTask):
-                    render_settings = project.common_resources.lookdev_render_set_character
-                else:
-                    render_settings = project.common_resources.lookdev_render_set
-                lookdev_set = self.inputs.add_input_from_file(render_settings,
-                                                              self.LOOKDEV_INPUT)
-            lookdev_set.namespace.set("Lookdev Set")
-            if len(self.outputs.mapped_names()) < 2:
-                self.get_product_of_type(LookdevBlenderProduct, create=True)
-                # Didn't create the FBX Modelling automatically, it will be reimplement with templates
-                # self.get_product_of_type(BlenderModellingFBX, create=True)
+            return
+
+        if len(self.outputs.mapped_names()) < 2:
+            self.get_product_of_type(self.get_default_product_type(), create=True)
 
     @classmethod
     def enabled_casting_actor_types(cls):
         from .actors import (
-            BlenderActorRenderHI, BlenderActorRenderMD, BlenderActorRenderLO,
-            BlenderActorRenderProxy, BlenderActorRenderUHI
+            BlenderActorRenderHI,
+            BlenderActorRenderLO,
+            BlenderActorRenderMD,
+            BlenderActorRenderProxy,
+            BlenderActorRenderUHI,
         )
         return [
             BlenderActorRenderHI, BlenderActorRenderMD, BlenderActorRenderLO,
@@ -160,7 +148,8 @@ class BlenderLookdevTask(AssetDispatcherTask):
         return [BlenderLookdevWork]
 
     def get_default_work_type(self, for_basename=''):
-        return BlenderLookdevWork
+        main_dcc = self.root().project().settings.global_settings.main_dcc.get()
+        return globals()["{}LookdevWork".format(main_dcc.capitalize())]
 
     def get_default_product_type(self):
         from . import SetTask
@@ -181,10 +170,13 @@ class BlenderLookdevTask(AssetDispatcherTask):
         import threading
         from . import SetTask
         from .actors import (
-            ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaGPUActor,
-            MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderMD,
-            BlenderActorRenderLO, BlenderActorRenderMDLO, BlenderActorRenderMDHI,
-            SceneDescriptionActor
+            ActorizationTask,
+            BlenderActorRenderHI,
+            BlenderActorRenderLO,
+            BlenderActorRenderMD,
+            BlenderActorRenderMDHI,
+            BlenderActorRenderMDLO,
+            SceneDescriptionActor,
         )
 
         super(BlenderLookdevTask, self).on_validate(validated)
@@ -222,3 +214,10 @@ class BlenderLookdevTask(AssetDispatcherTask):
 
 class LookdevTask(BlenderLookdevTask):
     pass
+
+
+class MayaRenderActor(MayaActor):
+    FAMILY = "ActorRender"
+
+    def get_environment_namespace(self):
+        return "Lighting"
