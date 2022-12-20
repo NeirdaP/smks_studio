@@ -933,7 +933,30 @@ def filter_set_content(set_name, all_descendants=True, object_types=None):
 
 def bake_visibility(objects, start_frame, end_frame):
     """
-    Bake visibility on given objects
+    Bakes visibility on objects by going through the timeline
+    A bit longer than checking all hierarchy, but definitely less a mess and more solid
+    :param list[str] objects: objects to bake visibility
+    :param int start_frame: start frame of visibility bake
+    :param int end_frame: end frame of visibility bake
+    """
+    for frame in range(start_frame, end_frame + 1):
+        cmds.currentTime(frame, e=True)
+
+        for obj in objects:
+            current_frame_key = cmds.keyframe(["{}.v".format(obj)], t=(frame, frame), q=True, valueChange=True)
+            if current_frame_key is not None:
+                continue
+            cmds.setAttr("{}.v".format(obj), True)
+            visible = cmds.ls(obj, v=True)
+            if len(visible) == 0:
+                cmds.setAttr("{}.v".format(obj), False)
+
+            cmds.setKeyframe([obj], at="v")
+
+
+def bake_visibility_from_hierarchy(objects, start_frame, end_frame):
+    """
+    Bakes visibility on given objects
     Checks all parents visibility and connections and set keys accordingly directly on each objects
     :param list[str] objects: list of objects to bake visibilities
     :param int start_frame: start frame of bake
@@ -993,21 +1016,22 @@ def bake_visibility(objects, start_frame, end_frame):
         # Check all the parents to get there visibilities
 
         hierarchy = cmds.ls(obj, long=True)[0].split('|')[1:]
-
         for parent in hierarchy:
             reverse = False
             attribute = "{}.visibility".format(parent)
             num_key_count = cmds.keyframe(attribute, query=True, keyframeCount=True)
-
             if not num_key_count:
-                # check for direct connections
+                # No key on visibility for this node
+                # Check for direct connections
                 controller_connection, reverse = find_controller_connection([parent], attribute="visibility")
 
                 if controller_connection:
+                    # Direct connection found
                     attribute = controller_connection
                     num_key_count = cmds.keyframe(attribute, query=True, keyframeCount=True)
 
                 if not num_key_count:
+                    # No key and no connection on visibility
                     visible = cmds.getAttr(attribute)
                     if not visible:
                         hidden_ranges.update(range(start_frame, end_frame + 1))
@@ -1039,10 +1063,10 @@ def bake_visibility(objects, start_frame, end_frame):
                                                   "ott": "step"}
                     start_range = time
                     if time == times[-1]:
-                        end_range = end_frame
+                        end_range = end_frame + 1
                     else:
                         end_range = times[i + 1]
-                    hidden_ranges.update(range(start_range, end_range + 1))
+                    hidden_ranges.update(range(start_range, end_range))
 
         hidden_ranges = list(hidden_ranges)
         hidden_ranges.sort()
@@ -1055,7 +1079,7 @@ def bake_visibility(objects, start_frame, end_frame):
             # step is automatic even if tangent is specified in the setKeyframe command
             # so we have to edit the tangents afterwards
 
-            if i == 0:
+            if i == 0 or frame == hidden_ranges[-1]:
                 cmds.setKeyframe(
                     [obj],
                     at=attribute,
@@ -1086,7 +1110,6 @@ def bake_visibility(objects, start_frame, end_frame):
                         value=keys_data[frame]["value"]
                     )
 
-
                     cmds.keyTangent(
                         [obj],
                         at=attribute,
@@ -1101,6 +1124,23 @@ def bake_visibility(objects, start_frame, end_frame):
                         itt=keys_data[frame]["itt"],
                         ott=keys_data[frame]["ott"]
                     )
+
+            if frame == hidden_ranges[-1] and frame != end_frame:
+                next_frame = frame + 1
+                cmds.setKeyframe(
+                    [obj],
+                    at=attribute,
+                    time=next_frame,
+                    value=keys_data[next_frame]["value"]
+                )
+
+                cmds.keyTangent(
+                    [obj],
+                    at=attribute,
+                    time=(next_frame, next_frame),
+                    itt=keys_data[next_frame]["itt"],
+                    ott=keys_data[next_frame]["ott"]
+                )
 
 
 def filter_objects(content, all_descendants=True, object_types=None):
@@ -2230,7 +2270,6 @@ def delete_history(asset_list, remove_connections=False, **kwargs):
         ))
 
 
-
 def remove_attribute_incoming_connections(attribute):
     """
     Remove all incoming connections (such as constraints)
@@ -2777,7 +2816,7 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
     return data
 
 
-def list_objects_in_camera_frustum(cam, cam_shape):
+def list_objects_in_camera_frustum(cam):
     import maya.OpenMaya as OpenMaya
     import maya.OpenMayaUI as OpenMayaUI
 

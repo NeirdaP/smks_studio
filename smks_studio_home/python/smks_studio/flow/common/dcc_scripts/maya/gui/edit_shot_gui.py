@@ -67,7 +67,6 @@ def visible_assets_in_cameras(shot, maya, camera, frame):
 
     items = []
     ## playbackOptions from shot first & last
-    cam_shape = cmds.listRelatives(camera, shapes=True)
 
     min_time = cmds.playbackOptions(query=True, minTime=True)
     max_time = cmds.playbackOptions(query=True, maxTime=True)
@@ -75,7 +74,7 @@ def visible_assets_in_cameras(shot, maya, camera, frame):
     # pas = fraction du range + min & max
     for frame in range(int(min_time), int(max_time), 10):
         cmds.currentTime(frame)
-        frustum_objects = maya_utils.list_objects_in_camera_frustum(camera, cam_shape)
+        frustum_objects = maya_utils.list_objects_in_camera_frustum(camera)
         for obj in frustum_objects:
             if obj in items:
                 continue
