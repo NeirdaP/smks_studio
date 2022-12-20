@@ -166,7 +166,7 @@ class Mod(AssetTask):
             self.log.add_entry('Validate', 'Configured to not init setup.')
             return 
         
-        setup = self.asset.setup
+        setup = self.asset.rig
         if os.path.exists(setup.scene.path()):
             self.log.add_entry('Validate', 'Setup already exists, nothing to do.')
         else:
