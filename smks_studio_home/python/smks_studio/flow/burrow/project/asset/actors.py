@@ -576,20 +576,20 @@ class MayaAssemblyActor(MayaActor):
         return "Maya Assembly"
 
     def pre_make_product(self):
-        from .setup import SetupTask, MayaAlembicBaked
-        setup_task = self._asset.get_task_of_type(SetupTask)
+        from .rig import RigTask, MayaAlembicBaked
+        rig_task = self._asset.get_task_of_type(RigTask)
 
-        if setup_task is None:
+        if rig_task is None:
             return
 
-        product = setup_task.get_product_of_type(MayaAlembicBaked)
+        product = rig_task.get_product_of_type(MayaAlembicBaked)
         if product:
             self._task.inputs.add_input_from_product(product)
 
     def build(self, job, worker):
         import maya.cmds as cmds
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-        from .setup import MayaAlembicBaked
+        from .rig import MayaAlembicBaked
 
         super(MayaProduct, self).build(job, worker)
         job.set_progress(0, 100, "Initialize")
@@ -630,13 +630,13 @@ class SceneDescriptionActor(SceneDescriptionJson):
 
     def pre_make_product(self):
         from smks_studio.utils.file import file_modification_date
-        from .setup import SetupTask
+        from .rig import RigTask
         from .shading import BlenderShadingTask
 
         shading_task = self._asset.get_task_of_type(BlenderShadingTask)
         product_l = shading_task.get_product_of_type(SceneDescriptionJson) if shading_task else None
-        setup_task = self._asset.get_task_of_type(SetupTask)
-        product_s = setup_task.get_product_of_type(SceneDescriptionJson) if setup_task else None
+        rig_task = self._asset.get_task_of_type(RigTask)
+        product_s = rig_task.get_product_of_type(SceneDescriptionJson) if rig_task else None
 
         product = None
         file_date = 0
@@ -672,7 +672,7 @@ class SceneDescriptionActor(SceneDescriptionJson):
 class ActorsChoices(flow.values.MultiChoiceValue):
 
     def __init__(self, parent, name):
-        from .setup import MayaLayoutActor, MayaAnimActor, MayaGPUActor, MayaGPUCacheActor
+        from .rig import MayaLayoutActor, MayaAnimActor, MayaGPUActor, MayaGPUCacheActor
         from .shading import MayaRenderActor
 
         super(ActorsChoices, self).__init__(parent, name)
@@ -1054,11 +1054,11 @@ class ActorizationTask(AssetProductTask):
                 if id != root_id:
                     warnings.append("Blender object %s ID does not match to root ID (%03d)" % (name, root_id))
 
-    def check_c_rig_add(self, setup_description, warnings):
+    def check_c_rig_add(self, rig_description, warnings):
         setup_attributes = set()
-        if "extra" not in setup_description:
+        if "extra" not in rig_description:
             return
-        maya_c_rig_adds = setup_description["extra"].get("controllers", dict())
+        maya_c_rig_adds = rig_description["extra"].get("controllers", dict())
         if maya_c_rig_adds:
             for c_rig_add, data in maya_c_rig_adds.items():
                 for attr, value in data['user_attributes'].items():
@@ -1067,7 +1067,7 @@ class ActorizationTask(AssetProductTask):
             if not setup_attributes:
                 warnings.append("Cannot find any C Rig Add attributes in Maya Setup !")
             else:
-                blender_c_rig_adds = setup_description["extra"].get("controllers", dict())
+                blender_c_rig_adds = rig_description["extra"].get("controllers", dict())
                 for c_rig_add, data in blender_c_rig_adds.items():
                     for attr, value in data['user_attributes'].items():
                         maya_attr = attr.split('__')[0]
@@ -1082,13 +1082,13 @@ class ActorizationTask(AssetProductTask):
         import json
 
         shading_description = self.get_product_of_type(BlenderAssetDescription)
-        setup_description = self.get_product_of_type(MayaAssetDescription)
+        rig_description = self.get_product_of_type(MayaAssetDescription)
 
-        if not shading_description or not setup_description:
+        if not shading_description or not rig_description:
             return
 
         shading_path = shading_description.get_direct_read_path()
-        setup_path = setup_description.get_direct_read_path()
+        setup_path = rig_description.get_direct_read_path()
         if not os.path.isfile(shading_path):
             return
         if not os.path.isfile(setup_path):
@@ -1100,17 +1100,17 @@ class ActorizationTask(AssetProductTask):
             shading_description = json.load(fp)
 
         with open(setup_path) as fp:
-            setup_description = json.load(fp)
+            rig_description = json.load(fp)
 
-        self.check_textures(setup_description, "Maya", warnings)
+        self.check_textures(rig_description, "Maya", warnings)
         self.check_textures(shading_description, "Blender", warnings, check_lo=False)
 
         setup_meshes = set(
             mesh['shape'].rsplit(':', 1)[-1].lower().replace('_', '').replace('-', '')
-            for mesh in setup_description.get("meshes", dict()).values() if 'shape' in mesh
+            for mesh in rig_description.get("meshes", dict()).values() if 'shape' in mesh
         )
 
-        if not setup_description["meshes"]:
+        if not rig_description["meshes"]:
             if not isinstance(self._asset, LibraryTask):
                 warnings.append("Cannot find any mesh in Maya Setup ! (Please check BKSN)")
         else:
@@ -1132,7 +1132,7 @@ class ActorizationTask(AssetProductTask):
                     warnings.append("Too many match for Blender object %s (maya_name: %s, short_name: %s) in Maya !"
                                     "\n\t%s" % (mesh_name, user_attributes["maya_name"], maya_name, ', '.join(match)))
 
-        self.check_c_rig_add(setup_description, warnings)
+        self.check_c_rig_add(rig_description, warnings)
         self.check_blender_root_and_ids(shading_description, warnings)
 
         if warnings:

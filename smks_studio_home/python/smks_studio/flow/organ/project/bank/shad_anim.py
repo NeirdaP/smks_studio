@@ -61,7 +61,7 @@ class InitShadAnimJob(MayaLocalJob):
         shad_anim_scene.do_publish("Initialize", True)
 
     def get_setup_scene(self):
-        return self._task_group.shad_anim.asset.setup.scene.get_valid_filename()
+        return self._task_group.shad_anim.asset.rig.scene.get_valid_filename()
 
     def get_bksn_set_name(self):
         return self._task_group.shad_anim.asset.asset_config.bksn_set_name.get()
@@ -148,7 +148,7 @@ class BuildActorJob(MayaLocalJob):
         return self._task_group.asset.asset_config.bksn_set_name.get()
 
     def get_setup_scene(self):
-        return self._task_group.asset.setup.scene.get_valid_filename().replace('\\', '/')
+        return self._task_group.asset.rig.scene.get_valid_filename().replace('\\', '/')
 
     def get_all_render_cache_path(self):
         return self._task_group.all_render_cache.filename.get()

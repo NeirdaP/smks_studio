@@ -264,7 +264,7 @@ class AddForModInput(SmksAction):
 
 
 class ModInputs(AssetInputs):
-    add_for_setup_input = flow.Child(AddForModInput)
+    add_for_rig_input = flow.Child(AddForModInput)
 
 
 class MayaModContext(MayaContext):

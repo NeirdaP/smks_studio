@@ -29,15 +29,15 @@ class ActorProductChoice(flow.values.ChoiceValue):
         from smks_studio.flow.common.task.tasks import TasksGroupTask
 
         from ..asset import SetTask
-        from ..asset.setup import SetupTask
+        from ..asset.rig import RigTask
 
         asset = self._input.asset.get()
         if not asset:
             return []
         if isinstance(asset, TasksGroupTask):
-            task = asset.get_task_of_type(SetupTask)
+            task = asset.get_task_of_type(RigTask)
 
-        elif isinstance(asset, SetupTask):
+        elif isinstance(asset, RigTask):
             task = asset
         else:
             logger = logging.getLogger("kabaret.smks_studio")
@@ -67,7 +67,7 @@ class ActorProductChoice(flow.values.ChoiceValue):
         return list(self._choices.keys())
 
     def get_actor(self, actor_type=None):
-        from ..asset.setup import SetupTask
+        from ..asset.rig import RigTask
         if actor_type and actor_type in self._choices:
             value = actor_type
         else:
@@ -75,7 +75,7 @@ class ActorProductChoice(flow.values.ChoiceValue):
             if not value or value not in self._choices:
                 return None
         asset = self._input.asset.get()
-        task = asset.get_task_of_type(SetupTask)
+        task = asset.get_task_of_type(RigTask)
         return task.get_product_of_type(self._choices[value])
 
     def get_actor_type(self):
