@@ -444,7 +444,7 @@ class ExportGolaemMappingAction(flow.Action):
         return self._context.asset.crowd.get_gmm()
 
 
-class CrowdSetupContext(CrowdContext):
+class CrowdRigContext(CrowdContext):
     """
     Tools for Crowd Setup
     """

@@ -35,7 +35,7 @@ class AddAssetAsInputConnectAction(flow.ConnectAction):
         from ..casting import CastingItem
 
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
 
         for asset in objects:
@@ -110,7 +110,7 @@ class GeometryOutputChoice(flow.values.ChoiceValue):
 
     def _compute_ouputs(self):
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
 
         self._outputs_dict = dict()
@@ -163,7 +163,7 @@ class AddGeometryInput(SmksAction):
 
     def run(self, button):
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
 
         if button is self.CANCEL:
@@ -197,7 +197,7 @@ class AddAssetProductConnectAction(AddProductConnectAction):
     """
 
     def run(self, drag_n_drop_objects, urls):
-        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 

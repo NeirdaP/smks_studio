@@ -16,7 +16,7 @@ from smks_studio.flow.common.file.cloning import CloneAction
 from smks_studio.flow.eggo.task import Task
 
 from .mod import Mod
-from .setup import Setup
+from .rig import Setup
 from .for_anim import ForAnim
 from .anim import Anim
 from .texturing import Texturing
@@ -86,7 +86,7 @@ class GrabAction(CloneAction):
     def files(self, asset):
         sources = [
             asset.mod.scene,
-            asset.setup.scene,
+            asset.rig.scene,
             asset.fx_setup.hair.scene,
             asset.fx_setup.facial.scene,
             asset.fx_setup.cfx_setup.scene,
