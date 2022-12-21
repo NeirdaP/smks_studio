@@ -940,10 +940,12 @@ def bake_visibility(objects, start_frame, end_frame):
     :param int end_frame: end frame of visibility bake
     """
     objects_vis = {}
+    for obj in objects:
+        objects_vis[obj] = {"visible": [], "not_visible": []}
+
     for frame in range(start_frame, end_frame + 1):
         cmds.currentTime(frame, e=True)
         for obj in objects:
-            objects_vis.setdefault(obj, {"visible": [], "not_visible": []})
             visible = cmds.ls(obj, v=True)
             if visible:
                 objects_vis[obj]["visible"].append(frame)
@@ -961,7 +963,7 @@ def bake_visibility_from_hierarchy(objects, start_frame, end_frame):
     Checks all parents visibility and connections and set keys accordingly directly on each objects
 
     WARNING: This does not support tangents other than blocking, and detection of connections that control's visibility
-    might be wanky. Use at your own risks
+    might be wonky. Use at your own risks
 
     :param list[str] objects: list of objects to bake visibilities
     :param int start_frame: start frame of bake
