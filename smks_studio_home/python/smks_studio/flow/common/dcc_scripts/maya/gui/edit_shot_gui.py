@@ -306,11 +306,7 @@ class Shot(object):
                     "center": when the whole shot is moved
         :return: number of frames to move with snapping
         """
-        shots_infos = list()
-        for shot in self.shot_line._shots:
-            if shot is self:
-                continue
-            shots_infos.append(shot.shot_infos)
+        shots_infos = [shot.shot_infos for shot in self.shot_line.shots if shot is not self]
 
         if mode == "left":
             shots_last = [shot_info["last"] for shot_info in shots_infos]
