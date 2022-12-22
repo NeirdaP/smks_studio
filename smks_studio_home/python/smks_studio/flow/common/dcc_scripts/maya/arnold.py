@@ -32,8 +32,8 @@ def connect_cryptomattes():
     # Get or create cryptomatte shader
     cryptomatte_shaders = cmds.ls(type="cryptomatte")
 
-    if cryptomatte_shaders and len(cryptomatte_shaders) > 0:
-        cryptomatte_shader = cryptomatte_shaders[len(cryptomatte_shaders) - 1]
+    if cryptomatte_shaders:
+        cryptomatte_shader = cryptomatte_shaders[-1]
     else:
         # to finish, let's create a new shader in the scene if none was found
         ai_name = "_aov_cryptomatte"  # Default name of the cryptomatte shader when Arnold creates it
