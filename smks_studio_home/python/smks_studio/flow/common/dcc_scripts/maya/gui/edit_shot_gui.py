@@ -688,24 +688,23 @@ class ShotLine(QtWidgets.QWidget):
     def _do_select(self, shots):
         if not isinstance(shots, list):
             shots = [shots]
+        else:
+            shots = [shot for shot in shots]
         km = QtWidgets.QApplication.keyboardModifiers()
         if km & QtCore.Qt.ControlModifier:
             for shot in shots:
-                if shot is not None:
-                    shot.set_selected(False)
+                shot.set_selected(False)
 
         elif km & QtCore.Qt.ShiftModifier or km & QtCore.Qt.AltModifier:
             for shot in shots:
-                if shot is not None:
-                    shot.set_selected(True)
+                shot.set_selected(True)
 
         else:
             for s in self._shots:
                 s.set_selected(False)
 
             for shot in shots:
-                if shot is not None:
-                    shot.set_selected(True)
+                shot.set_selected(True)
 
         self.update()
         self._on_selection_changed()
@@ -783,7 +782,7 @@ class ShotLine(QtWidgets.QWidget):
     def mousePressEvent(self, event):
         self._press_pos = event.pos()
         shot, left, center, right = self.hit(self._press_pos)
-        self._do_select(shot)
+        self._do_select(shot or [])
         if event.button() == QtCore.Qt.LeftButton:
             edit_frame_nb_instances = EditFrameNumber.instances
             if edit_frame_nb_instances:
@@ -812,7 +811,7 @@ class ShotLine(QtWidgets.QWidget):
             shot, left, center, right = self.hit(self._press_pos)
             if shot is not None:
                 if not shot.is_selected():
-                    self._do_select(shot)
+                    self._do_select(shot or [])
 
     def mouseReleaseEvent(self, event):
         dist = event.pos().x() - self._press_pos.x()
@@ -827,7 +826,7 @@ class ShotLine(QtWidgets.QWidget):
                             shot.cancel_edits()
                         self.dirty = True
                     else:
-                        self._do_select(shot)
+                        self._do_select(shot or [])
                 self.update()
             
         elif not self._panning and dist < 3:
@@ -835,7 +834,7 @@ class ShotLine(QtWidgets.QWidget):
             if event.button() == QtCore.Qt.RightButton:
                 self._do_popup(shot, event.pos())
             else:
-                self._do_select(shot)
+                self._do_select(shot or [])
 
         if self._selection_square:
             self._do_select(self.get_shots_in_selection())
