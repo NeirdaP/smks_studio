@@ -158,7 +158,7 @@ class BakeJob(MayaLocalJob):
 
         source = self._task.get_work_of_type(MayaAnimWork, create=True)
 
-        max = 1 + len(self.to_bake.get())
+        max = 2 + len(self.to_bake.get())
 
         worker.set_progress(0, max, 'Opening Scene')
         maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
@@ -170,6 +170,7 @@ class BakeJob(MayaLocalJob):
             maya_utils.switch_eval_mode("dg")
         errors = []
 
+        products = list()
         for n, namespace in enumerate(self.to_bake.get()):
 
             # INITIALIZE PRODUCT
@@ -187,9 +188,19 @@ class BakeJob(MayaLocalJob):
             product.main_source.set(source)
             product.namespace.set(namespace)
             product.file.add_to_versioning()
+            products.append(product)
 
+        # BAKE VISIBILITY
+        worker.set_progress(1, max, "Baking Visibility")
+        self.bake_visibility(products)
+        for product in products:
             # EXPORT ABC
-            worker.set_progress(1 + n, max, 'Exporting alembic {} from {} to {}.'.format(namespace, shot_range[0], shot_range[1]))
+            namespace = product.namespace.get()
+            worker.set_progress(2 + n,
+                                max,
+                                "Exporting alembic {} from {} to {}.".format(
+                                    namespace, shot_range[0], shot_range[1])
+                                )
 
             product.export()
             product.do_publish("Product Generation", True)
@@ -197,6 +208,19 @@ class BakeJob(MayaLocalJob):
             raise RuntimeError("These objects cannot be exported:\n-{}".format(
                 '\n-'.join(errors)
             ))
+
+    def bake_visibility(self, products):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.asset import CameraAsset
+        meshes = []
+        for product in products:
+            product.link_to_asset()
+            if isinstance(product.asset_from.get(), CameraAsset):
+                continue
+            meshes.extend(product.get_meshes_to_bake())
+
+        shot_range = self._task.get_shot().get_range_with_preroll()
+        maya_utils.bake_visibility(meshes, shot_range[0], shot_range[1])
 
 
 class SubmitBake(RunJobAction):
