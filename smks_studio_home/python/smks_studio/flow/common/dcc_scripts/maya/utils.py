@@ -993,21 +993,22 @@ def bake_visibility(objects, start_frame, end_frame):
         # Check all the parents to get there visibilities
 
         hierarchy = cmds.ls(obj, long=True)[0].split('|')[1:]
-
         for parent in hierarchy:
             reverse = False
             attribute = "{}.visibility".format(parent)
             num_key_count = cmds.keyframe(attribute, query=True, keyframeCount=True)
-
             if not num_key_count:
-                # check for direct connections
+                # No key on visibility for this node
+                # Check for direct connections
                 controller_connection, reverse = find_controller_connection([parent], attribute="visibility")
 
                 if controller_connection:
+                    # Direct connection found
                     attribute = controller_connection
                     num_key_count = cmds.keyframe(attribute, query=True, keyframeCount=True)
 
                 if not num_key_count:
+                    # No key and no connection on visibility
                     visible = cmds.getAttr(attribute)
                     if not visible:
                         hidden_ranges.update(range(start_frame, end_frame + 1))
@@ -1039,10 +1040,10 @@ def bake_visibility(objects, start_frame, end_frame):
                                                   "ott": "step"}
                     start_range = time
                     if time == times[-1]:
-                        end_range = end_frame
+                        end_range = end_frame + 1
                     else:
                         end_range = times[i + 1]
-                    hidden_ranges.update(range(start_range, end_range + 1))
+                    hidden_ranges.update(range(start_range, end_range))
 
         hidden_ranges = list(hidden_ranges)
         hidden_ranges.sort()
@@ -1055,7 +1056,7 @@ def bake_visibility(objects, start_frame, end_frame):
             # step is automatic even if tangent is specified in the setKeyframe command
             # so we have to edit the tangents afterwards
 
-            if i == 0:
+            if i == 0 or frame == hidden_ranges[-1]:
                 cmds.setKeyframe(
                     [obj],
                     at=attribute,
@@ -1086,7 +1087,6 @@ def bake_visibility(objects, start_frame, end_frame):
                         value=keys_data[frame]["value"]
                     )
 
-
                     cmds.keyTangent(
                         [obj],
                         at=attribute,
@@ -1101,6 +1101,23 @@ def bake_visibility(objects, start_frame, end_frame):
                         itt=keys_data[frame]["itt"],
                         ott=keys_data[frame]["ott"]
                     )
+
+            if frame == hidden_ranges[-1] and frame != end_frame:
+                next_frame = frame + 1
+                cmds.setKeyframe(
+                    [obj],
+                    at=attribute,
+                    time=next_frame,
+                    value=keys_data[next_frame]["value"]
+                )
+
+                cmds.keyTangent(
+                    [obj],
+                    at=attribute,
+                    time=(next_frame, next_frame),
+                    itt=keys_data[next_frame]["itt"],
+                    ott=keys_data[next_frame]["ott"]
+                )
 
 
 def filter_objects(content, all_descendants=True, object_types=None):
