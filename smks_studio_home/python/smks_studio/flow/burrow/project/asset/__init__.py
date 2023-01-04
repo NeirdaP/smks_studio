@@ -196,7 +196,7 @@ class Asset(TasksGroupTask):
      * :py:class:`smks_studio.flow.burrow.project.asset.rig.RigTask`
      * :py:class:`smks_studio.flow.burrow.project.asset.mod.ModTask`
      * :py:class:`smks_studio.flow.burrow.project.asset.rig.FacialTask`
-     * :py:class:`smks_studio.flow.burrow.project.asset.texturing.TexturingTask`
+     * :py:class:`smks_studio.flow.burrow.project.asset.surfacing.TexturingTask`
      * :py:class:`smks_studio.flow.burrow.project.asset.actors.ActorizationTask`
     """
 

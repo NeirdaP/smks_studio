@@ -1738,7 +1738,7 @@ def import_file(file_path, namespace='', preserve_references=True, parent=None, 
 
 
 def handle_baked_assignations(messager):
-    from smks_core.utils.maya.texturing.shading import assign_from_baked_assignations
+    from smks_core.utils.maya.surfacing.shading import assign_from_baked_assignations
     assign_from_baked_assignations(None)
 
 
