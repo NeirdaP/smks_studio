@@ -206,7 +206,7 @@ class FetchShaderAttributesJob(MayaLocalJob):
         import logging
         from smks_studio.utils.file import file_modification_date
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_module
-        from smks_core.utils.maya.texturing.shading import get_shaders_from_shading_node
+        from smks_core.utils.maya.surfacing.shading import get_shaders_from_shading_node
 
         worker.set_log_filename(self.get_log_filename(True))
         logger = logging.getLogger('kabaret.smks_studio.maya')
@@ -271,7 +271,7 @@ class CreateShaderAttributesFromShading(flow.Action):
         :rtype: str
         """
         import xml.etree.ElementTree as ET
-        from smks_core.utils.maya.texturing.shading import get_shading_group_from_shader
+        from smks_core.utils.maya.surfacing.shading import get_shading_group_from_shader
 
         maya_shading_group = get_shading_group_from_shader(maya_shader)
 
