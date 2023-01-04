@@ -2487,7 +2487,7 @@ def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame
 def fix_broken_shader(messager=None):
     import maya.cmds as cmds
 
-    from smks_core.utils.maya.texturing import shading
+    from smks_core.utils.maya.surfacing import shading
 
     if not messager:
         messager = print_message
