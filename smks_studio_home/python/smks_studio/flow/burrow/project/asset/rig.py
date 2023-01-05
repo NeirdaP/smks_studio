@@ -324,7 +324,7 @@ class RigTask(AssetProductTask):
             path = actor.get_direct_read_path()
             if build or not os.path.exists(path):
                 try:
-                    actor.ensure_product_from_work(do_publish=True, do_validate=True).wait()
+                    actor.generate(do_publish=True, do_validate=True).wait()
                 except Exception as e:
                     print(e)
 
@@ -347,7 +347,9 @@ class RigTask(AssetProductTask):
 
         if isinstance(product, MayaRigWork):
             # TODO: What to do with the Maya Layout Actor?
-            self.build_actors()
+            self.ensure_product_from_work(product, MayaAnimActor)
+            self.ensure_product_from_work(product, MayaGPUCacheActor)
+
         if isinstance(product, MayaGPUCacheActor):
             self.ensure_product_from_work(product, MayaGPUActor)
 
