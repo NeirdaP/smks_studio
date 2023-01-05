@@ -626,11 +626,6 @@ class Products(SmksMap, FolderMixin):
         product.main_source.set(input)
         return product
 
-    def get_product_name(self, basename, object_type):
-        if object_type and not basename.endswith(object_type.TYPENAME):
-            basename = "{}_{}".format(basename, object_type.TYPENAME)
-        return basename.replace("-", "_")
-
     def add(self, basename, object_type=None, main_source=None):
         if not basename:
             basename = self._task.get_default_product_name()
