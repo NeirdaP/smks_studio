@@ -332,7 +332,7 @@ class RigTask(AssetProductTask):
     def build_actors(self):
         import threading
 
-        actor_types = [MayaAnimActor, MayaGPUCacheActor, MayaGPUActor]
+        actor_types = [MayaAnimActor, MayaGPUCacheActor]
         actors = []
 
         for actor_type in actor_types:
@@ -348,8 +348,11 @@ class RigTask(AssetProductTask):
 
         if isinstance(product, MayaRigWork):
             # TODO: What to do with the Maya Layout Actor?
+            self.ensure_product_from_work(product, MayaAnimActor)
+            self.ensure_product_from_work(product, MayaGPUCacheActor)
 
-            self.build_actors()
+        if isinstance(product, MayaGPUCacheActor):
+            self.ensure_product_from_work(product, MayaGPUActor)
 
         self.works.touch()
 
