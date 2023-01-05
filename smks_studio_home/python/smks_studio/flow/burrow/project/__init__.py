@@ -397,7 +397,7 @@ class BurrowProject(SmksProject):
     assets = flow.Child(Assets).ui(expanded=True, show_filter=True, columns_width=(25, 8, 8, 15, 15, 8),
                                    default_height=250, auto_fit=False)
 
-    sets = flow.Child(Sets).ui(expanded=True, show_filter=True)
+    sets = flow.Child(Sets).ui(expanded=True, show_filter=True, default_height=150)
 
     films = flow.Child(Films).ui(expanded=True, show_filter=True)
     common_resources = flow.Child(CommonResources)  # type: CommonResources
