@@ -23,7 +23,7 @@ class MayaAssetDescription(AssetDescriptionJson):
     def get_asset_meshes(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
-        from smks_core.utils.maya.texturing.shading import get_shaders_from_objects
+        from smks_core.utils.maya.surfacing.shading import get_shaders_from_objects
 
         bksn_name = get_bksn_name(self._asset.name())
         bksn_content = utils.get_shapes(utils.ls(utils.filter_set_content(bksn_name)))
@@ -52,7 +52,7 @@ class MayaAssetDescription(AssetDescriptionJson):
 
     def get_asset_materials(self, meshes):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_core.utils.maya.texturing.shading import get_shaders_from_objects
+        from smks_core.utils.maya.surfacing.shading import get_shaders_from_objects
 
         asset_materials = dict()
         materials = get_shaders_from_objects(utils.ls(list(meshes.keys()), long=True))

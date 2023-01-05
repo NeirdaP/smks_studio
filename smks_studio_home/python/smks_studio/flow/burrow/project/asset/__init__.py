@@ -32,7 +32,7 @@ from .shading import BlenderShadingTask, MayaShadingTask, MayaRenderActor
 from .shading import ShadingTask
 from .mod import ModTask
 from .role import AssetRoleValue, tooltip as role_tooltip
-from .setup import SetupTask, FacialTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
+from .rig import RigTask, FacialTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
 from .texturing import TexturingTask
 from ..casting import Casting
 from ..entity import Entity
@@ -194,17 +194,17 @@ class Asset(Entity):
 
     You create a task of these types:
      * :py:class:`smks_studio.flow.burrow.project.asset.ingest.IngestTask`
-     * :py:class:`smks_studio.flow.burrow.project.asset.setup.SetupTask`
+     * :py:class:`smks_studio.flow.burrow.project.asset.rig.RigTask`
      * :py:class:`smks_studio.flow.burrow.project.asset.mod.ModTask`
-     * :py:class:`smks_studio.flow.burrow.project.asset.setup.FacialTask`
-     * :py:class:`smks_studio.flow.burrow.project.asset.texturing.TexturingTask`
+     * :py:class:`smks_studio.flow.burrow.project.asset.rig.FacialTask`
+     * :py:class:`smks_studio.flow.burrow.project.asset.surfacing.TexturingTask`
      * :py:class:`smks_studio.flow.burrow.project.asset.actors.ActorizationTask`
     """
 
     ICON = "asset"
 
     TASKS_ORDER = {
-        SetupTask: 50,
+        RigTask: 50,
         FacialTask: 51,
         ModTask: 20,
         TexturingTask: 40,
@@ -238,7 +238,7 @@ class Asset(Entity):
     open_mod = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Mod")
     open_texturing = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Texturing")
     open_shading = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Shading")
-    open_setup = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Setup")
+    open_rig = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Rig")
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenAssetProdTracker)
@@ -254,7 +254,7 @@ class Asset(Entity):
         shading_task_type = settings.get_shading_task_type()
 
         self.task_types = {
-            SetupTask.TYPENAME: SetupTask,
+            RigTask.TYPENAME: RigTask,
             ModTask.TYPENAME: ModTask,
             FacialTask.TYPENAME: FacialTask,
             TexturingTask.TYPENAME: TexturingTask,
@@ -310,8 +310,8 @@ class Asset(Entity):
             task = self.get_task_of_type(task_type=ModTask)
         elif relation is Asset.open_texturing:
             task = self.get_task_of_type(task_type=TexturingTask)
-        elif relation is Asset.open_setup:
-            task = self.get_task_of_type(task_type=SetupTask)
+        elif relation is Asset.open_rig:
+            task = self.get_task_of_type(task_type=RigTask)
         elif relation is Asset.open_shading:
             task = self.get_task_of_type(task_type=BlenderShadingTask)
 
@@ -574,7 +574,7 @@ class CameraAsset(Asset):
         return init_job
 
     def get_maya_cam_actor(self):
-        return self.get_task_of_type(SetupTask, create=True).get_product_of_type(MayaAnimActor, create=True)
+        return self.get_task_of_type(RigTask, create=True).get_product_of_type(MayaAnimActor, create=True)
 
 
 class GlobalSettings(SmksObject):
@@ -1685,7 +1685,7 @@ class Assets(Tasks):
         :return: Camera asset
         :rtype: CameraAsset
         """
-        from .setup import MayaAnimActor
+        from .rig import MayaAnimActor
         cam = self.default_cam.get()
         if not cam:
             for asset in self.mapped_items():
@@ -1696,9 +1696,9 @@ class Assets(Tasks):
             if not cam:
                 cam = self.add("Camera", CameraAsset)
         if create:
-            setup_task = cam.get_task_of_type(SetupTask)
-            if setup_task:
-                product = setup_task.get_product_of_type(MayaAnimActor)
+            rig_task = cam.get_task_of_type(RigTask)
+            if rig_task:
+                product = rig_task.get_product_of_type(MayaAnimActor)
                 if not product or not os.path.exists(product.path()):
                     cam.generate_maya_cam()
         return cam

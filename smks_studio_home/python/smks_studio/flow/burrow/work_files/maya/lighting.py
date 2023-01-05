@@ -108,6 +108,10 @@ class ImportAovs(ImportFromJson):
     def execute_import(self, json_path):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         maya_utils.import_aovs(json_path)
+        maya_engine = self.root().project().settings.rendering.maya_engine
+        if maya_engine.get() == maya_engine.ARNOLD:
+            from smks_studio.flow.common.dcc_scripts.maya import arnold
+            arnold.connect_cryptomattes()
 
     def json_map(self):
         return self.root().project().common_resources.aov_library

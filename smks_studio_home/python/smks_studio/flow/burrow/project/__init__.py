@@ -44,9 +44,9 @@ def register_work_files():
     """
     from smks_studio.flow.common.task.product_task import ProductTask
     from ..work_files.blender.shading import BlenderShadingWork
-    from ..work_files.maya.setup import MayaSetupWork
+    from ..work_files.maya.rig import MayaRigWork
 
-    ProductTask.register_work_file_class(MayaSetupWork)
+    ProductTask.register_work_file_class(MayaRigWork)
     ProductTask.register_work_file_class(BlenderShadingWork)
 
 
@@ -60,13 +60,13 @@ def register_products():
     from ..products.maya import MayaProduct
     from ..products.blender import BlenderProduct
     from ..products.images.render import RenderProduct
-    from .asset.setup import SetupProduct
+    from .asset.rig import RigProduct
 
     ProductTask.register_product_file_class(BlenderTexturing)
     ProductTask.register_product_file_class(TexturesFolderProduct)
     ProductTask.register_product_file_class(RenderProduct)
     ProductTask.register_product_file_class(MayaProduct)
-    ProductTask.register_product_file_class(SetupProduct)
+    ProductTask.register_product_file_class(RigProduct)
     ProductTask.register_product_file_class(BlenderProduct)
 
 

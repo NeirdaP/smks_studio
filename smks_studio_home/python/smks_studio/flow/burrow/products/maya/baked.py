@@ -252,6 +252,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.asset import CameraAsset
 
         self.file.add_to_versioning()
         with open(self.file.path(), 'w'):
@@ -270,16 +271,45 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         range = self._shot.get_range_with_preroll()
 
-        worker.set_progress(1, 2, 'exporting alembic {} from {} to {}.'.format(namespace, range[0], range[1]))
-
         if self.parallel.get():
             maya_utils.switch_eval_mode("parallel")
         else:
             maya_utils.switch_eval_mode("dg")
 
+        self.link_to_asset()
+
+        if not isinstance(self.asset_from.get(), CameraAsset):
+            worker.set_progress(1, 2, "Baking visibility")
+            self.bake_visibility()
+
+        worker.set_progress(1.5, 2, "Exporting alembic {} from {} to {}.".format(namespace, range[0], range[1]))
         self.export()
+
         worker.set_progress(2, 2, 'Publishing Bake.')
         self.file.do_publish("Product Generation", True)
+
+    def bake_visibility(self):
+        """
+        Function to bake visibility on this ActorAnimBaked
+        Use this only in the build method, as this will play through the timeline and will take some time
+        If you have multiple ActorAnimBaked to bake visibility,
+        use smks_studio.flow.common.dcc_scripts.maya.utils.bake_visibility
+        by giving him the list of objects you want to bake
+        """
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        meshes = self.get_meshes_to_bake()
+        shot_range = self._task.get_shot().get_range_with_preroll()
+
+        maya_utils.bake_visibility(meshes, shot_range[0], shot_range[1])
+
+    def get_meshes_to_bake(self):
+        from smks_studio.flow.common.dcc_scripts.maya import bake
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        namespace = self.namespace.get()
+        asset_name = self.asset_from.get().name()
+
+        return maya_utils.filter_set_content("{}:{}".format(namespace, bake.get_bksn_name(asset_name)))
 
     def export(self):
         """
@@ -296,7 +326,6 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         meshes = maya_utils.filter_set_content("{}:{}".format(namespace, bake.get_bksn_name(asset_name)))
         shot_range = self._task.get_shot().get_range_with_preroll()
-        maya_utils.bake_visibility(meshes, shot_range[0], shot_range[1])
         abc.export_alembic(filepath, objects_list=meshes, start=shot_range[0], end=shot_range[1])
 
 

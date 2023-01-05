@@ -9,13 +9,13 @@ from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.burrow.project.asset.mod import MayaModContext
 
 
-class MayaSetupContext(MayaModContext):
+class MayaRigContext(MayaModContext):
     pass
 
 
-class MayaSetupWork(MayaWork):
+class MayaRigWork(MayaWork):
     asset = flow.Parent(4).ui(hidden=True)
-    _maya_context = flow.Child(MayaSetupContext)
+    _maya_context = flow.Child(MayaRigContext)
 
     def get_valid_versions(self):
         return self.file.get_valid_versions()
@@ -27,7 +27,7 @@ class MayaSetupWork(MayaWork):
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
         from smks_studio.flow.common.dcc_scripts.maya.rig_add_fix import fix_rig_add
 
-        super(MayaSetupWork, self).post_configure_scene(worker, is_update)
+        super(MayaRigWork, self).post_configure_scene(worker, is_update)
 
         meshes = generate_alembic.list_all_msh()
         maya_utils.add_objects_to_set(meshes, get_bksn_name(self._asset.name()),

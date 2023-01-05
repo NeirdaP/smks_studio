@@ -18,7 +18,7 @@ from smks_studio.utils.flow_utils import ActionMirror
 from .asset_task import AssetTask, MayaTaskScene
 
 
-class InitSetupWithModJob(MayaLocalJob):
+class InitRigWithModJob(MayaLocalJob):
     _setup = flow.Parent(2)
     _project = flow.Parent(6)
 
@@ -61,11 +61,11 @@ class InitSetupWithModJob(MayaLocalJob):
         return self._project.get_settings()
 
 
-class InitSetupWithModJobs(SingleRunningJobs):
+class InitRigWithModJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
-        return InitSetupWithModJob
+        return InitRigWithModJob
 
 
 class SetupSourceChoice(flow.values.ChoiceValue):
@@ -78,7 +78,7 @@ class SetupSourceChoice(flow.values.ChoiceValue):
         return cls.MOD_REF
 
 
-class InitializeSetupAction(RunJobAction):
+class InitializeRigAction(RunJobAction):
     ICON = 'init-file'
 
     _scene = flow.Parent()
@@ -119,7 +119,7 @@ class InitializeSetupAction(RunJobAction):
         elif self.source.get() == SetupSourceChoice.MOD:
             self.do_init_from_mod(button == self.OK_FORCE)
         else:
-            super(InitializeSetupAction, self).run(button)
+            super(InitializeRigAction, self).run(button)
         self._setup.touch()
         return self.get_result(goto=self._setup.oid())
 
@@ -162,7 +162,7 @@ class TemplateSourceChoice(flow.values.ChoiceValue):
         return cls.MOD_REF
 
 
-class InitializeTemplateAction(InitializeSetupAction):
+class InitializeTemplateAction(InitializeRigAction):
     ICON = 'init-file'
 
     source = flow.Param(TemplateSourceChoice.default(), TemplateSourceChoice)
@@ -188,7 +188,7 @@ class OpenSceneAction(ActionMirror):
         self.set_mirrored_action(self._setup_parent.scene.maya_edit)
 
 
-class ExportIntoSetupAction(RunJobAction):
+class ExportIntoRigAction(RunJobAction):
 
     _setup = flow.Parent(3)
 
@@ -227,13 +227,13 @@ class ExportIntoSetupAction(RunJobAction):
     def run(self, button):
         if button == self.CANCEL:
             return 
-        super(ExportIntoSetupAction, self).run(button)
+        super(ExportIntoRigAction, self).run(button)
 
 
 class SetupMayaTaskScene(MayaTaskScene):
 
     ICON = 'maya_setup'
-    initialize = flow.Child(InitializeSetupAction)
+    initialize = flow.Child(InitializeRigAction)
 
 
 class InitializeShortcut(ActionMirror):
@@ -295,7 +295,7 @@ class Setup(AssetTask):
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
-    init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
+    init_with_mod_jobs = flow.Child(InitRigWithModJobs).ui(hidden=True)
 
     log = flow.Child(EventLog).ui(hidden=True)
     _unit_test = flow.Child(SetupUnitTest)
@@ -335,7 +335,7 @@ class Setup(AssetTask):
 
         logger.debug("Initialization")
         self.initialize.source.set(SetupSourceChoice.default())
-        self.initialize.run(InitializeSetupAction.RESET)
+        self.initialize.run(InitializeRigAction.RESET)
 
         logger.debug("Building")
         self._unit_test.submit().wait()

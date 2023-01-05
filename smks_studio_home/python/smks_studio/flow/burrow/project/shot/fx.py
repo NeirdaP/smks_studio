@@ -8,7 +8,7 @@ from smks_studio.flow.burrow.products.houdini import HoudiniProduct
 from smks_studio.flow.burrow.products.houdini.blast import HoudiniFxBlastProduct
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.asset import MayaLayoutActor, MayaAnimActor
-from smks_studio.flow.burrow.project.asset.setup import MayaGPUCacheActor
+from smks_studio.flow.burrow.project.asset.rig import MayaGPUCacheActor
 from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask
 from smks_studio.flow.burrow.work_files.houdini import HoudiniFXWork
 from smks_studio.flow.common.task.status import TaskTracker

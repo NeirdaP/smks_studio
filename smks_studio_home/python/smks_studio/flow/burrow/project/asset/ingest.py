@@ -138,19 +138,19 @@ class IngestTask(AssetProductTask):
         return textures_product
 
     def _ingest_setup(self, root, files, handled, progress_visitor):
-        from ...work_files.maya.setup import MayaSetupWork
-        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic, SetupTask
+        from ...work_files.maya.rig import MayaRigWork
+        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic, RigTask
         from smks_studio.flow.burrow.products.maya import MayaProduct
 
-        setup_work = None
-        setup_product = None
+        rig_work = None
+        rig_product = None
         baked_product = None
-        setup_task = None
+        rig_task = None
 
         try:
-            setup_task = self._asset.get_task("Setup")
+            rig_task = self._asset.get_task("Rig")
         except flow.MappedNameError:
-            setup_task = self._asset.add_task("Setup", SetupTask)
+            rig_task = self._asset.add_task("Rig", RigTask)
 
         ani_uv = ''
         ani = ''
@@ -167,39 +167,39 @@ class IngestTask(AssetProductTask):
         if ani_input:
             progress_visitor("Ingest %s" % ani_input, 0.2)
             try:
-                input = setup_task.inputs.add_input_from_file(ani_input)
+                input = rig_task.inputs.add_input_from_file(ani_input)
             except (flow.MappedNameError, ValueError):
-                input = setup_task.inputs.mapped_items(page_size=1, page_num=0)[0]
+                input = rig_task.inputs.mapped_items(page_size=1, page_num=0)[0]
 
-            works = setup_task.works.mapped_items()
+            works = rig_task.works.mapped_items()
             for work in works:
-                if isinstance(work, MayaSetupWork):
-                    setup_work = work
+                if isinstance(work, MayaRigWork):
+                    rig_work = work
                     break
-            if not setup_work:
-                setup_work = setup_task.works.add_work_from(input, MayaSetupWork)
+            if not rig_work:
+                rig_work = rig_task.works.add_work_from(input, MayaRigWork)
 
-            setup_work.main_source.set(input)
+            rig_work.main_source.set(input)
 
-            products = setup_task.outputs.mapped_items()
+            products = rig_task.outputs.mapped_items()
 
             for product in products:
                 if isinstance(product, MayaModAlembic):
                     baked_product = product
                 elif isinstance(product, MayaProduct):
-                    setup_product = product
+                    rig_product = product
 
-            if not setup_product:
-                setup_product = setup_task.outputs.add_product_from(setup_work, MayaProduct)
+            if not rig_product:
+                rig_product = rig_task.outputs.add_product_from(rig_work, MayaProduct)
 
             if not baked_product:
-                baked_product = setup_task.outputs.add_product_from(setup_work, MayaModAlembic)
+                baked_product = rig_task.outputs.add_product_from(rig_work, MayaModAlembic)
             progress_visitor("Ingest %s" % ani_input, 0.6)
 
-            handled[ani_input].append(setup_work.file.path())
-            handled[ani_input].append(setup_product.file.path())
+            handled[ani_input].append(rig_work.file.path())
+            handled[ani_input].append(rig_product.file.path())
             handled[ani_input].append(baked_product.file.path())
-        return setup_task, setup_work, setup_product, baked_product
+        return rig_task, rig_work, rig_product, baked_product
 
     def _list_dependencies_from_data(self, lib_root, data_path, data, maps, dependencies, assets=None):
         import shutil
@@ -292,7 +292,7 @@ class IngestTask(AssetProductTask):
         from . import CharTask
         from smks_studio.flow.burrow.work_files.blender.shading import BlenderShadingWork
         from smks_studio.flow.burrow.project.asset.texturing import TexturesFolderProduct
-        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic, MayaProduct
+        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic, MayaProduct
 
         asset_prod_id = self._asset._prod_tracker_id.get()
         prod_id = self._prod_tracker_id.get()
@@ -324,14 +324,14 @@ class IngestTask(AssetProductTask):
                     casted.append(asset_object)
                     asset_object.get_task("Ingest").ingest(wait_jobs=True)
                     mod_product = None
-                    setup_product = None
-                    for output in asset_object.get_task("Setup").outputs.mapped_items():
+                    rig_product = None
+                    for output in asset_object.get_task("Rig").outputs.mapped_items():
                         if isinstance(output, MayaModAlembic):
                             mod_product = output
                         elif isinstance(output, MayaProduct):
-                            setup_product = output
-                    if setup_product and isinstance(asset_object, CharTask):
-                        self._asset.get_task("Setup").inputs.add_input_from_product(setup_product)
+                            rig_product = output
+                    if rig_product and isinstance(asset_object, CharTask):
+                        self._asset.get_task("Rig").inputs.add_input_from_product(rig_product)
                     if mod_product:
                         self._asset.get_task("Shading").inputs.add_input_from_product(mod_product)
                     textures_product = None
@@ -366,9 +366,9 @@ class IngestTask(AssetProductTask):
 
         found_files = dict()
         textures_product = None
-        setup_task = None
-        setup_work = None
-        setup_product = None
+        rig_task = None
+        rig_work = None
+        rig_product = None
         baked_product = None
         shading_work = None
         assignment_file = None
@@ -404,7 +404,7 @@ class IngestTask(AssetProductTask):
             elif root_basename == "texturing":
                 textures_product = self._ingest_texturing()
             elif root_basename == "setup":
-                setup_task, setup_work, setup_product, baked_product = self._ingest_setup(root, files, found_files,
+                rig_task, rig_work, rig_product, baked_product = self._ingest_setup(root, files, found_files,
                                                                                           lambda message,
                                                                                                  progress: logger.info(
                                                                                               "%s\nprogress:%s" % (
@@ -438,8 +438,8 @@ class IngestTask(AssetProductTask):
         if textures_product:
             logger.info("Make Textures Product %s\nprogress:90" % textures_product.path())
             textures_product.folder.do_publish("Ingest from %r" % source_folder, True)
-            if setup_task:
-                setup_task.inputs.add_input_from_product(textures_product)
+            if rig_task:
+                rig_task.inputs.add_input_from_product(textures_product)
             shading_task.inputs.add_input_from_product(textures_product)
 
         assignment_maps = dict()
@@ -455,11 +455,11 @@ class IngestTask(AssetProductTask):
             except ValueError:
                 pass
 
-        if setup_work:
-            logger.info("Make Setup and Shading Works %s\nprogress:92" % setup_work.path())
+        if rig_work:
+            logger.info("Make Setup and Shading Works %s\nprogress:92" % rig_work.path())
 
-            baked_product.main_source.set(setup_work.file)
-            setup_product.main_source.set(setup_work.file)
+            baked_product.main_source.set(rig_work.file)
+            rig_product.main_source.set(rig_work.file)
             input = shading_task.inputs.add_input_from_product(baked_product)
             input.namespace.set("%s_%s:MODEL" % (self._asset.ASSET_SHORT_TYPE, self._asset.name()))
 
@@ -489,7 +489,7 @@ class IngestTask(AssetProductTask):
 
             if not textures_product:
                 handled_list.append(" * <span style=\"color:#ef5566\">Textures Not Found</span>")
-            if not setup_task:
+            if not rig_task:
                 handled_list.append(" * <span style=\"color:#ef5566\">Setup Not Found</span>")
             if not assignment_file:
                 handled_list.append(" * <span style=\"color:#ef5566\">Assignment.json Not Found</span>")
@@ -541,9 +541,9 @@ class IngestTask(AssetProductTask):
             )
 
         self._asset.touch()
-        if setup_work:
-            if setup_task.status.get() in self.TO_HANDLE_STATUS:
-                job = setup_work.initialize(force=True,
+        if rig_work:
+            if rig_task.status.get() in self.TO_HANDLE_STATUS:
+                job = rig_work.initialize(force=True,
                                             do_publish=True,
                                             publish_message="Ingest from %s" % ani_input,
                                             do_validate=True)

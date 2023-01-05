@@ -11,7 +11,7 @@ class MakeCameraJob(MayaLocalJob):
     _cam = flow.Parent(2)
 
     def run_job(self, worker):
-        from .setup import SetupTask
+        from .rig import RigTask
         from smks_studio.flow.burrow.project.asset import MayaAnimActor
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import bake
@@ -22,9 +22,9 @@ class MakeCameraJob(MayaLocalJob):
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(0, 5, "Init Scene")
 
-        task = self._cam.get_task_of_type(SetupTask, create=True)
+        task = self._cam.get_task_of_type(RigTask, create=True)
         cam_work = task.get_default_work(create=True)  # create work before running maya process
-        task = self._cam.get_task_of_type(SetupTask, create=True)
+        task = self._cam.get_task_of_type(RigTask, create=True)
         cam_actor = task.get_product_of_type(MayaAnimActor, create=True)
 
         setup_scene = cam_work.file
@@ -69,10 +69,10 @@ class SubmitMakeCameraJob(RunJobAction):
     _cam = flow.Parent()
 
     def _configure_job(self, job, button):
-        from .setup import SetupTask
+        from .rig import RigTask
         from smks_studio.flow.burrow.project.asset import MayaAnimActor
 
-        task = self._cam.get_task_of_type(SetupTask, create=True)
+        task = self._cam.get_task_of_type(RigTask, create=True)
         task.get_default_work(create=True)  # create work before running maya process
         task.get_product_of_type(MayaAnimActor, create=True)
         self._cam.touch()
