@@ -100,6 +100,7 @@ class DialogForm(SmksFlowForm):
         )
 
 
+
 class DialogPage(SmksFlowPage):
 
     def __init__(self, parent, view, start_oid, root_oid):
@@ -145,6 +146,10 @@ class DialogPage(SmksFlowPage):
     def run_action_method(self, object_oid, method_name, button):
         self.session.cmds.Flow.call(object_oid, method_name, [button], dict())
         self.window().close()
+
+    def _on_custom_button(self, object_oid, method_name, button):
+        self.form.apply_all_edits()
+        self.run_action_method(object_oid, method_name, button)
 
     def refresh(self):
         from kabaret.app import resources as kabaret_resources
@@ -202,7 +207,7 @@ class DialogPage(SmksFlowPage):
                     else:
                         object_oid, method_name = run_oid.rsplit('/', 1)
                     btn_widget.clicked.connect(functools.partial(
-                        self.run_action_method, object_oid, method_name, button['text']
+                        self._on_custom_button, object_oid, method_name, button['text']
                     ))
                 else:
                     btn_widget.clicked.connect(self.window().close)
