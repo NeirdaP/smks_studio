@@ -298,6 +298,11 @@ class Deadline(Dispatcher):
         messager("Submitted\nprogress:100")
         return jobs_id
 
+    def get_maya_plugin_path(self):
+        return os.path.join(
+            self.repository_path.get(), "submission", "Maya", "Client"
+        )
+
     def submit_renderman_render_job(
             self, dept,
             scene_object, render_folders, render_basename, version, engine, cam_name,
