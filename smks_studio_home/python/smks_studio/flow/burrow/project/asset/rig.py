@@ -325,14 +325,14 @@ class RigTask(AssetProductTask):
             path = actor.get_direct_read_path()
             if build or not os.path.exists(path):
                 try:
-                    actor.generate(do_publish=True, do_validate=True).wait()
+                    actor.ensure_product_from_work(do_publish=True, do_validate=True).wait()
                 except Exception as e:
                     print(e)
 
     def build_actors(self):
         import threading
 
-        actor_types = [MayaAnimActor, MayaGPUCacheActor, MayaGPUActor]
+        actor_types = [MayaAnimActor, MayaGPUCacheActor]
         actors = []
 
         for actor_type in actor_types:
@@ -348,8 +348,9 @@ class RigTask(AssetProductTask):
 
         if isinstance(product, MayaRigWork):
             # TODO: What to do with the Maya Layout Actor?
-
             self.build_actors()
+        if isinstance(product, MayaGPUCacheActor):
+            self.ensure_product_from_work(product, MayaGPUActor)
 
         self.works.touch()
 

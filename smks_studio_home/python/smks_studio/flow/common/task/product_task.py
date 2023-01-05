@@ -443,12 +443,15 @@ class ProductTask(Task):
             work = self.default_work()
         new_product = self.products.get_product_of_type(product_type, create=True)
 
+        overriden = False
         if not new_product.main_source.get():
             new_product.main_source.set(work)
+            overriden = True
         elif new_product.main_source.get() != work and force_source:
             new_product.main_source.set(work)
+            overriden = True
 
-        if new_product.main_source.get():
+        if overriden:
             job = new_product.generate(force=True, do_publish=True, do_validate=True)
             if wait_timeout != 0:
                 job.wait(wait_timeout)
