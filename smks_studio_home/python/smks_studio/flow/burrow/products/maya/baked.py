@@ -167,7 +167,7 @@ class AssetsRefMap(SmksMap):
 
 
 class MayaActorGPUBaked(MayaAnimBaked):
-    FAMILY = "ActorGPUBaked"
+    TYPENAME = "ActorGPUBaked"
     namespace = flow.Param("").ui(editable=False)
 
     assets = flow.Child(AssetsRefMap)
@@ -225,7 +225,6 @@ class MayaActorGPUBaked(MayaAnimBaked):
 class MayaActorAnimBaked(MayaAnimBaked):
     INGEST_PRIORITY = 200
     TYPENAME = 'ActorAnimBaked'
-    FAMILY = "ActorAnimBaked"
 
     namespace = flow.Param("").ui(editable=False)
     asset_from = SmksConnection(flow.Object)

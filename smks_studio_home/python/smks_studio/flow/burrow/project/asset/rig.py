@@ -332,7 +332,7 @@ class RigTask(AssetProductTask):
     def build_actors(self):
         import threading
 
-        actor_types = [MayaAnimActor, MayaGPUCacheActor, MayaGPUActor]
+        actor_types = [MayaAnimActor, MayaGPUCacheActor]
         actors = []
 
         for actor_type in actor_types:
@@ -348,8 +348,11 @@ class RigTask(AssetProductTask):
 
         if isinstance(product, MayaRigWork):
             # TODO: What to do with the Maya Layout Actor?
+            self.ensure_product_from_work(product, MayaAnimActor)
+            self.ensure_product_from_work(product, MayaGPUCacheActor)
 
-            self.build_actors()
+        if isinstance(product, MayaGPUCacheActor):
+            self.ensure_product_from_work(product, MayaGPUActor)
 
         self.works.touch()
 
@@ -401,7 +404,7 @@ class MayaLayoutActor(MayaActor):
     Maya actor which import RigProduct but clean it to get the less controllers and rig stuff
     It use NamingConvention.get_core_controllers() to get main controllers to keep
     """
-    FAMILY = 'ActorLayout'
+    TYPENAME = 'ActorLayout'
 
     def process_actor_dimension(self, meshes, worker):
         import maya.cmds as cmds
@@ -529,14 +532,14 @@ class MayaLayoutActor(MayaActor):
 
 
 class MayaAnimActor(MayaActor):
-    FAMILY = 'ActorAnim'
+    TYPENAME = 'ActorAnim'
 
 
 class MayaGPUActor(MayaActor):
     """
     Maya Actor which contains GPU Cache and setup it with main controllers WORLD, WALK, FLY
     """
-    FAMILY = 'ActorGPU'
+    TYPENAME = 'ActorGPU'
     products = flow.Parent()
 
     @classmethod
@@ -655,7 +658,7 @@ class MayaGPUCacheActor(MayaActor):
     """
     Alembic export
     """
-    FAMILY = 'ActorGPUCache'
+    TYPENAME = 'ActorGPUCache'
 
     @classmethod
     def type_name(cls):

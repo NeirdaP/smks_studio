@@ -36,7 +36,7 @@ class BakeChoices(SmksMultiChoice):
                 if actor_type is MayaAnimActor:
                     choices.update([i.namespace.get()])
                 elif actor_type is MayaGPUActor:
-                    choices.update([MayaActorGPUBaked.FAMILY])
+                    choices.update([MayaActorGPUBaked.TYPENAME])
 
         return list(choices)
 
@@ -174,7 +174,7 @@ class BakeJob(MayaLocalJob):
         for n, namespace in enumerate(self.to_bake.get()):
 
             # INITIALIZE PRODUCT
-            if namespace == MayaActorGPUBaked.FAMILY:
+            if namespace == MayaActorGPUBaked.TYPENAME:
                 product_type = MayaActorGPUBaked
                 product_name = self._task.get_shot().name()
             else:
@@ -182,7 +182,7 @@ class BakeJob(MayaLocalJob):
                 product_name = "{}_{}".format(self._task.get_shot().name(), namespace)
 
             if product_name in [opt.name() for opt in self._task.outputs.mapped_items()]:
-                product = self._task.outputs.get_mapped("%s-%s" % (product_name, product_type.FAMILY))
+                product = self._task.outputs.get_mapped("%s-%s" % (product_name, product_type.TYPENAME))
             else:
                 product = self._task.outputs.add(product_name, object_type=product_type)
             product.main_source.set(source)
