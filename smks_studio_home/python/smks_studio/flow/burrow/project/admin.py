@@ -248,6 +248,8 @@ class ProdTrackerSettings(SmksObject):
     shading_task_name = flow.Param("Shading")
     rig_task_name = flow.Param("Rig")
     modeling_task_name = flow.Param("Modeling")
+    groom_asset_task_name = flow.Param("Groom Asset")
+    groom_shot_task_name = flow.Param("Groom Shot")
     texturing_task_name = flow.Param("Texturing")
     animatic_task_name = flow.Param("Animatic")
 
@@ -276,10 +278,12 @@ class ProdTrackerSettings(SmksObject):
         from smks_studio.flow.burrow.project.shot.fx import FXTask
         from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask
         from smks_studio.flow.burrow.project.shot.comp import CompTask
+        from smks_studio.flow.burrow.project.shot.groom import GroomShotTask
         from smks_studio.flow.burrow.project.asset.shading import BlenderShadingTask
         from smks_studio.flow.burrow.project.asset.rig import RigTask
         from smks_studio.flow.burrow.project.asset.mod import ModTask
         from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
+        from smks_studio.flow.burrow.project.asset.groom import GroomAssetTask
 
         task_dict = {
             self.layout_task_name.get(): LayoutTask.TYPENAME,
@@ -296,13 +300,12 @@ class ProdTrackerSettings(SmksObject):
             self.shading_task_name.get(): BlenderShadingTask.TYPENAME,
             self.rig_task_name.get(): RigTask.TYPENAME,
             self.modeling_task_name.get(): ModTask.TYPENAME,
-            self.texturing_task_name.get(): TexturingTask.TYPENAME
+            self.texturing_task_name.get(): TexturingTask.TYPENAME,
+            self.groom_asset_task_name.get(): GroomAssetTask.TYPENAME,
+            self.groom_shot_task_name.get(): GroomShotTask.TYPENAME
         }
 
         return task_dict.get(task_name)
-
-    def get_supa_task_status_from_prod_tracker_task_name(self, task_name):
-        pass
 
 
 class DispatcherChoice(flow.values.ChoiceValue):
@@ -402,8 +405,8 @@ class ConnectToProdTrackerAction(SmksAction):
 
             self.OK = "Update"
         else:
-            self.message.set("Are you sure you want to prod tracker? \n"
-                             "(Will create it in prod tracker if not already existing)")
+            self.message.set("Are you sure you want to connect this task to prod tracker? \n"
+                             "(Will add it to project settings if found)")
             self.OK = "Connect"
 
         return [self.CANCEL, self.OK]
