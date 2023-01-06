@@ -554,8 +554,8 @@ class ShotLine(QtWidgets.QWidget):
         self._edited = []
         self._selection_square = []
         self._current_action = []
-        self.timer = QtCore.QTimer(self)
-        self.timer.setInterval(30)
+        self.selection_timer = QtCore.QTimer(self)
+        self.selection_timer.setInterval(30)
 
         self.undo_history = []
         self.redo_history = []
@@ -870,13 +870,30 @@ class ShotLine(QtWidgets.QWidget):
         self._panning = 0
         self._selection_square = []
         self._snapped_shot = None
-        self.timer.stop()
+        self.selection_timer.stop()
         return super(ShotLine, self).mouseReleaseEvent(event)
 
     def time_offset_to_pixels(self, time_offset):
         x_pos = int(time_offset * self.zoom_factor)
 
         return x_pos
+
+    def _on_drag_right(self, time_offset):
+        self._time_offset -= time_offset
+        self._selection_square[0] = QtCore.QPoint(self._selection_square[0].x() - time_offset * self.zoom_factor,
+                                                  self._selection_square[0].y())
+
+        self.update_layout()
+        self.update()
+
+    def _on_drag_left(self, time_offset):
+        self._time_offset -= time_offset
+        self._selection_square[0] = QtCore.QPoint(
+            self._selection_square[0].x() - time_offset * self.zoom_factor,
+            self._selection_square[0].y())
+
+        self.update_layout()
+        self.update()
 
     def mouseMoveEvent(self, event):
         self.frame_at(event.pos().x())
@@ -886,7 +903,7 @@ class ShotLine(QtWidgets.QWidget):
             self.dirty = True
             
         elif not self._edited:
-            self.timer.stop()
+            self.selection_timer.stop()
             # Highlight under mouse:
             if not self.dirty:
                 for shot in self._shots:
@@ -903,37 +920,20 @@ class ShotLine(QtWidgets.QWidget):
                     time_offset_left = event.pos().x()
                     time_offset_right = event.pos().x() - self.width()
 
-                    def on_drag_right():
-                        self._time_offset -= time_offset_right
-                        self._selection_square[0] = QtCore.QPoint(self._selection_square[0].x() - time_offset_right * self.zoom_factor,
-                                                                  self._selection_square[0].y())
-
-                        self.update_layout()
-                        self.update()
-
-                    def on_drag_left():
-                        self._time_offset -= time_offset_left
-                        self._selection_square[0] = QtCore.QPoint(
-                            self._selection_square[0].x() - time_offset_left * self.zoom_factor,
-                            self._selection_square[0].y())
-
-                        self.update_layout()
-                        self.update()
-
                     try:
-                        self.timer.timeout.disconnect()
+                        self.selection_timer.timeout.disconnect()
                     except RuntimeError:
                         pass
 
                     if event.pos().x() > self.width():
-                        on_drag_right()
-                        self.timer.timeout.connect(on_drag_right)
-                        self.timer.start()
+                        self._on_drag_right(time_offset_right)
+                        self.selection_timer.timeout.connect(partial(self._on_drag_right, time_offset_right))
+                        self.selection_timer.start()
 
                     elif event.pos().x() < 0:
-                        on_drag_left()
-                        self.timer.timeout.connect(on_drag_left)
-                        self.timer.start()
+                        self._on_drag_left(time_offset_left)
+                        self.selection_timer.timeout.connect(partial(self._on_drag_left, time_offset_left))
+                        self.selection_timer.start()
 
                 if left or right:
                     if not self._edit_mode == self.LOCKED:
