@@ -1,0 +1,45 @@
+from kabaret import flow
+
+from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
+from smks_kabaret.flow import indexed_relation
+from smks_studio.flow.common.task.status import TaskTracker
+from smks_studio.flow.burrow.work_files.houdini import HoudiniWork
+from smks_studio.flow.common.action.houdini_client_actions import HoudiniContext
+
+
+class HoudiniGroomShotWork(HoudiniWork):
+    _houdini_context = flow.Child(HoudiniContext)
+    asset = flow.Parent(4).ui(hidden=True)
+
+    def get_context_node(self):
+        return self._houdini_context
+
+
+class GroomShotTaskTracker(TaskTracker):
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        groom = prod_tracker.groom_shot_task_name.get()
+
+        return [groom]
+
+
+class GroomShotTask(ShotProductTask):
+    TYPENAME = "Groom"
+    TASK_SHORT_TYPE = "GRM"
+    ICON = "mustache"
+    task_tracker = indexed_relation(flow.Child(GroomShotTaskTracker), 1)
+
+    def get_default_work_type(self, for_basename=""):
+        return HoudiniGroomShotWork
+
+    def available_work_types(self):
+        return [HoudiniGroomShotWork]
+
+    def enabled_casting_actor_types(self):
+        return []
+
+    def available_product_types(self):
+        return []
+
+    def get_default_product_type(self):
+        return None

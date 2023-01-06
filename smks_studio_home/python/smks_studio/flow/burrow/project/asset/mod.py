@@ -300,7 +300,6 @@ class ModTaskTracker(TaskTracker):
 
 
 class ModTask(AssetProductTask):
-    USE_ASSET_CASTING = True
     TYPENAME = 'Mod'
     ICON = 'mod'
     task_tracker = indexed_relation(flow.Child(ModTaskTracker), 1)

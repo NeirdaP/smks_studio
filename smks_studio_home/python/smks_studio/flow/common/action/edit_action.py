@@ -177,7 +177,7 @@ class EditAction(SmksAction):
             pass
         else:
             if file_object.creation_date() == 0:
-                self.set_warning_message("This file is not initialize yet.")
+                self.set_warning_message("This file is not initialized yet.")
                 try:
                     self._mng.parent.initialize
                 except AttributeError:

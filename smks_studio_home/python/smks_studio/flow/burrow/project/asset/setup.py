@@ -286,7 +286,6 @@ class SetupTaskTracker(TaskTracker):
 
 
 class SetupTask(AssetProductTask):
-    USE_ASSET_CASTING = True
     TYPENAME = 'Setup'
     ICON = 'setup'
     task_tracker = indexed_relation(flow.Child(SetupTaskTracker), 1)
@@ -364,7 +363,6 @@ class MayaFacialWork(MayaSetupWork):
 
 
 class FacialTask(AssetProductTask):
-    USE_ASSET_CASTING = True
     TYPENAME = 'Facial'
     ICON = 'facial'
 

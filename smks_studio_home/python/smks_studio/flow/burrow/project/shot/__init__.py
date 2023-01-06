@@ -39,6 +39,8 @@ from smks_studio.flow.burrow.project.shot.anim.camera import CameraTask, CameraM
 from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerAction
 
 from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask, ConfoLayoutTask
+from smks_studio.flow.burrow.project.shot.groom import GroomShotTask
+
 from .anim import AnimTask
 from .lighting import BlenderLightingTask, MayaLightingTask, MayaPreLightingTask, ConfoAnimTask
 from .comp import CompTask
@@ -72,6 +74,7 @@ class ShotTasks(Tasks):
 
     def get_shot(self):
         return self._shots
+
 
 class ExtraResources(Browser):
 
@@ -416,6 +419,7 @@ class Shot(TasksGroupTask):
         CameraTask: 1,
         AnimTask: 40,
         ConfoAnimTask: 50,
+        GroomShotTask: 53,
         MayaPreLightingTask: 55,
         BlenderLightingTask: 60,
         MayaLightingTask: 60,
@@ -458,6 +462,7 @@ class Shot(TasksGroupTask):
             "Camera": CameraTask,
             "Animation": AnimTask,
             "Confo_Anim": ConfoAnimTask,
+            "Groom": GroomShotTask,
             "PreLighting": MayaPreLightingTask,
             "Lighting": lighting_task_type,
             "Compositing": CompTask,

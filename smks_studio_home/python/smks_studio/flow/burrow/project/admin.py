@@ -248,7 +248,10 @@ class ProdTrackerSettings(SmksObject):
     lookdev_task_name = flow.Param("Lookdev")
     setup_task_name = flow.Param("Setup")
     modeling_task_name = flow.Param("Modeling")
-    surfacing_task_name = flow.Param("Surfacing")
+    groom_asset_task_name = flow.Param("Groom Asset")
+    groom_shot_task_name = flow.Param("Groom Shot")
+    texturing_task_name = flow.Param("Texturing")
+    animatic_task_name = flow.Param("Animatic")
 
     def __init__(self, parent, name):
         super(ProdTrackerSettings, self).__init__(parent, name)
@@ -275,10 +278,12 @@ class ProdTrackerSettings(SmksObject):
         from smks_studio.flow.burrow.project.shot.fx import FXTask
         from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask
         from smks_studio.flow.burrow.project.shot.comp import CompTask
-        from smks_studio.flow.burrow.project.asset.lookdev import BlenderLookdevTask
-        from smks_studio.flow.burrow.project.asset.setup import SetupTask
+        from smks_studio.flow.burrow.project.shot.groom import GroomShotTask
+        from smks_studio.flow.burrow.project.asset.shading import BlenderShadingTask
+        from smks_studio.flow.burrow.project.asset.rig import RigTask
         from smks_studio.flow.burrow.project.asset.mod import ModTask
         from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
+        from smks_studio.flow.burrow.project.asset.groom import GroomAssetTask
 
         task_dict = {
             self.layout_task_name.get(): LayoutTask.TYPENAME,
@@ -295,13 +300,12 @@ class ProdTrackerSettings(SmksObject):
             self.lookdev_task_name.get(): BlenderLookdevTask.TYPENAME,
             self.setup_task_name.get(): SetupTask.TYPENAME,
             self.modeling_task_name.get(): ModTask.TYPENAME,
-            self.surfacing_task_name.get(): SurfacingTask.TYPENAME
+            self.texturing_task_name.get(): TexturingTask.TYPENAME,
+            self.groom_asset_task_name.get(): GroomAssetTask.TYPENAME,
+            self.groom_shot_task_name.get(): GroomShotTask.TYPENAME
         }
 
         return task_dict.get(task_name)
-
-    def get_supa_task_status_from_prod_tracker_task_name(self, task_name):
-        pass
 
 
 class DispatcherChoice(flow.values.ChoiceValue):
@@ -401,8 +405,8 @@ class ConnectToProdTrackerAction(SmksAction):
 
             self.OK = "Update"
         else:
-            self.message.set("Are you sure you want to prod tracker? \n"
-                             "(Will create it in prod tracker if not already existing)")
+            self.message.set("Are you sure you want to connect this task to prod tracker? \n"
+                             "(Will add it to project settings if found)")
             self.OK = "Connect"
 
         return [self.CANCEL, self.OK]
