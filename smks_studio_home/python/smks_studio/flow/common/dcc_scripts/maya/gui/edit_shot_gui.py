@@ -881,7 +881,7 @@ class ShotLine(QtWidgets.QWidget):
 
     def _on_drag_right(self, time_offset):
         self._time_offset -= time_offset
-        self._selection_square[0] = QtCore.QPoint(self._selection_square[0].x() - time_offset_right * self.zoom_factor,
+        self._selection_square[0] = QtCore.QPoint(self._selection_square[0].x() - time_offset * self.zoom_factor,
                                                   self._selection_square[0].y())
 
         self.update_layout()
@@ -927,12 +927,12 @@ class ShotLine(QtWidgets.QWidget):
                         pass
 
                     if event.pos().x() > self.width():
-                        self._on_drag_right()
+                        self._on_drag_right(time_offset_right)
                         self.selection_timer.timeout.connect(partial(self._on_drag_right, time_offset_right))
                         self.selection_timer.start()
 
                     elif event.pos().x() < 0:
-                        self._on_drag_left()
+                        self._on_drag_left(time_offset_left)
                         self.selection_timer.timeout.connect(partial(self._on_drag_left, time_offset_left))
                         self.selection_timer.start()
 
