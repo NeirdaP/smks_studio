@@ -5,14 +5,19 @@ from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.burrow.work_files.houdini import HoudiniWork
 from smks_studio.flow.common.action.houdini_client_actions import HoudiniContext
+from smks_studio.flow.burrow.products.houdini.blast import HoudiniFxBlastProduct
 
 
 class HoudiniGroomShotWork(HoudiniWork):
+    _shot = flow.Parent(4)
     _houdini_context = flow.Child(HoudiniContext)
     asset = flow.Parent(4).ui(hidden=True)
 
     def get_context_node(self):
         return self._houdini_context
+
+    def get_montage(self):
+        return self._shot.get_montage()
 
 
 class GroomShotTaskTracker(TaskTracker):
@@ -39,7 +44,10 @@ class GroomShotTask(ShotProductTask):
         return []
 
     def available_product_types(self):
-        return []
+        return [HoudiniFxBlastProduct]
+
+    def get_montage(self):
+        return self.get_shot().get_montage()
 
     def get_default_product_type(self):
         return None
