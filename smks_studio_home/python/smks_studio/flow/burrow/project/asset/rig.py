@@ -281,7 +281,6 @@ class RigTaskTracker(TaskTracker):
 
 
 class RigTask(AssetProductTask):
-    USE_ASSET_CASTING = True
     TYPENAME = 'Rig'
     TASK_SHORT_TYPE = "RIG"
     ICON = 'rig'
@@ -363,7 +362,6 @@ class MayaFacialWork(MayaRigWork):
 
 
 class FacialTask(AssetProductTask):
-    USE_ASSET_CASTING = True
     TYPENAME = 'Facial'
     TASK_SHORT_TYPE = 'FAC'
     ICON = 'facial'
