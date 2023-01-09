@@ -3,6 +3,7 @@ from smks_studio.flow.burrow.project.asset.asset_task import AssetProductTask
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.burrow.work_files.houdini import HoudiniWork, HoudiniContext
+from smks_studio.flow.burrow.products.houdini.blast import HoudiniFxBlastProduct
 
 
 class GroomAssetTaskTracker(TaskTracker):
@@ -19,6 +20,9 @@ class HoudiniGroomAssetWork(HoudiniWork):
 
     def get_context_node(self):
         return self._houdini_context
+
+    def get_montage(self):
+        return self._asset.get_montage()
 
 
 class GroomAssetTask(AssetProductTask):
@@ -37,7 +41,7 @@ class GroomAssetTask(AssetProductTask):
         return HoudiniGroomAssetWork
 
     def available_product_types(self):
-        return []
+        return [HoudiniFxBlastProduct]
 
     def get_default_product_type(self):
         return None
