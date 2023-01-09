@@ -275,10 +275,10 @@ class Sequence(TasksGroupTask):
             "Compositing": CompTask
         }
 
-
     def get_sequence_camera(self):
         if not self.sequence_camera.get():
             self.sequence_camera.set(self.root().project().assets.get_default_cam())
+        return self.sequence_camera.get()
 
     def get_task_order(self, task):
         return Shot.TASKS_ORDER.get(task.__class__, 50) + (1 if 'confo' in task.name().lower() else 0)
