@@ -289,7 +289,6 @@ class ModTaskTracker(TaskTracker):
 
 
 class ModTask(AssetProductTask):
-    USE_ASSET_CASTING = True
     TYPENAME = 'Mod'
     TASK_SHORT_TYPE = "MOD"
     ICON = 'mod'
