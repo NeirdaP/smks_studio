@@ -30,6 +30,7 @@ from .shading import ShadingTask
 from .mod import ModTask
 from .role import AssetRoleValue, tooltip as role_tooltip
 from .rig import RigTask, FacialTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
+from .groom import GroomAssetTask
 from .texturing import TexturingTask
 from ..casting import Casting
 
@@ -202,6 +203,7 @@ class Asset(TasksGroupTask):
         RigTask: 50,
         FacialTask: 51,
         ModTask: 20,
+        GroomAssetTask: 30,
         TexturingTask: 40,
         BlenderShadingTask: 45,
         MayaShadingTask: 45,
@@ -252,6 +254,7 @@ class Asset(TasksGroupTask):
             ModTask.TYPENAME: ModTask,
             FacialTask.TYPENAME: FacialTask,
             TexturingTask.TYPENAME: TexturingTask,
+            GroomAssetTask.TYPENAME: GroomAssetTask,
             shading_task_type.TYPENAME: shading_task_type,
         }
 
