@@ -372,8 +372,11 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         return SmksWindowManager.create_window(self)
 
     def start(self, window_width_ratio=0.7, window_height_ratio=0.75):
+        import third_party
         from smks_kabaret.flow.actors import Run_Action
         import logging
+
+        third_party.install_smks_core()
 
         # Init GUI
         app = QtWidgets.QApplication(sys.argv)
