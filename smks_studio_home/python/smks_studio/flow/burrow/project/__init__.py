@@ -64,7 +64,6 @@ def register_products():
     ProductTask.register_product_file_class(TexturesFolderProduct)
     ProductTask.register_product_file_class(RenderProduct)
     ProductTask.register_product_file_class(MayaProduct)
-    ProductTask.register_product_file_class(SetupProduct)
     ProductTask.register_product_file_class(BlenderProduct)
     ProductTask.register_product_file_class(MayaAnimActor)
 
