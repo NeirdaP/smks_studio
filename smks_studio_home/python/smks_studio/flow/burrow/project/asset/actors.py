@@ -336,8 +336,11 @@ class MayaActor(MayaProduct):
 
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
+        from third_party.smks_core.utils.maya.animation import remove_all_anim_curves
+
         utils.remove_smooth_preview()
         utils.reap_references(worker.message)
+        remove_all_anim_curves()
 
     def repath_to_low(self, path):
         path = path.replace('\\', '/')

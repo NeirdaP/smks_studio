@@ -58,7 +58,7 @@ def register_products():
     from ..products.maya import MayaProduct
     from ..products.blender import BlenderProduct
     from ..products.images.render import RenderProduct
-    from .asset.setup import SetupProduct
+    from .asset.rig import MayaAnimActor
 
     ProductTask.register_product_file_class(BlenderSurfacing)
     ProductTask.register_product_file_class(TexturesFolderProduct)
@@ -66,6 +66,7 @@ def register_products():
     ProductTask.register_product_file_class(MayaProduct)
     ProductTask.register_product_file_class(SetupProduct)
     ProductTask.register_product_file_class(BlenderProduct)
+    ProductTask.register_product_file_class(MayaAnimActor)
 
 
 class ProductsReferences(SmksMap):
