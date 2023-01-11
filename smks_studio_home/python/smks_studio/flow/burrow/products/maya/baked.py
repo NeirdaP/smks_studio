@@ -44,7 +44,7 @@ class MayaAlembicGPUCache(MayaProduct):
 
 class MayaAlembicBaked(MayaProduct):
     TYPENAME = "Bake"
-    SET_PREFIX = "_BKSN"
+    SET_SUFFIX = "_BKSN"
     # Scale maya scene to transform dm into meter,
     # see https://www.fevrierdorian.com/blog/post/2020/05/16/La-ferme-de-rendu-seconde-partie-Les-jobs
     # also see https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
