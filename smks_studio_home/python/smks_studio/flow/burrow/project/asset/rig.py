@@ -30,7 +30,7 @@ class MayaModAlembic(MayaAlembicBaked):
 
 class MayaPoseOutputAlembic(MayaModAlembic):
     TYPENAME = "PoseOutput"
-    SET_PREFIX = "_pose_output"
+    SET_SUFFIX = "_pose_output"
 
     def get_export_set_name(self):
         return self.get_asset().get_pose_output_set_name()
@@ -38,7 +38,7 @@ class MayaPoseOutputAlembic(MayaModAlembic):
 
 class MayaAdditionalOutputAlembic(MayaModAlembic):
     TYPENAME = "AdditionalOutput"
-    SET_PREFIX = "_additional_output"
+    SET_SUFFIX = "_additional_output"
 
     def get_export_set_name(self):
         return self.get_asset().get_additional_output_set_name()
