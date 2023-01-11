@@ -22,10 +22,26 @@ from ...work_files.maya.rig import MayaRigWork
 
 
 class MayaModAlembic(MayaAlembicBaked):
-    TYPENAME = 'MeshExport'
+    TYPENAME = "MeshExport"
 
     export_origin = flow.Param("Maya").ui(editable=False)
     scale_info = flow.Param(1).ui(editable=False)
+
+
+class MayaPoseOutputAlembic(MayaModAlembic):
+    TYPENAME = "PoseOutput"
+    SET_PREFIX = "_pose_output"
+
+    def get_export_set_name(self):
+        return self.get_asset().get_pose_output_set_name()
+
+
+class MayaAdditionalOutputAlembic(MayaModAlembic):
+    TYPENAME = "AdditionalOutput"
+    SET_PREFIX = "_additional_output"
+
+    def get_export_set_name(self):
+        return self.get_asset().get_additional_output_set_name()
 
 
 class RigProduct(MayaProduct):
@@ -310,10 +326,15 @@ class RigTask(AssetProductTask):
         return MayaRigWork
 
     def available_product_types(self):
-        return [MayaModAlembic, MayaAnimActor, MayaGPUActor, MayaGPUCacheActor]
+        return [MayaModAlembic,
+                MayaAnimActor,
+                MayaGPUActor,
+                MayaGPUCacheActor,
+                MayaPoseOutputAlembic,
+                MayaAdditionalOutputAlembic]
 
     def get_default_product_type(self):
-        return
+        return None
 
     def process_actors(self, actors, build=True):
         import time
@@ -349,6 +370,8 @@ class RigTask(AssetProductTask):
             # TODO: What to do with the Maya Layout Actor?
             self.ensure_product_from_work(product, MayaAnimActor)
             self.ensure_product_from_work(product, MayaGPUCacheActor)
+            self.ensure_product_from_work(product, MayaPoseOutputAlembic)
+            self.ensure_product_from_work(product, MayaAdditionalOutputAlembic)
 
         if isinstance(product, MayaGPUCacheActor):
             self.ensure_product_from_work(product, MayaGPUActor)

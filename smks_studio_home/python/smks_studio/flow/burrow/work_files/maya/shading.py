@@ -13,8 +13,28 @@ class MayaShadingWork(MayaWork):
     def get_environment_namespace(self):
         return "Lighting"
 
-
     def get_valid_versions(self):
         return self.file.get_valid_versions()
+
+    def pre_configure_scene(self, worker, is_update):
+        from smks_studio.flow.burrow.project.asset.mod import ModTask
+        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
+        from smks_studio.flow.burrow.project.asset.rig import RigTask, MayaAdditionalOutputAlembic, \
+            MayaPoseOutputAlembic
+
+        # Add Mod Alembic from Mod Task (mandatory)
+        mod_task = self._asset.get_task_of_type(ModTask, create=True)
+        mod_product = mod_task.outputs.get_product_of_type(ModAlembic, create=True)
+        self.get_task().inputs.add_input_from_product(mod_product)
+
+        # Add pose output and additional from Rig Task if they exist (optional)
+        rig_task = self._asset.get_task_of_type(RigTask, create=True)
+        pose_output = rig_task.outputs.get_product_of_type(MayaPoseOutputAlembic)
+        additional_output = rig_task.outputs.get_product_of_type(MayaAdditionalOutputAlembic)
+
+        for product in (pose_output, additional_output):
+            if not product:
+                continue
+            self.get_task().inputs.add_input_from_product(product)
 
 
