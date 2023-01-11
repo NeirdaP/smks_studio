@@ -17,14 +17,11 @@ from smks_kabaret.flow import (
 from smks_kabaret import flow as smks_flow
 
 from smks_studio.utils.flow_utils import ActionMirror
-
 from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.jobs.local_job import PythonLocalJob, LocalJob, SingleRunningJobs
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
-
 from smks_studio.flow.common.file.file import Versionable
-
 from smks_studio.flow.common.file.versioning import PublishAll
 
 
@@ -95,10 +92,13 @@ class InitializeAction(SmksAction):
 
     def get_buttons(self):
         path = self._work.file.path()
+        filename = os.path.basename(path)
         if os.path.isfile(path):
-            self.set_warning_message("The file %s already exists" % path, "Override it ?")
+            self.set_warning_message(
+                "The file {} already exists".format(filename), "Override it ?"
+            )
             return [self.CANCEL, self.FORCE]
-        self.message.set("Initialize %r" % path)
+        self.message.set("Initialize %r" % filename)
         return [self.CANCEL, self.OK]
 
     def run(self, button):
@@ -314,9 +314,12 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         from smks_studio.flow.common.file.file import File, Folder
 
         super(BaseWork, self).__init__(parent, name)
+
+        # Override the file basename if given by the user
         if isinstance(self.file, (File, Folder)):
-            if self.file._basename.get() != self.basename.get():
-                self.file._basename.set(self.basename.get())
+            basename_override = self.basename.get()
+            if self.file._basename.get() != basename_override:
+                self.file._basename.set(basename_override)
 
     @classmethod
     def type_name(cls):
@@ -615,19 +618,20 @@ class Works(SmksMap, FolderMixin):
         if not object_type:
             object_type = self._task.get_default_work_type(for_basename=basename)
 
-        id = 1
+        # Getting the latest version
+        version_id = 1
         for work in current_works:
             if work.basename.get() == basename:
-                id = id + 1
+                version_id += 1
 
-        mapped_name = basename.replace(' ', '').replace('.', '_').replace('-', '_') + '%02d' % id
+        mapped_name = basename.replace(' ', '').replace('.', '_').replace('-', '_') + '%02d' % version_id
         try:
             new_entry = super(Works, self).add(mapped_name, object_type)
         except (ValueError, TypeError):
             new_entry = super(Works, self).add(self.new_entry_name(), object_type)
 
         root, ext = os.path.splitext(basename)
-        new_entry.basename.set('%s%02d%s' % (root, id, ext) if id > 1 else basename)
+        new_entry.basename.set('%s%02d%s' % (root, version_id, ext) if version_id > 1 else basename)
         new_entry.file._basename.set(new_entry.basename.get())
         return new_entry
 

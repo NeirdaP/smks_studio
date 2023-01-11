@@ -29,6 +29,8 @@ from smks_kabaret.flow.actors import SmksFlow
 from .style import SmksStyle
 from .toolbar import SmksSessionToolBar
 from .smks_news_feed import SmksNewsFeed
+from .message_box_logger import MessageBoxLogger
+
 try:
     from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
 except ImportError:
@@ -61,52 +63,6 @@ except ImportError:
     ingrid_view = None
 else:
     ingrid_view = InGridView
-
-
-class MessageBoxLogger(logging.Handler):
-
-    def __init__(self, window_manager=None):
-        import re
-
-        super(MessageBoxLogger, self).__init__()
-        self.window_parent = window_manager
-        self.progress_finder = re.compile(r"progress:(\d*\.?\d+)")
-
-    def message_box(self, msg, info_level, namespace):
-        import datetime
-        match = self.progress_finder.search(msg)
-        if match:
-            msg = msg.replace(match.group(), '')
-            progress = float(match.group(1))
-        else:
-            progress = None
-
-        msg = "<small>%s</small>:<br/>%s" % (datetime.datetime.now().strftime('%b %d %Hh%M'), msg)
-        self.window_parent.message_box(msg.replace('\n', '<br/>'), None, progress, info_level, id=namespace)
-
-    def emit(self, record):
-        import threading
-        """
-        Emit a record.
-        """
-        try:
-            try:
-                msg = record.message % record.args
-            except:
-                try:
-                    msg = record.message
-                except:
-                    msg = self.format(record)
-
-            if record.threadName != threading.current_thread().name:
-                return
-            self.message_box(msg, record.levelno, record.name)
-
-        except (KeyboardInterrupt, SystemExit):
-            raise
-        except:
-            self.handleError(record)
-            raise
 
 
 class StreamRedirection(object):
@@ -344,21 +300,36 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         k_logger = logging.getLogger('kabaret')
         smks_logger = logging.getLogger('kabaret.smks_studio')
-        formatter = logging.Formatter("%(asctime)-15s " + self.session_uid() + " :\n%(message)s\n")
+        time_formatter = logging.Formatter("%(asctime)-15s " + self.session_uid() + " :\n%(message)s\n")
+        formatter = logging.Formatter("%(name)s - %(levelname)s: \n%(message)s\n")
+
+        handler = MessageBoxLogger(self.main_window_manager)
+        handler.setLevel(logging.INFO)
+        smks_logger.addHandler(handler)
 
         if not debug:
-            handler = MessageBoxLogger(self.main_window_manager)
-            handler.setLevel(logging.INFO)
-            smks_logger.addHandler(handler)
+            for h in list(k_logger.handlers):
+                k_logger.removeHandler(h)
             handler = logging.StreamHandler(
-                open(os.path.join(self.LOG_PATH, "%s_%s_.log" % (getpass.getuser(), int(time.time()))), 'w'))
+                sys.stderr
+            )
             handler.setLevel(logging.WARN)
             handler.setFormatter(formatter)
+            k_logger.addHandler(handler)
+            handler.setFormatter(time_formatter)
+
+            log_name = "%s_%s_.log" % (getpass.getuser(), int(time.time()))
+            log_path = os.path.join(self.LOG_PATH, log_name)
+            handler = logging.StreamHandler(
+                open(log_path, 'w')
+            )
+            handler.setLevel(logging.WARN)
+            handler.setFormatter(time_formatter)
             k_logger.addHandler(handler)
             handler = MailLogger(("smtp.gmail.com", 465), 'supa.bugs@gmail.com', ['tickets@supamonks.com'],
                                  'Error Occurred !', credentials=('supa.bugs@gmail.com', 'Supamonk09,'))
             handler.setLevel(logging.ERROR)
-            handler.setFormatter(formatter)
+            handler.setFormatter(time_formatter)
             k_logger.addHandler(handler)
         else:
             class ExceptionRaiser(logging.StreamHandler):

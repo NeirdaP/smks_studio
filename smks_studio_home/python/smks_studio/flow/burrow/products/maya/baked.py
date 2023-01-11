@@ -2,16 +2,15 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 from kabaret import flow
-from smks_kabaret.flow import SmksConnection, SmksMap
 
-from smks_studio.flow.common.file.alembic import AlembicArchive
-from smks_studio.flow.burrow.products.maya import MayaProduct
+from smks_kabaret.flow import SmksConnection, SmksMap
 from smks_kabaret.flow import SmksObject
+from smks_studio.flow.burrow.products.maya import MayaProduct
+from smks_studio.flow.common.file.alembic import AlembicArchive
 
 
 class MayaAlembicGPUCache(MayaProduct):
-
-    FAMILY = "GPUCache"
+    TYPENAME = 'GPUCache'
 
     @classmethod
     def type_name(cls):
@@ -44,9 +43,8 @@ class MayaAlembicGPUCache(MayaProduct):
 
 
 class MayaAlembicBaked(MayaProduct):
-
-    FAMILY = 'Bake'
-
+    TYPENAME = "Bake"
+    SET_SUFFIX = "_BKSN"
     # Scale maya scene to transform dm into meter,
     # see https://www.fevrierdorian.com/blog/post/2020/05/16/La-ferme-de-rendu-seconde-partie-Les-jobs
     # also see https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
@@ -58,7 +56,6 @@ class MayaAlembicBaked(MayaProduct):
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         self.file.add_to_versioning()
@@ -73,16 +70,21 @@ class MayaAlembicBaked(MayaProduct):
         maya_utils.reap_references(worker.message)
         worker.set_progress(1, 2, 'Baking Scene.')
 
-        bksn_name = get_bksn_name(self._asset.name())
-        objects = maya_utils.filter_set_content(bksn_name)
-        generate_alembic.export_alembic(product_file, objects_list=objects, root=False)
+        selection_set = self.get_export_set_name()
+        objects = maya_utils.filter_set_content(selection_set)
+        if objects:
+            generate_alembic.export_alembic(product_file, objects_list=objects, root=False)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         self._publish_from_job(worker, job)
 
+    def get_export_set_name(self):
+        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
+        return get_bksn_name(self._asset.name())
+
 
 class MayaAnimBaked(MayaAlembicBaked):
-    FAMILY = 'AnimBaked'
+    TYPENAME = 'AnimBaked'
     _shot = flow.Parent(4)
     _task = flow.Parent(2)
 
@@ -92,7 +94,7 @@ class MayaAnimBaked(MayaAlembicBaked):
 
 class CameraBaked(MayaAnimBaked):
     INGEST_PRIORITY = 100
-    FAMILY = 'CameraBaked'
+    TYPENAME = 'CameraBaked'
     LOCATOR_ROOT_NAME = "ROOT"
 
     scale_info = flow.Param(1).ui(editable=False)
@@ -117,6 +119,7 @@ class CameraBaked(MayaAnimBaked):
             camera = maya_utils.get_camera(self._shot.get_cameras())
         except IndexError:
             camera = maya_utils.get_user_cameras()[0]
+        self._task.scene_cameras.set([camera] + maya_utils.cmds.listRelatives(camera, parent=True))
 
         # self._task.scene_cameras.set([camera]+maya_utils.cmds.listRelatives(camera, parent=True))
 
@@ -168,7 +171,7 @@ class AssetsRefMap(SmksMap):
 
 
 class MayaActorGPUBaked(MayaAnimBaked):
-    FAMILY = "ActorGPUBaked"
+    TYPENAME = "ActorGPUBaked"
     namespace = flow.Param("").ui(editable=False)
 
     assets = flow.Child(AssetsRefMap)
@@ -225,7 +228,7 @@ class MayaActorGPUBaked(MayaAnimBaked):
 
 class MayaActorAnimBaked(MayaAnimBaked):
     INGEST_PRIORITY = 200
-    FAMILY = "ActorAnimBaked"
+    TYPENAME = 'ActorAnimBaked'
 
     namespace = flow.Param("").ui(editable=False)
     asset_from = SmksConnection(flow.Object)
@@ -321,7 +324,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
 
 class MayaActorLayoutBaked(MayaAnimBaked):
-    FAMILY = 'ActorLayoutBaked'
+    TYPENAME = 'ActorLayoutBaked'
     INGEST_PRIORITY = 230
 
     assets_linked = flow.Param("")
@@ -385,4 +388,3 @@ class MayaActorLayoutBaked(MayaAnimBaked):
         filepath = self.file_path()
         shot_range = self._task.get_shot().get_range_with_preroll()
         abc.export_alembic(filepath, objects_list=meshes, start=shot_range[0], end=shot_range[1])
-

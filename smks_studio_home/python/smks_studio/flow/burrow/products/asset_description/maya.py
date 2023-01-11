@@ -10,7 +10,7 @@ from ..maya import MakeMayaProductJob
 
 
 class MayaAssetDescription(AssetDescriptionJson):
-    FAMILY = 'MayaAssetDescription'
+    TYPENAME = 'MayaAssetDescription'
 
     def get_make_product_job_type(self, for_source):
         return MakeMayaProductJob

@@ -5,35 +5,46 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
-from smks_studio.flow.common.task.status import TaskTracker
-
-from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
-from smks_studio.flow.supa_nexus.dpa.file.product import Product
-
-from smks_studio.flow.common.file.maya import MayaBinaryScene
-
+from smks_kabaret.flow import indexed_relation
+from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
-
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
-from .asset_task import AssetInputs, AssetProductTask
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.file.maya import MayaBinaryScene
+from smks_studio.flow.common.task.status import TaskTracker
+from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
+from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from .actors import MayaGeoActor, MayaActor
-from ...work_files.maya.setup import MayaSetupWork
-
-from smks_kabaret.flow import indexed_relation
+from .asset_task import AssetInputs, AssetProductTask
+from ...work_files.maya.rig import MayaRigWork
 
 
 class MayaModAlembic(MayaAlembicBaked):
-    FAMILY = 'MeshExport'
+    TYPENAME = "MeshExport"
 
     export_origin = flow.Param("Maya").ui(editable=False)
     scale_info = flow.Param(1).ui(editable=False)
 
 
-class SetupProduct(MayaProduct):
+class MayaPoseOutputAlembic(MayaModAlembic):
+    TYPENAME = "PoseOutput"
+    SET_SUFFIX = "_pose_output"
+
+    def get_export_set_name(self):
+        return self.get_asset().get_pose_output_set_name()
+
+
+class MayaAdditionalOutputAlembic(MayaModAlembic):
+    TYPENAME = "AdditionalOutput"
+    SET_SUFFIX = "_additional_output"
+
+    def get_export_set_name(self):
+        return self.get_asset().get_additional_output_set_name()
+
+
+class RigProduct(MayaProduct):
 
     def find_texture_path(self, original_path, textures_path_cache, messager):
         """
@@ -42,7 +53,7 @@ class SetupProduct(MayaProduct):
         :return:
         """
         from smks_studio.utils.python.string import titlelized
-        from .surfacing import SurfacingTask
+        from .texturing import TexturingTask
 
         basename = os.path.basename(original_path)
 
@@ -63,9 +74,9 @@ class SetupProduct(MayaProduct):
         except flow.MappedNameError:
             pass
         else:
-            surfacing = asset.get_task_of_type(SurfacingTask)
-            if surfacing:
-                for output in surfacing.outputs.mapped_items():
+            texturing = asset.get_task_of_type(TexturingTask)
+            if texturing:
+                for output in texturing.outputs.mapped_items():
                     output_path = output.file.path()
                     if not os.path.isdir(output_path):
                         continue
@@ -155,7 +166,7 @@ class SetupProduct(MayaProduct):
         return obj_list
 
 
-class ForSetupInput(VersionableInput):
+class ForRigInput(VersionableInput):
 
     source = flow.Connection(Product)
 
@@ -227,7 +238,7 @@ class ForSetupInput(VersionableInput):
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
-        super(ForSetupInput, self).build(job, worker)
+        super(ForRigInput, self).build(job, worker)
 
         is_update = job.update.get()
         source = self.source.get()
@@ -244,14 +255,14 @@ class ForSetupInput(VersionableInput):
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
 
 
-class AddForSetupInput(SmksAction):
+class AddForRigInput(SmksAction):
     from smks_studio.flow.burrow.project.asset.asset_task import TaskChoice
     _inputs = flow.Parent()
     _tasks = flow.Parent(3)
 
     source_task = flow.Param('', TaskChoice)
 
-    DEFAULT_MESSAGE = "Add ForSetup Input:"
+    DEFAULT_MESSAGE = "Add ForRig Input:"
     OK = "Add"
 
     def run(self, button):
@@ -261,7 +272,7 @@ class AddForSetupInput(SmksAction):
         if button is self.CANCEL:
             return
 
-        input = self._inputs.add("ForSetup", ForSetupInput)
+        input = self._inputs.add("ForRig", ForRigInput)
         source_task = self.source_task.get_task()
 
         for product in source_task.products.mapped_items():
@@ -272,29 +283,29 @@ class AddForSetupInput(SmksAction):
         self._inputs.touch()
 
 
-class SetupInputs(AssetInputs):
-    add_for_setup_input = flow.Child(AddForSetupInput)
+class RigInputs(AssetInputs):
+    add_for_rig_input = flow.Child(AddForRigInput)
 
 
-class SetupTaskTracker(TaskTracker):
+class RigTaskTracker(TaskTracker):
 
     def tracked_task_names(self):
         prod_tracker = self.root().project().admin.production_tracker
-        setup = prod_tracker.setup_task_name.get()
+        rig = prod_tracker.rig_task_name.get()
 
-        return [setup]
+        return [rig]
 
 
-class SetupTask(AssetProductTask):
-    USE_ASSET_CASTING = True
-    TYPENAME = 'Setup'
-    ICON = 'setup'
-    task_tracker = indexed_relation(flow.Child(SetupTaskTracker), 1)
+class RigTask(AssetProductTask):
+    TYPENAME = 'Rig'
+    TASK_SHORT_TYPE = "RIG"
+    ICON = 'rig'
+    task_tracker = indexed_relation(flow.Child(RigTaskTracker), 1)
 
-    inputs = copy_child(AssetProductTask.inputs, SetupInputs)
+    inputs = copy_child(AssetProductTask.inputs, RigInputs)
 
     def __init__(self, parent, name):
-        super(SetupTask, self).__init__(parent, name)
+        super(RigTask, self).__init__(parent, name)
 
         self._thread = None
 
@@ -309,16 +320,21 @@ class SetupTask(AssetProductTask):
         return "Anim"
 
     def available_work_types(self):
-        return [MayaSetupWork]
+        return [MayaRigWork]
 
     def get_default_work_type(self, for_basename=''):
-        return MayaSetupWork
+        return MayaRigWork
 
     def available_product_types(self):
-        return [MayaModAlembic, MayaAnimActor, MayaGPUActor, MayaGPUCacheActor]
+        return [MayaModAlembic,
+                MayaAnimActor,
+                MayaGPUActor,
+                MayaGPUCacheActor,
+                MayaPoseOutputAlembic,
+                MayaAdditionalOutputAlembic]
 
     def get_default_product_type(self):
-        return
+        return None
 
     def process_actors(self, actors, build=True):
         import time
@@ -336,7 +352,7 @@ class SetupTask(AssetProductTask):
     def build_actors(self):
         import threading
 
-        actor_types = [MayaAnimActor, MayaGPUCacheActor, MayaGPUActor]
+        actor_types = [MayaAnimActor, MayaGPUCacheActor]
         actors = []
 
         for actor_type in actor_types:
@@ -348,24 +364,29 @@ class SetupTask(AssetProductTask):
         self.outputs.touch()
 
     def on_validate(self, product):
-        super(SetupTask, self).on_validate(product)
+        super(RigTask, self).on_validate(product)
 
-        if isinstance(product, MayaSetupWork):
+        if isinstance(product, MayaRigWork):
             # TODO: What to do with the Maya Layout Actor?
+            self.ensure_product_from_work(product, MayaAnimActor)
+            self.ensure_product_from_work(product, MayaGPUCacheActor)
+            self.ensure_product_from_work(product, MayaPoseOutputAlembic)
+            self.ensure_product_from_work(product, MayaAdditionalOutputAlembic)
 
-            self.build_actors()
+        if isinstance(product, MayaGPUCacheActor):
+            self.ensure_product_from_work(product, MayaGPUActor)
 
         self.works.touch()
 
 
-class MayaFacialWork(MayaSetupWork):
-    FAMILY = 'Facial'
+class MayaFacialWork(MayaRigWork):
+    TYPENAME = 'Facial'
     pass
 
 
 class FacialTask(AssetProductTask):
-    USE_ASSET_CASTING = True
     TYPENAME = 'Facial'
+    TASK_SHORT_TYPE = 'FAC'
     ICON = 'facial'
 
     @classmethod
@@ -387,24 +408,24 @@ class FacialTask(AssetProductTask):
         return MayaFacialWork
 
     def available_product_types(self):
-        return [SetupProduct]
+        return [RigProduct]
 
     def get_default_product_type(self):
-        return SetupProduct
+        return RigProduct
 
     def on_validate(self, product):
         super(FacialTask, self).on_validate(product)
 
-        if isinstance(product, MayaSetupWork):
+        if isinstance(product, MayaRigWork):
             self.ensure_product_from_work(product, MayaProduct)
 
 
 class MayaLayoutActor(MayaActor):
     """
-    Maya actor which import SetupProduct but clean it to get the less controllers and rig stuff
+    Maya actor which import RigProduct but clean it to get the less controllers and rig stuff
     It use NamingConvention.get_core_controllers() to get main controllers to keep
     """
-    FAMILY = 'ActorLayout'
+    TYPENAME = 'ActorLayout'
 
     def process_actor_dimension(self, meshes, worker):
         import maya.cmds as cmds
@@ -532,14 +553,14 @@ class MayaLayoutActor(MayaActor):
 
 
 class MayaAnimActor(MayaActor):
-    FAMILY = 'ActorAnim'
+    TYPENAME = 'ActorAnim'
 
 
 class MayaGPUActor(MayaActor):
     """
     Maya Actor which contains GPU Cache and setup it with main controllers WORLD, WALK, FLY
     """
-    FAMILY = 'ActorGPU'
+    TYPENAME = 'ActorGPU'
     products = flow.Parent()
 
     @classmethod
@@ -658,7 +679,7 @@ class MayaGPUCacheActor(MayaActor):
     """
     Alembic export
     """
-    FAMILY = 'ActorGPUCache'
+    TYPENAME = 'ActorGPUCache'
 
     @classmethod
     def type_name(cls):
@@ -672,11 +693,8 @@ class MayaGPUCacheActor(MayaActor):
         return super(MayaGPUCacheActor, self)._injection_provider(slot_name, default_type)
 
     def build(self, job, worker):
-        import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import bake
-        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         self.file.add_to_versioning()

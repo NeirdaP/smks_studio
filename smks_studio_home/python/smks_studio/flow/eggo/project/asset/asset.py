@@ -16,10 +16,10 @@ from smks_studio.flow.common.file.cloning import CloneAction
 from smks_studio.flow.eggo.task import Task
 
 from .mod import Mod
-from .setup import Setup
+from .rig import Setup
 from .for_anim import ForAnim
 from .anim import Anim
-from .surfacing import Surfacing
+from .texturing import Texturing
 from .outputs import Outputs
 
 
@@ -86,7 +86,7 @@ class GrabAction(CloneAction):
     def files(self, asset):
         sources = [
             asset.mod.scene,
-            asset.setup.scene,
+            asset.rig.scene,
             asset.fx_setup.hair.scene,
             asset.fx_setup.facial.scene,
             asset.fx_setup.cfx_setup.scene,
@@ -396,7 +396,7 @@ class Asset(SmksObject, FolderMixin):
         tasks = OrderedDict([
             ("Modeling", Mod),
             ("Setup", Setup),
-            ("Surfacing", Surfacing),
+            ("Texturing", Texturing),
             ("Outputs", Outputs)
         ])
 
@@ -459,7 +459,7 @@ class Char(Asset):
             ("Setup", Setup),
             ("ForAnim", ForAnim),
             ("Anim", Anim),
-            ("Surfacing", Surfacing),
+            ("Texturing", Texturing),
             ("Outputs", Outputs)
         ])
 

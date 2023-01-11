@@ -1,12 +1,12 @@
+import shutil
+
 from kabaret import flow
 
 from smks_studio.flow.supa_nexus.dpa.file.work_file import FolderWork
 
-import shutil
-
 
 class FXCacheWork(FolderWork):
-    FAMILY = 'Lighting'
+    TYPENAME = 'Lighting'
 
     update_action = flow.Child(flow.Action).ui(hidden=True)
     files_list = flow.HashParam().ui(hidden=True)
@@ -32,4 +32,3 @@ class FXCacheWork(FolderWork):
 
     def build(self, job, worker):
         self.file.add_to_versioning()
-

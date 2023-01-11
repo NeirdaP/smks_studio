@@ -23,14 +23,16 @@ from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssets
 from smks_studio.utils.flow_utils import ActionMirror
 from .actors import ActorizationTask
 from .asset_task import AssetProductTask
+from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .ingest import IngestTask
+from .shading import BlenderShadingTask, MayaShadingTask, MayaRenderActor
+from .shading import ShadingTask
 from .mod import ModTask
 from .role import AssetRoleValue, tooltip as role_tooltip
-from .setup import SetupTask, FacialTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
-from .camera import MakeCameraJobs, SubmitMakeCameraJob
-from .surfacing import SurfacingTask
+from .rig import RigTask, FacialTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
+from .groom import GroomAssetTask
+from .texturing import TexturingTask
 from ..casting import Casting
-from .lookdev import BlenderLookdevTask, MayaLookdevTask, MayaRenderActor
 
 
 class IngestAction(ActionMirror):
@@ -131,7 +133,6 @@ class OpenAssetProdTracker(OpenProdTracker):
 
 
 class AssetSourcesFolder(Browser):
-
     """
     Copied from smks_studio.flow.organ.project.bank.asset.AssetSourcesFolder
     """
@@ -190,24 +191,22 @@ class Asset(TasksGroupTask):
 
     You create a task of these types:
      * :py:class:`smks_studio.flow.burrow.project.asset.ingest.IngestTask`
-     * :py:class:`smks_studio.flow.burrow.project.asset.setup.SetupTask`
+     * :py:class:`smks_studio.flow.burrow.project.asset.rig.RigTask`
      * :py:class:`smks_studio.flow.burrow.project.asset.mod.ModTask`
      * :py:class:`smks_studio.flow.burrow.project.asset.rig.FacialTask`
      * :py:class:`smks_studio.flow.burrow.project.asset.surfacing.TexturingTask`
-     * :py:class:`smks_studio.flow.burrow.project.asset.actors.ActorizationTask`
     """
 
     ICON = "asset"
 
     TASKS_ORDER = {
-        IngestTask: 1,
-        SetupTask: 50,
+        RigTask: 50,
         FacialTask: 51,
         ModTask: 20,
-        SurfacingTask: 40,
-        BlenderLookdevTask: 45,
-        MayaLookdevTask: 45,
-        ActorizationTask: 100,
+        GroomAssetTask: 30,
+        TexturingTask: 40,
+        BlenderShadingTask: 45,
+        MayaShadingTask: 45,
     }
 
     PREDEFINED_TASKS = ["Actors"]
@@ -233,9 +232,9 @@ class Asset(TasksGroupTask):
     change_pack_action = flow.Child(ChangePack).ui(label="Change Pack")
     connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
     open_mod = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Mod")
-    open_surfacing = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Surfacing")
-    open_lookdev = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Lookdev")
-    open_setup = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Setup")
+    open_texturing = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Texturing")
+    open_shading = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Shading")
+    open_rig = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Rig")
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenAssetProdTracker)
@@ -248,16 +247,15 @@ class Asset(TasksGroupTask):
         super(Asset, self).__init__(parent, name)
         self.pack.set_default_value(self.root().project().name())
         settings = self.root().project().settings
-        lookdev_task_type = settings.get_lookdev_task_type()
+        shading_task_type = settings.get_shading_task_type()
 
         self.task_types = {
-            "Ingest": IngestTask,
-            "Setup": SetupTask,
-            "Mod": ModTask,
-            "Facial": FacialTask,
-            "Surfacing": SurfacingTask,
-            "Lookdev": lookdev_task_type,
-            "Actorize": ActorizationTask,
+            RigTask.TYPENAME: RigTask,
+            ModTask.TYPENAME: ModTask,
+            FacialTask.TYPENAME: FacialTask,
+            TexturingTask.TYPENAME: TexturingTask,
+            GroomAssetTask.TYPENAME: GroomAssetTask,
+            shading_task_type.TYPENAME: shading_task_type,
         }
 
         try:
@@ -266,8 +264,6 @@ class Asset(TasksGroupTask):
             pass
         else:
             self.tasks.remove("Product_Creation")
-        if not self.tasks.has_mapped_name(ActorizationTask.TYPENAME):
-            self.get_task_of_type(ActorizationTask, create=True)
 
     def change_pack(self, pack_name):
         project = self.root().project()
@@ -306,12 +302,12 @@ class Asset(TasksGroupTask):
         task = ""
         if relation is Asset.open_mod:
             task = self.get_task_of_type(task_type=ModTask)
-        elif relation is Asset.open_surfacing:
-            task = self.get_task_of_type(task_type=SurfacingTask)
-        elif relation is Asset.open_setup:
-            task = self.get_task_of_type(task_type=SetupTask)
-        elif relation is Asset.open_lookdev:
-            task = self.get_task_of_type(task_type=BlenderLookdevTask)
+        elif relation is Asset.open_texturing:
+            task = self.get_task_of_type(task_type=TexturingTask)
+        elif relation is Asset.open_rig:
+            task = self.get_task_of_type(task_type=RigTask)
+        elif relation is Asset.open_shading:
+            task = self.get_task_of_type(task_type=BlenderShadingTask)
 
         if not task:
             # Beware to return Super if there are get_child_relative_oid in a parent
@@ -331,8 +327,16 @@ class Asset(TasksGroupTask):
         return self.TASKS_ORDER.get(task.__class__, 50)
 
     def get_bksn_set_name(self):
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
-        return get_bksn_name(self.name())
+        from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
+        return "{}{}".format(self.name(), MayaAlembicBaked.SET_SUFFIX)
+
+    def get_pose_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.rig import MayaPoseOutputAlembic
+        return "{}{}".format(self.name(), MayaPoseOutputAlembic.SET_SUFFIX)
+
+    def get_additional_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic
+        return "{}{}".format(self.name(), MayaAdditionalOutputAlembic.SET_SUFFIX)
 
     def casting_modified(self, items, type):
         """
@@ -355,7 +359,7 @@ class Asset(TasksGroupTask):
         pass
 
     def files_prefix(self):
-        return '%s_%s' % (self.ASSET_SHORT_TYPE, self.name())
+        return '{}_{}_{}'.format(self.root().project().name(), self.ASSET_SHORT_TYPE, self.name())
 
     def update_from_prod_tracker(self):
         """
@@ -462,8 +466,8 @@ class Asset(TasksGroupTask):
         return int(self.get_turn_duration().get() / self.get_turn_frames_from_role().get())
 
     def get_render_actor(self):
-        lookdev_task = self.get_task_of_type(MayaLookdevTask, create=True)
-        return lookdev_task.get_product_of_type(MayaRenderActor, create=True)
+        shading_task = self.get_task_of_type(MayaShadingTask, create=True)
+        return shading_task.get_product_of_type(MayaRenderActor, create=True)
 
 
 class LibraryTask(Asset):
@@ -572,7 +576,7 @@ class CameraAsset(Asset):
         return init_job
 
     def get_maya_cam_actor(self):
-        return self.get_task_of_type(SetupTask, create=True).get_product_of_type(MayaAnimActor, create=True)
+        return self.get_task_of_type(RigTask, create=True).get_product_of_type(MayaAnimActor, create=True)
 
 
 class GlobalSettings(SmksObject):
@@ -794,7 +798,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
     # with flow.group("Delivery options"):
     #     setup = flow.BoolParam()
-    #     lookdev = flow.BoolParam()
+    #     shading = flow.BoolParam()
 
     with flow.group("Post process"):
         validate_delivery = flow.BoolParam()
@@ -938,11 +942,11 @@ class OutputAssetUbiSettings(SmksObject):
         blender_actor_render_md = flow.BoolParam(True)
         maya_actor_gpu = flow.BoolParam(False)
         maya_actor_layout = flow.BoolParam(False)
-    with flow.group("Lookdev"):
+    with flow.group("Shading"):
         blender_look_dev = flow.BoolParam(True)
         render_previews_from_kitsu = flow.BoolParam(True)
-    """  Don't want to take the Surfacing task explicitly anymore
-    with flow.group("Surfacing"):
+    """  Don't want to take the Texturing task explicitly anymore
+    with flow.group("Texturing"):
         textures_folder = flow.BoolParam(True)
     """
     with flow.group("Reference"):
@@ -1038,8 +1042,8 @@ class MakeUbiDelivery(CopyAssetsAction):
                                 if "Actorize" in object_linked:
                                     dependent_asset = Path(object_linked.split("\\Actorize")[0]).parts[-1]
                                     dependencies_assets.append(dependent_asset)
-                                if "Lookdev" in object_linked:
-                                    dependent_asset = Path(object_linked.split("\\Lookdev")[0]).parts[-1]
+                                if "Shading" in object_linked:
+                                    dependent_asset = Path(object_linked.split("\\Shading")[0]).parts[-1]
                                     dependencies_assets.append(dependent_asset)
 
                         check_int += 1
@@ -1077,7 +1081,7 @@ class MakeUbiDelivery(CopyAssetsAction):
         :param get_maya_actor_layout:
         :param get_maya_actor_gpu:
         :param get_blender_look_dev: Get
-        :param get_textures_folder:  Get the texture folder valid from the output of the Surfacing task
+        :param get_textures_folder:  Get the texture folder valid from the output of the Texturing task
         :param (bool) get_dependencies: If true, it will take all files inside the "BlenderAssetDescription" and get the related assets
         :return:
         """
@@ -1086,7 +1090,7 @@ class MakeUbiDelivery(CopyAssetsAction):
         from smks_studio.flow.burrow.project.asset.actors import MayaActor, BlenderActorRenderHI, \
             BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor
         from . import MayaAnimActor
-        from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
+        from smks_studio.flow.burrow.work_files.blender.shading import BlenderShadingWork
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
         logger = logging.getLogger("kabaret.smks_studio")
 
@@ -1133,36 +1137,36 @@ class MakeUbiDelivery(CopyAssetsAction):
                 bool_retake = True
 
         if get_blender_look_dev:
-            task_name = "Lookdev"
+            task_name = "Shading"
             try:
-                lookdev_task = asset.get_task(task_name)
+                shading_task = asset.get_task(task_name)
             except flow.MappedNameError:
                 logger.warning("Asset %s has no task %s" % (asset.name(), task_name))
             else:
                 # Get files from Works
-                works = lookdev_task.works.mapped_items()
+                works = shading_task.works.mapped_items()
                 output_type = []
 
-                output_type.append(BlenderLookdevWork)
+                output_type.append(BlenderShadingWork)
                 has_work = self._add_valid_object(works, tuple(output_type), to_copy)
                 if has_work < len(output_type):
-                    logger.warning("Asset %s : valid lookdev work is missing" % asset.name())
+                    logger.warning("Asset %s : valid shading work is missing" % asset.name())
                     bool_retake = True
                 # Get files from Output
-                # out = lookdev_task.outputs.mapped_items()
+                # out = shading_task.outputs.mapped_items()
                 # Give get_dependencies to get the dependencies of the JSON BlenderAssetDescription
                 # has_rendered = self._add_valid_object(out, RenderProduct, to_copy, self.get_dependencies.get())
                 # has_rendered = self._add_valid_object(out, None, to_copy, get_dependencies, dependencies_assets)  # We give None because we just want dependencies
 
-        # TODO: Get Surfacing task OUT
+        # TODO: Get Texturing task OUT
         if get_textures_folder:
-            task_name = "Surfacing"
+            task_name = "Texturing"
             try:
-                surfacing_task = asset.get_task(task_name)
+                texturing_task = asset.get_task(task_name)
             except flow.MappedNameError:
                 logger.warning("Asset %s has no task %s" % (asset.name(), task_name))
             else:
-                out = surfacing_task.outputs.mapped_items()
+                out = texturing_task.outputs.mapped_items()
                 output_type = []
 
                 output_type.append(TexturesFolderProduct)
@@ -1193,9 +1197,9 @@ class MakeUbiDelivery(CopyAssetsAction):
 
     def _add_asset_kitsu_files(self, asset, dst_folder, src_path, logger, bool_problem=False):
         """
-        Download inside the given folder all the Reference preview and Lookdev preview of an asset and return paths
+        Download inside the given folder all the Reference preview and Shading preview of an asset and return paths
         """
-        from smks_studio.flow.burrow.project.asset.lookdev import BlenderLookdevTask
+        from smks_studio.flow.burrow.project.asset.shading import BlenderShadingTask
         to_copy = []
         if self.output_files.reference_previews_from_kitsu.get():
             try:
@@ -1227,32 +1231,32 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         if self.output_files.render_previews_from_kitsu.get():
             try:
-                lookdev_task = asset.get_task_of_type(BlenderLookdevTask)
+                shading_task = asset.get_task_of_type(BlenderShadingTask)
             except flow.MappedNameError:
                 pass
             else:
-                task_id = lookdev_task._prod_tracker_id.get()
+                task_id = shading_task._prod_tracker_id.get()
                 if task_id:
                     prod_tracker = self.root().project().production_tracker_client()  # Get the prod tracker kitsu
-                    lookdev_folder = os.path.join(lookdev_task.path_dirname(),
-                                                  lookdev_task.path_basename())  # Get the reference folder from the Kabaret Task
-                    lookdev_folder += "\\OUTPUTS\\VERSIONS"  # Put the the path as the other output
-                    dst_preview_kitsu = os.path.join(dst_folder, os.path.relpath(lookdev_folder,
+                    shading_folder = os.path.join(shading_task.path_dirname(),
+                                                  shading_task.path_basename())  # Get the reference folder from the Kabaret Task
+                    shading_folder += "\\OUTPUTS\\VERSIONS"  # Put the the path as the other output
+                    dst_preview_kitsu = os.path.join(dst_folder, os.path.relpath(shading_folder,
                                                                                  src_path))  # Clean the path to get the final destination folder
 
                     task_files = prod_tracker.get_previews_and_attachments(task_id)
                     if task_files:
                         if not task_files[0]:
-                            logger.warning("%s has no Lookdev preview file found in Kitsu" % asset.name())
+                            logger.warning("%s has no Shading preview file found in Kitsu" % asset.name())
                         else:
-                            preview_format = "Rendered_V%(version)03d\\{}_Lookdev_V%(version)03d_%(subversion)03d.%(extension)s".format(
-                                asset.name())  # Format of the lookdev file
+                            preview_format = "Rendered_V%(version)03d\\{}_Shading_V%(version)03d_%(subversion)03d.%(extension)s".format(
+                                asset.name())  # Format of the shading file
                             to_copy = prod_tracker.download_previews(task_files[0], dst_preview_kitsu, preview_format)
                         # Comment because we don't need attachments anymore
                         # attachment_format = "%(name)s.%(extension)s"
-                        # to_copy.append(prod_tracker.download_attachments(task_files[1], dst_lookdev_kitsu, attachment_format))
+                        # to_copy.append(prod_tracker.download_attachments(task_files[1], dst_shading_kitsu, attachment_format))
                     else:
-                        logger.warning("%s has no Lookdev preview or attachment file found in Kitsu" % asset.name())
+                        logger.warning("%s has no Shading preview or attachment file found in Kitsu" % asset.name())
         return to_copy
 
     def remove_omit_asset_from_list(self, asset_list):
@@ -1646,16 +1650,6 @@ class Assets(Tasks):
 
     def _filter_item(self, item_name, filters, extra_filters):
         for filter in filters:
-            if 'check:' in filter:
-                requested_check = filter.split('check:')[-1].lower()
-                item = self.get_mapped(item_name)
-                actor = item.get_task_of_type(ActorizationTask)
-                if actor:
-                    check = actor.last_status.get().lower()
-                    if requested_check in check:
-                        return item
-                    else:
-                        return None
             if 'type:' in filter:
                 requested_type = filter.split('type:')[-1].lower()
                 item = self.get_mapped(item_name)
@@ -1683,7 +1677,7 @@ class Assets(Tasks):
         :return: Camera asset
         :rtype: CameraAsset
         """
-        from .setup import MayaAnimActor
+        from .rig import MayaAnimActor
         cam = self.default_cam.get()
         if not cam:
             for asset in self.mapped_items():
@@ -1694,9 +1688,9 @@ class Assets(Tasks):
             if not cam:
                 cam = self.add("Camera", CameraAsset)
         if create:
-            setup_task = cam.get_task_of_type(SetupTask)
-            if setup_task:
-                product = setup_task.get_product_of_type(MayaAnimActor)
+            rig_task = cam.get_task_of_type(RigTask)
+            if rig_task:
+                product = rig_task.get_product_of_type(MayaAnimActor)
                 if not product or not os.path.exists(product.path()):
                     cam.generate_maya_cam()
         return cam
@@ -1741,4 +1735,3 @@ class Assets(Tasks):
                     if result:
                         return result
         return None
-

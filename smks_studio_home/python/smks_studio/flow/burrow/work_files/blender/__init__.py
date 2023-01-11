@@ -1,6 +1,6 @@
-"""
-Blender Work classes
-"""
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
 import json
 import logging
 import os
@@ -456,9 +456,9 @@ class BlenderWork(Work):
         get unique name when more than one asset are referenced/imported
         """
         try:
-            return "%s_%s:" % (self._asset.ASSET_SHORT_TYPE, self._asset.name())
+            return "{}_{}:".format(self._asset.ASSET_SHORT_TYPE, self._asset.name())
         except AttributeError:
-            return "%s:" % self._asset.name()
+            return "{}:".format(self._asset.name())
 
     def default_collection_name(self):
         return self.default_namespace() + "MODEL"
@@ -516,6 +516,12 @@ class BlenderWork(Work):
 
         for i, task_input in enumerate(self._task.inputs.mapped_items()):
             job.set_progress(10 + (i / max_inputs) * 75, 100, "Handle input %s" % task_input.file_path())
+            input_path = input.file_path()
+            if not os.path.exists(input_path):
+                worker.warning("Cannot use input {}: {} does not exist".format(
+                    input.namespace.get(), input_path
+                ))
+                continue
             blender_utils.set_active_collection(default_collection.name)
             self._ingest_input(worker, source_path, task_input, is_update)
 

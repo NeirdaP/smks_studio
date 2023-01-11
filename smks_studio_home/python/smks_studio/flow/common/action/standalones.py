@@ -95,7 +95,7 @@ class OpenEmptyNukeAction(NukeEdit):
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
-        return [executable]
+        return [executable, "-V", "2"]
 
     def _get_edited_object(self):
         return None
@@ -162,9 +162,6 @@ class OpenEmptyResolveAction(ResolveEdit):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
         return [executable]
-
-    def _get_edited_object(self):
-        return None
 
 
 class OpenEmptyAEAction(AfterEffectsEdit):

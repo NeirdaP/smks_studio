@@ -34,6 +34,7 @@ from .admin import Admin
 from .asset import Assets
 from .launchers import Launchers
 from .shot import Shots
+from smks_studio.flow.burrow.project.shot.edit import Edit
 
 
 def register_work_files():
@@ -41,11 +42,11 @@ def register_work_files():
     Register default Work Types
     """
     from smks_studio.flow.common.task.product_task import ProductTask
-    from ..work_files.blender.lookdev import BlenderLookdevWork
-    from ..work_files.maya.setup import MayaSetupWork
+    from ..work_files.blender.shading import BlenderShadingWork
+    from ..work_files.maya.rig import MayaRigWork
 
-    ProductTask.register_work_file_class(MayaSetupWork)
-    ProductTask.register_work_file_class(BlenderLookdevWork)
+    ProductTask.register_work_file_class(MayaRigWork)
+    ProductTask.register_work_file_class(BlenderShadingWork)
 
 
 def register_products():
@@ -53,14 +54,14 @@ def register_products():
     Register default Product Types
     """
     from smks_studio.flow.common.task.product_task import ProductTask
-    from ..products.blender.surfacing import BlenderSurfacing
+    from ..products.blender.texturing import BlenderTexturing
     from ..products.images import TexturesFolderProduct
     from ..products.maya import MayaProduct
     from ..products.blender import BlenderProduct
     from ..products.images.render import RenderProduct
     from .asset.rig import MayaAnimActor
 
-    ProductTask.register_product_file_class(BlenderSurfacing)
+    ProductTask.register_product_file_class(BlenderTexturing)
     ProductTask.register_product_file_class(TexturesFolderProduct)
     ProductTask.register_product_file_class(RenderProduct)
     ProductTask.register_product_file_class(MayaProduct)
@@ -112,13 +113,13 @@ class Library(SmksObject, FolderMixin):
     anim = flow.Child(AnimLib)
 
 
-class LookdevRenderSet(BlenderScene):
+class ShadingRenderSet(BlenderScene):
     """
-    Render Set which should be integrated to Lookdev Blender scenes
+    Render Set which should be integrated to Shading Blender scenes
     """
 
     def path_dirname(self):
-        return os.path.join(super(LookdevRenderSet, self).path_dirname(), "lookdev")
+        return os.path.join(super(ShadingRenderSet, self).path_dirname(), "shading")
 
 
 class MayaMissingActor(MayaBinaryScene):
@@ -321,10 +322,10 @@ class RenderSettingsDummy(File):
 class CommonResources(SmksObject, FolderMixin):
     ICON = 'bank'
 
-    with flow.group("Lookdev"):
-        lookdev_render_set = flow.Child(BlenderRenderSet)
-        lookdev_render_set_character = flow.Child(BlenderRenderSet)
-        surfacing_base_file = flow.Child(SubstanceCommonProject)
+    with flow.group("Shading"):
+        shading_render_set = flow.Child(BlenderRenderSet)
+        shading_render_set_character = flow.Child(BlenderRenderSet)
+        texturing_base_file = flow.Child(SubstanceCommonProject)
 
     with flow.group("Lighting"):
         aov_library = flow.Child(AovLibraryDummy).injectable(False)

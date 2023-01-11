@@ -6,23 +6,22 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
-import os
 import logging
+import os
 
 from kabaret import flow
+
 from smks_kabaret.flow import SmksAction, SmksObject
 from smks_kabaret.values.choices import SmksMultiChoice
-from smks_studio.flow.common.dispatcher import submit as muster_submit
+from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import (
-    MayaActorLayoutBaked, MayaActorAnimBaked, MayaActorGPUBaked, CameraBaked
+    MayaActorAnimBaked, MayaActorGPUBaked, CameraBaked
 )
-from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, PythonLocalJob
-
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
-
 from smks_studio.flow.burrow.project.asset import MayaAnimActor, MayaGPUActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-from smks_studio.flow.burrow.products.maya import MayaProduct
+from smks_studio.flow.common.dispatcher import submit as muster_submit
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, PythonLocalJob
 
 
 class BakeChoices(SmksMultiChoice):
@@ -37,13 +36,12 @@ class BakeChoices(SmksMultiChoice):
                 if actor_type is MayaAnimActor:
                     choices.update([i.namespace.get()])
                 elif actor_type is MayaGPUActor:
-                    choices.update([MayaActorGPUBaked.FAMILY])
+                    choices.update([MayaActorGPUBaked.TYPENAME])
 
         return list(choices)
 
 
 class ExportAnimData(SmksAction):
-
     _task = flow.Parent(1)
     _shot = flow.Parent(3)
 
@@ -176,7 +174,7 @@ class BakeJob(MayaLocalJob):
         for n, namespace in enumerate(self.to_bake.get()):
 
             # INITIALIZE PRODUCT
-            if namespace == MayaActorGPUBaked.FAMILY:
+            if namespace == MayaActorGPUBaked.TYPENAME:
                 product_type = MayaActorGPUBaked
                 product_name = self._task.get_shot().name()
             else:
@@ -184,7 +182,7 @@ class BakeJob(MayaLocalJob):
                 product_name = "{}_{}".format(self._task.get_shot().name(), namespace)
 
             if product_name in [opt.name() for opt in self._task.outputs.mapped_items()]:
-                product = self._task.outputs.get_mapped("%s-%s" % (product_name, product_type.FAMILY))
+                product = self._task.outputs.get_mapped("%s-%s" % (product_name, product_type.TYPENAME))
             else:
                 product = self._task.outputs.add(product_name, object_type=product_type)
             product.main_source.set(source)
@@ -426,7 +424,6 @@ class SubmitExportAnimDataJob(RunJobAction):
 
 
 class ExportAnimDataJobs(SingleRunningJobs):
-
     submit = flow.Child(SubmitExportAnimDataJob)
 
     @classmethod
@@ -435,7 +432,7 @@ class ExportAnimDataJobs(SingleRunningJobs):
 
 
 class MayaAnimProduct(MayaProduct):
-    FAMILY = "AnimProduct"
+    TYPENAME = "AnimProduct"
     _anim = flow.Parent(2)
 
     def _process_scene(self, job, worker):
@@ -484,7 +481,7 @@ class MayaPreBakeProduct(MayaAnimProduct):
     The generation of this product also produce AnimProduct of the same task and export
     camera information
     """
-    FAMILY = 'PreBake'
+    TYPENAME = 'PreBake'
 
     parallel = flow.BoolParam(True)
 
@@ -601,7 +598,7 @@ class ForAfterEffectsProduct(MayaAnimProduct):
     This scene is destined for After Effects, where Laura can do whatever she does with it.
     Locators are named with a null_ prefix, this is mandatory for After Effects to recognize it
     """
-    FAMILY = "ForAfterEffects"
+    TYPENAME = "ForAfterEffects"
 
     def build(self, job, worker):
         import maya.cmds as cmds
@@ -697,4 +694,3 @@ class ForAfterEffectsProduct(MayaAnimProduct):
                 self.do_publish(message, validate)
 
         worker.set_progress(100, 100, "Done")
-
