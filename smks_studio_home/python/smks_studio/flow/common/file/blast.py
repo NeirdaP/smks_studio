@@ -646,15 +646,14 @@ class PublishBlastAction(flow.Action):
 
         # Send to prod tracker
         send_to_prod_tracker = self._blast.send_to_prod_tracker
+        if task_type:
+            send_to_prod_tracker.anim_type.set(task_type)
         prod_tracker_task_id = send_to_prod_tracker.get_prod_tracker_task_id()
 
         if prod_tracker_task_id == 0:
             log.info("Sending blast to prod tracker failed, task '{}' is not connected to prod tracker".format(
                 self._blast.get_task().name()))
             return
-
-        if task_type:
-            send_to_prod_tracker.anim_type.set(task_type)
 
         if shots_by_status:
             send_to_prod_tracker.send_to_prod_tracker_by_status(prod_tracker_task_id,
