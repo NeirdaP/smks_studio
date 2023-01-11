@@ -327,8 +327,16 @@ class Asset(TasksGroupTask):
         return self.TASKS_ORDER.get(task.__class__, 50)
 
     def get_bksn_set_name(self):
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
-        return get_bksn_name(self.name())
+        from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
+        return "{}{}".format(self.name(), MayaAlembicBaked.SET_SUFFIX)
+
+    def get_pose_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.rig import MayaPoseOutputAlembic
+        return "{}{}".format(self.name(), MayaPoseOutputAlembic.SET_SUFFIX)
+
+    def get_additional_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic
+        return "{}{}".format(self.name(), MayaAdditionalOutputAlembic.SET_SUFFIX)
 
     def casting_modified(self, items, type):
         """
