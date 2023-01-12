@@ -1,6 +1,7 @@
 from kabaret import flow
 from smks_studio.flow.burrow.work_files.shading import InitializeShadingAction
 from smks_studio.flow.burrow.work_files.maya import MayaWork
+from .lighting import MayaLightingContext
 
 
 class InitializeMayaShadingAction(InitializeShadingAction):
@@ -9,6 +10,7 @@ class InitializeMayaShadingAction(InitializeShadingAction):
 
 class MayaShadingWork(MayaWork):
     initialize_action = flow.Child(InitializeMayaShadingAction).ui(label="Initialize...")
+    _maya_context = flow.Child(MayaLightingContext).ui(hidden=True)
 
     def get_environment_namespace(self):
         return "Lighting"
