@@ -26,9 +26,18 @@ class MayaRigWork(MayaWork):
     def pre_configure_scene(self, worker, is_update):
         from smks_studio.flow.burrow.project.asset.mod import ModTask
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
+        from smks_studio.flow.burrow.project.asset.rig import RigTask
+        from smks_studio.flow.burrow.project.asset.rig import MayaAnimActor
         mod_task = self.asset.get_task_of_type(ModTask, create=True)
         mod_product = mod_task.outputs.get_product_of_type(ModAlembic, create=True)
+
         self.get_task().inputs.add_input_from_product(mod_product)
+
+        for asset in self.asset.casting.mapped_items():
+            asset = asset.casted.get()
+            rig_task = asset.get_task_of_type(RigTask, create=True)
+            anim_actor = rig_task.outputs.get_product_of_type(MayaAnimActor, create=True)
+            self.get_task().inputs.add_input_from_product(anim_actor)
 
     def post_configure_scene(self, worker, is_update):
         import maya.cmds as cmds
