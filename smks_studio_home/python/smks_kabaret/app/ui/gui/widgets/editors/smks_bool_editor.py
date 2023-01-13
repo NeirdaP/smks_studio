@@ -13,7 +13,6 @@ class SmksBoolEditor(BoolValueEditor):
     """
     def __init__(self, parent, name):
         super(SmksBoolEditor, self).__init__(parent, name)
-        self.setCheckable(True)
 
         self.primary_color = QtCore.Qt.white
         self.secondary_color = QtGui.QColor(color.SECONDARY_COLOR)
