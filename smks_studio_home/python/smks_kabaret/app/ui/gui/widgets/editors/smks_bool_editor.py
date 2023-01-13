@@ -8,6 +8,9 @@ import copy
 
 class SmksBoolEditor(BoolValueEditor):
 
+    """
+    Implemented to have toggle buttons instead of simple checkboxes
+    """
     def __init__(self, parent, name):
         super(SmksBoolEditor, self).__init__(parent, name)
         self.setCheckable(True)
