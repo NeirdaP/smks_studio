@@ -74,12 +74,12 @@ class SmksBoolEditor(BoolValueEditor):
 
     def switch_transition(self):
         if self.switching:
-            if self.switching and self.isChecked():
+            if self.isChecked():
                 self.current_x_pos += self.switch_speed
                 if self.current_x_pos >= self.enabled_point.x():
                     self.current_x_pos = self.enabled_point.x()
                     self.switching = False
-            elif self.switching and not self.isChecked():
+            else:
                 self.current_x_pos -= self.switch_speed
                 if self.current_x_pos <= self.disabled_point.x():
                     self.current_x_pos = self.disabled_point.x()
