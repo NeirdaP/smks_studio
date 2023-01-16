@@ -610,7 +610,14 @@ class Products(SmksMap, FolderMixin):
         if object_type and not basename.endswith(object_type.FAMILY):
             basename = "%s-%s" % (basename, object_type.FAMILY)
 
-        mapped_name = basename.replace('-', '_')
+        basename = "{}_{}-{}_{}".format(
+            self._asset.files_prefix(),
+            basename,
+            family_to_camel,
+            self._task.TASK_SHORT_TYPE,
+        )
+
+        mapped_name = basename.replace("-", "_")
         if self.has_mapped_name(mapped_name):
             if object_type:
                 self.change_type(mapped_name, object_type)
