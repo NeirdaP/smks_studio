@@ -637,8 +637,9 @@ class Products(SmksMap, FolderMixin):
         # Adding the description (actorAnim, actorGPU...) postfix
         family_to_camel = object_type.TYPENAME[0].lower() + object_type.TYPENAME[1:]
 
-        basename = "{}-{}_{}".format(
+        basename = "{}_{}-{}_{}".format(
             self._asset.files_prefix(),
+            basename,
             family_to_camel,
             self._task.TASK_SHORT_TYPE,
         )
