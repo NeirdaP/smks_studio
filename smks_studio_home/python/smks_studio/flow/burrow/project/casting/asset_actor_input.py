@@ -95,9 +95,9 @@ class ActorProductChoice(flow.values.ChoiceValue):
                 return
 
     def set_from_path(self, path):
-        from ..asset.actors import ActorizationTask
+        from ..asset.rig import RigTask
         asset = self._input.asset.get()
-        task = asset.get_task_of_type(ActorizationTask)
+        task = asset.get_task_of_type(RigTask)
         basename = os.path.basename(path)
         if not self._choices:
             self.compute_choices()
