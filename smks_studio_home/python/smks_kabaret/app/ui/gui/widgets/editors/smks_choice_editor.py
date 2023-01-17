@@ -1,7 +1,7 @@
 import logging
 
 from kabaret.app.ui.gui.widgets.editors.choice_value import ChoiceValueEditor
-from qtpy import QtWidgets, QtCore
+from qtpy import QtWidgets, QtCore, QtGui
 
 from qt_utils.item_delegate import ColoredItemDelegate
 from qt_utils.utils import draw_text
@@ -17,6 +17,8 @@ class SmksChoiceEditor(ChoiceValueEditor):
         self._choice_colors = None
         super(SmksChoiceEditor, self).__init__(parent, options)
         self.setItemDelegate(ColoredItemDelegate(self))
+        self.view().setCursor(QtGui.QCursor(QtCore.Qt.PointingHandCursor))
+        self.setCursor(QtGui.QCursor(QtCore.Qt.PointingHandCursor))
 
     def apply(self):
         """
@@ -49,7 +51,7 @@ class SmksChoiceEditor(ChoiceValueEditor):
             self.show_exception(err)
         return "", [""]
 
-    def update(self):
+    def update_value(self):
         """
         Must be implemented to show the value returned by self.fetch_value()
         Your code should call self._on_updated() at the end.

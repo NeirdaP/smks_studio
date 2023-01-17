@@ -11,11 +11,14 @@ class SmksBoolEditor(BoolValueEditor):
     """
     Implemented to have toggle buttons instead of simple checkboxes
     """
+
     def __init__(self, parent, name):
         super(SmksBoolEditor, self).__init__(parent, name)
 
+        self.setCursor(QtGui.QCursor(QtCore.Qt.PointingHandCursor))
+
         self.primary_color = QtCore.Qt.white
-        self.secondary_color = QtGui.QColor(color.SECONDARY_COLOR)
+        self.secondary_color = QtGui.QColor(color.SILVER_CHALICE)
 
         self.enabled_bg_color = QtGui.QColor(color.PRIMARY_COLOR)
         self.disabled_bg_color = QtGui.QColor(color.SECONDARY_COLOR)
@@ -26,13 +29,16 @@ class SmksBoolEditor(BoolValueEditor):
         self.bg_animation.setDuration(300)
         self.bg_animation.setStartValue(self.disabled_bg_color)
         self.bg_animation.setEndValue(self.enabled_bg_color)
-        self.toggle_height = 25
-        self.toggle_width = 50
-        self.circle_margin = 2
-        self.setMaximumSize(self.toggle_width, self.toggle_height)
+        toggle_height = 26
+        toggle_width = 45
+
+        self.setMaximumSize(toggle_width, toggle_height)
         self.radius = int(self.height() / 2)
-        self.disabled_point = QtCore.QPoint(self.x() + self.radius, self.y() + self.radius)
-        self.enabled_point = QtCore.QPoint(self.x() + self.width() - self.radius, self.y() + self.radius)
+        self.circle_margin = int(self.radius / 5)
+
+        self.circle_y_center = self.y() + self.radius
+        self.disabled_point = QtCore.QPoint(self.x() + self.radius, self.circle_y_center)
+        self.enabled_point = QtCore.QPoint(self.x() + self.width() - self.radius, self.circle_y_center)
         self.current_x_pos = self.disabled_point.x()
 
         self.switch_speed = 8
@@ -40,7 +46,7 @@ class SmksBoolEditor(BoolValueEditor):
         self.timer = QtCore.QTimer()
         self.timer.setInterval(50)
         self.timer.timeout.connect(self.switch_transition)
-
+        self.stateChanged.connect(self.on_state_changed)
         QtCore.QTimer.singleShot(0, self.init_start_pos)
 
     def get_background_color(self):
@@ -57,22 +63,27 @@ class SmksBoolEditor(BoolValueEditor):
         if self.isChecked():
             self.current_x_pos = self.enabled_point.x()
             self._current_bg_color = self.enabled_bg_color
+        else:
+            self.current_x_pos = self.disabled_point.x()
+            self._current_bg_color = self.disabled_bg_color
 
-    def mouseReleaseEvent(self, event):
-        if event.button() == QtCore.Qt.LeftButton:
-            self.setChecked(not self.isChecked())
-            self.switching = True
-            self.timer.start()
-            self.bg_animation.setStartValue(self._current_bg_color)
-            if self.isChecked():
-                self.bg_animation.setEndValue(self.enabled_bg_color)
-            else:
-                self.bg_animation.setEndValue(self.disabled_bg_color)
-            self.bg_animation.start()
-
-        super(SmksBoolEditor, self).mousePressEvent(event)
+    def on_state_changed(self):
+        """
+        Trigger switching animation for color and circle pos
+        """
+        self.switching = True
+        self.timer.start()
+        self.bg_animation.setStartValue(self._current_bg_color)
+        if self.isChecked():
+            self.bg_animation.setEndValue(self.enabled_bg_color)
+        else:
+            self.bg_animation.setEndValue(self.disabled_bg_color)
+        self.bg_animation.start()
 
     def switch_transition(self):
+        """
+        Updates the color of background and position of circle
+        """
         if self.switching:
             if self.isChecked():
                 self.current_x_pos += self.switch_speed
@@ -89,12 +100,13 @@ class SmksBoolEditor(BoolValueEditor):
         else:
             self.timer.stop()
 
-    def mouseMoveEvent(self, event):
-        self.setCursor(QtGui.QCursor(QtCore.Qt.PointingHandCursor))
-        super(SmksBoolEditor, self).mouseMoveEvent(event)
+    def apply(self):
+        super(SmksBoolEditor, self).apply()
+
+    def mouseReleaseEvent(self, event):
+        self.click()
 
     def paintEvent(self, event):
-
         # Initialize options with app settings
         painter = QtWidgets.QStylePainter(self)
 
