@@ -50,7 +50,7 @@ class ResolveEdit(EditAction):
 
         env_dict = super(ResolveEdit, self).get_environment_dict(button, for_rendering)
 
-        resolve_scripts_dir = find_resolve_data_directory(os.path.join("Fusion", "Scripts"))
+        resolve_scripts_dir = find_resolve_data_directory(os.path.join("Fusion", "Scripts"), create=True)
         environ = os.environ.copy()
 
         PYTHONPATHS = environ.get('PYTHONPATH', '').split(';')
@@ -58,26 +58,36 @@ class ResolveEdit(EditAction):
                       + [os.path.dirname(smks_studio.__file__)]
         environ['PYTHONPATH'] = ';'.join(PYTHONPATHS)
 
-        python36 = os.path.join(environ["LOCALAPPDATA"], "Programs", "Python", "Python36")
-        try:
-            subprocess.check_call([os.path.join(python36, "python"), "--version"])
-        except subprocess.CalledProcessError:
+        script_installed = False
+        for python36 in (
+            os.path.join(environ["LOCALAPPDATA"], "Programs", "Python", "Python36"),
+            os.path.join("C:", "Python36")
+        ):
+            try:
+                subprocess.check_call([os.path.join(python36, "python"), "--version"])
+            except (subprocess.CalledProcessError, FileNotFoundError):
+                pass
+            else:
+                environ['PATH'] += ';' + python36
+
+                startup_content = """fu:Execute([[!Py: import %(module)s\n%(module)s.main()\n]])"""\
+                                  % {"module": startup.__name__}
+
+                with open(os.path.join(resolve_scripts_dir,
+                                       "resolve_startup.scriptlib"), 'w') as fs:
+                    fs.write(startup_content)
+
+                repo_plugins_dir = os.path.dirname(resolve_plugins.__file__)
+                resolve_plugins_dir = os.path.join(resolve_scripts_dir, "Utility")
+
+                copy_folder(repo_plugins_dir, resolve_plugins_dir, if_exists_behavior=REPLACE_IF_EXISTS,
+                            skip_pattern="_*")
+                script_installed = True
+                break
+
+        if not script_installed:
             self.logger.warning("Cannot find python36 which is expected "
-                                "for having kabaret features in Resolve")
-        else:
-            environ['PATH'] += ';' + python36
-
-            startup_content = """fu:Execute([[!Py: import %(module)s\n%(module)s.main()\n]])"""\
-                              % {"module": startup.__name__}
-
-            with open(os.path.join(resolve_scripts_dir,
-                                   "resolve_startup.scriptlib"), 'w') as fs:
-                fs.write(startup_content)
-
-            repo_plugins_dir = os.path.dirname(resolve_plugins.__file__)
-            resolve_plugins_dir = os.path.join(resolve_scripts_dir, "Utility")
-
-            copy_folder(repo_plugins_dir, resolve_plugins_dir, if_exists_behavior=REPLACE_IF_EXISTS,
-                        skip_pattern="_*")
+                                "for having kabaret features in Resolve\n"
+                                "<b>Please Contact the @support service<b>")
 
         return env_dict
