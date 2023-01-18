@@ -182,7 +182,7 @@ class SmksParamField(ParamField):
             # self.setIcon(0, self._get_config_icon())
             self.setItemWidget(0, widget)
 
-        self._editor.update()
+        self._editor.update_value()
 
     def _get_value_and_choices(self):
         choices = self.session.cmds.Flow.get_value_choices(self.oid)
