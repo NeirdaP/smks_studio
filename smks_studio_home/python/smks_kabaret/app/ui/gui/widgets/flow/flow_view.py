@@ -165,7 +165,7 @@ class DialogPage(SmksFlowPage):
             if isinstance(icon, str):
                 icon = self._get_icon(icon)
             else:
-                icon = self._get_icon(*icon)
+                icon = self._get_icon(icon[1], icon[0])
             window.setWindowIcon(icon)
 
         self.clear()

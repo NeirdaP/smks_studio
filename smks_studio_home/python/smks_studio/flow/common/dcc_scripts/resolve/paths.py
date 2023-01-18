@@ -9,10 +9,10 @@ def find_resolve_executable():
         if os.path.exists(resolve_exe):
             return resolve_exe
 
-    raise RuntimeError("Cannot find Resolve data directory")
+    raise RuntimeError("Cannot find Resolve executable")
 
 
-def find_resolve_data_directory(sub_item=""):
+def find_resolve_data_directory(sub_item="", create=False):
     data_paths = [os.environ['PROGRAMDATA'], os.environ['APPDATA'], os.environ['LOCALAPPDATA']]
 
     for data_path in data_paths:
@@ -21,5 +21,14 @@ def find_resolve_data_directory(sub_item=""):
         )
         if os.path.exists(resolve_path):
             return resolve_path
+
+
+    if create:
+        for data_path in data_paths:
+            resolve_path = os.path.join(
+                data_path, "Blackmagic Design", "DaVinci Resolve"
+            )
+            if os.path.exists(resolve_path):
+                return os.path.join(resolve_path, sub_item)
 
     raise RuntimeError("Cannot find Resolve data directory")
