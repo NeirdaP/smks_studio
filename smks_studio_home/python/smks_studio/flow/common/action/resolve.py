@@ -61,12 +61,14 @@ class ResolveEdit(EditAction):
         script_installed = False
         for python36 in (
             os.path.join(environ["LOCALAPPDATA"], "Programs", "Python", "Python36"),
-            os.path.join("C:", "Python36")
+            os.path.join("C:\\", "Python36")
         ):
             try:
-                subprocess.check_call([os.path.join(python36, "python"), "--version"])
-            except (subprocess.CalledProcessError, FileNotFoundError):
-                pass
+                python_exe = os.path.join(python36, "python")
+                print(python_exe)
+                subprocess.check_call([python_exe, "--version"])
+            except (subprocess.CalledProcessError, FileNotFoundError) as e:
+                print("loul", e)
             else:
                 environ['PATH'] += ';' + python36
 
