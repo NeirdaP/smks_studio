@@ -94,7 +94,6 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
         self._path_browse_btn.setEnabled(b)
 
     def update_value(self):
-        super(PathEditor, self).update_value()
         value = self.fetch_value()
         self._path_line_edit.setText(str(value))
         self._on_updated()
