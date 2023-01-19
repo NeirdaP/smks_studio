@@ -177,27 +177,20 @@ class BakeJob(MayaLocalJob):
 
             if namespace == MayaActorGPUBaked.TYPENAME:
                 product_type = MayaActorGPUBaked
-                family_to_camel = product_type.TYPENAME[0].lower() + product_type.TYPENAME[1:]
-                product_name = "{}-{}_{}".format(
-                    self._seq.files_prefix(),
-                    family_to_camel,
-                    self._task.TASK_SHORT_TYPE,
-                )
+                product_name = self._seq.files_prefix()
+
             else:
                 product_type = MayaActorAnimBaked
-                family_to_camel = product_type.TYPENAME[0].lower() + product_type.TYPENAME[1:]
-                product_name = "{}_{}-{}_{}".format(
+                product_name = "{}_{}".format(
                     self._seq.files_prefix(),
-                    namespace,
-                    family_to_camel,
-                    self._task.TASK_SHORT_TYPE,
+                    namespace
                 )
 
             if product_name in [opt.name() for opt in self._task.outputs.mapped_items()]:
                 product = self._task.outputs.get_mapped(product_name)
 
             else:
-                product = self._task.outputs.add(namespace, object_type=product_type)
+                product = self._task.outputs.add(product_name, object_type=product_type)
 
             product.main_source.set(source)
             product.namespace.set(namespace)
