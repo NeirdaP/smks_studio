@@ -326,6 +326,10 @@ class Asset(TasksGroupTask):
     def get_task_order(self, task):
         return self.TASKS_ORDER.get(task.__class__, 50)
 
+    def get_render_actor_set_name(self):
+        from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor
+        return "{}{}".format(self.name(), MayaRenderActor.SET_SUFFIX)
+
     def get_bksn_set_name(self):
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
         return "{}{}".format(self.name(), MayaAlembicBaked.SET_SUFFIX)
