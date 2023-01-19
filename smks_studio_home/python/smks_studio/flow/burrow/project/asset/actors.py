@@ -519,11 +519,22 @@ class MayaActor(MayaProduct):
         else:
             raise RuntimeError("No setup source found")
 
-        utils.reap_references(worker.message)
         self.pre_configure_scene(job, worker)
 
         self.post_configure_scene(job, worker)
-        utils.save_scene(self.file.path())
+        export_content = []
+        if self.export_set_name():
+            export_content = utils.filter_set_content(
+                self.export_set_name(),
+            )
+        if export_content:
+            utils.export_scene(
+                self.file.path(),
+                export_content
+            )
+        else:
+            utils.save_scene(self.file.path())
+
         if job.do_publish.get():
             try:
                 message = job.publish_message.get()
@@ -535,6 +546,15 @@ class MayaActor(MayaProduct):
             self.file.touch()
 
         self.send_to_actorize_task()
+
+    def export_set_name(self):
+        """
+        Implement this by returning the name of a set you want the content to be exported
+        If None is returned, will export the whole scene
+        :return: Name of the set
+        :rtype: str or None
+        """
+        return None
 
     def send_to_actorize_task(self):
         actorize_task = self.get_asset().get_task_of_type(ActorizationTask, create=True)
