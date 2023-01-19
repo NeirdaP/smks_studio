@@ -889,6 +889,12 @@ class AddToSelectionSetAction(SmksAction):
         raise NotImplementedError()
 
 
+class AddToRenderActorAction(AddToSelectionSetAction):
+
+    def get_selection_set_name(self):
+        return self._scene.asset.get_render_actor_set_name()
+
+
 class AddToBKSNAction(AddToSelectionSetAction):
 
     def get_selection_set_name(self):
@@ -925,6 +931,11 @@ class RemoveFromSetAction(SmksAction):
 
     def get_selection_set_name(self):
         raise NotImplementedError()
+
+
+class RemoveFromRenderActorAction(RemoveFromSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_render_actor_set_name()
 
 
 class RemoveFromBKSNAction(RemoveFromSetAction):
