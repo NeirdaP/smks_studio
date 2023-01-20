@@ -298,17 +298,19 @@ class Film(SmksObject, FolderMixin):
                     ))
                 elif clip["first"] < last_end:
                     continue  # make a new track
+                time_range = opentime.TimeRange(
+                    start_time=opentime.from_frames(0, frame_rate),
+                    duration=opentime.from_frames(clip["source_duration"], frame_rate)
+                )
                 ref = schema.ExternalReference(
                     target_url=clip["path"],
                     # available range is the content available for editing
-                    available_range=opentime.TimeRange(
-                        start_time=opentime.from_frames(0, frame_rate),
-                        duration=opentime.from_frames(clip["source_duration"], frame_rate)
-                    )
+                    available_range=time_range
                 )
                 track.append(schema.Clip(
-                    name=os.path.basename(clip["path"]),
-                    media_reference=ref
+                    name=clip["name"],
+                    media_reference=ref,
+                    source_range=time_range
                 ))
                 last_end = clip["last"]
 
