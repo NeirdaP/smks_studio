@@ -4,11 +4,13 @@ import os
 import random
 import tempfile
 import time
+from xml.etree import cElementTree
 
 from kabaret import flow
 from smks_kabaret.flow import SmksObject, SmksAction
 from smks_studio.flow.common.action.resolve import ResolveEdit
 from smks_studio.flow.common.task.status import PublishTrackedTask
+from opentimelineio_contrib.adapters.fcpx_xml import FcpxOtio
 
 
 MARKER_COLORS = [  # Available color in Resolve
@@ -16,6 +18,21 @@ MARKER_COLORS = [  # Available color in Resolve
     "Purple", "Fuchsia", "Rose", "Lavender", "Sky",
     "Mint", "Lemon", "Sand", "Cocoa", "Cream"
 ]
+
+
+class ResolveFcpxOtio(FcpxOtio):
+
+    def __init__(self, otio_timeline):
+        super().__init__(otio_timeline)
+        self.library_elt = cElementTree.SubElement(
+            self.fcpx_xml,
+            "library"
+        )
+        self.event_resource = cElementTree.SubElement(
+            self.library_elt,
+            "event",
+            {"name": self._event_name()}
+        )
 
 
 class InitResolveProject(SmksAction):
@@ -27,6 +44,7 @@ class InitResolveProject(SmksAction):
 
     def run(self, button):
         from opentimelineio import schema, opentime, adapters
+        from opentimelineio.adapters import fcp_xml
         from smks_studio.utils.file import (
             get_ffmpeg_sequence_pattern, get_resolve_sequence_path
         )
@@ -148,16 +166,17 @@ class InitResolveProject(SmksAction):
                 ))
                 last_end = clip["last"]
 
-        timeline_file = tempfile.NamedTemporaryFile(prefix=film_name).name
-
-        adapters.write_to_file(timeline, timeline_file + ".fcpxml")
+        timeline_file = tempfile.NamedTemporaryFile(prefix=film_name).name + ".fcpxml"
+        fcpxml = ResolveFcpxOtio(timeline)
+        with open(timeline_file, "w") as fp:
+            fp.write(fcpxml.to_xml())
 
         media_pool.SetCurrentFolder(film_folder)
         self.logger.debug("Importing Timeline")
 
         confo_timeline = media_pool.CreateEmptyTimeline("{} Confo".format(film_name))
         timeline = project.GetMediaPool().ImportTimelineFromFile(
-            timeline_file + ".fcpxml",
+            timeline_file,
             {
                 "timelineName": "{} Edit".format(film_name),
                 "importSourceClips": False,
