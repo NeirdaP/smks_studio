@@ -8,7 +8,7 @@ from smks_studio.flow.burrow.project.asset.role import AssetRoleSettings
 from smks_studio.flow.burrow.work_files.shading import RenderSetChoicesMeta
 from smks_studio.flow.common.settings import BaseSettings
 from smks_studio.flow.common.settings.image import (
-    ImageSettings, ImageFormatValue, BlenderEngineValue, RenderDeviceValue
+    ImageSettings, ImageExtensionValue, BlenderEngineValue, RenderDeviceValue
 )
 from smks_studio.utils.flow_utils import convert_dict_to_flow_tree
 
@@ -33,7 +33,7 @@ class RenderEngineChoice(SmksChoiceValue):
 class RenderingSettings(SmksObject):
     ICON = 'settings'
     render_software = flow.Param(RenderSoftwareChoice.MAYA, RenderSoftwareChoice)
-    extension = flow.Param('exr (multichannel)', ImageFormatValue)
+    extension = flow.Param('exr (multichannel)', ImageExtensionValue)
     maya_engine = flow.Param(RenderEngineChoice.ARNOLD, RenderEngineChoice)
 
     # render_ranch_threshold = flow.IntParam(50)  # TODO: obsolete ?
@@ -202,7 +202,7 @@ class GlobalSettings(SmksObject):
 class LightingRenderSettings(SmksObject):
     ICON = 'settings'
 
-    extension = flow.Param('exr', ImageFormatValue)
+    extension = flow.Param('exr', ImageExtensionValue)
 
     def reset(self):
         self.extension.set('exr')

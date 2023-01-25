@@ -386,8 +386,8 @@ class ImageSettingsGroup(DispatcherSettingsGroup):
 class FileFormatValue(SettingChoiceValue):
 
     def choices(self):
-        from smks_studio.flow.common.settings.image import ImageFormatValue
-        return [""] + ImageFormatValue.CHOICES
+        from smks_studio.flow.common.settings.image import ImageExtensionValue
+        return [""] + ImageExtensionValue.CHOICES
 
     def get_default_value(self):
         return self.get_dispatcher_group().get_default_extension()
