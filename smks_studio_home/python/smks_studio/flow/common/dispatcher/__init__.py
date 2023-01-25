@@ -10,6 +10,26 @@ from kabaret import flow
 from smks_kabaret.flow import SmksObject
 
 
+class Dispatcher_MIXIN(object):
+
+    def __init__(self, *args, **kwargs):
+        super(Dispatcher_MIXIN, self).__init__(*args, **kwargs)
+        self._icon = ""
+        self._dispatcher = None
+
+    def get_dispatcher(self):
+        if not self._dispatcher:
+            self._dispatcher = self.root().project().dispatcher()
+        return self._dispatcher
+
+    def _fill_ui(self, ui):
+        super(Dispatcher_MIXIN, self)._fill_ui(ui)
+        if not self._icon:
+            self._icon = self.get_dispatcher().ICON
+        ui["icon"] = self._icon
+
+
+
 class Dispatcher(SmksObject):
     class JOB_PATH_METHOD(object):
         TASK_BY_DEPARTMENT = 0
