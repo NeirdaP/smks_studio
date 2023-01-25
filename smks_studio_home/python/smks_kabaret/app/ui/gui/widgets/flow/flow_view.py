@@ -143,9 +143,44 @@ class DialogPage(SmksFlowPage):
         self._navigator.add_on_current_changed(self.refresh)
         self._source_view_id = None
 
-    def run_action_method(self, object_oid, method_name, button):
-        self.session.cmds.Flow.call(object_oid, method_name, [button], dict())
-        self.window().close()
+    def run_action_method(self, action_oid, method_name, button):
+        result = self.session.cmds.Flow.call(action_oid, method_name, [button], dict())
+        print(action_oid, method_name, result)
+        result = result or {}
+
+        if result.get('refresh', False):
+            self.refresh()
+
+        default_view_type = 'Flow'
+        goto_oid = result.get('goto')
+        if goto_oid is not None:
+            target = result.get('goto_target', self._source_view_id)
+            if target is None:
+                target = self.view.view_id()
+            view_type_name = result.get('goto_target_type', default_view_type)
+            view = self.session.find_view(
+                view_type_name=view_type_name,
+                view_id=target
+            )
+            if view is None:
+                new_view_id = None
+                if target != '_NEW_':
+                    new_view_id = target
+                view = self.session.add_view(
+                    view_type_name=view_type_name,
+                    view_id=new_view_id
+                )
+            else:
+                view.ensure_visible()
+            view.goto_request(goto_oid)
+
+        next_oid = result.get('next_action')
+        if next_oid is not None:
+            self.goto(next_oid)
+            return
+
+        if action_oid == self.current_oid() and result.get('close', True):
+            self.view.on_action_result_close()
 
     def _on_custom_button(self, object_oid, method_name, button):
         self.form.apply_all_edits()
@@ -215,6 +250,8 @@ class DialogPage(SmksFlowPage):
                 if icon:
                     if isinstance(icon, tuple):
                         icon = kabaret_resources.get_icon(icon)
+                    elif isinstance(icon, str):
+                        icon = kabaret_resources.get_icon(("icons.gui", icon))
                     btn_widget.setIcon(icon)
 
                 stylesheet = ["QAbstractButton {"]
@@ -345,12 +382,14 @@ class SmksDialogView(FlowDialogView):
 
         self.resize(size)
         if self._position.isNull():
-            parent = self.parentWidget()
+            parent = self.parentWidget().window()
             parent_width = parent.width()
-            parent_pos = self.parentWidget().mapToGlobal(self.parentWidget().pos())
+            parent_pos = parent.pos()
             x = parent_pos.x() + parent_width/2 - self.width()/2
+            print("Auto", x, parent_pos.x(), parent_width, self.width())
         else:
             x = self.x()
+            print("Existing", x)
         self._scripted_move = True  # notify a scripted move
         self.move(x, desktop_height/2 - self.height()/2)  # automatic move to center the dialog
         self._scripted_move = False
