@@ -10,26 +10,6 @@ from kabaret import flow
 from smks_kabaret.flow import SmksObject
 
 
-class Dispatcher_MIXIN(object):
-
-    def __init__(self, *args, **kwargs):
-        super(Dispatcher_MIXIN, self).__init__(*args, **kwargs)
-        self._icon = ""
-        self._dispatcher = None
-
-    def get_dispatcher(self):
-        if not self._dispatcher:
-            self._dispatcher = self.root().project().dispatcher()
-        return self._dispatcher
-
-    def _fill_ui(self, ui):
-        super(Dispatcher_MIXIN, self)._fill_ui(ui)
-        if not self._icon:
-            self._icon = self.get_dispatcher().ICON
-        ui["icon"] = self._icon
-
-
-
 class Dispatcher(SmksObject):
     class JOB_PATH_METHOD(object):
         TASK_BY_DEPARTMENT = 0
@@ -185,7 +165,7 @@ class Dispatcher(SmksObject):
     def submit_vray_job(
             self,
             template_id, dept, project_tools_path,
-            scene_object, vrak_object, render_folders, version, maya_project_path,
+            scene_object, render_folders, version, maya_project_path,
             render_eids, cam_names, vrak_render_layer,
             first, last, step, image_extension, image_width, image_height, environment,
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
@@ -334,7 +314,7 @@ class Dispatcher(SmksObject):
             job_start_callback_oid="", job_end_callback_oid=""
     ):
         """
-        Submit Blender rendering job
+        Submit Renderman standalone rendering job
         :param dept:
         :param scene_object:
         :param render_folders:
@@ -356,6 +336,44 @@ class Dispatcher(SmksObject):
         :param packet_size:
         :param paused:
         :param job_folder_path:
+        :param job_name_prefix:
+        :param job_name_suffix:
+        :param job_end_callback_oid:
+        :param job_start_callback_oid:
+        :return: list of jobs ids
+        """
+        raise NotImplementedError()
+
+    def submit_maya_render_job(
+        self, renderer, dept, scene_object, render_folders, render_basename,
+        version, cam_name, layers, frames, frame_rate, image_width, image_height,
+        file_format, environment, pools, priority, packet_size, paused,
+        job_folder_path=None, job_name_prefix="", job_name_suffix="",
+        job_start_callback_oid="", job_end_callback_oid=""
+    ):
+        """
+        Submit Maya generic rendering job
+        :param renderer: renderer name: "Arnold", "Renderman", "YoloRender", ...
+        :param dept:
+        :param scene_object:
+        :param render_folders:
+        :param render_basename:
+        :param version:
+        :param cam_name:
+        :param layers:
+        :param frames:
+        :param frame_rate:
+        :param image_width:
+        :param image_height:
+        :param file_format:
+        :param environment:
+        :param pools:
+        :param priority:
+        :param list[str] job_folder_path: if dispatcher can organize jobs
+        as hierarchy, this param tell in which folder hierarchy the job
+        will be stored
+        :param packet_size:
+        :param paused:
         :param job_name_prefix:
         :param job_name_suffix:
         :param job_end_callback_oid:
@@ -404,3 +422,33 @@ class Dispatcher(SmksObject):
         :rdict: dict
         """
         raise NotImplementedError()
+
+
+class Dispatcher_MIXIN(object):
+    """
+    Mixin for classes related to Dispatcher, it give a method to retrieve the dispatcher object
+    (Muster, Deadline, ...) and add an icon according to this dispatcher
+    """
+
+    def __init__(self, *args, **kwargs):
+        super(Dispatcher_MIXIN, self).__init__(*args, **kwargs)
+        self._icon = ""
+        self._dispatcher = None
+
+    def get_dispatcher(self):
+        if not self._dispatcher:
+            project = self.root().project()
+            try:
+                self._dispatcher = project.dispatcher()
+            except (AttributeError, TypeError):
+                self._dispatcher = project.muster
+        return self._dispatcher
+
+    def _fill_ui(self, ui):
+        super(Dispatcher_MIXIN, self)._fill_ui(ui)
+        if not self._icon:
+            self._icon = self.get_dispatcher().ICON
+        ui["icon"] = self._icon
+
+
+
