@@ -1358,6 +1358,7 @@ class PublishAll(smks_flow.SmksAction):
                 for key, value in sub_result.items():
                     if value is not None:
                         result[key] = value
+            file.touch()
 
         self.apply_status()
 
@@ -1412,7 +1413,7 @@ class VersionChoice(flow.values.ChoiceValue):
         but if the work file has changed between the last cache and now,
         it will refresh the choices.
         """
-        from smks_studio.flow.common.file import file_modification_date
+        from smks_studio.utils.file import file_modification_date
         scene = self.get_versionable()
         file_date = file_modification_date(scene.path())
 

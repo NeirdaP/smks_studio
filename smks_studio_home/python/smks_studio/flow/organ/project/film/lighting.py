@@ -20,7 +20,7 @@ from smks_studio.flow.common.file.vrak import VrakStage
 from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.jobs.local_job import GoToLastJobAction, MayaLocalJob,\
                                                     Jobs, RunJobAction, SingleRunningJobs
-from smks_studio.flow.common.dispatcher.submit import UpdateEidsFromVrakAction
+from smks_studio.flow.common.dispatcher.submit.vray_vrak_submit import UpdateEidsFromVrakAction
 from smks_studio.utils.process import watch_process
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 

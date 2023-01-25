@@ -9,7 +9,7 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
 from smks_studio.flow.common.dispatcher import submit as dispatcher_submit
-from smks_studio.flow.common.dispatcher.render_jobs import RenderJobs
+from smks_studio.flow.common.dispatcher.jobs import RenderJobs
 from smks_studio.utils.flow_utils import ActionMirror
 
 
@@ -37,17 +37,6 @@ class EngineValue(dispatcher_submit.SettingValue):
 
     def get_default_value(self):
         return self.root().project().settings.rendering.blender_farm.engine.get()
-
-
-class FormatValue(dispatcher_submit.SettingValue):
-
-    def _fill_ui(self, ui):
-        if not ui.get("placeholder"):
-            default = self.get_default_value()
-            ui["placeholder"] = "Default: {} (from project settings)".format(default)
-
-    def get_default_value(self):
-        return self.root().project().settings.rendering.format.get()
 
 
 class UpdateLayersList(SmksAction):
@@ -206,18 +195,10 @@ class RenderSettingsGroup(dispatcher_submit.DispatcherSettingsGroup):
     use_simplify = flow.BoolParam(False) \
         .ui(tooltip="Enable/Disable Blender \"simplify\" option before rendering")
     # engine = flow.Param('', EngineValue)
-    format = flow.Param('', FormatValue)
+    format = flow.Param('', dispatcher_submit.FileFormatValue)
 
-    def as_dict(self, namespace=None):
-        if namespace is None:
-            namespace = 'render'
-        return self._with_namespace(namespace, dict(
-            # cam_name=self.cam_name.get(),
-            layers=self.layers.get(),
-            use_simplify=self.use_simplify.get(),
-            # engine=self.engine.resolved(),
-            format=self.format.resolved(),
-        ))
+    def default_namespace(self):
+        return "render"
 
     def get_blender_scene(self):
         return self._main_settings.get_blender_scene()
@@ -236,64 +217,12 @@ class SequenceSettingsGroup(dispatcher_submit.DispatcherSettingsGroup):
     step = flow.Param(1, dispatcher_submit.StepFrameValue)
     custom_frames = flow.Param("", dispatcher_submit.CustomFramesValue)
 
-    def parameters(self):
-        return dict([
-            (self.first.name(), self.first),
-            (self.last.name(), self.last),
-            (self.step.name(), self.step),
-            (self.custom_frames.name(), self.custom_frames),
-        ])
-
     def duration(self):
         return int(self.last.resolved()) - int(self.first.resolved())
 
 
-class CheckFramesJobValue(dispatcher_submit.SettingValue):
-
-    def get_unset_value(self):
-        return self._default_value
-
-
-class PausedValue(dispatcher_submit.SettingValue):
-
-    def get_unset_value(self):
-        return self._default_value
-
-
-class PacketSizeValue(dispatcher_submit.PacketSizeValue):
-
-    def get_unset_value(self):
-        return self._default_value
-
-
-class JobSettingsGroup(dispatcher_submit.JobSettingsGroup):
-    _submit = flow.Parent(1)
-
-    pool = flow.Param(["GPU"], dispatcher_submit.MultiPoolValue)
-    packet_size = flow.Param(1, PacketSizeValue)
-    paused = flow.Param(False, PausedValue).ui(editor='bool')
-    check_frames_job = flow.Param(True, CheckFramesJobValue).ui(editor='bool',
-                                                                tooltip='Create an additionnal Muster job with only the first, middle and last frame with a high priority.')
-
-    def __init__(self, parent, name):
-        super(JobSettingsGroup, self).__init__(parent, name)
-        inputs_map = self._submit.get_work().get_task().inputs
-        # Check the number of input
-        if len(inputs_map) > self.root().project().settings.rendering.render_ranch_threshold.get():
-            self.pool.set_default_value(["GPU"])
-
-    def parameters(self):
-        return dict([
-            (self.pool.name(), self.pool),
-            (self.priority.name(), self.priority),
-            (self.packet_size.name(), self.packet_size),
-            (self.paused.name(), self.paused),
-            (self.check_frames_job.name(), self.check_frames_job)
-        ])
-
-
-class GpuJobSettingsGroup(JobSettingsGroup):
-    pool = flow.Param("GPU", dispatcher_submit.PoolValue)
+class GpuJobSettingsGroup(dispatcher_submit.JobSettingsGroup):
+    pool = flow.Param(["GPU"], dispatcher_submit.PoolValue)
 
 
 class SubmitBlenderRenderMirror(ActionMirror):
@@ -329,19 +258,7 @@ class SubmitBlenderRenderMirror(ActionMirror):
         return super(SubmitBlenderRenderMirror, self).run(button)
 
 
-class DoPublishValue(flow.values.BoolValue):
-    _work = flow.Parent(3)
-
-    def _fill_ui(self, ui):
-        vs_system = self.root().project().versioning_system()
-        ui["tooltip"] = "Publish and validate {} before submitting".format(
-            self._work.file.path_basename())
-        if not self._work.file.can_publish()[0] and vs_system.is_validated(self._work.file):
-            ui["editable"] = False
-            ui["tooltip"] += "\nIt's already published and validated"
-
-
-class SubmitBlenderRender(dispatcher_submit.SubmitAction):
+class SubmitBlenderRender(dispatcher_submit.SubmitRenderAction):
     """
     Submit a blender render job, the render engine is configured in the scene.
     It is normally CYCLES according to default configuration.
@@ -349,18 +266,11 @@ class SubmitBlenderRender(dispatcher_submit.SubmitAction):
 
     _work = flow.Parent(2)
     _dispatcher_group = flow.Parent()
-    publish_n_validate = flow.BoolParam(True, DoPublishValue).ui(
-        tooltip="Publish and validate scene if possible before submit render."
-    )
 
     render_settings = flow.Child(RenderSettingsGroup)
-    job_settings = flow.Child(JobSettingsGroup)  # type: JobSettingsGroup
+    job_settings = flow.Child(dispatcher_submit.JobSettingsGroup)  # type: dispatcher_submit.JobSettingsGroup
     sequence_settings = flow.Child(SequenceSettingsGroup)
     image_settings = flow.Child(dispatcher_submit.ImageSettingsGroup)
-
-    # TODO: version param is not really used, we should remove it
-    version = flow.Param(dispatcher_submit.SubmitVersion.get_default_value(),
-                         dispatcher_submit.SubmitVersion)
 
     use_scene_settings = flow.BoolParam(True).ui(
         tooltip="If checked, the rendering will not use project configuration to modify the "
@@ -386,7 +296,7 @@ class SubmitBlenderRender(dispatcher_submit.SubmitAction):
         settings.update(self.sequence_settings.as_dict('sequence'))
         settings.update(self.image_settings.as_dict('image'))
         settings.update(self.render_settings.as_dict('render'))
-        settings['version'] = self.version.resolved()
+        settings['version'] = ""
         settings['use_scene_settings'] = self.use_scene_settings.get()
         return settings
 
@@ -494,8 +404,8 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         )
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
-                    vrak_object, render_folders, project_path, settings_dict, environment,
-                    inherit_previous_render, job_start_callback_oid, job_end_callback_oid):
+                    render_folders, settings_dict, environment,
+                    job_start_callback_oid, job_end_callback_oid):
         version = settings_dict['version']
         use_scene_settings = settings_dict['use_scene_settings']
         first = settings_dict['sequence.first']
@@ -578,9 +488,6 @@ class ShadingLastFrameValue(dispatcher_submit.MontageValue):
     def get_montage(self):
         return None
 
-    def get_unset_value(self):
-        return None
-
     def get_montage_value(self, montage):
         from smks_studio.flow.burrow.project.asset import CharTask
         if isinstance(self._work._asset, CharTask):
@@ -592,9 +499,6 @@ class ShadingFirstFrameValue(dispatcher_submit.MontageValue):
     _work = flow.Parent(3)
 
     def get_montage(self):
-        return None
-
-    def get_unset_value(self):
         return None
 
     def get_montage_value(self, montage):
