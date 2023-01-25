@@ -32,13 +32,13 @@ class RenderLayersChoices(flow.values.MultiChoiceValue):
 
     def __init__(self, parent, name):
         super(RenderLayersChoices, self).__init__(parent, name)
-        self.render_layers = dict()
+        self.render_layers = None
 
     def get_dispatcher_group(self):
         return self._parent.get_dispatcher_group()
 
     def choices(self):
-        if not self.render_layers:
+        if self.render_layers is None:
             try:
                 self.render_layers = self.get_dispatcher_group().get_task().maya_render_layers.get()
             except AttributeError:
