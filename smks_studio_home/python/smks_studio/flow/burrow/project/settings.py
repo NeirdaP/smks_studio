@@ -8,7 +8,7 @@ from smks_studio.flow.burrow.project.asset.role import AssetRoleSettings
 from smks_studio.flow.burrow.work_files.shading import RenderSetChoicesMeta
 from smks_studio.flow.common.settings import BaseSettings
 from smks_studio.flow.common.settings.image import (
-    ImageSettings, ImageExtensionValue, BlenderEngineValue, RenderDeviceValue
+    ImageSettings, ImageFormatValue, BlenderEngineValue, RenderDeviceValue
 )
 from smks_studio.utils.flow_utils import convert_dict_to_flow_tree
 
@@ -33,31 +33,19 @@ class RenderEngineChoice(SmksChoiceValue):
 class RenderingSettings(SmksObject):
     ICON = 'settings'
     render_software = flow.Param(RenderSoftwareChoice.MAYA, RenderSoftwareChoice)
-    format = flow.Param('exr (multichannel)', ImageExtensionValue)
+    extension = flow.Param('exr (multichannel)', ImageFormatValue)
     maya_engine = flow.Param(RenderEngineChoice.ARNOLD, RenderEngineChoice)
-    blender_local = flow.Child(BlenderRenderingSettings).ui(expanded=True)
-    blender_farm = flow.Child(BlenderRenderingSettings).ui(expanded=True)
 
-    render_ranch_threshold = flow.IntParam(50)
-
-    def reset(self):
-        self.format.set('png')
+    # render_ranch_threshold = flow.IntParam(50)  # TODO: obsolete ?
 
     def as_dict(self):
-        from smks_studio.flow.common.action.environment import Environment
-        if os.getenv(Environment.SMKS_RENDER_ENV):
-            blender_settings = self.blender_farm
-        else:
-            blender_settings = self.blender_local
         ret = dict(
-            render_engine=blender_settings.engine.get(),
-            render_format=self.format.get(),
-            render_device=blender_settings.device.get(),
+            extension=self.extension.get(),
         )
         return ret
 
     def set_settings(self, lighting_render_settings):
-        self.format.set(lighting_render_settings.extension.get())
+        self.extension.set(lighting_render_settings.extension.get())
 
 
 class CompExtensionValue(flow.values.ChoiceValue):
@@ -66,6 +54,10 @@ class CompExtensionValue(flow.values.ChoiceValue):
     def choices(self):
         import smks_studio.flow.common.dcc_scripts.nuke.py_render.out_config as out_config
         return [''] + out_config.get_config_names()
+
+    def get_extension(self):
+        import smks_studio.flow.common.dcc_scripts.nuke.py_render.out_config as out_config
+        return out_config.get_config_extension(self.get())
 
 
 class CompositingSettings(SmksObject):
@@ -183,7 +175,7 @@ class GlobalSettings(SmksObject):
 
     naming_convention = flow.Param([], NamingConventionChoices)
     main_dcc = flow.Param(DCCChoice.DEFAULT, DCCChoice)
-    shots_start_frame = flow.Param(None)
+    shots_start_frame = flow.Param(1001)
     bake_start_frame = flow.Param(None)
     bake_samples = flow.IntParam(1)
     simulation_preroll = flow.IntParam(101)
@@ -210,7 +202,7 @@ class GlobalSettings(SmksObject):
 class LightingRenderSettings(SmksObject):
     ICON = 'settings'
 
-    extension = flow.Param('exr', ImageExtensionValue)
+    extension = flow.Param('exr', ImageFormatValue)
 
     def reset(self):
         self.extension.set('exr')
@@ -223,18 +215,6 @@ class LightingRenderSettings(SmksObject):
 
     def set_settings(self, lighting_render_settings):
         self.extension.set(lighting_render_settings.extension.get())
-
-
-class CompExtensionValue(flow.values.ChoiceValue):
-    STRICT_CHOICES = False
-
-    def choices(self):
-        import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
-        return out_config.get_config_names()
-
-    def get_extension(self):
-        import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
-        return out_config.get_config_extension(self.get())
 
 
 class CompoRenderSettings(SmksObject):

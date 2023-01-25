@@ -20,7 +20,7 @@ from smks_studio.flow.burrow.products.maya.baked import (
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 from smks_studio.flow.burrow.project.asset import MayaAnimActor, MayaGPUActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-from smks_studio.flow.common.dispatcher import submit as muster_submit
+from smks_studio.flow.common.dispatcher import submit as dispatcher_submit
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, PythonLocalJob
 
 
@@ -45,7 +45,8 @@ class ExportAnimData(SmksAction):
     _task = flow.Parent(1)
     _shot = flow.Parent(3)
 
-    send_to_muster = flow.Param(False).ui(editor="bool", hidden=True)  # TODO: Remove or replace with Deadline?
+    # TODO: make send to dispatcher
+    # send_to_dispatcher = flow.Param(False).ui(editor="bool", hidden=True)
     run_blast = flow.BoolParam(False)
     make_confo_anim = flow.BoolParam(False)
 
@@ -63,15 +64,13 @@ class ExportAnimData(SmksAction):
         return [self.CANCEL, self.OK]
 
     def run(self, button):
-        if button is not self.CANCEL:
-            import threading
+        import threading
 
-            if self.send_to_muster.get():
-                self._task.muster_bake_anim_data.submit.run_blast.set(self.run_blast.get())
-                return self._task.muster_bake_anim_data.submit.run(self.OK)
-            else:
-                self.process = threading.Thread(target=self.thread_process)
-                self.process.start()
+        if button == self.CANCEL:
+            return
+
+        self.process = threading.Thread(target=self.thread_process)
+        self.process.start()
 
     def generate_camera_alembic(self, product):
         from .camera import CameraTask, MayaAnimCamWork
@@ -132,7 +131,6 @@ class ExportAnimData(SmksAction):
             blast.generate(force=True, do_publish=True, do_validate=False, update_prod_tracker=True).wait()
 
     def thread_process(self):
-
         self.generate_bakes()
 
 
@@ -144,7 +142,7 @@ class BakeJobs(SingleRunningJobs):
 
 
 class BakeJob(MayaLocalJob):
-    _seq = flow.Parent(5)
+    _shot = flow.Parent(5)
     _task = flow.Parent(3)
     to_bake = flow.Param([])
     rescale = flow.BoolParam()
@@ -164,6 +162,12 @@ class BakeJob(MayaLocalJob):
         maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
         shot_range = self._task.get_shot().get_range_with_preroll()
 
+        try:
+            camera = maya_utils.get_camera(self._shot.get_cameras())
+        except IndexError:
+            camera = maya_utils.get_user_cameras()[0]
+        self._task.maya_camera_name.set(maya_utils.cmds.listRelatives(camera, parent=True)[0])
+
         if self.parallel.get():
             maya_utils.switch_eval_mode("parallel")
         else:
@@ -177,12 +181,12 @@ class BakeJob(MayaLocalJob):
 
             if namespace == MayaActorGPUBaked.TYPENAME:
                 product_type = MayaActorGPUBaked
-                product_name = self._seq.files_prefix()
+                product_name = self._shot.files_prefix()
 
             else:
                 product_type = MayaActorAnimBaked
                 product_name = "{}_{}".format(
-                    self._seq.files_prefix(),
+                    self._shot.files_prefix(),
                     namespace
                 )
 
@@ -267,15 +271,15 @@ class BakeGroup(SmksObject):
     jobs = flow.Child(BakeJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
-class BakeAssetJobSettingsGroup(muster_submit.JobSettingsGroup):
+class BakeAssetJobSettingsGroup(dispatcher_submit.JobSettingsGroup):
 
     ICON = 'deadline'
 
-    pool = flow.Param("MID", muster_submit.PoolValue)
-    paused = flow.Param(False, muster_submit.PausedValue).ui(editor='bool')
+    pool = flow.Param(["MID"], dispatcher_submit.PoolValue)
+    paused = flow.Param(False, dispatcher_submit.PausedValue).ui(editor='bool')
 
 
-class SubmitBakeAssetToMuster(muster_submit.SubmitAction):
+class SubmitBakeAssetToMuster(dispatcher_submit.SubmitAction):
 
     # anim_actor = flow.Param([], ActorAnimChoices)
     run_blast = flow.BoolParam(True)
@@ -304,7 +308,7 @@ class SubmitBakeAssetToMuster(muster_submit.SubmitAction):
         return settings
 
 
-class AnimBakeDispatcherGroup(muster_submit.DispatcherSubmitGroup):
+class AnimBakeDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
 
     _shot = flow.Parent(2)
     _task = flow.Parent()
@@ -332,8 +336,8 @@ class AnimBakeDispatcherGroup(muster_submit.DispatcherSubmitGroup):
         return ''
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
-                    vrak_object, render_folders, project_path, settings_dict, environment,
-                    inherit_previous_render, job_start_callback_oid, job_end_callback_oid):
+                    render_folders, settings_dict, environment,
+                    job_start_callback_oid, job_end_callback_oid):
         job = self._task.export_anim_data_jobs.create_job(force=True)
         job.run_blast.set(settings_dict.get("run_blast", False))
 

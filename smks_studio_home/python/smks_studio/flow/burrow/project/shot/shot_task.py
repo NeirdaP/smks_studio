@@ -716,7 +716,7 @@ class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
         :param scene_basename:
         :param render_name:
         """
-        if render_name == "All":
+        if not render_name or render_name == "All" or "default" in render_name:
             # default layer for blender, to get retro compatibility, we
             # get the original render folder name
             return "{}-Rendered".format(self._shot.name())
