@@ -7,6 +7,7 @@ import logging
 import os
 import re
 from math import floor
+from collections import defaultdict
 
 from smks_studio.utils.file import (
     copy_file, UPDATE_IF_EXISTS
@@ -1290,21 +1291,95 @@ def import_files(files_by_namespace, messager=None):
 
 
 def merge_alembic(alembic_path, merge_list):
+    import maya.mel as mel
+    import pprint
     """
     Merges the given alembic to the given objects
     :param str alembic_path: path of the alembic
     :param list[str] merge_list: list of object to merge the alembic on
     :return:
     """
-    import maya.mel as mel
-    cmd = 'AbcImport -mode import -connect "'
+    temp_group_name = "alembic_import_tmp"
+    temp_node = "temp_alembic_node"
+    cmds.createNode("addDoubleLinear", n=temp_node)
+    cmds.group(n=temp_group_name, em=True, w=True)
+    cmd = 'AbcImport -mode import -reparent "|{}" "{}";'.format(temp_group_name, alembic_path)
 
+    alembic_node = mel.eval(cmd)
+
+    plugs = cmds.listConnections(alembic_node, s=False, sh=True, p=True, scn=True)
+    transforms = cmds.listRelatives(temp_group_name, ad=True, type="transform", f=True)
+    print(transforms)
+    data_dict = {"transforms": defaultdict(dict), "connections": defaultdict(dict)}
+
+    # Get all transforms data
+    for transform in transforms:
+        for attr in ("t", "r", "s"):
+            for axis in ("x", "y", "z"):
+                plug = "{}.{}{}".format(transform, attr, axis)
+                # Skip if they have connections from the alembic node
+                if cmds.listConnections(plug, s=True, d=False):
+                    print("Connection on ", plug)
+                    print(cmds.listConnections(plug, s=True, d=False))
+                    continue
+                value = cmds.getAttr(plug)
+                print(plug, value)
+                transform_real_name = transform.split("|")[-1]
+                plug_real_name = plug.split("|")[-1]
+                data_dict["transforms"][transform_real_name][plug_real_name] = value
+
+    # Get all connections from alembic node
+    for destination_plug in plugs:
+        destination_node = destination_plug.split(".")[0].split("|")[-1]
+        source_plug = cmds.listConnections(destination_plug, s=True, d=False, p=True)[0]
+        destination_plug_real_name = destination_plug.split("|")[-1]
+        data_dict["connections"][destination_node][source_plug] = destination_plug_real_name
+
+    pprint.pprint(data_dict)
+
+    # Remove all nodes imported by the alembic
+    # First connect a temp node to the alembic node,
+    # so it's not deleted automatically by Maya cause he has no connection
+    cmds.connectAttr("{}.speed".format(alembic_node), "{}.input1".format(temp_node))
+    cmds.delete(temp_group_name)
+
+    # Now inject data in the target merge_list
+    # First we add shapes of meshes from the merge_list (if not already in there)
+    merge_list_with_shapes = []
     for obj in merge_list:
-        cmd += obj + " "
+        merge_list_with_shapes.append(obj)
+        if cmds.objectType(obj) == "transform":
+            shapes = cmds.listRelatives(obj, s=True)
+            for shape in shapes:
+                if shape not in merge_list:
+                    merge_list_with_shapes.append(shape)
 
-    cmd += '" "{}"'.format(alembic_path)
+    for obj in merge_list_with_shapes:
+        found = False
+        # Apply transforms
+        if data_dict["transforms"].get(obj):
+            found = True
+            for attr, value in data_dict["transforms"][obj].items():
+                cmds.setAttr(attr, value)
 
-    mel.eval(cmd)
+        # Apply connections
+        if data_dict["connections"].get(obj):
+            found = True
+            for source, destination in data_dict["connections"][obj].items():
+                cmds.connectAttr(source, destination, force=True)
+
+        if not found:
+            print("{} not found in alembic, skipping".format(obj))
+
+    cmds.delete(temp_node)
+
+
+
+
+
+
+
+
 
 
 def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=None, group=None):
