@@ -1291,14 +1291,14 @@ def import_files(files_by_namespace, messager=None):
 
 
 def merge_alembic(alembic_path, merge_list):
-    import maya.mel as mel
-    import pprint
     """
     Merges the given alembic to the given objects
     :param str alembic_path: path of the alembic
     :param list[str] merge_list: list of object to merge the alembic on
     :return:
     """
+    import maya.mel as mel
+
     temp_group_name = "alembic_import_tmp"
     temp_node = "temp_alembic_node"
     cmds.createNode("addDoubleLinear", n=temp_node)
@@ -1330,8 +1330,6 @@ def merge_alembic(alembic_path, merge_list):
         source_plug = cmds.listConnections(destination_plug, s=True, d=False, p=True)[0]
         destination_plug_real_name = destination_plug.split("|")[-1]
         data_dict["connections"][destination_node][source_plug] = destination_plug_real_name
-
-    pprint.pprint(data_dict)
 
     # Remove all nodes imported by the alembic
     # First connect a temp node to the alembic node,
@@ -1368,14 +1366,6 @@ def merge_alembic(alembic_path, merge_list):
             print("{} not found in alembic, skipping".format(obj))
 
     cmds.delete(temp_node)
-
-
-
-
-
-
-
-
 
 
 def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=None, group=None):
