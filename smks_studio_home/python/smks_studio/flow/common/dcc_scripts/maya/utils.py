@@ -1309,7 +1309,6 @@ def merge_alembic(alembic_path, merge_list):
 
     plugs = cmds.listConnections(alembic_node, s=False, sh=True, p=True, scn=True)
     transforms = cmds.listRelatives(temp_group_name, ad=True, type="transform", f=True)
-    print(transforms)
     data_dict = {"transforms": defaultdict(dict), "connections": defaultdict(dict)}
 
     # Get all transforms data
@@ -1319,11 +1318,8 @@ def merge_alembic(alembic_path, merge_list):
                 plug = "{}.{}{}".format(transform, attr, axis)
                 # Skip if they have connections from the alembic node
                 if cmds.listConnections(plug, s=True, d=False):
-                    print("Connection on ", plug)
-                    print(cmds.listConnections(plug, s=True, d=False))
                     continue
                 value = cmds.getAttr(plug)
-                print(plug, value)
                 transform_real_name = transform.split("|")[-1]
                 plug_real_name = plug.split("|")[-1]
                 data_dict["transforms"][transform_real_name][plug_real_name] = value
