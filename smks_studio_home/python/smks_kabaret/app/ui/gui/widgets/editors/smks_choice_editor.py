@@ -146,6 +146,5 @@ class SmksChoiceEditor(ChoiceValueEditor):
                     rect, QtCore.Qt.AlignVCenter, placeholder
                 )
 
-
     def sizeHint(self):
         return QtCore.QSize(100, 35)

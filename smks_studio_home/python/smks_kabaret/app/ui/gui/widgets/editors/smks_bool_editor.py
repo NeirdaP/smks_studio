@@ -29,8 +29,8 @@ class SmksBoolEditor(BoolValueEditor):
         self.bg_animation.setDuration(300)
         self.bg_animation.setStartValue(self.disabled_bg_color)
         self.bg_animation.setEndValue(self.enabled_bg_color)
-        toggle_height = 26
-        toggle_width = 45
+        toggle_height = 22
+        toggle_width = 40
 
         self.setMaximumSize(toggle_width, toggle_height)
         self.radius = int(self.height() / 2)
@@ -105,6 +105,9 @@ class SmksBoolEditor(BoolValueEditor):
 
     def mouseReleaseEvent(self, event):
         self.click()
+
+    def sizeHint(self):
+        return self.maximumSize()
 
     def paintEvent(self, event):
         # Initialize options with app settings
