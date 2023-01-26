@@ -970,9 +970,7 @@ class SmksFlow(Flow):
             self._session.log_error(
                 message
             )
-            raise Exception(
-                message
-            )
+            raise
 
         value_store = self.create_project_value_store(project_name)
         root = ProjectRoot(value_store)

@@ -35,6 +35,7 @@ class SmksFlowPage(FlowPage):
         self.custom_page_host = CustomPageHost(self)
         self.custom_page_host.hide()
         self.form = SmksFlowForm(self, self)
+        self.settings = QtCore.QSettings(self)
 
         lo = QtWidgets.QVBoxLayout()
         lo.addWidget(self.nav_bar)
@@ -47,6 +48,21 @@ class SmksFlowPage(FlowPage):
         self._navigator.add_on_current_changed(self.refresh)
 
         self._source_view_id = None
+        self._load_last_page = False
+
+    def goto(self, oid):
+        self.settings.setValue("page.oid", oid)
+        return super().goto(oid)
+
+    def activate_load_last_page(self, active=True):
+        self._load_last_page = active
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self._load_last_page:
+            oid = self.settings.value("page.oid", "")
+            if oid:
+                self._navigator.goto(oid)
 
     def receive_event(self, event, data):
 
@@ -101,7 +117,7 @@ class DialogForm(SmksFlowForm):
 
 
 
-class DialogPage(SmksFlowPage):
+class DialogPage(FlowPage):
 
     def __init__(self, parent, view, start_oid, root_oid):
         super(FlowPage, self).__init__(parent)
@@ -360,8 +376,8 @@ class SmksDialogView(FlowDialogView):
         desktop = QtWidgets.QApplication.desktop()
         screen = desktop.screenGeometry(self)
 
-        self.setMinimumWidth(250)
-        self.setMaximumSize(int(screen.width()*0.5), int(screen.height()*0.5))
+        self.setMinimumWidth(int(screen.width()*0.25))
+        self.setMaximumSize(int(screen.width()*0.5), int(screen.height()*0.6))
         self.flow_page.form.form_building_ended.connect(self.fitSize)
 
     def fitSize(self):
@@ -386,10 +402,8 @@ class SmksDialogView(FlowDialogView):
             parent_width = parent.width()
             parent_pos = parent.pos()
             x = parent_pos.x() + parent_width/2 - self.width()/2
-            print("Auto", x, parent_pos.x(), parent_width, self.width())
         else:
             x = self.x()
-            print("Existing", x)
         self._scripted_move = True  # notify a scripted move
         self.move(x, desktop_height/2 - self.height()/2)  # automatic move to center the dialog
         self._scripted_move = False
@@ -436,6 +450,7 @@ class SmksFlowView(FlowView):
         self.flow_page = SmksFlowPage(
             main_parent, self, self._start_oid, self._root_oid
         )
+        self.flow_page.activate_load_last_page()
 
         lo = QtWidgets.QVBoxLayout()
         lo.setContentsMargins(0, 0, 0, 0)
