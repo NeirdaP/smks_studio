@@ -48,6 +48,8 @@ class RenderLayersChoices(flow.values.MultiChoiceValue):
         return list(self.render_layers.keys())
 
     def resolved(self):
+        if self.render_layers is None:
+            self.choices()
         return [self.render_layers.get(layer, "") for layer in self.get()]
 
 

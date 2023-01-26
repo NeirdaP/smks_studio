@@ -616,7 +616,11 @@ class SubmitAction(Dispatcher_MIXIN, SmksAction):
 
 
 class SubmitRenderAction(SubmitAction):
-    inherit_previous_render = flow.Param(False).ui(editor="bool")
+    inherit_previous_render = flow.Param(False).ui(
+        editor="bool",
+        tooltip="If ON, the previous rendered images will be copied "
+                "in the new folder version before rendering"
+    )
     publish_n_validate = flow.BoolParam(True, DoPublishValue)
 
     def run(self, button):
