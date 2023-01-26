@@ -166,7 +166,6 @@ class KitsuClient(ProdTrackerClient):
             source_id = episode["id"]
         else:
             source_id = None
-        print(asset_name)
         asset["source_id"] = source_id
         gazu.asset.update_asset(asset)
 

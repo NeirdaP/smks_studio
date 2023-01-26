@@ -134,9 +134,13 @@ class BaseLightingTask(ShotDispatcherTask):
         Function called when dispatcher starts rendering
         :param int job_id: dispatcher's job id
         """
-        tracker_task = self.task_tracker.get_tracked_tasks()[0]
-        tracker_task.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
+        prod_tracker = self.root().project().production_tracker_client()
 
+        render_task_id = self.get_prod_tracker_render_id()
+        prod_tracker.post_task_comment(
+            render_task_id, "",
+            status=self.root().project().admin.task_statuses.rendering.get().upper()
+        )
 
 class ConfoAnimTask(BaseLightingTask):
     TYPENAME = 'Confo Anim'
