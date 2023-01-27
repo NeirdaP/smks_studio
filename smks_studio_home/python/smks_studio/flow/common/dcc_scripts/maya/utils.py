@@ -1327,7 +1327,7 @@ def merge_alembic(alembic_path, merge_list):
     # Get all connections from alembic node
     for destination_plug in plugs:
         destination_node = destination_plug.split(".")[0].split("|")[-1]
-        source_plug = cmds.listConnections(destination_plug, s=True, d=False, p=True)[0]
+        source_plug = cmds.listConnections(destination_plug, s=True, d=False, p=True, scn=True)[0]
         destination_plug_real_name = destination_plug.split("|")[-1]
         data_dict["connections"][destination_node][source_plug] = destination_plug_real_name
 
