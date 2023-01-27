@@ -1313,6 +1313,7 @@ def merge_alembic(alembic_path, merge_list):
 
     # Get all transforms data
     for transform in transforms:
+        transform_real_name = transform.split("|")[-1]
         for attr in ("t", "r", "s"):
             for axis in ("x", "y", "z"):
                 plug = "{}.{}{}".format(transform, attr, axis)
@@ -1320,9 +1321,16 @@ def merge_alembic(alembic_path, merge_list):
                 if cmds.listConnections(plug, s=True, d=False):
                     continue
                 value = cmds.getAttr(plug)
-                transform_real_name = transform.split("|")[-1]
                 plug_real_name = plug.split("|")[-1]
                 data_dict["transforms"][transform_real_name][plug_real_name] = value
+
+        # Get Visibility
+        plug = "{}.v".format(transform)
+        if cmds.listConnections(plug, s=True, d=False):
+            continue
+        value = cmds.getAttr(plug)
+        plug_real_name = plug.split("|")[-1]
+        data_dict["transforms"][transform_real_name][plug_real_name] = value
 
     # Get all connections from alembic node
     for destination_plug in plugs:
