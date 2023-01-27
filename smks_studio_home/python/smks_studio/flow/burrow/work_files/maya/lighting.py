@@ -252,19 +252,23 @@ class MayaPreLightingWork(MayaWork):
         from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked, MayaActorGPUBaked
         from smks_studio.flow.burrow.project.asset import CameraAsset
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        import os
         if isinstance(input, ProductRefInput):
             product = input.product.get()
 
             if isinstance(product, MayaActorAnimBaked):
                 namespace = product.namespace.get()
-                product_path = product.get_direct_read_path()
+                product_path = product.get_direct_read_path().replace("\\", "/")
                 # Check if a corresponding render actor exists in inputs
 
                 asset = product.asset_from.get()
                 parent = self.make_parent_object_from_asset(asset)
                 if not isinstance(product.asset_from.get(), CameraAsset):
                     render_actor = asset.get_render_actor()
-
+                    if not os.path.exists(render_actor.get_direct_read_path()):
+                        raise RuntimeError("Asset {} has no RenderActor".format(
+                            asset.name())
+                        )
                     new_nodes = maya_utils.import_file(
                         render_actor.get_direct_read_path(),
                         namespace=namespace,
