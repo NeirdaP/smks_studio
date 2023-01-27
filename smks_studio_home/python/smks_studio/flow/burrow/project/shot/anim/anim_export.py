@@ -166,7 +166,7 @@ class BakeJob(MayaLocalJob):
             camera = maya_utils.get_camera(self._shot.get_cameras())
         except IndexError:
             camera = maya_utils.get_user_cameras()[0]
-        self._task.maya_camera_name.set(maya_utils.cmds.listRelatives(camera, parent=True)[0])
+        self._task.maya_camera_names.set(maya_utils.cmds.listRelatives(camera, parent=True)[0])
 
         if self.parallel.get():
             maya_utils.switch_eval_mode("parallel")
