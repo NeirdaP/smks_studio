@@ -149,7 +149,8 @@ class BakeJob(MayaLocalJob):
     parallel = flow.BoolParam()
 
     def run_job(self, worker):
-        from smks_studio.flow.burrow.project.shot.anim import MayaAnimWork
+        from . import MayaAnimWork
+        from ..lighting import MayaLightingTask
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         worker.set_log_filename(self.get_log_filename())
@@ -161,12 +162,15 @@ class BakeJob(MayaLocalJob):
         worker.set_progress(0, max, 'Opening Scene')
         maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
         shot_range = self._task.get_shot().get_range_with_preroll()
+        shot = self._task.get_shot()
+        pipe_cameras = shot.get_cameras()
 
-        try:
-            camera = maya_utils.get_camera(self._shot.get_cameras())
-        except IndexError:
-            camera = maya_utils.get_user_cameras()[0]
-        self._task.maya_camera_names.set(maya_utils.cmds.listRelatives(camera, parent=True)[0])
+        cameras = maya_utils.get_cameras(pipe_cameras)
+        cameras += maya_utils.get_user_cameras()
+        shot.get_task_of_type(MayaLightingTask).maya_camera_names.set(
+            list(set(maya_utils.cmds.listRelatives(cameras, parent=True) or []))
+            + ["persp"]
+        )
 
         if self.parallel.get():
             maya_utils.switch_eval_mode("parallel")

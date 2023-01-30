@@ -170,14 +170,14 @@ class MayaLightingContext(MayaContext):
 
         cameras = maya_utils.get_cameras(pipe_cameras)
         cameras += maya_utils.get_user_cameras()
-        cameras.append("persp")
         self.get_task().maya_camera_names.set(
             list(set(maya_utils.cmds.listRelatives(cameras, parent=True) or []))
+            + ["persp"]
         )
+        print(self.get_task().maya_camera_names.get())
 
         layers = dict()
         for layer in maya_utils.cmds.ls(type="renderLayer"):
-            print(layer)
             layers[maya_utils.mel.eval("renderLayerDisplayName " + layer)] = layer
         self.get_task().maya_render_layers.set(layers)
 
