@@ -11,6 +11,7 @@ from smks_studio.flow.common.file.maya import MayaScene, MayaBinaryScene
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
+from smks_studio.flow.burrow.work_files.maya.sanity_checks import SanityChecksGroup
 
 
 def repath_broken_textures(job, messager=None):
@@ -179,7 +180,7 @@ class RepathTexturesGroup(flow.Object):
 
 class MayaWork(Work):
     _maya_context = flow.Child(MayaContext)
-
+    sanity_checks_group = flow.Child(SanityChecksGroup)
     def get_environment_namespace(self):
         return self._task.get_environment_namespace()
 
@@ -194,6 +195,11 @@ class MayaWork(Work):
 
     def get_build_work_job_type(self):
         return BuildMayaWorkJob
+
+    @staticmethod
+    def sanity_checks():
+        from smks_studio.flow.burrow.work_files.maya.sanity_checks import MayaSanityCheck
+        return [MayaSanityCheck, MayaSanityCheck, MayaSanityCheck]
 
     def synchronize_casting_from_scene(self):
         import maya.cmds as cmds

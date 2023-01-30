@@ -73,6 +73,7 @@ class SmksWindowManager(MainWindowManager):
 
         self.dialogs = dict()
         self.progress_dialog = None
+        self.secondary_process_dialogue = None
         self._messages = []
 
         editor_factory().register_editor_type(SmksPythonValueEditor)
@@ -96,27 +97,34 @@ class SmksWindowManager(MainWindowManager):
         StylesManager.get().apply_default_style(dialog)
         return dialog
 
-    def update_progress(self, id, progress, msg):
+    def update_progress(self, id, progress, msg, sub_progress=None):
         from smks_studio.gui.progress_bar import SmksProgressDialog
         if not self.progress_dialog:
             self.progress_dialog = SmksProgressDialog(self.main_window)
             StylesManager.get().apply_default_style(self.progress_dialog)
+
         self.progress_dialog.add_progress_section(id)
 
         self.progress_dialog.set_progress(id, int(progress))
         self.progress_dialog.set_label_text(id, msg)
 
+        if sub_progress:
+            sub_id = id + "Sub"
+            self.progress_dialog.add_progress_section(sub_id)
+            self.progress_dialog.set_progress(sub_id, int(sub_progress))
+            self.progress_dialog.set_label_text(sub_id, msg)
+
         QtWidgets.QApplication.instance().processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
 
-    def message_box(self, msg, detail=None, progress=None, info_level=None, id="0"):
-        self._messages.append((msg, detail, progress, info_level, id))
+    def message_box(self, msg, detail=None, progress=None, sub_progress=None, info_level=None, id="0"):
+        self._messages.append((msg, detail, progress, sub_progress, info_level, id))
 
-    def _message_box(self, msg, detail=None, progress=None, info_level=None, id="0"):
+    def _message_box(self, msg, detail=None, progress=None, sub_progress=None, info_level=None, id="0"):
         from qtpy import QtWidgets
         icon = self.level_to_icon[info_level]
 
         if progress is not None:
-            self.update_progress(id, int(progress), msg)
+            self.update_progress(id, progress, msg, sub_progress)
             dialog = self.progress_dialog
             if progress >= 100:
                 return None
