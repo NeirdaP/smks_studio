@@ -8,7 +8,7 @@ import threading
 
 from kabaret import flow
 from kabaret.app import resources
-
+from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
@@ -346,7 +346,10 @@ class TexturesFolderProduct(FolderProduct):
             return TexturesFolder
         return super(FolderProduct, self)._injection_provider(slot_name, default_type)
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False, folder=TexturesFolder.HIGH_DIR):
+    def get_direct_read_path(
+            self, revision_path=False, in_repo=False, ensure_valid=False,
+            folder=TexturesFolder.HIGH_DIR
+    ):
         """
         return path to use when using the product for reading (usage only and no writing).
         It returns the "VALID" version
@@ -358,6 +361,9 @@ class TexturesFolderProduct(FolderProduct):
         :param in_repo: this parameter is actually relevant only for Reversion system which
         has a mirrored folder which is connected to the actual repo (it is faster to read from the
         actual repo)
+        :param ensure_valid: In current supa systems, read version is named "VALID", if ensure_valid
+        is True, ensure to get "VALID" version and if not exists it raise an error, otherwise it
+        returns the last available version
 
         :rtype: str
         """

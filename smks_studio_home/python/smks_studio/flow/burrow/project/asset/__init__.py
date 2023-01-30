@@ -22,17 +22,15 @@ from smks_studio.flow.common.task.tasks import AddTask, TaskName
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssetsAction
 from smks_studio.utils.flow_utils import ActionMirror
 from .actors import ActorizationTask
-from .actors import ActorizationTask
-from .actors import ActorizationTask
 from .asset_task import AssetProductTask
 from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .ingest import IngestTask
-from .shading import BlenderShadingTask, MayaShadingTask
 from .shading import BlenderShadingTask, MayaShadingTask, MayaRenderActor
 from .shading import ShadingTask
 from .mod import ModTask
 from .role import AssetRoleValue, tooltip as role_tooltip
 from .rig import RigTask, FacialTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
+from .groom import GroomAssetTask
 from .texturing import TexturingTask
 from ..casting import Casting
 from ..entity import Entity
@@ -198,7 +196,6 @@ class Asset(Entity):
      * :py:class:`smks_studio.flow.burrow.project.asset.mod.ModTask`
      * :py:class:`smks_studio.flow.burrow.project.asset.rig.FacialTask`
      * :py:class:`smks_studio.flow.burrow.project.asset.surfacing.TexturingTask`
-     * :py:class:`smks_studio.flow.burrow.project.asset.actors.ActorizationTask`
     """
 
     ICON = "asset"
@@ -207,10 +204,10 @@ class Asset(Entity):
         RigTask: 50,
         FacialTask: 51,
         ModTask: 20,
+        GroomAssetTask: 30,
         TexturingTask: 40,
         BlenderShadingTask: 45,
         MayaShadingTask: 45,
-        ActorizationTask: 100,
     }
 
     PREDEFINED_TASKS = ["Actors"]
@@ -258,8 +255,8 @@ class Asset(Entity):
             ModTask.TYPENAME: ModTask,
             FacialTask.TYPENAME: FacialTask,
             TexturingTask.TYPENAME: TexturingTask,
+            GroomAssetTask.TYPENAME: GroomAssetTask,
             shading_task_type.TYPENAME: shading_task_type,
-            ActorizationTask.TYPENAME: ActorizationTask,
         }
 
         try:
@@ -268,8 +265,6 @@ class Asset(Entity):
             pass
         else:
             self.tasks.remove("Product_Creation")
-        if not self.tasks.has_mapped_name(ActorizationTask.TYPENAME):
-            self.get_task_of_type(ActorizationTask, create=True)
 
     def change_pack(self, pack_name):
         project = self.root().project()
@@ -332,9 +327,21 @@ class Asset(Entity):
     def get_task_order(self, task):
         return self.TASKS_ORDER.get(task.__class__, 50)
 
+    def get_render_actor_set_name(self):
+        from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor
+        return "{}{}".format(self.name(), MayaRenderActor.SET_SUFFIX)
+
     def get_bksn_set_name(self):
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
-        return get_bksn_name(self.name())
+        from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
+        return "{}{}".format(self.name(), MayaAlembicBaked.SET_SUFFIX)
+
+    def get_pose_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.rig import MayaPoseOutputAlembic
+        return "{}{}".format(self.name(), MayaPoseOutputAlembic.SET_SUFFIX)
+
+    def get_additional_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic
+        return "{}{}".format(self.name(), MayaAdditionalOutputAlembic.SET_SUFFIX)
 
     def casting_modified(self, items, type):
         """
@@ -1648,16 +1655,6 @@ class Assets(Tasks):
 
     def _filter_item(self, item_name, filters, extra_filters):
         for filter in filters:
-            if 'check:' in filter:
-                requested_check = filter.split('check:')[-1].lower()
-                item = self.get_mapped(item_name)
-                actor = item.get_task_of_type(ActorizationTask)
-                if actor:
-                    check = actor.last_status.get().lower()
-                    if requested_check in check:
-                        return item
-                    else:
-                        return None
             if 'type:' in filter:
                 requested_type = filter.split('type:')[-1].lower()
                 item = self.get_mapped(item_name)

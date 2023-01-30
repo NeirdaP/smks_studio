@@ -244,7 +244,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     def path(self):
         return self._products.path()
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False):
+    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_valid=False):
         """
         return path to use when using the product for reading (usage only and no writing).
         It returns the "VALID" version
@@ -253,7 +253,9 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         :param in_repo: this parameter is actually relevant only for Reversion system which
         has a mirrored folder which is connected to the actual repo (it is faster to read from the
         actual repo)
-
+        :param ensure_valid: In current supa systems, read version is named "VALID", if ensure_valid
+        is True, ensure to get "VALID" version and if not exists it raise an error, otherwise it
+        returns the last available version
         :rtype: str
         """
         return self.file.get_direct_read_path(revision_path, in_repo)
@@ -624,11 +626,6 @@ class Products(SmksMap, FolderMixin):
         product.main_source.set(input)
         return product
 
-    def get_product_name(self, basename, object_type):
-        if object_type and not basename.endswith(object_type.TYPENAME):
-            basename = "{}_{}".format(basename, object_type.TYPENAME)
-        return basename.replace("-", "_")
-
     def add(self, basename, object_type=None, main_source=None):
         if not basename:
             basename = self._task.get_default_product_name()
@@ -641,7 +638,7 @@ class Products(SmksMap, FolderMixin):
         family_to_camel = object_type.TYPENAME[0].lower() + object_type.TYPENAME[1:]
 
         basename = "{}-{}_{}".format(
-            self._asset.files_prefix(),
+            basename,
             family_to_camel,
             self._task.TASK_SHORT_TYPE,
         )

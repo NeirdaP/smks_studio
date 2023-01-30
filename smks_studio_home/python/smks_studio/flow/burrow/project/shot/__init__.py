@@ -30,6 +30,8 @@ from smks_studio.flow.common.task import UpdateFromProdTracker, STATUS_DONE
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.common.task.tasks import CopyAssetsAction
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, AddTask, TaskTypes
+from smks_studio.flow.burrow.project.shot.groom import GroomShotTask
+
 from .anim import AnimTask
 from .comp import CompTask
 from .fx import FXTask
@@ -65,6 +67,7 @@ class ShotTasks(Tasks):
 
     def get_shot(self):
         return self._shots
+
 
 class ExtraResources(Browser):
     _shot = flow.Parent()
@@ -405,6 +408,7 @@ class Shot(EntityWithMontage):
         CameraTask: 1,
         AnimTask: 40,
         ConfoAnimTask: 50,
+        GroomShotTask: 53,
         MayaPreLightingTask: 55,
         BlenderLightingTask: 60,
         MayaLightingTask: 60,
@@ -449,6 +453,7 @@ class Shot(EntityWithMontage):
             "Camera": CameraTask,
             "Animation": AnimTask,
             "Confo_Anim": ConfoAnimTask,
+            "Groom": GroomShotTask,
             "PreLighting": MayaPreLightingTask,
             "Lighting": lighting_task_type,
             "Compositing": CompTask,

@@ -10,6 +10,10 @@ import re
 
 import six
 from kabaret import flow
+from smks_studio.utils.color import (
+    GREEN_BUTTON_COLOR, RED_BUTTON_COLOR,
+    ORANGE_BUTTON_COLOR, GRAY_BUTTON_COLOR
+)
 
 CAP_MATCHER = re.compile('[A-Z][^A-Z]*')
 
@@ -485,9 +489,67 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     message = flow.SessionParam().ui(editor='label', wrap=True).ui(editable=False, label='',
                                                                    tooltip='')
 
+    @classmethod
+    def make_button(cls, run_oid="run", button_text="Run", button_icon="",
+                    button_background="", button_foreground=""):
+        """
+        :param str run_oid:
+        :param str button_text:
+        :param str button_color:
+        :param str|[str,str] button_icon:
+        :return: dict of these keys
+        """
+        return dict(
+            run_oid=run_oid,
+            text=button_text,
+            background=button_background,
+            foreground=button_foreground,
+            icon=button_icon
+        )
+
     def __init__(self, parent, name):
         super(SmksAction, self).__init__(parent, name)
         self._logger = None
+        self._original_get_buttons = self.get_buttons
+        self.get_buttons = lambda: self._buttons_wrapper(self._original_get_buttons())
+
+    def _buttons_wrapper(self, buttons):
+        new_buttons = []
+        green_words = [
+            "add", "valid", "run", "init", "build"
+        ]
+        red_words = [
+            "remove", "delete", "clear"
+        ]
+        warning_words = [
+            "override"
+        ]
+        for button in buttons:
+            if isinstance(button, dict):
+                new_buttons.append(button)
+            elif button == self.CANCEL:
+                new_buttons.append(self.make_button(
+                    run_oid="", button_text=button, button_background=GRAY_BUTTON_COLOR,
+                ))
+            elif any(word in button.lower() for word in green_words):
+                new_buttons.append(self.make_button(
+                    button_text=button, button_background=GREEN_BUTTON_COLOR,
+                    button_foreground="white"
+                ))
+            elif any(word in button.lower() for word in red_words):
+                new_buttons.append(self.make_button(
+                    button_text=button, button_background=RED_BUTTON_COLOR,
+                    button_foreground="white"
+                ))
+            elif any(word in button.lower() for word in warning_words):
+                new_buttons.append(self.make_button(
+                    button_text=button, button_background=ORANGE_BUTTON_COLOR,
+                    button_foreground="white"
+                ))
+            else:
+                new_buttons.append(self.make_button(button_text=button))
+        return new_buttons
+
 
     @property
     def logger(self):
@@ -573,7 +635,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         """
         set a formatted string to the `message` param
         """
-        from smks_studio.utils.html import error_message
+        from smks_studio.utils.html_parse import error_message
         self.message.set(error_message(message))
         return self.get_result(close=False)
 
@@ -582,7 +644,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         set a formatted string to the `message` param
         you can set a second parameter to indicate how to tackle the warning
         """
-        from smks_studio.utils.html import warning_message
+        from smks_studio.utils.html_parse import warning_message
         self.message.set("%s<br/><b>%s</b>" % (warning_message(message), solution))
 
 

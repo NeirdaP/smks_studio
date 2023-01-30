@@ -49,6 +49,16 @@ def draw_text(painter, option, text, background_color=None, text_margin=0):
     painter.drawText(text_rect, QtCore.Qt.AlignVCenter, text)
 
 
+def sum_of_margins(*margins):
+    total = QtCore.QMargins(0, 0, 0, 0)
+    for margin in margins:
+        total.setLeft(total.left() + margin.left())
+        total.setRight(total.right() + margin.right())
+        total.setTop(total.top() + margin.top())
+        total.setBottom(total.bottom() + margin.bottom())
+    return total
+
+
 class QSeparator(QtWidgets.QFrame):
     """
     Shortcut to create a line in Qt

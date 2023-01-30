@@ -33,7 +33,7 @@ class BakeChoices(SmksMultiChoice):
                 if actor_type is MayaAnimActor:
                     choices.update([i.namespace.get()])
                 elif actor_type is MayaGPUActor:
-                    choices.update([MayaActorGPUBaked.FAMILY])
+                    choices.update([MayaActorGPUBaked.TYPENAME])
 
         return list(choices)
 
@@ -141,7 +141,7 @@ class BakeJobs(SingleRunningJobs):
 
 
 class BakeJob(MayaLocalJob):
-
+    _seq = flow.Parent(5)
     _task = flow.Parent(3)
     to_bake = flow.Param([])
     rescale = flow.BoolParam()
@@ -175,17 +175,24 @@ class BakeJob(MayaLocalJob):
         for n, namespace in enumerate(self.to_bake.get()):
 
             # INITIALIZE PRODUCT
-            if namespace == MayaActorGPUBaked.FAMILY:
+
+            if namespace == MayaActorGPUBaked.TYPENAME:
                 product_type = MayaActorGPUBaked
-                product_name = parent.name()
+                product_name = self._seq.files_prefix()
+
             else:
                 product_type = MayaActorAnimBaked
-                product_name = "{}_{}".format(parent.name(), namespace)
+                product_name = "{}_{}".format(
+                    self._seq.files_prefix(),
+                    namespace
+                )
 
             if product_name in [opt.name() for opt in self._task.outputs.mapped_items()]:
-                product = self._task.outputs.get_mapped("%s-%s" % (product_name, product_type.FAMILY))
+                product = self._task.outputs.get_mapped(product_name)
+
             else:
                 product = self._task.outputs.add(product_name, object_type=product_type)
+
             product.main_source.set(source)
             product.namespace.set(namespace)
             product.file.add_to_versioning()
@@ -215,6 +222,8 @@ class BakeJob(MayaLocalJob):
         from smks_studio.flow.burrow.project.asset import CameraAsset
         meshes = []
         for product in products:
+            if not isinstance(product, MayaActorAnimBaked):
+                continue
             product.link_to_asset()
             if isinstance(product.asset_from.get(), CameraAsset):
                 continue

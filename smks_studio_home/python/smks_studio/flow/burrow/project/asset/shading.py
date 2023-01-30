@@ -221,7 +221,12 @@ class ShadingTask(BlenderShadingTask):
 
 
 class MayaRenderActor(MayaActor):
-    FAMILY = "ActorRender"
+    SET_SUFFIX = "_render_actor"
+    TYPENAME = "ActorRender"
 
     def get_environment_namespace(self):
         return "Lighting"
+
+    def export_set_name(self):
+        return self.get_asset().get_render_actor_set_name()
+

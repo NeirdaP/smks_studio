@@ -1,7 +1,7 @@
 import logging
 
 from kabaret.app.ui.gui.widgets.editors.choice_value import ChoiceValueEditor
-from qtpy import QtWidgets, QtCore
+from qtpy import QtWidgets, QtCore, QtGui
 
 from qt_utils.item_delegate import ColoredItemDelegate
 from qt_utils.utils import draw_text
@@ -17,6 +17,14 @@ class SmksChoiceEditor(ChoiceValueEditor):
         self._choice_colors = None
         super(SmksChoiceEditor, self).__init__(parent, options)
         self.setItemDelegate(ColoredItemDelegate(self))
+        self.installEventFilter(self)
+        self.view().setCursor(QtGui.QCursor(QtCore.Qt.PointingHandCursor))
+        self.setCursor(QtGui.QCursor(QtCore.Qt.PointingHandCursor))
+
+    def eventFilter(self, source, event):
+        if event.type() == QtCore.QEvent.Wheel:
+            return True
+        return super(SmksChoiceEditor, self).eventFilter(source, event)
 
     def apply(self):
         """
@@ -49,7 +57,7 @@ class SmksChoiceEditor(ChoiceValueEditor):
             self.show_exception(err)
         return "", [""]
 
-    def update(self):
+    def update_value(self):
         """
         Must be implemented to show the value returned by self.fetch_value()
         Your code should call self._on_updated() at the end.
@@ -119,8 +127,7 @@ class SmksChoiceEditor(ChoiceValueEditor):
         painter.drawComplexControl(QtWidgets.QStyle.CC_ComboBox, option)
 
         # Get background color
-        text_background_color = self.currentData(QtCore.Qt.BackgroundRole)
-
+        text_background_color = self.itemData(self.currentIndex(), QtCore.Qt.BackgroundRole)
         draw_text(painter, option, self.currentText(), text_background_color, text_margin)
 
     def sizeHint(self):

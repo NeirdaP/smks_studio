@@ -35,7 +35,7 @@ class ActorProductChoice(flow.values.ChoiceValue):
         if not asset:
             return []
         if isinstance(asset, TasksGroupTask):
-            task = asset.get_task_of_type(RigTask)
+            task = asset.get_task_of_type(RigTask, create=True)
             if not task:
                 return []
         elif isinstance(asset, RigTask):
@@ -44,7 +44,6 @@ class ActorProductChoice(flow.values.ChoiceValue):
             logger = logging.getLogger("kabaret.smks_studio")
             logger.warning("The given asset is not of the correct type")
             return []
-
         available = set(output.type_name() for output in task.outputs.mapped_items())
         choices = [(type.type_name(), type) for type in self._task.enabled_casting_actor_types()]
         choices = [type for type in choices if type[0] in available]
@@ -96,9 +95,9 @@ class ActorProductChoice(flow.values.ChoiceValue):
                 return
 
     def set_from_path(self, path):
-        from ..asset.actors import ActorizationTask
+        from ..asset.rig import RigTask
         asset = self._input.asset.get()
-        task = asset.get_task_of_type(ActorizationTask)
+        task = asset.get_task_of_type(RigTask)
         basename = os.path.basename(path)
         if not self._choices:
             self.compute_choices()

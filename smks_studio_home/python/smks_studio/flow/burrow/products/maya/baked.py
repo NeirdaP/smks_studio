@@ -44,8 +44,8 @@ class MayaAlembicGPUCache(MayaProduct):
 
 
 class MayaAlembicBaked(MayaProduct):
-    TYPENAME = 'Bake'
-
+    TYPENAME = "Bake"
+    SET_SUFFIX = "_BKSN"
     # Scale maya scene to transform dm into meter,
     # see https://www.fevrierdorian.com/blog/post/2020/05/16/La-ferme-de-rendu-seconde-partie-Les-jobs
     # also see https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
@@ -57,7 +57,6 @@ class MayaAlembicBaked(MayaProduct):
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         self.file.add_to_versioning()
@@ -72,12 +71,17 @@ class MayaAlembicBaked(MayaProduct):
         maya_utils.reap_references(worker.message)
         worker.set_progress(1, 2, 'Baking Scene.')
 
-        bksn_name = get_bksn_name(self._asset.name())
-        objects = maya_utils.filter_set_content(bksn_name)
-        generate_alembic.export_alembic(product_file, objects_list=objects, root=False)
+        selection_set = self.get_export_set_name()
+        objects = maya_utils.filter_set_content(selection_set)
+        if objects:
+            generate_alembic.export_alembic(product_file, objects_list=objects, root=False)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         self._publish_from_job(worker, job)
+
+    def get_export_set_name(self):
+        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
+        return get_bksn_name(self._asset.name())
 
 
 class MayaAnimBaked(MayaAlembicBaked):
@@ -168,7 +172,7 @@ class AssetsRefMap(SmksMap):
 
 
 class MayaActorGPUBaked(MayaAnimBaked):
-    FAMILY = "ActorGPUBaked"
+    TYPENAME = "ActorGPUBaked"
     namespace = flow.Param("").ui(editable=False)
 
     assets = flow.Child(AssetsRefMap)
@@ -234,7 +238,6 @@ class MayaActorGPUBaked(MayaAnimBaked):
 class MayaActorAnimBaked(MayaAnimBaked):
     INGEST_PRIORITY = 200
     TYPENAME = 'ActorAnimBaked'
-    FAMILY = "ActorAnimBaked"
 
     namespace = flow.Param("").ui(editable=False)
     asset_from = SmksConnection(flow.Object)

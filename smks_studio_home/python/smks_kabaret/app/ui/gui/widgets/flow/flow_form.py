@@ -172,16 +172,17 @@ class SmksParamField(ParamField):
 
         if self._label:
             layout.setContentsMargins(2, 4, 2, 4)
-            self.setText(0, self._label)
+            label = QtWidgets.QLabel(self._label, self.treeWidget())
+            tree.setItemWidget(self, 0, label)
             self.setIcon(0, self._get_config_icon())
             self.setItemWidget(1, widget)
-
+            label.setMinimumWidth(label.sizeHint().width()+55)
         else:
             self.setText(0, '')
             # self.setIcon(0, self._get_config_icon())
             self.setItemWidget(0, widget)
 
-        self._editor.update()
+        self._editor.update_value()
 
     def _get_value_and_choices(self):
         choices = self.session.cmds.Flow.get_value_choices(self.oid)
@@ -350,7 +351,7 @@ class SmksFlowForm(FlowForm):
         Process the recommended size for the dialog, it's calculated from children
         size hints.
         """
-        height = 20
+        height = 15
 
         columns_width = []
 
@@ -359,17 +360,39 @@ class SmksFlowForm(FlowForm):
 
         for i in range(self.invisibleRootItem().childCount()):
             child = self.invisibleRootItem().child(i)
+            row_height = 0
+            sub_height = 0
             for column in range(self.columnCount()):
                 widget = self.itemWidget(child, column)
-                width = child.sizeHint(column).width()
+                size_hint = child.sizeHint(column)
+                if size_hint.isValid():
+                    width = size_hint.width()
+                else:
+                    width = self.columnWidth(column)
+                row_height = max(
+                    row_height,
+                    self.rowHeight(self.indexFromItem(child, column))
+                )
+
                 if widget:
                     widget.update()
-                    height = height + widget.frameGeometry().height()
+                    row_height = max(
+                        row_height,
+                        widget.frameGeometry().height() + 10,
+                    )
 
                     for j in range(child.childCount()):
-                        sub_size = self.visualItemRect(child.child(j))
-                        height = height + sub_size.height()
+                        item_rect = self.visualItemRect(child.child(j))
+                        sub_child = child.child(j)
+                        sub_size = sub_child.sizeHint(column)
+                        if item_rect.height() > sub_size.height():
+                            sub_size.setHeight(item_rect.height())
+                        if item_rect.width() > sub_size.width():
+                            sub_size.setWidth(item_rect.width())
+                        sub_height = max(sub_height, sub_size.height())
                         width = max(width, sub_size.width())
-                columns_width[column] = max(columns_width[column], width)
 
-        return QtCore.QSize(sum(columns_width) * 1.1, height * 1.1)
+                columns_width[column] = max(columns_width[column], width)
+            height += row_height + sub_height + 2
+
+        return QtCore.QSize(sum(columns_width), height)

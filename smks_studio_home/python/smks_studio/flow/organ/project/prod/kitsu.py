@@ -520,11 +520,13 @@ class KitsuClient(ProdTrackerClient):
         return shot["id"]
 
     def update_shot_range(self, shot, frame_in, frame_out):
-        if not shot.get('nb_frames'):
-            shot['nb_frames'] = (frame_out - frame_in + 1)
-        data = shot.get('data', dict())
+        if not isinstance(shot, dict):
+            shot = gazu.shot.get_shot(shot)
+        if not shot.get("nb_frames"):
+            shot["nb_frames"] = (frame_out - frame_in + 1)
+        data = shot.get("data", dict())
         data.update(dict(frame_in=frame_in, frame_out=frame_out))
-        shot['data'] = data
+        shot["data"] = data
         gazu.shot.update_shot(shot)
 
     def update_shot_metadata(self, shot, **metadata):
