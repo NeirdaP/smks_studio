@@ -2657,6 +2657,10 @@ def get_camera(name, type="camera"):
     return cmds.ls(name, type=type)[0]
 
 
+def get_cameras(name, type="camera"):
+    return cmds.ls(name, type=type)
+
+
 def get_user_cameras():
     cameras = cmds.ls("::*", type="camera")
     return [camera for camera in cameras
