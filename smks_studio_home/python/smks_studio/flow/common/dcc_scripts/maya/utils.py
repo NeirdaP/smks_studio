@@ -1166,7 +1166,7 @@ def filter_objects(content, all_descendants=True, object_types=None):
     if object_types:
         content = [obj for obj in content if
                    cmds.listRelatives(obj, s=True)
-                   and cmds.objectType(cmds.listRelatives(obj, s=True)[0]) in object_types]
+                   and cmds.objectType(cmds.listRelatives(obj, s=True, fullPath=True)[0]) in object_types]
 
     return content
 
@@ -1306,10 +1306,25 @@ def merge_alembic(alembic_path, merge_list):
     cmd = 'AbcImport -mode import -reparent "|{}" "{}";'.format(temp_group_name, alembic_path)
 
     alembic_node = mel.eval(cmd)
-
-    plugs = cmds.listConnections(alembic_node, s=False, sh=True, p=True, scn=True)
     transforms = cmds.listRelatives(temp_group_name, ad=True, type="transform", f=True)
     data_dict = {"transforms": defaultdict(dict), "connections": defaultdict(dict)}
+
+    # If the imported content of the alembic has no connection with alembic node,
+    # alembic node is not created
+
+    if alembic_node:
+        # Connect a temp node to the alembic node, so it's not deleted automatically
+        # by Maya if it has no more connection at some point in the process
+        cmds.connectAttr("{}.speed".format(alembic_node), "{}.input1".format(temp_node))
+
+        # Get all connections from alembic node
+        plugs = cmds.listConnections(alembic_node, s=False, sh=True, p=True, scn=True)
+
+        for destination_plug in plugs:
+            destination_node = destination_plug.split(".")[0].split("|")[-1]
+            source_plug = cmds.listConnections(destination_plug, s=True, d=False, p=True, scn=True)[0]
+            destination_plug_real_name = destination_plug.split("|")[-1]
+            data_dict["connections"][destination_node][source_plug] = destination_plug_real_name
 
     # Get all transforms data
     for transform in transforms:
@@ -1332,17 +1347,7 @@ def merge_alembic(alembic_path, merge_list):
         plug_real_name = plug.split("|")[-1]
         data_dict["transforms"][transform_real_name][plug_real_name] = value
 
-    # Get all connections from alembic node
-    for destination_plug in plugs:
-        destination_node = destination_plug.split(".")[0].split("|")[-1]
-        source_plug = cmds.listConnections(destination_plug, s=True, d=False, p=True, scn=True)[0]
-        destination_plug_real_name = destination_plug.split("|")[-1]
-        data_dict["connections"][destination_node][source_plug] = destination_plug_real_name
-
     # Remove all nodes imported by the alembic
-    # First connect a temp node to the alembic node,
-    # so it's not deleted automatically by Maya cause he has no connection
-    cmds.connectAttr("{}.speed".format(alembic_node), "{}.input1".format(temp_node))
     cmds.delete(temp_group_name)
 
     # Now inject data in the target merge_list
@@ -1373,7 +1378,8 @@ def merge_alembic(alembic_path, merge_list):
         if not found:
             print("{} not found in alembic, skipping".format(obj))
 
-    cmds.delete(temp_node)
+    if cmds.objExists(temp_node):
+        cmds.delete(temp_node)
 
 
 def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=None, group=None):
