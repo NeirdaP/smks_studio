@@ -466,6 +466,7 @@ class Deadline(Dispatcher):
                 image_name += '.' + out_config.get_config_extension(image_extension)
             render_images[render_node_name] = dict(
                 path=image_name,
+                version=layer_version,
                 oid=output_folder.oid()
             )
             i += 1
@@ -502,7 +503,9 @@ class Deadline(Dispatcher):
 
                 job_name = "{}{}{}".format(
                     job_name_prefix,
-                    self.compute_job_name(project_name, script_basename, version, '', render_node_name),
+                    self.compute_job_name(
+                        project_name, script_basename, image_info["version"], '', render_node_name
+                    ),
                     job_name_suffix
                 )
 
