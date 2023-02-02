@@ -363,9 +363,13 @@ class DispatcherSettingsGroup(SmksObject):
         namespace = namespace if namespace is not None else self.default_namespace()
         if namespace:
             namespace = namespace + '.'
-        return dict(
-            (namespace+key, value.resolved()) for key, value in self._parameters.items()
-        )
+        result = dict()
+        for key, value in self._parameters.items():
+            try:
+                result[namespace+key] = value.resolved()
+            except AttributeError:
+                result[namespace+key] = value.get()
+        return result
 
     def set_dict(self, dict_):
         for param, value in dict_.items():
@@ -609,11 +613,10 @@ class SubmitAction(Dispatcher_MIXIN, SmksAction):
             return
 
         threading.Thread(target=self.process, args=[button]).start()
-        time.sleep(5)
+        time.sleep(2)
         self._open_dispatcher.message.set("Would you open the Dispatcher ?")
 
         return self.get_result(next_action=self._open_dispatcher.oid())
-
 
 class SubmitRenderAction(SubmitAction):
     inherit_previous_render = flow.Param(False).ui(

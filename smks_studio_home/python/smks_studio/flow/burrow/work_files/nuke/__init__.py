@@ -222,35 +222,11 @@ You can change the following Job parameters:
     sequence_settings = flow.Child(CompSequenceSettings)
     image_settings = flow.Child(ImageSettingsGroup)
 
-    sep = flow.Separator()
-    version = flow.Param(dispatcher_submit.SubmitVersion.get_default_value(), dispatcher_submit.SubmitVersion)
-
-    def __init__(self, parent, name):
-        super(CompSubmitAction, self).__init__(parent, name)
-        self.version.set_new_version()
-
     def get_shot(self):
         return self._dispatcher_group.render.shot
 
     def get_montage(self):
         return self.get_shot().montage
-
-    def reset(self):
-        self.job_settings.reset()
-        self.render_settings.reset()
-        self.sequence_settings.reset()
-        self.image_settings.reset()
-        self.version.reset()
-
-    def as_dict(self):
-        settings = dict(
-            version=self.version.resolved()
-        )
-        settings.update(self.job_settings.as_dict('job'))
-        settings.update(self.render_settings.as_dict('render'))
-        settings.update(self.sequence_settings.as_dict('sequence'))
-        settings.update(self.image_settings.as_dict('image'))
-        return settings
 
     @contextlib.contextmanager
     def configure_draft(self):
@@ -285,8 +261,8 @@ class CompDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         return self.submit
 
     def get_job_prefix(self):
-        return "{}_{}/".format(
-            self.root().project().name(), self._shot._film.name()
+        return "{}/".format(
+            self._shot._film.name()
         )
 
     def get_image_settings(self):
@@ -333,7 +309,6 @@ class CompDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
                     render_folders, settings_dict, environment,
                     job_start_callback_oid, job_end_callback_oid):
         from smks_studio.flow.common.dispatcher import Dispatcher
-        version = settings_dict['version']
         render_node_names = settings_dict['render.render_node_names']
         all_in_one = settings_dict['render.all_in_one']
         first = settings_dict['sequence.first']
@@ -348,12 +323,11 @@ class CompDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
 
-        template_id = int(environment.muster_template.get_template_id())
         job_prefix = self.get_job_prefix()
 
         job_ids = dispatcher.submit_nuke_job(
-            template_id, dept, project_tools_path, scene_object,
-            render_folders, version,
+            0, dept, project_tools_path, scene_object,
+            render_folders, "",
             render_node_names=render_node_names, first=first,
             last=last, step=step, image_extension=image_extension,
             environment=environment, width=width, height=height,
