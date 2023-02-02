@@ -331,8 +331,8 @@ class ServerSettings(SmksObject):
 
     ICON = "local_mode"
 
-    write_server_path = flow.Param("//Servervdb/VBS")
-    read_server_path = flow.Param("//windfs.supamonks.local/Racine-DFS/Dossier-VDB")
+    write_server_path = flow.Param("//HV01/FX_Cache")
+    read_server_path = flow.Param("//HV01/FX_Cache")
 
     def get_write_server_path(self):
         return os.path.normpath(self.write_server_path.get())
