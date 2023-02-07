@@ -159,7 +159,7 @@ class Dispatcher(SmksObject):
         else:
             actual_version = version
 
-        all_versions = vs_system.get_versions(render_folder)
+        all_versions = sorted(v for v in vs_system.get_versions(render_folder) if v[-1].isdigit())
         index = all_versions.index(actual_version)
         if index == 0:
             return "", ""

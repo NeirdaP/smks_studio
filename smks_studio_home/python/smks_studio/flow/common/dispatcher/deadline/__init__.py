@@ -681,7 +681,11 @@ class Deadline(Dispatcher):
             destination_folder, layer_version = self.get_versioned_path(output_folder, version)
             if inherit_previous_render:
                 previous_folder, previous_version = self.get_previous_version_path(output_folder, version)
-                threading.Thread(target=copy_folder, args=(previous_folder, destination_folder)).start()
+                threading.Thread(
+                    target=copy_folder,
+                    args=(previous_folder, destination_folder),
+                    kwargs=dict(logger=logging.getLogger("kabaret.smks_studio.files").info)
+                ).start()
                 time.sleep(2)
 
             job_name = "{}{}{}".format(
