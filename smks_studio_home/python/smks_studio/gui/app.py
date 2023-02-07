@@ -19,7 +19,10 @@ from qtpy import QtCore, QtWidgets, QtMultimedia
 
 
 from kabaret.app.actors.flow.actor import Actor
-from kabaret.app.actors.user import User
+try:
+    from kabaret.app.actors.user import User
+except ImportError:
+    User = None
 from kabaret.app.ui.gui.styles import StylesManager
 from kabaret.app.ui import gui
 
@@ -571,7 +574,8 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         Subclasses can override this to install customs actors or
         replace default ones.
         '''
-        User(self)
+        if User:
+            User(self)
         SmksFlow(self)
         SmksNewsFeed.Actor(self)
         MessageHandlerActor(self)
