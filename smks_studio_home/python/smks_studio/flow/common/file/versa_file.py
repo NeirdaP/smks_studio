@@ -17,7 +17,7 @@ import select
 from kabaret import flow
 from six import string_types as basestring
 
-from . import file_modification_date
+from smks_studio.utils.file import file_modification_date
 from .versioning import VersioningSystem
 
 # lib imports
@@ -169,9 +169,8 @@ class VersaSystem(VersioningSystem):
         sock.close()
         if data:
             data = (b''.join(data)).decode('utf-8')
-
-            if data.startswith('error:'):
-                raise RuntimeError("Versa ERROR: {}".format(data.split('error:', 1)[-1]))
+            if "error:" in data.lower():
+                raise RuntimeError("Versa {}".format(data))
             try:
                 return json.loads(data)
             except ValueError:
@@ -365,6 +364,6 @@ class VersaSystem(VersioningSystem):
     def get_path(self, file, version=None, revision=None, in_repo=False):
         file = file.path()
         if version:
-            return self.send_command("version_path \"%s\" \"%s\"" % (file, version)) or file
+            return self.send_command("version_path \"%s\" \"%s\"" % (file, version))
         else:
-            return self.send_command("revision_path %s" % revision) or file
+            return self.send_command("revision_path %s" % revision)

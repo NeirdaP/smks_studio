@@ -54,6 +54,7 @@ def _rreload_module(root, module, visited):
             extern_module_name = class_.__module__
             if extern_module_name == module_name:
                 setattr(module, class_.__name__, None)
+                print("\t\tClear {}".format(class_))
                 del class_
             else:
                 imported_class = getattr(sys.modules[extern_module_name], class_.__name__)
