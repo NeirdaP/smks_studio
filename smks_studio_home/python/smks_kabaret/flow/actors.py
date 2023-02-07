@@ -15,6 +15,10 @@ from kabaret.app.actors.flow.generic_home_flow import AbstractHomeRoot
 from kabaret.app.actors.flow.generic_home_flow import ProjectsMap, CreateProjectAction, ProjectStatusChoiceValue
 from kabaret.app.actors.flow.utils import import_object
 from kabaret.flow.object import Root
+import kabaret
+
+print(kabaret.__file__)
+
 from kabaret.flow_button_pages import button_home
 from kabaret.flow_button_pages.button_home import HomeSettings
 from six import text_type as unicode
@@ -757,10 +761,6 @@ class SettingsRoot(Root):
         ui['editable'] = current_user.type.get() >= UserType.LEAD_ARTIST
         if self.use_custom_page:
             ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
-
-
-class SmksHomeRoot(AbstractHomeRoot):
-    Home = flow.Child(SmksHome)
 
 
 class SmksFlow(Flow):

@@ -53,6 +53,23 @@ class Montage(SmksObject):
             last = first + self.nb_frames.get() - 1
         return int(first), int(last)
 
+    def get_range_in_layout(self):
+        """
+        get the shot range in layout, if global start is active, start to 1001 for
+        the first shot then 1001 + first shot duration...
+        """
+        start = self._shot.get_settings().global_settings.shots_start_frame.get() or 0
+        first = start + self.first.get() - 1
+        last = start + self.last.get() - 1
+        return int(first), int(last)
+
+    def get_duration_in_seconds(self):
+        """
+        get the shot duration in seconds
+        """
+        frame_rate = self._shot.get_settings().image.frame_rate.get()
+        return float(self.nb_frames.get())/frame_rate
+
     def get_range_with_preroll(self):
         """
         range for simulation bake, it takes count of the preroll settings
