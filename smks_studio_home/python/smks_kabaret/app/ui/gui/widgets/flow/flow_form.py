@@ -187,7 +187,10 @@ class SmksParamField(ParamField):
             # self.setIcon(0, self._get_config_icon())
             self.setItemWidget(0, widget)
 
-        self._editor.update_value()
+        try:
+            self._editor.update_value()
+        except AttributeError:
+            self._editor.update()
 
     def _get_value_and_choices(self):
         choices = self.session.cmds.Flow.get_value_choices(self.oid)
@@ -396,4 +399,5 @@ class SmksFlowForm(FlowForm):
                 columns_width[column] = max(columns_width[column], width)
             height += row_height + sub_height
 
-        return QtCore.QSize(sum(columns_width)+5*len(columns_width)+30, height)
+        width = sum(columns_width) + 5 * len(columns_width) + 30  # add margins
+        return QtCore.QSize(width, height)
