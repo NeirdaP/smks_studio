@@ -33,7 +33,7 @@ from smks_studio.flow.common.project import SmksProject
 from .admin import Admin
 from .asset import Assets
 from .launchers import Launchers
-from .shot import Shots
+from smks_studio.flow.burrow.project.shot.edit import Edit
 
 
 def register_work_files():
@@ -58,14 +58,12 @@ def register_products():
     from ..products.maya import MayaProduct
     from ..products.blender import BlenderProduct
     from ..products.images.render import RenderProduct
-    from .asset.rig import MayaAnimActor
 
     ProductTask.register_product_file_class(BlenderSurfacing)
     ProductTask.register_product_file_class(TexturesFolderProduct)
     ProductTask.register_product_file_class(RenderProduct)
     ProductTask.register_product_file_class(MayaProduct)
     ProductTask.register_product_file_class(BlenderProduct)
-    ProductTask.register_product_file_class(MayaAnimActor)
 
 
 class ProductsReferences(SmksMap):
