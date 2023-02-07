@@ -143,6 +143,11 @@ class Dispatcher(SmksObject):
         return '\n'.join(out)
 
     def get_previous_version_path(self, render_folder, version):
+        """
+        Return the version which precede the given one
+        :return: path of the previous render folder and the version name
+        :rtype: (str, str)
+        """
         vs_system = self.root().project().versioning_system()
 
         if not version:
@@ -169,6 +174,12 @@ class Dispatcher(SmksObject):
         return destination_folder, previous
 
     def get_versioned_path(self, render_folder, version):
+        """
+        Return the path of the version, if version is empty, create a new version
+        and return the path this new version
+        :return: path of the version folder and the version name
+        :rtype: (str, str)
+        """
         vs_system = self.root().project().versioning_system()
 
         if version:
