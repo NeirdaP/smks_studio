@@ -17,7 +17,10 @@ try:
 except (ImportError, PythonQtError):
     QtMultimediaWidgets, QtMultimedia = None, None
 
-from kabaret.app.actors.flow.value_store import RedisValueStore
+try:
+    from kabaret.app.actors.flow.value_store import RedisValueStore
+except ImportError:
+    from kabaret.app.actors.value_store import RedisValueStore
 from kabaret.app.actors.flow.actor import Actor, Cmds
 
 from kabaret.app.ui.gui.widgets.widget_view import ViewMixin
