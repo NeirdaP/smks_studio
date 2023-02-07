@@ -9,6 +9,9 @@ from . import (
 
 
 class CameraValue(SettingChoiceValue):
+    """
+    Check the maya_camera_names param of the task to list the available cameras
+    """
 
     def choices(self):
         cameras = self.get_dispatcher_group().get_task().maya_camera_names.get()
@@ -26,6 +29,10 @@ class CameraValue(SettingChoiceValue):
 
 
 class RenderLayersChoices(flow.values.MultiChoiceValue):
+    """
+    check the maya_render_layers param of the task to list the available render
+    layers
+    """
     _parent = flow.Parent()
 
     STRICT_CHOICES = False
@@ -46,6 +53,9 @@ class RenderLayersChoices(flow.values.MultiChoiceValue):
             if not self.get():
                 self.set(self.render_layers)
         return list(self.render_layers.keys())
+    
+    def get(self):
+        return list(super().get())
 
     def resolved(self):
         if self.render_layers is None:
@@ -72,13 +82,12 @@ class SubmitMayaRenderAction(SubmitRenderAction):
     image_settings = flow.Child(ImageSettingsGroup)  # type: ImageSettingsGroup
     render_settings = flow.Child(RenderSettingsGroup)  # type: RenderSettingsGroup
 
-    def as_dict(self):
-        settings = super().as_dict()
-        settings['version'] = ""
-        return settings
-
 
 class MayaRenderSubmitGroup(DispatcherSubmitGroup):
+    """
+    Submit group for maya rendering. The render engine is define in
+    smks_studio.flow.burrow.project.settings.Settings.
+    """
     _task = flow.Parent(3)
     _turn = flow.Parent()
 
@@ -120,6 +129,8 @@ class MayaRenderSubmitGroup(DispatcherSubmitGroup):
         layers = settings_dict['render.render_layers']
         file_format = settings_dict['render.file_format']
 
+        inherit_previous_render = settings_dict["inherit_previous_render"]
+
         render_basename = render_folders.path_basename() + ".####"
         submit_check_frame = self.submit.job_settings.check_frames_job.get()
 
@@ -145,6 +156,7 @@ class MayaRenderSubmitGroup(DispatcherSubmitGroup):
             file_format, environment, pool,
             priority, packet_size, paused,
             job_name_prefix=job_prefix,
+            inherit_previous_render=inherit_previous_render,
             job_start_callback_oid=job_start_callback_oid,
             job_end_callback_oid=job_end_callback_oid
         )
@@ -153,7 +165,7 @@ class MayaRenderSubmitGroup(DispatcherSubmitGroup):
             first -= 1
             last += 1
             project_name = str(self.root().project().name())
-            job_folder_path = ['__Priority', project_name]
+            job_folder_path = ['CHECK FRAMES', project_name]
 
             frames = dispatcher.format_frames_value_from_list(
                 (int(first), int((int(last) + int(first)) / 2), int(last)))
