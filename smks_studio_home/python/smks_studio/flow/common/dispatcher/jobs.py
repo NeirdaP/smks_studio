@@ -9,6 +9,11 @@ from smks_studio.flow.common.dispatcher import submit as dispatcher_submit, Disp
 
 
 class DispatcherJob(SmksObject, Dispatcher_MIXIN):
+    """
+    Describe a dispatcher job submitted from the asset manager
+    It is used mainly to store a custom dcc environment
+    """
+
     job_id = flow.Param().ui(editable=False)
     timestamp = flow.Param().ui(editor="datetime").ui(editable=False)
     user = flow.Param().ui(editable=False)
@@ -26,10 +31,16 @@ class DispatcherJob(SmksObject, Dispatcher_MIXIN):
 
 
 class RenderJob(DispatcherJob):
+    """
+    May be obsolete
+    """
     pass
 
 
 class DispatcherJobs(flow.Map, Dispatcher_MIXIN):
+    """
+    list of dispatcher jobs submitted submitted from the asset manager
+    """
     _dispatcher_group = flow.Parent()
 
     @classmethod
@@ -65,6 +76,11 @@ class DispatcherJobs(flow.Map, Dispatcher_MIXIN):
 
 
 class RenderJobs(DispatcherJobs):
+    """
+    list of RenderJob
+    since RenderJob does not have specific attributes anymore, this class
+    may be obsolete
+    """
 
     def __init__(self, parent, name):
         super(RenderJobs, self).__init__(parent, name)

@@ -256,6 +256,10 @@ class UpdatePoolsAction(flow.Action):
 
 
 class PoolValue(flow.values.MultiChoiceValue):
+    """
+    Which machines pool will render the job
+    According to the dispatcher, we can define many pools or not
+    """
     STRICT_CHOICES = False
     POOL_LIST = None
 
@@ -299,6 +303,9 @@ class PoolValue(flow.values.MultiChoiceValue):
 
 
 class SubmitVersion(VersionChoice):
+    """
+    Value to indicate which version will be rendered
+    """
     _parent = flow.Parent()
 
     def get_versionable(self):
@@ -378,6 +385,9 @@ class DispatcherSettingsGroup(SmksObject):
 
 
 class ImageSettingsGroup(DispatcherSettingsGroup):
+    """
+    Image format settings
+    """
     width = flow.Param("", WidthValue).ui(placeholder="Film resolution by default")
     height = flow.Param("", HeightValue).ui(placeholder="Film resolution by default")
     frame_rate = flow.Param("", FrameRateValue).ui(placeholder="Film fps by default")
@@ -398,6 +408,9 @@ class FileFormatValue(SettingChoiceValue):
 
 
 class SequenceSettingsGroup(DispatcherSettingsGroup):
+    """
+    Montage settings
+    """
     ICON = "sequence"
 
     first = flow.Param("", FirstFrameValue).ui(placeholder="Montage settings by default")
@@ -414,7 +427,7 @@ class SequenceSettingsGroup(DispatcherSettingsGroup):
 
 class JobSettingsGroup(DispatcherSettingsGroup):
     """
-    Settings for job management
+    Settings which indicate to the dispatcher how to manage the job
     """
 
     pool = flow.Param(["SUPAFARM"], PoolValue)
