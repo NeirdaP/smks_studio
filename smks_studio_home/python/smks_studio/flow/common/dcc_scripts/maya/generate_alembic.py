@@ -11,72 +11,54 @@ from maya import cmds, mel
 from . import utils
 
 
-def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0, scale=1.0, messager=None):
+def export_alembic(alembic_filepath, objects_list, start=0, end=0, root=True, messenger=None):
     """
     Export an alembic
-    :param alembic_filepath: alembic output filepath
-    :param root: object from with alembic meshes is exported
-    :param objects_list: all objects to export
-    :param start: first frame
-    :param end: last frame
-    :param scale: scale to apply before to export
-    :param messager: visitor function to handle messages of this export
+    :param str alembic_filepath: alembic output filepath
+    :param list[str] objects_list: all objects to export, all children of these objects are exported too
+    :param int start: first frame
+    :param int end: last frame
+    :param bool root: if True, objects in the objects_list will be exported as roots
+                      and hierarchy above them won't be exported
+    :param messenger: visitor function to handle messages of this export
     """
     from smks_studio.flow.common.dcc_scripts.maya.utils import ensure_alembic_loaded
 
-    if not root and not objects_list:
-        raise ValueError("There is no objects to bake")
-
     utils.set_export_extra_attributes(objects_list)
 
-    messager = messager if messager else utils.print_message
+    messenger = messenger or utils.print_message
 
-    ensure_alembic_loaded(messager)
+    ensure_alembic_loaded(messenger)
 
     if not os.path.exists(os.path.dirname(alembic_filepath)):
         os.makedirs(os.path.dirname(alembic_filepath))
     tmp_path = tempfile.NamedTemporaryFile(suffix='.abc', delete=False).name
 
-    if not start or not end:
-        start = cmds.playbackOptions(min=True, q=True)
-        end = cmds.playbackOptions(max=True, q=True)
-
-    if int(scale) != 1:
-        if root:
-            messager("Rescale of {} with scale value {}".format(root, scale))
-            cmds.setAttr("%s.scaleX" % root, scale)
-            cmds.setAttr("%s.scaleY" % root, scale)
-            cmds.setAttr("%s.scaleZ" % root, scale)
-            utils.apply_transforms([root])
-        else:
-            all_obj = cmds.ls("|*|")
-            messager("Rescale {}".format(all_obj))
-
-            locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
-
-            cmds.select(objects_list, replace=True)
-            for ob in all_obj:
-                if ob not in objects_list:
-                    cmds.parent(ob, locator)
-
-            cmds.setAttr("%s.scaleX" % locator, scale)
-            cmds.setAttr("%s.scaleY" % locator, scale)
-            cmds.setAttr("%s.scaleZ" % locator, scale)
-
-    cmd = "-file %s -frameRange %s %s -uvWrite -worldSpace -writeVisibility" % (tmp_path, start, end)
-    cmd += ' -attrPrefix smks_'
-
+    cmd = "-file {} -frameRange {} {} -uvWrite -worldSpace -writeVisibility -dataFormat ogawa".format(tmp_path, start, end)
+    cmd += "-attrPrefix smks_ "
     if root:
-        messager("Bake of {} from {} to {}".format(root, start, end))
-        cmd += " -root %s" % root
+        for obj in objects_list:
+            cmd += "-root {} ".format(obj)
     else:
-        messager("Bake of {} objects from {} to {}".format(len(objects_list), start, end))
-        cmds.select(objects_list, replace=True)
-        cmd += " -selection"
+        # Get shapes as selection export will only take the given object and above,
+        # ignoring its shape if it has one shape
+        selection = []
+        for obj in objects_list:
+            shapes = cmds.listRelatives(obj, s=True)
+            if shapes:
+                selection.extend(shapes)
+            else:
+                selection.append(obj)
 
-    messager("Execute {}".format(cmd))
+        cmds.select(selection, r=True)
+        cmd += "-selection "
+
+    messenger("Bake of {} objects from frame {} to {}".format(len(objects_list), start, end))
+
+    messenger("Execute {}".format(cmd))
+
     cmds.AbcExport(j=cmd)
-    messager("Copy to file {}".format(alembic_filepath))
+    messenger("Copy to file {}".format(alembic_filepath))
     shutil.copyfile(tmp_path, alembic_filepath)
     os.remove(tmp_path)
 
@@ -168,11 +150,13 @@ def export_static_alembic(alembic_filepath, objects_list, scale=1.0, messager=No
         cmds.lockNode(object_root, lock=False)
         new_roots += cmds.parent(object_root, locator)
 
-    cmds.setAttr("%s.scaleX" % locator, scale)
-    cmds.setAttr("%s.scaleY" % locator, scale)
-    cmds.setAttr("%s.scaleZ" % locator, scale)
+    if scale != 1:
+        cmds.setAttr("%s.scaleX" % locator, scale)
+        cmds.setAttr("%s.scaleY" % locator, scale)
+        cmds.setAttr("%s.scaleZ" % locator, scale)
 
-    utils.apply_transforms([locator])
+        utils.apply_transforms([locator])
+
     new_roots = cmds.parent(new_roots, world=True)
 
     objects_list = new_roots + cmds.ls(cmds.listRelatives(new_roots, allDescendents=True, f=True),
@@ -235,48 +219,29 @@ def export_transforms(parents, alembic_path, scale=1.0, messager=None):
     cmds.delete(locators)
 
 
-def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0, root_name="ROOT", messager=None):
+def export_alembic_camera(camera, alembic_filepath, start=0, end=0, messenger=None):
     """
     Export an alembic with just transforms animation
-    :param root_name: Locator name that will parent the export
-    :param messager: Messager function
+    :param messenger: messenger function
     :param camera: camera transform you want to export
     :param alembic_filepath: alembic output filepath
     :param start: first frame
     :param end: last frame
-    :param scale : a scale value to apply before export
     """
 
-    messager = utils.print_message if messager is None else messager
+    messenger = utils.print_message if messenger is None else messenger
 
     if cmds.objectType(camera) == "camera":
-        cam_shape = camera
         camera = cmds.listRelatives(camera, parent=True)[0]
-    else:
-        cam_shape = cmds.listRelatives(camera, children=True)[0]
 
-    # if camera don't have key, or is not abc and parent is not a root cam
-    if (not cmds.keyframe(camera, q=True) or
-        not any(map(lambda nd: cmds.nodeType(nd) == "AlembicNode", cmds.listConnections(camera) or []))) \
-            and not any(map(lambda nd: nd == "CM", cmds.listRelatives(camera, parent=True) or [])):
-        messager("Unlock camera {}".format(camera))
-        parent = cmds.listRelatives(camera, parent=True)
-        if parent:
-            parent = parent[0]
-
-            utils.unlock_transforms(camera)
-            cmds.parentConstraint(parent, camera)
-            cmds.scaleConstraint(parent, camera)
-
-    cmds.parent(camera, world=True)
-
-    messager("Export camera {}".format(camera))
-    double_alembic_export([cam_shape],
-                          alembic_filepath,
-                          start=start, end=end,
-                          scale=scale,
-                          root_name=root_name,
-                          messager=messager)
+    messenger("Export camera {}".format(camera))
+    export_alembic(
+        alembic_filepath,
+        [camera],
+        start=start,
+        end=end,
+        messenger=messenger
+    )
 
 
 def double_alembic_export(objects_list, alembic_path, start=None, end=None, scale=1.0, root_name="ROOT", messager=None):
@@ -301,12 +266,12 @@ def double_alembic_export(objects_list, alembic_path, start=None, end=None, scal
     # export temp abc
     temp_filepath = os.path.join(tempfile.gettempdir(), "abc_", "smks_from_maya_.abc")
     messager("Temporary bake export into {}".format(temp_filepath))
-    export_alembic(temp_filepath, objects_list=objects_list, start=start, end=end, messager=messager)
+    export_alembic(temp_filepath, objects_list=objects_list, start=start, end=end, messenger=messager)
 
     # import temp abc and rescale it
     root_loc = cmds.spaceLocator(name=root_name, absolute=True, position=[0, 0, 0])[0]
     cmds.AbcImport(temp_filepath, m="import", reparent=root_loc)
-    export_alembic(alembic_path, root=root_loc, start=start, end=end, scale=scale, messager=messager)
+    export_alembic(alembic_path, root=root_loc, start=start, end=end, scale=scale, messenger=messager)
 
     cmds.select(root_loc, hi=True)
     cmds.delete()
@@ -552,7 +517,7 @@ def generateAlembic(asset_name, objects, path):
     if isinstance(objects, list):
         meshList = objects
     else:
-        meshList = utils.get_shapes_transforms(cmds.ls(utils.list_set_content(objects)))
+        meshList = utils.get_shapes_transforms(cmds.ls(utils.filter_set_content(objects)))
 
     if not meshList:  # if empty:
         meshList = list_all_msh()

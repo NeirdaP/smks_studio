@@ -5,16 +5,15 @@ This module contains some Relations, basic Action/Object, and an override of flo
 """
 
 import logging
-import six
 import os
 import re
 
+import six
 from kabaret import flow
 from smks_studio.utils.color import (
     GREEN_BUTTON_COLOR, RED_BUTTON_COLOR,
     ORANGE_BUTTON_COLOR, GRAY_BUTTON_COLOR
 )
-
 
 CAP_MATCHER = re.compile('[A-Z][^A-Z]*')
 
@@ -114,7 +113,7 @@ class HelpAction(flow.Action):
     def doc_link(self):
         class_ = self._parent.__class__
         return "https://smks.gitlab.io/smks_studio/%s/.%s.html" % \
-                                (class_.__module__.replace('.', '/'), class_.__name__)
+               (class_.__module__.replace('.', '/'), class_.__name__)
 
     def _fill_ui(self, ui):
         super(HelpAction, self)._fill_ui(ui)
@@ -170,8 +169,8 @@ class SmksObjectType(flow.object.ObjectType):
             for rel in rels:
                 try:
                     rel.__doc__ = '{}\n:py:class:`{}.{}`'.format(rel.__doc__ or "",
-                                                     rel.related_type.__module__,
-                                                     rel.related_type.__name__)
+                                                                 rel.related_type.__module__,
+                                                                 rel.related_type.__name__)
                 except AttributeError:
                     pass
                 # relations_doc.append("\t- {}: Yolo".format(rel.name))
@@ -343,6 +342,14 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         super(SmksObject, self).__init__(parent, name)
         self._logger = None
         # self._execute_monkey_patch()
+
+    def get_global_resources(self):
+        """
+        Returns the global resource project instance
+        """
+        from smks_studio.flow.global_resources import GlobalResourcesProject
+        return self.root().session().get_actor('Flow').get_object(
+            GlobalResourcesProject.NAME)
 
     def _execute_monkey_patch(self):
         try:
@@ -642,7 +649,6 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
 
 
 class AddItemAction(flow.Action):
-
     _map = flow.Parent()
 
     new_name = flow.Param()
@@ -670,6 +676,31 @@ class AddItemAction(flow.Action):
             return
         self._map.add(self.new_name.get())
         self._map.touch()
+
+
+class GenericRemoveFromMapAction(SmksAction):
+    """
+    Add this action as child on any SmksMap item and it will provide a Remove action
+    """
+    _item = flow.Parent(1)
+    _map = flow.Parent(2)  # type: SmksMap
+
+    OK = "Remove"
+    DEFAULT_MESSAGE = "Remove this item?"
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+
+        # Save it here because it will no longer exist
+        map = self._map
+        self._map.remove(self._item.name())
+
+        # Update the view
+        map.touch()
 
 
 class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
@@ -723,6 +754,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
             object._destroy()
         except AttributeError:
             pass
+        self.touch()
         super(SmksMap, self).remove(name)
 
     def clear(self):
@@ -976,7 +1008,6 @@ class SmksDynamicMap(six.with_metaclass(SmksObjectType, flow.DynamicMap, SmksDoc
 
 
 def _smks_ref(ref_type):
-
     class SmksRef(flow.values.Ref):
 
         def __init__(self, parent, name):
@@ -1059,7 +1090,7 @@ class SmksRelative(flow.Relative):
         except (AttributeError, NotImplementedError) as e:
             import traceback
             traceback.print_exc()
-            raise NotImplementedError("Please implements get_child_relative_oid in {}\n"
+            raise NotImplementedError("Please implement get_child_relative_oid in {}\n"
                                       "def get_child_relative_oid(self, relation): -> str\n"
                                       "({})".format(owner, e))
         if self._cached:
@@ -1078,4 +1109,3 @@ class SmksRelative(flow.Relative):
             if value:
                 ui[key] = value
         return ui
-

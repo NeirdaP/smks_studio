@@ -1,18 +1,16 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-import os
 import logging
+import os
 
 from kabaret import flow
 
-
-from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
-
-from smks_studio.flow.common.file.maya import MayaScene, MayaBinaryScene
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.file.maya import MayaScene, MayaBinaryScene
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
+from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 
 
 def repath_broken_textures(job, messager=None):
@@ -22,7 +20,7 @@ def repath_broken_textures(job, messager=None):
     from smks_studio.flow.burrow.products.images import TexturesFolder
 
     from smks_studio.flow.burrow.project.asset.actors import repair_texture_path
-    from smks_studio.utils.file import compute_smart_path, make_smart_path
+    from smks_studio.utils.file import compute_smart_path
     import maya.cmds as cmds
 
     errors = []
@@ -91,13 +89,12 @@ def repath_broken_textures(job, messager=None):
                 cmds.setAttr(node + '.fileTextureName', new_path, type='string')
             else:
                 messager('\tFailed to change path: cannot find valid path for %s (new_path=%s)'
-                               % (os.path.basename(image_path), new_path))
+                         % (os.path.basename(image_path), new_path))
                 errors.append(os.path.basename(image_path))
     return processed, errors
 
 
 class BuildMayaWorkJob(MayaLocalJob):
-
     _work = flow.Parent(2)
 
     update = flow.BoolParam()
@@ -128,7 +125,6 @@ class FakeMayaWorker(FakeWorker):
 
 
 class RepathTexturesJob(MayaLocalJob):
-
     _asset = flow.Parent(7)
     _task = flow.Parent(5)
     _work = flow.Parent(3)
@@ -176,14 +172,12 @@ class SubmitRepathJob(RunJobAction):
 
 
 class RepathTexturesGroup(flow.Object):
-
     done = flow.BoolParam()
     jobs = flow.Child(RepathTexturesJobs).ui(expanded=True)
     submit = flow.Child(SubmitRepathJob)
 
 
 class MayaWork(Work):
-
     _maya_context = flow.Child(MayaContext)
 
     def get_environment_namespace(self):
@@ -325,13 +319,19 @@ class MayaWork(Work):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
                     if ext == '.fbx':
                         cmds.loadPlugin('fbxmaya.mll')
-                    new_nodes = maya_utils.add_reference(input_path, namespace=namespace, loaded=enabled,
-                                             messager=worker.message)
+                    new_nodes = maya_utils.add_reference(
+                        input_path,
+                        namespace=namespace,
+                        loaded=enabled,
+                        messager=worker.message,
+                    )
                     new_objects = cmds.ls(new_nodes)
                     if ext in ('.abc', '.fbx'):
+
                         maya_utils.apply_pipeline_scale(new_objects, ext,
                                                         input.export_origin.get(),
                                                         input.scale_info.get())
+
                     reference = input_path
             elif enabled:
                 if isinstance(input, SceneDescriptionJson):
@@ -394,7 +394,7 @@ class MayaWork(Work):
         max = 2 + len(self._task.inputs.mapped_names())
 
         worker.set_progress(0, max, 'Initializing Scene.')
-        
+
         if is_update:
             maya_utils.open_scene(work_file, self.get_maya_settings(), worker.message)
         else:
@@ -408,7 +408,7 @@ class MayaWork(Work):
 
         self.file.dependencies.clear()
         for i, input in enumerate(self._task.inputs.mapped_items()):
-            worker.set_progress(1+i, max, 'Ingest input %s' % input)
+            worker.set_progress(1 + i, max, 'Ingest input %s' % input)
             self._ingest_input(worker, source_path, input, is_update)
         self.file.dependencies.lock.set(True)
 

@@ -1,6 +1,5 @@
-import os
-import sys
 import logging
+import os
 
 from kabaret import flow
 
@@ -13,22 +12,20 @@ except ImportError:
     RunQATestsAction = flow.Action
 
 from smks_kabaret.flow import (
-    SmksAction, SmksConnection, indexed_relation, SmksObject, SmksMap, SmksRelative
+    SmksAction, SmksConnection, indexed_relation, SmksObject, SmksMap
 )
 from smks_kabaret import flow as smks_flow
 
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.file.file import File
-from smks_studio.flow.common.file.path import FolderMixin, FileMixin
+from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.jobs.local_job import PythonLocalJob, LocalJob, SingleRunningJobs
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
 
 from smks_studio.flow.common.file.file import Versionable
 
 from smks_studio.flow.common.file.versioning import PublishAll
-
-from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
 
 class AvailableWorkType(flow.values.ChoiceValue):
@@ -470,7 +467,6 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
                 job.wait(wait_timeout)
 
     def _update_refs(self, file):
-        import time
 
         try:
             self._mng.cleanup_refs()
@@ -637,6 +633,16 @@ class Works(SmksMap, FolderMixin):
         new_entry.basename.set('%s%02d%s' % (root, id, ext) if id > 1 else basename)
         new_entry.file._basename.set(new_entry.basename.get())
         return new_entry
+
+    def mapped_names(self, page_num=0, page_size=None):
+        names = super(Works, self).mapped_names(page_num, page_size)
+        filtered = list()
+        for name in names:
+            object_type = self._get_mapped_item_type(name)
+            if object_type in self._task.available_work_types():
+                filtered.append(name)
+
+        return filtered
 
 
 class FolderWork(Work):

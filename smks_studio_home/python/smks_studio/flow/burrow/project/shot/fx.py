@@ -4,9 +4,10 @@
 from kabaret import flow
 
 from smks_studio.flow.burrow.products.images.render import RenderProduct
-from smks_studio.flow.burrow.project.shot.lighting import LightingTask
+from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask
 from smks_studio.flow.burrow.work_files.houdini import HoudiniFXWork
-from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor
+from smks_studio.flow.burrow.project.asset.setup import MayaGPUCacheActor
+from smks_studio.flow.burrow.project.asset import MayaLayoutActor, MayaAnimActor
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.burrow.products.houdini.blast import HoudiniFxBlastProduct
 from smks_studio.flow.burrow.products.houdini import HoudiniProduct
@@ -43,7 +44,7 @@ class FxTaskTracker(TaskTracker):
         return [fx]
 
 
-class FXTask(LightingTask):
+class FXTask(BlenderLightingTask):
     TYPENAME = "FX"
     ICON = "fxs"
     task_tracker = indexed_relation(flow.Child(FxTaskTracker), 1)

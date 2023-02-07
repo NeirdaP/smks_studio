@@ -188,6 +188,8 @@ class ShotInputs(Inputs):
         """
         :rtype: AssetActorInput
         """
+        from ..asset import MayaAnimActor
+
         input_name = asset.name()
         if cast_id:
             input_name = "%s_id%s" % (input_name, cast_id)
@@ -197,6 +199,7 @@ class ShotInputs(Inputs):
         input.namespace.set(input_name)
         input.cast_id.set(cast_id)
         input.asset.set(asset)
+
         return input
 
 
@@ -578,10 +581,6 @@ class ShotProductTask(ProductTask):
             work_type = self.get_default_work_type()
             if work_type:
                 self.works.add('', work_type)
-        if not self.outputs.mapped_names():
-            product_type = self.get_default_product_type()
-            if product_type:
-                self.outputs.add('', product_type)
 
     def get_maya_settings(self):
         settings = self.get_settings().maya.as_dict()

@@ -464,6 +464,13 @@ def get_resolve_sequence_path(frame_path, first_frame, last_frame):
     return frame_path
 
 
+def ffmpeg_sequence_pattern_to_regex(ffmpeg_pattern):
+    """
+    Converts a ffmpeg sequence pattern into a regular expression
+    Ex: frame.%04d.exr -> frame.[0-9]{4}.exr
+    """
+    return re.sub(r"%0(\d)d", r"[0-9]{\1}", ffmpeg_pattern)
+
 def get_sequence_glob_pattern(frame_path):
     matcher = seq_matcher()
     match = matcher.search(frame_path)

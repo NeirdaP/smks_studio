@@ -1,14 +1,13 @@
-import os
 import logging
+import os
 
 from kabaret import flow
 
-from smks_kabaret.values.user_value import CustomizableParam
 from smks_kabaret.flow import VirtualChild, SmksAction
+from smks_kabaret.values.user_value import CustomizableParam
 
 
 class CreateEnvAction(SmksAction):
-
     _environments = flow.Parent()
     environment_name = flow.Param("")
 
@@ -33,7 +32,6 @@ class CreateEnvAction(SmksAction):
 
 
 class RemoveEnvironmentsAction(SmksAction):
-
     _environments = flow.Parent()
 
     env_name = flow.SessionParam("")
@@ -62,7 +60,6 @@ class RemoveEnvironmentsAction(SmksAction):
 
 
 class MakeDefaultAction(flow.Action):
-
     _editor_environments = flow.Parent(2)
     _env = flow.Parent()
 
@@ -83,7 +80,6 @@ class MakeDefaultAction(flow.Action):
 
 
 class RemovePluginAction(flow.Action):
-
     _plugin = flow.Parent()
     _plugins = flow.Parent(2)
 
@@ -105,7 +101,6 @@ class RemovePluginAction(flow.Action):
 
 
 class PluginEnvironment(flow.Object):
-
     remove_action = flow.Child(RemovePluginAction).ui(hidden=True)
     active = flow.Param(False).ui(editor="bool", label="Auto Load")
     disable = CustomizableParam(False).ui(editor="bool", hidden=True)
@@ -118,6 +113,10 @@ class PluginEnvironment(flow.Object):
     @staticmethod
     def add_environment_path(key, value):
         value = str(value).replace('\\', '/')
+
+        if len(value) == 0:
+            return
+
         if os.environ.get(key):
             value = ';'.join((os.environ[key], value))
             if len(value) > 2800:
@@ -211,37 +210,7 @@ class PluginEnvironments(flow.Map):
         return object_type
 
 
-class MusterTemplate(flow.values.ChoiceValue):
-
-    CHOICES = {
-        None:None,
-        "Maya Mental Ray": 1,
-        "Maya VRay": 2048,
-        "Maya 2018 VRay": 2048,
-        "Nuke": 4096,
-        "Blender": 2045,
-        "Blender Test": 44449,
-        "BlenderUI": 4097,
-        "Bash": 42
-
-    }
-
-    @classmethod
-    def default(cls):
-        return next(iter(cls.CHOICES.keys()))
-
-    def choices(self):
-        return self.CHOICES.keys()
-
-    def get_template_id(self):
-        return self.CHOICES.get(self.get())
-
-    def resolved(self):
-        return self.get_template_id()
-
-
 class Environment(flow.Object):
-
     DEFAULT_VERSION = ""
     DEFAULT_INSTALL_PATH = ""
 
@@ -388,10 +357,12 @@ class Environment(flow.Object):
         else:
             self._env = dict()
 
-        path_var = self._env["PATH"].split(os.pathsep)
-        self._env["PATH"] = os.pathsep.join(
-            path for path in path_var if 'python' not in path.lower()
-        )
+        path_var = self._env.get("PATH")
+        if path_var:
+            path_var = path_var.split(os.pathsep)
+            self._env["PATH"] = os.pathsep.join(
+                path for path in path_var if 'python' not in path.lower()
+            )
 
         self.setup(context, for_rendering)
         new_env = dict()
@@ -447,7 +418,7 @@ class Environment(flow.Object):
     def setup_python_path(self):
         import sys
         import socket  # socket is imported from native Lib
-        import kabaret    # package
+        import kabaret  # package
 
         python_dir = os.path.dirname(os.path.dirname(socket.__file__))
         packages_path = os.path.dirname(os.path.dirname(kabaret.__file__))
@@ -485,7 +456,6 @@ class Environment(flow.Object):
 
 
 class CustomEnvironment(Environment):
-
     _envs = flow.Parent(2)
     _envs_map = flow.Parent()
 
@@ -533,7 +503,6 @@ class CustomEnvironment(Environment):
 
 
 class Environments(flow.Map):
-
     _parent = flow.Parent()
 
     def __init__(self, parent, name):
@@ -673,7 +642,6 @@ class AbstractEnvironment(object):
 
 
 class EditorEnvironments(flow.Object):
-
     NAMESPACE = ''
 
     environments = flow.Child(Environments).ui(expanded=True)

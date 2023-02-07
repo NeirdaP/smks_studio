@@ -7,7 +7,7 @@ from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.file.path import FolderMixin
 
 from smks_studio.flow.burrow.project.shot import Shots, Shot, ShotCasting, ShotTasks, ShotStatus, LayoutTask, CameraTask, \
-    AnimTask, ConfoAnimTask, LightingTask, CompTask
+    AnimTask, ConfoAnimTask, BlenderLightingTask, CompTask
 from smks_studio.flow.burrow.project.shot import Montage
 from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.task.tasks import TasksGroupTask
@@ -15,8 +15,7 @@ from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJo
 from smks_kabaret.flow import indexed_relation
 from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue, ConnectToProdTrackerAction
-from smks_studio.flow.burrow.project.asset import CameraAsset
-
+from smks_studio.flow.burrow.project.asset import CameraAsset, MayaAnimActor
 
 
 class RemoveThisSequenceAction(SmksAction):
@@ -207,7 +206,6 @@ class MakeMayaCamerasJobs(SingleRunningJobs):
 
     def update_is_needed(self):
         from smks_studio.utils.file import file_modification_date
-        from ..asset.actors import MayaAnimActor
         from ..shot.anim.camera import CameraMayaProduct
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
 
@@ -235,11 +233,7 @@ class MakeMayaCamerasJobs(SingleRunningJobs):
 class Sequence(TasksGroupTask):
 
     TYPENAME = "Sequence"
-    TASK_TYPES = {
-        "Layout": LayoutTask,
-        "Lighting": LightingTask,
-        "Compositing": CompTask
-    }
+
     SHOT_TYPE = 'Shot'
     SHOT_SHORT_TYPE = ''
     ICON = 'sequence'
@@ -276,6 +270,13 @@ class Sequence(TasksGroupTask):
 
     def __init__(self, parent, name):
         super(Sequence, self).__init__(parent, name)
+        lighting_task_type = self.root().project().settings.get_lighting_task_type()
+        self.task_types = {
+            "Layout": LayoutTask,
+            "Lighting": lighting_task_type,
+            "Compositing": CompTask
+        }
+
         if not self.sequence_camera.get():
             self.sequence_camera.set(self.root().project().assets.get_default_cam())
 
@@ -314,7 +315,7 @@ class Sequence(TasksGroupTask):
         return settings
 
     def available_task_types(self):
-        return self.TASK_TYPES
+        return self.task_types
 
     def files_prefix(self):
         return '%s_%s' % (self.film.name(), self.name())

@@ -449,6 +449,9 @@ class CompDispatcherSubmit(muster_submit.DispatcherSubmitGroup):
     def get_shot(self):
         return self.comp.shot
 
+    def get_task(self):
+        return self.comp
+
     def get_render_file_object(self):
         return self.comp.script
 

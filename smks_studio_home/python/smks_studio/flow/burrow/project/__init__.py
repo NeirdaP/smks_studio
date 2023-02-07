@@ -6,37 +6,32 @@ BurrowProject
 """
 
 import getpass
-import os
 import logging
+import os
 import shutil
 
 from kabaret import flow
 
 from smks_kabaret.flow import SmksMap, SmksObject, SmksAction
-
-from smks_studio.flow.common.project import SmksProject
-from smks_studio.flow.common.settings import BaseSettings
-from smks_studio.flow.common.settings.image import (
-    ImageSettings, ImageExtensionValue, BlenderEngineValue, RenderDeviceValue
-)
-from smks_studio.flow.common.jobs.batch import Batches
-
-from smks_studio.flow.common.file.maya import MayaBinaryScene
-from smks_studio.flow.common.file.blender import BlenderScene
+from smks_studio.flow.burrow.project.settings import Settings
+from smks_studio.flow.burrow.project.shot.film import Films
 from smks_studio.flow.common.file.blender import BlenderCommonResource, BlenderRenderSet
-from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.file.file import Folder, File
 from smks_studio.flow.common.action.video import ConversionPresets
-from smks_studio.flow.common.file.substance import SubstanceCommonProject
-from smks_studio.flow.common.file.json_file import JsonCommonResource
-
+from smks_studio.flow.common.file.json_file import JsonCommonResource, JsonFile
 from smks_studio.flow.burrow.project.shot.film import Films
-
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
-
 from .shot import Shots
 from .asset import Assets
+from smks_studio.flow.common.file.json_file import JsonCommonResource
+from smks_studio.flow.common.file.maya import MayaBinaryScene
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.file.substance import SubstanceCommonProject
+from smks_studio.flow.common.jobs.batch import Batches
+from smks_studio.flow.common.project import SmksProject
 from .admin import Admin
+from .asset import Assets
 from .launchers import Launchers
 from smks_studio.flow.burrow.project.shot.edit import Edit
 
@@ -63,13 +58,11 @@ def register_products():
     from ..products.maya import MayaProduct
     from ..products.blender import BlenderProduct
     from ..products.images.render import RenderProduct
-    from .asset.setup import SetupProduct
 
     ProductTask.register_product_file_class(BlenderSurfacing)
     ProductTask.register_product_file_class(TexturesFolderProduct)
     ProductTask.register_product_file_class(RenderProduct)
     ProductTask.register_product_file_class(MayaProduct)
-    ProductTask.register_product_file_class(SetupProduct)
     ProductTask.register_product_file_class(BlenderProduct)
 
 
@@ -210,7 +203,6 @@ class HookScript(File):
 
 
 class AddHookAction(SmksAction):
-
     _hooks = flow.Parent()
     hook_name = flow.Param("")
 
@@ -254,8 +246,77 @@ class HookScriptsMap(SmksMap, FolderMixin):
         return hooks
 
 
-class CommonResources(SmksObject, FolderMixin):
+class RemoveJsonAction(SmksAction):
+    _json = flow.Parent()
 
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        self._json.remove()
+
+
+class CommonResourceJsonFile(JsonFile):
+    _map = flow.Parent()
+    remove_action = flow.Child(RemoveJsonAction).ui(hidden=True).ui(label="remove")
+
+    def remove(self):
+        self._map.remove(self.name())
+
+
+class RenderManAovs(CommonResourceJsonFile):
+    ICON = "renderman"
+
+
+class MayaRenderSettings(CommonResourceJsonFile):
+    ICON = "maya"
+
+
+class JsonMap(SmksMap, FolderMixin):
+
+    @classmethod
+    def mapped_type(cls):
+        return JsonCommonResource
+
+    def columns(self):
+        return["Name", "Description"]
+
+    def _fill_row_cells(self, row, item):
+        row["Name"] = item.name()
+        row["Description"] = item.get_description() or "No description"
+
+
+class MayaRenderSettingsMap(JsonMap):
+    ICON = "maya"
+
+    @classmethod
+    def mapped_type(cls):
+        return MayaRenderSettings
+
+
+class RenderManAovsMap(SmksMap, FolderMixin):
+    ICON = "renderman"
+
+    @classmethod
+    def mapped_type(cls):
+        return RenderManAovs
+
+    def columns(self):
+        return["Name", "Description"]
+
+    def _fill_row_cells(self, row, item):
+        row["Name"] = item.name()
+        row["Description"] = item.get_description() or "No description"
+
+
+class AovLibraryDummy(File):
+    pass
+
+
+class RenderSettingsDummy(File):
+    pass
+
+
+class CommonResources(SmksObject, FolderMixin):
     ICON = 'bank'
 
     with flow.group("Lookdev"):
@@ -264,8 +325,8 @@ class CommonResources(SmksObject, FolderMixin):
         surfacing_base_file = flow.Child(SubstanceCommonProject)
 
     with flow.group("Lighting"):
-        aov_library = flow.Child(BlenderCommonResource)
-        render_settings = flow.Child(JsonCommonResource)
+        aov_library = flow.Child(AovLibraryDummy).injectable(False)
+        render_settings = flow.Child(RenderSettingsDummy).injectable(False)
         render_layers = flow.Child(JsonCommonResource)
 
     with flow.group("Actors"):
@@ -275,6 +336,24 @@ class CommonResources(SmksObject, FolderMixin):
         hook_scripts = flow.Child(HookScriptsMap)
 
     library = flow.Child(Library)
+
+    def _injection_provider(self, slot_name, default_type):
+        render_software = self.root().project().settings.rendering.render_software
+        class_dict = {
+            render_software.BLENDER: {
+                "aov_library": BlenderCommonResource,
+                "render_settings": JsonCommonResource
+            },
+            render_software.MAYA: {
+                "aov_library": RenderManAovsMap,
+                "render_settings": MayaRenderSettingsMap
+            }
+        }
+        software_dict = class_dict[render_software.get()]
+        if default_type is AovLibraryDummy:
+            return software_dict["aov_library"]
+        if default_type is RenderSettingsDummy:
+            return software_dict["render_settings"]
 
     def path_basename(self):
         return super(CommonResources, self).path_basename().upper()
@@ -299,172 +378,6 @@ class CommonResources(SmksObject, FolderMixin):
             except OSError:
                 pass
         return path
-
-
-class NamingConventionChoices(flow.values.ChoiceValue):
-
-    def choices(self):
-        from smks_core import naming_conventions
-        conventions = naming_conventions.get_convention_names()
-
-        return conventions
-
-
-# TODO: move all Settings class to settings module (which already exists and has the few classes)
-class GlobalSettings(SmksObject):
-    """
-    * Shots Start Frame: First frame of all shots, if None (not set), shots starts at the frame defined in montage
-    * Bake Start Frame: Start frame of bake, if None (not set), the bake use the shot actual range
-    * Simulation Preroll: Frames count for the preroll, if set, the bake will take count the this number of frame before
-    the actual start frame.
-    * Bake Samples: inter frame value (e.g. 0,5 = bake one more frame between two frame (1 - 1,5 - 2 - 2,5...))
-    * Auto validate bake: If set to True/On, the Animation alembic cache will be validate after the bake.
-    """
-    ICON = "settings"
-
-    naming_convention = flow.Param([], NamingConventionChoices)
-    shots_start_frame = flow.Param(None)
-    bake_start_frame = flow.Param(None)
-    bake_samples = flow.IntParam(1)
-    simulation_preroll = flow.IntParam(101)
-
-    def reset(self):
-        self.shots_start_frame.set(None)
-        self.bake_start_frame.set(None)
-        self.simulation_preroll.set(101)
-
-    def as_dict(self):
-        ret = dict(
-            shots_start_frame=self.shots_start_frame.get(),
-            bake_start_frame=self.bake_start_frame.get(),
-            simulation_preroll=self.simulation_preroll.get(),
-        )
-        return ret
-
-    def set_settings(self, settings):
-        self.shots_start_frame.set(settings.shots_start_frame.get())
-        self.bake_start_frame.set(settings.bake_start_frame.get())
-        self.simulation_preroll.set(settings.simulation_preroll.get())
-
-
-class BlenderRenderingSettings(SmksObject):
-    engine = flow.Param(BlenderEngineValue.default_value(), BlenderEngineValue)
-    device = flow.Param(RenderDeviceValue.default_value(), RenderDeviceValue)
-
-
-class RenderingSettings(SmksObject):
-    ICON = 'settings'
-
-    format = flow.Param('exr (multichannel)', ImageExtensionValue)
-
-    blender_local = flow.Child(BlenderRenderingSettings).ui(expanded=True)
-    blender_farm = flow.Child(BlenderRenderingSettings).ui(expanded=True)
-
-    render_ranch_threshold = flow.IntParam(50)
-
-    def reset(self):
-        self.format.set('png')
-
-    def as_dict(self):
-        from smks_studio.flow.common.action.environment import Environment
-        if os.getenv(Environment.SMKS_RENDER_ENV):
-            blender_settings = self.blender_farm
-        else:
-            blender_settings = self.blender_local
-        ret = dict(
-            render_engine=blender_settings.engine.get(),
-            render_format=self.format.get(),
-            render_device=blender_settings.device.get(),
-        )
-        return ret
-
-    def set_settings(self, lighting_render_settings):
-        self.format.set(lighting_render_settings.extension.get())
-
-
-class CompExtensionValue(flow.values.ChoiceValue):
-
-    STRICT_CHOICES = False
-
-    def choices(self):
-        import smks_studio.flow.common.dcc_scripts.nuke.py_render.out_config as out_config
-        return [''] + out_config.get_config_names()
-
-
-class CompositingSettings(SmksObject):
-    ICON = 'settings'
-    format = flow.Param('', CompExtensionValue)
-
-    def as_dict(self):
-        ret = dict(
-            format=self.format.get(),
-        )
-        return ret
-
-
-class MayaSettings(SmksObject):
-
-    _main_settings = flow.Parent()
-
-    ICON = 'settings'
-
-    def __init__(self, parent, name):
-        super(MayaSettings, self).__init__(parent, name)
-        self.project_path = self.get_maya_project_path()
-        self.user_away_path = self.get_user_away_path()
-
-    def as_dict(self):
-        ret = dict(
-            maya_project_path=self.project_path,
-            user_away_path=self.user_away_path,
-            height=self._main_settings.image.height.get(),
-            width=self._main_settings.image.width.get(),
-            frame_rate=self._main_settings.image.frame_rate.get()
-        )
-        return ret
-
-    def get_maya_project_path(self):
-        return os.path.join(self.root().project().get_away_path(), 'MayaProjects').replace('\\', '/')
-
-    def get_user_away_path(self):
-        return os.path.join(self.root().project().get_away_path(), 'Users', os.environ['USERNAME'])
-
-    def set_settings(self, settings):
-        pass
-
-
-class BurrowImageSettings(ImageSettings):
-    pass
-
-
-class Settings(BaseSettings):
-
-    image = flow.Child(BurrowImageSettings)
-    maya = flow.Child(MayaSettings).ui(hidden=True)
-    global_settings = flow.Child(GlobalSettings).ui(label="Global")
-    rendering = flow.Child(RenderingSettings)
-    compositing = flow.Child(CompositingSettings)
-
-    def set_settings(self, settings):
-        super(Settings, self).set_settings(settings)
-        self.global_settings.set_settings(settings.global_settings)
-        self.rendering.set_settings(settings.rendering)
-        self.compositing.set_settings(settings.compositing)
-
-    def as_dict(self):
-        result_dict = super(Settings, self).as_dict()
-        result_dict.update(self.global_settings.as_dict())
-        result_dict.update(self.rendering.as_dict())
-        result_dict.update(self.compositing.as_dict())
-        return result_dict
-
-    def _fill_ui(self, ui):
-        from smks_kabaret.flow.user import UserType
-        try:
-            current_user = self.root().session().cmds.Flow.current_user()
-        except AttributeError:
-            return
-        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.PROD)
 
 
 class BurrowProject(SmksProject):
@@ -571,7 +484,7 @@ class BurrowProject(SmksProject):
     def init_folders(self, progress_visitor=None):
         super(BurrowProject, self).init_folders()
         self.common_resources.publish_all("Initialize Project", True)
-    
+
     def update_current_user_tasks(self):
         return
         # TODO: TOO LONG

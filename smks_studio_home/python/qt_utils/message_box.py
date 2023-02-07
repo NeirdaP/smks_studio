@@ -210,3 +210,59 @@ class MessageBox(QtWidgets.QDialog):
                 btn.clicked.connect(self.accept)
             if role == self._message_box.RejectRole:
                 btn.clicked.connect(self.reject)
+
+
+def show_confirm_dialogue(text, informative_text="", window_title="", parent=None):
+    """
+    Displays a confirm dialogue with the given texts, and two buttons, Yes or No
+
+    :param str text: text displayed when confirm dialogue is showed
+    :param str informative_text: text displayed under a line under the main text (optional)
+    :param str window_title: title of the confirm dialogue window
+    :param QWidget parent: qt object to parent the confirm dialogue to
+    :return: True if the save button is pressed, else False
+    :rtype: bool
+    """
+    from qtpy import QtWidgets
+    confirm_dialogue = QtWidgets.QMessageBox()
+
+    confirm_dialogue.setText("<font color='orange'><b>{}</b></font>".format(text))
+    confirm_dialogue.setInformativeText(informative_text)
+    confirm_dialogue.setParent(parent)
+    if window_title:
+        confirm_dialogue.setWindowTitle(window_title)
+
+    yes_button = QtWidgets.QPushButton("Yes")
+    no_button = QtWidgets.QPushButton("No")
+    confirm_dialogue.addButton(no_button, QtWidgets.QMessageBox.RejectRole)
+    confirm_dialogue.addButton(yes_button, QtWidgets.QMessageBox.ApplyRole)
+
+    confirm_dialogue.setDefaultButton(yes_button)
+
+    return confirm_dialogue.exec_()
+
+
+def show_message_box(text, informative_text="", window_title="", parent=None):
+    """
+    Displays an informative message, with an Ok button
+    :param str text: text displayed when confirm dialogue is showed
+    :param str informative_text: text displayed under a line under the main text (optional)
+    :param str window_title: title of the confirm dialogue window
+    :param QWidget parent: qt object to parent the confirm dialogue to
+    :return: True if the save button is pressed, else False
+    :rtype: bool
+    """
+    from qtpy import QtWidgets
+    message_box = QtWidgets.QMessageBox(parent)
+    message_box.setText("<font color='orange'><b>{}</b></font>".format(text))
+    message_box.setInformativeText(informative_text)
+    if not window_title and parent:
+        window_title = parent.windowTitle()
+    if window_title:
+        message_box.setWindowTitle(window_title)
+    ok_button = QtWidgets.QPushButton("Ok")
+    message_box.setDefaultButton(ok_button)
+
+    return message_box.exec_()
+
+

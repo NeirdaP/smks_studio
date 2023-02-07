@@ -25,6 +25,7 @@ from smks_studio.flow.common.action.maya_client_actions import ShowPlayBlastMana
 from smks_studio.flow.burrow.project.shot.anim import BaseMayaContextTools
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.common.task.status import TaskTracker
+from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 
 
 class ShowKabaretEditShotAction(SmksAction):
@@ -183,7 +184,7 @@ class LayoutTask(BaseAnimTask):
 
     def available_product_types(self):
         return [MayaLayoutProduct, MayaAnimBaked, MayaLayoutBlastProduct,
-                MayaSceneDescription, AttributesJsonProduct]
+                MayaSceneDescription, MayaAnimBlastProduct]
 
     def available_work_types(self):
         return [MayaLayoutWork]

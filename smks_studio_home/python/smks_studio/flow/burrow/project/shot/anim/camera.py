@@ -14,7 +14,7 @@ from smks_studio.flow.burrow.products.maya.baked import (
     CameraBaked
 )
 from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask, MayaAnimWork
-from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
+from smks_studio.flow.burrow.project.asset import MayaAnimActor
 
 
 class CameraMayaProduct(MayaProduct):
@@ -169,7 +169,7 @@ class CameraTask(BaseAnimTask):
         return []
 
     def on_validate(self, product):
-        from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
+        from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, BlenderLightingTask
         from smks_studio.flow.burrow.project.shot.fx import FXTask
 
         if isinstance(product, MayaCamWork):
@@ -181,7 +181,7 @@ class CameraTask(BaseAnimTask):
             new_product.generate(force=True, do_publish=True, do_validate=True)
 
         if isinstance(product, (CameraBaked, CameraAttributesJsonProduct)):
-            for task_type in (ConfoAnimTask, LightingTask, FXTask):
+            for task_type in (ConfoAnimTask, BlenderLightingTask, FXTask):
                 task = self.get_shot().get_task_of_type(task_type, strict=True)
                 if task and not product.name() in task.inputs.mapped_items():
                     task.inputs.add_input_from_product(product)

@@ -1,19 +1,16 @@
-import os
 import logging
-
-from six import string_types as basestring
+import os
 
 from kabaret import flow
+from six import string_types as basestring
 
 from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap, SmksObject, SmksRelative
-
-from smks_studio.utils.flow_utils import ActionMirror
-
 from smks_studio.flow.common.action.edit_action import ExploreEditAction, EditAction
-from smks_studio.flow.common.file.file import Versionable, File, Folder
-from smks_studio.flow.common.file.reviewable import ReviewableFolder
+from smks_studio.flow.common.file.file import Versionable, File
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.jobs.local_job import LocalJob, PythonLocalJob, SingleRunningJobs
+from smks_studio.utils.flow_utils import ActionMirror
 
 
 class Bank(flow.Map):
@@ -72,9 +69,6 @@ class GenerateProductAction(SmksAction):
     ICON = 'build'
 
     _product = flow.Parent()
-    publish = flow.BoolParam(True)
-    validate = flow.BoolParam(False)
-    force = flow.BoolParam(False).ui(hidden=True)
 
     DEFAULT_MESSAGE = 'Initialize:'
     OK, FORCE = 'Initialize', 'Override'
@@ -90,8 +84,10 @@ class GenerateProductAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._product.generate(force=self.force.get(), do_publish=self.publish.get(),
-                               do_validate=self.validate.get())
+        self._product.generate(
+            force=True,
+            do_publish=True,
+            do_validate=True)
 
     def _fill_ui(self, ui):
         if ui.get("label") is None:
@@ -118,7 +114,11 @@ class AvailableProductType(flow.values.ChoiceValue):
                 default = self._task.get_default_product_type()
                 if default:
                     self.set_default_value(default.type_name())
-                    self.set(default.type_name())
+
+                    try:
+                        self.set(default.type_name())
+                    except ValueError as e:
+                        print(e)
                 else:
                     default = next(iter(self.choices_dict.keys()))
                     self.set_default_value(default)
@@ -420,6 +420,12 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     def summary(self):
         return self.file.summary()
 
+    def get_task(self):
+        return self._task
+
+    def get_asset(self):
+        return self._asset
+
 
 class OpenProductAction(ActionMirror):
     _product = flow.Parent()
@@ -460,7 +466,7 @@ class ExploreProductAction(ExploreEditAction):
 
     def _get_edited_path(self, button):
         head = self._product.folder.get_version_path("HEAD")
-        if os.path.isdir(head) and os.listdir(head):
+        if head and os.path.isdir(head) and os.listdir(head):
             return head
         return self._product.folder.path()
 
@@ -651,3 +657,14 @@ class Products(SmksMap, FolderMixin):
         if create:
             return self.add('', product_type)
         return None
+
+    def mapped_names(self, page_num=0, page_size=None):
+        names = super(Products, self).mapped_names(page_num, page_size)
+        filtered = list()
+        for name in names:
+            object_type = self._get_mapped_item_type(name)
+            if object_type in self._task.available_product_types():
+                filtered.append(name)
+
+        return filtered
+
