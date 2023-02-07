@@ -30,7 +30,10 @@ class SmksFlowPage(FlowPage):
 
         self.nav_bar = NavigationBar(self, self._navigator)
         self.nav_ctrl = self.nav_bar.nav_ctrl
-        self.nav_oid = self.nav_bar.nav_oid
+        try:
+            self.nav_oid = self.nav_bar.nav_oid
+        except AttributeError:
+            self.nav_oid = self.nav_bar.nav_oid_bar.nav_oid
 
         self.custom_page_host = CustomPageHost(self)
         self.custom_page_host.hide()
@@ -55,6 +58,10 @@ class SmksFlowPage(FlowPage):
         return super().goto(oid)
 
     def activate_load_last_page(self, active=True):
+        """
+        If active is True, at the opening of the FlowPage, it load automatically
+        the last visited page from the last session.
+        """
         self._load_last_page = active
 
     def showEvent(self, event):
@@ -65,7 +72,6 @@ class SmksFlowPage(FlowPage):
                 self._navigator.goto(oid)
 
     def receive_event(self, event, data):
-
         if event == "flow_touched":
             oid = data["oid"]
             self.custom_page_host.dispatch_touch_event(oid)
@@ -159,36 +165,42 @@ class DialogPage(FlowPage):
         self._navigator.add_on_current_changed(self.refresh)
         self._source_view_id = None
 
-    def run_action_method(self, action_oid, method_name, button):
-        result = self.session.cmds.Flow.call(action_oid, method_name, [button], dict())
-        print(action_oid, method_name, result)
+    def handle_action_goto(self, oid, view_target_id, target_type_name):
+        if view_target_id is None:
+            view_target_id = self.view.view_id()
+        view = self.session.find_view(
+            view_type_name=target_type_name,
+            view_id=view_target_id
+        )
+        if view is None:
+            new_view_id = None
+            if view_target_id != '_NEW_':
+                new_view_id = view_target_id
+            view = self.session.add_view(
+                view_type_name=target_type_name,
+                view_id=new_view_id
+            )
+        else:
+            view.ensure_visible()
+        view.goto_request(oid)
+
+    def run_action_method(self, action_oid, method_name, button_text):
+        """
+        Callback for dialog buttons triggering
+        """
+        result = self.session.cmds.Flow.call(action_oid, method_name, [button_text], dict())
         result = result or {}
 
+        # Default result management
         if result.get('refresh', False):
             self.refresh()
 
         default_view_type = 'Flow'
         goto_oid = result.get('goto')
         if goto_oid is not None:
-            target = result.get('goto_target', self._source_view_id)
-            if target is None:
-                target = self.view.view_id()
-            view_type_name = result.get('goto_target_type', default_view_type)
-            view = self.session.find_view(
-                view_type_name=view_type_name,
-                view_id=target
-            )
-            if view is None:
-                new_view_id = None
-                if target != '_NEW_':
-                    new_view_id = target
-                view = self.session.add_view(
-                    view_type_name=view_type_name,
-                    view_id=new_view_id
-                )
-            else:
-                view.ensure_visible()
-            view.goto_request(goto_oid)
+            target_id = result.get('goto_target', self._source_view_id)
+            target_type = result.get('goto_target_type', default_view_type)
+            self.handle_action_goto(goto_oid, target_id, target_type)
 
         next_oid = result.get('next_action')
         if next_oid is not None:

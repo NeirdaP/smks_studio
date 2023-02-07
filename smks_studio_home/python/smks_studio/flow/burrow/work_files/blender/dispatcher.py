@@ -268,7 +268,7 @@ class SubmitBlenderRender(dispatcher_submit.SubmitRenderAction):
     _dispatcher_group = flow.Parent()
 
     render_settings = flow.Child(RenderSettingsGroup)
-    job_settings = flow.Child(dispatcher_submit.JobSettingsGroup)  # type: dispatcher_submit.JobSettingsGroup
+    job_settings = flow.Child(dispatcher_submit.RenderJobSettingsGroup)  # type: dispatcher_submit.RenderJobSettingsGroup
     sequence_settings = flow.Child(SequenceSettingsGroup)
     image_settings = flow.Child(dispatcher_submit.ImageSettingsGroup)
 
@@ -292,11 +292,7 @@ class SubmitBlenderRender(dispatcher_submit.SubmitRenderAction):
         self.image_settings.reset()
 
     def as_dict(self):
-        settings = self.job_settings.as_dict('job')
-        settings.update(self.sequence_settings.as_dict('sequence'))
-        settings.update(self.image_settings.as_dict('image'))
-        settings.update(self.render_settings.as_dict('render'))
-        settings['version'] = ""
+        settings = super().as_dict()
         settings['use_scene_settings'] = self.use_scene_settings.get()
         return settings
 
@@ -405,7 +401,7 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
                     render_folders, settings_dict, environment,
-                    job_start_callback_oid, job_end_callback_oid):
+                   job_start_callback_oid, job_end_callback_oid):
         version = settings_dict['version']
         use_scene_settings = settings_dict['use_scene_settings']
         first = settings_dict['sequence.first']
@@ -455,7 +451,7 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
 
         if self.submit.job_settings.check_frames_job.get():
             project_name = str(self.root().project().name())
-            job_folder_path = ['__Priority', project_name]
+            job_folder_path = ['CHECK FRAMES', project_name]
 
             frames = dispatcher.format_frames_value_from_list(
                 (int(first), int((int(last) + int(first)) / 2), int(last)))

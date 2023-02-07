@@ -1,3 +1,8 @@
+"""
+Submitter for Vrak job using Vrak
+for now, but do not use Vrak anymore so it may be obsolete
+"""
+
 import os
 
 from kabaret import flow as flow

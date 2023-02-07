@@ -142,7 +142,44 @@ class Dispatcher(SmksObject):
                 )
         return '\n'.join(out)
 
+    def get_previous_version_path(self, render_folder, version):
+        """
+        Return the version which precede the given one
+        :return: path of the previous render folder and the version name
+        :rtype: (str, str)
+        """
+        vs_system = self.root().project().versioning_system()
+
+        if not version:
+            version = vs_system.get_head_version()
+
+        if version == vs_system.get_valid_version() or version == vs_system.get_head_version():
+            vs_system = self.root().project().versioning_system()
+            revision = vs_system.get_version_revision(render_folder, version)
+            actual_version = [
+                ver for ver in vs_system.get_revision_versions(render_folder, revision)
+                if ver != version
+            ]
+            actual_version = actual_version[-1]
+        else:
+            actual_version = version
+
+        all_versions = sorted(v for v in vs_system.get_versions(render_folder) if v[-1].isdigit())
+        index = all_versions.index(actual_version)
+        if index == 0:
+            return "", ""
+
+        previous = all_versions[index-1]
+        destination_folder = render_folder.ensure_version_exists(previous, in_repo=True)
+        return destination_folder, previous
+
     def get_versioned_path(self, render_folder, version):
+        """
+        Return the path of the version, if version is empty, create a new version
+        and return the path this new version
+        :return: path of the version folder and the version name
+        :rtype: (str, str)
+        """
         vs_system = self.root().project().versioning_system()
 
         if version:
@@ -349,7 +386,7 @@ class Dispatcher(SmksObject):
         version, cam_name, layers, frames, frame_rate, image_width, image_height,
         file_format, environment, pools, priority, packet_size, paused,
         job_folder_path=None, job_name_prefix="", job_name_suffix="",
-        job_start_callback_oid="", job_end_callback_oid=""
+        inherit_previous_render=False, job_start_callback_oid="", job_end_callback_oid=""
     ):
         """
         Submit Maya generic rendering job
@@ -376,6 +413,8 @@ class Dispatcher(SmksObject):
         :param paused:
         :param job_name_prefix:
         :param job_name_suffix:
+        :param bool inherit_previous_render: if True, the submit must copy previous
+        rendered images into the new folders
         :param job_end_callback_oid:
         :param job_start_callback_oid:
         :return: list of jobs ids

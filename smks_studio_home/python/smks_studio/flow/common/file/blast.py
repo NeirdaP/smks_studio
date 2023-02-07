@@ -684,7 +684,7 @@ class PublishBlastAction(flow.Action):
 
         # Get the blast version
         blast_folder = self._blast.folder
-        next_version = "B040"
+        next_version = blast_folder.compute_new_version(default_prefix='B')
 
         if can_publish:
             try:

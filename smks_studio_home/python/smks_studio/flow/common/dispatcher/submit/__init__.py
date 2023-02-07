@@ -256,6 +256,10 @@ class UpdatePoolsAction(flow.Action):
 
 
 class PoolValue(flow.values.MultiChoiceValue):
+    """
+    Which machines pool will render the job
+    According to the dispatcher, we can define many pools or not
+    """
     STRICT_CHOICES = False
     POOL_LIST = None
 
@@ -299,6 +303,9 @@ class PoolValue(flow.values.MultiChoiceValue):
 
 
 class SubmitVersion(VersionChoice):
+    """
+    Value to indicate which version will be rendered
+    """
     _parent = flow.Parent()
 
     def get_versionable(self):
@@ -378,6 +385,9 @@ class DispatcherSettingsGroup(SmksObject):
 
 
 class ImageSettingsGroup(DispatcherSettingsGroup):
+    """
+    Image format settings
+    """
     width = flow.Param("", WidthValue).ui(placeholder="Film resolution by default")
     height = flow.Param("", HeightValue).ui(placeholder="Film resolution by default")
     frame_rate = flow.Param("", FrameRateValue).ui(placeholder="Film fps by default")
@@ -398,6 +408,9 @@ class FileFormatValue(SettingChoiceValue):
 
 
 class SequenceSettingsGroup(DispatcherSettingsGroup):
+    """
+    Montage settings
+    """
     ICON = "sequence"
 
     first = flow.Param("", FirstFrameValue).ui(placeholder="Montage settings by default")
@@ -414,7 +427,7 @@ class SequenceSettingsGroup(DispatcherSettingsGroup):
 
 class JobSettingsGroup(DispatcherSettingsGroup):
     """
-    Settings for job management
+    Settings which indicate to the dispatcher how to manage the job
     """
 
     pool = flow.Param(["SUPAFARM"], PoolValue)
@@ -446,13 +459,6 @@ class ResetAllSettingsAction(SmksAction):
 
     DEFAULT_MESSAGE = warning_message("<b>Confirm ?<b>")
     CANCEL, OK = "Finally... Let it as it is...", "DO IT !!"
-
-    def get_buttons(self):
-        self.message.set()
-        return [self.CANCEL, self.OK]
-
-    def needs_dialog(self):
-        return False
 
     def run(self, button):
         if button == self.CANCEL:
@@ -507,9 +513,17 @@ class DoPublishValue(flow.values.BoolValue):
 
 
 class SubmitAction(Dispatcher_MIXIN, SmksAction):
+    """
+    Base class for submitting a dispatcher job. It should contain the job
+    settings and implement the configure_draft method.
+    the run will call the do_submit() method of the parent
+    (normally a DispatcherSubmitGroup) with the a the settings gathered into
+    a dict
+    """
     _dispatcher_group = flow.Parent()  # type: DispatcherSubmitGroup
     _open_dispatcher = flow.Child(OpenDispatcher)
 
+    DEFAULT_MESSAGE = "Submit a job to the dispatcher"
     CANCEL, OK, DRAFT = "Cancel", "Submit", "Submit Draft"
 
     def get_dispatcher_group(self):
@@ -520,7 +534,7 @@ class SubmitAction(Dispatcher_MIXIN, SmksAction):
 
     def get_buttons(self):
         self.message.set('Submit a render job to {}:'.format(self.get_dispatcher().name()))
-        return super(SubmitAction, self).get_buttons() + [self.DRAFT]
+        return [self.CANCEL, self.DRAFT, self.OK]
 
     def reset(self):
         """
@@ -532,6 +546,7 @@ class SubmitAction(Dispatcher_MIXIN, SmksAction):
         """
         return a dict with all settings, each SettingsGroup provide
         parameters with key like "<namespace>.<param_name>".
+        :rtype: dict
         """
         parameters = dict()
         for rel in self._mng.relations():
@@ -552,9 +567,6 @@ class SubmitAction(Dispatcher_MIXIN, SmksAction):
         Must be implemented to configure job with draft parameter and after yield reset original parameters
         """
         raise NotImplementedError()
-
-    def needs_dialog(self):
-        return True
 
     def process(self, button):
         try:
@@ -618,22 +630,40 @@ class SubmitAction(Dispatcher_MIXIN, SmksAction):
 
         return self.get_result(next_action=self._open_dispatcher.oid())
 
+
 class SubmitRenderAction(SubmitAction):
+    """
+    Base class for submitting a render job to the dispatcher.
+    In addition to the SubmitAction, it allow to publish and validate the
+    work file before submitting (for now, we render only the valid version) and
+    also allow to get the previous rendered images as a base of the new render
+    folder.
+    the _submit_job() method of the parent should handle the "inherit_previous_render"
+    key of settings dict.
+    """
+
     inherit_previous_render = flow.Param(False).ui(
         editor="bool",
         tooltip="If ON, the previous rendered images will be copied "
                 "in the new folder version before rendering"
     )
-    publish_n_validate = flow.BoolParam(True, DoPublishValue)
+    publish_n_validate = flow.BoolParam(True, DoPublishValue)  # type: DoPublishValue
 
     def run(self, button):
         if button == self.CANCEL:
             return
         render_object = self._dispatcher_group.get_render_file_object()
-        if render_object:
+        if render_object and self.publish_n_validate.get():
             render_object.do_publish("Auto Publish Before Rendering", True)
             render_object.touch()
         return super().run(button)
+
+    def as_dict(self):
+        settings_dict = super().as_dict()
+        settings_dict["inherit_previous_render"] = self.inherit_previous_render.get()
+        settings_dict["publish_n_validate"] = self.publish_n_validate.get()
+        settings_dict["version"] = ""  # retro compatibility
+        return settings_dict
 
 
 class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):

@@ -96,6 +96,9 @@ class SmksMapFieldTree(MapFieldTree):
         elif len(args) >= 2:
             self._size_hint = QtCore.QSize(args[0], args[1])
 
+    def sizeHint(self):
+        return self._size_hint if self._size_hint.isValid() else super().sizeHint()
+
     def set_items(self, items):
         for oid, row in items:
             if not oid or not row:
@@ -356,6 +359,9 @@ class _SmksMapField(FormField):
 
     def on_touch_event(self, oid):
         pass
+
+    def sizeHint(self, column):
+        return self.map_widget.sizeHint()
 
 
 class _Widget(QtWidgets.QWidget):

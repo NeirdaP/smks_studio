@@ -69,9 +69,6 @@ class AssetTasks(Tasks):
             Title=task.name()
         ))
 
-    def _fill_row_style(self, style, task, row):
-        style["background-color"] = "red"
-
     def _filter_item(self, item_name, filters, extra_filters):
         if item_name.lower() == 'asset_status':
             return None

@@ -2,12 +2,15 @@ import json
 import logging
 import os
 import subprocess
+import threading
+
 import sys
 import time
 
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
+from smks_studio.utils.file import copy_folder
 from .. import Dispatcher
 
 
@@ -287,7 +290,7 @@ class Deadline(Dispatcher):
                     KabaretClusterArgs=kabaret_args,
                     EnvOID=environment.oid() if environment else ''
                 ),
-                job_start_callback_oid, job_end_callback_oid, paused
+               job_start_callback_oid, job_end_callback_oid, paused
             )
             jobs.append(job)
 
@@ -381,7 +384,7 @@ class Deadline(Dispatcher):
                     KabaretClusterArgs=kabaret_args,
                     EnvOID=environment.oid() if environment else ''
                 ),
-                job_start_callback_oid, job_end_callback_oid, paused
+               job_start_callback_oid, job_end_callback_oid, paused
             )
             jobs.append(job)
 
@@ -490,7 +493,7 @@ class Deadline(Dispatcher):
                     KabaretClusterArgs=kabaret_args,
                     EnvOID=environment.oid() if environment else ''
                 ),
-                job_start_callback_oid, job_end_callback_oid, paused
+               job_start_callback_oid, job_end_callback_oid, paused
             )
             jobs.append(job)
         else:
@@ -517,7 +520,7 @@ class Deadline(Dispatcher):
                         WriteNode=render_node_name,
                         EnvOID=environment.oid() if environment else ''
                     ),
-                    job_start_callback_oid, job_end_callback_oid, paused
+                   job_start_callback_oid, job_end_callback_oid, paused
                 )
                 jobs.append(job)
 
@@ -578,7 +581,7 @@ class Deadline(Dispatcher):
                 Version=sys.version[:3],
                 KabaretClusterArgs=kabaret_args,
             ),
-            job_start_callback_oid, job_end_callback_oid, paused
+           job_start_callback_oid, job_end_callback_oid, paused
         )
         jobs_id = submit_jobs(self.client_path.get(), [job_files])
 
@@ -615,7 +618,7 @@ class Deadline(Dispatcher):
         cam_name, layers, frames, frame_rate, image_width, image_height,
         file_format, environment, pools, priority, packet_size, paused,
         job_folder_path=None, job_name_prefix="", job_name_suffix="",
-        job_start_callback_oid="", job_end_callback_oid=""
+        inherit_previous_render=False, job_start_callback_oid="", job_end_callback_oid=""
     ):
         from .deadline_command import submit_jobs
         import json
@@ -667,23 +670,35 @@ class Deadline(Dispatcher):
 
         for layer in layers:
             messager("Configure Job for %s %s\nprogress:%r" % (cam_name, layer, 20))
+            layer_name = layer.replace("rs_", "").replace(" ", "_")
 
             output_folder = render_folders.get_folder_from_scene_name_and_render_name(
-                scene_basename, layer, True
+                scene_basename, layer_name, True
             )
             render_basename = os.path.basename(output_folder.path())
+            render_basename = render_basename.replace(layer_name, "<RenderLayer>")  # trick to avoid sub_folder
 
             destination_folder, layer_version = self.get_versioned_path(output_folder, version)
+            if inherit_previous_render:
+                previous_folder, previous_version = self.get_previous_version_path(output_folder, version)
+                threading.Thread(
+                    target=copy_folder,
+                    args=(previous_folder, destination_folder),
+                    kwargs=dict(logger=logging.getLogger("kabaret.smks_studio.files").info)
+                ).start()
+                time.sleep(2)
 
             job_name = "{}{}{}".format(
                 job_name_prefix,
-                self.compute_job_name('', scene_path, layer_version, '', layer),
+                self.compute_job_name('', scene_path, layer_version, '', layer_name),
                 job_name_suffix
             )
 
             # flag work file to specify with which render version it's linked
-            vs_system.add_version_to_version(scene_object, "RENDER_{}_{}".format(layer, layer_version),
-                                             vs_system.get_valid_version())
+            vs_system.add_version_to_version(
+                scene_object, "RENDER_{}_{}".format(layer_name, layer_version),
+                vs_system.get_valid_version()
+            )
 
             job_env = global_job_env.copy()
 
@@ -693,6 +708,7 @@ class Deadline(Dispatcher):
                     SceneFile=scene_path,
                     Renderer=renderer,
                     Camera=cam_name,
+                    RenderLayer=layer,
                     ImageWidth=image_width,
                     ImageHeight=image_height,
                     OutputFilePath=destination_folder,
@@ -701,7 +717,7 @@ class Deadline(Dispatcher):
                     KabaretClusterArgs=kabaret_args,
                     EnvOID=environment.oid() if environment else ''
                 ),
-                job_start_callback_oid, job_end_callback_oid, paused
+               job_start_callback_oid, job_end_callback_oid, paused
             )
             jobs.append(job)
 
