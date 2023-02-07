@@ -30,11 +30,12 @@ class SmksFlowPage(FlowPage):
 
         self.nav_bar = NavigationBar(self, self._navigator)
         self.nav_ctrl = self.nav_bar.nav_ctrl
-        try:
-            self.nav_oid = self.nav_bar.nav_oid
-        except AttributeError:
-            self.nav_oid = self.nav_bar.nav_oid_bar.nav_oid
 
+        try:
+            self.nav_oid = self.nav_bar.nav_oid_bar.nav_oid
+        except AttributeError:
+            self.nav_oid = self.nav_bar.nav_oid
+            
         self.custom_page_host = CustomPageHost(self)
         self.custom_page_host.hide()
         self.form = SmksFlowForm(self, self)
