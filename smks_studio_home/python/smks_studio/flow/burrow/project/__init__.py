@@ -58,7 +58,7 @@ def register_products():
     from ..products.maya import MayaProduct
     from ..products.blender import BlenderProduct
     from ..products.images.render import RenderProduct
-    from .asset.rig import RigProduct
+    from .asset.rig import MayaAnimActor
 
     ProductTask.register_product_file_class(BlenderTexturing)
     ProductTask.register_product_file_class(TexturesFolderProduct)
