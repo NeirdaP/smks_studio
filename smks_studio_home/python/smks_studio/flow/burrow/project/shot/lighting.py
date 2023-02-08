@@ -137,10 +137,16 @@ class BaseLightingTask(ShotDispatcherTask):
         prod_tracker = self.root().project().production_tracker_client()
 
         render_task_id = self.get_prod_tracker_render_id()
-        prod_tracker.post_task_comment(
-            render_task_id, "",
-            status=self.root().project().admin.task_statuses.rendering.get().upper()
-        )
+
+        print(render_task_id)
+        try:
+            prod_tracker.post_task_comment(
+                render_task_id, "",
+                status=self.root().project().admin.task_statuses.rendering.get().upper()
+            )
+        except Exception as e:
+            print(e)
+
 
 class ConfoAnimTask(BaseLightingTask):
     TYPENAME = 'Confo Anim'
