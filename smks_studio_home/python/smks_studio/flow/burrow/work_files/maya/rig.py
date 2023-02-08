@@ -1,16 +1,19 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-import os
-import json
-import logging
+
 from kabaret import flow
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.burrow.project.asset.mod import MayaModContext
+from smks_studio.flow.common.action.maya_client_actions import AddToPoseOutputAction, AddToAdditionalOutputAction, \
+    RemoveFromPoseOutputAction, RemoveFromAdditionalOutput
 
 
 class MayaRigContext(MayaModContext):
-    pass
+    add_to_pose_output = flow.Child(AddToPoseOutputAction)
+    remove_from_pose_output = flow.Child(RemoveFromPoseOutputAction)
+    add_to_additional_output = flow.Child(AddToAdditionalOutputAction)
+    remove_from_additional_output = flow.Child(RemoveFromAdditionalOutput)
 
 
 class MayaRigWork(MayaWork):
@@ -19,6 +22,22 @@ class MayaRigWork(MayaWork):
 
     def get_valid_versions(self):
         return self.file.get_valid_versions()
+
+    def pre_configure_scene(self, worker, is_update):
+        from smks_studio.flow.burrow.project.asset.mod import ModTask
+        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
+        from smks_studio.flow.burrow.project.asset.rig import RigTask
+        from smks_studio.flow.burrow.project.asset.rig import MayaAnimActor
+        mod_task = self.asset.get_task_of_type(ModTask, create=True)
+        mod_product = mod_task.outputs.get_product_of_type(ModAlembic, create=True)
+
+        self.get_task().inputs.add_input_from_product(mod_product)
+
+        for asset in self.asset.casting.mapped_items():
+            asset = asset.casted.get()
+            rig_task = asset.get_task_of_type(RigTask, create=True)
+            anim_actor = rig_task.outputs.get_product_of_type(MayaAnimActor, create=True)
+            self.get_task().inputs.add_input_from_product(anim_actor)
 
     def post_configure_scene(self, worker, is_update):
         import maya.cmds as cmds

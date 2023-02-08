@@ -2,7 +2,7 @@ from kabaret import flow
 
 from smks_kabaret.utils import find_closest_parent_of_type
 from smks_studio.flow.burrow.work_files.blender.dispatcher import LayerChoices
-from smks_studio.flow.common.dispatcher.render_jobs import RenderJobs
+from smks_studio.flow.common.dispatcher.jobs import RenderJobs
 from smks_studio.flow.common.dispatcher.submit import DispatcherSubmitGroup, SubmitAction, DispatcherSettingsGroup, \
     SubmitVersion
 from smks_studio.flow.common.dispatcher.submit import ImageSettingsGroup
@@ -14,29 +14,15 @@ from smks_studio.flow.common.dispatcher.submit import SequenceSettingsGroup
 class TurnRenderSettingsGroup(DispatcherSettingsGroup):
     _main_settings = flow.Parent()
 
+    def default_namespace(self):
+        return "render"
+
 
 class BlenderTurnRenderSettingsGroup(TurnRenderSettingsGroup):
     layers = flow.Param(LayerChoices.get_default(), LayerChoices)
     use_simplify = flow.BoolParam(False) \
         .ui(tooltip="Enable/Disable Blender \"simplify\" option before rendering")
-
-    def as_dict(self, namespace=None):
-        if namespace is None:
-            namespace = 'render'
-        return self._with_namespace(namespace, dict(
-            use_simplify=self.use_simplify.get(),
-            layers=self.layers.get(),
-            format="EXR",
-        ))
-
-
-class MayaTurnRenderSettingsGroup(TurnRenderSettingsGroup):
-    def as_dict(self, namespace=None):
-        if namespace is None:
-            namespace = 'render'
-        return self._with_namespace(namespace, dict(
-            format="exr",
-        ))
+    format = flow.Param("EXR")
 
 
 class TurnStepFrameValue(MontageValue):
@@ -61,9 +47,6 @@ class TurnStepFrameValue(MontageValue):
 
         ui["placeholder"] = string
 
-    def get_unset_value(self):
-        return ""
-
     def get_montage_value(self, montage):
         return self._asset.get_turn_step()
 
@@ -71,14 +54,8 @@ class TurnStepFrameValue(MontageValue):
 class TurnFirstFrameValue(MontageValue):
     _work = flow.Parent(3)
 
-    def _fill_ui(self, ui):
-        ui["placeholder"] = "1 (default)"
-
     def get_montage(self):
         return None
-
-    def get_unset_value(self):
-        return ""
 
     def get_montage_value(self, montage):
         return 1
@@ -94,14 +71,8 @@ class TurnLastFrameValue(MontageValue):
     def value(self):
         return self._asset.get_turn_duration().get()
 
-    def _fill_ui(self, ui):
-        ui["placeholder"] = "{} (default turn duration)".format(self.value)
-
     def get_montage(self):
         return None
-
-    def get_unset_value(self):
-        return ""
 
     def get_montage_value(self, montage):
         return self.value
@@ -142,7 +113,7 @@ class BlenderSubmitTurnAction(SubmitAction):
 
 
 class MayaSubmitTurnAction(SubmitTurnAction):
-    render_settings = flow.Child(MayaTurnRenderSettingsGroup)
+    render_settings = flow.Child(TurnRenderSettingsGroup)
 
 
 class BlenderTurnSubmitGroup(DispatcherSubmitGroup):
@@ -183,8 +154,8 @@ class BlenderTurnSubmitGroup(DispatcherSubmitGroup):
         return scene_object.blender_edit.get_environment()
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
-                    vrak_object, render_folders, project_path, settings_dict, environment,
-                    inherit_previous_render, job_start_callback_oid, job_end_callback_oid):
+                    render_folders, settings_dict, environment,
+                    job_start_callback_oid, job_end_callback_oid):
         version = settings_dict['version']
         use_scene_settings = settings_dict['use_scene_settings']
 
@@ -295,8 +266,8 @@ class MayaTurnSubmitGroup(DispatcherSubmitGroup):
         return self._turn.turn_scene.file.maya_edit.get_environment()
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
-                    vrak_object, render_folders, project_path, settings_dict, environment,
-                    inherit_previous_render, job_start_callback_oid, job_end_callback_oid):
+                    render_folders, settings_dict, environment,
+                    job_start_callback_oid, job_end_callback_oid):
         version = settings_dict['version']
         use_scene_settings = settings_dict['use_scene_settings']
 

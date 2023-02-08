@@ -130,6 +130,11 @@ class SmksParamField(ParamField):
         self.setToolTip(1, tooltip)
         self.setIcon(0, self._get_config_icon())
 
+    def sizeHint(self, column):
+        if column != 1:
+            return super(SmksParamField, self).sizeHint(column)
+        return self._editor.sizeHint()
+
     def build(self):
         """
         We override build to allow having an empty label and just the icon displayed
@@ -356,7 +361,7 @@ class SmksFlowForm(FlowForm):
         columns_width = []
 
         for i in range(self.columnCount()):
-            columns_width.append(self.columnWidth(i))
+            columns_width.append(50)
 
         for i in range(self.invisibleRootItem().childCount()):
             child = self.invisibleRootItem().child(i)
@@ -368,7 +373,7 @@ class SmksFlowForm(FlowForm):
                 if size_hint.isValid():
                     width = size_hint.width()
                 else:
-                    width = self.columnWidth(column)
+                    width = 0
                 row_height = max(
                     row_height,
                     self.rowHeight(self.indexFromItem(child, column))
@@ -376,23 +381,20 @@ class SmksFlowForm(FlowForm):
 
                 if widget:
                     widget.update()
-                    row_height = max(
-                        row_height,
-                        widget.frameGeometry().height() + 10,
-                    )
+                    w_size_hint = widget.sizeHint()
+                    row_height = max(row_height, w_size_hint.height()+10)
+                    width = max(width, w_size_hint.width())
 
-                    for j in range(child.childCount()):
-                        item_rect = self.visualItemRect(child.child(j))
-                        sub_child = child.child(j)
-                        sub_size = sub_child.sizeHint(column)
-                        if item_rect.height() > sub_size.height():
-                            sub_size.setHeight(item_rect.height())
-                        if item_rect.width() > sub_size.width():
-                            sub_size.setWidth(item_rect.width())
-                        sub_height = max(sub_height, sub_size.height())
-                        width = max(width, sub_size.width())
+                total_sub_height = 0
+                for j in range(child.childCount()):
+                    sub_child = child.child(j)
+                    sub_size_hint = sub_child.sizeHint(column)
+                    total_sub_height += max(sub_size_hint.height(), 10)
+                    width = max(width, sub_size_hint.width())
+                sub_height = max(sub_height, total_sub_height)
 
                 columns_width[column] = max(columns_width[column], width)
-            height += row_height + sub_height + 2
+            height += row_height + sub_height
 
-        return QtCore.QSize(sum(columns_width), height)
+        width = sum(columns_width) + 5 * len(columns_width) + 30  # add margins
+        return QtCore.QSize(width, height)

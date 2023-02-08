@@ -31,7 +31,7 @@ class GlobalSettings(SmksObject):
 
     use_one_cam_per_sequence = flow.BoolParam(True).ui(tooltip="When this param is activated, the layout will"
                                                                " be initialized with one camera. ")
-    shots_start_frame = flow.Param(None)
+    shots_start_frame = flow.Param(1001)
     bake_start_frame = flow.Param(None)
     bake_samples = flow.Param(1)
     simulation_preroll = flow.Param(101)
@@ -229,13 +229,14 @@ class Film(SmksObject, FolderMixin):
         from opentimelineio import schema, opentime, adapters
         from smks_studio.utils.file import get_resolve_sequence_path, get_ffmpeg_sequence_pattern
         from smks_studio.flow.common.dcc_scripts.resolve import utils
-        from smks_studio.flow.burrow.project.shot import AnimTask, LightingTask, CompTask
+        from smks_studio.flow.burrow.project.shot import AnimTask, CompTask
+        from smks_studio.flow.burrow.project.shot.lighting import BaseLightingTask
 
         frame_rate = self.settings.image.frame_rate.get()
 
         tasks_types_by_folder = dict({
             "/{}/BLAST/ANIM".format(self.name()): AnimTask,
-            "/{}/RENDER/LIGHTING".format(self.name()): LightingTask,
+            "/{}/RENDER/LIGHTING".format(self.name()): BaseLightingTask,
             "/{}/RENDER/COMPO".format(self.name()): CompTask,
             # "/{}/RENDER/POLISH".format(self.name()): PolishTask,  # Not Yet Implemented
         })
@@ -314,11 +315,13 @@ class Film(SmksObject, FolderMixin):
                 ))
                 last_end = clip["last"]
 
-        adapters.write_to_file(timeline, r"E:\system\profiles\firegreen\Desktop\tmp\resolve\{}.aaf".format(self.name()),
-                               use_empty_mob_ids=True)
-        adapters.write_to_file(timeline,
-                               r"E:\system\profiles\firegreen\Desktop\tmp\resolve\{}.fcpxml".format(
-                                   self.name()))
+        adapters.write_to_file(
+            timeline, r"E:\system\profiles\firegreen\Desktop\tmp\resolve\{}.aaf".format(self.name()),
+            use_empty_mob_ids=True
+        )
+        adapters.write_to_file(
+            timeline, r"E:\system\profiles\firegreen\Desktop\tmp\resolve\{}.fcpxml".format(self.name())
+        )
 
 
 class FilmTypeChoice(flow.values.ChoiceValue):
