@@ -17,6 +17,7 @@ class SmksChoiceEditor(ChoiceValueEditor):
         self._choice_colors = None
         super(SmksChoiceEditor, self).__init__(parent, options)
         self.setItemDelegate(ColoredItemDelegate(self))
+        self.installEventFilter(self)
         self.view().setCursor(QtGui.QCursor(QtCore.Qt.PointingHandCursor))
         self.setCursor(QtGui.QCursor(QtCore.Qt.PointingHandCursor))
 
