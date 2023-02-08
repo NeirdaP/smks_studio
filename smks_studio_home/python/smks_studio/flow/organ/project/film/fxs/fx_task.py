@@ -2,7 +2,6 @@ import logging
 from kabaret import flow
 from smks_studio.flow.organ.task import Task
 from smks_studio.flow.organ.project.casting import FXCasting
-
 from ..shot_task import MayaShotTaskScene
 
 
