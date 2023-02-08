@@ -1,15 +1,14 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-import os.path
 
 from kabaret import flow
 
-from smks_studio.flow.burrow.work_files.nuke import NukeWork
-from smks_studio.flow.burrow.products.images.render import RenderProduct
-from smks_studio.flow.burrow.project.shot.shot_task import ShotDispatcherTask
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.burrow.products.images import SendShotToProdTracker
+from smks_studio.flow.burrow.products.images.render import RenderProduct
+from smks_studio.flow.burrow.project.shot.shot_task import ShotDispatcherTask
+from smks_studio.flow.burrow.work_files.nuke import NukeWork
 from smks_studio.flow.common.task.status import TaskTracker
 
 
@@ -43,6 +42,7 @@ class CompTaskTracker(TaskTracker):
 
 class CompTask(ShotDispatcherTask):
     TYPENAME = 'Compositing'
+    TASK_SHORT_TYPE = "CMP"
     ICON = 'compo'
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/compositing"
     task_tracker = indexed_relation(flow.Child(CompTaskTracker), 1)

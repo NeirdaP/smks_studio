@@ -8,7 +8,7 @@ from kabaret import flow
 
 
 class BlenderModellingFBX(BlenderProduct):
-    FAMILY = 'MeshExport'
+    TYPENAME = 'MeshExport'
 
     export_origin = flow.Param("Blender").ui(editable=False)
     scale_info = flow.Param(0.1).ui(editable=False)

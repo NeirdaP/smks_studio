@@ -59,7 +59,7 @@ class BlenderAttributesJsonProduct(BlenderProduct):
     is useful for the c_rig_add controller
     """
     INGEST_PRIORITY = 150
-    FAMILY = 'Attributes'
+    TYPENAME = 'Attributes'
 
     def _injection_provider(self, slot_name, default_type):
         return JsonFile
@@ -106,7 +106,7 @@ class BlenderAttributesJsonProduct(BlenderProduct):
 
 
 class BlenderActorsAttributesJsonProduct(BlenderAttributesJsonProduct):
-    FAMILY = 'ActorsAttributes'
+    TYPENAME = 'ActorsAttributes'
 
     def update_from_source(self, source, wait_timeout=0):
         """

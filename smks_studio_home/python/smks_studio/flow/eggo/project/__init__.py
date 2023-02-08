@@ -40,7 +40,7 @@ class SupValue(CustomizableValue):
 class CommonResources(SmksObject, FolderMixin):
     ICON = 'bank'
 
-    surfacing_base_file = flow.Child(SubstanceProject)
+    texturing_base_file = flow.Child(SubstanceProject)
 
     def path_basename(self):
         return super(CommonResources, self).path_basename().upper()
