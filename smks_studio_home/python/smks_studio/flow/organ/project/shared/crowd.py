@@ -190,9 +190,9 @@ class OpenGolaemCharAction(flow.Action):
 
 class FetchShaderAttributesJob(MayaLocalJob):
     """
-    Maya job opening the lookdev (WCase lighting scene) to get some shaders data especially the VrayUserScalar nodes.
+    Maya job opening the shading (WCase lighting scene) to get some shaders data especially the VrayUserScalar nodes.
     It stores this result in _result param
-    If the lookdev has not been modified since the last fetch, nothing is done (it keeps the last result)
+    If the shading has not been modified since the last fetch, nothing is done (it keeps the last result)
     """
     _asset = flow.Parent(5)
     result = flow.Param()
@@ -216,10 +216,10 @@ class FetchShaderAttributesJob(MayaLocalJob):
 
         work_case = self._asset.shad_render.goto_work_case.get_existing_case()
         if not work_case:
-            raise RuntimeError("Cannot find lookdev of %s" % self._asset.name())
+            raise RuntimeError("Cannot find shading of %s" % self._asset.name())
         lighting_path = work_case.lighting.scene.path()
         if not lighting_path or not os.path.exists(lighting_path):
-            raise RuntimeError("Cannot find lookdev scene of %s" % self._asset.name())
+            raise RuntimeError("Cannot find shading scene of %s" % self._asset.name())
 
         if file_modification_date(lighting_path) < self.last_fetch.get():
             worker.message("Skip because lighting has not been modified")
@@ -246,9 +246,9 @@ class FetchShaderAttributesJob(MayaLocalJob):
         return result
 
 
-class CreateShaderAttributesFromLookdev(flow.Action):
+class CreateShaderAttributesFromShading(flow.Action):
     """
-    Fetch from the lookdev all shader attributes which allow shader variation and create corresponding nodes in
+    Fetch from the shading all shader attributes which allow shader variation and create corresponding nodes in
     the GCHA
     """
     ICON = "shader_vray"
@@ -290,7 +290,7 @@ class CreateShaderAttributesFromLookdev(flow.Action):
 
     def create_gcha_shader_attributes_nodes(self, gcha_file, maya_shader_attributes):
         """
-        Fetch shader attributes from the lookdev scene and from this create the corresponding nodes in the GCHA File
+        Fetch shader attributes from the shading scene and from this create the corresponding nodes in the GCHA File
         See :class:`FetchShaderAttributesJob`, :func:`FetchShaderAttributesJob.pop_result`
 
         :param gcha_file:
@@ -444,7 +444,7 @@ class ExportGolaemMappingAction(flow.Action):
         return self._context.asset.crowd.get_gmm()
 
 
-class CrowdSetupContext(CrowdContext):
+class CrowdRigContext(CrowdContext):
     """
     Tools for Crowd Setup
     """
@@ -454,7 +454,7 @@ class CrowdSetupContext(CrowdContext):
     save_gcha = flow.Child(SaveGlmCharAction)
     export_gcg = flow.Child(ExportGlmModAction)
     export_mapping = flow.Child(ExportGolaemMappingAction)
-    get_shader_attributes = flow.Child(CreateShaderAttributesFromLookdev)
+    get_shader_attributes = flow.Child(CreateShaderAttributesFromShading)
 
 
 class CrowdSettings(SmksObject):

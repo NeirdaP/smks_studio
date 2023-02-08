@@ -330,7 +330,7 @@ class Mod(AssetTask):
     _unit_test = flow.Child(ModUnitTest)
 
     def on_validate(self, rvs_file):
-        from .setup import Setup
+        from .rig import Setup
 
         do_init_setup = self.on_validate_options.initialize_missing_setup.get()
         if not do_init_setup:

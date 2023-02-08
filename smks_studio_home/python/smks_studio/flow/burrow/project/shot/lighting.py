@@ -5,7 +5,9 @@ import os
 import shutil
 
 from kabaret import flow
+
 from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import indexed_relation
 from smks_kabaret.utils import copy_child
 # Work file
 from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
@@ -14,13 +16,17 @@ from smks_studio.flow.burrow.work_files.maya.lighting import MayaLightingWork, M
 
 # Product
 from smks_studio.flow.burrow.products.blender import BlenderProduct
+from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
+from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
+from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
 from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderLightingRenderProduct
+from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
 from smks_studio.flow.burrow.products.maya.baked import CameraBaked
+from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI, \
+    BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor, BlenderActorRenderMDLO, BlenderActorRenderMDHI
 from smks_studio.flow.burrow.project.shot import CameraTask
 from smks_studio.flow.burrow.project.shot.shot_task import ShotDispatcherTask, ShotInputs
-
-from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
-    BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor, BlenderActorRenderMDLO, BlenderActorRenderMDHI
+from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
@@ -28,6 +34,9 @@ from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
 from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
 from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
 from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
+# Work file
+from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
+from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_kabaret.flow import indexed_relation
 
 
@@ -75,7 +84,6 @@ class AddAnimInputs(SmksAction):
 
 
 class BaseLightingInputs(ShotInputs):
-
     add_anim_inputs = flow.Child(AddAnimInputs)
 
 
@@ -90,6 +98,7 @@ class LightingTaskTracker(TaskTracker):
 
 
 class BaseLightingTask(ShotDispatcherTask):
+    TASK_SHORT_TYPE = "LGT"
 
     inputs = copy_child(ShotProductTask.inputs, BaseLightingInputs).ui(show_filter=True)
     task_tracker = indexed_relation(flow.Child(LightingTaskTracker), 1)
@@ -129,6 +138,7 @@ class BaseLightingTask(ShotDispatcherTask):
 
 class ConfoAnimTask(BaseLightingTask):
     TYPENAME = 'Confo Anim'
+    TASK_SHORT_TYPE = "CFA"
 
     def __init__(self, parent, name):
         super(ConfoAnimTask, self).__init__(parent, name)
@@ -220,7 +230,6 @@ class ConfoAnimTask(BaseLightingTask):
 
 
 class ReinitRenderProductsAction(SmksAction):
-
     _task = flow.Parent()
 
     def run(self, button):
@@ -261,7 +270,6 @@ class MayaLightingTask(BaseLightingTask):
         return MayaLightingWork
 
     def get_output_basename(self, job):
-
         output_file = job.attributeGetString("BLENDEROUTPUTFILE")
         basename = os.path.splitext(output_file)[0]
         return basename
@@ -271,8 +279,8 @@ class MayaLightingTask(BaseLightingTask):
 
 
 class BlenderLightingTask(BaseLightingTask):
-    TYPENAME = "Lighting"
-    ICON = "lighting"
+    TYPENAME = 'Lighting'
+    ICON = 'lighting'
 
     with flow.group("Pipe Stuff"):
         get_keylight = flow.Child(GetKeyLights)
@@ -354,4 +362,3 @@ class BlenderLightingTask(BaseLightingTask):
 
     def default_images_product(self):
         return self.get_product_of_type(BlenderLightingRenderProduct, create=True)
-

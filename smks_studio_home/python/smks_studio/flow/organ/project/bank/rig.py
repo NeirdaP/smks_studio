@@ -37,7 +37,7 @@ class GotoUseCaseAction(cases.GotoUseCaseAction):
         return self._setup.log
 
 
-class InitSetupWithModJob(MayaLocalJob):
+class InitRigWithModJob(MayaLocalJob):
     _setup = flow.Parent(2)
 
     def get_environment_namespace(self):
@@ -121,11 +121,11 @@ class InitWithBodyTemplateJob(MayaLocalJob):
         return self._setup.get_settings().get_maya_settings_dict()
 
 
-class InitSetupWithModJobs(SingleRunningJobs):
+class InitRigWithModJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
-        return InitSetupWithModJob
+        return InitRigWithModJob
 
 
 class InitWithBodyTemplateJobs(SingleRunningJobs):
@@ -145,7 +145,7 @@ class SetupSourceChoice(flow.values.ChoiceValue):
         return cls.MOD_REF
 
 
-class InitializeSetupAction(RunJobAction):
+class InitializeRigAction(RunJobAction):
     ICON = 'init-file'
 
     _scene = flow.Parent()
@@ -187,7 +187,7 @@ class InitializeSetupAction(RunJobAction):
         if self.source.get() == SetupSourceChoice.EMPTY:
             self.do_empty(button == self.OK_FORCE)
         elif self.source.get() == SetupSourceChoice.MOD_REF or self.source.get() == SetupSourceChoice.MOD:
-            super(InitializeSetupAction, self).run(button)
+            super(InitializeRigAction, self).run(button)
         self._setup.touch()
         return self.get_result(goto=self._setup.oid())
 
@@ -217,7 +217,7 @@ class TemplateSourceChoice(flow.values.ChoiceValue):
         return cls.MOD_REF
 
 
-class InitializeTemplateAction(InitializeSetupAction):
+class InitializeTemplateAction(InitializeRigAction):
     ICON = 'init-file'
 
     source = flow.Param(TemplateSourceChoice.default(), TemplateSourceChoice)
@@ -237,7 +237,7 @@ class MayaContextTools(MayaContext):
     add_VRay_selection_set = flow.Child(AddVRAYSelectionSet)
 
 
-class OnSetupValidateParams(OnValidateOptions):
+class OnRigValidateParams(OnValidateOptions):
     ICON = 'rvs_valid'
 
     # update_shad_anim = flow.Param(True).ui(editor='bool')
@@ -264,7 +264,7 @@ class OnBodyTemplateValidateParams(OnValidateOptions):
     update_setup = flow.Param(True).ui(editor='bool')
 
 
-class ExportIntoSetupAction(RunJobAction):
+class ExportIntoRigAction(RunJobAction):
 
     _setup = flow.Parent(3)
     _body_template = flow.Parent(2)
@@ -310,12 +310,12 @@ class ExportIntoSetupAction(RunJobAction):
     def run(self, button):
         if button == self.CANCEL:
             return 
-        super(ExportIntoSetupAction, self).run(button)
+        super(ExportIntoRigAction, self).run(button)
 
 
 class BodyTemplateContextTools(MayaContextTools):
 
-    export_into_setup = flow.Child(ExportIntoSetupAction)
+    export_into_setup = flow.Child(ExportIntoRigAction)
 
 
 class BodyTemplateTaskScene(MayaTaskScene):
@@ -334,7 +334,7 @@ class BodyTemplateTask(AssetTask):
 
     open_body_template = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
     tools = flow.Child(BodyTemplateContextTools).ui(hidden=True)
-    init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
+    init_with_mod_jobs = flow.Child(InitRigWithModJobs).ui(hidden=True)
     scene = flow.Child(BodyTemplateTaskScene)
     on_validate_options = flow.Child(OnBodyTemplateValidateParams)
 
@@ -373,7 +373,7 @@ class BodyTemplateTask(AssetTask):
 class SetupMayaTaskScene(MayaTaskScene):
 
     ICON = 'maya_setup'
-    initialize = flow.Child(InitializeSetupAction)
+    initialize = flow.Child(InitializeRigAction)
 
 
 class InitializeShortcut(ActionMirror):
@@ -435,9 +435,9 @@ class Setup(AssetTask):
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
-    init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
+    init_with_mod_jobs = flow.Child(InitRigWithModJobs).ui(hidden=True)
     init_with_body_template_jobs = flow.Child(InitWithBodyTemplateJobs).ui(hidden=True)
-    on_validate_options = flow.Child(OnSetupValidateParams)
+    on_validate_options = flow.Child(OnRigValidateParams)
 
     goto_use_case = flow.Child(GotoUseCaseAction)
 
@@ -491,7 +491,7 @@ class Setup(AssetTask):
 
         logger.debug("Initialization")
         self.initialize.source.set(SetupSourceChoice.default())
-        self.initialize.run(InitializeSetupAction.RESET)
+        self.initialize.run(InitializeRigAction.RESET)
 
         logger.debug("Building")
         self._unit_test.submit().wait()

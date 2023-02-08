@@ -47,7 +47,6 @@ def local_to_server_refpath(input, force=False, messager=None):
 
 
 class MakeMayaProductJob(MayaLocalJob):
-
     _product = flow.Parent(2)
 
     do_publish = flow.BoolParam()
@@ -103,8 +102,7 @@ class SynchroCastingAction(RunJobAction):
 
 
 class MayaProduct(Product):
-
-    FAMILY = "Maya"
+    TYPENAME = "Maya"
 
     with flow.group("Synchro Casting"):
         synchro_casting_jobs = flow.Child(SynchroCastingJobs)
@@ -128,8 +126,7 @@ class MayaProduct(Product):
         maya_utils.save_scene(str(self.file_path()), worker.message)
         self._publish_from_job(worker, job, default_message)
 
-
-    def force_switch_actor(self, input, actor_type, condition,  messager=None):
+    def force_switch_actor(self, input, actor_type, condition, messager=None):
         from maya import cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.utils.file import make_smart_path
@@ -181,7 +178,7 @@ class MayaProduct(Product):
         :param worker.WorkerSession worker: Kabaret session which host the job
         """
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
-        
+
         super(MayaProduct, self).build(job, worker)
 
         source = self.main_source.get()

@@ -29,8 +29,8 @@ PainterPlugin
 	}
 
 	function setExportPath(){
-			// Q:\RRSpecial\ASSETS\CHARS\*********\Surfacing\WORKS ----> répertoire source
-			// Q:\RRSpecial\ASSETS\CHARS\*********\Surfacing\OUTPUTS\********_Textures\hi ----> répertoire destination
+			// Q:\RRSpecial\ASSETS\CHARS\*********\Texturing\WORKS ----> répertoire source
+			// Q:\RRSpecial\ASSETS\CHARS\*********\Texturing\OUTPUTS\********_Textures\hi ----> répertoire destination
 
 			//Path Source of Substance Painter file
 			var SourceFileSpp = alg.fileIO.urlToLocalFile( alg.project.url() );
@@ -45,12 +45,12 @@ PainterPlugin
 			alg.log.info("Nom Fichier : " + sourceWithoutExt);
 			alg.log.info("Nom du Dossier : " + sourceDir + " " + sourceRoot);
 
-			var asset_name = sourceWithoutExt.split('-');// Erase 'Tech-surfacing_textures'
+			var asset_name = sourceWithoutExt.split('-');// Erase 'Tech-texturing_textures'
 		    asset_name = asset_name[0];
 			asset_name = asset_name.slice(3, asset_name.length);
 			alg.log.info("Nom Asset : " + asset_name);
 
-			var destinationExport = sourceRoot + '/' + asset_name +"/Surfacing/OUTPUTS/" + asset_name + "_Textures/hi";
+			var destinationExport = sourceRoot + '/' + asset_name +"/Texturing/OUTPUTS/" + asset_name + "_Textures/hi";
 			alg.log.info(destinationExport);
 			alg.mapexport.exportDocumentMaps("RR_SPECIAL", destinationExport, "png");
 	}
