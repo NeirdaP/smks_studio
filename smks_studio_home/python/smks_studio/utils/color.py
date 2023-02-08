@@ -41,6 +41,7 @@ MIDNIGHT_EXPRESS = "#1E1E32"  # rgb(30, 30, 50) Hue: Blue
 BLACK_ROCK = "#323246"  # rgb(50, 50, 70) Hue: Blue
 LICORICE = "#323250"  # rgb(50, 50, 80) Hue: Blue
 GOVERNOR_BAY = "#575993"  # rgb(90, 90, 150) Hue: Blue
+
 # VIOLET
 VALHALLA = "#28283C"  # rgb(40, 40, 60) Hue: Violet
 GUN_POWDER = "#46465A"  # rgb(70, 70, 90) Hue: Violet
@@ -57,8 +58,10 @@ BURNT_UMBER = "#82321E"  # rgb(130, 50, 30) Hue: Brown
 # ORANGE
 BOURBON = "#B4643C"  # rgb(180, 100, 60) Hue: Orange
 SUPERNOVA = "#FFB432" # rgb(255, 180, 50) Hue: Orange / Yellow
+
 # WHITE
 WHITE = "#FFFFFF"  # rgb(255, 255, 255) Hue: White
+SILVER_CHALICE = "#AAAAAA"  # rgb(170, 170, 170) Hue: Light Grey
 
 
 def hex_to_rgb(color):
