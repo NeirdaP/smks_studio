@@ -142,7 +142,7 @@ def check_connection(session_params):
 
 
 def submit_job(session, template_id, project_name, env, parent_id,
-               job_name, job_file, output_folder, project_path, frames_range,
+               job_name, job_file, output_folder, frames_range,
                priority, packet_size, pools, dept, paused,
                specific_params=None, extra='', notes=''):
     """

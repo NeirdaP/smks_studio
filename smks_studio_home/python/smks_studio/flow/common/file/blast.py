@@ -10,6 +10,7 @@ import os
 import kabaret.flow as flow
 
 import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
+import smks_studio.flow.common.dispatcher.jobs
 from smks_kabaret.flow import SmksObject
 from smks_studio.utils.flow_utils import ActionMirror
 
@@ -21,9 +22,10 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.action.images import MrViewerBABs, PDPlayerVersions
 from smks_studio.flow.common.browsing.browser import FolderBrowser
-from smks_studio.flow.common.dispatcher import submit as muster_submit
+from smks_studio.flow.common.dispatcher import submit as dispatcher_submit
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from smks_studio.utils.python import get_call_script
+
 
 def render_blast(
         worker, log_filename, maya_settings, anim_scene, camera_name, sound_name, first, last,
@@ -122,22 +124,13 @@ class ColorChoice(flow.values.ChoiceValue):
         return self.get()
 
 
-class JobSettingsGroup(muster_submit.JobSettingsGroup):
-    pool = flow.Param('SUPAFARM', muster_submit.PoolValue)
-    paused = flow.Param(False, muster_submit.PausedValue).ui(editor='bool')
+class JobSettingsGroup(dispatcher_submit.JobSettingsGroup):
+    pool = flow.Param(['SUPAFARM'], dispatcher_submit.PoolValue)
+    paused = flow.Param(False, dispatcher_submit.PausedValue).ui(editor='bool')
 
     def reset(self):
         super(JobSettingsGroup, self).reset()
         self.paused.reset()
-
-    def as_dict(self, namespace=None):
-        if namespace is None:
-            namespace = 'job'
-        settings = self._with_namespace(namespace, dict(
-            paused=self.paused.resolved(),
-        ))
-        settings.update(super(JobSettingsGroup, self).as_dict(namespace))
-        return settings
 
 
 class BlastRenderJob(MayaLocalJob):
@@ -236,7 +229,7 @@ class BlastRenderJobs(Jobs):
         return BlastRenderJob
 
 
-class CamNamesValue(muster_submit.CamNamesValue):
+class CamNamesValue(dispatcher_submit.SettingValue):
 
     def get_default_value(self):
         v = ['CAMERA_id*:camera']
@@ -273,11 +266,11 @@ class BlastParams(SmksObject):
 
     cam_names = flow.Param('', CamNamesValue)
     sound_name = flow.Param('')
-    first = flow.Param('', muster_submit.FirstFrameValue)
-    last = flow.Param('', muster_submit.LastFrameValue)
+    first = flow.Param('', dispatcher_submit.FirstFrameValue)
+    last = flow.Param('', dispatcher_submit.LastFrameValue)
     range = flow.Computed()
-    width = flow.Param('', muster_submit.WidthValue)
-    height = flow.Param('', muster_submit.HeightValue)
+    width = flow.Param('', dispatcher_submit.WidthValue)
+    height = flow.Param('', dispatcher_submit.HeightValue)
     scale = flow.Param(0.5)
     bg_color = flow.Param(ColorChoice.get_default(), ColorChoice)
     display_types = flow.Param([], BlastDisplayTypes)
@@ -387,13 +380,13 @@ class BlastParams(SmksObject):
         )
 
 
-class SubmitMusterAction(muster_submit.SubmitAction):
+class SubmitMusterAction(dispatcher_submit.SubmitAction):
     _blast_submit_group = flow.Parent()
     _anim = flow.Parent(2)
 
     blast_settings = flow.Child(BlastParams).ui(hidden=True)
     version = flow.Param(BlastRenderJob.NEW_VERSION).ui(
-        placeholder='(New version is created by default)')  # muster_submit.SubmitVersion too long to load
+        placeholder='(New version is created by default)')  # dispatcher_submit.SubmitVersion too long to load
     publish_message = flow.SessionParam('')
     validate = flow.SessionParam(False).ui(editor='bool')
     job_settings = flow.Child(JobSettingsGroup).ui(hidden=True)
@@ -438,7 +431,7 @@ class SubmitBlastAction(RunJobAction):
     blast_settings = flow.Child(BlastParams).ui(hidden=True)
 
     version = flow.Param(BlastRenderJob.NEW_VERSION).ui(
-        placeholder='(New version is created by default)')  # muster_submit.SubmitVersion too long to load
+        placeholder='(New version is created by default)')  # dispatcher_submit.SubmitVersion too long to load
     publish_message = flow.SessionParam('')
     validate = flow.SessionParam(False).ui(editor='bool')
     show_console = flow.SessionParam(False).ui(editor='bool')
@@ -481,13 +474,13 @@ class SubmitBlastAction(RunJobAction):
         return self.blast_settings.as_dict()
 
 
-class BlastSubmitJobs(muster_submit.DispatcherSubmitGroup):
+class BlastSubmitJobs(dispatcher_submit.DispatcherSubmitGroup):
     ICON = 'object'
 
     _anim = flow.Parent()
 
     submit = flow.Child(SubmitMusterAction).ui(hidden=True, label="Muster Submit")
-    jobs = flow.Child(muster_submit.DispatcherJobs).ui(hidden=True)
+    jobs = flow.Child(smks_studio.flow.common.dispatcher.jobs.DispatcherJobs).ui(hidden=True)
     local_submit = flow.Child(SubmitBlastAction).ui(label="Local Submit")
     maya_jobs = flow.Child(BlastRenderJobs)
 
@@ -534,8 +527,8 @@ class BlastSubmitJobs(muster_submit.DispatcherSubmitGroup):
         return env
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
-                    vrak_object, render_folders, project_path, settings_dict, environment,
-                    inherit_previous_render,  job_start_callback_oid, job_end_callback_oid):
+                    render_folders, settings_dict, environment,
+                     job_start_callback_oid, job_end_callback_oid):
 
         pools = settings_dict['job.pool']
         priority = settings_dict['job.priority']
@@ -591,8 +584,10 @@ class PublishBlastAction(flow.Action):
     _blast = flow.Parent()
 
     def _publish_process(self, blast_info, blast_folder, next_version, dst):
+        from smks_studio.utils.file import copy_file, copy_folder
+        from smks_studio.utils.python import profiling
         import glob
-        import shutil
+
         log = logging.getLogger('kabaret.smks_studio.maya')
 
         publish_message = "(Blast version: {}) {}".format(next_version, blast_info["publish_message"])
@@ -615,19 +610,13 @@ class PublishBlastAction(flow.Action):
         log.debug('Listing Blast files to copy:')
         log.debug(src_path)
         log.debug(src_pattern)
-        if meta_file:
-            log.debug(meta_file)
-            if sounds_files:
-                log.debug(sounds_files)
 
-        to_copy = [os.path.join(src_path, file) for file in glob.glob1(src_path, src_pattern)] + sounds_files
-        progress_coef = 100.0 / len(to_copy)
-        for i, copy_file in enumerate(to_copy):
-            log.info('Copying %s -> %s\nprogress:%d' % (os.path.basename(copy_file), dst, i * progress_coef))
-            shutil.copy(copy_file, dst)
-        if meta_file:
-            log.debug('Copying %s -> %s' % (meta_file, dst))
-            shutil.copy(meta_file, dst)
+        # to_copy = [os.path.join(src_path, file) for file in glob.glob1(src_path, src_pattern)] + sounds_files
+        # copy_windows(sounds_files, dst)
+        copy_folder(src_path, dst)
+        for file in sounds_files:
+            copy_file(file, dst)
+
         log.info('Sending blast to server ended\nprogress:100')
 
         if blast_folder.can_publish()[0]:
@@ -642,19 +631,16 @@ class PublishBlastAction(flow.Action):
             task_status = task_tracker.get_tracked_task(task_type)
         task_status.set(status)
 
-        log.info("Publish succeeded !")
-
         # Send to prod tracker
         send_to_prod_tracker = self._blast.send_to_prod_tracker
+        if task_type:
+            send_to_prod_tracker.anim_type.set(task_type)
         prod_tracker_task_id = send_to_prod_tracker.get_prod_tracker_task_id()
 
         if prod_tracker_task_id == 0:
             log.info("Sending blast to prod tracker failed, task '{}' is not connected to prod tracker".format(
                 self._blast.get_task().name()))
             return
-
-        if task_type:
-            send_to_prod_tracker.anim_type.set(task_type)
 
         if shots_by_status:
             send_to_prod_tracker.send_to_prod_tracker_by_status(prod_tracker_task_id,
@@ -671,6 +657,7 @@ class PublishBlastAction(flow.Action):
                 send_to_prod_tracker.anim_type.set(task_type)
 
             send_to_prod_tracker.run("OK")
+        log.info("Publish succeeded !")
 
     def run(self, blast_info):
         '''

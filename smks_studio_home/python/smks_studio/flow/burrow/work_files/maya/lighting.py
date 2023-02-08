@@ -1,8 +1,9 @@
 from kabaret import flow
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_kabaret.values.choices import SmksChoiceValue
+from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
 
@@ -155,10 +156,32 @@ class ExportRenderSettings(ExportJson):
 
 
 class MayaLightingContext(MayaContext):
+
     import_aovs = flow.Child(ImportAovs)
     export_aovs = flow.Child(ExportAovs)
     import_render_settings = flow.Child(ImportRenderSettings)
     export_render_settings = flow.Child(ExportRenderSettings)
+
+    def _update_flow_data(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        shot = self.get_task().get_shot()
+        pipe_cameras = shot.get_cameras()
+
+        cameras = maya_utils.get_cameras(pipe_cameras)
+        cameras += maya_utils.get_user_cameras()
+        self.get_task().maya_camera_names.set(
+            list(set(maya_utils.cmds.listRelatives(cameras, parent=True) or []))
+            + ["persp"]
+        )
+        print(self.get_task().maya_camera_names.get())
+
+        layers = dict()
+        for layer in maya_utils.cmds.ls(type="renderLayer"):
+            layers[maya_utils.mel.eval("renderLayerDisplayName " + layer)] = layer
+
+        self.get_task().maya_render_layers.set(layers)
+        print(self.get_task().maya_render_layers.get())
 
     def on_maya_load(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -175,6 +198,12 @@ class MayaLightingContext(MayaContext):
             from smks_studio.flow.common.dcc_scripts.maya import arnold
             maya_utils.cmds.loadPlugin("mtoa")
             arnold.set_as_current_renderer()
+
+        self._update_flow_data()
+
+    def on_maya_save(self):
+        self._update_flow_data()
+
 
 
 class MayaPreLightingWork(MayaWork):
@@ -225,19 +254,23 @@ class MayaPreLightingWork(MayaWork):
         from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked, MayaActorGPUBaked
         from smks_studio.flow.burrow.project.asset import CameraAsset
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        import os
         if isinstance(input, ProductRefInput):
             product = input.product.get()
 
             if isinstance(product, MayaActorAnimBaked):
                 namespace = product.namespace.get()
-                product_path = product.get_direct_read_path()
+                product_path = product.get_direct_read_path().replace("\\", "/")
                 # Check if a corresponding render actor exists in inputs
 
                 asset = product.asset_from.get()
                 parent = self.make_parent_object_from_asset(asset)
                 if not isinstance(product.asset_from.get(), CameraAsset):
                     render_actor = asset.get_render_actor()
-
+                    if not os.path.exists(render_actor.get_direct_read_path()):
+                        raise RuntimeError("Asset {} has no RenderActor".format(
+                            asset.name())
+                        )
                     new_nodes = maya_utils.import_file(
                         render_actor.get_direct_read_path(),
                         namespace=namespace,
@@ -296,10 +329,61 @@ class MayaPreLightingWork(MayaWork):
                     maya_utils.cmds.parent(namespace_gpu_root, namespace_dict["parent"])
 
 
+class MayaLightingRenderSubmitGroup(MayaRenderSubmitGroup):
+    _work = flow.Parent()
+
+    def get_render_file_object(self):
+        try:
+            self._work.file.get_direct_read_path()
+        except:
+            raise RuntimeError("Cannot find valid version of %s" % self._work.file.path_basename())
+        return self._work.file
+
+    def get_task(self):
+        return self._task
+
+    def get_render_folders(self):
+        """
+        :return: task, let's task manage render folders
+        """
+        return self._task
+
+    def get_dept(self):
+        return "Lighting"
+
+    def get_default_extension(self):
+        return self.root().project().get_settings().rendering.extension.get()
+
+    def get_environment(self, scene_object):
+        return scene_object.maya_edit.get_environment()
+
+    def get_project_path(self):
+        return ''
+
+    def get_on_render_start_callback_oid(self):
+        return "{}/on_render_start".format(self._task.oid())
+
+    def get_on_render_end_callback_oid(self):
+        return "{}/on_render_end".format(self._task.oid())
+
+    def get_job_prefix(self):
+        shot = self.get_shot()
+        return "{}_{}/".format(
+            shot.get_film().name(), shot.name()
+        )
+
+
 class MayaLightingWork(MayaPreLightingWork):
     _shot = flow.Parent(4)
     _task = flow.Parent(2)
     _maya_context = flow.Child(MayaLightingContext)
+    dispatcher = flow.Child(MayaLightingRenderSubmitGroup)
+    submit = SmksRelative(default_type=flow.Action)
+
+    def get_child_relative_oid(self, relation):
+        if relation is MayaLightingWork.submit:
+            return self.dispatcher.submit.oid()
+        return super(MayaLightingWork, self).get_child_relative_oid(relation)
 
     def get_maya_settings(self):
         settings = self._task.get_settings().maya.as_dict()
@@ -336,3 +420,6 @@ class MayaLightingWork(MayaPreLightingWork):
                 from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
                 maya_utils.add_reference(product.get_direct_read_path())
 
+    def on_validate(self, file):
+        super(MayaLightingWork, self).on_validate(file)
+        return dict(next_action=self.dispatcher.submit.oid())

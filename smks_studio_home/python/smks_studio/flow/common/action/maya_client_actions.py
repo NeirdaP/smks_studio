@@ -870,7 +870,7 @@ class MayaContext(flow.Object):
         return self._work
 
 
-class AddToBKSNAction(flow.Action):
+class AddToSelectionSetAction(SmksAction):
     ICON = 'selection_set_add'
     _scene = flow.Parent(2)
 
@@ -878,18 +878,42 @@ class AddToBKSNAction(flow.Action):
         return False
 
     def run(self, button):
-        if self.get_bksn_set_name():
-            _do_add_selection_to_set(self.get_bksn_set_name())
+        if self.get_selection_set_name():
+            _do_add_selection_to_set(self.get_selection_set_name())
         else:
             self.message.set("This asset is not bakable")
             return self.get_result(close=False)
         return self.get_result(close=True)
 
-    def get_bksn_set_name(self):
+    def get_selection_set_name(self):
+        raise NotImplementedError()
+
+
+class AddToRenderActorAction(AddToSelectionSetAction):
+
+    def get_selection_set_name(self):
+        return self._scene.asset.get_render_actor_set_name()
+
+
+class AddToBKSNAction(AddToSelectionSetAction):
+
+    def get_selection_set_name(self):
         return self._scene.asset.get_bksn_set_name()
 
 
-class RemoveFromBKSNAction(flow.Action):
+class AddToPoseOutputAction(AddToSelectionSetAction):
+
+    def get_selection_set_name(self):
+        return self._scene.asset.get_pose_output_set_name()
+
+
+class AddToAdditionalOutputAction(AddToSelectionSetAction):
+
+    def get_selection_set_name(self):
+        return self._scene.asset.get_additional_output_set_name()
+
+
+class RemoveFromSetAction(SmksAction):
     ICON = 'selection_set_remove'
 
     _scene = flow.Parent(2)
@@ -898,15 +922,39 @@ class RemoveFromBKSNAction(flow.Action):
         return False
 
     def run(self, button):
-        if self.get_bksn_set_name():
-            _do_remove_selection_from_set(self.get_bksn_set_name())
+        if self.get_selection_set_name():
+            _do_remove_selection_from_set(self.get_selection_set_name())
         else:
             self.message.set("This asset is not bakable")
             return self.get_result(close=False)
         return self.get_result(close=True)
 
-    def get_bksn_set_name(self):
+    def get_selection_set_name(self):
+        raise NotImplementedError()
+
+
+class RemoveFromRenderActorAction(RemoveFromSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_render_actor_set_name()
+
+
+class RemoveFromBKSNAction(RemoveFromSetAction):
+
+    def get_selection_set_name(self):
         return self._scene.asset.get_bksn_set_name()
+
+
+class RemoveFromAdditionalOutput(RemoveFromSetAction):
+
+    def get_selection_set_name(self):
+        return self._scene.asset.get_additional_output_set_name()
+
+
+class RemoveFromPoseOutputAction(RemoveFromSetAction):
+
+    def get_selection_set_name(self):
+        return self._scene.asset.get_pose_output_set_name()
+
 
 
 class AddToStaticBKSNAction(flow.Action):

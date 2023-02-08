@@ -7,6 +7,7 @@ import logging
 import os
 import re
 from math import floor
+from collections import defaultdict
 
 from smks_studio.utils.file import (
     copy_file, UPDATE_IF_EXISTS
@@ -1165,7 +1166,7 @@ def filter_objects(content, all_descendants=True, object_types=None):
     if object_types:
         content = [obj for obj in content if
                    cmds.listRelatives(obj, s=True)
-                   and cmds.objectType(cmds.listRelatives(obj, s=True)[0]) in object_types]
+                   and cmds.objectType(cmds.listRelatives(obj, s=True, fullPath=True)[0]) in object_types]
 
     return content
 
@@ -1297,14 +1298,88 @@ def merge_alembic(alembic_path, merge_list):
     :return:
     """
     import maya.mel as mel
-    cmd = 'AbcImport -mode import -connect "'
 
+    temp_group_name = "alembic_import_tmp"
+    temp_node = "temp_alembic_node"
+    cmds.createNode("addDoubleLinear", n=temp_node)
+    cmds.group(n=temp_group_name, em=True, w=True)
+    cmd = 'AbcImport -mode import -reparent "|{}" "{}";'.format(temp_group_name, alembic_path)
+
+    alembic_node = mel.eval(cmd)
+    transforms = cmds.listRelatives(temp_group_name, ad=True, type="transform", f=True)
+    data_dict = {"transforms": defaultdict(dict), "connections": defaultdict(dict)}
+
+    # If the imported content of the alembic has no connection with alembic node,
+    # alembic node is not created
+
+    if alembic_node:
+        # Connect a temp node to the alembic node, so it's not deleted automatically
+        # by Maya if it has no more connection at some point in the process
+        cmds.connectAttr("{}.speed".format(alembic_node), "{}.input1".format(temp_node))
+
+        # Get all connections from alembic node
+        plugs = cmds.listConnections(alembic_node, s=False, sh=True, p=True, scn=True)
+
+        for destination_plug in plugs:
+            destination_node = destination_plug.split(".")[0].split("|")[-1]
+            source_plug = cmds.listConnections(destination_plug, s=True, d=False, p=True, scn=True)[0]
+            destination_plug_real_name = destination_plug.split("|")[-1]
+            data_dict["connections"][destination_node][source_plug] = destination_plug_real_name
+
+    # Get all transforms data
+    for transform in transforms:
+        transform_real_name = transform.split("|")[-1]
+        for attr in ("t", "r", "s"):
+            for axis in ("x", "y", "z"):
+                plug = "{}.{}{}".format(transform, attr, axis)
+                # Skip if they have connections from the alembic node
+                if cmds.listConnections(plug, s=True, d=False):
+                    continue
+                value = cmds.getAttr(plug)
+                plug_real_name = plug.split("|")[-1]
+                data_dict["transforms"][transform_real_name][plug_real_name] = value
+
+        # Get Visibility
+        plug = "{}.v".format(transform)
+        if cmds.listConnections(plug, s=True, d=False):
+            continue
+        value = cmds.getAttr(plug)
+        plug_real_name = plug.split("|")[-1]
+        data_dict["transforms"][transform_real_name][plug_real_name] = value
+
+    # Remove all nodes imported by the alembic
+    cmds.delete(temp_group_name)
+
+    # Now inject data in the target merge_list
+    # First we add shapes of meshes from the merge_list (if not already in there)
+    merge_list_with_shapes = []
     for obj in merge_list:
-        cmd += obj + " "
+        merge_list_with_shapes.append(obj)
+        if cmds.objectType(obj) == "transform":
+            shapes = cmds.listRelatives(obj, s=True)
+            for shape in shapes:
+                if shape not in merge_list:
+                    merge_list_with_shapes.append(shape)
 
-    cmd += '" "{}"'.format(alembic_path)
+    for obj in merge_list_with_shapes:
+        found = False
+        # Apply transforms
+        if data_dict["transforms"].get(obj):
+            found = True
+            for attr, value in data_dict["transforms"][obj].items():
+                cmds.setAttr(attr, value)
 
-    mel.eval(cmd)
+        # Apply connections
+        if data_dict["connections"].get(obj):
+            found = True
+            for source, destination in data_dict["connections"][obj].items():
+                cmds.connectAttr(source, destination, force=True)
+
+        if not found:
+            print("{} not found in alembic, skipping".format(obj))
+
+    if cmds.objExists(temp_node):
+        cmds.delete(temp_node)
 
 
 def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=None, group=None):
@@ -2594,6 +2669,10 @@ def repath_all_with_smart_paths():
 
 def get_camera(name, type="camera"):
     return cmds.ls(name, type=type)[0]
+
+
+def get_cameras(name, type="camera"):
+    return cmds.ls(name, type=type)
 
 
 def get_user_cameras():

@@ -626,11 +626,6 @@ class Products(SmksMap, FolderMixin):
         product.main_source.set(input)
         return product
 
-    def get_product_name(self, basename, object_type):
-        if object_type and not basename.endswith(object_type.TYPENAME):
-            basename = "{}_{}".format(basename, object_type.TYPENAME)
-        return basename.replace("-", "_")
-
     def add(self, basename, object_type=None, main_source=None):
         if not basename:
             basename = self._task.get_default_product_name()
@@ -643,7 +638,7 @@ class Products(SmksMap, FolderMixin):
         family_to_camel = object_type.TYPENAME[0].lower() + object_type.TYPENAME[1:]
 
         basename = "{}-{}_{}".format(
-            self._asset.files_prefix(),
+            basename,
             family_to_camel,
             self._task.TASK_SHORT_TYPE,
         )

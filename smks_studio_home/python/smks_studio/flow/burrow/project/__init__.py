@@ -64,7 +64,6 @@ def register_products():
     ProductTask.register_product_file_class(TexturesFolderProduct)
     ProductTask.register_product_file_class(RenderProduct)
     ProductTask.register_product_file_class(MayaProduct)
-    ProductTask.register_product_file_class(RigProduct)
     ProductTask.register_product_file_class(BlenderProduct)
 
 
@@ -265,7 +264,7 @@ class CommonResourceJsonFile(JsonFile):
         self._map.remove(self.name())
 
 
-class RenderManAovs(CommonResourceJsonFile):
+class MayaAov(CommonResourceJsonFile):
     ICON = "renderman"
 
 
@@ -295,12 +294,35 @@ class MayaRenderSettingsMap(JsonMap):
         return MayaRenderSettings
 
 
-class RenderManAovsMap(SmksMap, FolderMixin):
+class DropMayaAov(flow.ConnectAction):
+    _aovs_map = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        dropable_objects = [o for o in objects
+                            if isinstance(o, MayaAov) and not o.oid().startswith(self._aovs_map.oid())]
+        if not dropable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
+        return "Add {}".format(', '.join(labels))
+
+    def run(self, objects, urls):
+        for o in objects:
+            if not o.oid().startswith(self._aovs_map.oid()):
+                new_aov = self._aovs_map.add(o.name())
+                new_aov.add_to_versioning()
+                shutil.copyfile(o.get_direct_read_path(), new_aov.get_direct_write_path())
+                new_aov.do_publish("", True)
+        self._aovs_map.touch()
+
+
+class MayaAovsMap(SmksMap, FolderMixin):
     ICON = "renderman"
+
+    _drop_aov = flow.Child(DropMayaAov)
 
     @classmethod
     def mapped_type(cls):
-        return RenderManAovs
+        return MayaAov
 
     def columns(self):
         return["Name", "Description"]
@@ -347,7 +369,7 @@ class CommonResources(SmksObject, FolderMixin):
                 "render_settings": JsonCommonResource
             },
             render_software.MAYA: {
-                "aov_library": RenderManAovsMap,
+                "aov_library": MayaAovsMap,
                 "render_settings": MayaRenderSettingsMap
             }
         }

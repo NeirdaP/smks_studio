@@ -435,6 +435,7 @@ class Shot(TasksGroupTask):
     extra_resources = flow.Child(ExtraResources)
     clone_shot = flow.Child(CloneShotAction)
 
+
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenShotProdTracker).ui(
             tooltip="Open the shot in the current production tracker")
@@ -743,15 +744,15 @@ class Shot(TasksGroupTask):
 
         casting_camera = self.find_casting_camera()
         if casting_camera:
-            cameras.append("{}:*Shape".format(casting_camera.namespace.get()))
+            cameras.append("::{}:*Shape".format(casting_camera.namespace.get()))
         camera_task = self.get_task_of_type(CameraTask)
         if camera_task:
             registered_cams = camera_task.scene_cameras.get()
             cameras += [
-                           "*%s*:%s" % (self.name(), camera.split(':')[-1]) for camera in registered_cams  # maya cam
-                       ] + [
-                           "%s" % (camera.split(':')[-1]) for camera in registered_cams  # blender cam
-                       ]
+               "*%s*:%s" % (self.name(), camera.split(':')[-1]) for camera in registered_cams  # maya cam
+            ] + [
+               "%s" % (camera.split(':')[-1]) for camera in registered_cams  # blender cam
+            ]
         return cameras
 
     def reset_tasks_types(self):
@@ -1094,7 +1095,7 @@ class GlobalSettings(SmksObject):
     """
     ICON = "settings"
 
-    shots_start_frame = flow.Param(None)
+    shots_start_frame = flow.Param(1001)
     bake_start_frame = flow.Param(None)
     bake_samples = flow.Param(1)
     simulation_preroll = flow.Param(101)
