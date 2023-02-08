@@ -96,11 +96,6 @@ class SmksMapFieldTree(MapFieldTree):
         elif len(args) >= 2:
             self._size_hint = QtCore.QSize(args[0], args[1])
 
-    def sizeHint(self):
-        if not self._size_hint.isNull() and self._size_hint.isValid():
-            return self._size_hint
-        return super(SmksMapFieldTree, self).sizeHint()
-
     def set_items(self, items):
         for oid, row in items:
             if not oid or not row:

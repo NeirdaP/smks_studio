@@ -79,3 +79,7 @@ $ python -m smks_studio.gui.configurable_gui --host 192.168.1.215 --port 6379 --
 ```
 
 It will connect to the Redis database and launch the interface.
+
+## Contributing
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md)

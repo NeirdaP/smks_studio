@@ -7,12 +7,12 @@ from smks_studio.flow.common.file.fbx import FBXScene
 from . import BlenderProduct
 
 
-class BlenderSurfacing(BlenderProduct):
-    FAMILY = 'Surfacing'
+class BlenderTexturing(BlenderProduct):
+    TYPENAME = 'Texturing'
 
 
 class BlenderFBXforSubstance(BlenderProduct):
-    FAMILY = 'ForSubstanceExport'
+    TYPENAME = 'ForSubstanceExport'
 
     def __init__(self, parent, name):
         super(BlenderFBXforSubstance, self).__init__(parent, name)

@@ -168,7 +168,8 @@ def load_source_as_module(source, module_name, import_it=True):
         except:
             module = __import__(module, locals={"__path__": source})
 
-    sys.modules[module_name] = module
+    if module_name not in sys.modules:
+        sys.modules[module_name] = module
 
     sys.path.remove(path)
     return module

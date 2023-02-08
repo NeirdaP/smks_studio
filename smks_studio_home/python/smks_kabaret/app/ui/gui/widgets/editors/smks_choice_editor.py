@@ -20,6 +20,11 @@ class SmksChoiceEditor(ChoiceValueEditor):
         self.view().setCursor(QtGui.QCursor(QtCore.Qt.PointingHandCursor))
         self.setCursor(QtGui.QCursor(QtCore.Qt.PointingHandCursor))
 
+    def eventFilter(self, source, event):
+        if event.type() == QtCore.QEvent.Wheel:
+            return True
+        return super(SmksChoiceEditor, self).eventFilter(source, event)
+
     def apply(self):
         """
         Applies the value returned by self.get_edited_value() using
@@ -121,8 +126,7 @@ class SmksChoiceEditor(ChoiceValueEditor):
         painter.drawComplexControl(QtWidgets.QStyle.CC_ComboBox, option)
 
         # Get background color
-        text_background_color = self.currentData(QtCore.Qt.BackgroundRole)
-
+        text_background_color = self.itemData(self.currentIndex(), QtCore.Qt.BackgroundRole)
         draw_text(painter, option, self.currentText(), text_background_color, text_margin)
 
     def sizeHint(self):

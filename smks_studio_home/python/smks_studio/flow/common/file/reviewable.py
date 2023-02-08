@@ -2,19 +2,21 @@
 # .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
-import logging
 import os
+import logging
 
 from kabaret import flow
 
+from ..file.file import Folder
 from smks_studio.flow.common.action.images import PDPlayer
 from smks_studio.flow.common.action.video import ConvertVideoAction, ConvertVideo
+
 from .image import InputSpaceChoice, DeliverySpaceChoice, ColorSpaceConvertAction
 from .krita import KritaDocument
-from ..file.file import Folder
 
 
 class FolderReview(KritaDocument):
+
     _folder = flow.Parent(1)
 
     def path_dirname(self):
@@ -29,6 +31,7 @@ class FolderReview(KritaDocument):
 
 
 class ReviewsFolder(Folder):
+
     _folder = flow.Parent(1)
     open = flow.Child(PDPlayer)
 
@@ -179,8 +182,8 @@ class ExportSequenceAction(ConvertVideoAction):
         images = glob.glob(glob_path)
 
         ColorSpaceConvertAction.export_files(images, export_converted_path,
-                                             self.colorspace.input_space.get(),
-                                             self.colorspace.output_space.get(), environ)
+                                       self.colorspace.input_space.get(),
+                                       self.colorspace.output_space.get(), environ)
         images = glob.glob(os.path.join(export_converted_path, os.path.basename(glob_path)))
         working_dir = export_converted_path
 
@@ -252,13 +255,6 @@ class ReviewableFolder(Folder):
     def get_edit_action(self):
         return self.explore
 
-    def get_context_node(self):
-        from smks_kabaret.utils import find_attr_in_parents
-        get_context_node = find_attr_in_parents(self, "get_context_node")
-        if get_context_node:
-            return get_context_node()
-        return None
-
     def make_key_from_layer(self, layer_name):
         prefix = self.name()
 
@@ -296,17 +292,16 @@ class ReviewableFolder(Folder):
                         if start > 0 and end > 0:
                             frame_data = data.get("frame_data", dict())
                             original_start = min((int(frame) for frame in frame_data))
-                            frame_data = dict(
-                                (frame, f_data) for frame, f_data in frame_data.items() if start < int(frame) < end)
+                            frame_data = dict((frame, f_data) for frame, f_data in frame_data.items() if start < int(frame) < end)
                             data["frame_data"] = frame_data
                             sounds = data.get("sounds", [])
                             data["sounds"] = []
                             for sound in sounds:
-                                if start <= float(sound["offset"] + original_start) < end:
+                                if start <= float(sound["offset"]+original_start) < end:
                                     print(start, float(sound["offset"] + original_start), end, sound)
-                                    sound["offset"] -= (start - original_start)
+                                    sound["offset"] -= (start-original_start)
                                     data["sounds"].append(sound)
-                            data["frame_count"] = (end - start) + 1
+                            data["frame_count"] = (end-start) + 1
                             data["end"] = end
                             data["start"] = start
 
@@ -375,7 +370,7 @@ class ReviewableFolder(Folder):
                 if size < 10000:
                     continue
                 if i > 5:
-                    average_size = total_size / (i + 1)
+                    average_size = total_size / (i+1)
                     if size < average_size * 0.5:
                         continue
                 total_size += size
@@ -388,12 +383,12 @@ class ReviewableFolder(Folder):
             raise RuntimeError("Cannot find any images/frames")
 
         frames = sorted(frames)
-        for i in range(len(frames) - 1):
-            for j in range(frames[i] + 1, frames[i + 1]):
+        for i in range(len(frames)-1):
+            for j in range(frames[i]+1, frames[i+1]):
                 invalid.append(j)
         return invalid
 
-    def update_products_list(self, version=None):
+    def update_products_list(self, version=None, ensure_valid=True):
         import math
         from smks_studio.utils.file import is_image, file_size
         from smks_studio.flow.common.file import seq_matcher
@@ -437,6 +432,9 @@ class ReviewableFolder(Folder):
         for i, file in enumerate(sorted(files)):
             basename = os.path.basename(file)
             if is_image(file):
+                match = matcher.search(file)
+                if not match:
+                    continue
                 size = file_size(file)
                 if size < 1000:
                     warnings.append("%s weights %sKo !" % (file, size / 1000))
@@ -444,21 +442,19 @@ class ReviewableFolder(Folder):
                     sizes.append(size)
                 if i > 5:
                     average_size = sum(sizes) / (i + 1)
-                    variance = math.sqrt(sum(pow(size - average_size, 2) for size in sizes) / (i + 1))
+                    variance = math.sqrt(
+                        sum(pow(size - average_size, 2) for size in sizes) / (i + 1))
                     if size + variance < average_size * 0.25:
                         warnings.append("%s weights %sKo !" % (file, size / 1000))
-                match = matcher.search(file)
-                if match:
-                    basename = basename.split(match.group(), 1)[0]
-                    frame = int(match.group(2))
-                    key = self.make_key_from_layer(basename)
-                    frames.append(frame)
-                    if key not in products:
-                        products[key] = (basename, file, frame, frame, self.oid())
-                    else:
-                        product = products[key]
-                        products[key] = (
-                        basename, product[1], min(frame, product[2]), max(frame, product[3]), self.oid())
+                basename = basename.split(match.group(), 1)[0]
+                frame = int(match.group(2))
+                key = self.make_key_from_layer(basename)
+                frames.append(frame)
+                if key not in products:
+                    products[key] = (basename, file, frame, frame, self.oid())
+                else:
+                    product = products[key]
+                    products[key] = (basename, product[1], min(frame, product[2]), max(frame, product[3]), self.oid())
             else:
                 key = self.make_key_from_layer(basename)
                 products[key] = (basename, file, -1, -1, self.oid())
@@ -467,9 +463,9 @@ class ReviewableFolder(Folder):
             self._products_info.set(products)
 
         frames = sorted(frames)
-        for i in range(len(frames) - 1):
-            for j in range(frames[i] + 1, frames[i + 1]):
-                warnings.append("frame {} is missing".format(j))
+        for i in range(len(frames)-1):
+            for j in range(frames[i]+1, frames[i+1]):
+                warnings.append("frame %s is missing" % j)
 
         if warnings:
             logging.getLogger("kabaret.smks_studio.image").warning(
@@ -552,21 +548,23 @@ class ReviewableFolder(Folder):
                 product[1] = product[1].replace(root, revision_root)
         return product
 
-    def products(self, direct_path=False, update=False):
+    def products(self, direct_path=False, update=False, ensure_valid=True):
         """
         :return: dict of layer_name: [layer_name, first_frame_path, start, end, oid]
         """
         if not self._products_info.get() and update:
             try:
-                self.update_products_list()
+                self.update_products_list(ensure_valid=ensure_valid)
             except Exception as e:
                 print(e)
                 return dict()
 
         products = self._products_info.get()
         if direct_path:
-            valid_root = os.path.abspath(self.get_direct_read_path())
-            revision_root = os.path.abspath(self.get_direct_read_path(revision_path=True))
+            valid_root = os.path.abspath(self.get_direct_read_path(ensure_valid=ensure_valid))
+            revision_root = os.path.abspath(self.get_direct_read_path(
+                revision_path=True, ensure_valid=ensure_valid)
+            )
             for key in products:
                 product = products[key][1]
                 if valid_root in product:

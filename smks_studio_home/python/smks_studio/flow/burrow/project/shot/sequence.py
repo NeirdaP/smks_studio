@@ -1,21 +1,21 @@
 import logging
+
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksMap, SmksAction, SmksConnection
-from smks_studio.flow.common.action.edit_action import ExploreEditAction
-
-from smks_studio.flow.common.file.path import FolderMixin
-
-from smks_studio.flow.burrow.project.shot import Shots, Shot, ShotCasting, ShotTasks, ShotStatus, LayoutTask, CameraTask, \
-    AnimTask, ConfoAnimTask, BlenderLightingTask, CompTask
-from smks_studio.flow.burrow.project.shot import Montage
-from smks_studio.flow.common.task import OpenProdTracker
-from smks_studio.flow.common.task.tasks import TasksGroupTask
-from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from smks_kabaret.flow import indexed_relation
-from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue, ConnectToProdTrackerAction
 from smks_studio.flow.burrow.project.asset import CameraAsset, MayaAnimActor
+from smks_studio.flow.burrow.project.shot import Montage
+from smks_studio.flow.burrow.project.shot import Shots, Shot, ShotCasting, ShotTasks, ShotStatus, LayoutTask, \
+    CameraTask, \
+    CompTask
+from smks_studio.flow.common.action.edit_action import ExploreEditAction
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.task import OpenProdTracker
+from smks_studio.flow.common.task.tasks import TasksGroupTask
+from smks_studio.utils.flow_utils import ActionMirror
 
 
 class RemoveThisSequenceAction(SmksAction):
@@ -165,7 +165,7 @@ class MakeMayaCamerasJob(MayaLocalJob):
 
         bake_path = tempfile.NamedTemporaryFile(suffix="camera_bake.abc", delete=False).name
 
-        worker.set_progress(1, 2+len(shots), "Init Camera Scene")
+        worker.set_progress(1, 2 + len(shots), "Init Camera Scene")
         cameras = self.make_camera_scene(worker, cam_actor_path, bake_path)
 
         for i, shot in enumerate(shots):
@@ -231,11 +231,9 @@ class MakeMayaCamerasJobs(SingleRunningJobs):
 
 
 class Sequence(TasksGroupTask):
-
     TYPENAME = "Sequence"
 
     SHOT_TYPE = 'Shot'
-    SHOT_SHORT_TYPE = ''
     ICON = 'sequence'
     FOLDER = ''
 
@@ -277,11 +275,10 @@ class Sequence(TasksGroupTask):
             "Compositing": CompTask
         }
 
-        if not self.sequence_camera.get():
-            self.sequence_camera.set(self.root().project().assets.get_default_cam())
 
     def get_sequence_camera(self):
-        return self.sequence_camera.get()
+        if not self.sequence_camera.get():
+            self.sequence_camera.set(self.root().project().assets.get_default_cam())
 
     def get_task_order(self, task):
         return Shot.TASKS_ORDER.get(task.__class__, 50) + (1 if 'confo' in task.name().lower() else 0)
@@ -318,7 +315,7 @@ class Sequence(TasksGroupTask):
         return self.task_types
 
     def files_prefix(self):
-        return '%s_%s' % (self.film.name(), self.name())
+        return "{}_{}".format(self.root().project().name(), self.name())
 
     def get_sequence_shots(self, get_sorted=True):
         shots = self.shots.mapped_items()
@@ -496,7 +493,6 @@ class CreateSequenceAction(SmksAction):
 
 
 class Sequences(SmksMap, FolderMixin):
-
     ICON = 'sequence'
     project = flow.Parent()
     FOLDER = 'SHOTS'

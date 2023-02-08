@@ -1,0 +1,357 @@
+* {
+ color: palette(window-text);
+}
+
+QDialog {
+    background: palette(window);
+    padding: 15px;
+}
+
+/********** Button **************/
+
+QAbstractButton, QDialogButtonBox {
+    background: palette(button);
+    border-width: 1px;
+    border-style: solid;
+    border-color: palette(window-text);
+}
+
+MessageBox QPushButton {
+    height: 30px;
+    border-radius: 15px;
+}
+
+MessageBox {
+
+}
+/********** Fields **************/
+
+QTextEdit, QLineEdit, QComboBox, QSpinBox, QWidget QDateTimeEdit
+{
+    background-color: palette(base);
+    border: 1px solid palette(dark);
+    border-radius: 2px;
+    padding: 4px;
+    min-width: 100px;
+    max-width: 800px;
+}
+
+/*
+###############################
+		ComboBox
+###############################
+*/
+QComboBox
+{
+	background: palette(base);
+	border: 2px solid palette(dark);
+}
+QComboBox QAbstractItemView
+{
+	border: 1px solid palette(shadow);
+	border-top: none;
+}
+QComboBox QAbstractItemView::focus
+{
+	border: 1px solid palette(shadow);
+	border-top: none;
+}
+QComboBox:!editable
+{
+	border: 1px solid palette(dark);
+	padding: 5px;
+	text-align: center;
+}
+QComboBox:!editable:focus
+{
+	border: 1px solid palette(highlight);
+}
+
+/**********  Map  ***************/
+
+QAbstractViewItem, QAbstractScrollArea {
+    border: 0;
+    border-radius: 2px;
+}
+
+QHeaderView {
+    border-radius: 2px;
+}
+
+QHeaderView::section {
+     background-color: palette(mid);
+     padding: 4px;
+     border: none;
+     border-right: 1px solid palette(mid);
+     border-bottom: none;
+}
+
+/********** Menu **************/
+
+QMenu:item, QMenuBar::item {
+    padding: 2px 15px 2px 15px;
+    margin: 2px;
+    border-left: 2px solid transparent; /* reserve space for selection border */
+}
+
+QMenu:item:hover, QMenuBar:item:hover {
+    background: palette(highlight);
+    color: palette(highlighted-text)
+}
+
+QMenu:item:selected, QMenuBar:item:selected { /* when selected using mouse or keyboard */
+    background: palette(highlight);
+    color: palette(highlighted-text)
+}
+
+QMenu:item:pressed, QMenuBar:item:pressed {
+    background: palette(dark);
+    color: palette(text);
+}
+
+
+/********** Banner **************/
+
+QToolBar QLabel {
+    margin: 6px 3px;
+}
+
+QToolBar QLabel[image="true"] {
+    padding: -2px;
+    background-clip: border;
+    border-style: solid;
+    border-width: 3px;
+    border-color: palette(highlight);
+    background-color: palette(base);
+}
+
+QToolBar {
+    background-color: palette(midlight);
+    border-width: 0;
+    border-bottom: 4px solid;
+    border-color: palette(highlight);
+}
+
+/********** CheckBox **************/
+
+QCheckBox {
+    border-color: palette(dark);
+}
+
+QCheckBox::indicator {
+    width: 15px;
+    height: 15px;
+    border-radius: 0;
+    border-width: 1px;
+    border-style: solid;
+    border-color: palette(dark);
+}
+
+QCheckBox::indicator:unchecked {
+    background-color: palette(base);
+}
+
+QCheckBox::indicator:unchecked:hover {
+    border-color: palette(dark);
+    background-color: palette(midlight);
+}
+
+QCheckBox::indicator:checked {
+    background-color: palette(highlight);
+    image: url({icons.gui.checked-white});
+}
+
+QCheckBox::indicator:checked:hover {
+    border-color: palette(dark);
+    background-color: palette(midlight);
+}
+
+QCheckBox::indicator:indeterminate {
+    background-color: palette(highlight);
+    padding: 1px 5px;
+}
+
+/********** Dialog **************/
+
+QDialog, QWidget[dialog='true']
+{
+    color: palette(window-text);
+}
+
+/********** SubWindow **************/
+
+QDockWidget QMenuBar:item {
+    margin: 0;
+    border: none;
+}
+
+FlowPage {
+    margin: 0;
+    margin-bottom: 6px;
+    padding:0;
+}
+
+FlowPage NavigationBar {
+    color: palette(window-text);
+    border-style: solid;
+    border-bottom-width: 1px;
+    margin:0;
+}
+
+FlowPage NavigationBar QToolButton {
+    padding: 2px;
+    margin: 1px;
+    color: palette(window-text);
+}
+
+/************* Scrolling ***************/
+
+QScrollBar{
+    background:palette(base);
+}
+
+QScrollBar::add-page, QScrollBar::sub-page {
+    background: none;
+}
+
+QScrollBar:vertical{
+    background:palette(base);
+    width: 15px;
+    margin:0px;
+    padding: 10px 2px;
+}
+
+QScrollBar::handle:vertical{
+    min-width: 20px;
+    background-color: palette(button);
+    border: none;
+}
+
+QScrollBar::add-line:vertical{
+    height:10px;
+    width:10px;
+    background: palette(button);
+    subcontrol-position:bottom;
+    subcontrol-origin:padding ;
+}
+
+QScrollBar::sub-line:vertical{
+    height:10px;
+    width:10px;
+    background: palette(button);
+    subcontrol-position:top;
+    subcontrol-origin:margin;
+}
+
+QScrollBar:horizontal{
+    background:palette(base);
+    height:15px;
+    margin:0px;
+    padding: 1px 10px;
+}
+
+QScrollBar::handle:horizontal
+{
+    min-width: 20px;
+    background-color: palette(button);
+    border: none;
+}
+
+QScrollBar::add-line:horizontal
+{
+    height:10px;
+    width:10px;
+    background: palette(button);
+	subcontrol-position: right;
+	subcontrol-origin: margin;
+}
+
+QScrollBar::sub-line:horizontal
+{
+    height:10px;
+    width:10px;
+    background: palette(button);
+	subcontrol-position: left;
+	subcontrol-origin: margin;
+}
+
+
+QSlider::handle:horizontal{
+    border:0;
+}
+
+QSlider::handle:hover{
+    background:palette(highlight);
+}
+
+
+/********** SubWindow Form/Field **************/
+
+QTreeWidget {
+    margin: 0;
+    color: palette(window-text);
+    background: palette(window);
+}
+
+QTreeView[form_tree="true"]::item {
+    padding: 0px;
+}
+
+QTreeWidget::item:hover {
+    background: none;
+}
+QTreeWidget:hover {
+    background: none;
+}
+
+FlowView {
+}
+
+FlowView[current="true"] {
+    border: 1px solid palette(mid);
+}
+
+
+/********** SubWindow Title **************/
+
+/** Separator **/
+
+/********* Others *********/
+PopupMenu {
+    border: 1px solid palette(text);
+}
+
+PopupMenu QListWidget {
+    border: none;
+}
+
+PopupMenu QListWidget::item:hover {
+    background: palette(highlight);
+    color: palette(highlighted-text);
+}
+
+FlowView[current="true"] {
+    border: 1px solid palette(mid);
+}
+
+FlowView[current="false"] {
+    border: none;
+}
+
+/********* Tooltip **********/
+QToolTip{
+    border: 1px solid palette(mid);
+    background-color: palette(dark);
+}
+
+/********* ProgressBar **********/
+QProgressBar {
+    border: 2px solid palette(dark);
+    border-radius: 5px;
+    text-align: center;
+    background: palette(base);
+}
+
+QProgressBar::chunk {
+    background-color: palette(highlight);
+}

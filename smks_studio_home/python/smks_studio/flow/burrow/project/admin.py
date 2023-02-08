@@ -96,14 +96,14 @@ class InitializeProject(flow.Action):
         init all common resources, using the BASE_RESOURCES from SUPALIB
         """
         project = self.root().project()
-        lookdev_render_set = project.common_resources.lookdev_render_set
+        shading_render_set = project.common_resources.shading_render_set
         aov_library = project.common_resources.aov_library
         render_settings = project.common_resources.render_settings
-        lookdev_render_set_character = project.common_resources.lookdev_render_set_character
-        surfacing_base_file = project.common_resources.surfacing_base_file
+        shading_render_set_character = project.common_resources.shading_render_set_character
+        texturing_base_file = project.common_resources.texturing_base_file
 
-        for resource in [lookdev_render_set, aov_library, render_settings, lookdev_render_set_character,
-                         surfacing_base_file]:
+        for resource in [shading_render_set, aov_library, render_settings, shading_render_set_character,
+                         texturing_base_file]:
             resource.init_resource.run('')
 
     def run(self, button):
@@ -245,10 +245,11 @@ class ProdTrackerSettings(SmksObject):
     anim_cam_task_name = flow.Param("Polish Cam")
     compositing_task_name = flow.Param("Compositing")
     compositing_render_task_name = flow.Param("Render Compositing")
-    lookdev_task_name = flow.Param("Lookdev")
-    setup_task_name = flow.Param("Setup")
+    shading_task_name = flow.Param("Shading")
+    rig_task_name = flow.Param("Rig")
     modeling_task_name = flow.Param("Modeling")
-    surfacing_task_name = flow.Param("Surfacing")
+    texturing_task_name = flow.Param("Texturing")
+    animatic_task_name = flow.Param("Animatic")
 
     def __init__(self, parent, name):
         super(ProdTrackerSettings, self).__init__(parent, name)
@@ -275,10 +276,10 @@ class ProdTrackerSettings(SmksObject):
         from smks_studio.flow.burrow.project.shot.fx import FXTask
         from smks_studio.flow.burrow.project.shot.lighting import BlenderLightingTask
         from smks_studio.flow.burrow.project.shot.comp import CompTask
-        from smks_studio.flow.burrow.project.asset.lookdev import BlenderLookdevTask
-        from smks_studio.flow.burrow.project.asset.setup import SetupTask
+        from smks_studio.flow.burrow.project.asset.shading import BlenderShadingTask
+        from smks_studio.flow.burrow.project.asset.rig import RigTask
         from smks_studio.flow.burrow.project.asset.mod import ModTask
-        from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
+        from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
 
         task_dict = {
             self.layout_task_name.get(): LayoutTask.TYPENAME,
@@ -292,10 +293,10 @@ class ProdTrackerSettings(SmksObject):
             self.anim_cam_task_name.get(): AnimTask.TYPENAME,
             self.compositing_task_name.get(): CompTask.TYPENAME,
             self.compositing_render_task_name.get(): CompTask.TYPENAME,
-            self.lookdev_task_name.get(): BlenderLookdevTask.TYPENAME,
-            self.setup_task_name.get(): SetupTask.TYPENAME,
+            self.shading_task_name.get(): BlenderShadingTask.TYPENAME,
+            self.rig_task_name.get(): RigTask.TYPENAME,
             self.modeling_task_name.get(): ModTask.TYPENAME,
-            self.surfacing_task_name.get(): SurfacingTask.TYPENAME
+            self.texturing_task_name.get(): TexturingTask.TYPENAME
         }
 
         return task_dict.get(task_name)

@@ -2,6 +2,8 @@
 # .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
+import os
+
 try:
     from html import escape as html_escape
 except ImportError:
@@ -16,6 +18,35 @@ def error_message(message):
 
 def warning_message(message):
     return "<font color=%r>%s</font>" % (WARNING_COLOR, message)
+
+
+def basic_markdown_to_html(text):
+    from smks_studio.utils.file import replace_path, find_path
+    new_content = []
+    in_list = False
+    for line in text.split('\n'):
+        path = find_path(line)
+        if path:
+            line = line.replace(path, '<a href="{}" style="color:#05A5B5">{}</a>'.format(
+                os.path.dirname(path.replace('\\', '/')), path
+            ))
+            print(path, line)
+        if in_list:
+            if line.startswith(" * "):
+                new_content.append("<li>{}</li>".format(line[3:]))
+            else:
+                new_content.append(line)
+                new_content.append("</ul>")
+                in_list = False
+        else:
+            if line.startswith(" * "):
+                new_content.append("<ul>")
+                new_content.append("<li>{}</li>".format(line[3:]))
+                in_list = True
+            else:
+                new_content.append(line)
+                new_content.append("<br/>")
+    return ''.join(new_content)
 
 
 class HtmlInfoLine(object):

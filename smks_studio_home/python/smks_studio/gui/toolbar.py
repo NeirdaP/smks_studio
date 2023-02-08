@@ -358,16 +358,18 @@ class SmksSessionToolBar(SessionToolBar):
         maya_login = global_settings.get("maya_license_info")[1]
         lbl_maya_licence.setText("<i>"+maya_login+"</i>")
         #   Make it Selectable
-        text_flags = lbl_maya_licence.textInteractionFlags()
-        lbl_maya_licence.setTextInteractionFlags(text_flags | Qt.TextSelectableByMouse)
+        lbl_maya_licence.setTextInteractionFlags(
+            QtCore.Qt.TextSelectableByMouse | QtCore.Qt.TextSelectableByKeyboard
+        )
 
         # Maya Password Label
         lbl_maya_password = QLabel()
         maya_password = global_settings.get("maya_license_info")[3]
         lbl_maya_password.setText("<i>"+maya_password+"</i>")
         #   Make it Selectable
-        text_flags = lbl_maya_password.textInteractionFlags()
-        lbl_maya_password.setTextInteractionFlags(text_flags | Qt.TextSelectableByMouse)
+        lbl_maya_password.setTextInteractionFlags(
+            QtCore.Qt.TextSelectableByMouse | QtCore.Qt.TextSelectableByKeyboard
+        )
 
         clipboard_icon = resources.get_icon(('icons.gui', 'copy_clipboard'))
 
@@ -601,7 +603,7 @@ class SmksSessionToolBar(SessionToolBar):
     def change_font(self):
         settings = QtCore.QSettings()
         font = settings.value('font', QtWidgets.QApplication.font())
-        font, ok = QtWidgets.QFontDialog.getFont(font, self, "Change CSS")
+        ok, font = QtWidgets.QFontDialog.getFont(font, self, "Change Font")
         if ok:
             settings.setValue('font', font)
             StylesManager.get().get_style(SmksStyle.STYLE_NAME).update()

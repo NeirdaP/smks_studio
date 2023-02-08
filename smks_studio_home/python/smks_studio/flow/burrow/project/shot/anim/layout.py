@@ -2,10 +2,11 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
-import os
 import logging
+import os
 
 from kabaret import flow
+
 # smks_studio.flow.organ imports
 from smks_kabaret.flow import SmksAction
 from smks_studio.flow.burrow.products.maya import MayaProduct
@@ -17,6 +18,7 @@ from smks_studio.flow.burrow.products.maya.baked import (
 )
 from smks_studio.flow.burrow.products.maya.blast import MayaLayoutBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
+from smks_studio.flow.burrow.project.asset import CameraAsset
 from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask, AnimTask, BaseMayaAnimWork
 from smks_studio.flow.burrow.project.shot.anim.split import SplitMirror, SplitGroup
 from smks_studio.flow.burrow.work_files.maya import MayaWork
@@ -29,7 +31,6 @@ from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 
 
 class ShowKabaretEditShotAction(SmksAction):
-
     ICON = 'edit_shot'
 
     _task = flow.Parent()
@@ -41,7 +42,6 @@ class ShowKabaretEditShotAction(SmksAction):
 
 
 class ShowLayoutPlayBlastManager(ShowPlayBlastManager):
-
     _asset = flow.Parent(6)
     _task = flow.Parent(4)
     _work = flow.Parent(2)
@@ -81,7 +81,7 @@ class MayaLayoutWork(BaseMayaAnimWork):
             camera_parent = camera_parent[0]
         return camera_parent
 
-    def create_n_import_cameras(self, camera_parent, sequence_in,  worker):
+    def create_n_import_cameras(self, camera_parent, sequence_in, worker):
         """
         Run a job that initialize/reset all shots cameras, get the project default camera and make a scene with this for
         each shot. It will create a CameraTask and a CameraMayaProduct in each shot.
@@ -159,7 +159,7 @@ class MayaLayoutWork(BaseMayaAnimWork):
             utils.clear_sound_files()
 
         if not self.get_task().get_settings().global_settings.use_one_cam_per_sequence.get():
-            self.create_n_import_cameras(camera_parent, sequence_in,  worker)
+            self.create_n_import_cameras(camera_parent, sequence_in, worker)
         else:
             self.create_n_import_camera(camera_parent, messager)
 
@@ -175,6 +175,8 @@ class LayoutTaskTracker(TaskTracker):
 
 class LayoutTask(BaseAnimTask):
     TYPENAME = 'Layout'
+    TASK_SHORT_TYPE = "LYT"
+
     task_tracker = indexed_relation(flow.Child(LayoutTaskTracker), 1)
     edit_shot = flow.Child(ShowKabaretEditShotAction)
     split = flow.Child(SplitMirror)
@@ -219,7 +221,7 @@ class LayoutTask(BaseAnimTask):
             input = anim_task.inputs.add_input_from_product(product)
             work = anim_task.get_default_work(create=True)
             work.main_source.set(input)
-            if not os.path.isfile(work.file_path())\
+            if not os.path.isfile(work.file_path()) \
                     or anim_task.status.get() in ("TODO", "WTS"):
                 work.initialize(force=True, do_publish=True, do_validate=False)
 
@@ -230,11 +232,11 @@ class ConfoLayoutTask(LayoutTask):
     if destination of the split is set to Confo Layout
     Nothing changes from the LayoutTask for now, but we create a different class to make the process clearer.
     """
-    pass
+    TASK_SHORT_TYPE = "CFL"
 
 
 class MayaLayoutProduct(MayaProduct):
-    FAMILY = "LayoutProduct"
+    TYPENAME = "LayoutProduct"
 
     def _process_scene(self, job, worker):
         super(MayaLayoutProduct, self)._process_scene(job, worker)

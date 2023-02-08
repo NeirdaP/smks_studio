@@ -275,8 +275,10 @@ class VersionableInput(BaseInput, flow.InjectionProvider, FolderMixin):
 
     def __init__(self, parent, name):
         super(VersionableInput, self).__init__(parent, name)
+
         if not self.basename.get():
             self.basename.set(self.path_basename())
+
         if self.file._basename.get() != self.basename.get():
             self.file._basename.set(self.basename.get())
 

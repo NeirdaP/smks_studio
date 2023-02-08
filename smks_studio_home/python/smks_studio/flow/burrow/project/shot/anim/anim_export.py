@@ -6,23 +6,22 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
-import os
 import logging
+import os
 
 from kabaret import flow
+
 from smks_kabaret.flow import SmksAction, SmksObject
 from smks_kabaret.values.choices import SmksMultiChoice
-from smks_studio.flow.common.dispatcher import submit as muster_submit
+from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import (
-    MayaActorLayoutBaked, MayaActorAnimBaked, MayaActorGPUBaked, CameraBaked
+    MayaActorAnimBaked, MayaActorGPUBaked, CameraBaked
 )
-from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, PythonLocalJob
-
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
-
 from smks_studio.flow.burrow.project.asset import MayaAnimActor, MayaGPUActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-from smks_studio.flow.burrow.products.maya import MayaProduct
+from smks_studio.flow.common.dispatcher import submit as muster_submit
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, PythonLocalJob
 
 
 class BakeChoices(SmksMultiChoice):
@@ -43,7 +42,6 @@ class BakeChoices(SmksMultiChoice):
 
 
 class ExportAnimData(SmksAction):
-
     _task = flow.Parent(1)
     _shot = flow.Parent(3)
 
@@ -426,7 +424,6 @@ class SubmitExportAnimDataJob(RunJobAction):
 
 
 class ExportAnimDataJobs(SingleRunningJobs):
-
     submit = flow.Child(SubmitExportAnimDataJob)
 
     @classmethod
@@ -435,7 +432,7 @@ class ExportAnimDataJobs(SingleRunningJobs):
 
 
 class MayaAnimProduct(MayaProduct):
-    FAMILY = "AnimProduct"
+    TYPENAME = "AnimProduct"
     _anim = flow.Parent(2)
 
     def _process_scene(self, job, worker):
@@ -484,7 +481,7 @@ class MayaPreBakeProduct(MayaAnimProduct):
     The generation of this product also produce AnimProduct of the same task and export
     camera information
     """
-    FAMILY = 'PreBake'
+    TYPENAME = 'PreBake'
 
     parallel = flow.BoolParam(True)
 
@@ -601,7 +598,7 @@ class ForAfterEffectsProduct(MayaAnimProduct):
     This scene is destined for After Effects, where Laura can do whatever she does with it.
     Locators are named with a null_ prefix, this is mandatory for After Effects to recognize it
     """
-    FAMILY = "ForAfterEffects"
+    TYPENAME = "ForAfterEffects"
 
     def build(self, job, worker):
         import maya.cmds as cmds
@@ -697,4 +694,3 @@ class ForAfterEffectsProduct(MayaAnimProduct):
                 self.do_publish(message, validate)
 
         worker.set_progress(100, 100, "Done")
-
