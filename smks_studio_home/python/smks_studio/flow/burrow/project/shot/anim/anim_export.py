@@ -146,7 +146,7 @@ class BakeJobs(SingleRunningJobs):
 
 
 class BakeJob(MayaLocalJob):
-    _seq = flow.Parent(5)
+
     _task = flow.Parent(3)
     to_bake = flow.Param([])
     rescale = flow.BoolParam()
@@ -176,31 +176,17 @@ class BakeJob(MayaLocalJob):
         for n, namespace in enumerate(self.to_bake.get()):
 
             # INITIALIZE PRODUCT
-
-            if namespace == MayaActorGPUBaked.TYPENAME:
+            if namespace == MayaActorGPUBaked.FAMILY:
                 product_type = MayaActorGPUBaked
-                family_to_camel = product_type.TYPENAME[0].lower() + product_type.TYPENAME[1:]
-                product_name = "{}-{}_{}".format(
-                    self._seq.files_prefix(),
-                    family_to_camel,
-                    self._task.TASK_SHORT_TYPE,
-                )
+                product_name = self._task.get_shot().name()
             else:
                 product_type = MayaActorAnimBaked
-                family_to_camel = product_type.TYPENAME[0].lower() + product_type.TYPENAME[1:]
-                product_name = "{}_{}-{}_{}".format(
-                    self._seq.files_prefix(),
-                    namespace,
-                    family_to_camel,
-                    self._task.TASK_SHORT_TYPE,
-                )
+                product_name = "{}_{}".format(self._task.get_shot().name(), namespace)
 
             if product_name in [opt.name() for opt in self._task.outputs.mapped_items()]:
-                product = self._task.outputs.get_mapped(product_name)
-
+                product = self._task.outputs.get_mapped("%s-%s" % (product_name, product_type.FAMILY))
             else:
-                product = self._task.outputs.add(namespace, object_type=product_type)
-
+                product = self._task.outputs.add(product_name, object_type=product_type)
             product.main_source.set(source)
             product.namespace.set(namespace)
             product.file.add_to_versioning()
@@ -230,8 +216,6 @@ class BakeJob(MayaLocalJob):
         from smks_studio.flow.burrow.project.asset import CameraAsset
         meshes = []
         for product in products:
-            if not isinstance(product, MayaActorAnimBaked):
-                continue
             product.link_to_asset()
             if isinstance(product.asset_from.get(), CameraAsset):
                 continue
