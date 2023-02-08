@@ -1,4 +1,3 @@
-
 from kabaret import flow
 
 from smks_studio.flow.burrow.products.houdini import HoudiniProduct
@@ -14,7 +13,7 @@ class HoudiniFxBlastProduct(HoudiniProduct):
     Used in the Houdini Blast Manager to crate flipbook from Houdini
     https://www.sidefx.com/docs/houdini/render/flipbook.html
     """
-    FAMILY = "Blast"
+    TYPENAME = "Blast"
 
     ICON = 'sequence'
 

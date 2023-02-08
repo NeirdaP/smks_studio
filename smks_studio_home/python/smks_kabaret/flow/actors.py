@@ -759,10 +759,6 @@ class SettingsRoot(Root):
             ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
 
 
-class SmksHomeRoot(AbstractHomeRoot):
-    Home = flow.Child(SmksHome)
-
-
 class SmksFlow(Flow):
     """
     Override of Flow actor. This object is a controller which give essential information

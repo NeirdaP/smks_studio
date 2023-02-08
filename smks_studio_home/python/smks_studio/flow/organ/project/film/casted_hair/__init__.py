@@ -8,7 +8,7 @@ from .hair_scene import HairScene, InitHairSceneGroup, HairSceneTools
 from ..casted_task import CastedTask
 
 from smks_studio.flow.common.event_log import EventLog
-from smks_studio.utils.html import HtmlInfoLine
+from smks_studio.utils.html_parse import HtmlInfoLine
 
 
 class OnValidateParams(SmksObject):

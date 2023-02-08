@@ -2,20 +2,20 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
-from kabaret import flow
 import os
-from smks_studio.flow.burrow.products.images import TexturesFolderProduct
 
+from kabaret import flow
+
+from smks_kabaret.flow import indexed_relation
+from smks_studio.flow.burrow.products.images import TexturesFolderProduct
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.substance import SubstanceWork
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.product import Products
-from smks_kabaret.flow import indexed_relation
-
 from .asset_task import AssetProductTask
 
 
-class SurfacingProducts(Products):
+class TexturingProducts(Products):
 
     def columns(self):
         return ['Name', 'Type', 'Summary', 'Date', "Last Validate Version Optimized"]
@@ -39,19 +39,20 @@ class SurfacingProducts(Products):
             row["Last Validate Version Optimized"] = ""
 
 
-class SurfacingTaskTracker(TaskTracker):
+class TexturingTaskTracker(TaskTracker):
     def tracked_task_names(self):
         prod_tracker = self.root().project().admin.production_tracker
-        surfacing = prod_tracker.surfacing_task_name.get()
+        texturing = prod_tracker.texturing_task_name.get()
 
-        return [surfacing]
+        return [texturing]
 
 
-class SurfacingTask(AssetProductTask):
-    TYPENAME = 'Surfacing'
+class TexturingTask(AssetProductTask):
+    TYPENAME = 'Texturing'
+    TASK_SHORT_TYPE = 'TEX'
     ICON = 'shad'
-    outputs = flow.Child(SurfacingProducts)
-    task_tracker = indexed_relation(flow.Child(SurfacingTaskTracker), 1)
+    outputs = flow.Child(TexturingProducts)
+    task_tracker = indexed_relation(flow.Child(TexturingTaskTracker), 1)
 
     _asset = flow.Parent(2)
 

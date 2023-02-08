@@ -1,5 +1,5 @@
 """
-Surfacing Module
+Texturing Module
 """
 import os
 # lib imports
@@ -11,11 +11,11 @@ from smks_studio.flow.common.browsing.browser import Browser
 from .asset_task import AssetTask
 
 
-class SurfacingMapsFolder(Browser):
+class TexturingMapsFolder(Browser):
     _task = flow.Parent()
 
     def __init__(self, parent, name):
-        super(SurfacingMapsFolder, self).__init__(parent, name)
+        super(TexturingMapsFolder, self).__init__(parent, name)
         path = self.get_import_path() + '/textures_unity'
         os.makedirs(path)
 
@@ -31,11 +31,11 @@ class SurfacingMapsFolder(Browser):
             os.makedirs(self.get_root_path())
 
 
-class Surfacing(AssetTask):
-    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/surfacing"
+class Texturing(AssetTask):
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/texturing"
 
     ICON = 'shad'
 
     asset = flow.Parent(2)
 
-    maps = flow.Child(SurfacingMapsFolder)  # TODO: versionner les fichiers
+    maps = flow.Child(TexturingMapsFolder)  # TODO: versionner les fichiers
