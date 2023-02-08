@@ -8,7 +8,7 @@ import threading
 
 from kabaret import flow
 from kabaret.app import resources
-
+from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset

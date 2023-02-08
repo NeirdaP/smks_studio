@@ -10,7 +10,7 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Product
 
 
 class ModAlembic(Product):
-    TYPENAME = 'MeshExport'
+    TYPENAME = "MeshExport"
 
     export_origin = flow.Param("Maya").ui(editable=False)
     scale_info = flow.Param(1.0).ui(editable=False)

@@ -22,10 +22,26 @@ from ...work_files.maya.rig import MayaRigWork
 
 
 class MayaModAlembic(MayaAlembicBaked):
-    TYPENAME = 'MeshExport'
+    TYPENAME = "MeshExport"
 
     export_origin = flow.Param("Maya").ui(editable=False)
     scale_info = flow.Param(1).ui(editable=False)
+
+
+class MayaPoseOutputAlembic(MayaModAlembic):
+    TYPENAME = "PoseOutput"
+    SET_SUFFIX = "_pose_output"
+
+    def get_export_set_name(self):
+        return self.get_asset().get_pose_output_set_name()
+
+
+class MayaAdditionalOutputAlembic(MayaModAlembic):
+    TYPENAME = "AdditionalOutput"
+    SET_SUFFIX = "_additional_output"
+
+    def get_export_set_name(self):
+        return self.get_asset().get_additional_output_set_name()
 
 
 class RigProduct(MayaProduct):
@@ -310,10 +326,15 @@ class RigTask(AssetProductTask):
         return MayaRigWork
 
     def available_product_types(self):
-        return [MayaModAlembic, MayaAnimActor, MayaGPUActor, MayaGPUCacheActor]
+        return [MayaModAlembic,
+                MayaAnimActor,
+                MayaGPUActor,
+                MayaGPUCacheActor,
+                MayaPoseOutputAlembic,
+                MayaAdditionalOutputAlembic]
 
     def get_default_product_type(self):
-        return
+        return None
 
     def process_actors(self, actors, build=True):
         import time
@@ -331,7 +352,7 @@ class RigTask(AssetProductTask):
     def build_actors(self):
         import threading
 
-        actor_types = [MayaAnimActor, MayaGPUCacheActor, MayaGPUActor]
+        actor_types = [MayaAnimActor, MayaGPUCacheActor]
         actors = []
 
         for actor_type in actor_types:
@@ -347,8 +368,13 @@ class RigTask(AssetProductTask):
 
         if isinstance(product, MayaRigWork):
             # TODO: What to do with the Maya Layout Actor?
+            self.ensure_product_from_work(product, MayaAnimActor)
+            self.ensure_product_from_work(product, MayaGPUCacheActor)
+            self.ensure_product_from_work(product, MayaPoseOutputAlembic)
+            self.ensure_product_from_work(product, MayaAdditionalOutputAlembic)
 
-            self.build_actors()
+        if isinstance(product, MayaGPUCacheActor):
+            self.ensure_product_from_work(product, MayaGPUActor)
 
         self.works.touch()
 
@@ -399,7 +425,7 @@ class MayaLayoutActor(MayaActor):
     Maya actor which import RigProduct but clean it to get the less controllers and rig stuff
     It use NamingConvention.get_core_controllers() to get main controllers to keep
     """
-    FAMILY = 'ActorLayout'
+    TYPENAME = 'ActorLayout'
 
     def process_actor_dimension(self, meshes, worker):
         import maya.cmds as cmds
@@ -527,14 +553,14 @@ class MayaLayoutActor(MayaActor):
 
 
 class MayaAnimActor(MayaActor):
-    FAMILY = 'ActorAnim'
+    TYPENAME = 'ActorAnim'
 
 
 class MayaGPUActor(MayaActor):
     """
     Maya Actor which contains GPU Cache and setup it with main controllers WORLD, WALK, FLY
     """
-    FAMILY = 'ActorGPU'
+    TYPENAME = 'ActorGPU'
     products = flow.Parent()
 
     @classmethod
@@ -653,7 +679,7 @@ class MayaGPUCacheActor(MayaActor):
     """
     Alembic export
     """
-    FAMILY = 'ActorGPUCache'
+    TYPENAME = 'ActorGPUCache'
 
     @classmethod
     def type_name(cls):

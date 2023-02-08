@@ -26,7 +26,7 @@ def draw_text(painter, option, text, background_color=None, text_margin=0):
     text_color = QtCore.Qt.white
 
     if background_color:
-
+        background_color = QtGui.QColor(background_color)
         text_bounding_rect = painter.fontMetrics().boundingRect(text_rect, QtCore.Qt.AlignVCenter, text)
         color_rect_offset = painter.fontMetrics().xHeight()
         color_rect = text_bounding_rect.marginsAdded(QtCore.QMargins(color_rect_offset * 2,
@@ -35,11 +35,11 @@ def draw_text(painter, option, text, background_color=None, text_margin=0):
                                                                      color_rect_offset))
         # Draw Colored rounded rectangle
         painter.setPen(QtGui.QPen(QtCore.Qt.NoPen))
-        painter.setBrush(QtGui.QBrush(QtGui.QColor(background_color)))
+        painter.setBrush(QtGui.QBrush(background_color))
         painter.drawRoundedRect(color_rect, color_rect.height() / 2, color_rect.height() / 2)
 
         # Switch text color to black if luminance of text_background_color is too high
-        background_luminance = color_utils.get_luminance_from_hex(background_color)
+        background_luminance = background_color.lightness()/255.0
 
         if background_luminance >= 0.8:
             text_color = QtCore.Qt.black

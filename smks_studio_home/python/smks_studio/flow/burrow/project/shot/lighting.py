@@ -27,6 +27,7 @@ from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, B
 from smks_studio.flow.burrow.project.shot import CameraTask
 from smks_studio.flow.burrow.project.shot.shot_task import ShotDispatcherTask, ShotInputs
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
+from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
@@ -102,6 +103,8 @@ class BaseLightingTask(ShotDispatcherTask):
 
     inputs = copy_child(ShotProductTask.inputs, BaseLightingInputs).ui(show_filter=True)
     task_tracker = indexed_relation(flow.Child(LightingTaskTracker), 1)
+    maya_camera_names = flow.Param([]).ui(editable=False).ui(hidden=True)
+    maya_render_layers = flow.Param(dict()).ui(editable=False).ui(hidden=True)
 
     def allow_bab(self):
         return True
@@ -110,7 +113,6 @@ class BaseLightingTask(ShotDispatcherTask):
         return self.root().project().admin.production_tracker.lighting_render_task_name.get()
 
     def send_product_to_task(self, product, task_types=None):
-
         from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
         from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked
 
@@ -132,8 +134,18 @@ class BaseLightingTask(ShotDispatcherTask):
         Function called when dispatcher starts rendering
         :param int job_id: dispatcher's job id
         """
-        tracker_task = self.task_tracker.get_tracked_tasks()[0]
-        tracker_task.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
+        prod_tracker = self.root().project().production_tracker_client()
+
+        render_task_id = self.get_prod_tracker_render_id()
+
+        print(render_task_id)
+        try:
+            prod_tracker.post_task_comment(
+                render_task_id, "",
+                status=self.root().project().admin.task_statuses.rendering.get().upper()
+            )
+        except Exception as e:
+            print(e)
 
 
 class ConfoAnimTask(BaseLightingTask):
@@ -240,6 +252,8 @@ class ReinitRenderProductsAction(SmksAction):
 
 
 class MayaPreLightingTask(BaseLightingTask):
+    TASK_SHORT_TYPE = "PLT"
+
     TYPENAME = "PreLighting"
     ICON = "lighting"
 
