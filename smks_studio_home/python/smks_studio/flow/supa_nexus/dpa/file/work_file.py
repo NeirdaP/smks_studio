@@ -92,10 +92,13 @@ class InitializeAction(SmksAction):
 
     def get_buttons(self):
         path = self._work.file.path()
+        filename = os.path.basename(path)
         if os.path.isfile(path):
-            self.set_warning_message("The file %s already exists" % path, "Override it ?")
+            self.set_warning_message(
+                "The file {} already exists".format(filename), "Override it ?"
+            )
             return [self.CANCEL, self.FORCE]
-        self.message.set("Initialize %r" % path)
+        self.message.set("Initialize %r" % filename)
         return [self.CANCEL, self.OK]
 
     def run(self, button):

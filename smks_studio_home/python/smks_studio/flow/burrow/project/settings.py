@@ -165,8 +165,9 @@ class NamingConventionChoices(flow.values.ChoiceValue):
 
 
 class DCCChoice(flow.values.ChoiceValue):
-    def choices(self):
-        return ["BLENDER", "MAYA"]
+
+    CHOICES = ["MAYA", "BLENDER"]
+    DEFAULT = CHOICES[0]
 
 
 class GlobalSettings(SmksObject):
@@ -181,7 +182,7 @@ class GlobalSettings(SmksObject):
     ICON = "settings"
 
     naming_convention = flow.Param([], NamingConventionChoices)
-    main_dcc = flow.Param("", DCCChoice)
+    main_dcc = flow.Param(DCCChoice.DEFAULT, DCCChoice)
     shots_start_frame = flow.Param(None)
     bake_start_frame = flow.Param(None)
     bake_samples = flow.IntParam(1)

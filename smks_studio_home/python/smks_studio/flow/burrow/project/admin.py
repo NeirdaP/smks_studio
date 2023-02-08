@@ -249,6 +249,7 @@ class ProdTrackerSettings(SmksObject):
     rig_task_name = flow.Param("Rig")
     modeling_task_name = flow.Param("Modeling")
     texturing_task_name = flow.Param("Texturing")
+    animatic_task_name = flow.Param("Animatic")
 
     def __init__(self, parent, name):
         super(ProdTrackerSettings, self).__init__(parent, name)

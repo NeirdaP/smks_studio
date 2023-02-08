@@ -244,7 +244,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     def path(self):
         return self._products.path()
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False):
+    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_valid=False):
         """
         return path to use when using the product for reading (usage only and no writing).
         It returns the "VALID" version
@@ -253,7 +253,9 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         :param in_repo: this parameter is actually relevant only for Reversion system which
         has a mirrored folder which is connected to the actual repo (it is faster to read from the
         actual repo)
-
+        :param ensure_valid: In current supa systems, read version is named "VALID", if ensure_valid
+        is True, ensure to get "VALID" version and if not exists it raise an error, otherwise it
+        returns the last available version
         :rtype: str
         """
         return self.file.get_direct_read_path(revision_path, in_repo)
