@@ -50,13 +50,13 @@ class SmksFlowPage(FlowPage):
         lo.addWidget(self.custom_page_host, 100)
 
         self._navigator.add_on_current_changed(self.refresh)
+        self._navigator.add_on_current_changed(self.store_current_oid)
 
         self._source_view_id = None
         self._load_last_page = False
 
-    def goto(self, oid):
-        self.settings.setValue("page.oid", oid)
-        return super().goto(oid)
+    def store_current_oid(self):
+        self.settings.setValue("page.oid", self.current_oid())
 
     def activate_load_last_page(self, active=True):
         """
