@@ -167,10 +167,6 @@ class BakeJob(MayaLocalJob):
 
         cameras = maya_utils.get_cameras(pipe_cameras)
         cameras += maya_utils.get_user_cameras()
-        shot.get_task_of_type(MayaLightingTask).maya_camera_names.set(
-            list(set(maya_utils.cmds.listRelatives(cameras, parent=True) or []))
-            + ["persp"]
-        )
 
         if self.parallel.get():
             maya_utils.switch_eval_mode("parallel")
