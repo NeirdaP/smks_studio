@@ -203,12 +203,14 @@ class SmksButtonHomePage(ButtonHomePage):
         self.shadow = None
         self.projects_list = None
         self.current_status = None
-        self.project_buttons = dict()
+        self._filter_edit = QtWidgets.QLineEdit(self)
+        self.project_buttons = dict()  # type: dict[str, list[ProjectButton]]
         self.normal_font = QtGui.QFont(self.font())
         self.normal_font.setPointSize(int(self.normal_font.pointSize() * 1.25))
 
         self.highlithed_font = QtGui.QFont(self.normal_font)
         self.highlithed_font.setBold(True)
+        self._filter_edit.editingFinished.connect(self.refresh_content)
 
     def _get_project_infos(self):
         flow_actor = self.session.get_actor('Flow')
@@ -299,6 +301,8 @@ class SmksButtonHomePage(ButtonHomePage):
         font.setPointSize(int(font.pointSize()*1.75))
         title_label.setFont(font)
         menu_layout.addWidget(title_label)
+
+        vlo.addWidget(self._filter_edit)
 
         projects_infos = self._get_project_infos()
         self.project_buttons = OrderedDict()
@@ -392,6 +396,8 @@ class SmksButtonHomePage(ButtonHomePage):
         if not self.project_buttons:
             return
 
+        filter = self._filter_edit.text().lower()
+
         self.current_status.setFont(self.highlithed_font)
         self.current_status.setStyleSheet('color:palette(highlight)')
 
@@ -408,14 +414,26 @@ class SmksButtonHomePage(ButtonHomePage):
             for status, buttons in self.project_buttons.items():
                 for button in buttons:
                     layout.addWidget(button)
-                    button.setVisible(True)
+                    button.setVisible(filter in button.name.lower())
         else:
             for button in self.project_buttons[self.current_status.text()]:
                 layout.addWidget(button)
-                button.setVisible(True)
+                button.setVisible(filter in button.name.lower())
+
+    def clear(self):
+        self.setParent(None)
+        layout = self.layout()
+        if layout:
+            item = layout.takeAt(0)
+            while item:
+                w = item.widget()
+                if w:
+                    w.setParent(None)
+                    w.deleteLater()
+                item = layout.takeAt(0)
 
     def build(self):
-        self.setParent(None)
+        self.clear()
         self.setLayout(QtWidgets.QHBoxLayout())
         self._build_all()
 

@@ -536,13 +536,13 @@ class ProjectsSettings(button_home.ProjectsSettings):
         return ProjectSettings
 
 
-class CreateOrganProjectAction(CreateProjectAction):
-    project_type = flow.Param('smks_studio.flow.organ.project.OrganProject').ui(editable=False)
+class CreateBurrowProjectAction(CreateProjectAction):
+    project_type = flow.Param('smks_studio.flow.burrow.project.BurrowProject').ui(editable=False)
 
 
-class OrganProjectMap(ProjectsMap):
-    create_organ_project = flow.Child(CreateOrganProjectAction).ui(group='Admin')
-    create_project = flow.Child(CreateProjectAction).ui(group='Admin', hidden=True)
+class SmksProjectMap(ProjectsMap):
+    create_burrow_project = flow.Child(CreateBurrowProjectAction).ui(group='Admin')
+    # create_project = flow.Child(CreateProjectAction).ui(group='Admin', hidden=True)
 
 
 class AddUserAction(flow.Action):
@@ -578,7 +578,7 @@ class UsersMap(flow.Map):
         super(UsersMap, self).__init__(parent, name)
 
     def columns(self):
-        return ['Name']
+        return ["Name", "id"]
 
     def rows(self):
         rows = []
@@ -589,6 +589,7 @@ class UsersMap(flow.Map):
                 oid,
                 dict(
                     Name=info['name'],
+                    id=oid.rsplit('/', 1)[-1],
                     _style=style,
                     _type=info['type'],
                 )
@@ -661,7 +662,7 @@ class SmksHome(flow.Object):
     go_to_workspace = flow.Child(GoToCurrentUser)
 
     welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser())
-    projects = flow.Child(OrganProjectMap).ui(expanded=True)
+    projects = flow.Child(SmksProjectMap).ui(expanded=True)
     home_settings = flow.Child(HomeSettings)
     projects_settings = flow.Child(ProjectsSettings).ui(hidden=True)
     users = flow.Child(UsersMap).ui(expanded=True)

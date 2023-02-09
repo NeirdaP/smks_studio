@@ -633,6 +633,9 @@ class Users(flow.Map):
         self.current_user = None
         self.reset_current_user()
 
+    def _get_mapped_item_type(self, mapped_name):
+        return User
+
     @classmethod
     def mapped_type(cls):
         return User

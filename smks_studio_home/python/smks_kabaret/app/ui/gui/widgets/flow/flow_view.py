@@ -103,6 +103,7 @@ class SmksFlowPage(FlowPage):
         size.setHeight(size.height()+self.nav_bar.sizeHint().height())
         return size
 
+
 class DialogForm(SmksFlowForm):
 
     def __init__(self, page, parent):
@@ -121,7 +122,6 @@ class DialogForm(SmksFlowForm):
             parent_item, related_oid, name,
             relation_type, is_action, is_map, ui_config
         )
-
 
 
 class DialogPage(FlowPage):
