@@ -936,7 +936,10 @@ class KitsuClient(ProdTrackerClient):
             asset_type = asset_types[0]
             self.logger.debug("Using asset type '{}' instead for asset '{}'".format(asset_type, asset_name))
 
-        episode = self.ensure_episode_exists(episode_name)
+        if episode_name:
+            episode = self.ensure_episode_exists(episode_name)
+        else:
+            episode = None
         asset = gazu.asset.new_asset(self.project, asset_type, asset_name, episode=episode)
 
         if tasks is None:

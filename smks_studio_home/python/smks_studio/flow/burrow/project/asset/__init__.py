@@ -245,7 +245,7 @@ class Asset(TasksGroupTask):
 
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
-        self.pack.set_default_value(self.root().project().name())
+        self.pack.set_default_value("")
         settings = self.root().project().settings
         shading_task_type = settings.get_shading_task_type()
 
@@ -271,7 +271,7 @@ class Asset(TasksGroupTask):
         if self.is_connected():
             prod_tracker = project.production_tracker_client()
             if pack_name == project.name():
-                pack_name = None
+                pack_name = ""
             prod_tracker.change_pack(self.name(), pack_name)
 
     def connect_to_prod_tracker(self):
@@ -288,7 +288,7 @@ class Asset(TasksGroupTask):
         prod_tracker_asset_type_name = prod_tracker_task_types[asset_type_name]
 
         asset = prod_tracker.ensure_asset_exists(self.name(), prod_tracker_asset_type_name,
-                                                 episode_name=self.pack.get())
+                                                 episode_name=self.pack.get() or None)
         self.set_prod_tracker_id(asset["id"])
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         logger.debug("Successfully connected asset '{}' to prod tracker".format(self.name()))
@@ -812,15 +812,13 @@ class AddAsset(AddTask):
 
     role = indexed_relation(flow.Param("", AssetRoleValue), 4).ui(tooltip=role_tooltip)
 
-    def run(self, button):
-        if button is self.CANCEL:
-            return
-
-        super(AddAsset, self).run(button)
-
-        # Configure asset
-        asset = self.get_tasks().get_mapped(self.task_name.get())
+    def _add_task(self, connect_to_prod_tracker=False):
+        asset = super()._add_task(connect_to_prod_tracker)
         asset.role.set(self.role.get())
+        return asset
+
+    def _connect_task_to_prod_tracker(self, asset):
+        super()._connect_task_to_prod_tracker(asset)
         asset.change_pack(self.pack.get())
 
 
