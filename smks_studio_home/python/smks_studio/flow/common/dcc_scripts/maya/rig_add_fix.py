@@ -25,7 +25,7 @@ def fix_rig_add(messager):
 
     if 'CH_' in file_name:
         NODE_SUPA = '*|c_rigAdd'
-        NODE_UBI = '*|ForSetup_VALID:ROOT|ForSetup_VALID:C_rigAdd'
+        NODE_UBI = '*|ForRig_VALID:ROOT|ForRig_VALID:C_rigAdd'
 
         if cmds.objExists(NODE_UBI) and cmds.objExists(NODE_SUPA):
 
@@ -54,17 +54,17 @@ def fix_rig_add(messager):
 
                     if ubi_attr_name in list_attr_supa:
 
-                        print("L'attribut : ", 'ForSetup_VALID:c_rigAdd.', ubi_attr_name,
+                        print("L'attribut : ", 'ForRig_VALID:c_rigAdd.', ubi_attr_name,
                               " est dans la liste --> Je l'efface de la liste Ubi")
                         cmds.select( NODE_UBI, replace=True)
-                        cmds.deleteAttr('ForSetup_VALID:C_rigAdd.' + attr)
+                        cmds.deleteAttr('ForRig_VALID:C_rigAdd.' + attr)
 
                     else:
 
                         obj_type = cmds.getAttr(NODE_UBI+'.'+attr, type=True)  # Get type of attribute
                         enum_names = cmds.getAttr(NODE_UBI+'.'+attr)  # Get value of attribute
 
-                        print("L'attribut : ", 'ForSetup_VALID:c_rigAdd.', ubi_attr_name, ' de type : ', obj_type,
+                        print("L'attribut : ", 'ForRig_VALID:c_rigAdd.', ubi_attr_name, ' de type : ', obj_type,
                               " n'est pas dans la liste --> Je cree cet attribut dans la liste Supa")
                         cmds.select(NODE_SUPA, replace=True)
 
@@ -124,7 +124,7 @@ def fix_rig_add(messager):
                 if key not in list_attr_supa:
                     cmds.addAttr(NODE_SUPA, attributeType='enum', longName=key, enumName=value, k=True)
     elif 'LB_' in file_name:
-        NODE_UBI = '*|ForSetup_VALID:ROOT|ForSetup_VALID:C_rigAdd'
+        NODE_UBI = '*|ForRig_VALID:ROOT|ForRig_VALID:C_rigAdd'
         NODE_SUPA = '*|c_rigAdd'
 
         if cmds.objExists(NODE_UBI) and cmds.objExists(NODE_SUPA):

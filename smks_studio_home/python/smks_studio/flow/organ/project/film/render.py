@@ -7,6 +7,8 @@ import contextlib
 import logging
 
 import kabaret.flow as flow
+
+from smks_studio.flow.common.dispatcher.submit import vrak_submit
 from smks_kabaret.flow.user import UserType
 
 from smks_kabaret.flow import SmksAction
@@ -17,7 +19,7 @@ from smks_studio.flow.common.file.render_folder import RenderFolder
 from smks_studio.flow.common.action.images import PDPlayer
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
-from smks_studio.flow.common.dispatcher import submit as muster_submit
+from smks_studio.flow.common.dispatcher import submit as dispatcher_submit
 from smks_studio.flow.organ.project.prod.blast import SendToProdTrackerAction
 
 
@@ -348,13 +350,13 @@ class RenderFolders(flow.Map, FolderMixin):
 
         return self.mapped_items()[0].default_product(direct_path)
 
-    def products(self, direct_path=False, update=False):
+    def products(self, direct_path=False, update=False, ensure_valid=True):
         """
         :return: dict of (layer_name, [layer_name, first_frame_path, start, end, oid])
         """
         products = dict()
         for layer in self.mapped_items():
-            for key, product in layer.products(direct_path, update).items():
+            for key, product in layer.products(direct_path, update, ensure_valid).items():
                 products[layer.name() + '.' + key] = product
         return products
 
@@ -369,22 +371,6 @@ class RenderFolders(flow.Map, FolderMixin):
         return products
 
 
-class RenderSettings(muster_submit.VrakSettingsGroup):
-
-    cam_names = flow.Param('', muster_submit.CamNamesValue)
-
-    def reset(self):
-        super(RenderSettings, self).reset()
-        self.cam_names.reset()
-
-    def as_dict(self, namespace=None):
-        settings = super(RenderSettings, self).as_dict(namespace)
-        settings.update(self._with_namespace(namespace, dict(
-            cam_names=self.cam_names.resolved(),
-        )))
-        return settings
-
-
 class GoToRenderSettingsAction(flow.Action):
 
     render = flow.Parent()
@@ -396,10 +382,10 @@ class GoToRenderSettingsAction(flow.Action):
         return self.get_result(goto=self.render.submit.oid())
 
 
-class LightingVersionChoice(muster_submit.SubmitVersion):
+class LightingVersionChoice(dispatcher_submit.SubmitVersion):
 
     def choices(self):
-        from smks_studio.flow.common.file import file_modification_date
+        from smks_studio.utils.file import file_modification_date
 
         if self._last_update == 0:
             return super(LightingVersionChoice, self).choices()
@@ -422,15 +408,15 @@ class LightingVersionChoice(muster_submit.SubmitVersion):
         return super(LightingVersionChoice, self).choices()
 
 
-class RenderSubmitAction(muster_submit.SubmitAction):
+class RenderSubmitAction(dispatcher_submit.SubmitRenderAction):
 
-    job_settings = flow.Child(muster_submit.JobSettingsGroup)
-    render_settings = flow.Child(RenderSettings)
+    job_settings = flow.Child(dispatcher_submit.JobSettingsGroup)
+    render_settings = flow.Child(vrak_submit.VrakSettingsGroup)
 
-    sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
-    image_settings = flow.Child(muster_submit.ImageSettingsGroup)
+    sequence_settings = flow.Child(dispatcher_submit.SequenceSettingsGroup)
+    image_settings = flow.Child(dispatcher_submit.ImageSettingsGroup)
 
-    version = flow.Param(muster_submit.SubmitVersion.get_default_value(), LightingVersionChoice)
+    version = flow.Param(dispatcher_submit.SubmitVersion.get_default_value(), LightingVersionChoice)
 
     def __init__(self, parent, name):
         super(RenderSubmitAction, self).__init__(parent, name)
@@ -481,7 +467,7 @@ class RenderSubmitAction(muster_submit.SubmitAction):
             raise error
 
 
-class LightingDispatcherSubmit(muster_submit.DispatcherSubmitGroup):
+class LightingDispatcherSubmit(dispatcher_submit.DispatcherSubmitGroup):
 
     render = flow.Parent()
 
@@ -526,8 +512,8 @@ class LightingDispatcherSubmit(muster_submit.DispatcherSubmitGroup):
         return scene_object.maya_edit.get_environment()
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
-                    vrak_object, render_folders, project_path, settings_dict, environment,
-                    inherit_previous_render,  job_start_callback_oid, job_end_callback_oid):
+                    render_folders, settings_dict, environment,
+                     job_start_callback_oid, job_end_callback_oid):
         version = settings_dict['version']
         render_eids = settings_dict['render.vrak_render_eids']
         cam_names = settings_dict['render.cam_names'].split(' ')
@@ -545,31 +531,19 @@ class LightingDispatcherSubmit(muster_submit.DispatcherSubmitGroup):
 
         template_id = int(environment.muster_template.get_template_id())
 
-        if template_id < 5:  # Mental Ray
-            job_ids = dispatcher.submit_mental_ray_job(template_id, dept, project_tools_path,
-                                                       scene_object, render_folders, version,
-                                                       project_path, cam_names=cam_names,
-                                                       render_layers=[vrak_render_layer],
-                                                       first=first, last=last, step=step,
-                                                       image_extension=image_extension,
-                                                       image_width=image_width,
-                                                       image_height=image_height,
-                                                       environment=environment, pools=pools,
-                                                       priority=priority, packet_size=packet_size,
-                                                       paused=paused,
-                                                       inherit_previous_render=inherit_previous_render)
-        else:
-            job_ids = dispatcher.submit_vray_job(template_id, dept, project_tools_path,
-                                                 scene_object, vrak_object, render_folders, version,
-                                                 project_path, render_eids, cam_names=cam_names,
-                                                 vrak_render_layer=vrak_render_layer, first=first,
-                                                 last=last, step=step,
-                                                 image_extension=image_extension,
-                                                 image_width=image_width, image_height=image_height,
-                                                 environment=environment, pools=pools,
-                                                 priority=priority, packet_size=packet_size,
-                                                 paused=paused,
-                                                 inherit_previous_render=inherit_previous_render)
+        job_ids = dispatcher.submit_vray_job(
+            template_id, dept, project_tools_path,
+            scene_object, render_folders, version,
+            render_eids, cam_names=cam_names,
+            vrak_render_layer=vrak_render_layer, first=first,
+            last=last, step=step,
+            image_extension=image_extension,
+            image_width=image_width, image_height=image_height,
+            environment=environment, pools=pools,
+            priority=priority, packet_size=packet_size,
+            paused=paused,
+            inherit_previous_render=inherit_previous_render
+        )
         return job_ids
 
     def _sync_from_last_job(self, logger):

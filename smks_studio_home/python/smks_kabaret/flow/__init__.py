@@ -5,12 +5,15 @@ This module contains some Relations, basic Action/Object, and an override of flo
 """
 
 import logging
-import six
 import os
 import re
 
+import six
 from kabaret import flow
-
+from smks_studio.utils.color import (
+    GREEN_BUTTON_COLOR, RED_BUTTON_COLOR,
+    ORANGE_BUTTON_COLOR, GRAY_BUTTON_COLOR
+)
 
 CAP_MATCHER = re.compile('[A-Z][^A-Z]*')
 
@@ -110,7 +113,7 @@ class HelpAction(flow.Action):
     def doc_link(self):
         class_ = self._parent.__class__
         return "https://smks.gitlab.io/smks_studio/%s/.%s.html" % \
-                                (class_.__module__.replace('.', '/'), class_.__name__)
+               (class_.__module__.replace('.', '/'), class_.__name__)
 
     def _fill_ui(self, ui):
         super(HelpAction, self)._fill_ui(ui)
@@ -166,8 +169,8 @@ class SmksObjectType(flow.object.ObjectType):
             for rel in rels:
                 try:
                     rel.__doc__ = '{}\n:py:class:`{}.{}`'.format(rel.__doc__ or "",
-                                                     rel.related_type.__module__,
-                                                     rel.related_type.__name__)
+                                                                 rel.related_type.__module__,
+                                                                 rel.related_type.__name__)
                 except AttributeError:
                     pass
                 # relations_doc.append("\t- {}: Yolo".format(rel.name))
@@ -256,7 +259,7 @@ class EditMonkeyPatch(flow.Action):
 
     def watch_process(self):
         import time
-        from smks_studio.flow.common.file import file_modification_date
+        from smks_studio.utils.file import file_modification_date
         last_update = file_modification_date(self._temp_script)
 
         while self._process and self._process.poll() is None:
@@ -339,6 +342,14 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         super(SmksObject, self).__init__(parent, name)
         self._logger = None
         # self._execute_monkey_patch()
+
+    def get_global_resources(self):
+        """
+        Returns the global resource project instance
+        """
+        from smks_studio.flow.global_resources import GlobalResourcesProject
+        return self.root().session().get_actor('Flow').get_object(
+            GlobalResourcesProject.NAME)
 
     def _execute_monkey_patch(self):
         try:
@@ -478,9 +489,67 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     message = flow.SessionParam().ui(editor='label', wrap=True).ui(editable=False, label='',
                                                                    tooltip='')
 
+    @classmethod
+    def make_button(cls, run_oid="run", button_text="Run", button_icon="",
+                    button_background="", button_foreground=""):
+        """
+        :param str run_oid:
+        :param str button_text:
+        :param str button_color:
+        :param str|[str,str] button_icon:
+        :return: dict of these keys
+        """
+        return dict(
+            run_oid=run_oid,
+            text=button_text,
+            background=button_background,
+            foreground=button_foreground,
+            icon=button_icon
+        )
+
     def __init__(self, parent, name):
         super(SmksAction, self).__init__(parent, name)
         self._logger = None
+        self._original_get_buttons = self.get_buttons
+        self.get_buttons = lambda: self._buttons_wrapper(self._original_get_buttons())
+
+    def _buttons_wrapper(self, buttons):
+        new_buttons = []
+        green_words = [
+            "add", "valid", "run", "init", "build", "submit"
+        ]
+        red_words = [
+            "remove", "delete", "clear"
+        ]
+        warning_words = [
+            "override"
+        ]
+        for button in buttons:
+            if isinstance(button, dict):
+                new_buttons.append(button)
+            elif button == self.CANCEL:
+                new_buttons.append(self.make_button(
+                    run_oid="", button_text=button, button_background=GRAY_BUTTON_COLOR,
+                ))
+            elif any(word in button.lower() for word in green_words):
+                new_buttons.append(self.make_button(
+                    button_text=button, button_background=GREEN_BUTTON_COLOR,
+                    button_foreground="white"
+                ))
+            elif any(word in button.lower() for word in red_words):
+                new_buttons.append(self.make_button(
+                    button_text=button, button_background=RED_BUTTON_COLOR,
+                    button_foreground="white"
+                ))
+            elif any(word in button.lower() for word in warning_words):
+                new_buttons.append(self.make_button(
+                    button_text=button, button_background=ORANGE_BUTTON_COLOR,
+                    button_foreground="white"
+                ))
+            else:
+                new_buttons.append(self.make_button(button_text=button))
+        return new_buttons
+
 
     @property
     def logger(self):
@@ -566,7 +635,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         """
         set a formatted string to the `message` param
         """
-        from smks_studio.utils.html import error_message
+        from smks_studio.utils.html_parse import error_message
         self.message.set(error_message(message))
         return self.get_result(close=False)
 
@@ -575,12 +644,11 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         set a formatted string to the `message` param
         you can set a second parameter to indicate how to tackle the warning
         """
-        from smks_studio.utils.html import warning_message
+        from smks_studio.utils.html_parse import warning_message
         self.message.set("%s<br/><b>%s</b>" % (warning_message(message), solution))
 
 
 class AddItemAction(flow.Action):
-
     _map = flow.Parent()
 
     new_name = flow.Param()
@@ -608,6 +676,31 @@ class AddItemAction(flow.Action):
             return
         self._map.add(self.new_name.get())
         self._map.touch()
+
+
+class GenericRemoveFromMapAction(SmksAction):
+    """
+    Add this action as child on any SmksMap item and it will provide a Remove action
+    """
+    _item = flow.Parent(1)
+    _map = flow.Parent(2)  # type: SmksMap
+
+    OK = "Remove"
+    DEFAULT_MESSAGE = "Remove this item?"
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+
+        # Save it here because it will no longer exist
+        map = self._map
+        self._map.remove(self._item.name())
+
+        # Update the view
+        map.touch()
 
 
 class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
@@ -915,7 +1008,6 @@ class SmksDynamicMap(six.with_metaclass(SmksObjectType, flow.DynamicMap, SmksDoc
 
 
 def _smks_ref(ref_type):
-
     class SmksRef(flow.values.Ref):
 
         def __init__(self, parent, name):
@@ -998,7 +1090,7 @@ class SmksRelative(flow.Relative):
         except (AttributeError, NotImplementedError) as e:
             import traceback
             traceback.print_exc()
-            raise NotImplementedError("Please implements get_child_relative_oid in {}\n"
+            raise NotImplementedError("Please implement get_child_relative_oid in {}\n"
                                       "def get_child_relative_oid(self, relation): -> str\n"
                                       "({})".format(owner, e))
         if self._cached:
@@ -1017,4 +1109,3 @@ class SmksRelative(flow.Relative):
             if value:
                 ui[key] = value
         return ui
-

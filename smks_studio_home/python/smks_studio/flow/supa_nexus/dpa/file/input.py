@@ -3,11 +3,10 @@ import os
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap, SmksObject
-
+from smks_studio.flow.common.action.edit_action import ExploreEditAction
+from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.versioning import Versionable
-from smks_studio.flow.common.file.file import File
-from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.jobs.local_job import PythonLocalJob, LocalJob, SingleRunningJobs
 
 
@@ -34,7 +33,6 @@ class SetPriorityAction(SmksAction):
 
 
 class RemoveInputAction(SmksAction):
-
     _input = flow.Parent()
     _inputs = flow.Parent(2)
     _group = flow.Parent(3)
@@ -51,7 +49,6 @@ class RemoveInputAction(SmksAction):
 
 
 class BaseInput(SmksObject):
-
     EXTENSIONS = dict({
         ".ma": "maya",
         ".mb": "maya",
@@ -115,7 +112,6 @@ class BaseInput(SmksObject):
 
 
 class DiskInput(BaseInput):
-
     file = flow.Param()
     explore_edit = flow.Child(ExploreEditAction).ui(label="Explore")
 
@@ -134,7 +130,6 @@ class DiskInput(BaseInput):
 
 
 class ProductRefInput(BaseInput):
-
     product = SmksConnection(flow.Object)
     version = flow.Param("VALID")
 
@@ -207,7 +202,6 @@ class ProductRefInput(BaseInput):
 
 
 class InitInputJob(PythonLocalJob):
-
     _input = flow.Parent(2)
 
     do_publish = flow.Param(False)
@@ -233,7 +227,6 @@ class InitInputJobs(SingleRunningJobs):
 
 
 class InitializeAction(SmksAction):
-
     ICON = 'build'
 
     _input = flow.Parent()
@@ -259,7 +252,6 @@ class InitializeAction(SmksAction):
 
 
 class CopyPathAction(SmksAction):
-
     _input = flow.Parent()
 
     def run(self, button):
@@ -283,8 +275,10 @@ class VersionableInput(BaseInput, flow.InjectionProvider, FolderMixin):
 
     def __init__(self, parent, name):
         super(VersionableInput, self).__init__(parent, name)
+
         if not self.basename.get():
             self.basename.set(self.path_basename())
+
         if self.file._basename.get() != self.basename.get():
             self.file._basename.set(self.basename.get())
 
@@ -353,8 +347,7 @@ class VersionableInput(BaseInput, flow.InjectionProvider, FolderMixin):
 
 
 class VersionableRefInput(BaseInput):
-
-    file = flow.Connection(flow.Object)
+    file = SmksConnection(flow.Object)
 
     def path(self):
         file = self.file.get()
@@ -383,7 +376,6 @@ class ImportProductsAction(SmksAction):
 
 
 class AddExternalFileAsInputsAction(SmksAction):
-
     _inputs = flow.Parent()
 
     path = flow.Param('').ui(editor='path', multi=True, mode='r')
@@ -419,7 +411,6 @@ class AddFileInputAction(SmksAction):
 
 
 class ImportDirectory(SmksAction):
-
     _inputs = flow.Parent()
 
     path = flow.Param('').ui(editor='path', multi=True, mode='d')
@@ -442,7 +433,6 @@ class ImportDirectory(SmksAction):
 
 
 class AddFileConnectAction(flow.ConnectAction):
-
     _inputs = flow.Parent()
 
     def accept_label(self, objects, urls):
@@ -463,7 +453,6 @@ class AddFileConnectAction(flow.ConnectAction):
 
 
 class AddProductConnectAction(flow.ConnectAction):
-
     _inputs = flow.Parent()
 
     def accept_label(self, objects, urls):
@@ -490,7 +479,6 @@ class AddProductConnectAction(flow.ConnectAction):
 
 
 class AddTaskConnectAction(flow.ConnectAction):
-
     _inputs = flow.Parent()
 
     def accept_label(self, objects, urls):
@@ -527,7 +515,6 @@ class AddTaskConnectAction(flow.ConnectAction):
 
 
 class CleanDirtyInputs(SmksAction):
-
     _inputs = flow.Parent()
 
     DEFAULT_MESSAGE = "You are about to remove broken and duplicate inputs"
@@ -575,8 +562,8 @@ class CleanDirtyInputs(SmksAction):
             self.clear_duplicate_inputs(self._inputs)
             self._inputs.touch()
 
-class ClearInputs(SmksAction):
 
+class ClearInputs(SmksAction):
     _inputs = flow.Parent()
 
     DEFAULT_MESSAGE = "Are you sure to clear all inputs ? You can remove only None and inputs that are duplicates"
@@ -636,13 +623,17 @@ class Inputs(SmksMap, FolderMixin):
             date = file_modification_date(item.path())
 
         if path:
-            path_from_project = os.path.relpath(path, project_path)
-            path_from_asset = os.path.relpath(path, asset_path)
-
-            if len(path_from_asset) > len(path_from_project):
-                row["Path"] = path_from_project
+            try:
+                path_from_project = os.path.relpath(path, project_path)
+            except ValueError:
+                row["Path"] = path
             else:
-                row["Path"] = path_from_asset
+                path_from_asset = os.path.relpath(path, asset_path)
+
+                if len(path_from_asset) > len(path_from_project):
+                    row["Path"] = path_from_project
+                else:
+                    row["Path"] = path_from_asset
         else:
             row["Path"] = "?"
 

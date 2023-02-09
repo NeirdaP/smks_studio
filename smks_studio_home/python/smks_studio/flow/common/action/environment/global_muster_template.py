@@ -58,7 +58,8 @@ def muster_install_python_environment(job=None):
     :param MClientAPI.MJob job:
     :return: smks_studio path
     """
-    if not os.getenv("VIRTUAL_ENV") or 'maya_env' not in ''.join(sys.path):  # if virtualenv has not been already installed
+    if not os.getenv("VIRTUAL_ENV") or 'maya_env' not in ''.join(
+            sys.path):  # if virtualenv has not been already installed
         # get python directory and use maya_env virtualenv (without qt)
         virtual_env_path = os.path.join(LOCAL_PYTHON_DIR, "maya_env", "Scripts")
         if not os.path.isdir(virtual_env_path):
@@ -165,7 +166,7 @@ class GlobalTemplate(MTemplateAPI.MTemplate):
                     job_name = "Server"
                 now = datetime.now().strftime('Muster_%Y_%m_%d_%Hh%M')
                 log_folder = r'C:\system\MUSTER\%s\%s' % (
-                job_name.strip().replace(':', ''), platform.node())
+                    job_name.strip().replace(':', ''), platform.node())
                 try:
                     os.makedirs(log_folder)
                 except OSError as e:
@@ -274,7 +275,6 @@ class GlobalTemplate(MTemplateAPI.MTemplate):
         python2dir = "C:/software/PythonKBR"
         if not os.path.isdir(python2dir):
             python2dir = "I:/bin/PythonKBR"
-        log("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
         log(python_env)
         log(smks_path)
         subprocess.Popen([

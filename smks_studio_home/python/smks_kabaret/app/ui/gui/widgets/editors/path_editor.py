@@ -93,8 +93,7 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
         self._path_line_edit.setReadOnly(not b)
         self._path_browse_btn.setEnabled(b)
 
-    def update(self):
-        super(PathEditor, self).update()
+    def update_value(self):
         value = self.fetch_value()
         self._path_line_edit.setText(str(value))
         self._on_updated()

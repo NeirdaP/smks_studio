@@ -3,9 +3,9 @@
 # """
 from kabaret import flow
 
-from smks_studio.flow.burrow.work_files.after_effects import AfterEffectsWork
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
+from smks_studio.flow.burrow.work_files.after_effects import AfterEffectsWork
 
 
 class PolishRenderProduct(RenderProduct):
@@ -19,6 +19,7 @@ class PolishRenderProduct(RenderProduct):
 
 class PolishTask(ShotProductTask):
     TYPENAME = 'Polish'
+    TASK_SHORT_TYPE = "PLH"
     ICON = 'polish'
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/polish"
 

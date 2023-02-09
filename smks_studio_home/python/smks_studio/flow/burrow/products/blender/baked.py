@@ -9,7 +9,7 @@ from . import BlenderProduct
 
 
 class BlenderAlembicBaked(BlenderProduct):
-    FAMILY = 'Bake'
+    TYPENAME = 'Bake'
 
     def _injection_provider(self, slot_name, default_type):
         return AlembicArchive

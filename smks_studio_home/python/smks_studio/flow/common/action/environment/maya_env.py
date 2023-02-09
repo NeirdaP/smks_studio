@@ -2,17 +2,16 @@
 # .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
-import os
 import logging
+import os
 
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
-from smks_kabaret.values.user_value import CustomizableParam
 from smks_kabaret.values.overridable import OverridableComputed
-
+from smks_kabaret.values.user_value import CustomizableParam
 from smks_studio.flow.common.action.environment import (
-    EditorEnvironments, Environment, MusterTemplate
+    EditorEnvironments, Environment
 )
 from smks_studio.flow.common.action.environment.maya_plugin_env import (
     BCSEnvironment, RenderManEnvironment,
@@ -50,7 +49,6 @@ class AddMayaEnvironment(SmksAction):
 
 
 class MayaEnvironments(EditorEnvironments):
-
     NAMESPACE = "Maya"
     ICON = "maya"
 
@@ -75,7 +73,6 @@ class MayaEnvironments(EditorEnvironments):
 
 
 class MayaEnvironment(Environment):
-
     ICON = "maya"
 
     _environments = flow.Parent(2)
@@ -85,7 +82,6 @@ class MayaEnvironment(Environment):
     script_root_path = CustomizableParam(r"P:\DEV\dev\maya_tools")
     users_scripts_path = flow.Param("")
     smks_core_path = CustomizableParam(None)
-    muster_template = flow.Param("Maya VRay", MusterTemplate)
     additionnal_python_path = CustomizableParam("")
     project_tools_path = OverridableComputed()
     maya_project_path = flow.Computed()
@@ -114,10 +110,6 @@ class MayaEnvironment(Environment):
     def child_value_changed(self, child_value):
         if child_value is self.version and self.version.get():
             self.update_paths()
-            if int(self.version.get()) == 2018:
-                self.muster_template.set('Maya 2018 VRay')
-            else:
-                self.muster_template.set('Maya VRay')
             return
         return super(MayaEnvironment, self).child_value_changed(child_value)
 
@@ -143,15 +135,7 @@ class MayaEnvironment(Environment):
         return os.path.abspath(os.path.join(self.install_path.get(), "bin", 'mayapy.exe'))
 
     def setup_python_path(self):
-        import sys
-        import socket  # socket is imported from native Lib
-
-        python_dir = os.path.realpath(os.path.dirname(os.path.dirname(socket.__file__)))
-        PYTHONPATH = [
-            os.path.abspath(path) for path in sys.path
-            if python_dir not in os.path.realpath(path)
-               and "maya" not in path.lower()  # carry maya autocompletion pseudo-lib
-        ]
+        PYTHONPATH = []
 
         # This will let maya exec the userSetup.py in smks_sutdio\organ\maya\startup\
         import smks_studio.flow.common.dcc_scripts.maya.process.startup as maya_startup
@@ -172,9 +156,12 @@ class MayaEnvironment(Environment):
             additionnal_path = additionnal_path.split(';')
         for path in additionnal_path:
             PYTHONPATH.append(os.path.abspath(path))
+
         self._env["PYTHONPATH"] = str(';'.join(PYTHONPATH))
 
     def setup_editor_variable(self, for_rendering):
+        from smks_studio.flow.common.dispatcher.deadline import Deadline
+
         super(MayaEnvironment, self).setup_editor_variable(for_rendering)
         self._env["MAYA"] = self.get_maya_exe()
         self._env["MAYABATCH"] = self.get_maya_batch()
@@ -200,11 +187,16 @@ class MayaEnvironment(Environment):
         self._env["MAYA_DISABLE_OPENCL"] = '1'
         self._env["MAYA_ENABLE_LEGACY_VIEWPORT"] = '1'
 
-        self._env["MAYA_SCRIPT_PATH"] = ';'.join([
+        script_paths = [
             script_root_path + "/Scripts",
             script_root_path + "/AE",
             script_root_path + "/Scripts/others",
-        ])
+        ]
+        dispatcher = self.root().project().dispatcher()
+        if isinstance(dispatcher, Deadline):
+            script_paths.append(dispatcher.get_maya_plugin_path())
+
+        self._env["MAYA_SCRIPT_PATH"] = ';'.join(script_paths)
         if int(self.get_value(self.version)) >= 2018:
             self._env["QT_API"] = "pyside2"
 
@@ -235,7 +227,6 @@ class MayaEnvironment(Environment):
 
     def prepare_supa_tools(self, tools=None):
         import sys
-        import maya.cmds  # @UnresolvedImport
         import maya.utils  # @UnresolvedImport
         import third_party
 
@@ -266,8 +257,6 @@ class MayaEnvironment(Environment):
             maya.utils.executeDeferred(self.install_supa_tools)
 
     def install(self):
-        import maya.cmds  # @UnresolvedImport
-        import maya.mel  # @UnresolvedImport
         import maya.utils  # @UnresolvedImport
 
         logger = logging.getLogger('kabaret.smks_studio.maya')
@@ -284,9 +273,11 @@ class MayaEnvironment(Environment):
             traceback.print_exc()
 
         maya_version = str(maya.cmds.about(version=True).split(' ', 1)[0])
+
+        logger.info("Installing plugins from Maya Environment...")
         for plugin in self.plugins.mapped_items():
-            logger.info("Install plugin: %s" % plugin.name())
-            plugin.install(maya_version) # We get the maya version
+            logger.info("Loading Maya plugin: {}".format(plugin.name()))
+            plugin.install(maya_version)  # We get the maya version
 
     def empty_file_content(self, filename):
         import datetime
@@ -296,9 +287,9 @@ class MayaEnvironment(Environment):
             "//Last modified: %(date)s\n" \
             "//Codeset: 1252\n" \
             "requires maya \"%(version)s\";\n" \
-            "currentUnit -l centimeter -a degree -t pal;\n"\
-            "fileInfo \"application\" \"maya\";\n"\
-            "fileInfo \"product\" \"Maya %(version)s\";\n"\
+            "currentUnit -l centimeter -a degree -t pal;\n" \
+            "fileInfo \"application\" \"maya\";\n" \
+            "fileInfo \"product\" \"Maya %(version)s\";\n" \
             "fileInfo \"version\" \"%(version)s\";\n"
         file_content = file_content % dict(
             version=self.get_value(self.version),
@@ -323,7 +314,6 @@ class MayaEnvironment(Environment):
     def copy(self, other_env):
         super(MayaEnvironment, self).copy(other_env)
         self.script_root_path.set(other_env.script_root_path.get())
-        self.muster_template.set(other_env.muster_template.get())
         self.additionnal_python_path.set(other_env.additionnal_python_path.get())
         self.plugins.clear()
         for plugin in other_env.plugins.mapped_items():

@@ -23,9 +23,9 @@ from smks_studio.utils.flow_utils import ActionMirror
 
 from .mod import Mod
 from .facial import Facial
-from .setup import Setup
-from .cfx import CFXSetup
-from .crowd_setup import CrowdSetup
+from .rig import Setup
+from .cfx import CFXRig
+from .crowd_setup import CrowdRig
 from .hair import Hair
 from .shad_anim import ShadAnim
 from .shad_render import ShadRender
@@ -242,7 +242,7 @@ class PublishAllAction(PublishFilesAction):
     def files(self):
         return [
             self._asset.mod.scene,
-            self._asset.setup.scene,
+            self._asset.rig.scene,
             self._asset.fx_setup.hair.scene,
             self._asset.fx_setup.cfx_setup.scene,
             self._asset.fx_setup.facial.scene,
@@ -263,7 +263,7 @@ class GrabAction(CloneAction):
     def files(self, asset):
         sources = [
             asset.mod.scene,
-            asset.setup.scene,
+            asset.rig.scene,
             asset.fx_setup.hair.scene,
             asset.fx_setup.facial.scene,
             asset.fx_setup.cfx_setup.scene,
@@ -647,13 +647,13 @@ class ExtraFxs(SmksObject, FolderMixin):
     out_files = flow.Child(FolderBrowser)
 
 
-class FXSetup(SmksObject, FolderMixin):
+class FXRig(SmksObject, FolderMixin):
     ICON = 'fx'
 
     extra_fx = flow.Child(ExtraFxs)
     facial = flow.Child(Facial)
     hair = flow.Child(Hair)
-    cfx_setup = flow.Child(CFXSetup)
+    cfx_setup = flow.Child(CFXRig)
 
 
 class CrowdAsset(SmksObject, FolderMixin):
@@ -661,7 +661,7 @@ class CrowdAsset(SmksObject, FolderMixin):
     """
     Crowd Object for assets
     Contains:
-    - Crowd Setup (smks_studio.flow.organ.project.bank.crowd_setup.CrowdSetup)
+    - Crowd Setup (smks_studio.flow.organ.project.bank.crowd_setup.CrowdRig)
     - Crowd Anims (smks_studio.flow.organ.project.bank.crowd_anim.CrowdAnims)
     - Crowd Simulations (smks_studio.flow.organ.project.bank.crowd_asset_fx_map.CrowdAssetFXMap)
     """
@@ -669,7 +669,7 @@ class CrowdAsset(SmksObject, FolderMixin):
     ICON = "golaem"
     asset = flow.Parent().ui(hidden=True)
 
-    crowd_setup = flow.Child(CrowdSetup)
+    crowd_setup = flow.Child(CrowdRig)
     crowd_anims = flow.Child(CrowdAnims)
     crowd_simulations = flow.Child(CrowdAssetSimMap)
 
@@ -754,12 +754,12 @@ class OpenModMirrorAction(ActionMirror):
         self.set_mirrored_action(self._asset.mod.open_mod)
 
 
-class OpenSetupMirrorAction(ActionMirror):
+class OpenRigMirrorAction(ActionMirror):
     _asset = flow.Parent()
 
     def __init__(self, parent, name):
-        super(OpenSetupMirrorAction, self).__init__(parent, name)
-        self.set_mirrored_action(self._asset.setup.open_setup)
+        super(OpenRigMirrorAction, self).__init__(parent, name)
+        self.set_mirrored_action(self._asset.rig.open_setup)
 
 
 class Asset(SmksObject, FolderMixin):
@@ -779,12 +779,12 @@ class Asset(SmksObject, FolderMixin):
 
     mod = flow.Child(Mod)
     setup = flow.Child(Setup)
-    fx_setup = flow.Child(FXSetup)
+    fx_setup = flow.Child(FXRig)
     crowd = flow.Child(CrowdAsset).ui(label="Crowd")
 
     # Maybe create an "Open scene group" by using with flow.group
     open_mod = flow.Child(OpenModMirrorAction).ui(hidden=True, label="Open Modelisation")
-    open_setup = flow.Child(OpenSetupMirrorAction).ui(hidden=True, label="Open Setup")
+    open_setup = flow.Child(OpenRigMirrorAction).ui(hidden=True, label="Open Setup")
 
     with flow.group("Actors"):
         shad_anim = flow.Child(ShadAnim)
@@ -1150,5 +1150,5 @@ class SubmitMakeCameraJob(RunJobAction):
 class Cam(Asset):
 
     make_cam_jobs = flow.Child(MakeCameraJobs).ui(hidden=True)
-    make_cam_action = flow.Child(SubmitMakeCameraJob).ui(label="Initialise Camera")
+    make_cam_action = flow.Child(SubmitMakeCameraJob).ui(label="Initialize Camera")
     asset_config = flow.Child(CamAssetConfig)

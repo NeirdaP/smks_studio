@@ -1,21 +1,23 @@
-import os
 import logging
+import os
 
 from kabaret import flow
-from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
-from smks_studio.flow.common.file.houdini import HoudiniScene
+
 from smks_kabaret.flow import SmksAction
-from smks_studio.flow.common.file.file import Folder
-from smks_studio.flow.common.action.edit_action import ExploreEditAction
-from smks_studio.utils.flow_utils import ActionMirror
-from smks_studio.flow.common.jobs.local_job import HoudiniLocalJob
-from smks_studio.flow.common.action.houdini_client_actions import HoudiniContext
+from smks_studio.flow.burrow.products.maya.baked import CameraBaked, MayaActorLayoutBaked
 from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
 from smks_studio.flow.burrow.products.scene_description.houdini import HoudiniSceneDescription
-from smks_studio.flow.burrow.products.maya.baked import CameraBaked, MayaActorLayoutBaked
-from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+from smks_studio.flow.burrow.project.asset import MayaLayoutActor, MayaGPUActor
+from smks_studio.flow.burrow.project.asset.rig import MayaGPUCacheActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor, MayaLayoutActor
+from smks_studio.flow.common.action.edit_action import ExploreEditAction
+from smks_studio.flow.common.action.houdini_client_actions import HoudiniContext
+from smks_studio.flow.common.file.file import Folder
+from smks_studio.flow.common.file.houdini import HoudiniScene
+from smks_studio.flow.common.jobs.local_job import HoudiniLocalJob
+from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
+from smks_studio.utils.flow_utils import ActionMirror
 
 
 class BuildHoudiniSceneJob(HoudiniLocalJob):
@@ -242,7 +244,6 @@ class ExploreLocalFolderEditActionMirror(ActionMirror):
 
 
 class ExploreServerFolderEditActionMirror(ActionMirror):
-
     _parent = flow.Parent()
 
     def __init__(self, parent, name):
@@ -324,7 +325,6 @@ class ValidateHoudiniCacheActionMirror(ActionMirror):
 
 
 class HoudiniFxCache(Folder):
-
     """
     Houdini Fx Cache folder with push/pull/validate system
     The location of the server where caches are pushed and validated is taken from
@@ -403,14 +403,14 @@ class UpdateSceneAction(SmksAction):
     def run(self, button):
         import threading
         from smks_studio.flow.common.dcc_scripts.houdini import utils
-        from smks_studio.gui.progress_bar import ProgressBar
+        from smks_studio.gui.progress_bar import SmksProgressBar
 
         if button == self.CANCEL:
             return
 
         houdini_window = utils.get_main_window()
 
-        progress_bar = ProgressBar(houdini_window)
+        progress_bar = SmksProgressBar(houdini_window)
 
         threading.Thread(target=self.update_scene, args=[progress_bar]).start()
 
@@ -429,7 +429,7 @@ class UpdateSceneAction(SmksAction):
 
         for i, ipt in enumerate(inputs):
             if worker:
-                worker.set_progress(i+1, steps)
+                worker.set_progress(i + 1, steps)
             name = work.get_name_from_input(ipt)
             # get all nodes
             houdini_nodes = []
@@ -499,7 +499,6 @@ class HoudiniWork(Work):
         return BuildHoudiniSceneJob
 
     def _injection_provider(self, slot_name, default_type):
-
         return HoudiniScene
 
     def build(self, job, worker):
@@ -710,7 +709,6 @@ class HoudiniFXWork(HoudiniWork):
         Function called before the build method
         Here we take the inputs of animation task and add all GPU Actors found in the FXTask inputs
         """
-        from smks_studio.flow.burrow.project.asset.actors import MayaGPUActor, MayaLayoutActor
         from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.shot.anim import AnimTask
@@ -718,30 +716,34 @@ class HoudiniFXWork(HoudiniWork):
         from smks_studio.flow.burrow.products.maya.baked import CameraBaked
 
         # Get GPU cache and layout actors
-        anim_inputs = self._task.get_shot().get_task_of_type(AnimTask).inputs
-        for ipt in anim_inputs.mapped_items():
+        anim_task = self._task.get_shot().get_task_of_type(AnimTask)
 
-            if type(ipt) is AssetActorInput:
-                if ipt.actor.get() == MayaGPUActor.type_name() or ipt.actor.get() == MayaLayoutActor.type_name():
+        # We need an animation task to continue
+        if anim_task:
+            anim_inputs = anim_task.inputs
+            for ipt in anim_inputs.mapped_items():
 
-                    imported = self._task.inputs.add_input_from_asset(ipt.asset.get(), ipt.cast_id.get())
-                    imported.actor.set(ipt.actor.get())
+                if type(ipt) is AssetActorInput:
+                    if ipt.actor.get() == MayaGPUActor.type_name() or ipt.actor.get() == MayaLayoutActor.type_name():
+                        imported = self._task.inputs.add_input_from_asset(ipt.asset.get(), ipt.cast_id.get())
+                        imported.actor.set(ipt.actor.get())
 
-        # Get scene description, actor layout baked and actor anim baked
-        anim_outputs = anim_inputs = self._task.get_shot().get_task_of_type(AnimTask).outputs
-        for opt in anim_outputs.mapped_items():
-            if isinstance(opt, SceneDescriptionJson) or \
-                    isinstance(opt, MayaActorLayoutBaked) or \
-                    isinstance(opt, MayaActorAnimBaked):
-
-                self._task.inputs.add_input_from_product(opt)
+            # Get scene description, actor layout baked and actor anim baked
+            anim_outputs = anim_task.outputs
+            for opt in anim_outputs.mapped_items():
+                if isinstance(opt, SceneDescriptionJson) or \
+                        isinstance(opt, MayaActorLayoutBaked) or \
+                        isinstance(opt, MayaActorAnimBaked):
+                    self._task.inputs.add_input_from_product(opt)
 
         # Get camera
         camera_task = self._task.get_shot().get_task_of_type(CameraTask)
-        cam_outputs = camera_task.outputs
-        for opt in cam_outputs.mapped_items():
-            if isinstance(opt, CameraBaked):
-                self._task.inputs.add_input_from_product(opt)
+
+        if camera_task:
+            cam_outputs = camera_task.outputs
+            for opt in cam_outputs.mapped_items():
+                if isinstance(opt, CameraBaked):
+                    self._task.inputs.add_input_from_product(opt)
 
     def get_montage(self):
         return self._shot.montage

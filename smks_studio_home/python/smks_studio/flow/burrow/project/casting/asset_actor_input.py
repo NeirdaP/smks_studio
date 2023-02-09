@@ -29,21 +29,20 @@ class ActorProductChoice(flow.values.ChoiceValue):
         from smks_studio.flow.common.task.tasks import TasksGroupTask
 
         from ..asset import SetTask
-        from ..asset.actors import ActorizationTask
+        from ..asset.rig import RigTask
 
         asset = self._input.asset.get()
         if not asset:
             return []
         if isinstance(asset, TasksGroupTask):
-            task = asset.get_task_of_type(ActorizationTask)
+            task = asset.get_task_of_type(RigTask, create=True)
 
-        elif isinstance(asset, ActorizationTask):
+        elif isinstance(asset, RigTask):
             task = asset
         else:
             logger = logging.getLogger("kabaret.smks_studio")
             logger.warning("The given asset is not of the correct type")
             return []
-
         available = set(output.type_name() for output in task.outputs.mapped_items())
         choices = [(type.type_name(), type) for type in self._task.enabled_casting_actor_types()]
         choices = [type for type in choices if type[0] in available]
@@ -67,7 +66,7 @@ class ActorProductChoice(flow.values.ChoiceValue):
         return list(self._choices.keys())
 
     def get_actor(self, actor_type=None):
-        from ..asset.actors import ActorizationTask
+        from ..asset.rig import RigTask
         if actor_type and actor_type in self._choices:
             value = actor_type
         else:
@@ -75,7 +74,7 @@ class ActorProductChoice(flow.values.ChoiceValue):
             if not value or value not in self._choices:
                 return None
         asset = self._input.asset.get()
-        task = asset.get_task_of_type(ActorizationTask)
+        task = asset.get_task_of_type(RigTask)
         return task.get_product_of_type(self._choices[value])
 
     def get_actor_type(self):
@@ -95,9 +94,9 @@ class ActorProductChoice(flow.values.ChoiceValue):
                 return
 
     def set_from_path(self, path):
-        from ..asset.actors import ActorizationTask
+        from ..asset.rig import RigTask
         asset = self._input.asset.get()
-        task = asset.get_task_of_type(ActorizationTask)
+        task = asset.get_task_of_type(RigTask)
         basename = os.path.basename(path)
         if not self._choices:
             self.compute_choices()

@@ -7,6 +7,7 @@ import logging
 import os
 import re
 from math import floor
+from collections import defaultdict
 
 from smks_studio.utils.file import (
     copy_file, UPDATE_IF_EXISTS
@@ -933,8 +934,38 @@ def filter_set_content(set_name, all_descendants=True, object_types=None):
 
 def bake_visibility(objects, start_frame, end_frame):
     """
-    Bake visibility on given objects
+    Bakes visibility on objects by going through the timeline
+    A bit longer than checking all hierarchy, but definitely less a mess and more solid
+    :param list[str] objects: objects to bake visibility
+    :param int start_frame: start frame of visibility bake
+    :param int end_frame: end frame of visibility bake
+    """
+    objects_vis = {}
+    for obj in objects:
+        objects_vis[obj] = {"visible": [], "not_visible": []}
+
+    for frame in range(start_frame, end_frame + 1):
+        cmds.currentTime(frame, e=True)
+        for obj in objects:
+            visible = cmds.ls(obj, v=True)
+            if visible:
+                objects_vis[obj]["visible"].append(frame)
+            else:
+                objects_vis[obj]["not_visible"].append(frame)
+
+    for obj, vis_data in objects_vis.items():
+        cmds.setKeyframe(obj, t=vis_data["visible"], at="v", v=True)
+        cmds.setKeyframe(obj, t=vis_data["not_visible"], at="v", v=False)
+
+
+def bake_visibility_from_hierarchy(objects, start_frame, end_frame):
+    """
+    Bakes visibility on given objects
     Checks all parents visibility and connections and set keys accordingly directly on each objects
+
+    WARNING: This does not support tangents other than blocking, and detection of connections that control's visibility
+    might be wonky. Use at your own risks
+
     :param list[str] objects: list of objects to bake visibilities
     :param int start_frame: start frame of bake
     :param int end_frame: end frame of bake
@@ -993,21 +1024,22 @@ def bake_visibility(objects, start_frame, end_frame):
         # Check all the parents to get there visibilities
 
         hierarchy = cmds.ls(obj, long=True)[0].split('|')[1:]
-
         for parent in hierarchy:
             reverse = False
             attribute = "{}.visibility".format(parent)
             num_key_count = cmds.keyframe(attribute, query=True, keyframeCount=True)
-
             if not num_key_count:
-                # check for direct connections
+                # No key on visibility for this node
+                # Check for direct connections
                 controller_connection, reverse = find_controller_connection([parent], attribute="visibility")
 
                 if controller_connection:
+                    # Direct connection found
                     attribute = controller_connection
                     num_key_count = cmds.keyframe(attribute, query=True, keyframeCount=True)
 
                 if not num_key_count:
+                    # No key and no connection on visibility
                     visible = cmds.getAttr(attribute)
                     if not visible:
                         hidden_ranges.update(range(start_frame, end_frame + 1))
@@ -1039,10 +1071,10 @@ def bake_visibility(objects, start_frame, end_frame):
                                                   "ott": "step"}
                     start_range = time
                     if time == times[-1]:
-                        end_range = end_frame
+                        end_range = end_frame + 1
                     else:
                         end_range = times[i + 1]
-                    hidden_ranges.update(range(start_range, end_range + 1))
+                    hidden_ranges.update(range(start_range, end_range))
 
         hidden_ranges = list(hidden_ranges)
         hidden_ranges.sort()
@@ -1055,7 +1087,7 @@ def bake_visibility(objects, start_frame, end_frame):
             # step is automatic even if tangent is specified in the setKeyframe command
             # so we have to edit the tangents afterwards
 
-            if i == 0:
+            if i == 0 or frame == hidden_ranges[-1]:
                 cmds.setKeyframe(
                     [obj],
                     at=attribute,
@@ -1086,7 +1118,6 @@ def bake_visibility(objects, start_frame, end_frame):
                         value=keys_data[frame]["value"]
                     )
 
-
                     cmds.keyTangent(
                         [obj],
                         at=attribute,
@@ -1101,6 +1132,23 @@ def bake_visibility(objects, start_frame, end_frame):
                         itt=keys_data[frame]["itt"],
                         ott=keys_data[frame]["ott"]
                     )
+
+            if frame == hidden_ranges[-1] and frame != end_frame:
+                next_frame = frame + 1
+                cmds.setKeyframe(
+                    [obj],
+                    at=attribute,
+                    time=next_frame,
+                    value=keys_data[next_frame]["value"]
+                )
+
+                cmds.keyTangent(
+                    [obj],
+                    at=attribute,
+                    time=(next_frame, next_frame),
+                    itt=keys_data[next_frame]["itt"],
+                    ott=keys_data[next_frame]["ott"]
+                )
 
 
 def filter_objects(content, all_descendants=True, object_types=None):
@@ -1118,7 +1166,7 @@ def filter_objects(content, all_descendants=True, object_types=None):
     if object_types:
         content = [obj for obj in content if
                    cmds.listRelatives(obj, s=True)
-                   and cmds.objectType(cmds.listRelatives(obj, s=True)[0]) in object_types]
+                   and cmds.objectType(cmds.listRelatives(obj, s=True, fullPath=True)[0]) in object_types]
 
     return content
 
@@ -1250,14 +1298,88 @@ def merge_alembic(alembic_path, merge_list):
     :return:
     """
     import maya.mel as mel
-    cmd = 'AbcImport -mode import -connect "'
 
+    temp_group_name = "alembic_import_tmp"
+    temp_node = "temp_alembic_node"
+    cmds.createNode("addDoubleLinear", n=temp_node)
+    cmds.group(n=temp_group_name, em=True, w=True)
+    cmd = 'AbcImport -mode import -reparent "|{}" "{}";'.format(temp_group_name, alembic_path)
+
+    alembic_node = mel.eval(cmd)
+    transforms = cmds.listRelatives(temp_group_name, ad=True, type="transform", f=True)
+    data_dict = {"transforms": defaultdict(dict), "connections": defaultdict(dict)}
+
+    # If the imported content of the alembic has no connection with alembic node,
+    # alembic node is not created
+
+    if alembic_node:
+        # Connect a temp node to the alembic node, so it's not deleted automatically
+        # by Maya if it has no more connection at some point in the process
+        cmds.connectAttr("{}.speed".format(alembic_node), "{}.input1".format(temp_node))
+
+        # Get all connections from alembic node
+        plugs = cmds.listConnections(alembic_node, s=False, sh=True, p=True, scn=True)
+
+        for destination_plug in plugs:
+            destination_node = destination_plug.split(".")[0].split("|")[-1]
+            source_plug = cmds.listConnections(destination_plug, s=True, d=False, p=True, scn=True)[0]
+            destination_plug_real_name = destination_plug.split("|")[-1]
+            data_dict["connections"][destination_node][source_plug] = destination_plug_real_name
+
+    # Get all transforms data
+    for transform in transforms:
+        transform_real_name = transform.split("|")[-1]
+        for attr in ("t", "r", "s"):
+            for axis in ("x", "y", "z"):
+                plug = "{}.{}{}".format(transform, attr, axis)
+                # Skip if they have connections from the alembic node
+                if cmds.listConnections(plug, s=True, d=False):
+                    continue
+                value = cmds.getAttr(plug)
+                plug_real_name = plug.split("|")[-1]
+                data_dict["transforms"][transform_real_name][plug_real_name] = value
+
+        # Get Visibility
+        plug = "{}.v".format(transform)
+        if cmds.listConnections(plug, s=True, d=False):
+            continue
+        value = cmds.getAttr(plug)
+        plug_real_name = plug.split("|")[-1]
+        data_dict["transforms"][transform_real_name][plug_real_name] = value
+
+    # Remove all nodes imported by the alembic
+    cmds.delete(temp_group_name)
+
+    # Now inject data in the target merge_list
+    # First we add shapes of meshes from the merge_list (if not already in there)
+    merge_list_with_shapes = []
     for obj in merge_list:
-        cmd += obj + " "
+        merge_list_with_shapes.append(obj)
+        if cmds.objectType(obj) == "transform":
+            shapes = cmds.listRelatives(obj, s=True)
+            for shape in shapes:
+                if shape not in merge_list:
+                    merge_list_with_shapes.append(shape)
 
-    cmd += '" "{}"'.format(alembic_path)
+    for obj in merge_list_with_shapes:
+        found = False
+        # Apply transforms
+        if data_dict["transforms"].get(obj):
+            found = True
+            for attr, value in data_dict["transforms"][obj].items():
+                cmds.setAttr(attr, value)
 
-    mel.eval(cmd)
+        # Apply connections
+        if data_dict["connections"].get(obj):
+            found = True
+            for source, destination in data_dict["connections"][obj].items():
+                cmds.connectAttr(source, destination, force=True)
+
+        if not found:
+            print("{} not found in alembic, skipping".format(obj))
+
+    if cmds.objExists(temp_node):
+        cmds.delete(temp_node)
 
 
 def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=None, group=None):
@@ -2230,7 +2352,6 @@ def delete_history(asset_list, remove_connections=False, **kwargs):
         ))
 
 
-
 def remove_attribute_incoming_connections(attribute):
     """
     Remove all incoming connections (such as constraints)
@@ -2550,6 +2671,10 @@ def get_camera(name, type="camera"):
     return cmds.ls(name, type=type)[0]
 
 
+def get_cameras(name, type="camera"):
+    return cmds.ls(name, type=type)
+
+
 def get_user_cameras():
     cameras = cmds.ls("::*", type="camera")
     return [camera for camera in cameras
@@ -2777,7 +2902,7 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
     return data
 
 
-def list_objects_in_camera_frustum(cam, cam_shape):
+def list_objects_in_camera_frustum(cam):
     import maya.OpenMaya as OpenMaya
     import maya.OpenMayaUI as OpenMayaUI
 
@@ -2955,3 +3080,20 @@ def get_available_index(node_array_attr):
         return indices[-1] + 1
     else:
         return missing_index
+
+
+def unload_useless_plugins():
+    """
+    Unload all plugins that are not used in the scene,
+    potentially making the scene lighter
+    """
+    import maya.cmds
+
+    print("UNLOAD plugins")
+    for plugin in maya.cmds.pluginInfo(listPluginsPath=True, q=True):
+        try:
+            maya.cmds.pluginInfo(plugin, e=True, autoload=False)
+            maya.cmds.unloadPlugin(plugin)
+            print("Successfully unloaded {}".format(plugin))
+        except RuntimeError:
+            print("Cant unload plugin {} as it is still in use".format(plugin))

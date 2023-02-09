@@ -3,25 +3,20 @@ Nuke Work classes
 """
 import os
 import contextlib
+import os
 
 from kabaret import flow
 
 from smks_kabaret.flow import SmksRelative
 from smks_kabaret.values.choices import SmksMultiChoice
-
 from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
-
-from smks_studio.flow.common.jobs.local_job import NukeLocalJob
+from smks_studio.flow.common.dispatcher import submit as dispatcher_submit
 from smks_studio.flow.common.file.nuke import NukeScript
-
+from smks_studio.flow.common.jobs.local_job import NukeLocalJob
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
-
-from smks_studio.flow.supa_nexus.dpa.file.work_file import Work, InitializeAction
-
 from smks_studio.flow.common.settings.project_settings import CompExtensionValue
+from smks_studio.flow.supa_nexus.dpa.file.work_file import Work, InitializeAction
 from smks_studio.utils.flow_utils import ActionMirror
-
-from smks_studio.flow.common.dispatcher import submit as muster_submit
 
 
 class BuildNukeWorkJob(NukeLocalJob):
@@ -145,12 +140,12 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
         self.touch()
 
 
-class NukeRenderSettingsGroup(muster_submit.DispatcherSettingsGroup):
+class NukeRenderSettingsGroup(dispatcher_submit.DispatcherSettingsGroup):
     render_node_names = flow.Param(
         NukeRenderNodeNamesSettingsValue.get_default(),
         NukeRenderNodeNamesSettingsValue
     )
-    all_in_one = flow.Param(False, muster_submit.SettingValue).ui(editor="bool")\
+    all_in_one = flow.Param(False, dispatcher_submit.SettingValue).ui(editor="bool") \
         .ui(label="Render in One Job", tooltip="If checked, all write nodes will be "
                                                "processed in the same job. Otherwise one job "
                                                "per node will be submitted")
@@ -159,18 +154,13 @@ class NukeRenderSettingsGroup(muster_submit.DispatcherSettingsGroup):
         self.render_node_names.set(NukeRenderNodeNamesSettingsValue.get_default())
         self.all_in_one.set(False)
 
-    def as_dict(self, namespace=None):
-        if namespace is None:
-            namespace = 'render'
-        return self._with_namespace(namespace, dict(
-            render_node_names=[str(i) for i in self.render_node_names.get()],  # avoid unicodes !!!
-            all_in_one=self.all_in_one.get()
-        ))
+    def default_namespace(self):
+        return "render"
 
 
-class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
-    pool = flow.Param('NUKE', muster_submit.PoolValue)
-    paused = flow.Param(False, muster_submit.PausedValue).ui(editor="bool")
+class NukeJobSettingsGroup(dispatcher_submit.JobSettingsGroup):
+    pool = flow.Param(['NUKE'], dispatcher_submit.PoolValue)
+    paused = flow.Param(False, dispatcher_submit.PausedValue).ui(editor="bool")
 
     def reset(self):
         super(NukeJobSettingsGroup, self).reset()
@@ -191,11 +181,11 @@ class GoToRenderSettingsAction(flow.Action):
         return self.get_result(goto=self.render.submit.oid())
 
 
-class ImageSettingsGroup(muster_submit.ImageSettingsGroup):
-    frame_rate = flow.Param('', muster_submit.ImageSettingsGroup.frame_rate.related_type).ui(hidden=True)
+class ImageSettingsGroup(dispatcher_submit.ImageSettingsGroup):
+    frame_rate = flow.Param('', dispatcher_submit.ImageSettingsGroup.frame_rate.related_type).ui(hidden=True)
 
 
-class CompExtensionSettingsValue(muster_submit.SettingValue, CompExtensionValue):
+class CompExtensionSettingsValue(dispatcher_submit.SettingValue, CompExtensionValue):
 
     def choices(self):
         return [''] + super(CompExtensionSettingsValue, self).choices()
@@ -204,10 +194,8 @@ class CompExtensionSettingsValue(muster_submit.SettingValue, CompExtensionValue)
         return self.get_dispatcher_group().get_default_extension()
 
 
-class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
+class CompSequenceSettings(dispatcher_submit.SequenceSettingsGroup):
     extension = flow.Param('', CompExtensionSettingsValue).ui(placeholder='Film settings by default')
-
-    set_default = flow.Child(muster_submit.SetDefaultValueAction)
 
     def parameters(self):
         return dict([
@@ -218,7 +206,7 @@ class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
         ])
 
 
-class CompSubmitAction(muster_submit.SubmitAction):
+class CompSubmitAction(dispatcher_submit.SubmitRenderAction):
     """
 This action send a Muster Job configured for running a Nuke Rendering
 You can change the following Job parameters:
@@ -234,35 +222,11 @@ You can change the following Job parameters:
     sequence_settings = flow.Child(CompSequenceSettings)
     image_settings = flow.Child(ImageSettingsGroup)
 
-    sep = flow.Separator()
-    version = flow.Param(muster_submit.SubmitVersion.get_default_value(), muster_submit.SubmitVersion)
-
-    def __init__(self, parent, name):
-        super(CompSubmitAction, self).__init__(parent, name)
-        self.version.set_new_version()
-
     def get_shot(self):
         return self._dispatcher_group.render.shot
 
     def get_montage(self):
         return self.get_shot().montage
-
-    def reset(self):
-        self.job_settings.reset()
-        self.render_settings.reset()
-        self.sequence_settings.reset()
-        self.image_settings.reset()
-        self.version.reset()
-
-    def as_dict(self):
-        settings = dict(
-            version=self.version.resolved()
-        )
-        settings.update(self.job_settings.as_dict('job'))
-        settings.update(self.render_settings.as_dict('render'))
-        settings.update(self.sequence_settings.as_dict('sequence'))
-        settings.update(self.image_settings.as_dict('image'))
-        return settings
 
     @contextlib.contextmanager
     def configure_draft(self):
@@ -282,8 +246,7 @@ You can change the following Job parameters:
             raise error
 
 
-class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
-
+class CompDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
     _shot = flow.Parent(5)
     _task = flow.Parent(3)
     _work = flow.Parent()
@@ -298,8 +261,8 @@ class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
         return self.submit
 
     def get_job_prefix(self):
-        return "{}_{}/".format(
-            self.root().project().name(), self._shot._film.name()
+        return "{}/".format(
+            self._shot._film.name()
         )
 
     def get_image_settings(self):
@@ -343,10 +306,9 @@ class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
         return "{}/on_render_end".format(self._task.oid())
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
-                    vrak_object, render_folders, project_path, settings_dict, environment,
-                    inherit_previous_render,  job_start_callback_oid, job_end_callback_oid):
+                    render_folders, settings_dict, environment,
+                    job_start_callback_oid, job_end_callback_oid):
         from smks_studio.flow.common.dispatcher import Dispatcher
-        version = settings_dict['version']
         render_node_names = settings_dict['render.render_node_names']
         all_in_one = settings_dict['render.all_in_one']
         first = settings_dict['sequence.first']
@@ -361,12 +323,11 @@ class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
 
-        template_id = int(environment.muster_template.get_template_id())
         job_prefix = self.get_job_prefix()
 
         job_ids = dispatcher.submit_nuke_job(
-            template_id, dept, project_tools_path, scene_object,
-            render_folders, version,
+            0, dept, project_tools_path, scene_object,
+            render_folders, "",
             render_node_names=render_node_names, first=first,
             last=last, step=step, image_extension=image_extension,
             environment=environment, width=width, height=height,
@@ -383,7 +344,6 @@ class CompDispatcherGroup(muster_submit.DispatcherSubmitGroup):
 
 
 class SubmitCompRenderMirror(ActionMirror):
-
     _task = flow.Parent()
 
     def __init__(self, parent, name):
@@ -392,7 +352,6 @@ class SubmitCompRenderMirror(ActionMirror):
 
 
 class TemplatesChoices(SmksMultiChoice):
-
     _action = flow.Parent()
 
     TEMPLATES_DIR = r"T:\TOOLZ\SCRIPT\_NUKE\NODEGRAPHS"
@@ -439,7 +398,7 @@ class InitializeNukeAction(InitializeAction):
 
 
 class NukeWork(Work):
-
+    ICON = "nuke"
     NODE_MARGINS = (40, 60)
 
     initialize_action = flow.Child(InitializeNukeAction).ui(label="Initialize...")
@@ -620,7 +579,7 @@ class NukeWork(Work):
             main_read['last'].setValue(last)
 
         for i, input in enumerate(self._task.inputs.mapped_items()):
-            job.set_progress(10 + (i/max_inputs) * 75, 100, "Handle input %s" % input.file_path())
+            job.set_progress(10 + (i / max_inputs) * 75, 100, "Handle input %s" % input.file_path())
             pos = list(origin_pos)
             if main_read and self._asset.name() in input.name():
                 self._update_main_read(worker, main_read, input, is_update)

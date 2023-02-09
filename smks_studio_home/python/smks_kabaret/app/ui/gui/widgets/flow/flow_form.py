@@ -1,17 +1,14 @@
-from qtpy import QtWidgets, QtGui, QtCore
 from kabaret.app.ui.gui.widgets import event_filters
 from kabaret.app.ui.gui.widgets.editors import editor_factory
 from kabaret.app.ui.gui.widgets.flow.flow_field import ObjectActionsMenu
-from kabaret.app import resources
-
 from kabaret.app.ui.gui.widgets.flow.flow_form import (
-    FlowForm, MapField,
-    ObjectField, ObjectSummary, ReferencesField,
+    FlowForm, ObjectField, ObjectSummary, ReferencesField,
     ParamField, ParentField, ActionField,
     ConnectionField, GroupField, ErrorField
 )
+from qtpy import QtWidgets, QtCore
 
-from .flow_field import ActionsMenu, SmksActionsMenuButton, SmksSpaceField
+from .flow_field import SmksActionsMenuButton, SmksSpaceField
 from .map_field import SmksMapField
 
 
@@ -133,6 +130,11 @@ class SmksParamField(ParamField):
         self.setToolTip(1, tooltip)
         self.setIcon(0, self._get_config_icon())
 
+    def sizeHint(self, column):
+        if column != 1:
+            return super(SmksParamField, self).sizeHint(column)
+        return self._editor.sizeHint()
+
     def build(self):
         """
         We override build to allow having an empty label and just the icon displayed
@@ -175,20 +177,28 @@ class SmksParamField(ParamField):
 
         if self._label:
             layout.setContentsMargins(2, 4, 2, 4)
-            self.setText(0, self._label)
+            label = QtWidgets.QLabel(self._label, self.treeWidget())
+            tree.setItemWidget(self, 0, label)
             self.setIcon(0, self._get_config_icon())
             self.setItemWidget(1, widget)
-
+            label.setMinimumWidth(label.sizeHint().width()+55)
         else:
             self.setText(0, '')
             # self.setIcon(0, self._get_config_icon())
             self.setItemWidget(0, widget)
 
-        self._editor.update()
+        try:
+            self._editor.update_value()
+        except AttributeError:
+            self._editor.update()
+
+    def _get_value_and_choices(self):
+        choices = self.session.cmds.Flow.get_value_choices(self.oid)
+        value = self._get_value()
+        return value, choices
 
 
 class SmksFlowForm(FlowForm):
-
     form_building_ended = QtCore.Signal()
 
     NO_GROUP = "_None_"
@@ -220,7 +230,7 @@ class SmksFlowForm(FlowForm):
 
         if relation_type in ('Param', 'Computed'):
             field = SmksParamField(parent_item, session,
-                               related_oid, ui_config)
+                                   related_oid, ui_config)
             if relation_type == 'Computed':
                 field.set_read_only()
             field.update_content()
@@ -349,26 +359,45 @@ class SmksFlowForm(FlowForm):
         Process the recommended size for the dialog, it's calculated from children
         size hints.
         """
-        height = 20
+        height = 15
 
         columns_width = []
 
         for i in range(self.columnCount()):
-            columns_width.append(self.columnWidth(i))
+            columns_width.append(50)
 
         for i in range(self.invisibleRootItem().childCount()):
             child = self.invisibleRootItem().child(i)
+            row_height = 0
+            sub_height = 0
             for column in range(self.columnCount()):
                 widget = self.itemWidget(child, column)
-                width = child.sizeHint(column).width()
+                size_hint = child.sizeHint(column)
+                if size_hint.isValid():
+                    width = size_hint.width()
+                else:
+                    width = 0
+                row_height = max(
+                    row_height,
+                    self.rowHeight(self.indexFromItem(child, column))
+                )
+
                 if widget:
                     widget.update()
-                    height = height + widget.frameGeometry().height()
+                    w_size_hint = widget.sizeHint()
+                    row_height = max(row_height, w_size_hint.height()+10)
+                    width = max(width, w_size_hint.width())
 
-                    for j in range(child.childCount()):
-                        sub_size = self.visualItemRect(child.child(j))
-                        height = height + sub_size.height()
-                        width = max(width, sub_size.width())
+                total_sub_height = 0
+                for j in range(child.childCount()):
+                    sub_child = child.child(j)
+                    sub_size_hint = sub_child.sizeHint(column)
+                    total_sub_height += max(sub_size_hint.height(), 10)
+                    width = max(width, sub_size_hint.width())
+                sub_height = max(sub_height, total_sub_height)
+
                 columns_width[column] = max(columns_width[column], width)
+            height += row_height + sub_height
 
-        return QtCore.QSize(sum(columns_width) * 1.1, height * 1.1)
+        width = sum(columns_width) + 5 * len(columns_width) + 30  # add margins
+        return QtCore.QSize(width, height)

@@ -54,6 +54,7 @@ def _rreload_module(root, module, visited):
             extern_module_name = class_.__module__
             if extern_module_name == module_name:
                 setattr(module, class_.__name__, None)
+                print("\t\tClear {}".format(class_))
                 del class_
             else:
                 imported_class = getattr(sys.modules[extern_module_name], class_.__name__)
@@ -168,7 +169,8 @@ def load_source_as_module(source, module_name, import_it=True):
         except:
             module = __import__(module, locals={"__path__": source})
 
-    sys.modules[module_name] = module
+    if module_name not in sys.modules:
+        sys.modules[module_name] = module
 
     sys.path.remove(path)
     return module

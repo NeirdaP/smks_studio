@@ -12,7 +12,7 @@ def send_to_unity(asset, unity_project_path):
     import json
 
     from .outputs import Outputs
-    from .surfacing import Surfacing
+    from .texturing import Texturing
 
     json_path = os.path.join(unity_project_path, r'Assets\Kabaret_stuffs\kabaret_assets.json')
     logger = logging.getLogger("kabaret.smks_studio")
@@ -59,7 +59,7 @@ def send_to_unity(asset, unity_project_path):
         print("J'ai pas copie parce que c'est deja la bonne version ;) *KLINK KLINK*")
 
     # Copy textures outputs
-    text_folder_src = os.path.join(asset.tasks.get_task_of_type(Surfacing).path(), 'maps\\textures_unity')
+    text_folder_src = os.path.join(asset.tasks.get_task_of_type(Texturing).path(), 'maps\\textures_unity')
     text_folder_dst = os.path.join(dst, 'textures')
 
     try:

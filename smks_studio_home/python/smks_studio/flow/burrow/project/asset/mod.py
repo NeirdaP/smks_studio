@@ -6,26 +6,20 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import indexed_relation
+from smks_kabaret.utils import copy_child
+from smks_studio.flow.burrow.products.maya import MayaProduct
+from smks_studio.flow.burrow.work_files.blender import BlenderWork
+from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
+from smks_studio.flow.common.action.maya_client_actions import AddToBKSNAction, RemoveFromBKSNAction
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
-
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
-
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
-from smks_studio.flow.common.action.maya_client_actions import SupaSaveClientAction
-from smks_studio.flow.common.action.maya_client_actions import AddToBKSNAction, RemoveFromBKSNAction
-from smks_studio.flow.common.file.maya import MayaBinaryScene
-
-from smks_studio.flow.burrow.products.maya import MayaProduct
-from ...products.cross_dcc.modelling import ModAlembic
-
-from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
-from smks_studio.flow.burrow.work_files.blender import BlenderWork
-from smks_kabaret.flow import indexed_relation
-
 from .asset_task import AssetProductTask, AssetInputs
+from ...products.cross_dcc.modelling import ModAlembic
 
 
 class ModProduct(MayaProduct):
@@ -37,7 +31,7 @@ class ModProduct(MayaProduct):
         :return:
         """
         from smks_studio.utils.python.string import titlelized
-        from .surfacing import SurfacingTask
+        from .texturing import TexturingTask
 
         basename = os.path.basename(original_path)
 
@@ -58,9 +52,9 @@ class ModProduct(MayaProduct):
         except flow.MappedNameError:
             pass
         else:
-            surfacing = asset.get_task_of_type(SurfacingTask)
-            if surfacing:
-                for output in surfacing.outputs.mapped_items():
+            texturing = asset.get_task_of_type(TexturingTask)
+            if texturing:
+                for output in texturing.outputs.mapped_items():
                     output_path = output.file.path()
                     if not os.path.isdir(output_path):
                         continue
@@ -87,7 +81,6 @@ class ModProduct(MayaProduct):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.utils.file import compute_smart_path, make_smart_path
         utils.reap_references(worker.message)
-
 
         textures_path_cache = dict()
         for texture_attr, path in shading.textures_path():
@@ -154,7 +147,6 @@ class ModProduct(MayaProduct):
 
 
 class ForModInput(VersionableInput):
-
     source = flow.Connection(Product)
 
     def _injection_provider(cls, slot_name, default_type):
@@ -198,7 +190,7 @@ class ForModInput(VersionableInput):
     def _ingest_input(self, worker, main_source_path, input):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
-        from  smks_studio.flow.common.dcc_scripts.maya import shading
+        from smks_studio.flow.common.dcc_scripts.maya import shading
 
         input_path = input.get_direct_read_path()
 
@@ -238,7 +230,6 @@ class ForModInput(VersionableInput):
 
 
 class AddForModInput(SmksAction):
-
     _inputs = flow.Parent()
     _tasks = flow.Parent(3)
 
@@ -248,11 +239,11 @@ class AddForModInput(SmksAction):
     OK = "Add"
 
     def allow_context(self, context):
-        from .lookdev import BlenderLookdevTask
+        from .shading import BlenderShadingTask
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        lookdev = self._tasks.get_task_of_type(BlenderLookdevTask)
-        if lookdev:
-            fbx = lookdev.get_product_of_type(BlenderModellingFBX)
+        shading = self._tasks.get_task_of_type(BlenderShadingTask)
+        if shading:
+            fbx = shading.get_product_of_type(BlenderModellingFBX)
             if fbx:
                 self.source.set(fbx)
         return super(AddForModInput, self).allow_context(context)
@@ -273,17 +264,15 @@ class AddForModInput(SmksAction):
 
 
 class ModInputs(AssetInputs):
-    add_for_setup_input = flow.Child(AddForModInput)
+    add_for_rig_input = flow.Child(AddForModInput)
 
 
 class MayaModContext(MayaContext):
-
     add_to_BKSN = flow.Child(AddToBKSNAction)
     remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
 
 
 class MayaModWork(MayaWork):
-
     _maya_context = flow.Child(MayaModContext)
     asset = flow.Parent(4).ui(hidden=True)
 
@@ -300,8 +289,8 @@ class ModTaskTracker(TaskTracker):
 
 
 class ModTask(AssetProductTask):
-    USE_ASSET_CASTING = True
     TYPENAME = 'Mod'
+    TASK_SHORT_TYPE = "MOD"
     ICON = 'mod'
     task_tracker = indexed_relation(flow.Child(ModTaskTracker), 1)
     inputs = copy_child(AssetProductTask.inputs, ModInputs)
@@ -309,8 +298,11 @@ class ModTask(AssetProductTask):
     @classmethod
     def enabled_casting_actor_types(cls):
         from .actors import (
-            MayaGPUActor, MayaGeoActor, MayaLayoutActor, MayaAnimActor
+            MayaGeoActor
         )
+        from . import MayaGPUActor
+        from . import MayaAnimActor
+        from . import MayaLayoutActor
         return [
             MayaAnimActor, MayaGeoActor, MayaLayoutActor, MayaGPUActor
         ]

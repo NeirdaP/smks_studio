@@ -2,17 +2,17 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 from kabaret import flow
-from smks_kabaret.flow import SmksConnection, SmksMap
 
-from smks_studio.flow.common.file.alembic import AlembicArchive
-from smks_studio.flow.burrow.products.maya import MayaProduct
+from smks_kabaret.flow import SmksConnection, SmksMap
 from smks_kabaret.flow import SmksObject
+from smks_studio.flow.burrow.products.maya import MayaProduct
+from smks_studio.flow.common.file.alembic import AlembicArchive
 
 
 class MayaAlembicGPUCache(MayaProduct):
+    TYPENAME = 'GPUCache'
 
-    FAMILY = 'GPUCache'
-
+    @classmethod
     def type_name(cls):
         return "Maya GPU Cache"
 
@@ -43,9 +43,8 @@ class MayaAlembicGPUCache(MayaProduct):
 
 
 class MayaAlembicBaked(MayaProduct):
-
-    FAMILY = 'Bake'
-
+    TYPENAME = "Bake"
+    SET_SUFFIX = "_BKSN"
     # Scale maya scene to transform dm into meter,
     # see https://www.fevrierdorian.com/blog/post/2020/05/16/La-ferme-de-rendu-seconde-partie-Les-jobs
     # also see https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
@@ -57,7 +56,6 @@ class MayaAlembicBaked(MayaProduct):
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         self.file.add_to_versioning()
@@ -72,16 +70,21 @@ class MayaAlembicBaked(MayaProduct):
         maya_utils.reap_references(worker.message)
         worker.set_progress(1, 2, 'Baking Scene.')
 
-        bksn_name = get_bksn_name(self._asset.name())
-        objects = maya_utils.filter_set_content(bksn_name)
-        generate_alembic.export_alembic(product_file, objects_list=objects, root=False)
+        selection_set = self.get_export_set_name()
+        objects = maya_utils.filter_set_content(selection_set)
+        if objects:
+            generate_alembic.export_alembic(product_file, objects_list=objects, root=False)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         self._publish_from_job(worker, job)
 
+    def get_export_set_name(self):
+        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
+        return get_bksn_name(self._asset.name())
+
 
 class MayaAnimBaked(MayaAlembicBaked):
-    FAMILY = 'AnimBaked'
+    TYPENAME = 'AnimBaked'
     _shot = flow.Parent(4)
     _task = flow.Parent(2)
 
@@ -91,7 +94,7 @@ class MayaAnimBaked(MayaAlembicBaked):
 
 class CameraBaked(MayaAnimBaked):
     INGEST_PRIORITY = 100
-    FAMILY = 'CameraBaked'
+    TYPENAME = 'CameraBaked'
     LOCATOR_ROOT_NAME = "ROOT"
 
     scale_info = flow.Param(1).ui(editable=False)
@@ -116,6 +119,7 @@ class CameraBaked(MayaAnimBaked):
             camera = maya_utils.get_camera(self._shot.get_cameras())
         except IndexError:
             camera = maya_utils.get_user_cameras()[0]
+        self._task.scene_cameras.set([camera] + maya_utils.cmds.listRelatives(camera, parent=True))
 
         # self._task.scene_cameras.set([camera]+maya_utils.cmds.listRelatives(camera, parent=True))
 
@@ -167,7 +171,7 @@ class AssetsRefMap(SmksMap):
 
 
 class MayaActorGPUBaked(MayaAnimBaked):
-    FAMILY = "ActorGPUBaked"
+    TYPENAME = "ActorGPUBaked"
     namespace = flow.Param("").ui(editable=False)
 
     assets = flow.Child(AssetsRefMap)
@@ -206,7 +210,7 @@ class MayaActorGPUBaked(MayaAnimBaked):
         abc.export_alembic(self.file_path(), objects_list=gpus, start=shot_range[0], end=shot_range[1])
 
     def link_assets(self):
-        from smks_studio.flow.burrow.project.asset.actors import MayaGPUActor
+        from smks_studio.flow.burrow.project.asset import MayaGPUActor
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 
         gpu_actors = [ipt for ipt in self.get_task().inputs.mapped_items() if isinstance(ipt, AssetActorInput)
@@ -224,7 +228,7 @@ class MayaActorGPUBaked(MayaAnimBaked):
 
 class MayaActorAnimBaked(MayaAnimBaked):
     INGEST_PRIORITY = 200
-    FAMILY = "ActorAnimBaked"
+    TYPENAME = 'ActorAnimBaked'
 
     namespace = flow.Param("").ui(editable=False)
     asset_from = SmksConnection(flow.Object)
@@ -242,6 +246,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.asset import CameraAsset
 
         self.file.add_to_versioning()
         with open(self.file.path(), 'w'):
@@ -260,16 +265,45 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         range = self._shot.get_range_with_preroll()
 
-        worker.set_progress(1, 2, 'exporting alembic {} from {} to {}.'.format(namespace, range[0], range[1]))
-
         if self.parallel.get():
             maya_utils.switch_eval_mode("parallel")
         else:
             maya_utils.switch_eval_mode("dg")
 
+        self.link_to_asset()
+
+        if not isinstance(self.asset_from.get(), CameraAsset):
+            worker.set_progress(1, 2, "Baking visibility")
+            self.bake_visibility()
+
+        worker.set_progress(1.5, 2, "Exporting alembic {} from {} to {}.".format(namespace, range[0], range[1]))
         self.export()
+
         worker.set_progress(2, 2, 'Publishing Bake.')
         self.file.do_publish("Product Generation", True)
+
+    def bake_visibility(self):
+        """
+        Function to bake visibility on this ActorAnimBaked
+        Use this only in the build method, as this will play through the timeline and will take some time
+        If you have multiple ActorAnimBaked to bake visibility,
+        use smks_studio.flow.common.dcc_scripts.maya.utils.bake_visibility
+        by giving him the list of objects you want to bake
+        """
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        meshes = self.get_meshes_to_bake()
+        shot_range = self._task.get_shot().get_range_with_preroll()
+
+        maya_utils.bake_visibility(meshes, shot_range[0], shot_range[1])
+
+    def get_meshes_to_bake(self):
+        from smks_studio.flow.common.dcc_scripts.maya import bake
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        namespace = self.namespace.get()
+        asset_name = self.asset_from.get().name()
+
+        return maya_utils.filter_set_content("{}:{}".format(namespace, bake.get_bksn_name(asset_name)))
 
     def export(self):
         """
@@ -286,12 +320,11 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         meshes = maya_utils.filter_set_content("{}:{}".format(namespace, bake.get_bksn_name(asset_name)))
         shot_range = self._task.get_shot().get_range_with_preroll()
-        maya_utils.bake_visibility(meshes, shot_range[0], shot_range[1])
         abc.export_alembic(filepath, objects_list=meshes, start=shot_range[0], end=shot_range[1])
 
 
 class MayaActorLayoutBaked(MayaAnimBaked):
-    FAMILY = 'ActorLayoutBaked'
+    TYPENAME = 'ActorLayoutBaked'
     INGEST_PRIORITY = 230
 
     assets_linked = flow.Param("")
@@ -320,7 +353,8 @@ class MayaActorLayoutBaked(MayaAnimBaked):
         """
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
-        from smks_studio.flow.burrow.project.asset.actors import MayaLayoutActor, MayaGPUActor
+        from smks_studio.flow.burrow.project.asset import MayaGPUActor
+        from smks_studio.flow.burrow.project.asset import MayaLayoutActor
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_core.naming_conventions import get_convention
 
@@ -354,4 +388,3 @@ class MayaActorLayoutBaked(MayaAnimBaked):
         filepath = self.file_path()
         shot_range = self._task.get_shot().get_range_with_preroll()
         abc.export_alembic(filepath, objects_list=meshes, start=shot_range[0], end=shot_range[1])
-

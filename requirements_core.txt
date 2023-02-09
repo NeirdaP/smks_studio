@@ -1,13 +1,13 @@
+gazu<0.8.33
 importlib-metadata; python_version >= '3.6'
-zipp==1.0.0
-pluggy<1.0.0
-kabaret<=2.2.13
+
 kabaret.flow_button_pages
-pywin32; python_version >= '3.6'
-websocket-client<1.3.0; python_version >= '3.6'
-websocket-client<1.0.0; python_version < '3.6'
-gazu<0.8.25
+kabaret==2.2.15
+
 opentimelineio==0.11.0
+pywin32==304; python_version >= '3.6'
 requests<2.27; python_version >= '3.6'
-requests<2.26; python_version < '3.6'
 typing-extensions; python_version >= '3.6'
+
+websocket-client<1.0.0; python_version < '3.6'
+websocket-client<1.3.0; python_version >= '3.6'

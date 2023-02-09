@@ -4,28 +4,23 @@
 import logging
 
 from kabaret import flow
+
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.utils import copy_child
+from smks_studio.flow.burrow.project.asset.turn import AssetTurns
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-
-from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, AddProductConnectAction, ProductRefInput
-
-from smks_studio.flow.common.task.product_task import ProductTask
-from smks_studio.flow.supa_nexus.dpa.file.product import BaseProduct
 from smks_studio.flow.burrow.project.dispatcher import DispatcherTaskMixin
+from smks_studio.flow.common.task.product_task import ProductTask
+from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, AddProductConnectAction, ProductRefInput
+from smks_studio.flow.supa_nexus.dpa.file.product import BaseProduct
 
 
 class AddAssetAsInputConnectAction(flow.ConnectAction):
-
     _inputs = flow.Parent()
 
     def accept_label(self, objects, urls):
         from . import Asset
         from ..casting import CastingItem
-        from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
-        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
-
 
         files = []
         for o in objects:
@@ -40,7 +35,7 @@ class AddAssetAsInputConnectAction(flow.ConnectAction):
         from ..casting import CastingItem
 
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
 
         for asset in objects:
@@ -57,7 +52,6 @@ class AddAssetAsInputConnectAction(flow.ConnectAction):
 
 
 class UpdateInputsFromCastingAction(SmksAction):
-
     _inputs = flow.Parent()
     _task = flow.Parent(2)
     _asset = flow.Parent(4)
@@ -74,7 +68,6 @@ class UpdateInputsFromCastingAction(SmksAction):
 
 
 class TaskChoice(flow.values.ChoiceValue):
-
     _tasks = flow.Parent(4)
     _task = flow.Parent(3)
     _inputs = flow.Parent(2)
@@ -91,8 +84,6 @@ class TaskChoice(flow.values.ChoiceValue):
     def _compute_tasks(self):
         for task in self._tasks.mapped_items():
             self._tasks_dict[task.name()] = task
-            if task.name() == "Lookdev":
-                self.set_default_value(task.name())
         return self._tasks_dict
 
     def get_task(self):
@@ -119,7 +110,7 @@ class GeometryOutputChoice(flow.values.ChoiceValue):
 
     def _compute_ouputs(self):
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
 
         self._outputs_dict = dict()
@@ -143,7 +134,6 @@ class GeometryOutputChoice(flow.values.ChoiceValue):
 
 
 class AddGeometryInput(SmksAction):
-
     ICON = "model"
 
     _inputs = flow.Parent()
@@ -173,7 +163,7 @@ class AddGeometryInput(SmksAction):
 
     def run(self, button):
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
 
         if button is self.CANCEL:
@@ -192,7 +182,7 @@ class AddGeometryInput(SmksAction):
                     self.message.set("{} <br/> <font color='orange'>  "
                                      "<b> Output {} already exists in your"
                                      "task inputs</b></font>".format(self.DEFAULT_MESSAGE,
-                                                                    self.geometry.get()))
+                                                                     self.geometry.get()))
                     return self.get_result(close=False)
 
         input = self._inputs.add_input_from_product(self.geometry.get_output())
@@ -207,7 +197,7 @@ class AddAssetProductConnectAction(AddProductConnectAction):
     """
 
     def run(self, drag_n_drop_objects, urls):
-        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 
@@ -221,7 +211,7 @@ class AddAssetProductConnectAction(AddProductConnectAction):
                 for input_object in self._inputs.mapped_items():
                     if isinstance(input_object, ProductRefInput):
                         if input_object.product.get() == product:
-                            logging.getLogger("kabaret.smks_studio")\
+                            logging.getLogger("kabaret.smks_studio") \
                                 .info("{} has not been added because "
                                       "it already exists in inputs".format(product.name()))
                             already_exists = True
@@ -352,6 +342,7 @@ class AssetProductTask(ProductTask):
     _tasks = flow.Parent()
     _asset = flow.Parent(2)
     inputs = copy_child(ProductTask.inputs, AssetInputs)
+    turns = flow.Child(AssetTurns).ui(expanded=True)
 
     def __init__(self, parent, name):
         super(AssetProductTask, self).__init__(parent, name)
@@ -360,16 +351,6 @@ class AssetProductTask(ProductTask):
             work_type = self.get_default_work_type()
             if work_type:
                 self.works.add('', work_type)
-
-        # Change task type depending on available task types of task group
-        task_type = self._asset.task_types.get(self.name())
-        if task_type and task_type is not type(self):
-            logging.getLogger("kabaret.smks_studio").debug("Task {} is of type {}, changing to {}".format(
-                self.name(),
-                self,
-                task_type
-            ))
-            self._tasks.change_type(self.name(), task_type)
 
     @classmethod
     def enabled_casting_actor_types(cls):
@@ -417,7 +398,7 @@ class AssetProductTask(ProductTask):
 
     def make_folder_name(self, scene_basename, render_name):
         """
-        For Dispatcher, format the render folder name according to the the scene name and
+        For Dispatcher, format the render folder name according to the scene name and
         write node name
         :param scene_basename:
         :param render_name:

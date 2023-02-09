@@ -52,7 +52,7 @@ class InitShadAnimJob(MayaLocalJob):
         shad_anim_scene.do_publish("Initialize", True)
 
     def get_setup_scene(self):
-        return self._task_group.shad_anim.asset.setup.scene.get_valid_filename()
+        return self._task_group.shad_anim.asset.rig.scene.get_valid_filename()
 
     def get_maya_settings(self):
         return self._task_group.shad_anim.get_settings().get_maya_settings_dict()
@@ -103,7 +103,7 @@ class BuildActorJob(MayaLocalJob):
     _project = flow.Parent(7)
 
     def get_environment_namespace(self):
-        from .setup import Setup
+        from .rig import Setup
         return "Maya", self._task_group.shad_anim.asset.tasks.get_task_of_type(Setup).scene.get_environment_namespace()
 
     def run_job(self, worker):
@@ -131,7 +131,7 @@ class BuildActorJob(MayaLocalJob):
         return self._task_group.shad_anim.rumba_node.filename.get()
 
     def get_setup_scene(self):
-        from .setup import Setup
+        from .rig import Setup
         return self._task_group.shad_anim.asset.tasks.get_task_of_type(Setup).scene.get_valid_filename().replace('\\', '/')
 
     def get_static_cache_paths(self):

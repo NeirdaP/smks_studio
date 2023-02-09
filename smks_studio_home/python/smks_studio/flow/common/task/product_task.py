@@ -2,27 +2,24 @@
 Module which describe a task using DPA system (product/conso)
 # TODO: move supa_nexus.dpa here
 """
+import logging
 import os
 import shutil
 
 from kabaret import flow
 
 from smks_kabaret import flow as smks_flow
-
-
-from smks_studio.flow.supa_nexus.dpa.file.product import Products
-from smks_studio.flow.supa_nexus.dpa.file.input import Inputs
-from smks_studio.flow.supa_nexus.dpa.file.work_file import Works
-
+from smks_kabaret.flow import indexed_relation
+from smks_studio.flow.burrow.project.admin import ConnectTaskToProdTrackerAction
 from smks_studio.flow.common.file.path import FileMixin, FolderMixin
 from smks_studio.flow.common.task.status import TaskTracker
-from smks_studio.flow.burrow.project.admin import ConnectTaskToProdTrackerAction
+from smks_studio.flow.supa_nexus.dpa.file.input import Inputs
+from smks_studio.flow.supa_nexus.dpa.file.product import Products
+from smks_studio.flow.supa_nexus.dpa.file.work_file import Works
 from . import Task
-from smks_kabaret.flow import indexed_relation
 
 
 class Reference(flow.ThumbnailInfo, FileMixin):
-
     basename = flow.Param("")
 
     def get_thumbnail_object(self):
@@ -51,7 +48,6 @@ class Reference(flow.ThumbnailInfo, FileMixin):
 
 
 class DiskReference(flow.ThumbnailInfo):
-
     image_path = flow.SessionParam("")
 
     def get_thumbnail_object(self):
@@ -109,8 +105,8 @@ class AddReferenceAction(flow.Action):
         else:
             self.touch()
 
-class SyncWithProdTracker(flow.Action):
 
+class SyncWithProdTracker(flow.Action):
     _references = flow.Parent()
 
     running = flow.BoolParam().ui(hidden=True)
@@ -123,7 +119,6 @@ class SyncWithProdTracker(flow.Action):
 
 
 class References(flow.Map, FolderMixin):
-
     _task = flow.Parent()
 
     add_reference = flow.Child(AddReferenceAction)
@@ -259,7 +254,7 @@ class References(flow.Map, FolderMixin):
 
 class ProductTask(Task):
     """
-    Base class describing a task producing Products using Works intialised from Inputs
+    Base class describing a task producing Products using Works initialized from Inputs
     """
 
     AVAILABLE_FILE_TYPES = set()
@@ -281,6 +276,19 @@ class ProductTask(Task):
     def __init__(self, parent, name):
         super(ProductTask, self).__init__(parent, name)
         self.products = self.outputs
+
+        # Change task type depending on available task types of task group
+        task_type = self._group.task_types.get(self.name())
+        if task_type and task_type is not type(self):
+            logging.getLogger("kabaret.smks_studio").debug("Task {} is of type {}, changing to {}".format(
+                self.name(),
+                self,
+                task_type
+            ))
+            self._tasks.change_type(self.name(), task_type)
+
+            # Clear inputs in case the new task type does not super previous inputs
+            self.inputs.clear()
 
     @classmethod
     def register_work_file_class(cls, work_file_class):
@@ -371,6 +379,9 @@ class ProductTask(Task):
     def get_default_work_type(self, for_basename=''):
         return None
 
+    def available_input_types(self):
+        return self.AVAILABLE_INPUT_TYPES
+
     def get_default_work(self, create=False):
         type = self.get_default_work_type()
         if type is not None:
@@ -387,9 +398,9 @@ class ProductTask(Task):
 
     def get_default_work_name(self):
         try:
-            return "%s-%s" % (self._group.files_prefix(), self.name())
+            return "{}_{}".format(self._group.files_prefix(), self.TASK_SHORT_TYPE.upper())
         except AttributeError:
-            return "%s-%s" % (self._group.name(), self.name())
+            return "{}_{}".format(self._group.name(), self.TASK_SHORT_TYPE.upper())
 
     def get_default_product_name(self):
         try:
@@ -432,12 +443,15 @@ class ProductTask(Task):
             work = self.default_work()
         new_product = self.products.get_product_of_type(product_type, create=True)
 
+        overwritten = False
         if not new_product.main_source.get():
             new_product.main_source.set(work)
+            overwritten = True
         elif new_product.main_source.get() != work and force_source:
             new_product.main_source.set(work)
+            overwritten = True
 
-        if new_product.main_source.get():
+        if overwritten:
             job = new_product.generate(force=True, do_publish=True, do_validate=True)
             if wait_timeout != 0:
                 job.wait(wait_timeout)
@@ -472,7 +486,6 @@ class ProductTask(Task):
 
     def get_prod_tracker_id(self):
         return self.task_tracker.get_tracked_tasks()[0].get_prod_tracker_id()
-
 
 
 

@@ -41,7 +41,12 @@ class ShowPlayBlastManager(flow.Action):
 
     def get_cameras(self):
         # TODO: set camera name from CameraTask
-        return self._asset.get_cameras()
+        try:
+            return self._asset.get_cameras()
+        except AttributeError:
+            # If
+            print("No camera found")
+            return None
 
     def run(self, button):
         from smks_studio.utils.file import get_app_data_folder

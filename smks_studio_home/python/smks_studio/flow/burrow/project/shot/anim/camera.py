@@ -5,6 +5,7 @@
 import os
 
 from kabaret import flow
+
 from smks_kabaret.flow import SmksAction
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.attributes_json import (
@@ -13,8 +14,8 @@ from smks_studio.flow.burrow.products.maya.attributes_json import (
 from smks_studio.flow.burrow.products.maya.baked import (
     CameraBaked
 )
+from smks_studio.flow.burrow.project.asset import MayaAnimActor
 from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask, MayaAnimWork
-from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
 
 
 class CameraMayaProduct(MayaProduct):
@@ -36,12 +37,10 @@ class CameraMayaProduct(MayaProduct):
 
 
 class CameraAnimMayaProduct(CameraMayaProduct):
-
-    FAMILY = "CameraAnim"
+    TYPENAME = "CameraAnim"
 
 
 class ResetCamAction(SmksAction):
-
     _cam = flow.Parent()
 
     def run(self, button):
@@ -102,12 +101,13 @@ class MayaAnimCamWork(MayaCamWork):
         maya_utils.export_scene(work_file, objects=[camera], messager=worker.message)
 
         maya_utils.open_scene(work_file, self.get_maya_settings(), worker.message)
-        maya_utils.set_range(shot_range[0]-1, shot_range[1]+1, worker.message)
+        maya_utils.set_range(shot_range[0] - 1, shot_range[1] + 1, worker.message)
         maya_utils.save_scene(work_file)
 
 
 class CameraTask(BaseAnimTask):
     TYPENAME = 'Camera'
+    TASK_SHORT_TYPE = "CAM"
 
     scene_cameras = flow.Param([]).ui(editable=False)
     reset_camera_action = flow.Child(ResetCamAction).ui(label="Reset Camera")
