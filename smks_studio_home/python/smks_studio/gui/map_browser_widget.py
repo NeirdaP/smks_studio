@@ -367,6 +367,13 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
 
         filter = self._filter_edit.text().lower()
         self.table_data = self._get_table_data()
+        m_layout = self.types_menu.layout()
+        item = m_layout.takeAt(0)
+        while item:
+            w = item.widget()
+            if w:
+                w.deleteLater()
+            item = m_layout.takeAt(0)
 
         self._buttons = OrderedDict()
         self._buttons['All'] = []
@@ -389,9 +396,6 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
 
         labels = []
         if len(self._buttons.keys()) > 2:
-            m_layout = self.types_menu.layout()
-            while m_layout.takeAt(0):
-                pass
             title_label = QtWidgets.QLabel(self.oid.rsplit('/', 1)[-1].title())
             font = QtGui.QFont(self.font())
             font.setPointSize(int(font.pointSize() * 1.75))
