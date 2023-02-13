@@ -39,19 +39,16 @@ class RenderSetChoices(flow.values.ChoiceValue):
         render_sets = getattr(global_resources,
                               "{}_render_sets".format(self.get_render_set_type().lower()))
 
-        self._choices = render_sets.mapped_names()
-
-        # Set default value from project shading settings and turn name
-        if self.USE_DEFAULT_VALUE and not self.RENDER_SET_TYPE:
-            default_value = self.root().project().settings.shading.get_render_set_for(
-                self._turn.name(),
-                inherit_from_project=self.USE_PROJECT_MAIN_DCC_TYPE
-            )
-
-            self.set_default_value(default_value)
-            self.revert_to_default()
-
+        self._choices = [""] + render_sets.mapped_names()
         return self._choices
+
+    def get(self):
+        if not self._choices:
+            self.choices()
+        value = super().get()
+        if value not in self._choices:
+            return ""
+        return value
 
 
 def RenderSetChoicesMeta(render_set_type, use_project_main_dcc_type=False, use_default_value=True):
@@ -81,7 +78,7 @@ class InitializeShadingAction(InitializeAction):
     _work = flow.Parent()
     _task = flow.Parent(3)
 
-    render_set = flow.Param(None, RenderSetChoices)  # type: RenderSetChoices
+    render_set = flow.Param("", RenderSetChoices)  # type: RenderSetChoices
 
     def get_buttons(self):
         # Refresh render set choices when viewing it again
@@ -94,10 +91,13 @@ class InitializeShadingAction(InitializeAction):
         if button is self.CANCEL:
             return
 
-        global_resources = self.root().session().get_actor('Flow').get_object(GlobalResourcesProject.NAME)
-        render_sets = getattr(global_resources, "{}_render_sets".format(self.RENDER_SET_TYPE))
-        render_set = self.render_set.get()
-
-        self._task.inputs.add_input_from_file(render_sets[render_set], render_set)
+        render_set_name = self.render_set.get()
+        if render_set_name:
+            global_resources = self.root().session().get_actor('Flow').get_object(
+                GlobalResourcesProject.NAME
+            )
+            render_sets = getattr(global_resources, "{}_render_sets".format(self.RENDER_SET_TYPE))
+            render_set = render_sets[render_set_name]
+            self._task.inputs.add_input_from_file(render_set, render_set_name)
 
         return super(InitializeShadingAction, self).run(button)
