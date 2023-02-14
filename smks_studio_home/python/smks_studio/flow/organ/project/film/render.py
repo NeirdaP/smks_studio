@@ -8,7 +8,7 @@ import logging
 
 import kabaret.flow as flow
 
-from smks_studio.flow.common.dispatcher.submit import vrak_submit
+from smks_studio.flow.common.dispatcher.submit import vray_vrak_submit
 from smks_kabaret.flow.user import UserType
 
 from smks_kabaret.flow import SmksAction
@@ -411,7 +411,7 @@ class LightingVersionChoice(dispatcher_submit.SubmitVersion):
 class RenderSubmitAction(dispatcher_submit.SubmitRenderAction):
 
     job_settings = flow.Child(dispatcher_submit.JobSettingsGroup)
-    render_settings = flow.Child(vrak_submit.VrakSettingsGroup)
+    render_settings = flow.Child(vray_vrak_submit.VrakSettingsGroup)
 
     sequence_settings = flow.Child(dispatcher_submit.SequenceSettingsGroup)
     image_settings = flow.Child(dispatcher_submit.ImageSettingsGroup)

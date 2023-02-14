@@ -175,4 +175,4 @@ class Hair(AssetTask):
     @classmethod
     def departments(cls):
         from smks_kabaret.flow.user import UserDepartments
-        return [UserDepartments.SETUP, UserDepartments.MOD]
+        return [UserDepartments.RIG, UserDepartments.MOD]

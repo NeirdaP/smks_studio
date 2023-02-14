@@ -259,7 +259,7 @@ class CFXRig(AssetTask):
     @classmethod
     def departments(cls):
         from smks_kabaret.flow.user import UserDepartments
-        return [UserDepartments.SETUP, UserDepartments.SIMU]
+        return [UserDepartments.RIG, UserDepartments.SIMU]
 
     def get_work_file(self):
         return self.scene

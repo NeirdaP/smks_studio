@@ -1,5 +1,5 @@
 """
-Setup Module
+Rig Module
 """
 
 import os
@@ -28,33 +28,33 @@ from smks_studio.flow.common.file.versioning import PublishAll
 class GotoUseCaseAction(cases.GotoUseCaseAction):
     CASE_CATEGORY = 'GYM'
 
-    _setup = flow.Parent()
+    _Rig = flow.Parent()
 
     def _get_asset(self):
-        return self._setup.asset
+        return self._Rig.asset
 
     def _get_log(self):
-        return self._setup.log
+        return self._Rig.log
 
 
 class InitRigWithModJob(MayaLocalJob):
-    _setup = flow.Parent(2)
+    _Rig = flow.Parent(2)
 
     def get_environment_namespace(self):
-        return "Maya", self._setup.scene.get_environment_namespace()
+        return "Maya", self._Rig.scene.get_environment_namespace()
 
     def run_job(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
 
-        setup_scene = self._setup.scene
+        setup_scene = self._Rig.scene
         mod_scene = self.get_mod_scene()
-        asset = self._setup.asset
+        asset = self._Rig.asset
 
         maya_settings = self.get_maya_settings()
 
         worker.set_log_filename(self.get_log_filename())
 
-        worker.message('INIT SETUP:')
+        worker.message('INIT RIG:')
 
         nb_steps = 3
         step = 0
@@ -77,30 +77,30 @@ class InitRigWithModJob(MayaLocalJob):
         setup_scene.do_publish('Initialized', True)
 
     def get_mod_scene(self):
-        return self._setup.asset.mod.scene.get_valid_filename()
+        return self._Rig.asset.mod.scene.get_valid_filename()
 
     def get_maya_settings(self):
-        return self._setup.get_settings().get_maya_settings_dict()
+        return self._Rig.get_settings().get_maya_settings_dict()
 
     def get_option_actor(self):
-        return self._setup.initialize.actorize.get()
+        return self._Rig.initialize.actorize.get()
 
     def get_type_actor(self):
-        return self._setup.initialize.source.get()
+        return self._Rig.initialize.source.get()
 
 
 class InitWithBodyTemplateJob(MayaLocalJob):
-    _setup = flow.Parent(2)
+    _Rig = flow.Parent(2)
     body_template_scene = flow.Param("").ui(editable=False)
     publish_message = flow.Param('')
 
     def get_environment_namespace(self):
-        return "Maya", self._setup.scene.get_environment_namespace()
+        return "Maya", self._Rig.scene.get_environment_namespace()
 
     def run_job(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
 
-        setup_scene = self._setup.scene
+        setup_scene = self._Rig.scene
         body_template_scene = self.body_template_scene.get()
         publish_message = self.publish_message.get()
         maya_settings = self.get_maya_settings()
@@ -118,7 +118,7 @@ class InitWithBodyTemplateJob(MayaLocalJob):
         worker.set_progress(2, 2, 'Done.')
 
     def get_maya_settings(self):
-        return self._setup.get_settings().get_maya_settings_dict()
+        return self._Rig.get_settings().get_maya_settings_dict()
 
 
 class InitRigWithModJobs(SingleRunningJobs):
@@ -149,7 +149,7 @@ class InitializeRigAction(RunJobAction):
     ICON = 'init-file'
 
     _scene = flow.Parent()
-    _setup = flow.Parent(2)
+    _Rig = flow.Parent(2)
     _asset = flow.Parent(3)
 
     source = flow.Param(SetupSourceChoice.default(), SetupSourceChoice)
@@ -160,22 +160,22 @@ class InitializeRigAction(RunJobAction):
 
     def get_buttons(self):
         if os.path.exists(self._scene.path()):
-            self.message.set('Setup scene exists.\nConfirm initialization ?')
+            self.message.set('Rig scene exists.\nConfirm initialization ?')
             return [self.CANCEL, self.OK_FORCE]
-        self.message.set('Initialize Setup From')
+        self.message.set('Initialize Rig From')
         return [self.CANCEL, self.OK]
 
     def _get_jobs(self, button):
         if self.source.get() == SetupSourceChoice.MOD_REF or self.source.get() == SetupSourceChoice.MOD:
-            return self._setup.init_with_mod_jobs
-        return self._setup.init_with_body_template_jobs
+            return self._Rig.init_with_mod_jobs
+        return self._Rig.init_with_body_template_jobs
 
     def needs_dialog(self):
         return True
 
     def _configure_job(self, job, button):
         if self.source.get() == SetupSourceChoice.BODY_TEMPLATE:
-            job.body_template_scene.set(self._setup.body_template.scene.path())
+            job.body_template_scene.set(self._Rig.body_template.scene.path())
 
     def run(self, button):
         if button == self.CANCEL:
@@ -188,8 +188,8 @@ class InitializeRigAction(RunJobAction):
             self.do_empty(button == self.OK_FORCE)
         elif self.source.get() == SetupSourceChoice.MOD_REF or self.source.get() == SetupSourceChoice.MOD:
             super(InitializeRigAction, self).run(button)
-        self._setup.touch()
-        return self.get_result(goto=self._setup.oid())
+        self._Rig.touch()
+        return self.get_result(goto=self._Rig.oid())
 
     def do_empty(self, force=False):
         if not force and os.path.exists(self._scene.path()):
@@ -223,7 +223,7 @@ class InitializeTemplateAction(InitializeRigAction):
     source = flow.Param(TemplateSourceChoice.default(), TemplateSourceChoice)
 
     def _get_jobs(self, button):
-        return self._setup.init_with_mod_jobs
+        return self._Rig.init_with_mod_jobs
 
 
 class MayaContextTools(MayaContext):
@@ -266,7 +266,7 @@ class OnBodyTemplateValidateParams(OnValidateOptions):
 
 class ExportIntoRigAction(RunJobAction):
 
-    _setup = flow.Parent(3)
+    _Rig = flow.Parent(3)
     _body_template = flow.Parent(2)
 
     publish_message = flow.SessionParam()
@@ -275,24 +275,24 @@ class ExportIntoRigAction(RunJobAction):
     CANCEL, OK = 'Cancel', 'Export'
 
     def _get_jobs(self, button):
-        return self._setup.init_with_body_template_jobs
+        return self._Rig.init_with_body_template_jobs
 
     def get_buttons(self):
         revision = self._body_template.scene.get_history().mapped_items(page_size=2)[0]
         self.publish_message.set("Updated with body template \"%s\"" % revision.message.get().split('\n', 1)[0].strip())
-        message = ["You are about to export the current scene into %r" % os.path.basename(self._setup.scene.path())]
+        message = ["You are about to export the current scene into %r" % os.path.basename(self._Rig.scene.path())]
 
-        destination = self._setup.scene
+        destination = self._Rig.scene
         if os.path.exists(destination.path()):
             if destination.is_versioned():
-                locker, has_lock = self._setup.scene.get_lock_info()
+                locker, has_lock = self._Rig.scene.get_lock_info()
                 if locker:
                     if not has_lock:
-                        self.message.set("<font color='orange'>You cannot initialize the Setup scene, "
+                        self.message.set("<font color='orange'>You cannot initialize the Rig scene, "
                                          "<b>%s</b> has the lock.</font>" % locker)
                         return [self.CANCEL]
                 else:
-                    message.append("<font color='orange'><b>WARNING</b></font> The setup scene already exists !"
+                    message.append("<font color='orange'><b>WARNING</b></font> The rig scene already exists !"
                                    "<br/>\n<b>This action will override the current work.</b>")
             self.message.set('<br/>'.join(message))
         return [self.CANCEL, self.OK]
@@ -330,7 +330,7 @@ class BodyTemplateTask(AssetTask):
     ICON = 'body_template'
 
     asset = flow.Parent(2)
-    _setup = flow.Parent()
+    _Rig = flow.Parent()
 
     open_body_template = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
     tools = flow.Child(BodyTemplateContextTools).ui(hidden=True)
@@ -348,8 +348,8 @@ class BodyTemplateTask(AssetTask):
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
 
         if self.on_validate_options.update_setup.get():
-            self._setup.initialize.source.set(SetupSourceChoice.BODY_TEMPLATE)
-            self._setup.initialize.run(self._setup.initialize.OK)
+            self._Rig.initialize.source.set(SetupSourceChoice.BODY_TEMPLATE)
+            self._Rig.initialize.run(self._Rig.initialize.OK)
 
     def get_context_node(self):
         return self.tools
@@ -360,7 +360,7 @@ class BodyTemplateTask(AssetTask):
     @classmethod
     def departments(cls):
         from smks_kabaret.flow.user import UserDepartments
-        return [UserDepartments.SETUP]
+        return [UserDepartments.RIG]
 
     def summary(self):
         summary = self.scene.summary()
@@ -399,7 +399,7 @@ class InitializeShortcut(ActionMirror):
 
 class SetupUnitTest(MayaLocalJob):
 
-    _setup = flow.Parent()
+    _Rig = flow.Parent()
 
     def run_job(self, worker):
         import logging
@@ -412,19 +412,19 @@ class SetupUnitTest(MayaLocalJob):
         def print_message(text):
             logger.debug(text)
 
-        scene_path = self._setup.scene.path()
-        maya_module.open_scene(scene_path, self._setup.get_maya_settings_dict(), print_message)
+        scene_path = self._Rig.scene.path()
+        maya_module.open_scene(scene_path, self._Rig.get_maya_settings_dict(), print_message)
         unit_test.make_setup_test_scene()
 
-        self._setup.tools.supa_save.publish_message.set("UNIT TEST")
-        self._setup.tools.supa_save.validate.set(True)
-        self._setup.tools.supa_save.run(self._setup.tools.supa_save.OK)
+        self._Rig.tools.supa_save.publish_message.set("UNIT TEST")
+        self._Rig.tools.supa_save.validate.set(True)
+        self._Rig.tools.supa_save.run(self._Rig.tools.supa_save.OK)
 
 
-class Setup(AssetTask):
+class Rig(AssetTask):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/rigging"
-    ICON = 'setup'
+    ICON = 'rig'
 
     initialize = flow.Child(InitializeShortcut).ui(hidden=True)
     open_setup = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
