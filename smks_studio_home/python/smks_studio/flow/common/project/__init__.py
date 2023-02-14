@@ -7,12 +7,14 @@ import logging
 import subprocess
 
 import kabaret.flow as flow
+from kabaret.app.actors.flow import Flow
 
 from smks_kabaret.flow import SmksObject, SmksAction
 from smks_kabaret.values import UserValue
 
 from smks_studio.flow.supalib.browser import LibraryView, OpenLibraryBrowserAction
 from smks_kabaret.flow.user import UserType
+from smks_studio.utils.color import ERROR_COLOR
 
 from ..monkey_patch import MonkeyPatch
 
@@ -123,6 +125,33 @@ class ActivatePushPullModeAction(SmksAction):
         self._project.push_pull_mode.set(self.activate.get())
 
 
+class RemoveProject(SmksAction):
+    _project = flow.Parent()
+
+    DEFAULT_MESSAGE = "<font color=\"{}\">Are you sure to " \
+                      "remove the {{}} project !? </font>".format(ERROR_COLOR)
+    CANCEL, OK = "It's a mistake, CANCEL !", "Yes Definitively !"
+
+    hard_delete = flow.BoolParam(False).ui(
+        tooltip="Clear physical folders, NOT IMPLEMENTED !", editable=False
+    )
+
+    def get_buttons(self):
+        self.DEFAULT_MESSAGE = RemoveProject.DEFAULT_MESSAGE.format(self._project.name())
+        return super().get_buttons()
+
+    def run(self, button):
+        if button != self.OK:
+            return
+        if self.hard_delete.get():
+            raise NotImplementedError("Hard Delete not implemented")
+        flow_actor = self.root().session().get_actor(Flow.__name__)
+        project = self.root().project()
+        flow_actor.remove_project(project.name())
+        return self.get_result(goto=flow_actor.home_oid())
+
+
+
 class SmksProject(SmksObject, FolderMixin):
 
     supalib = flow.Child(Supalib).ui(hidden=True)
@@ -142,6 +171,7 @@ class SmksProject(SmksObject, FolderMixin):
         monkey_patch = flow.Child(MonkeyPatch)
         environments = flow.Child(EnvironmentManager)
         smks_repo_path = flow.Param(r"P:\DEV\dev\smks_studio").ui(hidden=True)
+        remove_project = flow.Child(RemoveProject)
 
     def production_tracker_client(self, auto_connect=False):
         """
@@ -179,6 +209,13 @@ class SmksProject(SmksObject, FolderMixin):
 
     def get_default_settings(self):
         raise NotImplementedError()
+
+    def _destroy(self):
+        """
+        Cancel default destroy behavior, too dangerous for a Project level
+        :return:
+        """
+        return
 
     def get_object_monkey_patch(self, object):
         override = self.monkey_patch.overrides.get_override(object.__class__)
@@ -299,14 +336,18 @@ class SmksProject(SmksObject, FolderMixin):
             # subprocess.check_call(["cmd", "/C", rights_bat, project_folder])
             logging.getLogger("kabaret.smks_studio.burrow").info("Project initialization completed")
 
+        logger.info("Copy smks program for the project\nprogress:0")
         # Clone Smks Repo
         # detect branch version
         repo_path = os.path.dirname(smks_studio.__file__)
         repo_url = subprocess.check_output(["git", "remote", "get-url", "origin"], cwd=repo_path)
+        logger.info("Copy smks program for the project\nprogress:15")
+
         branch = subprocess.check_output(
             ["git", "rev-parse", "--symbolic-full-name", "@{upstream}"],
             cwd=repo_path
         )
+        logger.info("Copy smks program for the project\nprogress:50")
 
         # clone repo
         # we do not copy the folder, because if a dev run the init_folders, it
@@ -315,8 +356,11 @@ class SmksProject(SmksObject, FolderMixin):
         branch = branch.decode().rsplit('/', 1)[-1].strip()
         new_repo_path = os.path.join(self.get_system_path(), "smks_studio")
 
-        subprocess.check_call(
-            ["git", "clone", repo_url, "--branch", branch, new_repo_path]
-        )
+        try:
+            subprocess.check_output(
+                ["git", "clone", repo_url, "--branch", branch, new_repo_path]
+            )
+        except subprocess.CalledProcessError as e:
+            logger.warning("Cannot copy smks program: {}".format(e.stderr))
         self.smks_repo_path.set(new_repo_path)
-
+        logger.info("Copy smks program for the project\nprogress:100")

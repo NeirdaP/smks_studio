@@ -73,6 +73,9 @@ class OrganProject(SmksProject):
         super(OrganProject, self).__init__(parent, name)
         self._prod_tracker_attempt = 0
 
+    def get_work_path(self):
+        return os.path.join(self.path_dirname(), 'WORK')
+
     def versioning_system(self):
         system_choice = self.admin.versioning_system.system
         if system_choice.get() == system_choice.VERSA:

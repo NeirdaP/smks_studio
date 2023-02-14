@@ -332,11 +332,11 @@ class MayaAovsMap(SmksMap, FolderMixin):
         row["Description"] = item.get_description() or "No description"
 
 
-class AovLibraryDummy(File):
+class AovLibraryDummy(SmksObject):
     pass
 
 
-class RenderSettingsDummy(File):
+class RenderSettingsDummy(SmksObject):
     pass
 
 
@@ -423,8 +423,8 @@ class BurrowProject(SmksProject):
     with flow.group('Tech'):
         batches = flow.Child(Batches)  # type: Batches
         conversion_presets = flow.Child(ConversionPresets)  # type: ConversionPresets
-        settings = flow.Child(Settings)  # type: Settings
-        admin = flow.Child(Admin)  # type: Admin
+        settings = flow.Child(Settings).ui(label="Movie Settings")  # type: Settings
+        admin = flow.Child(Admin) .ui(label="Project Administration") # type: Admin
 
     def __init__(self, parent, name):
         super(BurrowProject, self).__init__(parent, name)

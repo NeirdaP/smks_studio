@@ -340,8 +340,6 @@ class CompSequenceSettings(dispatcher_submit.SequenceSettingsGroup):
         placeholder='Film settings by default'
     )
 
-    set_default = flow.Child(dispatcher_submit.SetDefaultValueAction)
-
     def parameters(self):
         return dict([
             (self.first.name(), self.first),

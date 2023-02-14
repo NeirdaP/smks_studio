@@ -537,7 +537,26 @@ class ProjectsSettings(button_home.ProjectsSettings):
 
 
 class CreateBurrowProjectAction(CreateProjectAction):
+    _parent = flow.Parent()
+
     project_type = flow.Param('smks_studio.flow.burrow.project.BurrowProject').ui(editable=False)
+    initialize_project = flow.BoolParam(True)
+    initialize_kitsu = flow.BoolParam(True)
+
+    def get_new_project(self):
+        """
+        :rtype: smks_studio.flow.burrow.project.BurrowProject
+        """
+        flow = self.root().flow_actor
+        return flow.get_project_root(self.project_name.get()).project()
+
+    def run(self, button):
+        super().run(button)
+        project = self.get_new_project()
+        if self.initialize_project.get():
+            project.init_folders()
+        if self.initialize_kitsu.get():
+            project.admin.production_tracker.init_default_kitsu_project()
 
 
 class SmksProjectMap(ProjectsMap):
@@ -658,6 +677,7 @@ class SmksHome(flow.Object):
 
     back = flow.Child(flow.Action).ui(hidden=True)
     switch_display = flow.Child(SwitchDisplayAction)
+    create_project = flow.Child(CreateBurrowProjectAction)
     go_to_users = flow.Child(GoToUsersAction).ui(label="Users")
     go_to_workspace = flow.Child(GoToCurrentUser)
 
@@ -667,7 +687,10 @@ class SmksHome(flow.Object):
     projects_settings = flow.Child(ProjectsSettings).ui(hidden=True)
     users = flow.Child(UsersMap).ui(expanded=True)
 
-    use_custom_page = flow.BoolParam(default_value=True)
+    use_custom_page = flow.BoolParam(True).ui(hidden=True)
+
+    def get_projects_map(self):
+        return self.projects
 
     def _fill_ui(self, ui):
         from smks_studio.gui.smks_home_widget import SmksButtonHomePage
@@ -850,6 +873,18 @@ class SmksFlow(Flow):
         current_settings.update(settings)
         return self._project_list_value_store.set_hash_key(
             'ProjectSettings', project_name, current_settings
+        )
+
+
+    def remove_project(self, project_name):
+        if not self.has_project(project_name):
+            raise ValueError("There is no project named \"%r\"" % project_name)
+
+        self._project_list_value_store.del_hash_key(
+            'ProjectsType', project_name
+        )
+        self._project_list_value_store.del_hash_key(
+            'ProjectsStatus', project_name
         )
 
     def get_settings(self):
