@@ -98,7 +98,7 @@ class Deadline(Dispatcher):
 
     def make_job_files(
             self, plugin_name, job_name, source_file, destination_path, destination_oid,
-            frames, pool, group, job_path, department, priority, job_env,
+            frames, pool, group, job_path, department, priority, packet_size, job_env,
             job_specific_params, job_start_callback_oid, job_end_callback_oid,
             paused=True
     ):
@@ -143,6 +143,7 @@ class Deadline(Dispatcher):
             "Department={}\n".format(department),
             "Group={}\n".format(group.lower()),
             "Priority={}\n".format(priority),
+            "ChunkSize={}\n".format(packet_size),
             "ExtraInfo0={}\n".format('/'.join(job_path)),
             "ExtraInfoKeyValue0=smks_folder_oid={}\n".format(destination_oid),
             "ExtraInfoKeyValue1=output_folder={}\n".format(destination_path),
@@ -284,7 +285,7 @@ class Deadline(Dispatcher):
 
             job = self.make_job_files(
                 "SmksBlender", job_name, scene_path, destination_folder, output_folder.oid(),
-                frames, pool, group, job_path, dept, priority, job_env, dict(
+                frames, pool, group, job_path, dept, priority, packet_size, job_env, dict(
                     SceneFile=scene_path,
                     OutputFilename=render_basename,
                     KabaretClusterArgs=kabaret_args,
@@ -377,7 +378,7 @@ class Deadline(Dispatcher):
 
             job = self.make_job_files(
                 "SmksRenderMan", job_name, scene_path, destination_folder, output_folder.oid(),
-                frames, pool, group, job_path, dept, priority, job_env, dict(
+                frames, pool, group, job_path, dept, priority, packet_size, job_env, dict(
                     RibFolder=scene_path,
                     OutputFilename=render_basename,
                     OutputFormat=format,
@@ -488,7 +489,7 @@ class Deadline(Dispatcher):
 
             job = self.make_job_files(
                 "SmksNuke", job_name, scene_path, destination_folder, output_folder_oid, frames,
-                pool, group, job_path, dept, priority, job_env, dict(
+                pool, group, job_path, dept, priority, packet_size, job_env, dict(
                     SceneFile=scene_path,
                     KabaretClusterArgs=kabaret_args,
                     EnvOID=environment.oid() if environment else ''
@@ -514,7 +515,7 @@ class Deadline(Dispatcher):
 
                 job = self.make_job_files(
                     "SmksNuke", job_name, scene_path, destination_folder, image_info["oid"],
-                    frames, pool, group, job_path, dept, priority, job_env, dict(
+                    frames, pool, group, job_path, dept, priority, packet_size, job_env, dict(
                         SceneFile=scene_path,
                         KabaretClusterArgs=kabaret_args,
                         WriteNode=render_node_name,
@@ -575,7 +576,7 @@ class Deadline(Dispatcher):
 
         job_files = self.make_job_files(
             "SmksPython", job_name, job_file, "", "",
-            "", pool, group, job_path, dept, priority, job_env, dict(
+            "", pool, group, job_path, dept, priority, 1, job_env, dict(
                 ScriptFile=job_file,
                 Arguments="\"{}\" \"{}\"".format(function_oid, function_params.replace('"', '\\"')),
                 Version=sys.version[:3],
@@ -704,7 +705,7 @@ class Deadline(Dispatcher):
 
             job = self.make_job_files(
                 "SmksMayaRender", job_name, scene_path, destination_folder, output_folder.oid(),
-                frames, pool, group, job_path, dept, priority, job_env, dict(
+                frames, pool, group, job_path, dept, priority, packet_size, job_env, dict(
                     SceneFile=scene_path,
                     Renderer=renderer,
                     Camera=cam_name,

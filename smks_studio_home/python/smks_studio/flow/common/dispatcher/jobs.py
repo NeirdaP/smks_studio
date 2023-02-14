@@ -5,7 +5,7 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, VirtualChild
 from smks_studio.flow.common.action.environment import Environment
-from smks_studio.flow.common.dispatcher import Dispatcher_MIXIN
+from . import Dispatcher_MIXIN
 
 
 class DispatcherJob(SmksObject, Dispatcher_MIXIN):
