@@ -17,6 +17,7 @@ import select
 from kabaret import flow
 from six import string_types as basestring
 
+from smks_studio.utils import file
 from smks_studio.utils.file import file_modification_date
 from .versioning import VersioningSystem
 
@@ -62,7 +63,7 @@ class VersaFileWatcher(Thread):
 
 
 class VersaSystem(VersioningSystem):
-    address = flow.Param("localhost").watched()
+    address = flow.Param("").watched()
     port = flow.Param(10042).watched()
 
     def __init__(self, parent, name):
@@ -102,6 +103,13 @@ class VersaSystem(VersioningSystem):
                 file = os.path.join(root, file)
                 if (timestamp - file_modification_date(file)) > 1209600:
                     os.remove(file)
+
+    def initialize(self):
+        project = self.root().project()
+        path_drive = os.path.splitdrive(project.path())[0]
+        server = file.DRIVE_TO_SERVER[path_drive]
+        self.address.set(server)
+        self.set_server_address(self.address.get(), self.port.get())
 
     def child_value_changed(self, child_value):
         if child_value is self.address or child_value is self.port.get():

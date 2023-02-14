@@ -415,9 +415,9 @@ class BurrowProject(SmksProject):
 
     products = flow.Child(ProductsReferences).ui(hidden=True)
     assets = flow.Child(Assets).ui(expanded=True, show_filter=True, columns_width=(25, 8, 8, 15, 15, 8),
-                                   default_height=250, auto_fit=False)
+                                   default_height=250, auto_fit=False)  # type: Assets
 
-    films = flow.Child(Films).ui(expanded=True, show_filter=True)
+    films = flow.Child(Films).ui(expanded=True, show_filter=True)  # type: Films
     common_resources = flow.Child(CommonResources)  # type: CommonResources
 
     with flow.group('Tech'):
@@ -505,7 +505,9 @@ class BurrowProject(SmksProject):
             client = self.admin.dispatcher.deadline
         return client
 
-    def init_folders(self, progress_visitor=None):
+    def initialize_project(self, progress_visitor=None):
+        self.admin.versioning_system.system.set("Versa")
+        self.admin.versioning_system.versa_system.initialize()
         super(BurrowProject, self).init_folders()
         self.common_resources.publish_all("Initialize Project", True)
 

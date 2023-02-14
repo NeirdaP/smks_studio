@@ -540,6 +540,7 @@ class CreateBurrowProjectAction(CreateProjectAction):
     _parent = flow.Parent()
 
     project_type = flow.Param('smks_studio.flow.burrow.project.BurrowProject').ui(editable=False)
+    projects_store = flow.Param("M:/KABARET_PROJECTS")
     initialize_project = flow.BoolParam(True)
     initialize_kitsu = flow.BoolParam(True)
 
@@ -553,8 +554,9 @@ class CreateBurrowProjectAction(CreateProjectAction):
     def run(self, button):
         super().run(button)
         project = self.get_new_project()
+        project.store.set(self.projects_store.get())
         if self.initialize_project.get():
-            project.init_folders()
+            project.initialize_project()
         if self.initialize_kitsu.get():
             project.admin.production_tracker.init_default_kitsu_project()
 
@@ -973,9 +975,9 @@ class SmksFlow(Flow):
     def reload_project(self, project_name):
         from smks_studio.utils.python import rreload
         from smks_studio.flow import common
+        rreload(common)
 
         if project_name in self.project_roots:
-            rreload(common)
             project_module = self.project_roots[project_name].project().__module__
             self.flush_projects()
             rreload(project_module)

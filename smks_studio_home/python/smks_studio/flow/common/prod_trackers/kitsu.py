@@ -86,7 +86,7 @@ class KitsuClient(ProdTrackerClient):
     ICON = 'kitsu'
 
     kitsu_url = flow.Param("https://supamonks.cg-wire.com")
-    login = flow.Param("steeve@supamonks.com")
+    login = flow.Param("supaservice@supamonks.com")
     _password = flow.Param("supamonk09,").ui(editor="password")
 
     # will be useful when we'll ask user to enter kitsu credentials
@@ -111,8 +111,7 @@ class KitsuClient(ProdTrackerClient):
         self._current_user = None
         self.logger = logging.getLogger("kabaret.smks_studio.kitsu")
 
-    def connect(self):
-
+    def _authenticate(self):
         gazu.client.set_host("%s/api" % self.kitsu_url.get())
 
         if not gazu.client.host_is_up():
@@ -120,6 +119,8 @@ class KitsuClient(ProdTrackerClient):
 
         gazu.log_in(self.login.get(), self._password.get())
 
+    def connect(self):
+        self._authenticate()
         self.project = gazu.project.get_project_by_name(self.project_name.get())
         self.project = gazu.project.get_project(self.project["id"])
 
@@ -1212,6 +1213,8 @@ class KitsuClient(ProdTrackerClient):
         self._update_status(clear_cache=True)
 
     def get_statuses_by_short_name(self):
+        if not self._status_by_short_name:
+            self._update_status()
         return self._status_by_short_name
 
     def prod_tracker_name(self):
@@ -1310,6 +1313,7 @@ class KitsuClient(ProdTrackerClient):
             project_type = ProjectKitsuTypeChoices.CHOICES[ProjectKitsuTypeChoices.DEFAULT]
         self.project_name.set(project_name)
         self.project_type.set(project_type)
+        self._authenticate()
         if self.is_kitsu_project_exist():
             raise RuntimeError("This kitsu project already exist !")
         project = gazu.project.new_project(project_name, production_type=project_type)

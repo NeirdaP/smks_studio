@@ -151,8 +151,40 @@ class RemoveProject(SmksAction):
         return self.get_result(goto=flow_actor.home_oid())
 
 
+class InitializeProject(flow.Action):
+
+    _project = flow.Parent()  # type: SmksProject
+    CANCEL, OK = 'Cancel', 'I know what i\'m doing !'
+
+    def needs_dialog(self):
+        return True
+
+    def allow_context(self, context):
+        from smks_kabaret.flow.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return True
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.SUP)
+
+    def get_buttons(self):
+        self.message.set("You are about to initialize the project in the server. Are you sure to do that ?")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        import threading
+
+        if button != self.OK:
+            return
+
+        # self.init_common_resources()
+        threading.Thread(target=self.root().project().initialize_project).start()
+
 
 class SmksProject(SmksObject, FolderMixin):
+    """
+    Base class of Supamonks project root
+    """
 
     supalib = flow.Child(Supalib).ui(hidden=True)
     custom_browser = flow.Child(CustomBrowser).ui(hidden=True)
@@ -163,12 +195,13 @@ class SmksProject(SmksObject, FolderMixin):
     with flow.group("Properties"):
         change_store = flow.Child(ChangeStoreAction)
         activate_push_pull_mode = flow.Child(ActivatePushPullModeAction).ui(label="Push Pull Mode...")
-        store = flow.Param(r'P:\KABARET_PROJECTS').ui(editable=False, hidden=True)
+        store = flow.Param(r'M:\KABARET_PROJECTS').ui(editable=False, hidden=True)
         push_pull_mode = flow.BoolParam(False).ui(editable=False, hidden=True)
         local_store = flow.Param(None, UserValue).ui(hidden=True)
 
     with flow.group("Tech"):
-        monkey_patch = flow.Child(MonkeyPatch)
+        initialize = flow.Child(InitializeProject)
+        # monkey_patch = flow.Child(MonkeyPatch)
         environments = flow.Child(EnvironmentManager)
         smks_repo_path = flow.Param(r"P:\DEV\dev\smks_studio").ui(hidden=True)
         remove_project = flow.Child(RemoveProject)
@@ -182,6 +215,12 @@ class SmksProject(SmksObject, FolderMixin):
 
     def dispatcher(self):
         return None
+
+    def initialize_project(self):
+        """
+        All process which should be done before starting to work in the project
+        """
+        self.init_folders()
 
     def versioning_system(self):
         """
@@ -303,6 +342,35 @@ class SmksProject(SmksObject, FolderMixin):
     def get_default_bank(self):
         return None
 
+    def clone_smks_repo(self):
+        import smks_studio
+
+        logger = logging.getLogger("kabaret.smks_studio.project")
+
+        repo_path = os.path.dirname(smks_studio.__file__)
+        repo_url = subprocess.check_output(["git", "remote", "get-url", "origin"], cwd=repo_path)
+        logger.info("Copy smks program for the project\nprogress:15")
+
+        branch = subprocess.check_output(
+            ["git", "rev-parse", "--symbolic-full-name", "@{upstream}"],
+            cwd=repo_path, stderr=subprocess.PIPE
+        )
+        logger.info("Copy smks program for the project\nprogress:50")
+
+        # clone repo
+        # we do not copy the folder, because if a dev run the init_folders, it
+        # will copy some shitty stuff and may be heavy for nothing
+        repo_url = repo_url.decode().strip().replace("gitlab", "supamonks:supamonk09,@gitlab")
+        branch = branch.decode().rsplit('/', 1)[-1].strip()
+        new_repo_path = os.path.join(self.get_system_path(), "smks_studio")
+
+        subprocess.check_output(
+            ["git", "clone", repo_url, "--branch", branch, new_repo_path],
+            stderr=subprocess.PIPE
+        )
+
+        self.smks_repo_path.set(new_repo_path)
+
     def init_folders(self, progress_visitor=None):
         """
         Use the template folder configured in cross-project settings to
@@ -314,7 +382,6 @@ class SmksProject(SmksObject, FolderMixin):
         :param progress_visitor: not used for now, need a refactor of
         copy_folder progression first
         """
-        import smks_studio
         from smks_studio.utils.file import copy_folder, UPDATE_IF_EXISTS
 
         project_folder = self.path()
@@ -339,28 +406,11 @@ class SmksProject(SmksObject, FolderMixin):
         logger.info("Copy smks program for the project\nprogress:0")
         # Clone Smks Repo
         # detect branch version
-        repo_path = os.path.dirname(smks_studio.__file__)
-        repo_url = subprocess.check_output(["git", "remote", "get-url", "origin"], cwd=repo_path)
-        logger.info("Copy smks program for the project\nprogress:15")
-
-        branch = subprocess.check_output(
-            ["git", "rev-parse", "--symbolic-full-name", "@{upstream}"],
-            cwd=repo_path
-        )
-        logger.info("Copy smks program for the project\nprogress:50")
-
-        # clone repo
-        # we do not copy the folder, because if a dev run the init_folders, it
-        # will copy some shitty stuff and may be heavy for nothing
-        repo_url = repo_url.decode().strip().replace("gitlab", "supamonks:supamonk09,@gitlab")
-        branch = branch.decode().rsplit('/', 1)[-1].strip()
-        new_repo_path = os.path.join(self.get_system_path(), "smks_studio")
-
         try:
-            subprocess.check_output(
-                ["git", "clone", repo_url, "--branch", branch, new_repo_path]
-            )
+            self.clone_smks_repo()
         except subprocess.CalledProcessError as e:
-            logger.warning("Cannot copy smks program: {}".format(e.stderr))
-        self.smks_repo_path.set(new_repo_path)
+            logger.warning("Cannot copy smks program: {} {}".format(
+                e.stdout, e.stderr
+            ))
+
         logger.info("Copy smks program for the project\nprogress:100")

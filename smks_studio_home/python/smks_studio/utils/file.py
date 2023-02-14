@@ -3,8 +3,13 @@ Utils to manipulate files and paths
 """
 
 import fnmatch
+import logging
 import os
 import re
+import shutil
+import subprocess
+import sys
+import tempfile
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png', '.tx', '.ico']
 VID_EXTS = ['.mp4', '.avi', '.mov', '.mkv', '.webm']
@@ -17,6 +22,28 @@ RENAME_IF_EXISTS = 3
 SKIP_IF_EXISTS = 4
 ENV_VAR_MATCHER = None  # type: None|re.Pattern
 PATH_MATCHER = None  # type: None|re.Pattern
+
+DRIVE_TO_SERVER = {
+    "M:": "fs04",
+    "P:": "supafileserver",
+    "L:": "fs04",
+    "I:": "supafileserver"
+}
+
+DRIVE_TO_SERVER_PATH = {
+    "M:": "/data/SMKS_SITE/WORKING",
+    "P:": "/data/SMKS_SITE/WORKING",
+    "L:": "/data/SMKS_SITE/SUPALIB",
+    "I:": "/data/SMKS_SITE/IT"
+}
+
+
+def map_path_to_smks_server(path):
+    for drive, server_path in DRIVE_TO_SERVER_PATH.items():
+        if drive.startswith(drive):
+            path = path.replace(drive, server_path, 1)
+            break
+    return path.replace("\\", "/")
 
 
 def is_image(file):
@@ -189,30 +216,10 @@ def copy_file(source, destination, destination_name='',
     return destination
 
 
-def copy_folder(source, destination_folder, destination_name=None, if_exists_behavior=REPLACE_IF_EXISTS,
-                logger=None, skip_pattern=None):
-    """
-    Copy a source folder with all its files to a destination folder
-
-    :param (str) source: Source folder path
-    :param (str) destination_folder: Destination folder path
-    :param (str) destination_name: Optional additional folder
-    :param (int) if_exists_behavior: Behavior if the folder already exists
-    :param logger: Logger
-    :param skip_pattern: fnmatch pattern which will skip file copy
-    :return: Destination folder
-    """
-    import shutil
-    import os
-
-    if logger is None:
-        logger = _void_logger
-
-    if destination_name is not None:
-        destination_folder = os.path.join(destination_folder, destination_name)
-
+def list_files_for_copy(
+        source, destination_folder, if_exists_behavior=REPLACE_IF_EXISTS, skip_pattern=None
+):
     to_copy = []
-    errors = []
 
     if skip_pattern:
         skip_patterns = skip_pattern.split(',') if skip_pattern else []
@@ -254,6 +261,33 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
                 for file in files
                 if not skip_match(file)
             ]
+    return to_copy
+
+
+def copy_folder(source, destination_folder, destination_name=None,
+                if_exists_behavior=REPLACE_IF_EXISTS,
+                logger=None, skip_pattern=None):
+    """
+    Copy a source folder with all its files to a destination folder
+
+    :param (str) source: Source folder path
+    :param (str) destination_folder: Destination folder path
+    :param (str) destination_name: Optional additional folder
+    :param (int) if_exists_behavior: Behavior if the folder already exists
+    :param logger: Logger
+    :param skip_pattern: fnmatch pattern which will skip file copy
+    :return: Destination folder
+    """
+    import os
+
+    if logger is None:
+        logger = _void_logger
+
+    if destination_name is not None:
+        destination_folder = os.path.join(destination_folder, destination_name)
+
+    to_copy = list_files_for_copy(source, destination_folder, if_exists_behavior=if_exists_behavior)
+    errors = []
 
     for j, copy_files in enumerate(to_copy):
         src_file, dest_file = copy_files
@@ -268,6 +302,12 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
         raise RuntimeError("Following errors happened:\n * {}".format(
             "\n * ".join("{}:{}".format(file, error) for file, error in errors)
         ))
+
+    try:
+        os.utime(destination_folder)
+    except OSError:
+        pass
+
     return destination_folder
 
 
@@ -443,6 +483,7 @@ def get_ffmpeg_sequence_pattern(frame_path):
         frame_str = match.group(2)
         return matcher.sub(r'%s%s.' % (match.group(1), '%%0%dd' % len(frame_str)), frame_path)
     return frame_path
+
 
 
 def get_resolve_sequence_path(frame_path, first_frame, last_frame):
