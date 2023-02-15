@@ -545,6 +545,10 @@ class ProjectsSettings(button_home.ProjectsSettings):
 
 
 class CreateBurrowProjectAction(CreateProjectAction):
+    """
+    Create a Burrow project according to some parameters
+    It can also init Kitsu and Versa
+    """
     _parent = flow.Parent()
 
     project_type = flow.Param('smks_studio.flow.burrow.project.BurrowProject').ui(editable=False)
@@ -591,6 +595,7 @@ class CreateBurrowProjectAction(CreateProjectAction):
         self._thread = threading.Thread(target=self._init_process, args=[project])
         self._thread.start()
 
+    # wait for thread
     def wait_for_fred(self):
         if self._thread:
             self._thread.join()
@@ -598,8 +603,12 @@ class CreateBurrowProjectAction(CreateProjectAction):
 
 
 class SmksProjectMap(ProjectsMap):
+    """
+    Override of kabaret ProjectsMap to add CreateBurrowProjectAction and to make
+    some Map method work
+    """
     create_burrow_project = flow.Child(CreateBurrowProjectAction).ui(group='Admin')
-    # create_project = flow.Child(CreateProjectAction).ui(group='Admin', hidden=True)
+    create_project = flow.Child(CreateProjectAction).ui(group='Admin', hidden=True)
 
     def mapped_names(self, page_num=0, page_size=None):
         names = []
@@ -833,10 +842,6 @@ class SettingsRoot(Root):
             ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
 
 
-class SessionProjectRegistryValueStore(MemoryValueStore):
-    pass
-
-
 class SmksFlow(Flow):
     """
     Override of Flow actor. This object is a controller which give essential information
@@ -931,6 +936,9 @@ class SmksFlow(Flow):
 
 
     def remove_project(self, project_name):
+        """
+        remove the project from projects list from the redis database
+        """
         if not self.has_project(project_name):
             raise ValueError("There is no project named \"%r\"" % project_name)
 
@@ -1036,11 +1044,15 @@ class SmksFlow(Flow):
         self.get_project_root(project_name, reload_first=False)
 
     def init_memory_store(self):
+        """
+        Used especially for test, rather than Cluster using Redis, it instanciate
+        MemoryValueStore for storing data
+        """
         from kabaret.flow import MemoryValueStore
 
         self._home_root = SmksHomeRoot(MemoryValueStore())
         self._home_root.set_flow_actor(self)
-        self._project_list_value_store = SessionProjectRegistryValueStore()
+        self._project_list_value_store = MemoryValueStore()
         self.users_root = UsersRoot(MemoryValueStore())
         self.settings_root = SettingsRoot(MemoryValueStore())
 

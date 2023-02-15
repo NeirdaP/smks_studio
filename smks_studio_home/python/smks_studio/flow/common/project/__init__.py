@@ -346,6 +346,10 @@ class SmksProject(SmksObject, FolderMixin):
         return None
 
     def clone_smks_repo(self):
+        """
+        For some usage, especially Dispatcher automation, we add a shared smks_studio
+        repo, this repo is specific to each project
+        """
         import smks_studio
 
         logger = logging.getLogger("kabaret.smks_studio.project")

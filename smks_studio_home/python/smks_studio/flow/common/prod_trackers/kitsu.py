@@ -67,7 +67,7 @@ class CreateKitsuProject(SmksAction):
     def run(self, button):
         if button == self.CANCEL:
             return
-        self._kitsu.create_project(self.project_name.get(), self.project_type.get_type())
+        self._kitsu.create_default_project(self.project_name.get(), self.project_type.get_type())
 
 
 class KitsuClient(ProdTrackerClient):
@@ -1297,6 +1297,11 @@ class KitsuClient(ProdTrackerClient):
 
     @classmethod
     def copy_project(cls, project_source, project_destination, with_content=False):
+        """
+        Copy settings from a project to another
+        if with_content is True, it also copy all assets and shots
+        but for now this is bullshit
+        """
         project_source = gazu.project.get_project(project_source["id"])
         for key in ("fps", "ratio", "resolution", "production_style"):
             project_destination[key] = project_source[key]
@@ -1310,7 +1315,10 @@ class KitsuClient(ProdTrackerClient):
         if with_content:
             raise NotImplementedError("Copy Project will all content is not implemented")
 
-    def create_project(self, project_name, project_type=""):
+    def create_default_project(self, project_name, project_type=""):
+        """
+        Create the kitsu project using Template3D project settings
+        """
         if not project_type:
             project_type = ProjectKitsuTypeChoices.CHOICES[ProjectKitsuTypeChoices.DEFAULT]
         self.project_name.set(project_name)

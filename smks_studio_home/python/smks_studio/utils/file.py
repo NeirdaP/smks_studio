@@ -748,6 +748,8 @@ def get_user_disk():
 def handle_rmtree_error(func, path, exc_info):
     """
     callback to pass to shutil.rmtree if a file failed to be removed
+    it will try to remove it with other ways and if it fails, it will
+    log a warning to "kabaret.smks_studio.file" logger
     """
 
     new_path = os.path.join(os.path.dirname(path), "__to_trash__")

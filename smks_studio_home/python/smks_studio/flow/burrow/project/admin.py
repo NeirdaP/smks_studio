@@ -203,7 +203,7 @@ class ProdTrackerSettings(SmksObject):
 
     def init_default_kitsu_project(self):
         self.system.set(ProdTrackerClientChoice.DEFAULT)
-        self.kitsu.create_project(self.root().project().name())
+        self.kitsu.create_default_project(self.root().project().name())
 
     def is_enabled(self):
         return self.system.get() != self.system.NONE
