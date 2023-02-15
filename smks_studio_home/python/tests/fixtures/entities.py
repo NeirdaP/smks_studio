@@ -1,8 +1,11 @@
 import pytest
+
 from kabaret.app.actors.flow.actor import ProjectRoot
 from kabaret.flow.value_store import MemoryValueStore
+from kabaret.app.session import KabaretSession
 
 import tests.burrow.nomenclature.nomenclature as nomenclature
+from smks_kabaret.flow.actors import SmksHomeRoot, SmksFlow
 from smks_studio.flow.burrow.project import BurrowProject
 from smks_studio.flow.burrow.project.asset import (
     Asset,
@@ -24,6 +27,16 @@ def create_project() -> BurrowProject:
 def project() -> BurrowProject:
     """Creates an empty Burrow project with values stored in memory"""
     return create_project()
+
+
+@pytest.fixture
+def home_root() -> SmksHomeRoot:
+    """Creates a Kabaret Test session"""
+    session = KabaretSession("PyTest Session", debug=True)
+    flow = SmksFlow(session)
+    flow.init_memory_store()
+    flow.create_project("UnitTestProject", "dev_studio.flow.unittest_project.UnittestProject")
+    return flow.home_root()
 
 
 @pytest.fixture

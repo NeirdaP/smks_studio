@@ -237,36 +237,6 @@ class CompoRenderSettings(SmksObject):
         self.extension.set(compo_render_settings.extension.get())
 
 
-class MayaSettings(SmksObject):
-    ICON = 'settings'
-
-    _main_settings = flow.Parent()
-
-    def __init__(self, parent, name):
-        super(MayaSettings, self).__init__(parent, name)
-        self.project_path = self.get_maya_project_path()
-        self.user_away_path = self.get_user_away_path()
-
-    def as_dict(self):
-        ret = dict(
-            maya_project_path=self.project_path,
-            user_away_path=self.user_away_path,
-            height=self._main_settings.image.height.get(),
-            width=self._main_settings.image.width.get(),
-            frame_rate=self._main_settings.image.frame_rate.get()
-        )
-        return ret
-
-    def get_maya_project_path(self):
-        return os.path.join(self.root().project().get_away_path(), 'MayaProjects').replace('\\', '/')
-
-    def get_user_away_path(self):
-        return os.path.join(self.root().project().get_away_path(), 'Users', os.environ['USERNAME'])
-
-    def set_settings(self, settings):
-        pass
-
-
 class Settings(BaseSettings):
     image = flow.Child(BurrowImageSettings)
     maya = flow.Child(MayaSettings).ui(hidden=True)
