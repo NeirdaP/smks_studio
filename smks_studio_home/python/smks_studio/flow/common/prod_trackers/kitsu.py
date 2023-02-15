@@ -11,6 +11,7 @@ from kabaret import flow
 
 import gazu
 
+from smks_kabaret.flow import SmksAction
 from . import ProdTrackerClient, InvalidIDError, ProdTrackerError
 
 
@@ -39,50 +40,34 @@ class ProjectKitsuTypeChoices(flow.values.ChoiceValue):
         return self.CHOICES[self.get()]
 
 
-class CreateKitsuProject(flow.Action):
+class CreateKitsuProject(SmksAction):
     """
     Action button that create Kitsu project with a choice value
     """
+    DEFAULT_MESSAGE = "Create the Kitsu Project"
     CANCEL, OK = 'Cancel', 'Create'
 
+    _kitsu = flow.Parent()  # type: KitsuClient
     project_name = flow.StringParam("")
     project_type = flow.Param(ProjectKitsuTypeChoices.DEFAULT, ProjectKitsuTypeChoices)
     info = flow.Label("<i style='font-size: 10px; color=#F05656 '> Short Film and Feature film has been disable because"
                          " Kabaret function has been made around TV Show </i>")
-
-    def __init__(self, parent, name):
-        super(CreateKitsuProject, self).__init__(parent, name)
-        production_tracker = self.root().project().admin.production_tracker.system
-        if production_tracker.get() == production_tracker.KITSU:
-            self.project_name.set(self.root().project().production_tracker_client().project_name.get())
-
-    def needs_dialog(self):
-        return True
 
     def allow_context(self, context):
         production_tracker = self.root().project().admin.production_tracker.system
         return production_tracker.get() == production_tracker.KITSU
 
     def get_buttons(self):
+        self.project_name.set(self.root().project().name())
         self.message.set("<div style='text-align: center'>"
                          "You are about to initialize a Kitsu project.<br> Are you sure to do that ? "
                          "</div>")
         return [self.CANCEL, self.OK]
 
-    def is_kitsu_project_exist(self):
-        kabaret_kitsu_name = self.root().project().production_tracker_client().project_name.get()
-        kitsu_info = gazu.project.get_project_by_name(kabaret_kitsu_name)
-        if kitsu_info is None:
-            return False
-        return True
-
     def run(self, button):
-        if button == self.OK:
-            if not self.is_kitsu_project_exist():
-                gazu.project.new_project(self.project_name.get(), production_type=self.project_type.get_type())
-                self.root().project().production_tracker_client().project_name.set(self.project_name.get())
-            else:
-                logging.getLogger("kabaret.smks_studio").warning("This kitsu project already exist !")
+        if button == self.CANCEL:
+            return
+        self._kitsu.create_default_project(self.project_name.get(), self.project_type.get_type())
 
 
 class KitsuClient(ProdTrackerClient):
@@ -91,21 +76,24 @@ class KitsuClient(ProdTrackerClient):
     """
     import tempfile
 
+    TEMPLATE_PROJECT = "Template3D"
     PREVIEWS_FOLDER = 'KITSU_PREVIEWS'
     ATTACHMENT_FOLDER = 'KITSU_ATTACHMENT'
+
     _default_preview_folder = os.path.join(tempfile.gettempdir(), PREVIEWS_FOLDER)
     _default_attachment_folder = os.path.join(tempfile.gettempdir(), ATTACHMENT_FOLDER)
 
     ICON = 'kitsu'
 
     kitsu_url = flow.Param("https://supamonks.cg-wire.com")
-    login = flow.Param("steeve@supamonks.com")
+    login = flow.Param("supaservice@supamonks.com")
     _password = flow.Param("supamonk09,").ui(editor="password")
 
     # will be useful when we'll ask user to enter kitsu credentials
     _token = flow.Param()
 
-    project_name = flow.Param("")
+    project_name = flow.Param("")  # type: flow.values.Value
+    project_type = flow.Param("").ui(editable=False)  # type: flow.values.Value
 
     create_kitsu_project = flow.Child(CreateKitsuProject)
 
@@ -123,8 +111,7 @@ class KitsuClient(ProdTrackerClient):
         self._current_user = None
         self.logger = logging.getLogger("kabaret.smks_studio.kitsu")
 
-    def connect(self):
-
+    def _authenticate(self):
         gazu.client.set_host("%s/api" % self.kitsu_url.get())
 
         if not gazu.client.host_is_up():
@@ -132,6 +119,8 @@ class KitsuClient(ProdTrackerClient):
 
         gazu.log_in(self.login.get(), self._password.get())
 
+    def connect(self):
+        self._authenticate()
         self.project = gazu.project.get_project_by_name(self.project_name.get())
         self.project = gazu.project.get_project(self.project["id"])
 
@@ -1224,6 +1213,8 @@ class KitsuClient(ProdTrackerClient):
         self._update_status(clear_cache=True)
 
     def get_statuses_by_short_name(self):
+        if not self._status_by_short_name:
+            self._update_status()
         return self._status_by_short_name
 
     def prod_tracker_name(self):
@@ -1296,3 +1287,46 @@ class KitsuClient(ProdTrackerClient):
             KitsuClient.remove_shot(shot)
 
         gazu.shot.remove_sequence(sequence)
+
+    def is_kitsu_project_exist(self):
+        kabaret_kitsu_name = self.project_name.get()
+        kitsu_info = gazu.project.get_project_by_name(kabaret_kitsu_name)
+        if kitsu_info is None:
+            return False
+        return True
+
+    @classmethod
+    def copy_project(cls, project_source, project_destination, with_content=False):
+        """
+        Copy settings from a project to another
+        if with_content is True, it also copy all assets and shots
+        but for now this is bullshit
+        """
+        project_source = gazu.project.get_project(project_source["id"])
+        for key in ("fps", "ratio", "resolution", "production_style"):
+            project_destination[key] = project_source[key]
+        gazu.project.update_project(project_destination)
+        for status in gazu.task.all_task_statuses_for_project(project_source):
+            gazu.project.add_task_status(project_destination, status)
+        for task_type in gazu.task.all_task_types_for_project(project_source):
+            gazu.project.add_task_type(project_destination, task_type, 0)
+        for asset_type in project_source["asset_types"]:
+            gazu.project.add_asset_type(project_destination, asset_type)
+        if with_content:
+            raise NotImplementedError("Copy Project will all content is not implemented")
+
+    def create_default_project(self, project_name, project_type=""):
+        """
+        Create the kitsu project using Template3D project settings
+        """
+        if not project_type:
+            project_type = ProjectKitsuTypeChoices.CHOICES[ProjectKitsuTypeChoices.DEFAULT]
+        self.project_name.set(project_name)
+        self.project_type.set(project_type)
+        self._authenticate()
+        if self.is_kitsu_project_exist():
+            raise RuntimeError("This kitsu project already exist !")
+        project = gazu.project.new_project(project_name, production_type=project_type)
+        template = gazu.project.get_project_by_name("Template3D")
+        self.copy_project(template, project)
+        return project
