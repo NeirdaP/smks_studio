@@ -1297,13 +1297,15 @@ class KitsuClient(ProdTrackerClient):
 
     @classmethod
     def copy_project(cls, project_source, project_destination, with_content=False):
+        project_source = gazu.project.get_project(project_source["id"])
         for key in ("fps", "ratio", "resolution", "production_style"):
             project_destination[key] = project_source[key]
+        gazu.project.update_project(project_destination)
         for status in gazu.task.all_task_statuses_for_project(project_source):
             gazu.project.add_task_status(project_destination, status)
         for task_type in gazu.task.all_task_types_for_project(project_source):
             gazu.project.add_task_type(project_destination, task_type, 0)
-        for asset_type in gazu.asset.all_asset_types_for_project(project_source):
+        for asset_type in project_source["asset_types"]:
             gazu.project.add_asset_type(project_destination, asset_type)
         if with_content:
             raise NotImplementedError("Copy Project will all content is not implemented")

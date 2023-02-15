@@ -136,7 +136,6 @@ class ProgressSection(QtWidgets.QWidget):
         return size
 
     def __del__(self):
-        super(ProgressSection, self).__del__()
         try:
             self.OPENED_INSTANCES.remove(self)
         except KeyError:

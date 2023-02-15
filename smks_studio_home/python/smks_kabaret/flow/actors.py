@@ -6,6 +6,7 @@ import getpass
 import json
 import logging
 import os
+import threading
 
 from kabaret import flow
 from kabaret.app._actor import Actor
@@ -14,10 +15,16 @@ from kabaret.app.actors.flow.actor import ProjectRoot
 from kabaret.app.actors.flow.generic_home_flow import AbstractHomeRoot
 from kabaret.app.actors.flow.generic_home_flow import ProjectsMap, CreateProjectAction, ProjectStatusChoiceValue
 from kabaret.app.actors.flow.utils import import_object
+from kabaret.flow import MemoryValueStore
 from kabaret.flow.object import Root
 from kabaret.flow_button_pages import button_home
 from kabaret.flow_button_pages.button_home import HomeSettings
 from six import text_type as unicode
+
+try:
+    from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
+except ImportError:
+    JobStatusSoundPlayer = None
 
 from .user import Users, User
 
@@ -544,6 +551,12 @@ class CreateBurrowProjectAction(CreateProjectAction):
     initialize_project = flow.BoolParam(True)
     initialize_kitsu = flow.BoolParam(True)
 
+    CANCEL, OK = "Cancel", "Create !"
+
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+        self._thread = None
+
     def get_new_project(self):
         """
         :rtype: smks_studio.flow.burrow.project.BurrowProject
@@ -551,19 +564,52 @@ class CreateBurrowProjectAction(CreateProjectAction):
         flow = self.root().flow_actor
         return flow.get_project_root(self.project_name.get()).project()
 
-    def run(self, button):
-        super().run(button)
-        project = self.get_new_project()
-        project.store.set(self.projects_store.get())
+    def _init_process(self, project):
         if self.initialize_project.get():
             project.initialize_project()
         if self.initialize_kitsu.get():
             project.admin.production_tracker.init_default_kitsu_project()
 
+    def get_buttons(self):
+        self.message.set("Create a new Project of type \"Burrow\"")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        flow_actor = self.root().flow_actor
+        flow_actor.create_project(
+            self.project_name.get(),
+            self.project_type.get()
+        )
+        self._projects.touch()
+
+        project = self.get_new_project()
+        project.store.set(self.projects_store.get())
+        self._thread = threading.Thread(target=self._init_process, args=[project])
+        self._thread.start()
+
+    def wait_for_fred(self):
+        if self._thread:
+            self._thread.join()
+            self._thread = None
+
 
 class SmksProjectMap(ProjectsMap):
     create_burrow_project = flow.Child(CreateBurrowProjectAction).ui(group='Admin')
     # create_project = flow.Child(CreateProjectAction).ui(group='Admin', hidden=True)
+
+    def mapped_names(self, page_num=0, page_size=None):
+        names = []
+        projects_info = self.root().flow_actor.get_projects_info()
+        for name, infos in projects_info:
+            names.append(name)
+        return names
+
+    def get_mapped(self, project_name):
+        actor = self.root().flow_actor
+        return actor.get_project_root(project_name).project()
 
 
 class AddUserAction(flow.Action):
@@ -679,12 +725,13 @@ class SmksHome(flow.Object):
 
     back = flow.Child(flow.Action).ui(hidden=True)
     switch_display = flow.Child(SwitchDisplayAction)
-    create_project = flow.Child(CreateBurrowProjectAction)
+    create_burrow_project = flow.Child(CreateBurrowProjectAction)\
+        .ui(label="Create Project")   # type: CreateBurrowProjectAction
     go_to_users = flow.Child(GoToUsersAction).ui(label="Users")
     go_to_workspace = flow.Child(GoToCurrentUser)
 
     welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser())
-    projects = flow.Child(SmksProjectMap).ui(expanded=True)
+    projects = flow.Child(SmksProjectMap).ui(expanded=True)  # type: SmksProjectMap
     home_settings = flow.Child(HomeSettings)
     projects_settings = flow.Child(ProjectsSettings).ui(hidden=True)
     users = flow.Child(UsersMap).ui(expanded=True)
@@ -709,7 +756,7 @@ class SmksHomeRoot(AbstractHomeRoot):
     Supamonks root used in SmksFlow to have a SmksHome as first page.
     see AbstractHomeRoot and kabaret.app.actors.flow.actor.Flow to learn more
     """
-    Home = flow.Child(SmksHome)
+    Home = flow.Child(SmksHome)  # type: SmksHome
 
 
 class FlowSettings(flow.Object):
@@ -783,6 +830,10 @@ class SettingsRoot(Root):
         ui['editable'] = current_user.type.get() >= UserType.LEAD_ARTIST
         if self.use_custom_page:
             ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
+
+
+class SessionProjectRegistryValueStore(MemoryValueStore):
+    pass
 
 
 class SmksFlow(Flow):
@@ -983,6 +1034,19 @@ class SmksFlow(Flow):
             rreload(project_module)
         self.get_project_root(project_name, reload_first=False)
 
+    def init_memory_store(self):
+        from kabaret.flow import MemoryValueStore
+
+        self._home_root = SmksHomeRoot(MemoryValueStore())
+        self._home_root.set_flow_actor(self)
+        self._project_list_value_store = SessionProjectRegistryValueStore()
+        self.users_root = UsersRoot(MemoryValueStore())
+        self.settings_root = SettingsRoot(MemoryValueStore())
+
+        self._project_list_value_store.set_hash_key(
+            'ProjectsSettings', "0", ""
+        )
+
     def get_project_root(self, project_name, reload_first=False):
         import traceback
 
@@ -1006,14 +1070,21 @@ class SmksFlow(Flow):
             )
             raise
 
-        value_store = self.create_project_value_store(project_name)
+        try:
+            value_store = self.create_project_value_store(project_name)
+        except Exception as e:
+            logging.warning("Cannot store data into Database: {}".format(e))
+            value_store = MemoryValueStore()
+
         root = ProjectRoot(value_store)
         root._project = None
         self.project_roots[project_name] = root
         root._set_session(self.session())
         project = ProjectType(root, project_name)
         root._set_project(project)
-        root.add_object_touched_handler(self._on_object_touched)
+
+        if not isinstance(value_store, MemoryValueStore):
+            root.add_object_touched_handler(self._on_object_touched)
 
         return root
 
@@ -1060,7 +1131,7 @@ class MessageHandlerActor(Actor):
             log = logger.critical
             if data.get('user') == current_user.get('name'):
                 if not tool_bar.get_is_sound_muted():
-                    media = StatusSound(parent=QCoreApplication.instance())
+                    media = JobStatusSoundPlayer(parent=QCoreApplication.instance())
                     media.set_error()
                     media.setVolume(tool_bar.get_volume())
                     media.play()
@@ -1069,7 +1140,7 @@ class MessageHandlerActor(Actor):
             log = logger.warning
             if data.get('user') == current_user.get('name'):
                 if not tool_bar.get_is_sound_muted():
-                    media = StatusSound(parent=QCoreApplication.instance())
+                    media = JobStatusSoundPlayer(parent=QCoreApplication.instance())
                     media.set_warning()
                     media.setVolume(tool_bar.get_volume())
                     media.play()
@@ -1077,7 +1148,7 @@ class MessageHandlerActor(Actor):
         elif 'Job Finished without error' in data.get('content'):
             if data.get('user') == current_user.get('name'):
                 if not tool_bar.get_is_sound_muted():
-                    media = StatusSound(parent=QCoreApplication.instance())
+                    media = JobStatusSoundPlayer(parent=QCoreApplication.instance())
                     media.set_valid()
                     media.setVolume(tool_bar.get_volume())
                     media.play()

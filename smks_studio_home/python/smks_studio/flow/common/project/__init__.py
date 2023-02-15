@@ -4,7 +4,9 @@
 
 import os
 import logging
+import shutil
 import subprocess
+import tempfile
 
 import kabaret.flow as flow
 from kabaret.app.actors.flow import Flow
@@ -14,6 +16,7 @@ from smks_kabaret.values import UserValue
 
 from smks_studio.flow.supalib.browser import LibraryView, OpenLibraryBrowserAction
 from smks_kabaret.flow.user import UserType
+from smks_studio.utils import file
 from smks_studio.utils.color import ERROR_COLOR
 
 from ..monkey_patch import MonkeyPatch
@@ -364,6 +367,24 @@ class SmksProject(SmksObject, FolderMixin):
         branch = branch.decode().rsplit('/', 1)[-1].strip()
         new_repo_path = os.path.join(self.get_system_path(), "smks_studio")
 
+        attempt = 0
+        while os.path.isdir(new_repo_path):
+            if attempt >= 2:
+                old_directory = os.path.join(os.path.dirname(new_repo_path), "OLD")
+                shutil.rmtree(old_directory, onerror=file.handle_rmtree_error)
+                os.makedirs(old_directory)
+                shutil.move(new_repo_path, old_directory)
+                break
+            try:
+                shutil.rmtree(os.path.join(new_repo_path, ".git"))
+            except OSError as e:
+                logger.debug("Error while resetting smks repo: {}".format(e))
+            try:
+                shutil.rmtree(new_repo_path, ignore_errors=True)
+            except OSError as e:
+                logger.debug("Error while resetting smks repo: {}".format(e))
+            attempt += 1
+
         subprocess.check_output(
             ["git", "clone", repo_url, "--branch", branch, new_repo_path],
             stderr=subprocess.PIPE
@@ -401,7 +422,6 @@ class SmksProject(SmksObject, FolderMixin):
             )
             # do not execute this for now, wait for IT
             # subprocess.check_call(["cmd", "/C", rights_bat, project_folder])
-            logging.getLogger("kabaret.smks_studio.burrow").info("Project initialization completed")
 
         logger.info("Copy smks program for the project\nprogress:0")
         # Clone Smks Repo
@@ -414,3 +434,4 @@ class SmksProject(SmksObject, FolderMixin):
             ))
 
         logger.info("Copy smks program for the project\nprogress:100")
+        logging.getLogger("kabaret.smks_studio.burrow").info("Project initialization completed")

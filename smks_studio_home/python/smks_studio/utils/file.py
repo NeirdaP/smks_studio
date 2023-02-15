@@ -7,6 +7,7 @@ import logging
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -742,3 +743,31 @@ def get_user_disk():
     except KeyError:
         user_path = os.path.expanduser('~')
     return os.path.splitdrive(user_path)[0]
+
+
+def handle_rmtree_error(func, path, exc_info):
+    """
+    callback to pass to shutil.rmtree if a file failed to be removed
+    """
+
+    new_path = os.path.join(os.path.dirname(path), "__to_trash__")
+    errors = []
+    try:
+        os.rename(path, new_path)
+    except OSError as e:
+        errors.append(e)
+    else:
+        path = new_path
+    try:
+        os.remove(new_path)
+    except OSError as e:
+        errors.append(e)
+    else:
+        return
+    try:
+        os.chmod(path, stat.S_IRWXU)
+        os.remove(path)
+    except OSError as e:
+        errors.append(e)
+
+    logging.getLogger("kabaret.smks_studio.file").warning(str(errors))
