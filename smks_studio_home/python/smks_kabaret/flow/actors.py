@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import threading
+import time
 
 from kabaret import flow
 from kabaret.app._actor import Actor
