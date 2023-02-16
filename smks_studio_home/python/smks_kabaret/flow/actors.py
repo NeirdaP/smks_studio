@@ -551,10 +551,20 @@ class CreateBurrowProjectAction(CreateProjectAction):
     """
     _parent = flow.Parent()
 
-    project_type = flow.Param('smks_studio.flow.burrow.project.BurrowProject').ui(editable=False)
-    projects_store = flow.Param("M:/KABARET_PROJECTS")
-    initialize_project = flow.BoolParam(True)
-    initialize_kitsu = flow.BoolParam(True)
+    project_type = flow.Param('smks_studio.flow.burrow.project.BurrowProject').ui(
+        editable=False, tooltip="The Project type, it define the workflow and the relations hierarchy"
+    )
+    projects_store = flow.Param("M:/KABARET_PROJECTS").ui(
+        tooltip="The root folder where projects are stored"
+    )
+    initialize_project = flow.BoolParam(True).ui(
+        tooltip="Initialize the project, especially "
+                "the folders and configure the versioning"
+    )
+    initialize_kitsu = flow.BoolParam(True).ui(
+        tooltip="Create the kitsu project and configure it "
+                "from the \"Template3D\" project"
+    )
 
     CANCEL, OK = "Cancel", "Create !"
 
