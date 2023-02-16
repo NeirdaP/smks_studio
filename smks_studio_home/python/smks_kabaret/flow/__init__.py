@@ -349,7 +349,8 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         """
         from smks_studio.flow.global_resources import GlobalResourcesProject
         return self.root().session().get_actor('Flow').get_object(
-            GlobalResourcesProject.NAME)
+            GlobalResourcesProject.NAME
+        )
 
     def _execute_monkey_patch(self):
         try:
