@@ -1,6 +1,7 @@
 """
 Main GUI Application
 """
+import ctypes
 
 import sys
 import os
@@ -385,8 +386,24 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         # Init GUI
         app = QtWidgets.QApplication(sys.argv)
 
+        # we call the software "Kabaret" but it should not be
+        # for talking convenience, we let Kabaret for now
         QtWidgets.QApplication.setOrganizationName("Supamonks")
         QtWidgets.QApplication.setApplicationName("Kabaret")
+
+
+        try:
+            # make windows handle the process separately from other
+            # python process
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+                "{}.{}.valid".format(
+                    QtWidgets.QApplication.organizationName(),
+                    QtWidgets.QApplication.applicationName()
+                )
+            )
+        except AttributeError:
+            pass
+
         self.main_window_manager = self.create_window_manager()
         mw = self.main_window_manager.main_window
 
