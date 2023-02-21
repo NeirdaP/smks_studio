@@ -69,8 +69,8 @@ class SmksFlowPage(FlowPage):
         super().showEvent(event)
         if self._load_last_page:
             oid = self.settings.value("page.oid", "")
-            if oid:
-                self._navigator.goto(oid)
+            # if oid:
+            #     self._navigator.goto(oid)
 
     def receive_event(self, event, data):
         if event == "flow_touched":
@@ -237,10 +237,6 @@ class DialogPage(FlowPage):
         self.form.show()
         self.form.build_roots(oid)
 
-        # refresh message label
-        message = self.session.cmds.Flow.get_value(oid + '/message')
-        self.message_label.setText(message)
-
         # build new buttons
         buttons = self.session.cmds.Flow.get_action_buttons(oid)
 
@@ -295,6 +291,10 @@ class DialogPage(FlowPage):
                 stylesheet.append("}")
                 btn_widget.setStyleSheet("\n".join(stylesheet))
             self.buttons.layout().addWidget(btn_widget)
+
+        # refresh message label
+        message = self.session.cmds.Flow.get_value(oid + '/message')
+        self.message_label.setText(message)
 
         self.adjust_buttons_size()
 
