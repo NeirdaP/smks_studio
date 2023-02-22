@@ -288,6 +288,33 @@ class MayaWork(Work):
         logger.info("Synchronize Ended")
         print("\nSynchronize Ended\n\n")
 
+    def make_parent_object_from_asset(self, asset):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.asset import CameraAsset
+        group = ("ASSETS", asset.ASSET_SHORT_TYPE, asset.name())
+        if isinstance(asset, CameraAsset):
+            group = group[:-1]
+        return maya_utils.make_transforms("|".join(group))
+
+    def make_parent_object_from_product(self, product):
+        from smks_studio.flow.burrow.products.maya.baked import MayaSetActorAnimBaked, MayaSetActorGPUBaked
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.asset import CameraAsset
+
+        if isinstance(product, (MayaSetActorAnimBaked, MayaSetActorGPUBaked)):
+            set_baked = product._parent
+            set_asset = product._parent.asset_from.get()
+            group = ("ASSETS", set_asset.ASSET_SHORT_TYPE, set_asset.name(), "{}_grp".format(set_baked.namespace.get()))
+
+        else:
+            asset = product.asset_from.get()
+            group = ("ASSETS", asset.ASSET_SHORT_TYPE, asset.name())
+
+            if isinstance(asset, CameraAsset):
+                group = group[:-1]
+
+        return maya_utils.make_transforms("|".join(group))
+
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
         from smks_studio.flow.supa_nexus.dpa.file.product import Product
@@ -305,25 +332,32 @@ class MayaWork(Work):
         ext = os.path.splitext(input_path)[1]
         version = None
         namespace = input.namespace.get()
+        if not namespace:
+            namespace = input.name()
         reference = ''
         enabled = input.enabled.get()
-
+        asset = None
         if isinstance(input, AssetActorInput):
+            asset = input.asset.get()
             input = input.actor.get_actor()
+
         elif isinstance(input, ProductRefInput):
             version = input.version.get()
             input = input.product.get()
+            asset = input.get_asset()
 
+        parent = self.make_parent_object_from_asset(asset)
         if isinstance(input, Product) or isinstance(input, VersionableInput):
             if ext in ('.ma', '.mb', '.abc', '.fbx'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
                     if ext == '.fbx':
                         cmds.loadPlugin('fbxmaya.mll')
-                    new_nodes = maya_utils.add_reference(
+                    new_nodes = maya_utils.ensure_reference(
                         input_path,
                         namespace=namespace,
                         loaded=enabled,
                         messager=worker.message,
+                        parent=parent
                     )
                     new_objects = cmds.ls(new_nodes)
                     if ext in ('.abc', '.fbx'):

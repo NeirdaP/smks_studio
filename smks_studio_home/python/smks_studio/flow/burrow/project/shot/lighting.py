@@ -24,7 +24,7 @@ from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
 from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
 from smks_studio.flow.burrow.work_files.maya.lighting import MayaLightingWork, MayaPreLightingWork
-from smks_studio.flow.common.task.input import WithCastingInputs
+from smks_studio.flow.common.task.input import CastingInputs
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
@@ -72,7 +72,7 @@ class AddAnimInputs(SmksAction):
         self.add_anim_inputs()
 
 
-class BaseLightingInputs(WithCastingInputs):
+class BaseLightingInputs(CastingInputs):
     add_anim_inputs = flow.Child(AddAnimInputs)
 
 

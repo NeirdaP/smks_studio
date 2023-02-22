@@ -2,7 +2,7 @@ from kabaret import flow
 
 from smks_studio.flow.burrow.project.casting import Casting
 from smks_studio.flow.burrow.project.entity import EntityWithMontage
-from smks_studio.flow.burrow.project.set.dress import SetDressTask
+from smks_studio.flow.burrow.project.set.set_dress import SetDressTask
 from smks_studio.flow.burrow.project.set.lighting import MayaPreLightingSetTask
 from smks_studio.flow.burrow.project.shot import MayaPreLightingTask, MayaLightingTask
 from smks_studio.flow.common.task.tasks import Tasks
@@ -31,6 +31,7 @@ class SetCasting(Casting):
 class Set(EntityWithMontage):
     ICON = "set"
     TYPENAME = "Set"
+    ASSET_SHORT_TYPE = "SETS"
 
     TASKS_ORDER = {
         SetDressTask: 50,
@@ -69,15 +70,13 @@ class Set(EntityWithMontage):
     def available_task_types(self):
         return self.task_types
 
-    def get_range_with_preroll(self):
-        return 1, 1
-
 
 class AddSet(AddTask):
     ICON = "add"
     CANCEL, OK, OK_N_KEEP_GOING = "Cancel", "Add set", "Add set and keep going"
 
     _sets = flow.Parent()
+    task_type = flow.Param("").ui(hidden=True)
     task_name = flow.Param("beach").ui(label="Set Name")
 
     def get_buttons(self):
@@ -87,8 +86,10 @@ class AddSet(AddTask):
     def run(self, button):
         if button is self.CANCEL:
             return
+        added_set = self._sets.add(self.task_name.get())
+        added_set.montage.set_montage_range(1, 1)
+        added_set.montage.simulation_preroll.set(0)
 
-        self._sets.add(self.task_name.get())
         self._sets.touch()
 
         if button is self.OK_N_KEEP_GOING:
@@ -100,9 +101,6 @@ class Sets(Tasks):
     FOLDER = "SHOTS"
 
     add_task = flow.Child(AddSet).ui(label="Add Set")
-
-    def __init__(self, parent, name):
-        super(Sets, self).__init__(parent, name)
 
     @classmethod
     def mapped_type(cls):

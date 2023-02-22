@@ -4,7 +4,7 @@ from smks_kabaret.flow import SmksAction
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.project.set import SetDressTask
 from smks_studio.flow.burrow.project.shot import MayaPreLightingTask, ShotProductTask
-from smks_studio.flow.common.task.input import WithCastingInputs
+from smks_studio.flow.common.task.input import CastingInputs
 
 
 class AddSetDressInputs(SmksAction):
@@ -24,11 +24,11 @@ class AddSetDressInputs(SmksAction):
         self.add_anim_inputs()
 
 
-class BaseSetLightingInputs(WithCastingInputs):
+class BaseCastingLightingInputs(CastingInputs):
     add_set_dress_inputs = flow.Child(AddSetDressInputs)
 
 
 class MayaPreLightingSetTask(MayaPreLightingTask):
-    inputs = copy_child(ShotProductTask.inputs, BaseSetLightingInputs).ui(
+    inputs = copy_child(ShotProductTask.inputs, BaseCastingLightingInputs).ui(
         show_filter=True
     )

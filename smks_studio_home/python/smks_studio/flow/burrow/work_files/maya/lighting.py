@@ -181,7 +181,7 @@ class MayaLightingContext(MayaContext):
 class MayaPreLightingWork(MayaWork):
     """
     This Work will be referenced in the Lighting work
-    We use it to be able to reinitialize the lighting without loosing the lighting artist's work
+    We use it to be able to reinitialize the lighting without losing the lighting artist's work
     """
     _task = flow.Parent(2)
     _maya_context = flow.Child(MayaLightingContext)
@@ -208,9 +208,11 @@ class MayaPreLightingWork(MayaWork):
         Used to get the inputs we need from anim, and the render actors
         """
         from smks_studio.flow.burrow.project.shot.anim import AnimTask
-        from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked, MayaActorGPUBaked
+        from smks_studio.flow.burrow.products.maya.baked import \
+            MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked
         from smks_studio.flow.burrow.project.set import Set, SetDressTask
 
+        super().pre_build_work()
         # Determine if we are in a Set or in a Shot and choose the right input task type
         is_set = find_closest_parent_of_type(self, Set) is not None
         input_task_type = SetDressTask if is_set else AnimTask
@@ -223,96 +225,132 @@ class MayaPreLightingWork(MayaWork):
 
         for opt in input_task_outputs.mapped_items():
             # TODO: Handle ActorLayout
-            if isinstance(opt, (MayaActorAnimBaked, MayaActorGPUBaked)):
+            if isinstance(opt, (MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked)):
                 ipt = self._task.inputs.add_input_from_product(opt)
                 ipt.namespace.set(opt.namespace.get())
 
-    @staticmethod
-    def make_parent_object_from_asset(asset):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        return maya_utils.make_transforms("|".join((
-            "ASSETS",
-            asset.ASSET_SHORT_TYPE,
-            asset.name()
-        )))
-
     def _ingest_input(self, worker, main_source_path, input, is_update):
-        from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked, MayaActorGPUBaked
-        from smks_studio.flow.burrow.project.asset import CameraAsset
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        import os
+
         if isinstance(input, ProductRefInput):
             product = input.product.get()
+            self.ingest_product(product)
 
-            if isinstance(product, MayaActorAnimBaked):
-                namespace = product.namespace.get()
-                product_path = product.get_direct_read_path().replace("\\", "/")
-                # Check if a corresponding render actor exists in inputs
+    def ingest_product(self, product):
+        from smks_studio.flow.burrow.products.maya.baked import \
+            MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked, MayaSetActorAnimBaked, MayaSetActorGPUBaked
 
-                asset = product.asset_from.get()
-                parent = self.make_parent_object_from_asset(asset)
-                if not isinstance(product.asset_from.get(), CameraAsset):
-                    render_actor = asset.get_render_actor()
-                    if not os.path.exists(render_actor.get_direct_read_path()):
-                        raise RuntimeError("Asset {} has no RenderActor".format(
-                            asset.name())
-                        )
-                    new_nodes = maya_utils.import_file(
-                        render_actor.get_direct_read_path(),
-                        namespace=namespace,
-                        parent=parent
-                    )
-                    # Reset all transforms  of render actor before merging alembic,
-                    # as all of the transforms (including hierarchy) will be applied by the alembic
-                    to_reset = maya_utils.cmds.ls(new_nodes, type="transform")
-                    maya_utils.cmds.makeIdentity(to_reset, t=True, r=True, s=True)
+        if type(product) in (MayaActorAnimBaked, MayaSetActorAnimBaked):
+            self.ingest_actor_anim_baked(product)
 
-                    maya_utils.merge_alembic(
-                        product_path,
-                        maya_utils.filter_objects(
-                            maya_utils.cmds.ls("{}:*".format(namespace)),
-                            object_types=["mesh"],
-                            all_descendants=False
-                        )
-                    )
-                else:
-                    maya_utils.import_file(
-                        product.get_direct_read_path(),
-                        namespace=namespace,
-                        parent=parent)
+        elif type(product) in (MayaActorGPUBaked, MayaSetActorGPUBaked):
+            self.ingest_actor_gpu_baked(product)
 
-            if isinstance(product, MayaActorGPUBaked):
-                # Here we will parent the actor renders under the groups created by the gpu alembic
-                # To do so, we use namespaces to match actor renders to their corresponding groups in the gpu alembic
-                # The namespace is stored in the alembic, but if it does not exist yet in the scene, it will not add it
-                # So we first import the render actors, that will also import their namespaces
-                # Then we import the Gpu alembic, and namespaces should be added to their name
-                # We use the AbcImport() and not the cmds.file(),
-                # as this one does not add the namespace to the names for some reason
-                # Then we parent the actor renders to their gpu alembic group and voila !
+        elif type(product) is MayaActorSetBaked:
+            for set_alembic in product.set_alembics.mapped_items():
+                self.ingest_product(set_alembic)
 
-                actor_roots_dict = {}
-                for asset_ref in product.assets.mapped_items():
-                    render_actor = asset_ref.ref.get().get_render_actor()
-                    namespace = asset_ref.name()
+    def ingest_actor_anim_baked(self, product):
+        import os
+        from smks_studio.flow.burrow.project.asset import CameraAsset
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        namespace = product.namespace.get()
 
-                    maya_utils.import_file(render_actor.get_direct_read_path(), namespace=namespace)
-                    render_actor_roots = maya_utils.roots_of(
-                        maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
-                    )
-                    parent = self.make_parent_object_from_asset(asset_ref.ref.get())
-                    actor_roots_dict[namespace] = {"roots": set(render_actor_roots), "parent": parent}
+        product_path = product.get_direct_read_path().replace("\\", "/")
+        # Check if a corresponding render actor exists in inputs
 
-                maya_utils.import_alembic(product.get_direct_read_path())
+        asset = product.asset_from.get()
 
-                for namespace, namespace_dict in actor_roots_dict.items():
-                    namespace_content = maya_utils.roots_of(
-                        maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
-                    )
-                    namespace_content = set(namespace_content)
-                    namespace_gpu_root = list(namespace_content - namespace_dict["roots"])[0]
-                    maya_utils.cmds.parent(namespace_dict["roots"], namespace_gpu_root)
-                    maya_utils.cmds.parent(namespace_gpu_root, namespace_dict["parent"])
+        parent = self.make_parent_object_from_product(product)
+
+        if not isinstance(product.asset_from.get(), CameraAsset):
+            render_actor = asset.get_render_actor()
+            if not os.path.exists(render_actor.get_direct_read_path()):
+                raise RuntimeError("Asset {} has no RenderActor".format(
+                    asset.name())
+                )
+            # make sure the namespace exist in the scene,
+            # as giving a nested namespace to a reference does not work if it does not already exist
+
+            try:
+                maya_utils.cmds.namespace(add=namespace)
+            except RuntimeError:
+                # Namespace already exist
+                pass
+
+            new_nodes = maya_utils.ensure_reference(
+                render_actor.get_direct_read_path(),
+                namespace=namespace,
+                parent=parent
+            )
+            # Reset all transforms  of render actor before merging alembic,
+            # as all the transforms (including hierarchy) will be applied by the alembic
+            to_reset = maya_utils.cmds.ls(new_nodes, type="transform")
+            maya_utils.cmds.makeIdentity(to_reset, t=True, r=True, s=True)
+
+            # Get all objects from the namespace recursively (also gets children namespaces)
+            maya_utils.cmds.namespace(setNamespace=namespace)
+            maya_utils.cmds.namespace(relativeNames=True)
+            objs = maya_utils.cmds.ls("*", recursive=True, type="transform")
+            maya_utils.cmds.namespace(setNamespace=':')
+            maya_utils.cmds.namespace(relativeNames=False)
+            objs = ["{}:{}".format(namespace, i) for i in objs]
+
+            maya_utils.merge_alembic(
+                product_path,
+                maya_utils.filter_objects(
+                    objs,
+                    object_types=["mesh"],
+                    all_descendants=False
+                )
+            )
+        else:
+            maya_utils.ensure_reference(
+                product.get_direct_read_path(),
+                namespace=namespace,
+                parent=parent)
+
+    def ingest_actor_gpu_baked(self, product):
+
+        # Here we will parent the actor renders under the groups created by the gpu alembic
+        # To do so, we use namespaces to match actor renders to their corresponding groups in the gpu alembic
+        # The namespace is stored in the alembic, but if it does not exist yet in the scene, it will not add it
+        # So we first import the render actors, that will also import their namespaces
+        # Then we import the Gpu alembic, and namespaces should be added to their name
+        # We use the AbcImport() and not the cmds.file(),
+        # as this one does not add the namespace to the names for some reason
+        # Then we parent the actor renders to their gpu alembic group and voila !
+
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        actor_roots_dict = {}
+        for asset_ref in product.assets.mapped_items():
+            render_actor = asset_ref.ref.get().get_render_actor()
+            namespace = asset_ref.namespace.get()
+            # make sure the namespace exist in the scene,
+            # as giving a nested namespace to a reference does not work if it does not already exist
+
+            try:
+                maya_utils.cmds.namespace(add=namespace)
+            except RuntimeError:
+                # Namespace already exist
+                pass
+            maya_utils.add_reference(render_actor.get_direct_read_path(), namespace=namespace)
+            render_actor_roots = maya_utils.roots_of(
+                maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
+            )
+
+            parent = self.make_parent_object_from_product(product)
+            actor_roots_dict[namespace] = {"roots": set(render_actor_roots), "parent": parent}
+
+        maya_utils.import_alembic(product.get_direct_read_path())
+        for namespace, namespace_dict in actor_roots_dict.items():
+            namespace_content = maya_utils.roots_of(
+                maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
+            )
+            namespace_content = set(namespace_content)
+            namespace_gpu_root = list(namespace_content - namespace_dict["roots"])[0]
+            maya_utils.cmds.parent(namespace_dict["roots"], namespace_gpu_root, r=True)
+            maya_utils.cmds.parent(namespace_gpu_root, namespace_dict["parent"])
 
 
 class MayaLightingWork(MayaPreLightingWork):

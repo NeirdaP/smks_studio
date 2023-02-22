@@ -795,22 +795,6 @@ class Shot(EntityWithMontage):
         settings = self._shots.settings.image
         return settings.width.get(), settings.height.get()
 
-    def get_montage(self):
-        return self.montage
-
-    def set_montage(self, montage):
-        self.montage.first.set(montage.first.get())
-        self.montage.last.set(montage.last.get())
-
-    def get_scene_range(self):
-        return self.montage.get_scene_range()
-
-    def set_scene_range(self, first, last):
-        self.montage.set_scene_range(first, last)
-
-    def get_range_with_preroll(self):
-        return self.montage.get_range_with_preroll()
-
     def get_sequence_shots(self, get_sorted=True):
         seq_shot_list = []
 
@@ -2582,7 +2566,6 @@ class Shots(Tasks):
             logger.error('Cannot find Maya scene: {}'.format(maya_scene))
 
     def export_anim(self, task, make_blender_blast):
-        task.export_anim_data.send_to_muster.set(True)
         task.export_anim_data.run_blast.set(make_blender_blast)
         task.export_anim_data.run('')
 

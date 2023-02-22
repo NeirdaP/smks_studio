@@ -20,7 +20,7 @@ class UpdateInputsFromCastingAction(SmksAction):
         self._inputs.touch()
 
 
-class WithCastingInputs(Inputs):
+class CastingInputs(Inputs):
     _task = flow.Parent()
     _shot = flow.Parent(3)
 
@@ -28,11 +28,6 @@ class WithCastingInputs(Inputs):
     update_from_casting_action = flow.Child(UpdateInputsFromCastingAction).ui(
         label="Update From Casting"
     )
-
-    def __init__(self, parent, name):
-        super(WithCastingInputs, self).__init__(parent, name)
-        # if len(self) < len(self._shot.casting):
-        #     self.update_from_casting()
 
     def make_name(self, asset, id):
         return "%s_id%s" % (asset.name(), id)
@@ -161,15 +156,32 @@ class WithCastingInputs(Inputs):
 
     def _add_input_from_asset(self, asset, cast_id=None):
         """
-        :rtype: AssetActorInput
+        :rtype: AssetActorInput or SetActorInput
         """
+        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput, SetDressTask, MayaSetActor
+        from smks_studio.flow.burrow.project.set import Set
+        input_type = AssetActorInput
+        if isinstance(asset, Set):
+            input_type = SetActorInput
         input_name = asset.name()
         if cast_id:
             input_name = "%s_id%s" % (input_name, cast_id)
         else:
             cast_id = self.get_next_id(asset)
-        input = self.add(input_name, AssetActorInput)
+        input = self.add(input_name, input_type)
         input.namespace.set(input_name)
         input.cast_id.set(cast_id)
         input.asset.set(asset)
+        if input_type is SetActorInput:
+            try:
+                set_actor = asset.get_task_of_type(SetDressTask).get_product_of_type(MayaSetActor)
+            except Exception:
+                raise RuntimeError("No MayaSetActor found for set '{}'".format(asset.name()))
+            else:
+                for actor in set_actor.actors.mapped_items():
+                    actor_ref_input = input.actors.add(actor.name(), AssetActorInput)
+                    actor_ref_input.namespace.set(actor.namespace.get())
+                    actor_ref_input.cast_id.set(actor.cast_id.get())
+                    actor_ref_input.asset.set(actor.asset.get())
+                    actor_ref_input.actor.set(actor.actor.get())
         return input

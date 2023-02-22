@@ -5,10 +5,6 @@ from smks_studio.flow.common.action.maya_client_actions import AddToRenderActorA
 from .lighting import MayaLightingContext
 
 
-class InitializeMayaShadingAction(InitializeShadingAction):
-    RENDER_SET_TYPE = "maya"
-
-
 class MayaShadingContext(MayaLightingContext):
     add_to_render_actor = flow.Child(AddToRenderActorAction)
     remove_from_render_actor = flow.Child(RemoveFromRenderActorAction)
@@ -16,7 +12,6 @@ class MayaShadingContext(MayaLightingContext):
 
 class MayaShadingWork(MayaWork):
     asset = flow.Parent(4)
-    initialize_action = flow.Child(InitializeMayaShadingAction).ui(label="Initialize...")
     _maya_context = flow.Child(MayaShadingContext).ui(hidden=True)
 
     def get_environment_namespace(self):
@@ -26,17 +21,28 @@ class MayaShadingWork(MayaWork):
         return self.file.get_valid_versions()
 
     def pre_configure_scene(self, worker, is_update):
-        self.add_inputs_from_asset(self._asset)
+        self.add_inputs_from_asset(self._asset, self._asset.name())
         # Also add inputs from asset's kit
         for asset in self._asset.casting.mapped_items():
-            asset = asset.casted.get()
-            self.add_inputs_from_asset(asset)
+            casted = asset.casted.get()
+            self.add_inputs_from_asset(casted, asset.namespace.get())
 
-    def add_inputs_from_asset(self, asset):
+    def add_inputs_from_asset(self, asset, namespace=""):
         from smks_studio.flow.burrow.project.asset.mod import ModTask
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
         from smks_studio.flow.burrow.project.asset.rig import RigTask, MayaAdditionalOutputAlembic, \
             MayaPoseOutputAlembic
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask, MayaRenderActor
+        if asset is not self.asset:
+            # Add Render Actor if it exists, else add mod and rig outputs
+            shading_task = asset.get_task_of_type(MayaShadingTask)
+            if shading_task:
+                render_actor = shading_task.get_product_of_type(MayaRenderActor)
+                if render_actor:
+                    input_name = "{}_{}".format(namespace, MayaRenderActor.TYPENAME)
+                    render_actor_input = self.get_task().inputs.add_input_from_product(render_actor, input_name)
+                    render_actor_input.namespace.set(namespace)
+                    return
 
         # Add Mod Alembic from Mod Task (mandatory)
         mod_task = asset.get_task_of_type(ModTask, create=True)
@@ -52,3 +58,13 @@ class MayaShadingWork(MayaWork):
             if not product:
                 continue
             self.get_task().inputs.add_input_from_product(product)
+
+    def make_parent_object_from_asset(self, asset):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        group = ["ALL", "GEO"]
+
+        if asset is not self.asset:
+            group.append(asset.name())
+
+        return maya_utils.make_transforms("|".join(group))
+

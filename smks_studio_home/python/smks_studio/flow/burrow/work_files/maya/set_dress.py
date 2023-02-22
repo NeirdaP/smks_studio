@@ -1,0 +1,25 @@
+from kabaret import flow
+from smks_studio.flow.burrow.work_files.maya import MayaWork
+from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+from smks_studio.flow.burrow.project.asset.rig import MayaGPUActor
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.burrow.work_files.maya.anim import ShowActorsManager
+
+
+class MayaSetDressContext(MayaContext):
+    actors_manager = flow.Child(ShowActorsManager)
+
+
+class MayaSetDressWork(MayaWork):
+
+    _maya_context = flow.Child(MayaSetDressContext).ui(hidden=True)
+
+    def pre_build_work(self):
+        self._task.inputs.update_from_casting()
+        for i in self._task.inputs.mapped_items():
+
+            if isinstance(i, AssetActorInput):
+                i.actor.set_actor_type(MayaGPUActor)
+
+    def get_valid_versions(self):
+        return self.file.get_valid_versions()

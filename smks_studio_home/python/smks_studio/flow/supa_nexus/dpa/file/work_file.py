@@ -444,8 +444,19 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         and i put more words for Anys because he like it
         :return: The creating job
         """
+        if self.clear_inputs():
+            self.get_task().inputs.clear()
         self.pre_build_work()
         return self.run_build_work_job(force=force, **kwargs)
+
+    @staticmethod
+    def clear_inputs():
+        """
+        If True is returned, will clear all inputs from task before building
+        :return: True or False
+        :rtype: bool
+        """
+        return True
 
     def update_is_available(self):
         """

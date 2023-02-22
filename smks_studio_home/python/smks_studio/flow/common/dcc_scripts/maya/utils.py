@@ -1374,6 +1374,7 @@ def merge_alembic(alembic_path, merge_list):
             found = True
             for source, destination in data_dict["connections"][obj].items():
                 cmds.connectAttr(source, destination, force=True)
+                print("connected {} to {}".format(source, destination))
 
         if not found:
             print("{} not found in alembic, skipping".format(obj))
@@ -1430,13 +1431,16 @@ def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=N
     if parent and cmds.objExists(parent):
         parented = []
         for root in reference_roots(namespace):
+            print(root)
             try:
                 new_root = cmds.parent(root, parent)
+                print(new_root)
                 parented += new_root
                 descendents = cmds.listRelatives(new_root, allDescendents=True)
                 if descendents:
                     parented += descendents
-            except RuntimeError:
+            except RuntimeError as e:
+                print("ERROR", e)
                 pass  #
         return parented + ls(new_nodes, transforms=False)
     return new_nodes
@@ -1643,10 +1647,10 @@ def reference_roots(ref):
     ref_node = ref
     if not ref_node.endswith('RN'):
         ref_node += 'RN'
-
     try:
         return roots_of(cmds.referenceQuery(ref_node, nodes=True, dagPath=True))
-    except RuntimeError:
+    except RuntimeError as e:
+        print("ERROR", e)
         return []
 
 
@@ -1764,6 +1768,7 @@ def import_alembic(file_path, parent=None):
 
     cmds.AbcImport(file_path, fitTimeRange=True, setToStartFrame=True, mode="import",
                    reparent=parent)
+
 
 def import_file(file_path, namespace='', preserve_references=True, parent=None, messager=None):
     from smks_studio.utils.file import compute_smart_path

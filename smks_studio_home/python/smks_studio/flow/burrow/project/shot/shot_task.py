@@ -15,7 +15,7 @@ from smks_kabaret.utils import copy_child
 
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
 from smks_studio.flow.common.file.video import Video
-from smks_studio.flow.common.task.input import WithCastingInputs
+from smks_studio.flow.common.task.input import CastingInputs
 
 from smks_studio.flow.common.task.product_task import ProductTask
 
@@ -390,7 +390,7 @@ class BABGroup(Video):
 class ShotProductTask(ProductTask):
 
     _shot = flow.Parent(2)
-    inputs = copy_child(ProductTask.inputs, WithCastingInputs).ui(show_filter=True)
+    inputs = copy_child(ProductTask.inputs, CastingInputs).ui(show_filter=True)
     outputs = copy_child(ProductTask.outputs).ui(show_filter=True)  # type: SmksMap
 
     bab = flow.Child(BABGroup)

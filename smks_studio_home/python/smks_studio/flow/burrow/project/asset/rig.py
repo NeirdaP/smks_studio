@@ -553,7 +553,7 @@ class MayaLayoutActor(MayaActor):
 
 
 class MayaAnimActor(MayaActor):
-    TYPENAME = 'ActorAnim'
+    TYPENAME = "ActorAnim"
 
 
 class MayaGPUActor(MayaActor):

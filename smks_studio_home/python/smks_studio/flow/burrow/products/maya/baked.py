@@ -1,6 +1,8 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import os
+
 from kabaret import flow
 
 from smks_kabaret.flow import SmksConnection, SmksMap
@@ -8,6 +10,11 @@ from smks_kabaret.flow import SmksObject
 from smks_kabaret.utils import find_closest_parent_of_type
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.common.file.alembic import AlembicArchive
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.file.file import Folder
+from smks_studio.flow.common.file.versioning import Versionable
+from kabaret.app import resources
+from smks_studio.flow.burrow.products.maya import MakeMayaProductJob
 
 
 class MayaAlembicGPUCache(MayaProduct):
@@ -68,6 +75,7 @@ class MayaAlembicBaked(MayaProduct):
 
         worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+        self.pre_configure_scene()
         maya_utils.reap_references(worker.message)
         worker.set_progress(1, 2, 'Baking Scene.')
 
@@ -154,6 +162,7 @@ class CameraBaked(MayaAnimBaked):
 
 class AssetRef(SmksObject):
     ref = SmksConnection(flow.Object)
+    namespace = flow.Param("")
 
 
 class AssetsRefMap(SmksMap):
@@ -162,13 +171,14 @@ class AssetsRefMap(SmksMap):
     def mapped_type(cls):
         return AssetRef
 
-    def add_ref(self, ref, name=""):
+    def add_ref(self, ref, name="", namespace=""):
         if not name:
             name = ref.name()
 
         self._check_name(name)
         item = super(SmksMap, self).add(name.replace(' ', '_'), AssetRef)
         item.ref.set(ref)
+        item.namespace.set(namespace)
 
 
 class MayaActorGPUBaked(MayaAnimBaked):
@@ -181,7 +191,7 @@ class MayaActorGPUBaked(MayaAnimBaked):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.shot import Shot
         from smks_studio.flow.burrow.project.set import Set
-
+        self.file.add_to_versioning()
         source = self.main_source.get()
 
         worker.set_progress(0.5, 2, "Opening Scene.")
@@ -220,37 +230,103 @@ class MayaActorGPUBaked(MayaAnimBaked):
 
     def link_assets(self):
         from smks_studio.flow.burrow.project.asset import MayaGPUActor
+        from smks_studio.flow.burrow.project.set.set_dress import MayaSetActor
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 
         gpu_actors = [ipt for ipt in self.get_task().inputs.mapped_items() if isinstance(ipt, AssetActorInput)
                       and isinstance(ipt.actor.get_actor(), MayaGPUActor)]
+        set_actors = [ipt for ipt in self.get_task().inputs.mapped_items() if isinstance(ipt, AssetActorInput)
+                      and isinstance(ipt.actor.get_actor(), MayaSetActor)]
         self.assets.clear()
         for gpu_actor in gpu_actors:
             asset = gpu_actor.asset.get()
-            namespace = gpu_actor.namespace.get()
-            self.assets.add_ref(asset, namespace)
+            name = gpu_actor.namespace.get()
+            self.assets.add_ref(asset, name, name)
+        for set_actor in set_actors:
+            gpu_inputs = [i for i in set_actor.actors.mapped_items()
+                          if isinstance(i.actor.get_actor(), MayaGPUActor)]
+
+            for gpu_input in gpu_inputs:
+                name = gpu_input.namespace.get()
+                namespace = "{}:{}".format(set_actor.namespace.get(), gpu_input.namespace.get())
+                asset = gpu_input.asset.get()
+                self.assets.add_ref(asset, name, namespace)
 
     @classmethod
     def type_name(cls):
         return "Maya Actor GPU Baked"
 
 
+class SetAlembics(SmksMap, FolderMixin):
+    ICON = "Alembic"
+
+    def columns(self):
+        return ["Name", "Type", "Summary"]
+
+    def _fill_row_cells(self, row, item):
+        row["Name"] = item.name()
+        row["Type"] = item.type_name()
+        row["Summary"] = item.summary()
+
+
+class SetAlembicFolder(Folder):
+    """
+    Just to change the icon and summary
+    """
+    ICON = "set"
+    _parent = flow.Parent()
+
+    def summary(self):
+
+        if not os.path.exists(self.path()):
+            return "<font color='#C42'>File not initialized.</font>"
+
+        text = ['Available']
+        image = None
+
+        alembics = [i for i in self._parent.set_alembics.mapped_items()]
+        exists = [os.path.exists(i.path()) for i in alembics]
+        if any(exists):
+            image = resources.get('icons.flow', 'unlock')
+
+            valids = [i.file.can_publish() for i in alembics]
+            if all(exists) and all(valids):
+                text[0] = "<font color='#9CA'>Available.</font>"
+                text[0] += "<br/><font color='#5F8'> Valid.</font>"
+
+            else:
+                text[0] = "<font color='#FD9'>Modified.</font>"
+        else:
+            text[0] = "<font color='#C42'>File not initialized.</font>"
+        sum_up = '<table><tr>'
+
+        if image:
+            sum_up += '<td valign=\"middle\"><img src="%s" height="20"/></td>' % image
+        sum_up += "<td valign=\"middle\"> %s</font></td></tr>" % text[0]
+        for t in text[1:]:
+            sum_up += "<tr><td valign=\"middle\"> %s</font></td></tr>" % t
+        sum_up += "</table>"
+        return sum_up
+
+
 class MayaActorAnimBaked(MayaAnimBaked):
     INGEST_PRIORITY = 200
-    TYPENAME = 'ActorAnimBaked'
+    TYPENAME = "ActorAnimBaked"
 
     namespace = flow.Param("").ui(editable=False)
     asset_from = SmksConnection(flow.Object)
     parallel = flow.BoolParam(False)
 
-    def link_to_asset(self):
-        namespace = self.namespace.get()
-        input = self._task.inputs.get_mapped(namespace)
+    def get_related_input(self):
+        return self._task.inputs.get_mapped(self.namespace.get())
 
-        if not input:
+    def link_to_asset(self):
+        related_input = self.get_related_input()
+
+        if not related_input:
             return False
 
-        self.asset_from.set(input.asset.get())
+        self.asset_from.set(related_input.asset.get())
         return True
 
     def build(self, job, worker):
@@ -267,7 +343,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
-
+        self.pre_configure_scene()
         root = maya_utils.reference_roots(namespace)
         if not root:
             worker.message("%s is not found in maya" % namespace)
@@ -330,6 +406,145 @@ class MayaActorAnimBaked(MayaAnimBaked):
         meshes = maya_utils.filter_set_content("{}:{}".format(namespace, bake.get_bksn_name(asset_name)))
         shot_range = self._task.get_shot().get_range_with_preroll()
         abc.export_alembic(filepath, objects_list=meshes, start=shot_range[0], end=shot_range[1])
+
+
+class MayaActorSetBaked(MayaActorAnimBaked):
+    TYPENAME = "ActorSetBaked"
+
+    _shot = flow.Parent(4)
+    _task = flow.Parent(2)
+    set_alembics = flow.Child(SetAlembics)
+
+    def _injection_provider(self, slot_name, default_type):
+        """
+        method used by kabaret to override a child type
+        """
+        if default_type is Versionable:
+            return SetAlembicFolder
+        return super(MayaActorSetBaked, self)._injection_provider(slot_name, default_type)
+
+    def link_to_set(self):
+        namespace = self.namespace.get()
+        set_input = self._task.inputs.get_mapped(namespace)
+        if not set_input:
+            return False
+
+        self.asset_from.set(set_input.asset.get())
+        return True
+
+    def get_make_product_job_type(self, for_source):
+        return MakeMayaProductJob
+
+    def pre_make_product(self):
+        # Clear existing referenced actors
+        self.set_alembics.clear()
+
+        # Add alembics from referenced actor of corresponding set input
+        set_input = self._task.inputs.get_mapped(self.namespace.get())
+        if not set_input:
+            return
+
+        for ref_actor in set_input.actors.mapped_items():
+            self.add_set_alembic_from_set_input_ref_actor(ref_actor)
+
+    def add_set_alembic_from_set_input_ref_actor(self, actor):
+        """
+        Add an alembic in self.set_alembics depending on given actor
+        :param SetActorInput actor: actor coming from set input
+        """
+        from smks_studio.flow.burrow.project.asset.rig import MayaGPUActor
+
+        actor_type = actor.actor.get_actor_type()
+        name = actor.namespace.get()
+        namespace = "{}:{}".format(self.namespace.get(), actor.namespace.get())
+        if actor_type is MayaGPUActor:
+            if self.set_alembics.has_mapped_name(MayaSetActorGPUBaked.TYPENAME):
+                product = self.set_alembics.get_mapped(MayaSetActorGPUBaked.TYPENAME)
+            else:
+                product = self.set_alembics.add(MayaSetActorGPUBaked.TYPENAME, MayaSetActorGPUBaked)
+
+            product.assets.add_ref(actor.asset.get(), name, namespace)
+            product.namespace.set(self.namespace.get())
+        else:
+            product = self.set_alembics.add(name, MayaSetActorAnimBaked)
+            product.main_source.set(self.main_source.get())
+            product.namespace.set(namespace)
+            product.asset_from.set(actor.asset.get())
+
+        return product
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.asset import CameraAsset
+
+        source = self.main_source.get()
+
+        namespace = self.namespace.get()
+
+        worker.set_progress(0.5, 2, 'Opening Scene.')
+        maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+
+        root = maya_utils.reference_roots(namespace)
+        if not root:
+            worker.message("{} is not found in maya".format(namespace))
+
+        shot_range = self._shot.get_range_with_preroll()
+
+        if self.parallel.get():
+            maya_utils.switch_eval_mode("parallel")
+        else:
+            maya_utils.switch_eval_mode("dg")
+
+        if not isinstance(self.asset_from.get(), CameraAsset):
+            worker.set_progress(1, 2, "Baking visibility")
+            self.bake_visibility()
+
+        worker.set_progress(1.5, 2, "Exporting alembic {} from {} to {}.".format(namespace, shot_range[0], shot_range[1]))
+        self.export()
+
+    def export(self):
+        from smks_studio.utils.file import file_modification_date
+        self.link_to_set()
+        self.main_source.get().get_context_node().on_maya_load()
+        for set_alembic in self.set_alembics.mapped_items():
+            set_alembic.file.add_to_versioning()
+            set_alembic.export()
+            set_alembic.file.do_publish("", True)
+        self.file.last_modification.set(file_modification_date(self.file.path()))
+
+    def get_maya_settings(self):
+        return self._task.get_settings().maya.as_dict()
+
+    def pre_configure_scene(self):
+        self.main_source.get().get_context_node().on_maya_load()
+
+
+class MayaSetActorAnimBaked(MayaActorAnimBaked):
+    _parent = flow.Parent(2)
+    _task = flow.Parent(4)
+    _shot = flow.Parent(6)
+
+    def path(self):
+        return os.path.join(self._parent.path(), self._parent.basename.get())
+
+    def get_related_input(self):
+        set_namespace, actor_namespace = self.namespace.get().split(":")
+        return self._task.inputs.get_mapped(set_namespace).actors.get_mapped(actor_namespace)
+
+    def pre_configure_scene(self):
+        self.main_source.get().get_context_node().on_maya_load()
+
+
+class MayaSetActorGPUBaked(MayaActorGPUBaked):
+    _parent = flow.Parent(2)
+    _task = flow.Parent(4)
+    _shot = flow.Parent(6)
+
+    def path(self):
+        return os.path.join(self._parent.path(), self._parent.basename.get())
+
+    def do_publish(self, message, also_validate=False):
+        return
 
 
 class MayaActorLayoutBaked(MayaAnimBaked):
