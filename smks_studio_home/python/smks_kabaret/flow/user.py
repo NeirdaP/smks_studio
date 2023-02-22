@@ -285,7 +285,8 @@ class WorkingProjects(flow.Map):
         elif isinstance(project, flow.Object):
             project = project.name()
         for ref in self.mapped_items():
-            if ref.get().name() == project:
+            project_ref = ref.get()
+            if project_ref and project_ref.name() == project:
                 return True
         return False
 
@@ -632,6 +633,9 @@ class Users(flow.Map):
         super(Users, self).__init__(parent, name)
         self.current_user = None
         self.reset_current_user()
+
+    def _get_mapped_item_type(self, mapped_name):
+        return User
 
     @classmethod
     def mapped_type(cls):

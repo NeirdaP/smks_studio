@@ -182,6 +182,7 @@ def install_kabaret_ui_client():
             self._message_box_handler = None
             self._session_timer = None
             self._end_callback_id = None
+            self._save_callback_id = None
 
         def save_reminder(self, delay, message, next_reminder):
             import maya.cmds as cmds
@@ -332,6 +333,14 @@ def install_kabaret_ui_client():
                     self.kabaret_context.on_maya_load()
                 except (AttributeError, NotImplementedError):
                     print(" -- No custom loading")
+                try:
+                    self.kabaret_context.on_maya_save
+                except AttributeError:
+                    print(" -- No custom save")
+                else:
+                    self._save_callback_id = OpenMaya.MEventMessage.addEventCallback(
+                        "SceneSaved", lambda *args: self.kabaret_context.on_maya_save()
+                    )
                 print("-----------------------------------------------")
             self._session_timer = QtCore.QTimer(view)
             self._session_timer.timeout.connect(self.tick)

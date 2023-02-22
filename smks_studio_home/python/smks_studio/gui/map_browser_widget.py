@@ -184,23 +184,22 @@ class ItemButton(QtWidgets.QPushButton, _WithMenu):
         self.title_lbl = QtWidgets.QLabel(self)
 
         self.thumbnail_lbl.setPixmap(self.scaled_thumbnail)
-        self.thumbnail_lbl.setFixedSize(100, 100)
 
         self.separator.setLineWidth(1)
         self.separator.setMidLineWidth(3)
         self.separator.setFrameStyle(QtWidgets.QFrame.HLine | QtWidgets.QFrame.Plain)
-        self.separator.setMinimumSize(100, 3)
+        self.separator.setMinimumSize(50, 3)
 
-        text = ''
-        for column in self.page.table_data[0]:
-            text += '<h3>%s</h3>' % info.get(column, '?')
+        columns = self.page.table_data[0]
+        text = '<h3><b>%s</b></h3>' % info.get(columns[0], '?')
+        for column in columns[1:]:
+            text += '%s\n<br/>' % info.get(column, '?')
 
         tooltip = "<font color='#FED0AF' style='font-weight:bold;'>%s</font>" % text
         self.setToolTip(tooltip)
         self.title_lbl.setText(text)
+        self.title_lbl.setAlignment(QtCore.Qt.AlignCenter)
         font = self.font()
-        font.setPointSize(int(font.pointSize() * 1.5))
-        font.setBold(True)
         self.title_lbl.setFont(font)
 
         layout.addWidget(self.thumbnail_lbl, 80, alignment=QtCore.Qt.AlignCenter)
@@ -217,8 +216,8 @@ class ItemButton(QtWidgets.QPushButton, _WithMenu):
         orig_size = self.thumbnail.size()
         w = min(orig_size.width(), self.width()*0.8)
         h = w * orig_size.height() / orig_size.width()
-        if h > self.height() * 0.5:
-            h = self.height() * 0.5
+        if h > self.height() * 0.25:
+            h = self.height() * 0.25
             w = h * orig_size.width() / orig_size.height()
         self.scaled_thumbnail = self.thumbnail.scaled(w, h,  QtCore.Qt.IgnoreAspectRatio,
                                                       QtCore.Qt.SmoothTransformation)
@@ -271,11 +270,14 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
         self.types_menu.setGraphicsEffect(self.shadow)
         self.types_menu.setAutoFillBackground(True)
         self.types_menu.setAttribute(QtCore.Qt.WA_StyledBackground)
+        self.types_menu.setContentsMargins(0, 0, 0, 0)
 
         self.table_data = [], []
-        self._buttons = dict()
+        self._buttons = dict() # type: dict[str, list[ItemButton]]
         self.normal_font = QtGui.QFont(self.font())
         self.normal_font.setPointSize(int(self.normal_font.pointSize() * 1.25))
+
+        self._filter_edit = QtWidgets.QLineEdit(self)
 
         self.highlithed_font = QtGui.QFont(self.normal_font)
         self.highlithed_font.setBold(True)
@@ -284,6 +286,8 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
         self.drag_position = None
         self.drag_action = None
         self._pressed_item = None
+
+        self._filter_edit.editingFinished.connect(self.refresh_content)
 
     def resizeEvent(self, event):
         super(MapBrowserPage, self).resizeEvent(event)
@@ -329,20 +333,26 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
 
     def _build_all(self):
         main_layout = self.layout()
-        main_layout.setContentsMargins(5, 5, 15, 5)
-        main_layout.setSpacing(10)
+        main_layout.setContentsMargins(5, 5, 10, 5)
+        main_layout.setSpacing(5)
 
         area = QtWidgets.QScrollArea(self)
         area.setWidgetResizable(True)
         area.setWidget(self.items_list)
 
-        vlo = QtWidgets.QVBoxLayout(self)
-        vlo.addWidget(area)
+        contents = QtWidgets.QWidget()
+        contents.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.MinimumExpanding)
+        contents.setContentsMargins(0, 0, 0, 0)
+        content_layout = QtWidgets.QVBoxLayout()
+        contents.setContentsMargins(0, 0, 0, 0)
+        content_layout.addWidget(self._filter_edit)
+        content_layout.addWidget(area)
+        contents.setLayout(content_layout)
 
         self.refresh_content()
 
-        main_layout.addWidget(self.types_menu, 25)
-        main_layout.addLayout(vlo, 70)
+        main_layout.addWidget(self.types_menu)
+        main_layout.addWidget(contents)
 
     def change_current_status(self, label):
         if self.current_status:
@@ -355,52 +365,56 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
         if not self.oid:
             return
 
+        filter = self._filter_edit.text().lower()
         self.table_data = self._get_table_data()
+        m_layout = self.types_menu.layout()
+        item = m_layout.takeAt(0)
+        while item:
+            w = item.widget()
+            if w:
+                w.deleteLater()
+            item = m_layout.takeAt(0)
 
-        if not self._buttons or len(self.table_data[1]) != len(self._buttons['All']):
-            self.table_data = self._get_table_data()
-            self._buttons = OrderedDict()
+        self._buttons = OrderedDict()
+        self._buttons['All'] = []
 
-            self._buttons['All'] = []
-            for row in self.table_data[1]:
-                oid, row = row
-                b = ItemButton(self, oid, row, 200)
-                b.setFixedWidth(200)
-                b.setVisible(False)
-                type = row.get("_type")
-                if type:
-                    if type not in self._buttons:
-                        self._buttons[type] = []
-                    self._buttons[type].append(b)
-                self._buttons['All'].append(b)
-                b.installEventFilter(self)
+        for row in self.table_data[1]:
+            oid, row = row
+            data = (value for (key, value) in row.items() if not key.startswith('_'))
+            if filter and not any(filter in d.lower() for d in data):
+                continue
+            b = ItemButton(self, oid, row, 200)
+            b.setFixedWidth(175)
+            b.setVisible(False)
+            type = row.get("_type")
+            if type:
+                if type not in self._buttons:
+                    self._buttons[type] = []
+                self._buttons[type].append(b)
+            self._buttons['All'].append(b)
+            b.installEventFilter(self)
 
-            labels = []
-            if len(self._buttons.keys()) > 2:
-                m_layout = self.types_menu.layout()
-                while m_layout.takeAt(0):
-                    pass
-                title_label = QtWidgets.QLabel(self.oid.rsplit('/', 1)[-1].title())
-                font = QtGui.QFont(self.font())
-                font.setPointSize(int(font.pointSize() * 1.75))
-                title_label.setFont(font)
-                m_layout.addWidget(title_label)
+        labels = []
+        if len(self._buttons.keys()) > 2:
+            title_label = QtWidgets.QLabel(self.oid.rsplit('/', 1)[-1].title())
+            font = QtGui.QFont(self.font())
+            font.setPointSize(int(font.pointSize() * 1.75))
+            title_label.setFont(font)
+            m_layout.addWidget(title_label)
 
-                for type in self._buttons:
-                    label = StatusLabel(type)
-                    label.setIndent(40)
-                    label.setFont(self.normal_font)
-                    m_layout.addWidget(label)
-                    label.clicked.connect(functools.partial(self.change_current_status, label))
-                    labels.append(label)
+            for type in self._buttons:
+                label = StatusLabel(type)
+                label.setIndent(40)
+                label.setFont(self.normal_font)
+                m_layout.addWidget(label)
+                label.clicked.connect(functools.partial(self.change_current_status, label))
+                labels.append(label)
 
-                m_layout.addStretch()
-                self.current_status = labels[0]
-            else:
-                self.types_menu.setVisible(False)
+            m_layout.addStretch()
+            self.current_status = labels[0]
 
-            self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
-            self.customContextMenuRequested.connect(self.on_context_menu)
+        self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+        self.customContextMenuRequested.connect(self.on_context_menu)
 
         if self.current_status:
             self.current_status.setFont(self.highlithed_font)

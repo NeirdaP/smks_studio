@@ -19,7 +19,7 @@ from .shot_task import ShotTask
 from .render import RenderFolders, RenderFolder, RenderChoice, LayerChoice
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.file.nuke import NukeScript
-from smks_studio.flow.common.dispatcher import submit as muster_submit
+from smks_studio.flow.common.dispatcher import submit as dispatcher_submit
 from ..settings import CompExtensionValue
 
 # smks_studio.flow.organ imports
@@ -287,7 +287,7 @@ class NukeRenderNodeNamesSettingsValue(NukeWriteNodesChoices):
         return self._comp_task.script
 
 
-class NukeRenderSettingsGroup(muster_submit.DispatcherSettingsGroup):
+class NukeRenderSettingsGroup(dispatcher_submit.DispatcherSettingsGroup):
     render_node_names = flow.Param(
         [],
         NukeRenderNodeNamesSettingsValue
@@ -298,19 +298,12 @@ class NukeRenderSettingsGroup(muster_submit.DispatcherSettingsGroup):
         if not self.render_node_names.get():
             self.render_node_names.set(self.render_node_names.unfiltered_choices())
 
-    def reset(self):
-        self.render_node_names.set(self.render_node_names.unfiltered_choices())
-
-    def as_dict(self, namespace=None):
-        if namespace is None:
-            namespace = 'render'
-        return self._with_namespace(namespace, dict(
-            render_node_names=[str(i) for i in self.render_node_names.get()],  # avoid unicodes !!!
-        ))
+    def default_namespace(self):
+        return "render"
 
 
-class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
-    pool = flow.Param('NUKE', muster_submit.PoolValue)
+class NukeJobSettingsGroup(dispatcher_submit.JobSettingsGroup):
+    pool = flow.Param(['NUKE'], dispatcher_submit.PoolValue)
 
     def reset(self):
         super(NukeJobSettingsGroup, self).reset()
@@ -327,13 +320,13 @@ class GoToRenderSettingsAction(flow.Action):
         return self.get_result(goto=self.render.submit.oid())
 
 
-class ImageSettingsGroup(muster_submit.ImageSettingsGroup):
-    frame_rate = flow.Param('', muster_submit.ImageSettingsGroup.frame_rate.related_type).ui(
+class ImageSettingsGroup(dispatcher_submit.ImageSettingsGroup):
+    frame_rate = flow.Param('', dispatcher_submit.ImageSettingsGroup.frame_rate.related_type).ui(
         hidden=True
     )
 
 
-class CompExtensionSettingsValue(muster_submit.SettingValue, CompExtensionValue):
+class CompExtensionSettingsValue(dispatcher_submit.SettingValue, CompExtensionValue):
 
     def choices(self):
         return [''] + super(CompExtensionSettingsValue, self).choices()
@@ -342,12 +335,10 @@ class CompExtensionSettingsValue(muster_submit.SettingValue, CompExtensionValue)
         return self.get_dispatcher_group().get_default_extension()
 
 
-class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
+class CompSequenceSettings(dispatcher_submit.SequenceSettingsGroup):
     extension = flow.Param('', CompExtensionSettingsValue).ui(
         placeholder='Film settings by default'
     )
-
-    set_default = flow.Child(muster_submit.SetDefaultValueAction)
 
     def parameters(self):
         return dict([
@@ -358,7 +349,7 @@ class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
         ])
 
 
-class CompSubmitAction(muster_submit.SubmitAction):
+class CompSubmitAction(dispatcher_submit.SubmitRenderAction):
     """
 This action send a Muster Job configured for running a Nuke Rendering
 You can change the following Job parameters:
@@ -375,7 +366,7 @@ You can change the following Job parameters:
     image_settings = flow.Child(ImageSettingsGroup)
 
     sep = flow.Separator()
-    version = flow.Param(muster_submit.SubmitVersion.get_default_value(), muster_submit.SubmitVersion)
+    version = flow.Param(dispatcher_submit.SubmitVersion.get_default_value(), dispatcher_submit.SubmitVersion)
 
     def __init__(self, parent, name):
         super(CompSubmitAction, self).__init__(parent, name)
@@ -427,7 +418,7 @@ You can change the following Job parameters:
             raise error
 
 
-class CompDispatcherSubmit(muster_submit.DispatcherSubmitGroup):
+class CompDispatcherSubmit(dispatcher_submit.DispatcherSubmitGroup):
     comp = flow.Parent()
 
     goto_settings = flow.Child(GoToRenderSettingsAction)
@@ -471,8 +462,8 @@ class CompDispatcherSubmit(muster_submit.DispatcherSubmitGroup):
         return ''
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
-                    vrak_object, render_folders, project_path, settings_dict, environment,
-                    inherit_previous_render,  job_start_callback_oid, job_end_callback_oid):
+                    render_folders, settings_dict, environment,
+                     job_start_callback_oid, job_end_callback_oid):
 
         version = settings_dict['version']
         render_node_names = settings_dict['render.render_node_names']

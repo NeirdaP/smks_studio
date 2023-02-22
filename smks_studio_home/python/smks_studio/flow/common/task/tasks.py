@@ -68,7 +68,7 @@ class AddTask(SmksAction):
 
     CANCEL, OK, OK_N_CONTINUE = "Cancel", "Add", "Add and Keep Going"
 
-    task_type = flow.Param("", TaskTypes)
+    task_type = flow.Param("", TaskTypes)  # type: TaskTypes
     task_name = flow.Param("", TaskName).ui(hidden=True)
     connect_to_prod_tracker = flow.Param(True, SendToProdTrackerValue).ui(
         hidden=True,
@@ -85,13 +85,12 @@ class AddTask(SmksAction):
         return [self.CANCEL, self.OK, self.OK_N_CONTINUE]
 
     def get_tasks(self):
+        """
+        :rtype: Tasks
+        """
         return self._tasks
 
-    def run(self, button):
-
-        if button is self.CANCEL:
-            return
-
+    def _add_task(self, connect_to_prod_tracker=False):
         tasks = self.get_tasks()
         task_name = self.task_name.get()
 
@@ -100,18 +99,32 @@ class AddTask(SmksAction):
 
         if tasks.has_mapped_name(self.task_name.get()):
             self.set_warning_message("<font color='orange'>%r already exists</font>" % task_name)
-            return self.get_result(close=False)
+            return None
 
         task = tasks.add(task_name, self.task_type.get_task_type())
         tasks.touch()
+        if connect_to_prod_tracker:
+            self._connect_task_to_prod_tracker(task)
+        return task
+
+    def _connect_task_to_prod_tracker(self, task):
+        try:
+            task.connect_to_prod_tracker()
+        except (AttributeError, NotImplementedError):
+            self.logger.debug("Cannot connect to prod tracker, the method is not available")
+
+    def run(self, button):
+
+        if button is self.CANCEL:
+            return
 
         project = self.root().project()
+        connect_prod_tracker = project.admin.production_tracker.is_enabled() \
+                               and self.connect_to_prod_tracker.get()
 
-        # Connect to prod tracker
-        if project.admin.production_tracker.is_enabled() and self.connect_to_prod_tracker.get():
-            task.connect_to_prod_tracker()
+        task = self._add_task(connect_prod_tracker)
 
-        if button is self.OK:
+        if task and button is self.OK:
             return self.get_result(close=True)
         else:
             return self.get_result(close=False)
@@ -636,6 +649,9 @@ class Tasks(SmksMap, FolderMixin):
         return None
 
     def add(self, name, object_type=None):
+        """
+        :rtype: Task
+        """
         item = super(Tasks, self).add(name, object_type)
         try:
             self.set_mapped_score(name, self._parent.get_task_order(item))

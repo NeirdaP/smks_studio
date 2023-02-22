@@ -142,7 +142,44 @@ class Dispatcher(SmksObject):
                 )
         return '\n'.join(out)
 
+    def get_previous_version_path(self, render_folder, version):
+        """
+        Return the version which precede the given one
+        :return: path of the previous render folder and the version name
+        :rtype: (str, str)
+        """
+        vs_system = self.root().project().versioning_system()
+
+        if not version:
+            version = vs_system.get_head_version()
+
+        if version == vs_system.get_valid_version() or version == vs_system.get_head_version():
+            vs_system = self.root().project().versioning_system()
+            revision = vs_system.get_version_revision(render_folder, version)
+            actual_version = [
+                ver for ver in vs_system.get_revision_versions(render_folder, revision)
+                if ver != version
+            ]
+            actual_version = actual_version[-1]
+        else:
+            actual_version = version
+
+        all_versions = sorted(v for v in vs_system.get_versions(render_folder) if v[-1].isdigit())
+        index = all_versions.index(actual_version)
+        if index == 0:
+            return "", ""
+
+        previous = all_versions[index-1]
+        destination_folder = render_folder.ensure_version_exists(previous, in_repo=True)
+        return destination_folder, previous
+
     def get_versioned_path(self, render_folder, version):
+        """
+        Return the path of the version, if version is empty, create a new version
+        and return the path this new version
+        :return: path of the version folder and the version name
+        :rtype: (str, str)
+        """
         vs_system = self.root().project().versioning_system()
 
         if version:
@@ -165,7 +202,7 @@ class Dispatcher(SmksObject):
     def submit_vray_job(
             self,
             template_id, dept, project_tools_path,
-            scene_object, vrak_object, render_folders, version, maya_project_path,
+            scene_object, render_folders, version, maya_project_path,
             render_eids, cam_names, vrak_render_layer,
             first, last, step, image_extension, image_width, image_height, environment,
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
@@ -314,7 +351,7 @@ class Dispatcher(SmksObject):
             job_start_callback_oid="", job_end_callback_oid=""
     ):
         """
-        Submit Blender rendering job
+        Submit Renderman standalone rendering job
         :param dept:
         :param scene_object:
         :param render_folders:
@@ -338,6 +375,46 @@ class Dispatcher(SmksObject):
         :param job_folder_path:
         :param job_name_prefix:
         :param job_name_suffix:
+        :param job_end_callback_oid:
+        :param job_start_callback_oid:
+        :return: list of jobs ids
+        """
+        raise NotImplementedError()
+
+    def submit_maya_render_job(
+        self, renderer, dept, scene_object, render_folders, render_basename,
+        version, cam_name, layers, frames, frame_rate, image_width, image_height,
+        file_format, environment, pools, priority, packet_size, paused,
+        job_folder_path=None, job_name_prefix="", job_name_suffix="",
+        inherit_previous_render=False, job_start_callback_oid="", job_end_callback_oid=""
+    ):
+        """
+        Submit Maya generic rendering job
+        :param renderer: renderer name: "Arnold", "Renderman", "YoloRender", ...
+        :param dept:
+        :param scene_object:
+        :param render_folders:
+        :param render_basename:
+        :param version:
+        :param cam_name:
+        :param layers:
+        :param frames:
+        :param frame_rate:
+        :param image_width:
+        :param image_height:
+        :param file_format:
+        :param environment:
+        :param pools:
+        :param priority:
+        :param list[str] job_folder_path: if dispatcher can organize jobs
+        as hierarchy, this param tell in which folder hierarchy the job
+        will be stored
+        :param packet_size:
+        :param paused:
+        :param job_name_prefix:
+        :param job_name_suffix:
+        :param bool inherit_previous_render: if True, the submit must copy previous
+        rendered images into the new folders
         :param job_end_callback_oid:
         :param job_start_callback_oid:
         :return: list of jobs ids
@@ -384,3 +461,33 @@ class Dispatcher(SmksObject):
         :rdict: dict
         """
         raise NotImplementedError()
+
+
+class Dispatcher_MIXIN(object):
+    """
+    Mixin for classes related to Dispatcher, it give a method to retrieve the dispatcher object
+    (Muster, Deadline, ...) and add an icon according to this dispatcher
+    """
+
+    def __init__(self, *args, **kwargs):
+        super(Dispatcher_MIXIN, self).__init__(*args, **kwargs)
+        self._icon = ""
+        self._dispatcher = None
+
+    def get_dispatcher(self):
+        if not self._dispatcher:
+            project = self.root().project()
+            try:
+                self._dispatcher = project.dispatcher()
+            except (AttributeError, TypeError):
+                self._dispatcher = project.muster
+        return self._dispatcher
+
+    def _fill_ui(self, ui):
+        super(Dispatcher_MIXIN, self)._fill_ui(ui)
+        if not self._icon:
+            self._icon = self.get_dispatcher().ICON
+        ui["icon"] = self._icon
+
+
+

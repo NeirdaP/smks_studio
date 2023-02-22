@@ -834,5 +834,5 @@ class Banks(SmksMap, FolderMixin):
         if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST):
             return
 
-        bank_departments = (UserDepartments.MOD, UserDepartments.SETUP, UserDepartments.SHADING)
+        bank_departments = (UserDepartments.MOD, UserDepartments.RIG, UserDepartments.SHADING)
         ui['hidden'] = all(dpt not in current_user['departments'] for dpt in bank_departments)

@@ -259,7 +259,7 @@ class EditMonkeyPatch(flow.Action):
 
     def watch_process(self):
         import time
-        from smks_studio.flow.common.file import file_modification_date
+        from smks_studio.utils.file import file_modification_date
         last_update = file_modification_date(self._temp_script)
 
         while self._process and self._process.poll() is None:
@@ -349,7 +349,8 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         """
         from smks_studio.flow.global_resources import GlobalResourcesProject
         return self.root().session().get_actor('Flow').get_object(
-            GlobalResourcesProject.NAME)
+            GlobalResourcesProject.NAME
+        )
 
     def _execute_monkey_patch(self):
         try:
@@ -516,7 +517,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     def _buttons_wrapper(self, buttons):
         new_buttons = []
         green_words = [
-            "add", "valid", "run", "init", "build"
+            "add", "valid", "run", "init", "build", "submit"
         ]
         red_words = [
             "remove", "delete", "clear"

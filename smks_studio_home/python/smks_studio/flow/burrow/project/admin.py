@@ -57,65 +57,6 @@ class ProjectMonkeyPatch(File):
             traceback.print_exc()
 
 
-class InitializeProject(flow.Action):
-
-    _admin = flow.Parent()
-    CANCEL, OK = 'Cancel', 'I know what i\'m doing !'
-
-    def needs_dialog(self):
-        return True
-
-    def allow_context(self, context):
-        from smks_kabaret.flow.user import UserType
-        try:
-            current_user = self.root().session().cmds.Flow.current_user()
-        except AttributeError:
-            return True
-        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.SUP)
-
-    def get_buttons(self):
-        self.message.set("You are about to initialize the project in the server. Are you sure to do that ?")
-        return [self.CANCEL, self.OK]
-
-    def _get_folders(self):
-        project = self.root().project()
-        return {
-            'WORK': project.get_work_path(),
-            'SYSTEM': project.get_system_path(),
-            'TOOLS': project.get_tools_path(),
-            'NUKE_TOOLS': os.path.join(project.get_tools_path(), "NUKE", "SCRIPTS"),
-            'MAYA_TOOLS': os.path.join(project.get_tools_path(), "MAYA", "SCRIPTS"),
-            'AWAY': project.get_away_path(),
-            'REFS': project.get_refs_path(),
-            'PROD': project.get_prod_path(),
-            'MayaProjects': project.get_environment('Maya').maya_project_path.get()
-        }
-
-    def init_common_resources(self):
-        """
-        init all common resources, using the BASE_RESOURCES from SUPALIB
-        """
-        project = self.root().project()
-        shading_render_set = project.common_resources.shading_render_set
-        aov_library = project.common_resources.aov_library
-        render_settings = project.common_resources.render_settings
-        shading_render_set_character = project.common_resources.shading_render_set_character
-        texturing_base_file = project.common_resources.texturing_base_file
-
-        for resource in [shading_render_set, aov_library, render_settings, shading_render_set_character,
-                         texturing_base_file]:
-            resource.init_resource.run('')
-
-    def run(self, button):
-        import threading
-
-        if button != self.OK:
-            return
-
-        # self.init_common_resources()
-        threading.Thread(target=self.root().project().init_folders).start()
-
-
 class ChooseImageAction(flow.Action):
 
     _value = flow.Parent()
@@ -214,7 +155,7 @@ class VersioningSettings(SmksObject):
 
     system = flow.Param(VersioningSystemChoice.DEFAULT, VersioningSystemChoice)
     reversion_system = flow.Child(ReversionSystem)
-    versa_system = flow.Child(VersaSystem)
+    versa_system = flow.Child(VersaSystem)  # type: VersaSystem
 
 
 class ProdTrackerClientChoice(flow.values.ChoiceValue):
@@ -227,7 +168,7 @@ class ProdTrackerSettings(SmksObject):
 
     system = flow.Param(ProdTrackerClientChoice.DEFAULT, ProdTrackerClientChoice)
     aquarium = flow.Child(AquariumClient)
-    kitsu = flow.Child(KitsuClient)
+    kitsu = flow.Child(KitsuClient)  # type: KitsuClient
 
     auto_send_blender_blast_to_prod_tracker = flow.BoolParam(True).ui(tooltip="This option permit to automaticaly send "
                                                                               "Blender blast to the production tracker"
@@ -263,6 +204,10 @@ class ProdTrackerSettings(SmksObject):
             prod_tracker_statuses = production_tracker_client.get_statuses_by_short_name()
             for status_name, status_dict in prod_tracker_statuses.items():
                 self.statuses[status_name] = status_dict["color"]
+
+    def init_default_kitsu_project(self):
+        self.system.set(ProdTrackerClientChoice.DEFAULT)
+        self.kitsu.create_default_project(self.root().project().name())
 
     def is_enabled(self):
         return self.system.get() != self.system.NONE
@@ -358,8 +303,7 @@ class Admin(SmksObject):
     project = flow.Parent()
 
     home_settings = flow.Child(HomeSettings)
-    initialize_project = flow.Child(InitializeProject)
-    versioning_system = flow.Child(VersioningSettings)
+    versioning_system = flow.Child(VersioningSettings)  # type: VersioningSettings
     server_settings = flow.Child(ServerSettings)
     production_tracker = flow.Child(ProdTrackerSettings)
     dispatcher = flow.Child(DispatcherSettings)

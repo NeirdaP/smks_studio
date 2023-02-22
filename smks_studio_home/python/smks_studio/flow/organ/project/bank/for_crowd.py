@@ -144,7 +144,7 @@ class ForCrowd(AssetTask):
     @classmethod
     def departments(cls):
         from smks_kabaret.flow.user import UserDepartments
-        return [UserDepartments.SETUP]
+        return [UserDepartments.RIG]
 
     def make_for_crowd(self, worker, for_crowd_scene, after_reap_script):
         from smks_studio.flow.common.dcc_scripts.maya import utils

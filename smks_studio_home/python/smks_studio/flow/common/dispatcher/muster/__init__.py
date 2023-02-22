@@ -335,7 +335,7 @@ class Muster(Dispatcher):
             "END_CALLBACK_OID": ("string", job_end_callback_oid)
         }
 
-    def submit_vray_job(self, template_id, dept, project_tools_path, scene_object, vrak_object,
+    def submit_vray_job(self, template_id, dept, project_tools_path, scene_object,
                         render_folders, version, maya_project_path, render_eids, cam_names,
                         vrak_render_layer, first, last, step, image_extension, image_width,
                         image_height, environment, pools='SUPA_ALL', priority=1, packet_size=5,

@@ -31,7 +31,7 @@ class GlobalSettings(SmksObject):
 
     use_one_cam_per_sequence = flow.BoolParam(True).ui(tooltip="When this param is activated, the layout will"
                                                                " be initialized with one camera. ")
-    shots_start_frame = flow.Param(None)
+    shots_start_frame = flow.Param(1001)
     bake_start_frame = flow.Param(None)
     bake_samples = flow.Param(1)
     simulation_preroll = flow.Param(101)
@@ -315,11 +315,13 @@ class Film(SmksObject, FolderMixin):
                 ))
                 last_end = clip["last"]
 
-        adapters.write_to_file(timeline, r"E:\system\profiles\firegreen\Desktop\tmp\resolve\{}.aaf".format(self.name()),
-                               use_empty_mob_ids=True)
-        adapters.write_to_file(timeline,
-                               r"E:\system\profiles\firegreen\Desktop\tmp\resolve\{}.fcpxml".format(
-                                   self.name()))
+        adapters.write_to_file(
+            timeline, r"E:\system\profiles\firegreen\Desktop\tmp\resolve\{}.aaf".format(self.name()),
+            use_empty_mob_ids=True
+        )
+        adapters.write_to_file(
+            timeline, r"E:\system\profiles\firegreen\Desktop\tmp\resolve\{}.fcpxml".format(self.name())
+        )
 
 
 class FilmTypeChoice(flow.values.ChoiceValue):

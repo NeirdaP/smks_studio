@@ -180,7 +180,7 @@ class GotoAssetAction(flow.Action):
             self.message.set('Could not resolve asset path :/')
             return ['Show me the Casting Item']
         else: 
-            return ['Mod', 'Facial', 'Setup', 'Hair', 'Shad Render']
+            return ['Mod', 'Facial', 'Rig', 'Hair', 'Shad Render']
         
     def run(self, button):
         if 'Casting' in button:

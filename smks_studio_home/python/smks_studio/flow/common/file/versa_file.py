@@ -17,7 +17,8 @@ import select
 from kabaret import flow
 from six import string_types as basestring
 
-from . import file_modification_date
+from smks_studio.utils import file
+from smks_studio.utils.file import file_modification_date
 from .versioning import VersioningSystem
 
 # lib imports
@@ -62,7 +63,7 @@ class VersaFileWatcher(Thread):
 
 
 class VersaSystem(VersioningSystem):
-    address = flow.Param("localhost").watched()
+    address = flow.Param("").watched()
     port = flow.Param(10042).watched()
 
     def __init__(self, parent, name):
@@ -102,6 +103,13 @@ class VersaSystem(VersioningSystem):
                 file = os.path.join(root, file)
                 if (timestamp - file_modification_date(file)) > 1209600:
                     os.remove(file)
+
+    def initialize(self):
+        project = self.root().project()
+        path_drive = os.path.splitdrive(project.path())[0]
+        server = file.DRIVE_TO_SERVER[path_drive]
+        self.address.set(server)
+        self.set_server_address(self.address.get(), self.port.get())
 
     def child_value_changed(self, child_value):
         if child_value is self.address or child_value is self.port.get():
@@ -169,9 +177,8 @@ class VersaSystem(VersioningSystem):
         sock.close()
         if data:
             data = (b''.join(data)).decode('utf-8')
-
-            if data.startswith('error:'):
-                raise RuntimeError("Versa ERROR: {}".format(data.split('error:', 1)[-1]))
+            if "error:" in data.lower():
+                raise RuntimeError("Versa {}".format(data))
             try:
                 return json.loads(data)
             except ValueError:
@@ -365,6 +372,6 @@ class VersaSystem(VersioningSystem):
     def get_path(self, file, version=None, revision=None, in_repo=False):
         file = file.path()
         if version:
-            return self.send_command("version_path \"%s\" \"%s\"" % (file, version)) or file
+            return self.send_command("version_path \"%s\" \"%s\"" % (file, version))
         else:
-            return self.send_command("revision_path %s" % revision) or file
+            return self.send_command("revision_path %s" % revision)

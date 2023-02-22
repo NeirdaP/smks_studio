@@ -1,6 +1,7 @@
 """
 Main GUI Application
 """
+import ctypes
 
 import sys
 import os
@@ -19,6 +20,10 @@ from qtpy import QtCore, QtWidgets, QtMultimedia
 
 
 from kabaret.app.actors.flow.actor import Actor
+try:
+    from kabaret.app.actors.user import User
+except ImportError:
+    pass
 from kabaret.app.ui.gui.styles import StylesManager
 from kabaret.app.ui import gui
 
@@ -381,8 +386,24 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         # Init GUI
         app = QtWidgets.QApplication(sys.argv)
 
+        # we call the software "Kabaret" but it should not be
+        # for talking convenience, we let Kabaret for now
         QtWidgets.QApplication.setOrganizationName("Supamonks")
         QtWidgets.QApplication.setApplicationName("Kabaret")
+
+
+        try:
+            # make windows handle the process separately from other
+            # python process
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+                "{}.{}.valid".format(
+                    QtWidgets.QApplication.organizationName(),
+                    QtWidgets.QApplication.applicationName()
+                )
+            )
+        except AttributeError:
+            pass
+
         self.main_window_manager = self.create_window_manager()
         mw = self.main_window_manager.main_window
 
@@ -395,7 +416,10 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         desktop_geometry = app.desktop().availableGeometry()
 
         # Main window size
-        mw.resize(desktop_geometry.width()*window_width_ratio*0.612, desktop_geometry.height()*window_height_ratio)
+        mw.resize(
+            desktop_geometry.width()*window_width_ratio*0.612,
+            desktop_geometry.height()*window_height_ratio
+        )
         mw.setGeometry(
             QtWidgets.QStyle.alignedRect(
                 QtCore.Qt.LeftToRight,
@@ -570,6 +594,10 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         Subclasses can override this to install customs actors or
         replace default ones.
         '''
+        try:
+            User(self)
+        except NameError:  # compatibility
+            pass
         SmksFlow(self)
         SmksNewsFeed.Actor(self)
         MessageHandlerActor(self)

@@ -422,3 +422,9 @@ class Task(SmksObject, FolderMixin):
 
     def is_connected(self):
         return self.get_prod_tracker_id() != 0
+
+    def connect_to_prod_tracker(self):
+        """
+        This method should be implemented to connect the task to a prod tracker
+        """
+        raise NotImplementedError()

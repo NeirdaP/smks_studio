@@ -10,18 +10,18 @@ from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import (
     CameraBaked
 )
-from smks_studio.flow.common.dispatcher import submit as muster_submit
+from smks_studio.flow.common.dispatcher import submit as dispatcher_submit
 
 
-class BakeAssetJobSettingsGroup(muster_submit.JobSettingsGroup):
+class BakeAssetJobSettingsGroup(dispatcher_submit.JobSettingsGroup):
 
     ICON = 'deadline'
 
-    pool = flow.Param("MID", muster_submit.PoolValue)
-    paused = flow.Param(False, muster_submit.PausedValue).ui(editor='bool')
+    pool = flow.Param(["MID"], dispatcher_submit.PoolValue)
+    paused = flow.Param(False, dispatcher_submit.PausedValue).ui(editor='bool')
 
 
-class SubmitBakeAssetToMuster(muster_submit.SubmitAction):
+class SubmitBakeAssetToMuster(dispatcher_submit.SubmitAction):
 
     # anim_actor = flow.Param([], ActorAnimChoices)
     run_blast = flow.BoolParam(True)
@@ -50,7 +50,7 @@ class SubmitBakeAssetToMuster(muster_submit.SubmitAction):
         return settings
 
 
-class AnimBakeDispatcherGroup(muster_submit.DispatcherSubmitGroup):
+class AnimBakeDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
 
     _shot = flow.Parent(2)
     _task = flow.Parent()
@@ -78,8 +78,8 @@ class AnimBakeDispatcherGroup(muster_submit.DispatcherSubmitGroup):
         return ''
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
-                    vrak_object, render_folders, project_path, settings_dict, environment,
-                    inherit_previous_render, job_start_callback_oid, job_end_callback_oid):
+                    render_folders, settings_dict, environment,
+                    job_start_callback_oid, job_end_callback_oid):
         job = self._task.export_anim_data_jobs.create_job(force=True)
         job.run_blast.set(settings_dict.get("run_blast", False))
 
