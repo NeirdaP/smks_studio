@@ -256,6 +256,15 @@ class RenderProduct(FolderProduct):
             return self.movie.get_direct_read_path(revision_path, in_repo, ensure_valid)
         return super(RenderProduct, self).get_direct_read_path(revision_path, in_repo, ensure_valid)
 
+    def create_new_render_folder(self, also_validate=False):
+        vs_system = self.root().project().versioning_system()
+        new_version = self.folder.compute_new_version()
+
+        self.folder.create_new_version(new_version, also_validate=also_validate)
+        path = vs_system.get_path(self.folder, version=new_version, in_repo=False)
+
+        return new_version, path
+
     def summary(self):
         if not os.path.isdir(self.folder.path()):
             return self.movie.summary()

@@ -504,7 +504,7 @@ class FolderProduct(BaseProduct):
 
     def __init__(self, parent, name):
         super(FolderProduct, self).__init__(parent, name)
-        self.folder = self.file
+        self.folder = self.file  # type: ReviewableFolder
 
     def _injection_provider(self, slot_name, default_type):
         """
