@@ -9,7 +9,7 @@ from qtpy import QtWidgets, QtCore, QtGui
 
 from kabaret.flow_button_pages.button_home import IconChoice, ColorChoice
 from kabaret.app.ui.gui.widgets.flow.flow_view import CustomPageWidget, QtWidgets, QtCore, QtGui
-from kabaret.app.ui.gui.widgets.flow_layout import FlowLayout
+from .utils.flow_layout import FlowLayout
 from kabaret.app import resources
 
 
@@ -138,6 +138,9 @@ class ItemButton(QtWidgets.QPushButton, _WithMenu):
         self.oid = oid
         self.info = info
 
+        data = (str(value).lower() for (key, value) in info.items() if not key.startswith('_'))
+        self.indexed_data = ' '.join(data)
+
         layout = QtWidgets.QVBoxLayout()
         self.setLayout(layout)
 
@@ -211,6 +214,7 @@ class ItemButton(QtWidgets.QPushButton, _WithMenu):
         self.setMinimumSize(layout.minimumSize())
         self.setStyleSheet("QPushButton {border-bottom: 5px solid %s;"
                            "border-bottom-right-radius:0; border-bottom-left-radius:0;} " % color)
+        self.setFixedWidth(button_height)
 
     def resizeEvent(self, event):
         orig_size = self.thumbnail.size()
@@ -287,7 +291,7 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
         self.drag_action = None
         self._pressed_item = None
 
-        self._filter_edit.editingFinished.connect(self.refresh_content)
+        self._filter_edit.editingFinished.connect(self.update_buttons_visibility)
 
     def resizeEvent(self, event):
         super(MapBrowserPage, self).resizeEvent(event)
@@ -358,14 +362,26 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
         if self.current_status:
             self.current_status.setStyleSheet("")
             self.current_status.setFont(self.normal_font)
+
         self.current_status = label
-        self.refresh_content()
+        self.current_status.setStyleSheet('color:palette(highlight)')
+        self.current_status.setFont(self.highlithed_font)
+
+        self.update_buttons_visibility()
+
+    def update_buttons_visibility(self):
+        filter = self._filter_edit.text().lower()
+
+        current_status = self.current_status.text()
+        for status, buttons in self._buttons.items():
+            visible = current_status == "All" or current_status in status
+            for button in buttons:
+                button.setVisible(visible and filter in button.indexed_data)
 
     def refresh_content(self):
         if not self.oid:
             return
 
-        filter = self._filter_edit.text().lower()
         self.table_data = self._get_table_data()
         m_layout = self.types_menu.layout()
         item = m_layout.takeAt(0)
@@ -378,14 +394,11 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
         self._buttons = OrderedDict()
         self._buttons['All'] = []
 
+        self.current_status = None
+
         for row in self.table_data[1]:
             oid, row = row
-            data = (value for (key, value) in row.items() if not key.startswith('_'))
-            if filter and not any(filter in d.lower() for d in data):
-                continue
-            b = ItemButton(self, oid, row, 200)
-            b.setFixedWidth(175)
-            b.setVisible(False)
+            b = ItemButton(self, oid, row, 175)
             type = row.get("_type")
             if type:
                 if type not in self._buttons:
@@ -407,6 +420,7 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
                 label.setIndent(40)
                 label.setFont(self.normal_font)
                 m_layout.addWidget(label)
+                label.setCursor(QtCore.Qt.PointingHandCursor)
                 label.clicked.connect(functools.partial(self.change_current_status, label))
                 labels.append(label)
 
@@ -429,15 +443,10 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
                 w.setVisible(False)
             li = layout.takeAt(0)
 
-        if not self.current_status or self.current_status.text() == "All":
-            for status, buttons in self._buttons.items():
-                for button in buttons:
-                    layout.addWidget(button)
-                    button.setVisible(True)
-        else:
-            for button in self._buttons[self.current_status.text()]:
+        for status, buttons in self._buttons.items():
+            for button in buttons:
                 layout.addWidget(button)
-                button.setVisible(True)
+        self.update_buttons_visibility()
 
     def build(self):
         self._build_all()
