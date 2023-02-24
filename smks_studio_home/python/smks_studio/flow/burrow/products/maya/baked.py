@@ -409,6 +409,9 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
 
 class MayaActorSetBaked(MayaActorAnimBaked):
+    """
+    A Folder with all associated exports of alembics coming from the related SetActor
+    """
     TYPENAME = "ActorSetBaked"
 
     _shot = flow.Parent(4)
@@ -425,11 +428,10 @@ class MayaActorSetBaked(MayaActorAnimBaked):
 
     def link_to_set(self):
         namespace = self.namespace.get()
-        set_input = self._task.inputs.get_mapped(namespace)
-        if not set_input:
+        if not self._task.inputs.has_mapped_name(namespace):
             return False
 
-        self.asset_from.set(set_input.asset.get())
+        self.asset_from.set(self._task.inputs.get_mapped(namespace).asset.get())
         return True
 
     def get_make_product_job_type(self, for_source):
@@ -520,6 +522,9 @@ class MayaActorSetBaked(MayaActorAnimBaked):
 
 
 class MayaSetActorAnimBaked(MayaActorAnimBaked):
+    """
+    ActorAnimBaked used for sets
+    """
     _parent = flow.Parent(2)
     _task = flow.Parent(4)
     _shot = flow.Parent(6)
@@ -536,6 +541,9 @@ class MayaSetActorAnimBaked(MayaActorAnimBaked):
 
 
 class MayaSetActorGPUBaked(MayaActorGPUBaked):
+    """
+    MayaActorGPUBaked used for sets
+    """
     _parent = flow.Parent(2)
     _task = flow.Parent(4)
     _shot = flow.Parent(6)
@@ -543,8 +551,8 @@ class MayaSetActorGPUBaked(MayaActorGPUBaked):
     def path(self):
         return os.path.join(self._parent.path(), self._parent.basename.get())
 
-    def do_publish(self, message, also_validate=False):
-        return
+    def pre_configure_scene(self):
+        self.main_source.get().get_context_node().on_maya_load()
 
 
 class MayaActorLayoutBaked(MayaAnimBaked):

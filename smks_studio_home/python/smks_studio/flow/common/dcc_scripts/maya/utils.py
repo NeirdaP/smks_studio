@@ -1161,6 +1161,7 @@ def filter_objects(content, all_descendants=True, object_types=None):
     :return:
     """
 
+    print(content)
     if all_descendants:
         content = content + (cmds.listRelatives(content, allDescendents=True, fullPath=True) or [])
     if object_types:
@@ -1431,17 +1432,14 @@ def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=N
     if parent and cmds.objExists(parent):
         parented = []
         for root in reference_roots(namespace):
-            print(root)
             try:
                 new_root = cmds.parent(root, parent)
-                print(new_root)
                 parented += new_root
                 descendents = cmds.listRelatives(new_root, allDescendents=True)
                 if descendents:
                     parented += descendents
             except RuntimeError as e:
                 print("ERROR", e)
-                pass  #
         return parented + ls(new_nodes, transforms=False)
     return new_nodes
 

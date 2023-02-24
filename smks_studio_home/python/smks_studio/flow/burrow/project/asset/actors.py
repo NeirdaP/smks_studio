@@ -338,33 +338,38 @@ class MayaActor(MayaProduct):
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from third_party.smks_core.utils.maya.animation import remove_all_anim_curves
-        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 
         utils.remove_smooth_preview()
-        if self.reap_references():
-            utils.reap_references(rmv_namespace=False, messager=worker.message)
-
-            # Remove namespaces coming from this asset
-
-            for ipt in self.get_task().inputs.mapped_items():
-                if isinstance(ipt, AssetActorInput):
-                    asset = ipt.asset.get()
-                else:
-                    product = ipt.product.get()
-                    if product:
-                        asset = product.get_asset()
-                    else:
-                        continue
-                if asset is self.get_asset():
-                    namespace = ipt.namespace.get()
-                    if not namespace:
-                        namespace = ipt.name()
-                        if utils.cmds.namespace(exists=namespace):
-                            utils.cmds.namespace(removeNamespace=namespace, mergeNamespaceWithRoot=True)
-
+        if self.should_reap_references():
+            self.reap_references(worker)
         remove_all_anim_curves()
 
-    def reap_references(self):
+    def reap_references(self, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+
+        utils.reap_references(rmv_namespace=False, messager=worker.message)
+
+        # Remove namespaces coming from this asset
+
+        for ipt in self.get_task().inputs.mapped_items():
+            if isinstance(ipt, AssetActorInput):
+                asset = ipt.asset.get()
+            else:
+                product = ipt.product.get()
+                if product:
+                    asset = product.get_asset()
+                else:
+                    continue
+            if asset is self.get_asset():
+                namespace = ipt.namespace.get()
+                if not namespace:
+                    namespace = ipt.name()
+                    if utils.cmds.namespace(exists=namespace):
+                        utils.cmds.namespace(removeNamespace=namespace, mergeNamespaceWithRoot=True)
+
+    @staticmethod
+    def should_reap_references(self):
         return True
 
     def repath_to_low(self, path):

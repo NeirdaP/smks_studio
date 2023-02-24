@@ -19,10 +19,6 @@ class SetTasks(Tasks):
     def _fill_row_cells(self, row, task):
         row.update(dict(Title=task.name()))
 
-    def _filter_item(self, item_name, filters, extra_filters):
-        item = super(SetTasks, self)._filter_item(item_name, filters, extra_filters)
-        return item
-
 
 class SetCasting(Casting):
     pass

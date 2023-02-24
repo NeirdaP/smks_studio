@@ -411,6 +411,12 @@ class BaseMayaContextTools(MayaContext):
     edit_shot = flow.Child(ShowMayaEditShotAction)
 
     def on_maya_load(self):
+        """
+        Here we make sure the type of actors are correctly set,
+        as reference of reference replacement can't be saved by maya,
+        so we switch manually to the stored type on scene startup
+        """
+
         from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
         from smks_studio.flow.burrow.work_files.maya.anim import KabaretAssemblyController
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -762,7 +768,10 @@ class MayaAnimContext(BaseMayaContextTools):
 
 
 class AnimTaskTypeChoice(SmksChoiceValue):
-
+    """
+    Combo box to choose the state of the current anim when publishing
+    (eg: Blocking, Spline etc...)
+    """
     _parent = flow.Parent()
 
     def choices(self):

@@ -50,7 +50,7 @@ class MayaSetActor(MayaActor):
     TYPENAME = "ActorSet"
     actors = flow.Child(SetRefActors)
 
-    def reap_references(self):
+    def should_reap_references(self):
         return False
 
     @staticmethod
