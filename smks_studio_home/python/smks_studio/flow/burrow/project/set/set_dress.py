@@ -82,8 +82,11 @@ class MayaSetActor(MayaActor):
         references = maya_functions.get_reference(selection=False)
         actors_manager = KabaretAssemblyController(self.get_task(), self.get_task().get_default_work())
         for ref in references:
+
             namespace = maya_functions.cmds.referenceQuery(ref, namespace=True)
             available_actors = actors_manager.available_actors_types_for(namespace)
+            ipt = actors_manager.get_input_from_namespace(namespace)
+            original_actor_type = ipt.actor.get()
             for available_actor in available_actors:
                 try:
                     actors_manager.switch_actor(ref, namespace, available_actor)
@@ -91,9 +94,7 @@ class MayaSetActor(MayaActor):
                     worker.warning("Error when changing actor {}: {}".format(namespace, e))
 
             # Switch back to original actor type
-            ipt = actors_manager.get_input_from_namespace(namespace)
-            actor_type = ipt.actor.get()
-            actors_manager.switch_actor(ref, namespace, actor_type)
+            actors_manager.switch_actor(ref, namespace, original_actor_type)
 
 
 class SetDressTask(SetProductTask):
@@ -134,5 +135,6 @@ class SetDressTask(SetProductTask):
 
     def on_validate(self, product):
         if isinstance(product, MayaSetDressWork):
+            return
             self.ensure_product_from_work(product, MayaSetActor)
 

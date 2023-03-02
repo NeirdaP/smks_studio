@@ -297,7 +297,8 @@ class MayaWork(Work):
         return maya_utils.make_transforms("|".join(group))
 
     def make_parent_object_from_product(self, product):
-        from smks_studio.flow.burrow.products.maya.baked import MayaSetActorAnimBaked, MayaSetActorGPUBaked
+        from smks_studio.flow.burrow.products.maya.baked import MayaSetActorAnimBaked, MayaSetActorGPUBaked, \
+            AssetRef
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.asset import CameraAsset
 
@@ -305,7 +306,8 @@ class MayaWork(Work):
             set_baked = product._parent
             set_asset = product._parent.asset_from.get()
             group = ("ASSETS", set_asset.ASSET_SHORT_TYPE, set_asset.name(), "{}_grp".format(set_baked.namespace.get()))
-
+        elif isinstance(product, AssetRef):
+            return self.make_parent_object_from_asset(product.ref.get())
         else:
             asset = product.asset_from.get()
             group = ("ASSETS", asset.ASSET_SHORT_TYPE, asset.name())

@@ -368,10 +368,11 @@ class MayaPreLightingWork(MayaWork):
                 maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
             )
 
-            parent = self.make_parent_object_from_product(product)
+            parent = self.make_parent_object_from_product(asset_ref)
             actor_roots_dict[namespace] = {"roots": set(render_actor_roots), "parent": parent}
 
         maya_utils.import_alembic(product.get_direct_read_path())
+
         for namespace, namespace_dict in actor_roots_dict.items():
             namespace_content = maya_utils.roots_of(
                 maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
