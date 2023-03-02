@@ -490,8 +490,8 @@ class MayaActor(MayaProduct):
         self.repath_textures_to_low(worker)
 
         # Rename ShapeDeformed shapes to make sure they match the mod
-        for shape_deformed in utils.cmds.ls("*ShapeDeformed", type="mesh"):
-            original_name = shape_deformed.replace("ShapeDeformed", "Shape")
+        for shape_deformed in utils.cmds.ls("*Deformed", type="mesh"):
+            original_name = shape_deformed.replace("Deformed", "Shape")
 
             if utils.cmds.objExists(original_name):
                 orig_name = original_name.replace("Shape", "ShapeOrig")
