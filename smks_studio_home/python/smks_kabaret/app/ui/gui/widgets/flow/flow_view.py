@@ -69,8 +69,8 @@ class SmksFlowPage(FlowPage):
         super().showEvent(event)
         if self._load_last_page:
             oid = self.settings.value("page.oid", "")
-            # if oid:
-            #     self._navigator.goto(oid)
+            if oid:
+                self._navigator.goto(oid)
 
     def receive_event(self, event, data):
         if event == "flow_touched":

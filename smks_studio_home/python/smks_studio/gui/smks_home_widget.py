@@ -10,7 +10,7 @@ from third_party import install_kabaret_fbp
 
 from kabaret.flow_button_pages.button_home import IconChoice, ColorChoice
 from kabaret.flow_button_pages.ui import ButtonHomePage
-from kabaret.app.ui.gui.widgets.flow_layout import FlowLayout
+from .utils.flow_layout import FlowLayout
 from kabaret.app import resources
 
 
@@ -211,7 +211,7 @@ class SmksButtonHomePage(ButtonHomePage):
 
         self.highlithed_font = QtGui.QFont(self.normal_font)
         self.highlithed_font.setBold(True)
-        self._filter_edit.editingFinished.connect(self.refresh_content)
+        self._filter_edit.editingFinished.connect(self.update_buttons_visibility)
 
     def _get_project_infos(self):
         flow_actor = self.session.get_actor('Flow')
@@ -372,8 +372,21 @@ class SmksButtonHomePage(ButtonHomePage):
         if self.current_status:
             self.current_status.setStyleSheet("")
             self.current_status.setFont(self.normal_font)
+
         self.current_status = label
-        self.refresh_content()
+        self.current_status.setStyleSheet('color:palette(highlight)')
+        self.current_status.setFont(self.highlithed_font)
+
+        self.update_buttons_visibility()
+
+    def update_buttons_visibility(self):
+        filter = self._filter_edit.text().lower()
+
+        current_status = self.current_status.text()
+        for status, buttons in self.project_buttons.items():
+            visible = current_status == "All" or current_status in status
+            for button in buttons:
+                button.setVisible(visible and filter in button.name.lower())
 
     def refresh_content(self):
         while self.menu_layout.count() > 1:
@@ -414,6 +427,7 @@ class SmksButtonHomePage(ButtonHomePage):
             label.setIndent(40)
             label.setFont(self.normal_font)
             self.menu_layout.addWidget(label)
+            label.setCursor(QtCore.Qt.PointingHandCursor)
             label.clicked.connect(functools.partial(self.change_current_status, label))
             labels.append(label)
 
@@ -422,19 +436,13 @@ class SmksButtonHomePage(ButtonHomePage):
         self.setContextMenuPolicy(QtCore.Qt.ActionsContextMenu)
         self.menu_layout.addStretch()
 
-        filter = self._filter_edit.text().lower()
         self.current_status.setFont(self.highlithed_font)
         self.current_status.setStyleSheet('color:palette(highlight)')
 
-        if self.current_status.text() == "All":
-            for status, buttons in self.project_buttons.items():
-                for button in buttons:
-                    layout.addWidget(button)
-                    button.setVisible(filter in button.name.lower())
-        else:
-            for button in self.project_buttons[self.current_status.text()]:
+        for status, buttons in self.project_buttons.items():
+            for button in buttons:
                 layout.addWidget(button)
-                button.setVisible(filter in button.name.lower())
+        self.update_buttons_visibility()
 
     def build(self):
         self.setParent(None)

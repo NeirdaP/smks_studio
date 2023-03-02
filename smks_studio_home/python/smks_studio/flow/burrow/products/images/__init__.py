@@ -92,7 +92,7 @@ class TexturesFolder(ReviewableFolder):
 
         # if inherit_previous_version is True, super().create_new_version will already copy previous valid textures,
         # skip copy if this parameters is set to True
-        if not inherit_previous_version:
+        if inherit_previous_version:
             old_work_version = vs_system.get_path(self, version="WORK", in_repo=True)
             old_work_version = old_work_version if os.path.isdir(old_work_version) else ""
 
