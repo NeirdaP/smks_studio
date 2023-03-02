@@ -1292,7 +1292,7 @@ def import_files(files_by_namespace, messager=None):
                 import_file(file, namespace=namespace, messager=messager)
 
 
-def merge_alembic(alembic_path, merge_list):
+def merge_alembic(alembic_path, merge_list, worker=None):
     """
     Merges the given alembic to the given objects
     :param str alembic_path: path of the alembic
@@ -1301,7 +1301,8 @@ def merge_alembic(alembic_path, merge_list):
     """
     import maya.mel as mel
     import maya.OpenMaya as om
-
+    if not worker:
+        worker = worker or print_message
     temp_group_name = "alembic_import_tmp"
     temp_node = "temp_alembic_node"
     cmds.createNode("addDoubleLinear", n=temp_node)
@@ -1360,7 +1361,7 @@ def merge_alembic(alembic_path, merge_list):
     # connect there .outMesh directly to the source object
 
     for obj, relation in relation_dict.items():
-        if not cmds.objectType(relation["source"]) == "mesh":
+        if not relation.get("source") or not cmds.objectType(relation.get("source")) == "mesh":
             continue
 
         if relation.get("source") and not cmds.listConnections("{}.inMesh".format(relation["source"])):
@@ -1396,17 +1397,18 @@ def merge_alembic(alembic_path, merge_list):
             destination_mesh_fn.getPoints(destination_points_array, om.MSpace.kObject)
 
             if source_points_array.length() != destination_points_array.length():
-                print("WARNING: Vertex count of alembic is not matching render actor for '{}'".format(obj))
+                worker.warning("WARNING: Vertex count of alembic is not matching render actor for '{}'"
+                               "You may find unexpected results for this mesh".format(obj))
             try:
                 destination_mesh_fn.setPoints(source_points_array, om.MSpace.kObject)
             except RuntimeError as e:
-                print("Error occurred with {} when copying vertices: {}".format(obj, e))
+                worker.log_error("Error occurred with {} when copying vertices: {}".format(obj, e))
             else:
                 print("Successfully copied normals of '{}'".format(obj))
             try:
                 destination_mesh_fn.setNormals(source_normal_array, om.MSpace.kObject)
             except RuntimeError as e:
-                print("Error occurred with {} when copying normals: {}".format(obj, e))
+                worker.log_error("Error occurred with {} when copying normals: {}".format(obj, e))
 
             else:
                 print("Successfully copied vertices of '{}'".format(obj))

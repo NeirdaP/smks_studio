@@ -262,23 +262,23 @@ class MayaPreLightingWork(MayaWork):
 
         if isinstance(input, ProductRefInput):
             product = input.product.get()
-            self.ingest_product(product)
+            self.ingest_product(product, worker)
 
-    def ingest_product(self, product):
+    def ingest_product(self, product, worker):
         from smks_studio.flow.burrow.products.maya.baked import \
             MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked, MayaSetActorAnimBaked, MayaSetActorGPUBaked
 
         if type(product) in (MayaActorAnimBaked, MayaSetActorAnimBaked):
-            self.ingest_actor_anim_baked(product)
+            self.ingest_actor_anim_baked(product, worker)
 
         elif type(product) in (MayaActorGPUBaked, MayaSetActorGPUBaked):
-            self.ingest_actor_gpu_baked(product)
+            self.ingest_actor_gpu_baked(product, worker)
 
         elif type(product) is MayaActorSetBaked:
             for set_alembic in product.set_alembics.mapped_items():
-                self.ingest_product(set_alembic)
+                self.ingest_product(set_alembic, worker)
 
-    def ingest_actor_anim_baked(self, product):
+    def ingest_actor_anim_baked(self, product, worker):
         import os
         from smks_studio.flow.burrow.project.asset import CameraAsset
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -330,7 +330,8 @@ class MayaPreLightingWork(MayaWork):
                     objs,
                     object_types=["mesh"],
                     all_descendants=False
-                )
+                ),
+                worker=worker
             )
         else:
             maya_utils.ensure_reference(
@@ -338,7 +339,7 @@ class MayaPreLightingWork(MayaWork):
                 namespace=namespace,
                 parent=parent)
 
-    def ingest_actor_gpu_baked(self, product):
+    def ingest_actor_gpu_baked(self, product, worker):
 
         # Here we will parent the actor renders under the groups created by the gpu alembic
         # To do so, we use namespaces to match actor renders to their corresponding groups in the gpu alembic
