@@ -368,7 +368,6 @@ class MayaActor(MayaProduct):
                     if utils.cmds.namespace(exists=namespace):
                         utils.cmds.namespace(removeNamespace=namespace, mergeNamespaceWithRoot=True)
 
-    @staticmethod
     def should_reap_references(self):
         return True
 
