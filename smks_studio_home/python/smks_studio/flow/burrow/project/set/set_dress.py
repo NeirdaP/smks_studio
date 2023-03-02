@@ -135,6 +135,5 @@ class SetDressTask(SetProductTask):
 
     def on_validate(self, product):
         if isinstance(product, MayaSetDressWork):
-            return
             self.ensure_product_from_work(product, MayaSetActor)
 
