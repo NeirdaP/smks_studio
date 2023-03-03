@@ -521,7 +521,7 @@ class MayaActor(MayaProduct):
             original_name = shape_deformed.replace("Deformed", "")
 
             if utils.cmds.objExists(original_name):
-                orig_name = original_name.replace("Shape", "ShapeOrig")
+                orig_name = original_name + "Orig"
                 utils.cmds.rename(original_name, orig_name)
 
             utils.cmds.rename(shape_deformed, original_name)
