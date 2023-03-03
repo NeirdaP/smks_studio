@@ -1290,7 +1290,39 @@ def import_files(files_by_namespace, messager=None):
                 import_file(file, namespace=namespace, messager=messager)
 
 
-def merge_alembic(alembic_path, merge_list):
+def match_shapes_namespaces_with_transforms(force=True):
+    """
+    Add namespace to all shapes depending on namespace of their transform
+    """
+    for shape in cmds.ls("*", s=True):
+        transform = cmds.listRelatives(shape, p=True)[0]
+        namespace = ":".join(transform.split(":")[:-1])
+        new_name = "{}:{}".format(namespace, shape)
+        if namespace and new_name != shape:
+            try:
+                if cmds.objExists(new_name) and force:
+                    cmds.rename(new_name, new_name + "1")
+                cmds.rename(shape, new_name)
+            except RuntimeError:
+                #  Cannot rename a read only node (such as references)
+                pass
+
+
+def clean_shape_names():
+    """
+    Rename ShapeDeformed to Shape
+    """
+    for shape_deformed in cmds.ls("*Deformed", type="mesh"):
+        original_name = shape_deformed.replace("Deformed", "")
+
+        if cmds.objExists(original_name):
+            orig_name = original_name + "Orig"
+            cmds.rename(original_name, orig_name)
+
+        cmds.rename(shape_deformed, original_name)
+
+
+def merge_alembic(alembic_path, merge_list, worker=None):
     """
     Merges the given alembic to the given objects
     :param str alembic_path: path of the alembic
@@ -1298,16 +1330,45 @@ def merge_alembic(alembic_path, merge_list):
     :return:
     """
     import maya.mel as mel
-
+    import maya.OpenMaya as om
+    if not worker:
+        worker = worker or print_message
     temp_group_name = "alembic_import_tmp"
     temp_node = "temp_alembic_node"
     cmds.createNode("addDoubleLinear", n=temp_node)
     cmds.group(n=temp_group_name, em=True, w=True)
     cmd = 'AbcImport -mode import -reparent "|{}" "{}";'.format(temp_group_name, alembic_path)
 
+    data_dict = {"transforms": defaultdict(dict),
+                 "connections": defaultdict(dict)}
+    relation_dict = defaultdict(dict)
+
+    # First we add shapes of meshes from the merge_list (if not already in there)
+
+    merge_list_with_shapes = []
+    for obj in merge_list:
+        merge_list_with_shapes.append(obj)
+        if cmds.objectType(obj) == "transform":
+            shapes = cmds.listRelatives(obj, s=True)
+            for shape in shapes:
+                if shape not in merge_list:
+                    merge_list_with_shapes.append(shape)
+
+    # We add the current objects contained in the scene from the merge_list in the relation_dict,
+    # they will be the destination
+    # (We add them before importing the alembic, as the names would clash)
+
+    for obj in merge_list_with_shapes:
+        relation_dict[obj]["destination"] = cmds.ls(obj, l=True)[0]
+
+    # Then we import the alembic
     alembic_node = mel.eval(cmd)
-    transforms = cmds.listRelatives(temp_group_name, ad=True, type="transform", f=True)
-    data_dict = {"transforms": defaultdict(dict), "connections": defaultdict(dict)}
+    alembic_content = cmds.listRelatives(temp_group_name, ad=True, f=True)
+    transforms = [obj for obj in alembic_content if cmds.objectType(obj) == "transform"]
+
+    # We add the imported stuff as the source in the relation dict
+    for obj in alembic_content:
+        relation_dict[obj.split("|")[-1]]["source"] = obj
 
     # If the imported content of the alembic has no connection with alembic node,
     # alembic node is not created
@@ -1325,6 +1386,62 @@ def merge_alembic(alembic_path, merge_list):
             source_plug = cmds.listConnections(destination_plug, s=True, d=False, p=True, scn=True)[0]
             destination_plug_real_name = destination_plug.split("|")[-1]
             data_dict["connections"][destination_node][source_plug] = destination_plug_real_name
+
+    # Check for the alembics shapes, if they have no connections in the .inMesh,
+    # connect there .outMesh directly to the source object
+
+    for obj, relation in relation_dict.items():
+        if not relation.get("source") or not cmds.objectType(relation.get("source")) == "mesh":
+            continue
+
+        if relation.get("source") and not cmds.listConnections("{}.inMesh".format(relation["source"])):
+            if not relation.get("destination"):
+                continue
+
+            source = relation["source"]
+            destination = relation["destination"]
+
+            source_shape_name = source
+            destination_shape_name = destination
+
+            source_sel_list = om.MSelectionList()
+            om.MGlobal.getSelectionListByName(source_shape_name, source_sel_list)
+            source_dag_path = om.MDagPath()
+            source_mobject = om.MObject()
+            source_sel_list.getDagPath(0, source_dag_path, source_mobject)
+            source_mesh_node = source_dag_path.node()
+            source_mesh_fn = om.MFnMesh(source_mesh_node)
+            source_points_array = om.MPointArray()
+            source_normal_array = om.MFloatVectorArray()
+            source_mesh_fn.getPoints(source_points_array, om.MSpace.kObject)
+            source_mesh_fn.getNormals(source_normal_array, om.MSpace.kObject)
+
+            destination_sel_list = om.MSelectionList()
+            om.MGlobal.getSelectionListByName(destination_shape_name, destination_sel_list)
+            destination_dag_path = om.MDagPath()
+            destination_mobject = om.MObject()
+            destination_sel_list.getDagPath(0, destination_dag_path, destination_mobject)
+            destination_mesh_node = destination_dag_path.node()
+            destination_mesh_fn = om.MFnMesh(destination_mesh_node)
+            destination_points_array = om.MPointArray()
+            destination_mesh_fn.getPoints(destination_points_array, om.MSpace.kObject)
+
+            if source_points_array.length() != destination_points_array.length():
+                worker.warning("WARNING: Vertex count of alembic is not matching render actor for '{}'"
+                               "You may find unexpected results for this mesh".format(obj))
+            try:
+                destination_mesh_fn.setPoints(source_points_array, om.MSpace.kObject)
+            except RuntimeError as e:
+                worker.log_error("Error occurred with {} when copying vertices: {}".format(obj, e))
+            else:
+                print("Successfully copied normals of '{}'".format(obj))
+            try:
+                destination_mesh_fn.setNormals(source_normal_array, om.MSpace.kObject)
+            except RuntimeError as e:
+                worker.log_error("Error occurred with {} when copying normals: {}".format(obj, e))
+
+            else:
+                print("Successfully copied vertices of '{}'".format(obj))
 
     # Get all transforms data
     for transform in transforms:
@@ -1348,18 +1465,12 @@ def merge_alembic(alembic_path, merge_list):
         data_dict["transforms"][transform_real_name][plug_real_name] = value
 
     # Remove all nodes imported by the alembic
-    cmds.delete(temp_group_name)
 
-    # Now inject data in the target merge_list
-    # First we add shapes of meshes from the merge_list (if not already in there)
-    merge_list_with_shapes = []
-    for obj in merge_list:
-        merge_list_with_shapes.append(obj)
-        if cmds.objectType(obj) == "transform":
-            shapes = cmds.listRelatives(obj, s=True)
-            for shape in shapes:
-                if shape not in merge_list:
-                    merge_list_with_shapes.append(shape)
+    for t in transforms:
+        basename = t.split("|")[-1]
+        cmds.rename(t, basename + "_old")
+
+    cmds.delete(temp_group_name)
 
     for obj in merge_list_with_shapes:
         found = False
@@ -1374,7 +1485,9 @@ def merge_alembic(alembic_path, merge_list):
             found = True
             for source, destination in data_dict["connections"][obj].items():
                 cmds.connectAttr(source, destination, force=True)
-
+                if ".inMesh" in destination:
+                    in_mesh = True
+                print("connected {} to {}".format(source, destination))
         if not found:
             print("{} not found in alembic, skipping".format(obj))
 

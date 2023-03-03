@@ -161,6 +161,10 @@ class BakeJob(MayaLocalJob):
 
         worker.set_progress(0, max, 'Opening Scene')
         maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
+        maya_utils.reap_references(rmv_namespace=False)
+        maya_utils.clean_shape_names()
+        maya_utils.match_shapes_namespaces_with_transforms()
+
         shot_range = self._task.get_shot().get_range_with_preroll()
         shot = self._task.get_shot()
         pipe_cameras = shot.get_cameras()
