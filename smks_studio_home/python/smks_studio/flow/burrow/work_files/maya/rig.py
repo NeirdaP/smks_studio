@@ -29,7 +29,8 @@ class MayaRigWork(MayaWork):
         mod_task = self.asset.get_task_of_type(ModTask, create=True)
         mod_product = mod_task.outputs.get_product_of_type(ModAlembic, create=True)
 
-        self.get_task().inputs.add_input_from_product(mod_product)
+        product = self.get_task().inputs.add_input_from_product(mod_product)
+        product.namespace.set(mod_product.TYPENAME)
         self.get_task().inputs.update_from_casting()
 
     def post_configure_scene(self, worker, is_update):
