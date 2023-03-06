@@ -35,13 +35,15 @@ class InitializeCommonResourceAction(flow.Action):
         if not os.path.exists(os.path.dirname(path)):
             os.makedirs(os.path.dirname(path))
 
-        if not os.path.exists(r"L:\BASE_RESOURCES\{0}".format(file_name)):
+        source_file = r"I:\PIPE\[KABARET_PROJECT_TEMPLATE]\COMMON_RESOURCES\{0}".format(file_name)
+
+        if not os.path.exists(source_file):
             raise RuntimeError(
-                "BASE RESOURCE file do not exists : {0}".format(r"L:\BASE_RESOURCES\{0}".format(file_name))
+                "BASE RESOURCE file do not exists : {0}".format(source_file)
             )
 
-        shutil.copy2(
-            r"L:\BASE_RESOURCES\{0}".format(file_name),
+        shutil.copyfile(
+            source_file,
             r"{0}\{1}".format(os.path.dirname(path), file_name)
         )
 

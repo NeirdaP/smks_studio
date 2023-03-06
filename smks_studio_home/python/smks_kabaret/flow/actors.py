@@ -436,6 +436,9 @@ class UsersRoot(Root):
     def add_user(self, username):
         self.users.add(username)
 
+    def remove_user(self, username):
+        self.users.remove(username)
+
     def user(self, user_name):
         return self.users.get_mapped(user_name)
 
@@ -999,6 +1002,9 @@ class SmksFlow(Flow):
 
     def add_user(self, username):
         self.users_root.add_user(username)
+
+    def remove_user(self, username):
+        self.users_root.remove_user(username)
 
     def current_user(self):
         return None if self.users_root is None else self.users_root.current_user()
