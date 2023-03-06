@@ -549,6 +549,11 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
                 ))
             else:
                 new_buttons.append(self.make_button(button_text=button))
+
+        if len(buttons) > 1:
+            if not new_buttons[-1].get("icon"):
+                new_buttons[-1]["icon"] = self.ICON
+
         return new_buttons
 
 
