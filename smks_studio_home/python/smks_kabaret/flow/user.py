@@ -542,12 +542,41 @@ class RefreshAction(flow.Action):
         return self.get_result(goto=self._user.oid())
 
 
+class RemoveUser(flow.Action):
+    _user = flow.Parent()
+    _users = flow.Parent(2)
+
+    CANCEL, OK = 'Cancel', "Remove !"
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Remove this user ?")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+
+        users = self._users
+        flow_actor = self.root().session().get_actor("Flow")
+        flow_actor.remove_user(self._user.name())
+        users.touch()
+
+
 class User(flow.Object):
 
     _profile_picture = flow.Param("")
     _full_name = flow.Param("")
     _email = flow.Param("")
+
     edit_info = flow.Child(EditUserInfoAction)
+    remove_user = flow.Child(RemoveUser)
+
     refresh = flow.Child(RefreshAction)
     sum_up = flow.Computed(cached=False).ui(editor='label', label='')
 

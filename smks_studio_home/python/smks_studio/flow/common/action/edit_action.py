@@ -373,6 +373,7 @@ class EditAction(SmksAction):
 
 class AbstractEditor(object):
     LABEL = '!!!Abstract Editor!!!'
+    ICON = 'action'
     EDITOR_NAME = 'Editor'
 
     @classmethod
@@ -489,7 +490,10 @@ class ExtensionBasedEditAction(EditAction):
             return self._cancel_buttons
         else:
             self.message.set('Choose an editor for %s' % (os.path.basename(path),))
-            return [editor.LABEL for editor in self._get_editor_types(path)]
+            return [
+                self.make_button(button_text=editor.LABEL, button_icon=editor.ICON)
+                for editor in self._get_editor_types(path)
+            ]
 
     def needs_dialog(self):
         return True
@@ -523,6 +527,7 @@ class TextEditorsAction(ExtensionBasedEditAction):
 @TextEditorsAction.add_editor
 class TextPadEditor(AbstractEditor):
     LABEL = 'TextPad'
+    ICON = 'notepad'
 
     @classmethod
     def get_default_executable(cls):
@@ -535,6 +540,7 @@ class TextPadEditor(AbstractEditor):
 @TextEditorsAction.add_editor
 class SublimeTextEditor(AbstractEditor):
     LABEL = 'SublimeText'
+    ICON = 'sublime_text'
 
     @classmethod
     def get_default_executable(cls):

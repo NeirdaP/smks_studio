@@ -440,7 +440,8 @@ class Shot(TasksGroupTask):
         open_prod_tracker = flow.Child(OpenShotProdTracker).ui(
             tooltip="Open the shot in the current production tracker")
         _sync_from_prod_tracker = flow.Child(UpdateShotFromProdTracker).ui(
-            tooltip="Update tasks status, montage, and casting of the shot from production tracker")
+            tooltip="Update tasks status, montage, and casting of the shot from production tracker"
+        )
 
     def __init__(self, parent, name):
         super(Shot, self).__init__(parent, name)
