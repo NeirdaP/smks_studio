@@ -1,3 +1,4 @@
+import logging
 import os
 import functools
 
@@ -58,6 +59,36 @@ class SmksFlowPage(FlowPage):
     def store_current_oid(self):
         self.settings.setValue("page.oid", self.current_oid())
 
+    def show_action_dialog(self, action_oid):
+        if not self.session.cmds.Flow.action_needs_dialog(action_oid):
+            self.run_action(action_oid, None)
+            return
+
+        form_config = self.form.config()
+        ui = self.session.cmds.Flow.get_object_ui(action_oid)
+        size = ui.get('dialog_size')
+        min_size = ui.get('dialog_min_size')
+        max_size = ui.get('dialog_max_size')
+
+        if size is not None:
+            form_config['dialog_size'] = size
+        if min_size is not None:
+            form_config['dialog_min_size'] = min_size
+        if max_size is not None:
+            form_config['dialog_max_size'] = max_size
+
+        dialog = SmksDialogView(
+            self.session,
+            view_id=None,
+            source_view_id=self.view.view_id(),
+            parent_widget=self.view,
+            start_oid=action_oid,
+            root_oid=action_oid,
+            form_config=form_config
+        )
+
+        dialog.show()
+
     def activate_load_last_page(self, active=True):
         """
         If active is True, at the opening of the FlowPage, it load automatically
@@ -70,30 +101,19 @@ class SmksFlowPage(FlowPage):
         if self._load_last_page:
             oid = self.settings.value("page.oid", "")
             if oid:
-                self._navigator.goto(oid)
+                try:
+                    self._navigator.goto(oid)
+                except (ImportError, KeyError) as e:
+                    logging.getLogger("kabaret.smks_studio.gui").debug(
+                        "GOTO: {}".format(e)
+                    )
+                    self._navigator.goto(self.root_oid())
 
     def receive_event(self, event, data):
         if event == "flow_touched":
             oid = data["oid"]
             self.custom_page_host.dispatch_touch_event(oid)
             self.form.dispatch_touch_event(oid)
-
-    def show_action_dialog(self, action_oid):
-        if not self.session.cmds.Flow.action_needs_dialog(action_oid):
-            self.run_action(action_oid, None)
-            return
-
-        dialog = SmksDialogView(
-            self.session,
-            view_id=None,
-            source_view_id=self.view.view_id(),
-            parent_widget=self.view,
-            start_oid=action_oid,
-            root_oid=action_oid,
-            form_config=self.form.config()
-        )
-
-        dialog.show()
 
     def sizeHint(self):
         if self.form.isVisible():
@@ -124,10 +144,13 @@ class DialogForm(SmksFlowForm):
         )
 
 
-class DialogPage(FlowPage):
+class DialogPage(SmksFlowPage):
 
     def __init__(self, parent, view, start_oid, root_oid):
         super(FlowPage, self).__init__(parent)
+
+        self._source_view_id = None
+        self._load_last_page = False
 
         self.view = view
         self.session = view.session
@@ -164,7 +187,6 @@ class DialogPage(FlowPage):
         self.setLayout(lo)
 
         self._navigator.add_on_current_changed(self.refresh)
-        self._source_view_id = None
 
     def handle_action_goto(self, oid, view_target_id, target_type_name):
         if view_target_id is None:
@@ -276,7 +298,10 @@ class DialogPage(FlowPage):
                     if isinstance(icon, tuple):
                         icon = kabaret_resources.get_icon(icon)
                     elif isinstance(icon, str):
-                        icon = kabaret_resources.get_icon(("icons.gui", icon))
+                        try:
+                            icon = kabaret_resources.get_icon(("icons.gui", icon))
+                        except kabaret_resources.ResourcesError:
+                            icon = kabaret_resources.get_icon(("icons.flow", icon))
                     btn_widget.setIcon(icon)
 
                 stylesheet = ["QAbstractButton {"]

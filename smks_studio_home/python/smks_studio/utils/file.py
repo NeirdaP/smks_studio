@@ -9,6 +9,8 @@ import re
 import shutil
 import stat
 import subprocess
+from pathlib import Path
+
 import sys
 import tempfile
 
@@ -157,7 +159,8 @@ def file_size(path):
 
 def copy_file(source, destination, destination_name='',
               if_exists_behavior=REPLACE_IF_EXISTS, logger=None,
-              ensure_dir_exists=True, skip_pattern=None):
+              ensure_dir_exists=True, skip_pattern=None,
+              update_date=True):
     """
     Copy a source file into a folder
 
@@ -168,6 +171,7 @@ def copy_file(source, destination, destination_name='',
     :param logger: Function that permit to treat messages
     :param ensure_dir_exists:
     :param (str) skip_pattern: fnmatch pattern which will skip file copy
+    :param bool update_date: if True, the current date is set to the destination
     :return: Destination file
     """
     import shutil
@@ -212,6 +216,8 @@ def copy_file(source, destination, destination_name='',
             with open(destination, 'w'):
                 pass
             shutil.copy2(source, destination)
+            if update_date:
+                Path(destination).touch()
     else:
         logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
     return destination
@@ -267,7 +273,7 @@ def list_files_for_copy(
 
 def copy_folder(source, destination_folder, destination_name=None,
                 if_exists_behavior=REPLACE_IF_EXISTS,
-                logger=None, skip_pattern=None):
+                logger=None, skip_pattern=None, update_date=True):
     """
     Copy a source folder with all its files to a destination folder
 
@@ -275,6 +281,7 @@ def copy_folder(source, destination_folder, destination_name=None,
     :param (str) destination_folder: Destination folder path
     :param (str) destination_name: Optional additional folder
     :param (int) if_exists_behavior: Behavior if the folder already exists
+    :param update_date: if True the current date is set to the new files
     :param logger: Logger
     :param skip_pattern: fnmatch pattern which will skip file copy
     :return: Destination folder
@@ -294,10 +301,13 @@ def copy_folder(source, destination_folder, destination_name=None,
         src_file, dest_file = copy_files
         logger("Copy %s \nprogress:%s" % (src_file, str(100*(j+1)/len(to_copy))))
         try:
-            copy_file(src_file, dest_file, if_exists_behavior=if_exists_behavior)
+            copy_file(
+                src_file, dest_file, if_exists_behavior=if_exists_behavior,
+                update_date=update_date
+            )
         except Exception as e:
             errors.append((src_file, e))
-        shutil.copystat(source, destination_folder)
+    shutil.copystat(source, destination_folder)
 
     if errors:
         raise RuntimeError("Following errors happened:\n * {}".format(
@@ -753,23 +763,24 @@ def handle_rmtree_error(func, path, exc_info):
     """
 
     new_path = os.path.join(os.path.dirname(path), "__to_trash__")
-    errors = []
+    logger = logging.getLogger("kabaret.smks_studio.file")
+
     try:
         os.rename(path, new_path)
     except OSError as e:
-        errors.append(e)
+        logger.debug("{}: {}".format(new_path, e))
     else:
         path = new_path
     try:
         os.remove(new_path)
     except OSError as e:
-        errors.append(e)
+        logger.debug("{}: {}".format(new_path, e))
     else:
         return
-    try:
-        os.chmod(path, stat.S_IRWXU)
-        os.remove(path)
-    except OSError as e:
-        errors.append(e)
 
-    logging.getLogger("kabaret.smks_studio.file").warning(str(errors))
+    if os.path.exists(path):
+        try:
+            os.chmod(path, stat.S_IRWXU)
+            os.remove(path)
+        except OSError as e:
+            logging.getLogger("kabaret.smks_studio.file").warning("{}: {}".format(path, e))

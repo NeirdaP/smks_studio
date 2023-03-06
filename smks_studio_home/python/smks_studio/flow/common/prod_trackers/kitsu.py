@@ -4,6 +4,7 @@
 import os
 import getpass
 import logging
+import tempfile
 
 from six import string_types as basestring
 
@@ -141,6 +142,66 @@ class KitsuClient(ProdTrackerClient):
 
     def is_connected(self):
         return bool(self.project)
+
+    def copy_shot_task_to_another(self, project_name, task_source, task_destination):
+        project = gazu.project.get_project_by_name(project_name)
+        shots = gazu.shot.all_shots_for_project(project)
+        if not isinstance(task_source, dict):
+            task_source = gazu.task.get_task_type_by_name(task_source)
+        if not isinstance(task_destination, dict):
+            task_destination = gazu.task.get_task_type_by_name(task_destination)
+        for shot in shots:
+            source_task = gazu.task.all_tasks_for_entity_and_task_type(shot, task_source)
+            dst_task = gazu.task.all_tasks_for_entity_and_task_type(shot, task_destination)
+
+            if not source_task:
+                continue
+            source_task = gazu.task.get_task(source_task[0])
+
+            if not dst_task:
+                dst_task = gazu.task.new_task(shot, task_destination)
+            else:
+                dst_task = gazu.task.get_task(dst_task[0])
+
+            for assigned in source_task["assignees"]:
+                gazu.task.assign_task(dst_task, assigned)
+
+            if len(gazu.task.all_comments_for_task(dst_task)):
+                continue
+
+            for comment in gazu.task.all_comments_for_task(source_task):
+                new_comment = gazu.task.add_comment(
+                    dst_task, comment["task_status"], comment["text"], person=comment["person"],
+                )
+                if comment["preview_file_id"]:
+                    preview = gazu.files.get_preview_file(comment["preview_file_id"])
+                    comment["previews"].append(preview)
+
+                for preview in comment["previews"]:
+                    preview_path = "%s/%s.%s" % (tempfile.gettempdir(), preview['id'], preview['extension'])
+                    if not os.path.isfile(preview_path):
+                        gazu.files.download_preview_file(preview, preview_path)
+                    try:
+                        gazu.task.add_preview(dst_task, new_comment, preview_file_path=preview_path)
+                    except Exception as e:
+                        print(e)
+
+    def find_task_type(self, task_name, department_name):
+        department = None
+        department_name = department_name.lower()
+        for d in gazu.person.all_departments():
+            if d["name"].lower() == department_name:
+                department = d
+                break
+        if not department:
+            return
+
+        task_name = task_name.replace(' ', '').replace('-', '').lower()
+        for t in gazu.task.all_task_types():
+            if t["department_id"] == department["id"] \
+                and t["name"].replace(' ', '').replace('-', '').lower() == task_name:
+                return t
+        return None
 
     def change_pack(self, asset_name, pack_name):
         """

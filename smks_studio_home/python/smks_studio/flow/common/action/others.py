@@ -32,6 +32,7 @@ class BlenderEnvironment(AbstractEnvironment):
 class HoudiniEdit(AbstractEditor):
     LABEL = 'Houdini'
     EDITOR_NAME = 'Houdini'
+    ICON = 'houdini'
 
     @classmethod
     def accepts_extension(cls, extension):
@@ -45,6 +46,7 @@ class HoudiniEdit(AbstractEditor):
 class BlenderEdit(AbstractEditor):
     LABEL = 'Blender'
     EDITOR_NAME = 'Blender'
+    ICON = 'blender'
 
     @classmethod
     def accepts_extension(cls, extension):
