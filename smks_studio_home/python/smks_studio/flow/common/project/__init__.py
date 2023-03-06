@@ -154,25 +154,16 @@ class RemoveProject(SmksAction):
         return self.get_result(goto=flow_actor.home_oid())
 
 
-class InitializeProject(flow.Action):
+class InitializeProject(SmksAction):
+
+    ICON = "build"
 
     _project = flow.Parent()  # type: SmksProject
-    CANCEL, OK = 'Cancel', 'I know what i\'m doing !'
 
-    def needs_dialog(self):
-        return True
-
-    def allow_context(self, context):
-        from smks_kabaret.flow.user import UserType
-        try:
-            current_user = self.root().session().cmds.Flow.current_user()
-        except AttributeError:
-            return True
-        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.SUP)
-
-    def get_buttons(self):
-        self.message.set("You are about to initialize the project in the server. Are you sure to do that ?")
-        return [self.CANCEL, self.OK]
+    USER_RESTRICTION = UserType.SUP
+    DEFAULT_MESSAGE = "You are about to initialize the project in the server. " \
+                      "Are you sure to do that ?"
+    OK = "Initialize !"
 
     def run(self, button):
         import threading
@@ -203,7 +194,7 @@ class SmksProject(SmksObject, FolderMixin):
         local_store = flow.Param(None, UserValue).ui(hidden=True)
 
     with flow.group("Tech"):
-        initialize = flow.Child(InitializeProject)
+        initialize_project_action = flow.Child(InitializeProject).ui(label="Initialize Project")
         # monkey_patch = flow.Child(MonkeyPatch)
         environments = flow.Child(EnvironmentManager)
         smks_repo_path = flow.Param(r"P:\DEV\dev\smks_studio").ui(hidden=True)
@@ -415,8 +406,11 @@ class SmksProject(SmksObject, FolderMixin):
         logger = logging.getLogger("kabaret.smks_studio.project")
         logger.info("Copying template folder\nprogress:0")
         try:
-            copy_folder(template_path, project_folder, if_exists_behavior=UPDATE_IF_EXISTS,
-                    logger=logger.info, skip_pattern=".versa,VERSIONS")
+            copy_folder(
+                template_path, project_folder, if_exists_behavior=UPDATE_IF_EXISTS,
+                logger=logger.info, skip_pattern=".versa,VERSIONS",
+                update_date=True
+            )
         except Exception as e:
             logging.error("Error when initializing project folder:\n".format(str(e)))
         else:
