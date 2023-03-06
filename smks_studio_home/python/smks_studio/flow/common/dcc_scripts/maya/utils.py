@@ -955,8 +955,10 @@ def bake_visibility(objects, start_frame, end_frame):
                 objects_vis[obj]["not_visible"].append(frame)
 
     for obj, vis_data in objects_vis.items():
-        cmds.setKeyframe(obj, t=vis_data["visible"], at="v", v=True)
-        cmds.setKeyframe(obj, t=vis_data["not_visible"], at="v", v=False)
+        if vis_data["visible"]:
+            cmds.setKeyframe(obj, t=vis_data["visible"], at="v", v=True)
+        if vis_data["not_visible"]:
+            cmds.setKeyframe(obj, t=vis_data["not_visible"], at="v", v=False)
 
 
 def bake_visibility_from_hierarchy(objects, start_frame, end_frame):
