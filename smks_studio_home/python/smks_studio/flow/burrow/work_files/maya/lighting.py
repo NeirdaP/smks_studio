@@ -175,14 +175,12 @@ class MayaLightingContext(MayaContext):
             list(set(maya_utils.cmds.listRelatives(cameras, parent=True) or []))
             + ["persp"]
         )
-        print(self.get_task().maya_camera_names.get())
 
         layers = dict()
         for layer in maya_utils.cmds.ls(type="renderLayer"):
             layers[maya_utils.mel.eval("renderLayerDisplayName " + layer)] = layer
 
         self.get_task().maya_render_layers.set(layers)
-        print(self.get_task().maya_render_layers.get())
 
     def on_maya_load(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -204,7 +202,6 @@ class MayaLightingContext(MayaContext):
 
     def on_maya_save(self):
         self._update_flow_data()
-
 
 
 class MayaPreLightingWork(MayaWork):

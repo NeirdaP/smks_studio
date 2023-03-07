@@ -61,10 +61,10 @@ class MayaShadingWork(MayaWork):
 
     def make_parent_object_from_asset(self, asset):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        group = ["ALL", "GEO"]
+        group = ["shad_root_grp", "msh_grp"]
 
         if asset is not self.asset:
-            group.append(asset.name())
+            group = ["shad_root_grp", "shad_compound_grp", asset.name()]
 
         return maya_utils.make_transforms("|".join(group))
 

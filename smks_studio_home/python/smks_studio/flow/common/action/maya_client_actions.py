@@ -895,6 +895,16 @@ class AddToRenderActorAction(AddToSelectionSetAction):
         return self._scene.asset.get_render_actor_set_name()
 
 
+class AddToModOutputAction(AddToSelectionSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_mod_output_set_name()
+
+
+class AddToBakeOutputAction(AddToSelectionSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_bake_output_set_name()
+
+
 class AddToBKSNAction(AddToSelectionSetAction):
 
     def get_selection_set_name(self):
@@ -938,10 +948,20 @@ class RemoveFromRenderActorAction(RemoveFromSetAction):
         return self._scene.asset.get_render_actor_set_name()
 
 
+class RemoveFromBakeOutputAction(RemoveFromSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_bake_output_set_name()
+
+
 class RemoveFromBKSNAction(RemoveFromSetAction):
 
     def get_selection_set_name(self):
         return self._scene.asset.get_bksn_set_name()
+
+
+class RemoveFromModOutputAction(RemoveFromSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_mod_output_set_name()
 
 
 class RemoveFromAdditionalOutput(RemoveFromSetAction):

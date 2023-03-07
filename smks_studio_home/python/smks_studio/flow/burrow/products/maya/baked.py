@@ -52,7 +52,7 @@ class MayaAlembicGPUCache(MayaProduct):
 
 class MayaAlembicBaked(MayaProduct):
     TYPENAME = "Bake"
-    SET_SUFFIX = "_BKSN"
+    SET_SUFFIX = "_bake_output"
     # Scale maya scene to transform dm into meter,
     # see https://www.fevrierdorian.com/blog/post/2020/05/16/La-ferme-de-rendu-seconde-partie-Les-jobs
     # also see https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
@@ -88,8 +88,7 @@ class MayaAlembicBaked(MayaProduct):
         self._publish_from_job(worker, job)
 
     def get_export_set_name(self):
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
-        return get_bksn_name(self._asset.name())
+        return self._asset.get_bksn_set_name()
 
 
 class MayaAnimBaked(MayaAlembicBaked):
@@ -383,27 +382,23 @@ class MayaActorAnimBaked(MayaAnimBaked):
         maya_utils.bake_visibility(meshes, shot_range[0], shot_range[1])
 
     def get_meshes_to_bake(self):
-        from smks_studio.flow.common.dcc_scripts.maya import bake
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         namespace = self.namespace.get()
-        asset_name = self.asset_from.get().name()
-
-        return maya_utils.filter_set_content("{}:{}".format(namespace, bake.get_bksn_name(asset_name)))
+        asset = self.asset_from.get()
+        meshes = maya_utils.filter_set_content("{}:{}".format(namespace, asset.get_bksn_set_name())) + \
+                 maya_utils.filter_set_content("{}:{}".format(namespace, asset.get_bake_output_set_name()))
+        return meshes
 
     def export(self):
         """
         Function executed in maya to bake
         """
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
-        from smks_studio.flow.common.dcc_scripts.maya import bake
         self.link_to_asset()
 
-        namespace = self.namespace.get()
-        asset_name = self.asset_from.get().name()
         filepath = self.file_path()
 
-        meshes = maya_utils.filter_set_content("{}:{}".format(namespace, bake.get_bksn_name(asset_name)))
+        meshes = self.get_meshes_to_bake()
         shot_range = self._task.get_shot().get_range_with_preroll()
         abc.export_alembic(filepath, objects_list=meshes, start=shot_range[0], end=shot_range[1])
 

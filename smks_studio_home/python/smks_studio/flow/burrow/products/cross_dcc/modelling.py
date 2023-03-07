@@ -10,7 +10,8 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Product
 
 
 class ModAlembic(Product):
-    TYPENAME = "MeshExport"
+    SET_SUFFIX = "_mod_output"
+    TYPENAME = "ModOutput"
 
     export_origin = flow.Param("Maya").ui(editable=False)
     scale_info = flow.Param(1.0).ui(editable=False)
@@ -36,7 +37,6 @@ class ModAlembic(Product):
 
     def build_from_maya(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         source = self.main_source.get()
@@ -47,10 +47,10 @@ class ModAlembic(Product):
         maya_utils.reap_references(worker.message)
         worker.set_progress(1, 2, 'Baking Scene.')
 
-        bksn_name = get_bksn_name(self._asset.name())
-        objects = maya_utils.filter_set_content(bksn_name)
+        objects = self.get_objects_to_export()
+
         if not objects:
-            raise RuntimeError("The selection set {} does not contain valid shapes".format(bksn_name))
+            raise RuntimeError("The selection set {} does not contain valid shapes".format())
 
         generate_alembic.export_alembic(product_file, objects_list=objects, root=False)
 
@@ -69,6 +69,15 @@ class ModAlembic(Product):
         worker.message("Exporting %d meshes" % len(meshes))
         utils.remove_all_modifiers(meshes)
         utils.export_alembic(self.file.working_path(), meshes)
+
+    def get_objects_to_export(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        bksn_set_name = self._asset.get_bksn_set_name()
+        mod_output_set_name = "{}{}".format(self.get_asset().name(), self.SET_SUFFIX)
+        objects = maya_utils.filter_set_content(bksn_set_name) + \
+            maya_utils.filter_set_content(mod_output_set_name)
+        return objects
 
     def build(self, job, worker):
 

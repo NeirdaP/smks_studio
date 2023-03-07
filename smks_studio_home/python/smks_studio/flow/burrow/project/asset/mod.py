@@ -12,7 +12,7 @@ from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
-from smks_studio.flow.common.action.maya_client_actions import AddToBKSNAction, RemoveFromBKSNAction
+from smks_studio.flow.common.action.maya_client_actions import AddToModOutputAction, RemoveFromModOutputAction
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
@@ -268,8 +268,8 @@ class ModInputs(AssetInputs):
 
 
 class MayaModContext(MayaContext):
-    add_to_BKSN = flow.Child(AddToBKSNAction)
-    remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
+    add_to_mod_output = flow.Child(AddToModOutputAction)
+    remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
 
 
 class MayaModWork(MayaWork):

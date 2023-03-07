@@ -19,24 +19,22 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from .actors import MayaGeoActor, MayaActor
 from .asset_task import AssetInputs, AssetProductTask
 from ...work_files.maya.rig import MayaRigWork
+from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
 
 
-class MayaModAlembic(MayaAlembicBaked):
-    TYPENAME = "MeshExport"
-
-    export_origin = flow.Param("Maya").ui(editable=False)
-    scale_info = flow.Param(1).ui(editable=False)
+class RigModAlembic(ModAlembic):
+    SET_SUFFIX = "_bake_output"
 
 
-class MayaPoseOutputAlembic(MayaModAlembic):
+class MayaPoseOutputAlembic(MayaAlembicBaked):
     TYPENAME = "PoseOutput"
-    SET_SUFFIX = "_pose_output"
+    SET_SUFFIX = "_posing_output"
 
     def get_export_set_name(self):
         return self.get_asset().get_pose_output_set_name()
 
 
-class MayaAdditionalOutputAlembic(MayaModAlembic):
+class MayaAdditionalOutputAlembic(MayaAlembicBaked):
     TYPENAME = "AdditionalOutput"
     SET_SUFFIX = "_additional_output"
 
@@ -276,7 +274,7 @@ class AddForRigInput(SmksAction):
         source_task = self.source_task.get_task()
 
         for product in source_task.products.mapped_items():
-            if isinstance(product, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
+            if isinstance(product, (MayaAlembicBaked, BlenderModellingFBX)):
                 input.source.set(product)
                 break
         input.initialize(do_publish=True, do_validate=True)
@@ -326,7 +324,7 @@ class RigTask(AssetProductTask):
         return MayaRigWork
 
     def available_product_types(self):
-        return [MayaModAlembic,
+        return [RigModAlembic,
                 MayaAnimActor,
                 MayaGPUActor,
                 MayaGPUCacheActor,
