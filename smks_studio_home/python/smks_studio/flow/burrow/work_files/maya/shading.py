@@ -32,6 +32,13 @@ class MayaShadingWork(MayaWork):
             asset = asset.casted.get()
             self.add_inputs_from_asset(asset)
 
+    def post_configure_scene(self, worker, is_update):
+        project = self.root().project()
+        aov = project.common_resources.aov_library
+        json_path = aov.get_mapped("Bonsoir").path()
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        maya_utils.import_aovs(json_path)
+
     def add_inputs_from_asset(self, asset):
         from smks_studio.flow.burrow.project.asset.mod import ModTask
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
