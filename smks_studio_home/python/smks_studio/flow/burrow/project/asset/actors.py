@@ -488,16 +488,7 @@ class MayaActor(MayaProduct):
         utils.unload_useless_plugins()
         self.clean_eyes()
         self.repath_textures_to_low(worker)
-
-        # Rename ShapeDeformed shapes to make sure they match the mod
-        for shape_deformed in utils.cmds.ls("*Deformed", type="mesh"):
-            original_name = shape_deformed.replace("Deformed", "")
-
-            if utils.cmds.objExists(original_name):
-                orig_name = original_name + "Orig"
-                utils.cmds.rename(original_name, orig_name)
-
-            utils.cmds.rename(shape_deformed, original_name)
+        utils.clean_shape_names()
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
