@@ -81,8 +81,9 @@ class MayaAlembicBaked(MayaProduct):
 
         selection_set = self.get_export_set_name()
         objects = maya_utils.filter_set_content(selection_set)
+
         if objects:
-            generate_alembic.export_alembic(product_file, objects_list=objects, root=False)
+            generate_alembic.export_alembic(product_file, objects_list=objects, root=True)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         self._publish_from_job(worker, job)
