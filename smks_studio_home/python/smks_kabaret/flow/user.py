@@ -189,7 +189,7 @@ class WorkingProjects(flow.Map):
     _parent = flow.Parent()
     assign_project = flow.Child(SetProjectsProject)
 
-    PERMANENT_PROJECTS = ['SupaLab', 'SupaPractice']
+    PERMANENT_PROJECTS = ['BurrowLab', 'BurrowPractice']
 
     _add_project = flow.Child(AddProjectConnectAction)
     _remove_project = flow.Child(RemoveProjectConnectAction)
@@ -200,10 +200,11 @@ class WorkingProjects(flow.Map):
         projects_info = dict(flow.get_projects_info())
         for project_name in self.PERMANENT_PROJECTS:
             if project_name in projects_info and not self.has_mapped_name(project_name):
-                project = flow.get_object('/'+project_name)
-                if project:
-                    project_ref = self.add(project_name)
-                    project_ref.set(project)
+                self.add_project(project_name)
+        if self.has_mapped_name("SupaPractice"):
+            self.remove("SupaPractice")
+        if self.has_mapped_name("SupaLab"):
+            self.remove("SupaLab")
 
     @classmethod
     def mapped_type(cls):

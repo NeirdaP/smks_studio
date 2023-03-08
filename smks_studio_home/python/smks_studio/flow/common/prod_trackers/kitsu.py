@@ -1386,8 +1386,11 @@ class KitsuClient(ProdTrackerClient):
         self.project_type.set(project_type)
         self._authenticate()
         if self.is_kitsu_project_exist():
-            raise RuntimeError("This kitsu project already exist !")
-        project = gazu.project.new_project(project_name, production_type=project_type)
+            project = gazu.project.get_project(project_name)
+            if len(gazu.task.all_task_types()) > 2:
+                raise RuntimeError("This kitsu project already exist !")
+        else:
+            project = gazu.project.new_project(project_name, production_type=project_type)
         template = gazu.project.get_project_by_name("Template3D")
         self.copy_project(template, project)
         return project
