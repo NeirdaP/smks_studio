@@ -82,7 +82,7 @@ class CustomLicenceServers(SmksMap):
 
 
 class NukeEnvironment(Environment):
-    DEFAULT_VERSION = "10.5v5"
+    DEFAULT_VERSION = "13.1v3"
 
     use_local_tools = flow.BoolParam(True).ui(
         tooltip="This option will use tools from the repo https://gitlab.com/smks/nuke_tools \n "

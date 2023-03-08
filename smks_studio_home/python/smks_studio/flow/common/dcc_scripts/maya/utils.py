@@ -1301,6 +1301,38 @@ def import_files(files_by_namespace, messager=None):
                 import_file(file, namespace=namespace, messager=messager)
 
 
+def match_shapes_namespaces_with_transforms(force=True):
+    """
+    Add namespace to all shapes depending on namespace of their transform
+    """
+    for shape in cmds.ls("*", s=True):
+        transform = cmds.listRelatives(shape, p=True)[0]
+        namespace = ":".join(transform.split(":")[:-1])
+        new_name = "{}:{}".format(namespace, shape)
+        if namespace and new_name != shape:
+            try:
+                if cmds.objExists(new_name) and force:
+                    cmds.rename(new_name, new_name + "1")
+                cmds.rename(shape, new_name)
+            except RuntimeError:
+                #  Cannot rename a read only node (such as references)
+                pass
+
+
+def clean_shape_names():
+    """
+    Rename ShapeDeformed to Shape
+    """
+    for shape_deformed in cmds.ls("*Deformed", type="mesh"):
+        original_name = shape_deformed.removesuffix("Deformed")
+
+        if cmds.objExists(original_name):
+            orig_name = original_name + "Orig"
+            cmds.rename(original_name, orig_name)
+
+        cmds.rename(shape_deformed, original_name)
+
+
 def merge_alembic(alembic_path, merge_list, worker=None):
     """
     Merges the given alembic to the given objects
