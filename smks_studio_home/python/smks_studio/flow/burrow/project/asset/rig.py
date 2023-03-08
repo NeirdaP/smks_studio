@@ -26,8 +26,8 @@ class RigModAlembic(ModAlembic):
     SET_SUFFIX = "_bake_output"
 
 
-class MayaPoseOutputAlembic(MayaAlembicBaked):
-    TYPENAME = "PoseOutput"
+class MayaPosingOutputAlembic(MayaAlembicBaked):
+    TYPENAME = "PosingOutput"
     SET_SUFFIX = "_posing_output"
 
     def get_export_set_name(self):
@@ -328,7 +328,7 @@ class RigTask(AssetProductTask):
                 MayaAnimActor,
                 MayaGPUActor,
                 MayaGPUCacheActor,
-                MayaPoseOutputAlembic,
+                MayaPosingOutputAlembic,
                 MayaAdditionalOutputAlembic]
 
     def get_default_product_type(self):
@@ -368,7 +368,7 @@ class RigTask(AssetProductTask):
             # TODO: What to do with the Maya Layout Actor?
             self.ensure_product_from_work(product, MayaAnimActor)
             self.ensure_product_from_work(product, MayaGPUCacheActor)
-            self.ensure_product_from_work(product, MayaPoseOutputAlembic)
+            self.ensure_product_from_work(product, MayaPosingOutputAlembic)
             self.ensure_product_from_work(product, MayaAdditionalOutputAlembic)
 
         if isinstance(product, MayaGPUCacheActor):

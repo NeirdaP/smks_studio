@@ -31,7 +31,7 @@ class MayaShadingWork(MayaWork):
         from smks_studio.flow.burrow.project.asset.mod import ModTask
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
         from smks_studio.flow.burrow.project.asset.rig import RigTask, MayaAdditionalOutputAlembic, \
-            MayaPoseOutputAlembic
+            MayaPosingOutputAlembic
         from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask, MayaRenderActor
         if asset is not self.asset:
             # Add Render Actor if it exists, else add mod and rig outputs
@@ -52,7 +52,7 @@ class MayaShadingWork(MayaWork):
 
         # Add pose output and additional from Rig Task if they exist (optional)
         rig_task = asset.get_task_of_type(RigTask, create=True)
-        pose_output = rig_task.outputs.get_product_of_type(MayaPoseOutputAlembic)
+        pose_output = rig_task.outputs.get_product_of_type(MayaPosingOutputAlembic)
         additional_output = rig_task.outputs.get_product_of_type(MayaAdditionalOutputAlembic)
 
         for product in (pose_output, additional_output):
