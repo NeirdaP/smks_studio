@@ -482,6 +482,19 @@ class Asset(Entity):
         shading_task = self.get_task_of_type(MayaShadingTask, create=True)
         return shading_task.get_product_of_type(MayaRenderActor, create=True)
 
+    def get_anim_actor(self):
+        rig_task = self.get_task_of_type(RigTask)
+        return rig_task.get_product_of_type(MayaAnimActor, create=True)
+
+    def get_gpu_actor(self):
+        rig_task = self.get_task_of_type(RigTask)
+        return rig_task.get_product_of_type(MayaGPUActor, create=True)
+
+    def get_mod_output(self):
+        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
+        mod_task = self.get_task_of_type(ModTask)
+        return mod_task.get_product_of_type(ModAlembic)
+
 
 class LibraryTask(Asset):
     ICON = "prop"

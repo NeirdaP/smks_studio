@@ -279,6 +279,17 @@ class MayaModWork(MayaWork):
     def get_context_node(self):
         return self._maya_context
 
+    def pre_configure_scene(self, worker, is_update):
+        for casted in self.asset.casting.mapped_items():
+            asset = casted.casted.get()
+            mod_output = asset.get_mod_output()
+            mod_output_input = self.get_task().inputs.add_input_from_product(mod_output)
+            mod_output_input.namespace.set(casted.reference_id.get())
+
+    def make_parent_object_from_asset(self, asset):
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
+        return maya_utils.make_transforms("modeling_compound_grp")
+
 
 class ModTaskTracker(TaskTracker):
     def tracked_task_names(self):

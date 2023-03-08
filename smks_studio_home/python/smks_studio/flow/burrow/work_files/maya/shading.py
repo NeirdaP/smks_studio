@@ -47,7 +47,8 @@ class MayaShadingWork(MayaWork):
         # Add Mod Alembic from Mod Task (mandatory)
         mod_task = asset.get_task_of_type(ModTask, create=True)
         mod_product = mod_task.outputs.get_product_of_type(ModAlembic, create=True)
-        self.get_task().inputs.add_input_from_product(mod_product)
+        mod_input = self.get_task().inputs.add_input_from_product(mod_product)
+        mod_input.namespace.set(ModAlembic.TYPENAME)
 
         # Add pose output and additional from Rig Task if they exist (optional)
         rig_task = asset.get_task_of_type(RigTask, create=True)
@@ -57,7 +58,8 @@ class MayaShadingWork(MayaWork):
         for product in (pose_output, additional_output):
             if not product:
                 continue
-            self.get_task().inputs.add_input_from_product(product)
+            product_input = self.get_task().inputs.add_input_from_product(product)
+            product_input.namespace.set(product.TYPENAME)
 
     def make_parent_object_from_asset(self, asset):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils

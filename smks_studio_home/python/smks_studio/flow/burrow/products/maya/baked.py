@@ -340,7 +340,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         namespace = self.namespace.get()
 
-        worker.set_progress(0.5, 2, 'Opening Scene.')
+        worker.set_progress(0.2, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
         self.pre_configure_scene()
         root = maya_utils.reference_roots(namespace)
@@ -357,10 +357,10 @@ class MayaActorAnimBaked(MayaAnimBaked):
         self.link_to_asset()
 
         if not isinstance(self.asset_from.get(), CameraAsset):
-            worker.set_progress(1, 2, "Baking visibility")
+            worker.set_progress(0.5, 2, "Baking visibility")
             self.bake_visibility()
 
-        worker.set_progress(1.5, 2, "Exporting alembic {} from {} to {}.".format(namespace, range[0], range[1]))
+        worker.set_progress(1, 2, "Exporting alembic {} from {} to {}.".format(namespace, range[0], range[1]))
         self.export()
 
         worker.set_progress(2, 2, 'Publishing Bake.')

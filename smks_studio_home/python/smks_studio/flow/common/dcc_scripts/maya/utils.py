@@ -911,6 +911,18 @@ def assert_selection_set_exists(selection_set_name, messager=None):
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
 
+def list_set_content(set_name):
+    sets = cmds.ls(set_name, sets=True, l=True)
+    if not sets:
+        return []
+    try:
+        content = cmds.ls(cmds.sets(sets, q=True), l=True)
+    except ValueError:
+        return []
+    else:
+        return content
+
+
 def filter_set_content(set_name, all_descendants=True, object_types=None):
     """
     Lists all objects in a given set
@@ -920,13 +932,9 @@ def filter_set_content(set_name, all_descendants=True, object_types=None):
     :return: filtered set content (transforms only)
     :rtype: list
     """
-    sets = cmds.ls(set_name, sets=True, l=True)
-    if not sets:
-        return []
-    try:
-        content = cmds.ls(cmds.sets(sets, q=True), l=True)
-    except ValueError:
-        return []
+    content = list_set_content(set_name)
+    if not content:
+        return content
     if not object_types:
         object_types = ["mesh", "camera"]
     content = filter_objects(content, all_descendants, object_types)
