@@ -911,7 +911,7 @@ class AddToBKSNAction(AddToSelectionSetAction):
         return self._scene.asset.get_bksn_set_name()
 
 
-class AddToPoseOutputAction(AddToSelectionSetAction):
+class AddToPosingOutputAction(AddToSelectionSetAction):
 
     def get_selection_set_name(self):
         return self._scene.asset.get_pose_output_set_name()
