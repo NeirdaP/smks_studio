@@ -86,17 +86,43 @@ class MayaAlembicBaked(MayaProduct):
         self.pre_configure_scene(job, worker)
         worker.set_progress(1, 2, 'Baking Scene.')
 
-        selection_set = self.get_export_set_name()
-        objects = maya_utils.filter_set_content(selection_set)
+        objects = self.get_objects_to_export()
 
         if objects:
-            generate_alembic.export_alembic(product_file, objects_list=objects, root=True)
+            generate_alembic.export_alembic(product_file, objects_list=objects, root=self.get_export_objects_as_root())
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         self._publish_from_job(worker, job)
 
+    def get_export_objects_as_root(self):
+        """
+        If True is returned, objects will be exported as root,
+        meaning hierarchy above objects will not be exported
+        """
+        return True
+
     def get_export_set_name(self):
         return self._asset.get_bksn_set_name()
+
+    def get_descendants(self):
+        """
+        If True is return, will check for all descendants in the set content to get meshes only
+        """
+        return True
+
+    def get_objects_to_export(self):
+        """
+        :return: list of objects to be exported
+        :rtype: list()
+        """
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        set_name = self.get_export_set_name()
+        if self.get_descendants():
+            objects = maya_utils.filter_set_content(set_name)
+        else:
+            objects = maya_utils.list_set_content(set_name)
+        return objects
 
 
 class MayaAnimBaked(MayaAlembicBaked):

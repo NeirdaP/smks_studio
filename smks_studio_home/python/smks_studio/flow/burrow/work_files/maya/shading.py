@@ -28,8 +28,7 @@ class MayaShadingWork(MayaWork):
             self.add_inputs_from_asset(casted, asset.namespace.get())
 
     def add_inputs_from_asset(self, asset, namespace=""):
-        from smks_studio.flow.burrow.project.asset.mod import ModTask
-        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
+        from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
         from smks_studio.flow.burrow.project.asset.rig import RigTask, MayaAdditionalOutputAlembic, \
             MayaPosingOutputAlembic
         from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask, MayaRenderActor
@@ -46,7 +45,7 @@ class MayaShadingWork(MayaWork):
 
         # Add Mod Alembic from Mod Task (mandatory)
         mod_task = asset.get_task_of_type(ModTask, create=True)
-        mod_product = mod_task.outputs.get_product_of_type(ModAlembic, create=True)
+        mod_product = mod_task.outputs.get_product_of_type(MayaModAlembic, create=True)
         mod_input = self.get_task().inputs.add_input_from_product(mod_product)
         mod_input.namespace.set(mod_product.TYPENAME)
 
@@ -70,16 +69,16 @@ class MayaShadingWork(MayaWork):
 
     def make_parent_object_from_product_input(self, ipt):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
         from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic, MayaPosingOutputAlembic
         product = ipt.product.get()
         group = ["shad_root_grp"]
 
-        if isinstance(product, (ModAlembic, MayaAdditionalOutputAlembic)):
+        if isinstance(product, (MayaModAlembic, MayaAdditionalOutputAlembic)):
             group.append("msh_grp")
 
         elif isinstance(product, MayaPosingOutputAlembic):
-            group.append("posing_output")
+            group = ["posing_output"]
 
         else:
             asset = product.get_asset()

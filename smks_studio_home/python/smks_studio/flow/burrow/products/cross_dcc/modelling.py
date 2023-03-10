@@ -82,8 +82,8 @@ class ModAlembic(Product):
 
         bksn_set_name = self._asset.get_bksn_set_name()
         mod_output_set_name = "{}{}".format(self.get_asset().name(), self.SET_SUFFIX)
-        objects = maya_utils.filter_set_content(bksn_set_name) + \
-            maya_utils.filter_set_content(mod_output_set_name)
+        objects = maya_utils.list_set_content(bksn_set_name) + \
+            maya_utils.list_set_content(mod_output_set_name)
         return objects
 
     def build(self, job, worker):
@@ -104,13 +104,5 @@ class ModAlembic(Product):
             self.touch()
 
 
-class SmoothedModAlembic(ModAlembic):
-    TYPENAME = "SmoothedModOutput"
 
-    def maya_pre_build_work(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        maya_utils.cmds.polySmooth(self.get_objects_to_export(), divisions=2)
-
-        for obj in self.get_objects_to_export():
-            maya_utils.cmds.polySmooth(obj, divisions=1)
 

@@ -25,10 +25,9 @@ class MayaRigWork(MayaWork):
         return self.file.get_valid_versions()
 
     def pre_configure_scene(self, worker, is_update):
-        from smks_studio.flow.burrow.project.asset.mod import ModTask
-        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
+        from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
         mod_task = self.asset.get_task_of_type(ModTask, create=True)
-        mod_product = mod_task.outputs.get_product_of_type(ModAlembic, create=True)
+        mod_product = mod_task.outputs.get_product_of_type(MayaModAlembic, create=True)
 
         product = self.get_task().inputs.add_input_from_product(mod_product)
         product.namespace.set(mod_product.TYPENAME)

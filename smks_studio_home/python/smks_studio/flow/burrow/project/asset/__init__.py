@@ -340,8 +340,8 @@ class Asset(Entity):
         return "{}_BKSN".format(self.name())
 
     def get_mod_output_set_name(self):
-        from smks_studio.flow.burrow.project.asset.mod import ModAlembic
-        return "{}{}".format(self.name(), ModAlembic.SET_SUFFIX)
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
+        return "{}{}".format(self.name(), MayaModAlembic.SET_SUFFIX)
 
     def get_posing_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.rig import MayaPosingOutputAlembic
@@ -491,9 +491,9 @@ class Asset(Entity):
         return rig_task.get_product_of_type(MayaGPUActor, create=True)
 
     def get_mod_output(self):
-        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
         mod_task = self.get_task_of_type(ModTask)
-        return mod_task.get_product_of_type(ModAlembic)
+        return mod_task.get_product_of_type(MayaModAlembic)
 
 
 class LibraryTask(Asset):

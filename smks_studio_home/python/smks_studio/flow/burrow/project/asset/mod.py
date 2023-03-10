@@ -19,7 +19,7 @@ from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from .asset_task import AssetProductTask, AssetInputs
-from ...products.cross_dcc.modelling import ModAlembic, SmoothedModAlembic
+from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 
 
 class ModProduct(MayaProduct):
@@ -267,6 +267,35 @@ class ModInputs(AssetInputs):
     add_for_rig_input = flow.Child(AddForModInput)
 
 
+class MayaModAlembic(MayaAlembicBaked):
+    TYPENAME = "ModOutput"
+    SET_SUFFIX = "_mod_output"
+
+    def get_objects_to_export(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        bksn_set_name = self._asset.get_bksn_set_name()
+        mod_output_set_name = self.get_export_set_name()
+        objects = maya_utils.list_set_content(bksn_set_name) + \
+            maya_utils.list_set_content(mod_output_set_name)
+        return objects
+
+    def get_export_set_name(self):
+        return self.get_asset().get_mod_output_set_name()
+
+
+class MayaSmoothedModAlembic(MayaModAlembic):
+    TYPENAME = "SmoothedModOutput"
+
+    def pre_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        super().pre_configure_scene(job, worker)
+        maya_utils.cmds.polySmooth(self.get_objects_to_export(), divisions=2)
+
+        for obj in self.get_objects_to_export():
+            maya_utils.cmds.polySmooth(obj, divisions=1)
+
+
 class MayaModContext(MayaContext):
     add_to_mod_output = flow.Child(AddToModOutputAction)
     remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
@@ -308,9 +337,9 @@ class ModTaskTracker(TaskTracker):
 
 
 class ModTask(AssetProductTask):
-    TYPENAME = 'Mod'
+    TYPENAME = "Mod"
     TASK_SHORT_TYPE = "MOD"
-    ICON = 'mod'
+    ICON = "mod"
     task_tracker = indexed_relation(flow.Child(ModTaskTracker), 1)
     inputs = copy_child(AssetProductTask.inputs, ModInputs)
 
@@ -330,20 +359,20 @@ class ModTask(AssetProductTask):
         return "Mod"
 
     def available_work_types(self):
-        return [MayaModWork, BlenderWork]
+        return [MayaModWork]
 
     def get_default_work_type(self, for_basename=''):
         return MayaModWork
 
     def available_product_types(self):
-        return [ModAlembic, SmoothedModAlembic]
+        return [MayaModAlembic, MayaSmoothedModAlembic]
 
     def get_default_product_type(self):
-        return ModAlembic
+        return MayaModAlembic
 
     def on_validate(self, product):
         super(ModTask, self).on_validate(product)
 
         if isinstance(product, MayaWork) or isinstance(product, BlenderWork):
-            self.ensure_product_from_work(product, ModAlembic)
+            self.ensure_product_from_work(product, MayaModAlembic)
 
