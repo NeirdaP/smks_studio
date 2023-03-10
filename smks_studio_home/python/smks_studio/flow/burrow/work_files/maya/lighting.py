@@ -256,17 +256,23 @@ class MayaPreLightingWork(MayaWork):
                 ipt.namespace.set(opt.namespace.get())
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
-
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorSetBaked
         if isinstance(input, ProductRefInput):
             product = input.product.get()
-            self.ingest_product(product, worker)
 
-    def ingest_product(self, product, worker):
+            if type(product) is MayaActorSetBaked:
+                # Sets does not have any parent, they import all there content separately,
+                parent = None
+            else:
+                parent = self.make_parent_object_from_product_input(input)
+            self.ingest_product(product, parent, worker)
+
+    def ingest_product(self, product, parent, worker):
         from smks_studio.flow.burrow.products.maya.baked import \
             MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked, MayaSetActorAnimBaked, MayaSetActorGPUBaked
 
         if type(product) in (MayaActorAnimBaked, MayaSetActorAnimBaked):
-            self.ingest_actor_anim_baked(product, worker)
+            self.ingest_actor_anim_baked(product, parent, worker)
 
         elif type(product) in (MayaActorGPUBaked, MayaSetActorGPUBaked):
             self.ingest_actor_gpu_baked(product, worker)
@@ -275,7 +281,7 @@ class MayaPreLightingWork(MayaWork):
             for set_alembic in product.set_alembics.mapped_items():
                 self.ingest_product(set_alembic, worker)
 
-    def ingest_actor_anim_baked(self, product, worker):
+    def ingest_actor_anim_baked(self, product, parent, worker):
         import os
         from smks_studio.flow.burrow.project.asset import CameraAsset
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -285,8 +291,6 @@ class MayaPreLightingWork(MayaWork):
         # Check if a corresponding render actor exists in inputs
 
         asset = product.asset_from.get()
-
-        parent = self.make_parent_object_from_input(product)
 
         if not isinstance(product.asset_from.get(), CameraAsset):
             render_actor = asset.get_render_actor()
@@ -365,8 +369,7 @@ class MayaPreLightingWork(MayaWork):
             render_actor_roots = maya_utils.roots_of(
                 maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
             )
-
-            parent = self.make_parent_object_from_input(asset_ref)
+            parent = self.make_parent_object_from_asset_ref(asset_ref)
             actor_roots_dict[namespace] = {"roots": set(render_actor_roots), "parent": parent}
 
         maya_utils.import_alembic(product.get_direct_read_path())
@@ -377,8 +380,16 @@ class MayaPreLightingWork(MayaWork):
             )
             namespace_content = set(namespace_content)
             namespace_gpu_root = list(namespace_content - namespace_dict["roots"])[0]
+
             maya_utils.cmds.parent(namespace_dict["roots"], namespace_gpu_root, r=True)
-            maya_utils.cmds.parent(namespace_gpu_root, namespace_dict["parent"])
+            if namespace_dict["parent"]:
+                maya_utils.cmds.parent(namespace_gpu_root, namespace_dict["parent"])
+
+    def make_parent_object_from_asset_ref(self, asset_ref):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        asset = asset_ref.ref.get()
+        group = ("ASSETS", asset.ASSET_SHORT_TYPE, asset.name())
+        return maya_utils.make_transforms("|".join(group))
 
 
 class MayaLightingRenderSubmitGroup(MayaRenderSubmitGroup):
