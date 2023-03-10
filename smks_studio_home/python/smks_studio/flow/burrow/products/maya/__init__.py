@@ -169,7 +169,7 @@ class MayaProduct(Product):
                 if r:
                     worker.warning(r)
 
-    def pre_configure_scene(self):
+    def pre_configure_scene(self, job, worker):
         """
         Function called right after opening the work
         """
@@ -197,8 +197,7 @@ class MayaProduct(Product):
             maya_assets_module.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
         else:
             maya_assets_module.open_new_scene(product_file, self.get_maya_settings(), worker.message)
-        self.pre_configure_scene()
-        self.pre_configure_scene()
+        self.pre_configure_scene(job, worker)
         worker.set_progress(2, STEPS, 'Processing Scene.')
         self._process_scene(job, worker)
 

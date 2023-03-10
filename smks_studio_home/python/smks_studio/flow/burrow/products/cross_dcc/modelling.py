@@ -35,6 +35,12 @@ class ModAlembic(Product):
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()
 
+    def maya_pre_build_work(self):
+        """
+        Function called before exporting the alembic
+        """
+        return
+
     def build_from_maya(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -45,6 +51,7 @@ class ModAlembic(Product):
         worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
         maya_utils.reap_references(worker.message)
+        self.maya_pre_build_work()
         worker.set_progress(1, 2, 'Baking Scene.')
 
         objects = self.get_objects_to_export()
@@ -95,3 +102,15 @@ class ModAlembic(Product):
             self.file.do_publish(job.publish_message.get() or "Product Generation",
                                  job.do_validate.get())
             self.touch()
+
+
+class SmoothedModAlembic(ModAlembic):
+    TYPENAME = "SmoothedModOutput"
+
+    def maya_pre_build_work(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        maya_utils.cmds.polySmooth(self.get_objects_to_export(), divisions=2)
+
+        for obj in self.get_objects_to_export():
+            maya_utils.cmds.polySmooth(obj, divisions=1)
+

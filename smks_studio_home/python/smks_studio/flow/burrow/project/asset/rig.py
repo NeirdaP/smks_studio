@@ -31,7 +31,7 @@ class MayaPosingOutputAlembic(MayaAlembicBaked):
     SET_SUFFIX = "_posing_output"
 
     def get_export_set_name(self):
-        return self.get_asset().get_pose_output_set_name()
+        return self.get_asset().get_posing_output_set_name()
 
 
 class MayaAdditionalOutputAlembic(MayaAlembicBaked):

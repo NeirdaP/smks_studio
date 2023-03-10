@@ -286,7 +286,7 @@ class MayaPreLightingWork(MayaWork):
 
         asset = product.asset_from.get()
 
-        parent = self.make_parent_object_from_product(product)
+        parent = self.make_parent_object_from_input(product)
 
         if not isinstance(product.asset_from.get(), CameraAsset):
             render_actor = asset.get_render_actor()
@@ -366,7 +366,7 @@ class MayaPreLightingWork(MayaWork):
                 maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
             )
 
-            parent = self.make_parent_object_from_product(asset_ref)
+            parent = self.make_parent_object_from_input(asset_ref)
             actor_roots_dict[namespace] = {"roots": set(render_actor_roots), "parent": parent}
 
         maya_utils.import_alembic(product.get_direct_read_path())

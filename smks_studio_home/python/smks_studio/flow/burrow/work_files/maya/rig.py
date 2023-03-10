@@ -5,14 +5,14 @@
 from kabaret import flow
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import AddToPosingOutputAction, AddToAdditionalOutputAction, \
-    RemoveFromPoseOutputAction, RemoveFromAdditionalOutput, AddToBakeOutputAction, RemoveFromBakeOutputAction, MayaContext
+    RemoveFromPosingOutputAction, RemoveFromAdditionalOutput, AddToBakeOutputAction, RemoveFromBakeOutputAction, MayaContext
 
 
 class MayaRigContext(MayaContext):
     add_to_bake_output = flow.Child(AddToBakeOutputAction)
     remove_from_bake_output = flow.Child(RemoveFromBakeOutputAction)
     add_to_posing_output = flow.Child(AddToPosingOutputAction)
-    remove_from_pose_output = flow.Child(RemoveFromPoseOutputAction)
+    remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
     add_to_additional_output = flow.Child(AddToAdditionalOutputAction)
     remove_from_additional_output = flow.Child(RemoveFromAdditionalOutput)
 
@@ -44,12 +44,18 @@ class MayaRigWork(MayaWork):
         maya_utils.add_objects_to_set(meshes, self.asset.get_bake_output_set_name(),
                                       worker.message)
 
-    def make_parent_object_from_asset(self, asset):
+    def make_parent_object_from_actor_input(self, ipt):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        if asset is self.asset:
-            group = ("rig_root_grp", "msh_grp")
-        else:
-            group = ("rig_root_grp", "rig_compound_grp", asset.name())
+        asset = ipt.asset.get()
+        group = ("rig_root_grp", "rig_compound_grp", asset.name())
 
         return maya_utils.make_transforms("|".join(group))
+
+    def make_parent_object_from_product_input(self, ipt):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        group = ("rig_root_grp", "msh_grp")
+        return maya_utils.make_transforms("|".join(group))
+
+
+

@@ -81,7 +81,7 @@ class MayaAlembicBaked(MayaProduct):
 
         worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
-        self.pre_configure_scene()
+        self.pre_configure_scene(job, worker)
         maya_utils.reap_references(worker.message)
         self.pre_configure_scene(job, worker)
         worker.set_progress(1, 2, 'Baking Scene.')
@@ -350,7 +350,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         worker.set_progress(0.2, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
-        self.pre_configure_scene()
+        self.pre_configure_scene(job, worker)
         root = maya_utils.reference_roots(namespace)
         if not root:
             worker.message("%s is not found in maya" % namespace)
@@ -520,7 +520,7 @@ class MayaActorSetBaked(MayaActorAnimBaked):
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()
 
-    def pre_configure_scene(self):
+    def pre_configure_scene(self, job, worker):
         self.main_source.get().get_context_node().on_maya_load()
 
 
@@ -539,7 +539,7 @@ class MayaSetActorAnimBaked(MayaActorAnimBaked):
         set_namespace, actor_namespace = self.namespace.get().split(":")
         return self._task.inputs.get_mapped(set_namespace).actors.get_mapped(actor_namespace)
 
-    def pre_configure_scene(self):
+    def pre_configure_scene(self, job, worker):
         self.main_source.get().get_context_node().on_maya_load()
 
 
@@ -554,7 +554,7 @@ class MayaSetActorGPUBaked(MayaActorGPUBaked):
     def path(self):
         return os.path.join(self._parent.path(), self._parent.basename.get())
 
-    def pre_configure_scene(self):
+    def pre_configure_scene(self, job, worker):
         self.main_source.get().get_context_node().on_maya_load()
 
 

@@ -19,7 +19,7 @@ from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from .asset_task import AssetProductTask, AssetInputs
-from ...products.cross_dcc.modelling import ModAlembic
+from ...products.cross_dcc.modelling import ModAlembic, SmoothedModAlembic
 
 
 class ModProduct(MayaProduct):
@@ -286,9 +286,17 @@ class MayaModWork(MayaWork):
             mod_output_input = self.get_task().inputs.add_input_from_product(mod_output)
             mod_output_input.namespace.set(casted.reference_id.get())
 
-    def make_parent_object_from_asset(self, asset):
+    def make_parent_object_from_actor_input(self, ipt):
         import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
-        return maya_utils.make_transforms("modeling_compound_grp")
+        asset = ipt.asset_from.get()
+        group = ("modeling_compound_grp", asset.name())
+        return maya_utils.make_transforms("|".join(group))
+
+    def make_parent_object_from_product_input(self, ipt):
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
+        asset = ipt.product.get().get_asset()
+        group = ("modeling_compound_grp", asset.name())
+        return maya_utils.make_transforms("|".join(group))
 
 
 class ModTaskTracker(TaskTracker):
@@ -328,7 +336,7 @@ class ModTask(AssetProductTask):
         return MayaModWork
 
     def available_product_types(self):
-        return [ModProduct, ModAlembic]
+        return [ModAlembic, SmoothedModAlembic]
 
     def get_default_product_type(self):
         return ModAlembic

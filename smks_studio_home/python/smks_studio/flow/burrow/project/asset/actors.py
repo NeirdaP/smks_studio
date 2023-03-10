@@ -367,8 +367,8 @@ class MayaActor(MayaProduct):
                     namespace = ipt.namespace.get()
                     if not namespace:
                         namespace = ipt.name()
-                        if utils.cmds.namespace(exists=namespace):
-                            utils.cmds.namespace(removeNamespace=namespace, mergeNamespaceWithRoot=True)
+                    if utils.cmds.namespace(exists=namespace):
+                        utils.cmds.namespace(removeNamespace=namespace, mergeNamespaceWithRoot=True)
 
     def should_reap_references(self):
         return True
@@ -522,7 +522,7 @@ class MayaActor(MayaProduct):
 
         # Remove Pose Output content
         utils.cmds.delete(utils.list_set_content(
-            self._asset.get_pose_output_set_name())
+            self._asset.get_posing_output_set_name())
         )
 
     def build(self, job, worker):

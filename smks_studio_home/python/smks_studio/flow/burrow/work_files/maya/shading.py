@@ -48,25 +48,42 @@ class MayaShadingWork(MayaWork):
         mod_task = asset.get_task_of_type(ModTask, create=True)
         mod_product = mod_task.outputs.get_product_of_type(ModAlembic, create=True)
         mod_input = self.get_task().inputs.add_input_from_product(mod_product)
-        mod_input.namespace.set(ModAlembic.TYPENAME)
+        mod_input.namespace.set(mod_product.TYPENAME)
 
         # Add pose output and additional from Rig Task if they exist (optional)
         rig_task = asset.get_task_of_type(RigTask, create=True)
-        pose_output = rig_task.outputs.get_product_of_type(MayaPosingOutputAlembic)
+        posing_output = rig_task.outputs.get_product_of_type(MayaPosingOutputAlembic)
         additional_output = rig_task.outputs.get_product_of_type(MayaAdditionalOutputAlembic)
 
-        for product in (pose_output, additional_output):
+        for product in (posing_output, additional_output):
             if not product:
                 continue
             product_input = self.get_task().inputs.add_input_from_product(product)
             product_input.namespace.set(product.TYPENAME)
 
-    def make_parent_object_from_asset(self, asset):
+    def make_parent_object_from_actor_input(self, ipt):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        group = ["shad_root_grp", "msh_grp"]
-
-        if asset is not self.asset:
-            group = ["shad_root_grp", "shad_compound_grp", asset.name()]
+        asset = ipt.asset_from.get()
+        group = ["shad_root_grp", "shad_compound_grp", asset.name()]
 
         return maya_utils.make_transforms("|".join(group))
 
+    def make_parent_object_from_product_input(self, ipt):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
+        from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic, MayaPosingOutputAlembic
+        product = ipt.product.get()
+        group = ["shad_root_grp"]
+
+        if isinstance(product, (ModAlembic, MayaAdditionalOutputAlembic)):
+            group.append("msh_grp")
+
+        elif isinstance(product, MayaPosingOutputAlembic):
+            group.append("posing_output")
+
+        else:
+            asset = product.get_asset()
+            group.append("shad_compound_grp")
+            group.append(asset.name())
+
+        return maya_utils.make_transforms("|".join(group))
