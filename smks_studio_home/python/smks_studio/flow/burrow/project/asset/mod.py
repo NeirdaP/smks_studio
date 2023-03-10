@@ -327,6 +327,9 @@ class MayaModWork(MayaWork):
         group = ("modeling_compound_grp", asset.name())
         return maya_utils.make_transforms("|".join(group))
 
+    def get_valid_versions(self):
+        return self.file.get_valid_versions()
+
 
 class ModTaskTracker(TaskTracker):
     def tracked_task_names(self):
