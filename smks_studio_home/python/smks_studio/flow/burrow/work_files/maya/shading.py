@@ -35,7 +35,7 @@ class MayaShadingWork(MayaWork):
     def post_configure_scene(self, worker, is_update):
         project = self.root().project()
         aov = project.common_resources.aov_library
-        json_path = aov.get_mapped("mellow_AOV").path()
+        json_path = aov.get_default().path()
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         maya_utils.import_aovs(json_path)
 
