@@ -512,7 +512,7 @@ class MayaActor(MayaProduct):
 
     def post_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-
+        from smks_studio.flow.burrow.project.asset import Asset
         self.fix_broken_textures()
         utils.fix_broken_shader()
         utils.unload_useless_plugins()
@@ -520,10 +520,11 @@ class MayaActor(MayaProduct):
         self.repath_textures_to_low(worker)
         utils.clean_shape_names()
 
-        # Remove Pose Output content
-        utils.cmds.delete(utils.list_set_content(
-            self._asset.get_posing_output_set_name())
-        )
+        if isinstance(self._asset, Asset):
+            # Remove Pose Output content
+            utils.cmds.delete(utils.list_set_content(
+                self._asset.get_posing_output_set_name())
+            )
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
