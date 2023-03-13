@@ -49,9 +49,6 @@ class ModAlembic(Product):
 
         objects = self.get_objects_to_export()
 
-        if not objects:
-            raise RuntimeError("The selection set {} does not contain valid shapes".format())
-
         generate_alembic.export_alembic(product_file, objects_list=objects, root=False)
 
     def build_from_blender(self, job, worker):
