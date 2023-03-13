@@ -304,7 +304,6 @@ class JsonMap(SmksMap, FolderMixin):
         row["Description"] = item.get_description() or "No description"
         row["Default"] = ""
 
-    # FIXME: 'Check' icon doesn't appears in the GUI
     def _fill_row_style(self, style, item, row):
         if item.is_default.get():
             style["Default_icon"] = ("icons.flow", "check")

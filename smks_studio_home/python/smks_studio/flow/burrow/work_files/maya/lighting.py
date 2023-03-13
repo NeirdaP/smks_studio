@@ -412,6 +412,18 @@ class MayaLightingWork(MayaPreLightingWork):
         if job.do_publish.get():
             self.file.do_publish("", job.do_validate.get())
 
+    def post_configure_scene(self, worker, is_update):
+        project = self.root().project()
+        aov = project.common_resources.aov_library
+        render = project.common_resources.render_settings
+
+        aov_path = aov.get_default().path()
+        render_settings_path = render.get_default().path()
+
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        maya_utils.import_aovs(aov_path)
+        maya_utils.import_render_settings(render_settings_path)
+
     def _ingest_input(self, worker, main_source_path, input, is_update):
         super(MayaLightingWork, self)._ingest_input(worker, main_source_path, input, is_update)
         if isinstance(input, ProductRefInput):
