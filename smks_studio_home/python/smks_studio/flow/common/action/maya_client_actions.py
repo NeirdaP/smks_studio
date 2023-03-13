@@ -895,16 +895,26 @@ class AddToRenderActorAction(AddToSelectionSetAction):
         return self._scene.asset.get_render_actor_set_name()
 
 
+class AddToModOutputAction(AddToSelectionSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_mod_output_set_name()
+
+
+class AddToBakeOutputAction(AddToSelectionSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_bake_output_set_name()
+
+
 class AddToBKSNAction(AddToSelectionSetAction):
 
     def get_selection_set_name(self):
         return self._scene.asset.get_bksn_set_name()
 
 
-class AddToPoseOutputAction(AddToSelectionSetAction):
+class AddToPosingOutputAction(AddToSelectionSetAction):
 
     def get_selection_set_name(self):
-        return self._scene.asset.get_pose_output_set_name()
+        return self._scene.asset.get_posing_output_set_name()
 
 
 class AddToAdditionalOutputAction(AddToSelectionSetAction):
@@ -938,10 +948,20 @@ class RemoveFromRenderActorAction(RemoveFromSetAction):
         return self._scene.asset.get_render_actor_set_name()
 
 
+class RemoveFromBakeOutputAction(RemoveFromSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_bake_output_set_name()
+
+
 class RemoveFromBKSNAction(RemoveFromSetAction):
 
     def get_selection_set_name(self):
         return self._scene.asset.get_bksn_set_name()
+
+
+class RemoveFromModOutputAction(RemoveFromSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_mod_output_set_name()
 
 
 class RemoveFromAdditionalOutput(RemoveFromSetAction):
@@ -950,11 +970,10 @@ class RemoveFromAdditionalOutput(RemoveFromSetAction):
         return self._scene.asset.get_additional_output_set_name()
 
 
-class RemoveFromPoseOutputAction(RemoveFromSetAction):
+class RemoveFromPosingOutputAction(RemoveFromSetAction):
 
     def get_selection_set_name(self):
-        return self._scene.asset.get_pose_output_set_name()
-
+        return self._scene.asset.get_posing_output_set_name()
 
 
 class AddToStaticBKSNAction(flow.Action):

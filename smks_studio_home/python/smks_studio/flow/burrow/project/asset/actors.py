@@ -367,8 +367,8 @@ class MayaActor(MayaProduct):
                     namespace = ipt.namespace.get()
                     if not namespace:
                         namespace = ipt.name()
-                        if utils.cmds.namespace(exists=namespace):
-                            utils.cmds.namespace(removeNamespace=namespace, mergeNamespaceWithRoot=True)
+                    if utils.cmds.namespace(exists=namespace):
+                        utils.cmds.namespace(removeNamespace=namespace, mergeNamespaceWithRoot=True)
 
     def should_reap_references(self):
         return True
@@ -512,23 +512,20 @@ class MayaActor(MayaProduct):
 
     def post_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-
+        from smks_studio.flow.burrow.project.asset import Asset
         self.fix_broken_textures()
         utils.fix_broken_shader()
         utils.unload_useless_plugins()
         self.clean_eyes()
         self.repath_textures_to_low(worker)
-        # Rename ShapeDeformed shapes to make sure they match the mod
-        for shape_deformed in utils.cmds.ls("*Deformed", type="mesh"):
-            original_name = shape_deformed.replace("Deformed", "")
+        utils.clean_shape_names()
 
-            if utils.cmds.objExists(original_name):
-                orig_name = original_name + "Orig"
-                utils.cmds.rename(original_name, orig_name)
+        if isinstance(self._asset, Asset):
+            # Remove Pose Output content
+            utils.cmds.delete(utils.list_set_content(
+                self._asset.get_posing_output_set_name())
+            )
 
-            utils.cmds.rename(shape_deformed, original_name)
-
-        # Remove
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
 

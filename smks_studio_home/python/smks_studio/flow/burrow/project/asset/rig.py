@@ -19,29 +19,30 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from .actors import MayaGeoActor, MayaActor
 from .asset_task import AssetInputs, AssetProductTask
 from ...work_files.maya.rig import MayaRigWork
+from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
 
 
-class MayaModAlembic(MayaAlembicBaked):
-    TYPENAME = "MeshExport"
-
-    export_origin = flow.Param("Maya").ui(editable=False)
-    scale_info = flow.Param(1).ui(editable=False)
+class RigModAlembic(MayaModAlembic):
+    SET_SUFFIX = "_bake_output"
 
 
-class MayaPoseOutputAlembic(MayaModAlembic):
-    TYPENAME = "PoseOutput"
-    SET_SUFFIX = "_pose_output"
+class MayaPosingOutputAlembic(MayaAlembicBaked):
+    TYPENAME = "PosingOutput"
+    SET_SUFFIX = "_posing_output"
 
     def get_export_set_name(self):
-        return self.get_asset().get_pose_output_set_name()
+        return self.get_asset().get_posing_output_set_name()
 
 
-class MayaAdditionalOutputAlembic(MayaModAlembic):
+class MayaAdditionalOutputAlembic(MayaAlembicBaked):
     TYPENAME = "AdditionalOutput"
     SET_SUFFIX = "_additional_output"
 
     def get_export_set_name(self):
         return self.get_asset().get_additional_output_set_name()
+
+    def get_descendants(self):
+        return False
 
 
 class RigProduct(MayaProduct):
@@ -276,7 +277,7 @@ class AddForRigInput(SmksAction):
         source_task = self.source_task.get_task()
 
         for product in source_task.products.mapped_items():
-            if isinstance(product, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
+            if isinstance(product, (MayaAlembicBaked, BlenderModellingFBX)):
                 input.source.set(product)
                 break
         input.initialize(do_publish=True, do_validate=True)
@@ -326,11 +327,11 @@ class RigTask(AssetProductTask):
         return MayaRigWork
 
     def available_product_types(self):
-        return [MayaModAlembic,
+        return [RigModAlembic,
                 MayaAnimActor,
                 MayaGPUActor,
                 MayaGPUCacheActor,
-                MayaPoseOutputAlembic,
+                MayaPosingOutputAlembic,
                 MayaAdditionalOutputAlembic]
 
     def get_default_product_type(self):
@@ -370,7 +371,7 @@ class RigTask(AssetProductTask):
             # TODO: What to do with the Maya Layout Actor?
             self.ensure_product_from_work(product, MayaAnimActor)
             self.ensure_product_from_work(product, MayaGPUCacheActor)
-            self.ensure_product_from_work(product, MayaPoseOutputAlembic)
+            self.ensure_product_from_work(product, MayaPosingOutputAlembic)
             self.ensure_product_from_work(product, MayaAdditionalOutputAlembic)
 
         if isinstance(product, MayaGPUCacheActor):

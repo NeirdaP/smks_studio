@@ -35,7 +35,6 @@ class AddAssetAsInputConnectAction(flow.ConnectAction):
         from ..casting import CastingItem
 
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
 
         for asset in objects:
@@ -43,7 +42,7 @@ class AddAssetAsInputConnectAction(flow.ConnectAction):
             if isinstance(asset, CastingItem):
                 cast_id = asset.cast_id.get()
                 asset = asset.asset.get()
-            if isinstance(asset, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
+            if isinstance(asset, (ModAlembic, BlenderModellingFBX)):
                 self._inputs.add_mesh_export_input(asset)
             if not isinstance(asset, Asset):
                 continue
@@ -95,7 +94,7 @@ class TaskChoice(flow.values.ChoiceValue):
 
 class GeometryOutputChoice(flow.values.ChoiceValue):
     """
-    Choice Value of all Geometry Outputs of type MayaModAlembic, ModAlembic, BlenderModellingFBX
+    Choice Value of all Geometry Outputs of type MayaModOutputAlembic, ModAlembic, BlenderModellingFBX
     of the selected source task in ``AddGeometryInput``
     """
     CHOICES = []
@@ -110,13 +109,12 @@ class GeometryOutputChoice(flow.values.ChoiceValue):
 
     def _compute_ouputs(self):
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
 
         self._outputs_dict = dict()
         task = self.source_task()
         for output in task.outputs.mapped_items():
-            if isinstance(output, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
+            if isinstance(output, (ModAlembic, BlenderModellingFBX)):
                 self._outputs_dict[output.name()] = output
 
     def choices(self):
@@ -163,14 +161,13 @@ class AddGeometryInput(SmksAction):
 
     def run(self, button):
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
 
         if button is self.CANCEL:
             return
 
         replace = self.replace_current_input.get()
-        mod_types = (MayaModAlembic, ModAlembic, BlenderModellingFBX)
+        mod_types = (ModAlembic, BlenderModellingFBX)
 
         # Check if the input already exists
         for object_input in self._inputs.mapped_items():
@@ -193,16 +190,15 @@ class AddGeometryInput(SmksAction):
 
 class AddAssetProductConnectAction(AddProductConnectAction):
     """
-    Override of the Inputs connection action for MayaModAlembic, ModAlembic, BlenderModellingFBX.
+    Override of the Inputs connection action for MayaModOutputAlembic, ModAlembic, BlenderModellingFBX.
     """
 
     def run(self, drag_n_drop_objects, urls):
-        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 
         for product in drag_n_drop_objects:
-            if isinstance(product, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
+            if isinstance(product, (ModAlembic, BlenderModellingFBX)):
 
                 # Auto namespace increment : Very weak because it only search the name of the task in namespaces
                 id_number = 1

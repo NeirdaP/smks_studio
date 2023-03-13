@@ -911,6 +911,18 @@ def assert_selection_set_exists(selection_set_name, messager=None):
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
 
+def list_set_content(set_name):
+    sets = cmds.ls(set_name, sets=True, l=True)
+    if not sets:
+        return []
+    try:
+        content = cmds.ls(cmds.sets(sets, q=True), l=True)
+    except ValueError:
+        return []
+    else:
+        return content
+
+
 def filter_set_content(set_name, all_descendants=True, object_types=None):
     """
     Lists all objects in a given set
@@ -920,13 +932,9 @@ def filter_set_content(set_name, all_descendants=True, object_types=None):
     :return: filtered set content (transforms only)
     :rtype: list
     """
-    sets = cmds.ls(set_name, sets=True, l=True)
-    if not sets:
-        return []
-    try:
-        content = cmds.ls(cmds.sets(sets, q=True), l=True)
-    except ValueError:
-        return []
+    content = list_set_content(set_name)
+    if not content:
+        return content
     if not object_types:
         object_types = ["mesh", "camera"]
     content = filter_objects(content, all_descendants, object_types)
@@ -955,8 +963,10 @@ def bake_visibility(objects, start_frame, end_frame):
                 objects_vis[obj]["not_visible"].append(frame)
 
     for obj, vis_data in objects_vis.items():
-        cmds.setKeyframe(obj, t=vis_data["visible"], at="v", v=True)
-        cmds.setKeyframe(obj, t=vis_data["not_visible"], at="v", v=False)
+        if vis_data["visible"]:
+            cmds.setKeyframe(obj, t=vis_data["visible"], at="v", v=True)
+        if vis_data["not_visible"]:
+            cmds.setKeyframe(obj, t=vis_data["not_visible"], at="v", v=False)
 
 
 def bake_visibility_from_hierarchy(objects, start_frame, end_frame):
@@ -1162,7 +1172,6 @@ def filter_objects(content, all_descendants=True, object_types=None):
     :return:
     """
 
-    print(content)
     if all_descendants:
         content = content + (cmds.listRelatives(content, allDescendents=True, fullPath=True) or [])
     if object_types:
@@ -1290,6 +1299,38 @@ def import_files(files_by_namespace, messager=None):
             base, ext = os.path.splitext(file)
             if ext in ('.ma', '.mb'):
                 import_file(file, namespace=namespace, messager=messager)
+
+
+def match_shapes_namespaces_with_transforms(force=True):
+    """
+    Add namespace to all shapes depending on namespace of their transform
+    """
+    for shape in cmds.ls("*", s=True):
+        transform = cmds.listRelatives(shape, p=True)[0]
+        namespace = ":".join(transform.split(":")[:-1])
+        new_name = "{}:{}".format(namespace, shape)
+        if namespace and new_name != shape:
+            try:
+                if cmds.objExists(new_name) and force:
+                    cmds.rename(new_name, new_name + "1")
+                cmds.rename(shape, new_name)
+            except RuntimeError:
+                #  Cannot rename a read only node (such as references)
+                pass
+
+
+def clean_shape_names():
+    """
+    Rename ShapeDeformed to Shape
+    """
+    for shape_deformed in cmds.ls("*Deformed", type="mesh"):
+        original_name = shape_deformed[:-len("Deformed")]
+        if cmds.objExists(original_name) and cmds.objectType(original_name) == "mesh":
+            # If there is another shape with the original name, rename it
+            orig_name = original_name + "Orig"
+            cmds.rename(original_name, orig_name)
+
+        cmds.rename(shape_deformed, original_name)
 
 
 def merge_alembic(alembic_path, merge_list, worker=None):
@@ -2902,7 +2943,6 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
 
             max_bb = [0, 0, 0, 0, 0, 0]
 
-            print(namespace)
             if not cmds.objExists("{}RN".format(namespace)):
                 messager('%s : cannot find reference node' % namespace)
                 namespaces_list.remove(namespace)

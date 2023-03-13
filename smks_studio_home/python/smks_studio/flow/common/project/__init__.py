@@ -353,12 +353,13 @@ class SmksProject(SmksObject, FolderMixin):
             ["git", "rev-parse", "--symbolic-full-name", "@{upstream}"],
             cwd=repo_path, stderr=subprocess.PIPE
         )
-        logger.info("Copy smks program for the project\nprogress:50")
+        logger.info("Cleaning before init\nprogress:50")
 
         # clone repo
         # we do not copy the folder, because if a dev run the init_folders, it
         # will copy some shitty stuff and may be heavy for nothing
         repo_url = repo_url.decode().strip().replace("gitlab", "supamonks:supamonk09,@gitlab")
+        repo_url = repo_url.replace("supa-git", "supamonks:supamonk09,@supa-git")
         branch = branch.decode().rsplit('/', 1)[-1].strip()
         new_repo_path = os.path.join(self.get_system_path(), "smks_studio")
 
@@ -380,11 +381,12 @@ class SmksProject(SmksObject, FolderMixin):
                 logger.debug("Error while resetting smks repo: {}".format(e))
             attempt += 1
 
-        subprocess.check_output(
-            ["git", "clone", repo_url, "--branch", branch, new_repo_path],
-            stderr=subprocess.PIPE
+        logger.info("Download smks code\nprogress:60")
+        subprocess.check_call(
+            ["git", "clone", repo_url, "--branch", branch, new_repo_path]
         )
 
+        logger.info("Update configuration\nprogress:75")
         self.smks_repo_path.set(new_repo_path)
 
     def init_folders(self, progress_visitor=None):

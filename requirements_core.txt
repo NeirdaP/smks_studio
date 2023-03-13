@@ -1,4 +1,4 @@
-gazu<0.8.33
+gazu<0.9
 importlib-metadata; python_version >= '3.6'
 
 kabaret.flow_button_pages

@@ -52,7 +52,7 @@ class MayaAlembicGPUCache(MayaProduct):
 
 class MayaAlembicBaked(MayaProduct):
     TYPENAME = "Bake"
-    SET_SUFFIX = "_BKSN"
+    SET_SUFFIX = "_bake_output"
     # Scale maya scene to transform dm into meter,
     # see https://www.fevrierdorian.com/blog/post/2020/05/16/La-ferme-de-rendu-seconde-partie-Les-jobs
     # also see https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
@@ -62,6 +62,12 @@ class MayaAlembicBaked(MayaProduct):
     def _injection_provider(self, slot_name, default_type):
         return AlembicArchive
 
+    def pre_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().pre_configure_scene(job, worker)
+        utils.clean_shape_names()
+        utils.match_shapes_namespaces_with_transforms()
+    
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -75,21 +81,48 @@ class MayaAlembicBaked(MayaProduct):
 
         worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
-        self.pre_configure_scene()
+        self.pre_configure_scene(job, worker)
         maya_utils.reap_references(worker.message)
+        self.pre_configure_scene(job, worker)
         worker.set_progress(1, 2, 'Baking Scene.')
 
-        selection_set = self.get_export_set_name()
-        objects = maya_utils.filter_set_content(selection_set)
+        objects = self.get_objects_to_export()
+
         if objects:
-            generate_alembic.export_alembic(product_file, objects_list=objects, root=False)
+            generate_alembic.export_alembic(product_file, objects_list=objects, root=self.get_export_objects_as_root())
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         self._publish_from_job(worker, job)
 
+    def get_export_objects_as_root(self):
+        """
+        If True is returned, objects will be exported as root,
+        meaning hierarchy above objects will not be exported
+        """
+        return True
+
     def get_export_set_name(self):
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
-        return get_bksn_name(self._asset.name())
+        return self._asset.get_bksn_set_name()
+
+    def get_descendants(self):
+        """
+        If True is return, will check for all descendants in the set content to get meshes only
+        """
+        return True
+
+    def get_objects_to_export(self):
+        """
+        :return: list of objects to be exported
+        :rtype: list()
+        """
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        set_name = self.get_export_set_name()
+        if self.get_descendants():
+            objects = maya_utils.filter_set_content(set_name)
+        else:
+            objects = maya_utils.list_set_content(set_name)
+        return objects
 
 
 class MayaAnimBaked(MayaAlembicBaked):
@@ -341,9 +374,9 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         namespace = self.namespace.get()
 
-        worker.set_progress(0.5, 2, 'Opening Scene.')
+        worker.set_progress(0.2, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
-        self.pre_configure_scene()
+        self.pre_configure_scene(job, worker)
         root = maya_utils.reference_roots(namespace)
         if not root:
             worker.message("%s is not found in maya" % namespace)
@@ -358,10 +391,10 @@ class MayaActorAnimBaked(MayaAnimBaked):
         self.link_to_asset()
 
         if not isinstance(self.asset_from.get(), CameraAsset):
-            worker.set_progress(1, 2, "Baking visibility")
+            worker.set_progress(0.5, 2, "Baking visibility")
             self.bake_visibility()
 
-        worker.set_progress(1.5, 2, "Exporting alembic {} from {} to {}.".format(namespace, range[0], range[1]))
+        worker.set_progress(1, 2, "Exporting alembic {} from {} to {}.".format(namespace, range[0], range[1]))
         self.export()
 
         worker.set_progress(2, 2, 'Publishing Bake.')
@@ -383,27 +416,23 @@ class MayaActorAnimBaked(MayaAnimBaked):
         maya_utils.bake_visibility(meshes, shot_range[0], shot_range[1])
 
     def get_meshes_to_bake(self):
-        from smks_studio.flow.common.dcc_scripts.maya import bake
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         namespace = self.namespace.get()
-        asset_name = self.asset_from.get().name()
-
-        return maya_utils.filter_set_content("{}:{}".format(namespace, bake.get_bksn_name(asset_name)))
+        asset = self.asset_from.get()
+        meshes = maya_utils.filter_set_content("{}:{}".format(namespace, asset.get_bksn_set_name())) + \
+                 maya_utils.filter_set_content("{}:{}".format(namespace, asset.get_bake_output_set_name()))
+        return meshes
 
     def export(self):
         """
         Function executed in maya to bake
         """
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
-        from smks_studio.flow.common.dcc_scripts.maya import bake
         self.link_to_asset()
 
-        namespace = self.namespace.get()
-        asset_name = self.asset_from.get().name()
         filepath = self.file_path()
 
-        meshes = maya_utils.filter_set_content("{}:{}".format(namespace, bake.get_bksn_name(asset_name)))
+        meshes = self.get_meshes_to_bake()
         shot_range = self._task.get_shot().get_range_with_preroll()
         abc.export_alembic(filepath, objects_list=meshes, start=shot_range[0], end=shot_range[1])
 
@@ -517,7 +546,7 @@ class MayaActorSetBaked(MayaActorAnimBaked):
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()
 
-    def pre_configure_scene(self):
+    def pre_configure_scene(self, job, worker):
         self.main_source.get().get_context_node().on_maya_load()
 
 
@@ -536,7 +565,7 @@ class MayaSetActorAnimBaked(MayaActorAnimBaked):
         set_namespace, actor_namespace = self.namespace.get().split(":")
         return self._task.inputs.get_mapped(set_namespace).actors.get_mapped(actor_namespace)
 
-    def pre_configure_scene(self):
+    def pre_configure_scene(self, job, worker):
         self.main_source.get().get_context_node().on_maya_load()
 
 
@@ -551,7 +580,7 @@ class MayaSetActorGPUBaked(MayaActorGPUBaked):
     def path(self):
         return os.path.join(self._parent.path(), self._parent.basename.get())
 
-    def pre_configure_scene(self):
+    def pre_configure_scene(self, job, worker):
         self.main_source.get().get_context_node().on_maya_load()
 
 
