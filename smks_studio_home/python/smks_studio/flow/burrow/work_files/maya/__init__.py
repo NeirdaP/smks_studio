@@ -311,6 +311,7 @@ class MayaWork(Work):
             AssetRef, MayaActorAnimBaked
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.asset import CameraAsset
+        from smks_studio.flow.burrow.work_files.maya.lighting import MayaPreLightingWork
         product = ipt.product.get()
         if isinstance(product, MayaActorAnimBaked):
             if isinstance(product, (MayaSetActorAnimBaked, MayaSetActorGPUBaked)):
@@ -325,6 +326,8 @@ class MayaWork(Work):
 
                 if isinstance(asset, CameraAsset):
                     group = group[:-1]
+        elif isinstance(product, MayaPreLightingWork):
+            return
         else:
             group = ("ASSETS", product.get_asset().ASSET_SHORT_TYPE)
         return maya_utils.make_transforms("|".join(group))
