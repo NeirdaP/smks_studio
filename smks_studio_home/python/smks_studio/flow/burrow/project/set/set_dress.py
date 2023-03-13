@@ -136,4 +136,5 @@ class SetDressTask(SetProductTask):
     def on_validate(self, product):
         if isinstance(product, MayaSetDressWork):
             self.ensure_product_from_work(product, MayaSetActor)
+            self.export_set_dress_data.generate_bakes()
 
