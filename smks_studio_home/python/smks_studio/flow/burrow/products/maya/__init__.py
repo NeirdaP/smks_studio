@@ -198,7 +198,6 @@ class MayaProduct(Product):
         else:
             maya_assets_module.open_new_scene(product_file, self.get_maya_settings(), worker.message)
         self.pre_configure_scene()
-        self.pre_configure_scene()
         worker.set_progress(2, STEPS, 'Processing Scene.')
         self._process_scene(job, worker)
 

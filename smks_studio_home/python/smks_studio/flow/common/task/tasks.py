@@ -98,7 +98,7 @@ class AddTask(SmksAction):
             task_name = self.task_type.get()
 
         if tasks.has_mapped_name(self.task_name.get()):
-            self.set_warning_message("<font color='orange'>%r already exists</font>" % task_name)
+            self.set_warning_message("%r already exists" % task_name)
             return None
 
         task = tasks.add(task_name, self.task_type.get_task_type())

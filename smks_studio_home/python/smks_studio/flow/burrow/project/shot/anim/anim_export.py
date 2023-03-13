@@ -2,14 +2,24 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 import logging
+import os
 
 from kabaret import flow
 
+from smks_kabaret.flow import SmksAction, SmksObject
+from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import (
     CameraBaked
 )
+from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
+from smks_studio.flow.burrow.project.asset import MayaAnimActor, MayaGPUActor
+from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.common.dispatcher import submit as dispatcher_submit
 
 

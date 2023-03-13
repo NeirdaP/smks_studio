@@ -836,7 +836,8 @@ class AddAsset(AddTask):
 
     def _add_task(self, connect_to_prod_tracker=False):
         asset = super()._add_task(connect_to_prod_tracker)
-        asset.role.set(self.role.get())
+        if asset is not None:
+            asset.role.set(self.role.get())
         return asset
 
     def _connect_task_to_prod_tracker(self, asset):
