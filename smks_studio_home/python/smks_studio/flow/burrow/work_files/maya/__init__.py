@@ -203,7 +203,7 @@ class MayaWork(Work):
         references = utils.ls(rf=True)
 
         existing = set(main_asset.casting.mapped_names())
-        logger = logging.getLogger("kabaret.smks_studio.blender")
+        logger = logging.getLogger("kabaret.smks_studio.maya")
 
         added = []
         removed = []
@@ -284,9 +284,6 @@ class MayaWork(Work):
             main_asset.casting.notify_modification(added, 'add')
 
         self._task.inputs.update_from_casting()
-
-        logger.info("Synchronize Ended")
-        print("\nSynchronize Ended\n\n")
 
     def make_parent_object_from_actor_input(self, ipt):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils

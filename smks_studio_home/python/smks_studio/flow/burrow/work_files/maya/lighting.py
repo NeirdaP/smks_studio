@@ -379,8 +379,12 @@ class MayaPreLightingWork(MayaWork):
                 maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
             )
             namespace_content = set(namespace_content)
-            namespace_gpu_root = list(namespace_content - namespace_dict["roots"])[0]
-
+            try:
+                namespace_gpu_root = list(namespace_content - namespace_dict["roots"])[0]
+            except IndexError:
+                raise RuntimeError("An error occurred, please open the animation scene, "
+                                   "publish/validate it and redo the exports\n"
+                                   "If it persists, contact support.")
             maya_utils.cmds.parent(namespace_dict["roots"], namespace_gpu_root, r=True)
             if namespace_dict["parent"]:
                 maya_utils.cmds.parent(namespace_gpu_root, namespace_dict["parent"])

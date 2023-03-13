@@ -764,6 +764,9 @@ class BaseMayaAnimWork(MayaWork):
 class MayaAnimContext(BaseMayaContextTools):
     supa_save = indexed_relation(flow.Child(AnimSupaSave), 6)
 
+    def on_maya_save(self):
+        self.get_work().synchronize_casting_from_scene()
+
 
 class AnimTaskTypeChoice(SmksChoiceValue):
     """
