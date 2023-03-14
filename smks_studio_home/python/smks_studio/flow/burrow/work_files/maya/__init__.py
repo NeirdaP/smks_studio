@@ -195,6 +195,37 @@ class MayaWork(Work):
     def get_build_work_job_type(self):
         return BuildMayaWorkJob
 
+    def update_actors_types_from_scene(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
+        references = utils.ls(rf=True)
+        for ref in references:
+            path = utils.reference_path(ref)
+            try:
+                namespace = utils.cmds.referenceQuery(ref, namespace=True)
+            except RuntimeError:
+                continue
+            if namespace.startswith(':'):
+                namespace = namespace[1:]
+            inputs = self.get_task().inputs
+            if ":" in namespace:
+
+                set_namespace, asset_namespace = namespace.split(":")
+                if not inputs.has_mapped_name(set_namespace):
+                    continue
+                set_input = inputs.get_mapped(set_namespace)
+                if not isinstance(set_input, SetActorInput):
+                    continue
+                if not set_input.actors.has_mapped_name(asset_namespace):
+                    continue
+                actor_ipt = set_input.actors.get_mapped(asset_namespace)
+                actor_ipt.actor.set_from_path(path)
+            else:
+                if not inputs.has_mapped_name(namespace):
+                    continue
+                actor_input = inputs.get_mapped(namespace)
+                actor_input.actor.set_from_path(path)
+
     def synchronize_casting_from_scene(self):
         import maya.cmds as cmds
         from smks_studio.flow.burrow.project.asset.actors import MayaActor
@@ -250,6 +281,7 @@ class MayaWork(Work):
                 input = self._task.inputs.get_input_from_asset(casted.asset.get(), casted.cast_id.get())
                 if not input:
                     input = self._task.inputs.add_input_from_asset(casted.asset.get(), casted.cast_id.get())
+
                 input.actor.set_from_path(path)
                 print("\tActor %s:%s" % (input.name(), input.actor.get()))
                 new_ref_name = "%sRN" % casted.reference_id.get()
@@ -308,7 +340,7 @@ class MayaWork(Work):
     def make_parent_object_from_product_input(self, ipt):
 
         from smks_studio.flow.burrow.products.maya.baked import MayaSetActorAnimBaked, MayaSetActorGPUBaked, \
-            AssetRef, MayaActorAnimBaked
+            AssetRef, MayaActorAnimBaked, MayaActorGPUBaked
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.asset import CameraAsset
         from smks_studio.flow.burrow.work_files.maya.lighting import MayaPreLightingWork

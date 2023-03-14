@@ -256,30 +256,28 @@ class MayaPreLightingWork(MayaWork):
                 ipt.namespace.set(opt.namespace.get())
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
-        from smks_studio.flow.burrow.products.maya.baked import MayaActorSetBaked
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorSetBaked, \
+            MayaActorGPUBaked, MayaActorAnimBaked
         if isinstance(input, ProductRefInput):
             product = input.product.get()
 
             if type(product) is MayaActorSetBaked:
-                # Sets does not have any parent, they import all there content separately,
-                parent = None
-            else:
+                self.ingest_actor_set_baked(product, worker)
+            elif type(product) is MayaActorGPUBaked:
+                self.ingest_actor_gpu_baked(product, worker)
+            elif type(product) is MayaActorAnimBaked:
                 parent = self.make_parent_object_from_product_input(input)
-            self.ingest_product(product, parent, worker)
+                self.ingest_actor_anim_baked(product, parent, worker)
 
-    def ingest_product(self, product, parent, worker):
-        from smks_studio.flow.burrow.products.maya.baked import \
-            MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked, MayaSetActorAnimBaked, MayaSetActorGPUBaked
+    def ingest_actor_set_baked(self, product, worker):
+        from smks_studio.flow.burrow.products.maya.baked import MayaSetActorAnimBaked
 
-        if type(product) in (MayaActorAnimBaked, MayaSetActorAnimBaked):
-            self.ingest_actor_anim_baked(product, parent, worker)
-
-        elif type(product) in (MayaActorGPUBaked, MayaSetActorGPUBaked):
-            self.ingest_actor_gpu_baked(product, worker)
-
-        elif type(product) is MayaActorSetBaked:
-            for set_alembic in product.set_alembics.mapped_items():
-                self.ingest_product(set_alembic, worker)
+        for set_alembic in product.set_alembics.mapped_items():
+            if isinstance(product, MayaSetActorAnimBaked):
+                parent = self.make_parent_object_from_product_input(set_alembic)
+                self.ingest_actor_anim_baked(set_alembic, parent, worker)
+            else:
+                self.ingest_actor_gpu_baked(set_alembic, worker)
 
     def ingest_actor_anim_baked(self, product, parent, worker):
         import os

@@ -66,6 +66,12 @@ class Set(EntityWithMontage):
     def available_task_types(self):
         return self.task_types
 
+    def get_bake_output_set_name(self):
+        from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
+        return "{}{}".format(self.name(), MayaAlembicBaked.SET_SUFFIX)
+
+    def get_bksn_set_name(self):
+        return "{}_BKSN".format(self.name())
 
 class AddSet(AddTask):
     ICON = "add"

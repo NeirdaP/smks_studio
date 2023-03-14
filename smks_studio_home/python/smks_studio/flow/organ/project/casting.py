@@ -798,6 +798,29 @@ class Casting(BaseCasting):
     def mapped_type(cls):
         return SimulatedCastingItem
 
+    def _fill_row_cells(self, row, item):
+        extended_infos = self._extended_infos
+        # force_usable = self.force_usable.get()
+        asset = item.asset.get()
+
+        if asset is not None:
+            bank = asset.bank
+            bankp = bank._banks
+            bank = '/'.join((bankp.name(), bank.name()))
+        else:
+            bank = 'NONE'
+
+        if extended_infos:
+            row.update(dict(
+                Usable=item and 'Forced' or item.get_usable() and 'Yep' or 'Nope :/',
+                Hair=item.hair.text_summary(),
+                CFX=item.cfx.text_summary(),
+                Comments=item.get_comments(),
+            ))
+
+        row['Namespace'] = item.name()
+        row['Bank'] = bank
+
 
 class FXCastingItem(CastingItem):
     pass

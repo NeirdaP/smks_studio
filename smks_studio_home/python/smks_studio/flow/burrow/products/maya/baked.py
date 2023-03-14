@@ -251,9 +251,15 @@ class MayaActorGPUBaked(MayaAnimBaked):
         from smks_studio.flow.burrow.project.set import Set
 
         self.link_assets()
+        namespaces = [alembic.namespace.get() for alembic in self.assets.mapped_items()]
+        gpus = list()
+        for namespace in namespaces:
+            gpu_nodes = maya_utils.cmds.ls("{}:*".format(namespace), type="gpuCache")
 
-        gpus = [maya_utils.cmds.listRelatives(
-            gpu_node, p=True, f=True)[0] for gpu_node in maya_utils.cmds.ls(type="gpuCache")]
+            for gpu_node in gpu_nodes:
+                gpu_transform = maya_utils.cmds.listRelatives(gpu_node, p=True)
+                if gpu_transform:
+                    gpus.extend(gpu_transform)
 
         parent = find_closest_parent_of_type(self, (Shot, Set))
         export_range = parent.get_range_with_preroll()
@@ -263,27 +269,17 @@ class MayaActorGPUBaked(MayaAnimBaked):
 
     def link_assets(self):
         from smks_studio.flow.burrow.project.asset import MayaGPUActor
-        from smks_studio.flow.burrow.project.set.set_dress import MayaSetActor
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 
         gpu_actors = [ipt for ipt in self.get_task().inputs.mapped_items() if isinstance(ipt, AssetActorInput)
                       and isinstance(ipt.actor.get_actor(), MayaGPUActor)]
-        set_actors = [ipt for ipt in self.get_task().inputs.mapped_items() if isinstance(ipt, AssetActorInput)
-                      and isinstance(ipt.actor.get_actor(), MayaSetActor)]
+
         self.assets.clear()
         for gpu_actor in gpu_actors:
             asset = gpu_actor.asset.get()
             name = gpu_actor.namespace.get()
             self.assets.add_ref(asset, name, name)
-        for set_actor in set_actors:
-            gpu_inputs = [i for i in set_actor.actors.mapped_items()
-                          if isinstance(i.actor.get_actor(), MayaGPUActor)]
 
-            for gpu_input in gpu_inputs:
-                name = gpu_input.namespace.get()
-                namespace = "{}:{}".format(set_actor.namespace.get(), gpu_input.namespace.get())
-                asset = gpu_input.asset.get()
-                self.assets.add_ref(asset, name, namespace)
 
     @classmethod
     def type_name(cls):
@@ -419,6 +415,8 @@ class MayaActorAnimBaked(MayaAnimBaked):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         namespace = self.namespace.get()
         asset = self.asset_from.get()
+        print("AAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+        print(asset)
         meshes = maya_utils.filter_set_content("{}:{}".format(namespace, asset.get_bksn_set_name())) + \
                  maya_utils.filter_set_content("{}:{}".format(namespace, asset.get_bake_output_set_name()))
         return meshes
@@ -582,6 +580,24 @@ class MayaSetActorGPUBaked(MayaActorGPUBaked):
 
     def pre_configure_scene(self, job, worker):
         self.main_source.get().get_context_node().on_maya_load()
+
+    def link_assets(self):
+        from smks_studio.flow.burrow.project.set.set_dress import MayaSetActor
+        from smks_studio.flow.burrow.project.asset import MayaGPUActor
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+
+        self.assets.clear()
+        set_actors = [ipt for ipt in self.get_task().inputs.mapped_items() if isinstance(ipt, AssetActorInput)
+                      and isinstance(ipt.actor.get_actor(), MayaSetActor)]
+        for set_actor in set_actors:
+            gpu_inputs = [i for i in set_actor.actors.mapped_items()
+                          if isinstance(i.actor.get_actor(), MayaGPUActor)]
+
+            for gpu_input in gpu_inputs:
+                name = gpu_input.namespace.get()
+                namespace = "{}:{}".format(set_actor.namespace.get(), gpu_input.namespace.get())
+                asset = gpu_input.asset.get()
+                self.assets.add_ref(asset, name, namespace)
 
 
 class MayaActorLayoutBaked(MayaAnimBaked):

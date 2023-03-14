@@ -10,7 +10,7 @@ class MayaSetDressContext(MayaContext):
     actors_manager = flow.Child(ShowActorsManager)
 
     def on_maya_save(self):
-        self.get_work().synchronize_casting_from_scene()
+        self.get_work().update_actors_types_from_scene()
 
 
 class MayaSetDressWork(MayaWork):

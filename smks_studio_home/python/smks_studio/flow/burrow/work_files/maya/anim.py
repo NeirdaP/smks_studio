@@ -429,7 +429,8 @@ class BaseMayaContextTools(MayaContext):
                 actor_namespace = "{}:{}".format(set_namespace, actor.namespace.get())
                 actor_type_name = actor.actor.get()
                 ref_node = "{}RN".format(actor_namespace)
-
+                if not utils.cmds.objExists(ref_node):
+                    continue
                 try:
                     actors_manager.switch_actor(ref_node, actor_namespace, actor_type_name)
                 except Exception as e:
@@ -765,7 +766,7 @@ class MayaAnimContext(BaseMayaContextTools):
     supa_save = indexed_relation(flow.Child(AnimSupaSave), 6)
 
     def on_maya_save(self):
-        self.get_work().synchronize_casting_from_scene()
+        self.get_work().update_actors_types_from_scene()
 
 
 class AnimTaskTypeChoice(SmksChoiceValue):
