@@ -2,6 +2,7 @@ from kabaret import flow
 
 from smks_studio.flow.burrow.project.casting import Casting
 from smks_studio.flow.burrow.project.entity import EntityWithMontage
+from smks_studio.flow.burrow.project.asset import ActorizationTask
 from smks_studio.flow.burrow.project.set.set_dress import SetDressTask
 from smks_studio.flow.burrow.project.set.lighting import MayaPreLightingSetTask
 from smks_studio.flow.burrow.project.shot import MayaPreLightingTask, MayaLightingTask
@@ -31,8 +32,9 @@ class Set(EntityWithMontage):
 
     TASKS_ORDER = {
         SetDressTask: 50,
-        MayaPreLightingTask: 55,
+        MayaPreLightingSetTask: 55,
         MayaLightingTask: 60,
+        ActorizationTask: 70
     }
 
     casting = flow.Child(SetCasting).ui(show_filter=True)
