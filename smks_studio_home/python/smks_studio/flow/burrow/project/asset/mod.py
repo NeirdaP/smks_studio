@@ -308,10 +308,13 @@ class MayaModWork(MayaWork):
     def get_context_node(self):
         return self._maya_context
 
-    def pre_configure_scene(self, worker, is_update):
+    def pre_configure_scene(self, job, worker):
         for casted in self.asset.casting.mapped_items():
             asset = casted.casted.get()
             mod_output = asset.get_mod_output()
+            if not mod_output:
+                worker.warning("Asset '{}' has no mod output, skipping this asset".format(asset.name()))
+                continue
             mod_output_input = self.get_task().inputs.add_input_from_product(mod_output)
             mod_output_input.namespace.set(casted.reference_id.get())
 

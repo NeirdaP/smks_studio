@@ -24,7 +24,7 @@ class MayaRigWork(MayaWork):
     def get_valid_versions(self):
         return self.file.get_valid_versions()
 
-    def pre_configure_scene(self, worker, is_update):
+    def pre_configure_scene(self, job, worker):
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
         mod_task = self.asset.get_task_of_type(ModTask, create=True)
         mod_product = mod_task.outputs.get_product_of_type(MayaModAlembic, create=True)

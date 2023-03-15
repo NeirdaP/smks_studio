@@ -433,7 +433,7 @@ class MayaWork(Work):
             except AttributeError:
                 self.file.dependencies.list.add_item_from(input_path, input)
 
-    def pre_configure_scene(self, worker, is_update):
+    def pre_configure_scene(self, job, worker):
         pass
 
     def post_configure_scene(self, worker, is_update):
