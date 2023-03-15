@@ -121,11 +121,12 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
     def update_choices(self):
         script = self._work.file_path()
         if os.path.isfile(script):
-            with open(script, 'r') as fh:
+            with open(script, 'rb') as fh:
                 lines = fh.readlines()
             names = []
             store = False
             for line in lines:
+                line = line.decode("latin-1")
                 stripped = line.strip()
                 if stripped.startswith('Write {'):
                     store = True
