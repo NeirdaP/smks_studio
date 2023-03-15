@@ -318,10 +318,14 @@ class MayaPreLightingWork(MayaWork):
             # Get all objects from the namespace recursively (also gets children namespaces)
             maya_utils.cmds.namespace(setNamespace=namespace)
             maya_utils.cmds.namespace(relativeNames=True)
-            objs = maya_utils.cmds.ls("*", recursive=True, type="transform")
+
+            objs = maya_utils.cmds.ls("*", recursive=True, type="mesh")
+            objs = [maya_utils.cmds.listRelatives(obj, p=True)[0]
+                    for obj in objs if maya_utils.cmds.listRelatives(obj, p=True)]
+            objs = ["{}:{}".format(namespace, obj) for obj in objs]
+
             maya_utils.cmds.namespace(setNamespace=':')
             maya_utils.cmds.namespace(relativeNames=False)
-            objs = ["{}:{}".format(namespace, i) for i in objs]
 
             maya_utils.merge_alembic(
                 product_path,
@@ -332,6 +336,7 @@ class MayaPreLightingWork(MayaWork):
                 ),
                 worker=worker
             )
+
         else:
             maya_utils.ensure_reference(
                 product.get_direct_read_path(),
