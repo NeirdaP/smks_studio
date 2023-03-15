@@ -271,10 +271,9 @@ class MayaPreLightingWork(MayaWork):
 
     def ingest_actor_set_baked(self, product, worker):
         from smks_studio.flow.burrow.products.maya.baked import MayaSetActorAnimBaked
-
         for set_alembic in product.set_alembics.mapped_items():
-            if isinstance(product, MayaSetActorAnimBaked):
-                parent = self.make_parent_object_from_product_input(set_alembic)
+            if isinstance(set_alembic, MayaSetActorAnimBaked):
+                parent = self.make_parent_object_from_set_alembic(set_alembic)
                 self.ingest_actor_anim_baked(set_alembic, parent, worker)
             else:
                 self.ingest_actor_gpu_baked(set_alembic, worker)
@@ -398,6 +397,11 @@ class MayaPreLightingWork(MayaWork):
         group = ("ASSETS", asset.ASSET_SHORT_TYPE, asset.name())
         return maya_utils.make_transforms("|".join(group))
 
+    def make_parent_object_from_set_alembic(self, set_alembic):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        asset = set_alembic._parent.asset_from.get()
+        group = ("ASSETS", asset.ASSET_SHORT_TYPE, asset.name())
+        return maya_utils.make_transforms("|".join(group))
 
 class MayaLightingRenderSubmitGroup(MayaRenderSubmitGroup):
     _work = flow.Parent()
