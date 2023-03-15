@@ -110,6 +110,7 @@ class DispatcherTaskMixin(object):
         """
         render_task_name = self.task_tracker.tracked_task_names()[-1]
         task_status = self.task_tracker.get_tracked_task(render_task_name)
+        task_status.connect_to_prod_tracker()
 
         return task_status.get_prod_tracker_id()
 
