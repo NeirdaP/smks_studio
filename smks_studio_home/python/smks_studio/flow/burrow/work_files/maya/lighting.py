@@ -472,7 +472,7 @@ class MayaLightingWork(MayaPreLightingWork):
         pre_lighting_task = self._shot.get_task_of_type(MayaPreLightingTask)
         pre_lighting_work = pre_lighting_task.get_work_of_type(MayaPreLightingWork)
         pre_lighting_input = self._task.inputs.add_input_from_work(pre_lighting_work)
-        pre_lighting_input.namespace.set(pre_lighting_input.name())
+        pre_lighting_input.namespace.set(MayaPreLightingTask.TASK_SHORT_TYPE)
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -489,7 +489,7 @@ class MayaLightingWork(MayaPreLightingWork):
             product = input.product.get()
             if isinstance(product, MayaWork):
                 from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-                maya_utils.add_reference(product.get_direct_read_path())
+                maya_utils.add_reference(product.get_direct_read_path(), namespace=input.namespace.get())
 
     def on_validate(self, file):
         super(MayaLightingWork, self).on_validate(file)
