@@ -406,6 +406,7 @@ class MayaPreLightingWork(MayaWork):
         group = ("ASSETS", asset.ASSET_SHORT_TYPE, asset.name())
         return maya_utils.make_transforms("|".join(group))
 
+
 class MayaLightingRenderSubmitGroup(MayaRenderSubmitGroup):
     _work = flow.Parent()
 

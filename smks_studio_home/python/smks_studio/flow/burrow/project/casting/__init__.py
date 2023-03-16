@@ -721,6 +721,9 @@ class Casting(SmksMap):
         ))
 
     def _fill_row_style(self, style, item, row):
+        casted = item.casted.get()
+        if casted:
+            style["Namespace_icon"] = ("icons.flow", casted.ICON)
         if not item.enabled.get():
             style['foreground-color'] = (80, 80, 80)
             style['Bank_foreground-color'] = (80, 80, 80)

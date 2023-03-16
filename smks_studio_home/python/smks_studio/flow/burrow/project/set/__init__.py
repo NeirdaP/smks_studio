@@ -117,3 +117,6 @@ class Sets(Tasks):
         return {
             Set.TYPENAME: Set,
         }
+
+    def _fill_row_style(self, style, task, row):
+        style["Title_icon"] = ("icons.flow", task.ICON)

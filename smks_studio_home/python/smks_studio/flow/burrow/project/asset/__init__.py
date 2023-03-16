@@ -585,6 +585,7 @@ class SetTask(Asset):
 
 
 class CameraAsset(Asset):
+    ICON = "camera"
     ASSET_TYPE = 'Cam'
     ASSET_SHORT_TYPE = 'CM'
     FOLDER = 'CAMS'
@@ -892,6 +893,10 @@ class Assets(Tasks):
                 else:
                     return None
         return super(Assets, self)._filter_item(item_name, filters, extra_filters)
+
+    def _fill_row_style(self, style, task, row):
+
+        style["Title_icon"] = ("icons.flow", task.ICON)
 
     def available_task_types(self):
         return {
