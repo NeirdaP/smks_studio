@@ -414,11 +414,10 @@ class BaseMayaContextTools(MayaContext):
         """
         Here we make sure the type of actors are correctly set,
         as reference of reference replacement can't be saved by maya,
-        so we switch manually to the stored type on scene startup
+        so we switch manually to the stored type in inputs on scene startup
         """
 
         from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
-        from smks_studio.flow.burrow.work_files.maya.anim import KabaretAssemblyController
         from smks_studio.flow.common.dcc_scripts.maya import utils
         set_inputs = [i for i in self.get_task().inputs.mapped_items() if isinstance(i, SetActorInput)]
         actors_manager = KabaretAssemblyController(self.get_task(), self.get_task().get_default_work())
@@ -437,6 +436,7 @@ class BaseMayaContextTools(MayaContext):
                     print("Error when changing actor {}: {}".format(actor_namespace, e))
 
                 utils.load_reference(ref_node)
+
 
 class BaseMayaAnimWork(MayaWork):
     _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot

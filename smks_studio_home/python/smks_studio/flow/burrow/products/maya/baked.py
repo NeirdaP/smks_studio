@@ -65,6 +65,8 @@ class MayaAlembicBaked(MayaProduct):
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         super().pre_configure_scene(job, worker)
+        # Reap references to allow renaming of object
+        utils.reap_references(rmv_namespace=False)
         utils.clean_shape_names()
         utils.match_shapes_namespaces_with_transforms()
     
@@ -415,8 +417,6 @@ class MayaActorAnimBaked(MayaAnimBaked):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         namespace = self.namespace.get()
         asset = self.asset_from.get()
-        print("AAAAAAAAAAAAAAAAAAAAAAAAAAAA")
-        print(asset)
         meshes = maya_utils.filter_set_content("{}:{}".format(namespace, asset.get_bksn_set_name())) + \
                  maya_utils.filter_set_content("{}:{}".format(namespace, asset.get_bake_output_set_name()))
         return meshes
@@ -512,7 +512,7 @@ class MayaActorSetBaked(MayaActorAnimBaked):
 
         worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
-
+        self.pre_configure_scene(job, worker)
         root = maya_utils.reference_roots(namespace)
         if not root:
             worker.message("{} is not found in maya".format(namespace))
@@ -546,6 +546,7 @@ class MayaActorSetBaked(MayaActorAnimBaked):
 
     def pre_configure_scene(self, job, worker):
         self.main_source.get().get_context_node().on_maya_load()
+        super().pre_configure_scene(job, worker)
 
 
 class MayaSetActorAnimBaked(MayaActorAnimBaked):
@@ -565,6 +566,7 @@ class MayaSetActorAnimBaked(MayaActorAnimBaked):
 
     def pre_configure_scene(self, job, worker):
         self.main_source.get().get_context_node().on_maya_load()
+        super().pre_configure_scene(job, worker)
 
 
 class MayaSetActorGPUBaked(MayaActorGPUBaked):
@@ -580,6 +582,7 @@ class MayaSetActorGPUBaked(MayaActorGPUBaked):
 
     def pre_configure_scene(self, job, worker):
         self.main_source.get().get_context_node().on_maya_load()
+        super().pre_configure_scene(job, worker)
 
     def link_assets(self):
         from smks_studio.flow.burrow.project.set.set_dress import MayaSetActor
