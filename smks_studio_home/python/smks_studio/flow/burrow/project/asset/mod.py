@@ -315,7 +315,7 @@ class MayaModWork(MayaWork):
             if not mod_output:
                 worker.warning("Asset '{}' has no mod output, skipping this asset".format(asset.name()))
                 continue
-            mod_output_input = self.get_task().inputs.add_input_from_product(mod_output)
+            mod_output_input = self.get_task().inputs.add_input_from_product(mod_output, casted.reference_id.get())
             mod_output_input.namespace.set(casted.reference_id.get())
 
     def make_parent_object_from_actor_input(self, ipt):
