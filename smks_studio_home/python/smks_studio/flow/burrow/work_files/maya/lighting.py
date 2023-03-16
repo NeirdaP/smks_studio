@@ -354,7 +354,7 @@ class MayaPreLightingWork(MayaWork):
         # Then we parent the actor renders to their gpu alembic group and voila !
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
+        from smks_studio.flow.burrow.products.maya.baked import MayaSetActorGPUBaked
         actor_roots_dict = {}
         for asset_ref in product.assets.mapped_items():
             render_actor = asset_ref.ref.get().get_render_actor()
@@ -371,7 +371,10 @@ class MayaPreLightingWork(MayaWork):
             render_actor_roots = maya_utils.roots_of(
                 maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
             )
-            parent = self.make_parent_object_from_asset_ref(asset_ref)
+            if isinstance(product, MayaSetActorGPUBaked):
+                parent = self.make_parent_object_from_set_alembic(product)
+            else:
+                parent = self.make_parent_object_from_asset_ref(asset_ref)
             actor_roots_dict[namespace] = {"roots": set(render_actor_roots), "parent": parent}
 
         maya_utils.import_alembic(product.get_direct_read_path())
