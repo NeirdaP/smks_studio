@@ -266,28 +266,26 @@ class CommonResourceJsonFile(JsonFile):
 
 class MayaAov(CommonResourceJsonFile):
     ICON = "maya"
-    aov_list = flow.Parent()  # type: MayaAovsMap
+    _aov_list = flow.Parent()  # type: MayaAovsMap
     is_default = flow.BoolParam().watched()
 
     def child_value_changed(self, child_value):
-        if child_value.get() is True:
-            self.aov_list.mapped_items()
-            for i in self.aov_list.mapped_items():
-                if i is not self:
-                    i.is_default.set(False)
+        if child_value.get():
+            for aov in self._aov_list.mapped_items():
+                if aov is not self:
+                    aov.is_default.set(False)
 
 
 class MayaRenderSettings(CommonResourceJsonFile):
     ICON = "maya"
-    aov_list = flow.Parent()  # type: MayaAovsMap
+    _aov_list = flow.Parent()  # type: MayaAovsMap
     is_default = flow.BoolParam().watched()
 
     def child_value_changed(self, child_value):
-        if child_value.get() is True:
-            self.aov_list.mapped_items()
-            for i in self.aov_list.mapped_items():
-                if i is not self:
-                    i.is_default.set(False)
+        if child_value.get():
+            for aov in self._aov_list.mapped_items():
+                if aov is not self:
+                    aov.is_default.set(False)
 
 
 class JsonMap(SmksMap, FolderMixin):

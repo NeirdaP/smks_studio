@@ -33,14 +33,15 @@ class MayaShadingWork(MayaWork):
             self.add_inputs_from_asset(asset)
 
     def post_configure_scene(self, worker, is_update):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
         project = self.root().project()
-        aov = project.common_resources.aov_library
+        aov_map = project.common_resources.aov_library
         render = project.common_resources.render_settings
 
-        aov_path = aov.get_default().path()
+        aov_path = aov_map.get_default().path()
         render_settings_path = render.get_default().path()
 
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         maya_utils.import_aovs(aov_path)
         maya_utils.import_render_settings(render_settings_path)
 
