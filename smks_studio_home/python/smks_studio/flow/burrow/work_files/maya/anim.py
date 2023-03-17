@@ -414,11 +414,10 @@ class BaseMayaContextTools(MayaContext):
         """
         Here we make sure the type of actors are correctly set,
         as reference of reference replacement can't be saved by maya,
-        so we switch manually to the stored type on scene startup
+        so we switch manually to the stored type in inputs on scene startup
         """
 
         from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
-        from smks_studio.flow.burrow.work_files.maya.anim import KabaretAssemblyController
         from smks_studio.flow.common.dcc_scripts.maya import utils
         set_inputs = [i for i in self.get_task().inputs.mapped_items() if isinstance(i, SetActorInput)]
         actors_manager = KabaretAssemblyController(self.get_task(), self.get_task().get_default_work())
@@ -429,14 +428,14 @@ class BaseMayaContextTools(MayaContext):
                 actor_namespace = "{}:{}".format(set_namespace, actor.namespace.get())
                 actor_type_name = actor.actor.get()
                 ref_node = "{}RN".format(actor_namespace)
-
+                if not utils.cmds.objExists(ref_node):
+                    continue
                 try:
                     actors_manager.switch_actor(ref_node, actor_namespace, actor_type_name)
                 except Exception as e:
                     print("Error when changing actor {}: {}".format(actor_namespace, e))
 
                 utils.load_reference(ref_node)
-
 
 
 class BaseMayaAnimWork(MayaWork):
@@ -566,11 +565,11 @@ class BaseMayaAnimWork(MayaWork):
             return
 
         if isinstance(input, AssetActorInput):
-            asset = input.asset.get()
+            parent = self.make_parent_object_from_actor_input(input)
+
             anim_input = input.actor.get_actor()
             try:
 
-                parent = self.make_parent_object_from_asset(asset)
                 if ext in ('.ma', '.mb', '.abc'):
                     if not input_path or not os.path.isfile(input_path):
                         raise RuntimeError("The input path of %s is not correct: %r" % (namespace, input_path))
@@ -765,6 +764,9 @@ class BaseMayaAnimWork(MayaWork):
 
 class MayaAnimContext(BaseMayaContextTools):
     supa_save = indexed_relation(flow.Child(AnimSupaSave), 6)
+
+    def on_maya_save(self):
+        self.get_work().update_actors_types_from_scene()
 
 
 class AnimTaskTypeChoice(SmksChoiceValue):

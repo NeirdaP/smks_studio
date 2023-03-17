@@ -365,10 +365,9 @@ class Sequence(TasksGroupTask):
         the 'infos' argument must match the return value of self.get_shots_info()
         (the anim_scene key is not used and can be missing)
         '''
-
+        from smks_studio.flow.burrow.project.set import Set
         logger = logging.getLogger('kabaret.organ')
         errors = []
-        assets = self.root().project().assets
 
         for shot_info in info:
             shot_name = shot_info.get('name')
@@ -386,7 +385,12 @@ class Sequence(TasksGroupTask):
             for namespace, item in casted_infos.items():
                 if namespace not in current_casting_namespaces:
                     bank_name, asset_type, asset_name, cast_id, namespace, for_anim_scene = item
+                    assets = self.root().project().assets
                     asset = None
+
+                    if asset_type == Set.TYPENAME:
+                        assets = self.root().project().sets
+
                     try:
                         asset = assets.get_mapped(asset_name)
                     except:

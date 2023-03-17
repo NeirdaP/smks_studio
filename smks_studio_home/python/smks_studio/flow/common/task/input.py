@@ -48,6 +48,7 @@ class CastingInputs(Inputs):
         return None
 
     def update_from_casting(self):
+        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
         existing = set(self.mapped_names())
         if self._task.enabled_casting_actor_types():
             for name in self._shot.casting.mapped_names():
@@ -55,7 +56,10 @@ class CastingInputs(Inputs):
                     input = self.get_mapped(name)
                     item = self._shot.casting.get_mapped(name)
                     input.enabled.set(item.enabled.get())
+                    if isinstance(input, SetActorInput):
+                        input.update_actors_casting()
                     existing.remove(input.name())
+
                 else:
                     item = self._shot.casting.get_mapped(name)
                     try:

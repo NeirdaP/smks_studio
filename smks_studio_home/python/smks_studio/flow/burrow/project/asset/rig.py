@@ -19,10 +19,10 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from .actors import MayaGeoActor, MayaActor
 from .asset_task import AssetInputs, AssetProductTask
 from ...work_files.maya.rig import MayaRigWork
-from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
+from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
 
 
-class RigModAlembic(ModAlembic):
+class RigModAlembic(MayaModAlembic):
     SET_SUFFIX = "_bake_output"
 
 
@@ -31,7 +31,7 @@ class MayaPosingOutputAlembic(MayaAlembicBaked):
     SET_SUFFIX = "_posing_output"
 
     def get_export_set_name(self):
-        return self.get_asset().get_pose_output_set_name()
+        return self.get_asset().get_posing_output_set_name()
 
 
 class MayaAdditionalOutputAlembic(MayaAlembicBaked):
@@ -40,6 +40,9 @@ class MayaAdditionalOutputAlembic(MayaAlembicBaked):
 
     def get_export_set_name(self):
         return self.get_asset().get_additional_output_set_name()
+
+    def get_descendants(self):
+        return False
 
 
 class RigProduct(MayaProduct):

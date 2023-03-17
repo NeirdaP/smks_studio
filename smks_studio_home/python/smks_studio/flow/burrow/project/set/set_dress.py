@@ -24,6 +24,13 @@ class SetRefActors(SmksMap):
         row["Name"] = item.name()
         row["Type"] = item.actor.get_actor().type_name()
 
+    def add_actor_input_from_actor_input(self, actor_input):
+        actor_ref_input = self.add(actor_input.name(), AssetActorInput)
+        actor_ref_input.namespace.set(actor_input.namespace.get())
+        actor_ref_input.cast_id.set(actor_input.cast_id.get())
+        actor_ref_input.asset.set(actor_input.asset.get())
+        actor_ref_input.actor.set(actor_input.actor.get())
+
 
 class SetActorInput(AssetActorInput):
     actors = flow.Child(SetRefActors)
@@ -31,6 +38,18 @@ class SetActorInput(AssetActorInput):
     @staticmethod
     def enabled_casting_actor_types():
         return [MayaAnimActor, MayaGPUActor]
+
+    def update_actors_casting(self):
+        set_actor = self.actor.get_actor()
+        set_actors = [actor for actor in set_actor.actors.mapped_items()]
+        for actor in set_actors:
+            if not self.actors.has_mapped_name(actor.name()):
+                self.actors.add_actor_input_from_actor_input(actor)
+
+        set_actor_names = [actor.name() for actor in set_actors]
+        for actor in self.actors.mapped_items():
+            if actor.name() not in set_actor_names:
+                self.actors.remove(actor.name())
 
 
 class SetProductTask(ProductTask):
@@ -136,4 +155,5 @@ class SetDressTask(SetProductTask):
     def on_validate(self, product):
         if isinstance(product, MayaSetDressWork):
             self.ensure_product_from_work(product, MayaSetActor)
+            self.export_set_dress_data.generate_bakes()
 

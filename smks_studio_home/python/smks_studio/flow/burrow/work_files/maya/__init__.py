@@ -195,6 +195,37 @@ class MayaWork(Work):
     def get_build_work_job_type(self):
         return BuildMayaWorkJob
 
+    def update_actors_types_from_scene(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
+        references = utils.ls(rf=True)
+        for ref in references:
+            path = utils.reference_path(ref)
+            try:
+                namespace = utils.cmds.referenceQuery(ref, namespace=True)
+            except RuntimeError:
+                continue
+            if namespace.startswith(':'):
+                namespace = namespace[1:]
+            inputs = self.get_task().inputs
+            if ":" in namespace:
+
+                set_namespace, asset_namespace = namespace.split(":")
+                if not inputs.has_mapped_name(set_namespace):
+                    continue
+                set_input = inputs.get_mapped(set_namespace)
+                if not isinstance(set_input, SetActorInput):
+                    continue
+                if not set_input.actors.has_mapped_name(asset_namespace):
+                    continue
+                actor_ipt = set_input.actors.get_mapped(asset_namespace)
+                actor_ipt.actor.set_from_path(path)
+            else:
+                if not inputs.has_mapped_name(namespace):
+                    continue
+                actor_input = inputs.get_mapped(namespace)
+                actor_input.actor.set_from_path(path)
+
     def synchronize_casting_from_scene(self):
         import maya.cmds as cmds
         from smks_studio.flow.burrow.project.asset.actors import MayaActor
@@ -203,7 +234,7 @@ class MayaWork(Work):
         references = utils.ls(rf=True)
 
         existing = set(main_asset.casting.mapped_names())
-        logger = logging.getLogger("kabaret.smks_studio.blender")
+        logger = logging.getLogger("kabaret.smks_studio.maya")
 
         added = []
         removed = []
@@ -250,6 +281,7 @@ class MayaWork(Work):
                 input = self._task.inputs.get_input_from_asset(casted.asset.get(), casted.cast_id.get())
                 if not input:
                     input = self._task.inputs.add_input_from_asset(casted.asset.get(), casted.cast_id.get())
+
                 input.actor.set_from_path(path)
                 print("\tActor %s:%s" % (input.name(), input.actor.get()))
                 new_ref_name = "%sRN" % casted.reference_id.get()
@@ -285,36 +317,51 @@ class MayaWork(Work):
 
         self._task.inputs.update_from_casting()
 
-        logger.info("Synchronize Ended")
-        print("\nSynchronize Ended\n\n")
-
-    def make_parent_object_from_asset(self, asset):
+    def make_parent_object_from_actor_input(self, ipt):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.asset import CameraAsset
+        asset = ipt.asset.get()
         group = ("ASSETS", asset.ASSET_SHORT_TYPE, asset.name())
         if isinstance(asset, CameraAsset):
             group = group[:-1]
         return maya_utils.make_transforms("|".join(group))
 
-    def make_parent_object_from_product(self, product):
+    def make_parent_object_from_input(self, ipt):
+
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+
+        if isinstance(ipt, AssetActorInput):
+            return self.make_parent_object_from_actor_input(ipt)
+
+        elif isinstance(ipt, ProductRefInput):
+            return self.make_parent_object_from_product_input(ipt)
+
+    def make_parent_object_from_product_input(self, ipt):
+
         from smks_studio.flow.burrow.products.maya.baked import MayaSetActorAnimBaked, MayaSetActorGPUBaked, \
-            AssetRef
+            AssetRef, MayaActorAnimBaked, MayaActorGPUBaked
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.asset import CameraAsset
+        from smks_studio.flow.burrow.work_files.maya.lighting import MayaPreLightingWork
+        product = ipt.product.get()
+        if isinstance(product, MayaActorAnimBaked):
+            if isinstance(product, (MayaSetActorAnimBaked, MayaSetActorGPUBaked)):
+                set_baked = product._parent
+                set_asset = product._parent.asset_from.get()
+                group = ("ASSETS", set_asset.ASSET_SHORT_TYPE, set_asset.name(), "{}_grp".format(set_baked.namespace.get()))
+            elif isinstance(product, AssetRef):
+                return self.make_parent_object_from_actor_input(product.ref.get())
+            else:
+                asset = product.asset_from.get()
+                group = ("ASSETS", asset.ASSET_SHORT_TYPE, asset.name())
 
-        if isinstance(product, (MayaSetActorAnimBaked, MayaSetActorGPUBaked)):
-            set_baked = product._parent
-            set_asset = product._parent.asset_from.get()
-            group = ("ASSETS", set_asset.ASSET_SHORT_TYPE, set_asset.name(), "{}_grp".format(set_baked.namespace.get()))
-        elif isinstance(product, AssetRef):
-            return self.make_parent_object_from_asset(product.ref.get())
+                if isinstance(asset, CameraAsset):
+                    group = group[:-1]
+        elif isinstance(product, MayaPreLightingWork):
+            return
         else:
-            asset = product.asset_from.get()
-            group = ("ASSETS", asset.ASSET_SHORT_TYPE, asset.name())
-
-            if isinstance(asset, CameraAsset):
-                group = group[:-1]
-
+            group = ("ASSETS", product.get_asset().ASSET_SHORT_TYPE)
         return maya_utils.make_transforms("|".join(group))
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
@@ -338,22 +385,20 @@ class MayaWork(Work):
             namespace = input.name()
         reference = ''
         enabled = input.enabled.get()
-        asset = None
+        parent = self.make_parent_object_from_input(input)
         if isinstance(input, AssetActorInput):
-            asset = input.asset.get()
             input = input.actor.get_actor()
 
         elif isinstance(input, ProductRefInput):
             version = input.version.get()
             input = input.product.get()
-            asset = input.get_asset()
 
-        parent = self.make_parent_object_from_asset(asset)
         if isinstance(input, Product) or isinstance(input, VersionableInput):
             if ext in ('.ma', '.mb', '.abc', '.fbx'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
                     if ext == '.fbx':
                         cmds.loadPlugin('fbxmaya.mll')
+
                     new_nodes = maya_utils.ensure_reference(
                         input_path,
                         namespace=namespace,
@@ -388,7 +433,7 @@ class MayaWork(Work):
             except AttributeError:
                 self.file.dependencies.list.add_item_from(input_path, input)
 
-    def pre_configure_scene(self, worker, is_update):
+    def pre_configure_scene(self, job, worker):
         pass
 
     def post_configure_scene(self, worker, is_update):

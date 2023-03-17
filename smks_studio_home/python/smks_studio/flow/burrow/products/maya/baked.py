@@ -65,6 +65,8 @@ class MayaAlembicBaked(MayaProduct):
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         super().pre_configure_scene(job, worker)
+        # Reap references to allow renaming of object
+        utils.reap_references(rmv_namespace=False)
         utils.clean_shape_names()
         utils.match_shapes_namespaces_with_transforms()
     
@@ -81,22 +83,48 @@ class MayaAlembicBaked(MayaProduct):
 
         worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
-        self.pre_configure_scene()
+        self.pre_configure_scene(job, worker)
         maya_utils.reap_references(worker.message)
         self.pre_configure_scene(job, worker)
         worker.set_progress(1, 2, 'Baking Scene.')
 
-        selection_set = self.get_export_set_name()
-        objects = maya_utils.filter_set_content(selection_set)
+        objects = self.get_objects_to_export()
 
         if objects:
-            generate_alembic.export_alembic(product_file, objects_list=objects, root=True)
+            generate_alembic.export_alembic(product_file, objects_list=objects, root=self.get_export_objects_as_root())
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         self._publish_from_job(worker, job)
 
+    def get_export_objects_as_root(self):
+        """
+        If True is returned, objects will be exported as root,
+        meaning hierarchy above objects will not be exported
+        """
+        return True
+
     def get_export_set_name(self):
         return self._asset.get_bksn_set_name()
+
+    def get_descendants(self):
+        """
+        If True is return, will check for all descendants in the set content to get meshes only
+        """
+        return True
+
+    def get_objects_to_export(self):
+        """
+        :return: list of objects to be exported
+        :rtype: list()
+        """
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        set_name = self.get_export_set_name()
+        if self.get_descendants():
+            objects = maya_utils.filter_set_content(set_name)
+        else:
+            objects = maya_utils.list_set_content(set_name)
+        return objects
 
 
 class MayaAnimBaked(MayaAlembicBaked):
@@ -225,9 +253,15 @@ class MayaActorGPUBaked(MayaAnimBaked):
         from smks_studio.flow.burrow.project.set import Set
 
         self.link_assets()
+        namespaces = [alembic.namespace.get() for alembic in self.assets.mapped_items()]
+        gpus = list()
+        for namespace in namespaces:
+            gpu_nodes = maya_utils.cmds.ls("{}:*".format(namespace), type="gpuCache")
 
-        gpus = [maya_utils.cmds.listRelatives(
-            gpu_node, p=True, f=True)[0] for gpu_node in maya_utils.cmds.ls(type="gpuCache")]
+            for gpu_node in gpu_nodes:
+                gpu_transform = maya_utils.cmds.listRelatives(gpu_node, p=True)
+                if gpu_transform:
+                    gpus.extend(gpu_transform)
 
         parent = find_closest_parent_of_type(self, (Shot, Set))
         export_range = parent.get_range_with_preroll()
@@ -237,27 +271,17 @@ class MayaActorGPUBaked(MayaAnimBaked):
 
     def link_assets(self):
         from smks_studio.flow.burrow.project.asset import MayaGPUActor
-        from smks_studio.flow.burrow.project.set.set_dress import MayaSetActor
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 
         gpu_actors = [ipt for ipt in self.get_task().inputs.mapped_items() if isinstance(ipt, AssetActorInput)
                       and isinstance(ipt.actor.get_actor(), MayaGPUActor)]
-        set_actors = [ipt for ipt in self.get_task().inputs.mapped_items() if isinstance(ipt, AssetActorInput)
-                      and isinstance(ipt.actor.get_actor(), MayaSetActor)]
+
         self.assets.clear()
         for gpu_actor in gpu_actors:
             asset = gpu_actor.asset.get()
             name = gpu_actor.namespace.get()
             self.assets.add_ref(asset, name, name)
-        for set_actor in set_actors:
-            gpu_inputs = [i for i in set_actor.actors.mapped_items()
-                          if isinstance(i.actor.get_actor(), MayaGPUActor)]
 
-            for gpu_input in gpu_inputs:
-                name = gpu_input.namespace.get()
-                namespace = "{}:{}".format(set_actor.namespace.get(), gpu_input.namespace.get())
-                asset = gpu_input.asset.get()
-                self.assets.add_ref(asset, name, namespace)
 
     @classmethod
     def type_name(cls):
@@ -350,7 +374,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         worker.set_progress(0.2, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
-        self.pre_configure_scene()
+        self.pre_configure_scene(job, worker)
         root = maya_utils.reference_roots(namespace)
         if not root:
             worker.message("%s is not found in maya" % namespace)
@@ -488,7 +512,7 @@ class MayaActorSetBaked(MayaActorAnimBaked):
 
         worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
-
+        self.pre_configure_scene(job, worker)
         root = maya_utils.reference_roots(namespace)
         if not root:
             worker.message("{} is not found in maya".format(namespace))
@@ -520,8 +544,9 @@ class MayaActorSetBaked(MayaActorAnimBaked):
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()
 
-    def pre_configure_scene(self):
+    def pre_configure_scene(self, job, worker):
         self.main_source.get().get_context_node().on_maya_load()
+        super().pre_configure_scene(job, worker)
 
 
 class MayaSetActorAnimBaked(MayaActorAnimBaked):
@@ -539,8 +564,9 @@ class MayaSetActorAnimBaked(MayaActorAnimBaked):
         set_namespace, actor_namespace = self.namespace.get().split(":")
         return self._task.inputs.get_mapped(set_namespace).actors.get_mapped(actor_namespace)
 
-    def pre_configure_scene(self):
+    def pre_configure_scene(self, job, worker):
         self.main_source.get().get_context_node().on_maya_load()
+        super().pre_configure_scene(job, worker)
 
 
 class MayaSetActorGPUBaked(MayaActorGPUBaked):
@@ -554,8 +580,27 @@ class MayaSetActorGPUBaked(MayaActorGPUBaked):
     def path(self):
         return os.path.join(self._parent.path(), self._parent.basename.get())
 
-    def pre_configure_scene(self):
+    def pre_configure_scene(self, job, worker):
         self.main_source.get().get_context_node().on_maya_load()
+        super().pre_configure_scene(job, worker)
+
+    def link_assets(self):
+        from smks_studio.flow.burrow.project.set.set_dress import MayaSetActor
+        from smks_studio.flow.burrow.project.asset import MayaGPUActor
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+
+        self.assets.clear()
+        set_actors = [ipt for ipt in self.get_task().inputs.mapped_items() if isinstance(ipt, AssetActorInput)
+                      and isinstance(ipt.actor.get_actor(), MayaSetActor)]
+        for set_actor in set_actors:
+            gpu_inputs = [i for i in set_actor.actors.mapped_items()
+                          if isinstance(i.actor.get_actor(), MayaGPUActor)]
+
+            for gpu_input in gpu_inputs:
+                name = gpu_input.namespace.get()
+                namespace = "{}:{}".format(set_actor.namespace.get(), gpu_input.namespace.get())
+                asset = gpu_input.asset.get()
+                self.assets.add_ref(asset, name, namespace)
 
 
 class MayaActorLayoutBaked(MayaAnimBaked):

@@ -1,6 +1,7 @@
 Artists:
 - Freepik
 - Paul J.
+- Google
 
 Websites:
 - flaticon.com

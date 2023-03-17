@@ -103,6 +103,9 @@ class BakeJob(MayaLocalJob):
             maya_utils.switch_eval_mode("dg")
         errors = []
 
+        source.get_context_node().on_maya_load()
+        self.pre_configure_scene()
+
         products = list()
         for n, namespace in enumerate(self.to_bake.get()):
 
@@ -150,6 +153,13 @@ class BakeJob(MayaLocalJob):
             raise RuntimeError("These objects cannot be exported:\n-{}".format(
                 '\n-'.join(errors)
             ))
+
+    def pre_configure_scene(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        # Reap references to allow renaming of object
+        utils.reap_references(rmv_namespace=False)
+        utils.clean_shape_names()
+        utils.match_shapes_namespaces_with_transforms()
 
     def bake_visibility(self, products):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils

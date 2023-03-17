@@ -340,10 +340,10 @@ class Asset(Entity):
         return "{}_BKSN".format(self.name())
 
     def get_mod_output_set_name(self):
-        from smks_studio.flow.burrow.project.asset.mod import ModAlembic
-        return "{}{}".format(self.name(), ModAlembic.SET_SUFFIX)
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
+        return "{}{}".format(self.name(), MayaModAlembic.SET_SUFFIX)
 
-    def get_pose_output_set_name(self):
+    def get_posing_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.rig import MayaPosingOutputAlembic
         return "{}{}".format(self.name(), MayaPosingOutputAlembic.SET_SUFFIX)
 
@@ -491,9 +491,9 @@ class Asset(Entity):
         return rig_task.get_product_of_type(MayaGPUActor, create=True)
 
     def get_mod_output(self):
-        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
         mod_task = self.get_task_of_type(ModTask)
-        return mod_task.get_product_of_type(ModAlembic)
+        return mod_task.get_product_of_type(MayaModAlembic)
 
 
 class LibraryTask(Asset):
@@ -585,6 +585,7 @@ class SetTask(Asset):
 
 
 class CameraAsset(Asset):
+    ICON = "camera"
     ASSET_TYPE = 'Cam'
     ASSET_SHORT_TYPE = 'CM'
     FOLDER = 'CAMS'
@@ -893,6 +894,10 @@ class Assets(Tasks):
                 else:
                     return None
         return super(Assets, self)._filter_item(item_name, filters, extra_filters)
+
+    def _fill_row_style(self, style, task, row):
+
+        style["Title_icon"] = ("icons.flow", task.ICON)
 
     def available_task_types(self):
         return {

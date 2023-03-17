@@ -1304,17 +1304,26 @@ def import_files(files_by_namespace, messager=None):
 def match_shapes_namespaces_with_transforms(force=True):
     """
     Add namespace to all shapes depending on namespace of their transform
+    Keep in mind that references cannot be renamed
+    :param bool force: when set to True,
+    if the outcome name is already taken by another object,
+    will try to rename this other object first
     """
-    for shape in cmds.ls("*", s=True):
-        transform = cmds.listRelatives(shape, p=True)[0]
+    for shape in cmds.ls("*", type="mesh"):
+        transform = cmds.listRelatives(shape, p=True)
+        if not transform:
+            continue
+        else:
+            transform = transform[0]
         namespace = ":".join(transform.split(":")[:-1])
-        new_name = "{}:{}".format(namespace, shape)
+        new_name = "{}:{}".format(namespace, shape.split("|")[-1])
         if namespace and new_name != shape:
             try:
                 if cmds.objExists(new_name) and force:
                     cmds.rename(new_name, new_name + "1")
                 cmds.rename(shape, new_name)
-            except RuntimeError:
+            except RuntimeError as e:
+                print(e)
                 #  Cannot rename a read only node (such as references)
                 pass
 
@@ -1328,9 +1337,9 @@ def clean_shape_names():
         if cmds.objExists(original_name) and cmds.objectType(original_name) == "mesh":
             # If there is another shape with the original name, rename it
             orig_name = original_name + "Orig"
-            cmds.rename(original_name, orig_name)
+            cmds.rename(original_name, orig_name.split("|")[-1])
 
-        cmds.rename(shape_deformed, original_name)
+        cmds.rename(shape_deformed, original_name.split("|")[-1])
 
 
 def merge_alembic(alembic_path, merge_list, worker=None):

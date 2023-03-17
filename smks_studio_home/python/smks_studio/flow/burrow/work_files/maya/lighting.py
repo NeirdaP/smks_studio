@@ -256,26 +256,29 @@ class MayaPreLightingWork(MayaWork):
                 ipt.namespace.set(opt.namespace.get())
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
-
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorSetBaked, \
+            MayaActorGPUBaked, MayaActorAnimBaked
         if isinstance(input, ProductRefInput):
             product = input.product.get()
-            self.ingest_product(product, worker)
 
-    def ingest_product(self, product, worker):
-        from smks_studio.flow.burrow.products.maya.baked import \
-            MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked, MayaSetActorAnimBaked, MayaSetActorGPUBaked
+            if type(product) is MayaActorSetBaked:
+                self.ingest_actor_set_baked(product, worker)
+            elif type(product) is MayaActorGPUBaked:
+                self.ingest_actor_gpu_baked(product, worker)
+            elif type(product) is MayaActorAnimBaked:
+                parent = self.make_parent_object_from_product_input(input)
+                self.ingest_actor_anim_baked(product, parent, worker)
 
-        if type(product) in (MayaActorAnimBaked, MayaSetActorAnimBaked):
-            self.ingest_actor_anim_baked(product, worker)
+    def ingest_actor_set_baked(self, product, worker):
+        from smks_studio.flow.burrow.products.maya.baked import MayaSetActorAnimBaked
+        for set_alembic in product.set_alembics.mapped_items():
+            if isinstance(set_alembic, MayaSetActorAnimBaked):
+                parent = self.make_parent_object_from_set_alembic(set_alembic)
+                self.ingest_actor_anim_baked(set_alembic, parent, worker)
+            else:
+                self.ingest_actor_gpu_baked(set_alembic, worker)
 
-        elif type(product) in (MayaActorGPUBaked, MayaSetActorGPUBaked):
-            self.ingest_actor_gpu_baked(product, worker)
-
-        elif type(product) is MayaActorSetBaked:
-            for set_alembic in product.set_alembics.mapped_items():
-                self.ingest_product(set_alembic, worker)
-
-    def ingest_actor_anim_baked(self, product, worker):
+    def ingest_actor_anim_baked(self, product, parent, worker):
         import os
         from smks_studio.flow.burrow.project.asset import CameraAsset
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -285,8 +288,6 @@ class MayaPreLightingWork(MayaWork):
         # Check if a corresponding render actor exists in inputs
 
         asset = product.asset_from.get()
-
-        parent = self.make_parent_object_from_product(product)
 
         if not isinstance(product.asset_from.get(), CameraAsset):
             render_actor = asset.get_render_actor()
@@ -316,10 +317,14 @@ class MayaPreLightingWork(MayaWork):
             # Get all objects from the namespace recursively (also gets children namespaces)
             maya_utils.cmds.namespace(setNamespace=namespace)
             maya_utils.cmds.namespace(relativeNames=True)
-            objs = maya_utils.cmds.ls("*", recursive=True, type="transform")
+
+            objs = maya_utils.cmds.ls("*", recursive=True, type="mesh")
+            objs = [maya_utils.cmds.listRelatives(obj, p=True)[0]
+                    for obj in objs if maya_utils.cmds.listRelatives(obj, p=True)]
+            objs = ["{}:{}".format(namespace, obj) for obj in objs]
+
             maya_utils.cmds.namespace(setNamespace=':')
             maya_utils.cmds.namespace(relativeNames=False)
-            objs = ["{}:{}".format(namespace, i) for i in objs]
 
             maya_utils.merge_alembic(
                 product_path,
@@ -330,6 +335,7 @@ class MayaPreLightingWork(MayaWork):
                 ),
                 worker=worker
             )
+
         else:
             maya_utils.ensure_reference(
                 product.get_direct_read_path(),
@@ -348,7 +354,7 @@ class MayaPreLightingWork(MayaWork):
         # Then we parent the actor renders to their gpu alembic group and voila !
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
+        from smks_studio.flow.burrow.products.maya.baked import MayaSetActorGPUBaked
         actor_roots_dict = {}
         for asset_ref in product.assets.mapped_items():
             render_actor = asset_ref.ref.get().get_render_actor()
@@ -365,8 +371,10 @@ class MayaPreLightingWork(MayaWork):
             render_actor_roots = maya_utils.roots_of(
                 maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
             )
-
-            parent = self.make_parent_object_from_product(asset_ref)
+            if isinstance(product, MayaSetActorGPUBaked):
+                parent = self.make_parent_object_from_set_alembic(product)
+            else:
+                parent = self.make_parent_object_from_asset_ref(asset_ref)
             actor_roots_dict[namespace] = {"roots": set(render_actor_roots), "parent": parent}
 
         maya_utils.import_alembic(product.get_direct_read_path())
@@ -376,9 +384,27 @@ class MayaPreLightingWork(MayaWork):
                 maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
             )
             namespace_content = set(namespace_content)
-            namespace_gpu_root = list(namespace_content - namespace_dict["roots"])[0]
+            try:
+                namespace_gpu_root = list(namespace_content - namespace_dict["roots"])[0]
+            except IndexError:
+                raise RuntimeError("An error occurred, please open the animation scene, "
+                                   "publish/validate it and redo the exports\n"
+                                   "If it persists, contact support.")
             maya_utils.cmds.parent(namespace_dict["roots"], namespace_gpu_root, r=True)
-            maya_utils.cmds.parent(namespace_gpu_root, namespace_dict["parent"])
+            if namespace_dict["parent"]:
+                maya_utils.cmds.parent(namespace_gpu_root, namespace_dict["parent"])
+
+    def make_parent_object_from_asset_ref(self, asset_ref):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        asset = asset_ref.ref.get()
+        group = ("ASSETS", asset.ASSET_SHORT_TYPE, asset.name())
+        return maya_utils.make_transforms("|".join(group))
+
+    def make_parent_object_from_set_alembic(self, set_alembic):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        asset = set_alembic._parent.asset_from.get()
+        group = ("ASSETS", asset.ASSET_SHORT_TYPE, asset.name())
+        return maya_utils.make_transforms("|".join(group))
 
 
 class MayaLightingRenderSubmitGroup(MayaRenderSubmitGroup):
@@ -459,7 +485,7 @@ class MayaLightingWork(MayaPreLightingWork):
         pre_lighting_task = self._shot.get_task_of_type(MayaPreLightingTask)
         pre_lighting_work = pre_lighting_task.get_work_of_type(MayaPreLightingWork)
         pre_lighting_input = self._task.inputs.add_input_from_work(pre_lighting_work)
-        pre_lighting_input.namespace.set(pre_lighting_input.name())
+        pre_lighting_input.namespace.set(MayaPreLightingTask.TASK_SHORT_TYPE)
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -476,7 +502,7 @@ class MayaLightingWork(MayaPreLightingWork):
             product = input.product.get()
             if isinstance(product, MayaWork):
                 from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-                maya_utils.add_reference(product.get_direct_read_path())
+                maya_utils.add_reference(product.get_direct_read_path(), namespace=input.namespace.get())
 
     def on_validate(self, file):
         super(MayaLightingWork, self).on_validate(file)

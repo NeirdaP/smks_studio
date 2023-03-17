@@ -2,6 +2,7 @@ from kabaret import flow
 
 from smks_studio.flow.burrow.project.casting import Casting
 from smks_studio.flow.burrow.project.entity import EntityWithMontage
+from smks_studio.flow.burrow.project.asset import ActorizationTask
 from smks_studio.flow.burrow.project.set.set_dress import SetDressTask
 from smks_studio.flow.burrow.project.set.lighting import MayaPreLightingSetTask
 from smks_studio.flow.burrow.project.shot import MayaPreLightingTask, MayaLightingTask
@@ -31,8 +32,9 @@ class Set(EntityWithMontage):
 
     TASKS_ORDER = {
         SetDressTask: 50,
-        MayaPreLightingTask: 55,
+        MayaPreLightingSetTask: 55,
         MayaLightingTask: 60,
+        ActorizationTask: 70
     }
 
     casting = flow.Child(SetCasting).ui(show_filter=True)
@@ -66,6 +68,12 @@ class Set(EntityWithMontage):
     def available_task_types(self):
         return self.task_types
 
+    def get_bake_output_set_name(self):
+        from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
+        return "{}{}".format(self.name(), MayaAlembicBaked.SET_SUFFIX)
+
+    def get_bksn_set_name(self):
+        return "{}_BKSN".format(self.name())
 
 class AddSet(AddTask):
     ICON = "add"
@@ -109,3 +117,6 @@ class Sets(Tasks):
         return {
             Set.TYPENAME: Set,
         }
+
+    def _fill_row_style(self, style, task, row):
+        style["Title_icon"] = ("icons.flow", task.ICON)
