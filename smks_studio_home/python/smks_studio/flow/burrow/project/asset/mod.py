@@ -290,9 +290,10 @@ class MayaSmoothedModAlembic(MayaModAlembic):
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         super().pre_configure_scene(job, worker)
-        maya_utils.cmds.polySmooth(self.get_objects_to_export(), divisions=2)
 
         for obj in self.get_objects_to_export():
+            print("AAAAAAAAAAAAAAAAAA")
+            print(obj)
             maya_utils.cmds.polySmooth(obj, divisions=1)
 
 
