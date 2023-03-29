@@ -291,7 +291,7 @@ class MayaSmoothedModAlembic(MayaModAlembic):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         super().pre_configure_scene(job, worker)
 
-        for obj in self.get_objects_to_export():
+        for obj in maya_utils.filter_objects(self.get_objects_to_export(), object_types=["mesh"]):
             maya_utils.cmds.polySmooth(
                 obj, mth=0, sdt=2, ovb=1, ofb=3, ofc=0, ost=0, ocr=0, dv=1, bnr=1,
                 c=1, kb=1, ksb=1, khe=1, kt=1, kmb=1, suv=1, peh=0, sl=1, dpe=1,
