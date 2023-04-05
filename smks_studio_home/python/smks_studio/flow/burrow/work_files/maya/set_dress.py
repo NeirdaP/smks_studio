@@ -3,11 +3,12 @@ from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.project.asset.rig import MayaGPUActor
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
-from smks_studio.flow.burrow.work_files.maya.anim import ShowActorsManager
+from smks_studio.flow.burrow.work_files.maya.anim import ShowActorsManager, UpdateInputsAction
 
 
 class MayaSetDressContext(MayaContext):
     actors_manager = flow.Child(ShowActorsManager)
+    update_inputs = flow.Child(UpdateInputsAction)
 
     def on_maya_save(self):
         self.get_work().update_actors_types_from_scene()
