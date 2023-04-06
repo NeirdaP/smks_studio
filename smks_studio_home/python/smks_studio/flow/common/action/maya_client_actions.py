@@ -810,6 +810,33 @@ class SetStatusToWipAction(SmksAction):
         self._context.status.set(self.root().project().admin.task_statuses.work_in_progress.get().upper())
 
 
+class SanityChecksAction(SmksAction):
+    ICON = "safety_helmet"
+    _context = flow.Parent()
+
+    def get_maya_window(self):
+        """
+        Get the main Maya window as a QtWidgets.QMainWindow instance
+        @return: QtWidgets.QMainWindow instance of the top level Maya windows
+        """
+        import shiboken2
+        import maya.OpenMayaUI as apiUI
+        from qtpy import QtWidgets
+
+        ptr = apiUI.MQtUtil.mainWindow()
+        if ptr is not None:
+            return shiboken2.wrapInstance(int(ptr), QtWidgets.QWidget)
+
+    def run(self, button):
+        from smks_studio_home.python.smks_studio.flow.common.action import sanity_check_view as SCView
+
+        maya_window = self.get_maya_window()
+        window_show = SCView.SanityChecksUI(maya_window)
+
+        window_show.show()
+        window_show.setFixedSize(window_show.size())
+
+
 class MayaContext(flow.Object):
     _work = flow.Parent()
     ICON = 'maya_tools'
@@ -820,6 +847,7 @@ class MayaContext(flow.Object):
     library = flow.Child(MayaLibraryView).ui(hidden=True)
     open_library = flow.Child(OpenLibraryBrowserAction)
     supa_save = flow.Child(MayaSupaSaveClientAction)
+    sanity_checks = flow.Child(SanityChecksAction)
 
     def get_child_relative_oid(self, relation):
         if relation is MayaContext.status:
