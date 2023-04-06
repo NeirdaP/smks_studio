@@ -12,8 +12,8 @@ def to_check_list():
             {"Shapes Names": shapes_names_fnc}
         ],
         "Topology": [
-            {"Triangles and Ngon": triangle_and_ngon_check_fnc},
-            {"Vertex with more than 5 edges": star_check_fnc}
+            {"Triangles / Ngons": triangle_and_ngon_check_fnc},
+            {"Stars": star_check_fnc}
         ]
     }
 
@@ -21,6 +21,9 @@ def to_check_list():
 
 
 def sets_output_fnc():
+    """
+    Check for existing and valid sets output.
+    """
     output_set = cmds.ls('*_output*', type="objectSet")
     if output_set is not None and not output_set:
         print("Output set doesn't exist")
@@ -36,6 +39,9 @@ def sets_output_fnc():
 
 
 def homonyms_fnc():
+    """
+    Check for similar object name in the scene.
+    """
     object_select = cmds.ls(long=True, geometry=True)
     short_name_nodes = [node.split("|")[-2] for node in object_select]
     duplicated = dict()
@@ -52,6 +58,9 @@ def homonyms_fnc():
 
 
 def shapes_names_fnc():
+    """
+    Checks for shapes that doesn't math the direct parent's name.
+    """
     shapes_select = cmds.ls(long=True, geometry=True)
     short_name_transforms = [node.split("|")[-2] for node in shapes_select]
     short_name_shapes = [node.split("|")[-1] for node in shapes_select]
@@ -68,7 +77,7 @@ def shapes_names_fnc():
 
 def triangle_and_ngon_check_fnc():
     """
-    Check for all mesh if faces are triangles or ngon
+    Check for all mesh if faces are triangles or Ngons.
     """
     all_mesh = cmds.ls(type="mesh", visible=True)
     triangle_set = pm.sets(name="triangle", empty=True, size=True)
@@ -83,18 +92,18 @@ def triangle_and_ngon_check_fnc():
     if triangle_number == 0:
         pm.delete(triangle_set)
     else:
-        print("there are " + str(triangle_number) + " triangles, please check the set")
+        print("There are " + str(triangle_number) + " triangles, please check the set")
     if ngon_number == 0:
         pm.delete(ngon_set)
     else:
-        print("there are " + str(ngon_number) + " ngons, please check the set")
+        print("There are " + str(ngon_number) + " Ngons, please check the set")
     if triangle_number + ngon_number == 0:
-        print("check ok")
+        print("Check OK")
 
 
 def triangles_in_a_mesh(set_name, mesh):
     """
-    Check all faces of a mesh and add in set which are triangles (only  edges)
+    Check all faces of a mesh and add in set which are triangles (only  edges).
     """
     result = 0
     cmds.select(mesh)
@@ -109,7 +118,7 @@ def triangles_in_a_mesh(set_name, mesh):
 
 def ngons_in_a_mesh(set_name, mesh):
     """
-    Check all faces of a mesh and add in set which are ngons (more than 4 edges)
+    Check all faces of a mesh and add in set which are Ngons (more than 4 edges).
     """
     result = 0
     cmds.select(mesh)
@@ -123,7 +132,7 @@ def ngons_in_a_mesh(set_name, mesh):
 
 def star_check_fnc():
     """
-    List of all vertices with 6 or more edges
+    List of all vertices bind to 6 or more edges.
     """
     all_mesh = cmds.ls(type="mesh", visible=True)
     stars_set = pm.sets(name="star", empty=True, size=True)
@@ -140,6 +149,6 @@ def star_check_fnc():
 
     if star_number == 0:
         pm.delete(stars_set)
-        print("check ok")
+        print("Check OK")
     else:
-        print("there are " + str(star_number) + " stars, please check the set")
+        print("There are " + str(star_number) + " stars, please check the set")
