@@ -48,20 +48,3 @@ class SanityChecksUI(QtWidgets.QDialog):
 
     def _on_button_clicked(self):
         self._checks_exec()
-
-
-# def get_maya_window():
-#     """
-#     Get the main Maya window as a QtWidgets.QMainWindow instance
-#     @return: QtWidgets.QMainWindow instance of the top level Maya windows
-#     """
-#     ptr = apiUI.MQtUtil.mainWindow()
-#     if ptr is not None:
-#         return shiboken2.wrapInstance(int(ptr), QtWidgets.QWidget)
-
-
-# maya_window = get_maya_window()
-# window_show = SanityChecksUI(maya_window)
-#
-# window_show.show()
-# window_show.setFixedSize(window_show.size())
