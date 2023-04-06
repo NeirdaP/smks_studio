@@ -92,11 +92,17 @@ def triangle_and_ngon_check_fnc():
     if triangle_number == 0:
         pm.delete(triangle_set)
     else:
-        print("There are " + str(triangle_number) + " triangles, please check the set")
+        print("There {is_are} {tris} triangle{s} in the scene, please check the set.".format(is_are="are" if triangle_number > 1 else "is",
+                                                                                             tris=triangle_number,
+                                                                                             s="s" if triangle_number > 1 else ""))
+
     if ngon_number == 0:
         pm.delete(ngon_set)
     else:
-        print("There are " + str(ngon_number) + " Ngons, please check the set")
+        print("There {is_are} {ngon} Ngon{s} in the scene, please check the set.".format(is_are="are" if ngon_number > 1 else "is",
+                                                                                         ngon=ngon_number,
+                                                                                         s="s" if ngon_number > 1 else ""))
+
     if triangle_number + ngon_number == 0:
         print("Check OK")
 
@@ -113,6 +119,7 @@ def triangles_in_a_mesh(set_name, mesh):
         if (len(pm.polyInfo(fe=True)[0].split()) - 2) == 3:
             set_name.add(face)
             result = result + 1
+
     return result
 
 
@@ -128,7 +135,9 @@ def ngons_in_a_mesh(set_name, mesh):
         if (len(pm.polyInfo(fe=True)[0].split()) - 2) > 4:
             set_name.add(face)
             result = result + 1
+
     return result
+
 
 def star_check_fnc():
     """
@@ -151,4 +160,6 @@ def star_check_fnc():
         pm.delete(stars_set)
         print("Check OK")
     else:
-        print("There are " + str(star_number) + " stars, please check the set")
+        print("There {is_are} {star} star{s} in the scene, please check the set.".format(is_are="are" if star_number > 1 else "is",
+                                                                                         star=star_number,
+                                                                                         s="s" if star_number > 1 else ""))
