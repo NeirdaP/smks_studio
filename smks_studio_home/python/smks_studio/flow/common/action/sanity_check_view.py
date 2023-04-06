@@ -1,6 +1,4 @@
-import shiboken2
 from qtpy import QtWidgets
-import maya.OpenMayaUI as apiUI
 from smks_studio_home.python.smks_studio.flow.common.action import sanity_check_model as SCModel
 
 
