@@ -1,4 +1,5 @@
 import maya.cmds as cmds
+import pymel.core as pm
 
 
 def to_check_list():
@@ -9,6 +10,9 @@ def to_check_list():
         "Nomenclature": [
             {"Homonyms": homonyms_fnc},
             {"Shapes Names": shapes_names_fnc}
+        ],
+        "Topology": [
+            {"Triangles and Ngon": triangle_and_ngon_check_fnc}
         ]
     }
 
@@ -59,3 +63,59 @@ def shapes_names_fnc():
 
     print(different)
     return different
+
+
+def triangle_and_ngon_check_fnc():
+    """
+    Check for all mesh if faces are triangles or ngon
+    """
+    all_mesh = cmds.ls(type="mesh", visible=True)
+    triangle_set = pm.sets(name="triangle", empty=True, size=True)
+    ngon_set = pm.sets(name="ngon", empty=True, size=True)
+    triangle_number = 0
+    ngon_number = 0
+
+    for mesh in all_mesh:
+        triangle_number = triangle_number + triangles(triangle_set, mesh)
+        ngon_number = ngon_number + ngons(ngon_set, mesh)
+
+    if triangle_number == 0:
+        pm.delete(triangle_set)
+    else:
+        print("there are " + str(triangle_number) + " triangles, please check the set")
+    if ngon_number == 0:
+        pm.delete(ngon_set)
+    else:
+        print("there are " + str(ngon_number) + " ngons, please check the set")
+    if triangle_number + ngon_number == 0:
+        print("check ok")
+
+
+def triangles_in_a_mesh(set_name, mesh):
+    """
+    Check all faces of a mesh and add in set which are triangles (only  edges)
+    """
+    result = 0
+    cmds.select(mesh)
+    for i in range(cmds.polyEvaluate(f=True)):
+        face = "{}.f[{}]".format(mesh, i)
+        cmds.select(face)
+        if (len(pm.polyInfo(fe=True)[0].split()) - 2) == 3:
+            set_name.add(face)
+            result = result + 1
+    return result
+
+
+def ngons_in_a_mesh(set_name, mesh):
+    """
+    Check all faces of a mesh and add in set which are ngons (more than 4 edges)
+    """
+    result = 0
+    cmds.select(mesh)
+    for i in range(cmds.polyEvaluate(f=True)):
+        face = "{}.f[{}]".format(mesh, i)
+        cmds.select(face)
+        if (len(pm.polyInfo(fe=True)[0].split()) - 2) > 4:
+            set_name.add(face)
+            result = result + 1
+    return result
