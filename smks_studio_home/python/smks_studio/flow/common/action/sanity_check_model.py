@@ -12,7 +12,8 @@ def to_check_list():
             {"Shapes Names": shapes_names_fnc}
         ],
         "Topology": [
-            {"Triangles and Ngon": triangle_and_ngon_check_fnc}
+            {"Triangles and Ngon": triangle_and_ngon_check_fnc},
+            {"Vertex with more than 5 edges": star_check_fnc}
         ]
     }
 
@@ -119,3 +120,26 @@ def ngons_in_a_mesh(set_name, mesh):
             set_name.add(face)
             result = result + 1
     return result
+
+def star_check_fnc():
+    """
+    List of all vertices with 6 or more edges
+    """
+    all_mesh = cmds.ls(type="mesh", visible=True)
+    stars_set = pm.sets(name="star", empty=True, size=True)
+    star_number = 0
+
+    for mesh in all_mesh:
+        cmds.select(mesh)
+        for i in range(cmds.polyEvaluate(f=True)):
+            vertex = "{}.vtx[{}]".format(mesh, i)
+            cmds.select(vertex)
+            if (len(pm.polyInfo(ve=True)[0].split()) - 2) > 5:
+                stars_set.add(vertex)
+                star_number = star_number + 1
+
+    if star_number == 0:
+        pm.delete(stars_set)
+        print("check ok")
+    else:
+        print("there are " + str(star_number) + " stars, please check the set")
