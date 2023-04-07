@@ -12,7 +12,8 @@ def to_check_list():
             {"Shapes Names": shapes_names_fnc}
         ],
         "Topology": [
-            {"Triangles / Ngons": triangles_and_ngons_fnc},
+            {"Triangle": triangle_fnc},
+            {"Ngon": ngon_fnc},
             {"Stars": stars_fnc}
         ]
     }
@@ -75,29 +76,56 @@ def shapes_names_fnc():
     return different
 
 
-def triangles_and_ngons_fnc():
+def triangle_fnc():
     """
-    Check for all mesh if faces are triangles or Ngons.
+    Check all faces of a mesh and add in set which are triangles.
     """
     all_mesh = cmds.ls(type="mesh", visible=True)
-    triangle_set = pm.sets(name="triangle", empty=True, size=True)
-    ngon_set = pm.sets(name="ngon", empty=True, size=True)
+    triangle_set = pm.sets(name="check_triangle", empty=True, size=True)
     triangle_number = 0
+
+    for mesh in all_mesh:
+        result = 0
+        cmds.select(mesh)
+        for i in range(cmds.polyEvaluate(f=True)):
+            face = "{}.f[{}]".format(mesh, i)
+            cmds.select(face)
+            if (len(pm.polyInfo(fe=True)[0].split()) - 2) == 3:
+                triangle_set.add(face)
+                result = result + 1
+        triangle_number = triangle_number + result
+
+    if triangle_number == 0:
+        print("Check OK")
+        pm.delete(triangle_set)
+    else:
+        print("There {is_are} {tris} triangle{s} in the scene, please check the set.".format(
+            is_are="are" if triangle_number > 1 else "is",
+            tris=triangle_number,
+            s="s" if triangle_number > 1 else ""))
+
+
+def ngon_fnc():
+    """
+    Check all faces of a mesh and add in set which are ngons (more than 4 edges).
+    """
+    all_mesh = cmds.ls(type="mesh", visible=True)
+    ngon_set = pm.sets(name="check_ngon", empty=True, size=True)
     ngon_number = 0
 
     for mesh in all_mesh:
-        triangle_number = triangle_number + triangles_fnc(triangle_set, mesh)
-        ngon_number = ngon_number + ngons_fnc(ngon_set, mesh)
-
-    if triangle_number == 0:
-        pm.delete(triangle_set)
-    else:
-        print("There {is_are} {tris} triangle{s} in the scene,"
-              "please check the set.".format(is_are="are" if triangle_number > 1 else "is",
-                                             tris=triangle_number,
-                                             s="s" if triangle_number > 1 else ""))
+        result = 0
+        cmds.select(mesh)
+        for i in range(cmds.polyEvaluate(f=True)):
+            face = "{}.f[{}]".format(mesh, i)
+            cmds.select(face)
+            if (len(pm.polyInfo(fe=True)[0].split()) - 2) > 4:
+                ngon_set.add(face)
+                result = result + 1
+        ngon_number = ngon_number + result
 
     if ngon_number == 0:
+        print("Check OK")
         pm.delete(ngon_set)
     else:
         print("There {is_are} {ngon} Ngon{s} in the scene,"
@@ -105,48 +133,13 @@ def triangles_and_ngons_fnc():
                                              ngon=ngon_number,
                                              s="s" if ngon_number > 1 else ""))
 
-    if triangle_number + ngon_number == 0:
-        print("Check OK")
-
-
-def triangles_fnc(set_name, mesh):
-    """
-    Check all faces of a mesh and add in set which are triangles (only  edges).
-    """
-    result = 0
-    cmds.select(mesh)
-    for i in range(cmds.polyEvaluate(f=True)):
-        face = "{}.f[{}]".format(mesh, i)
-        cmds.select(face)
-        if (len(pm.polyInfo(fe=True)[0].split()) - 2) == 3:
-            set_name.add(face)
-            result = result + 1
-
-    return result
-
-
-def ngons_fnc(set_name, mesh):
-    """
-    Check all faces of a mesh and add in set which are Ngons (more than 4 edges).
-    """
-    result = 0
-    cmds.select(mesh)
-    for i in range(cmds.polyEvaluate(f=True)):
-        face = "{}.f[{}]".format(mesh, i)
-        cmds.select(face)
-        if (len(pm.polyInfo(fe=True)[0].split()) - 2) > 4:
-            set_name.add(face)
-            result = result + 1
-
-    return result
-
 
 def stars_fnc():
     """
     List of all vertices bind to 6 or more edges.
     """
     all_mesh = cmds.ls(type="mesh", visible=True)
-    stars_set = pm.sets(name="star", empty=True, size=True)
+    stars_set = pm.sets(name="check_star", empty=True, size=True)
     star_number = 0
 
     for mesh in all_mesh:
