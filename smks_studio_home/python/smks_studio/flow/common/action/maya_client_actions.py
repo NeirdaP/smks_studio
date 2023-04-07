@@ -828,7 +828,7 @@ class SanityChecksAction(SmksAction):
             return shiboken2.wrapInstance(int(ptr), QtWidgets.QWidget)
 
     def run(self, button):
-        from smks_studio_home.python.smks_studio.flow.common.action import sanity_check_view as SCView
+        from smks_studio.flow.common.action import sanity_check_view as SCView
 
         maya_window = self.get_maya_window()
         window_show = SCView.SanityChecksUI(maya_window)
