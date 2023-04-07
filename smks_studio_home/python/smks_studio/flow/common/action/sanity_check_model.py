@@ -46,13 +46,24 @@ def homonyms_fnc():
     object_select = cmds.ls(long=True, geometry=True)
     short_name_nodes = [node.split("|")[-2] for node in object_select]
     duplicated = dict()
+    set_name = "check_homonyms"
+
+    if pm.objExists(set_name):
+        pm.delete(set_name)
+    homonyms_set = pm.sets(name=set_name, empty=True)
 
     for transforms in range(len(object_select)):
         index = short_name_nodes[transforms]
         if short_name_nodes.count(index) > 1:
             if not duplicated.get(index, None):
                 duplicated[index] = list()
-            duplicated[index].append(object_select[transforms])
+            duplicated[index].append(pm.PyNode(object_select[transforms]))
+
+    if not duplicated:
+        pm.delete(homonyms_set)
+    else:
+        for object in duplicated.values():
+            homonyms_set.add(object)    # TODO: Split list of dict
 
     print(duplicated)
     return duplicated
