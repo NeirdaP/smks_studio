@@ -92,16 +92,18 @@ def triangles_and_ngons_fnc():
     if triangle_number == 0:
         pm.delete(triangle_set)
     else:
-        print("There {is_are} {tris} triangle{s} in the scene, please check the set.".format(is_are="are" if triangle_number > 1 else "is",
-                                                                                             tris=triangle_number,
-                                                                                             s="s" if triangle_number > 1 else ""))
+        print("There {is_are} {tris} triangle{s} in the scene,"
+              "please check the set.".format(is_are="are" if triangle_number > 1 else "is",
+                                             tris=triangle_number,
+                                             s="s" if triangle_number > 1 else ""))
 
     if ngon_number == 0:
         pm.delete(ngon_set)
     else:
-        print("There {is_are} {ngon} Ngon{s} in the scene, please check the set.".format(is_are="are" if ngon_number > 1 else "is",
-                                                                                         ngon=ngon_number,
-                                                                                         s="s" if ngon_number > 1 else ""))
+        print("There {is_are} {ngon} Ngon{s} in the scene,"
+              "please check the set.".format(is_are="are" if ngon_number > 1 else "is",
+                                             ngon=ngon_number,
+                                             s="s" if ngon_number > 1 else ""))
 
     if triangle_number + ngon_number == 0:
         print("Check OK")
@@ -160,6 +162,7 @@ def stars_fnc():
         pm.delete(stars_set)
         print("Check OK")
     else:
-        print("There {is_are} {star} star{s} in the scene, please check the set.".format(is_are="are" if star_number > 1 else "is",
-                                                                                         star=star_number,
-                                                                                         s="s" if star_number > 1 else ""))
+        print("There {is_are} {star} star{s} in the scene,"
+              "please check the set.".format(is_are="are" if star_number > 1 else "is",
+                                             star=star_number,
+                                             s="s" if star_number > 1 else ""))
