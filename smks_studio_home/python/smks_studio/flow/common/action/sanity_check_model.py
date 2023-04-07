@@ -12,8 +12,8 @@ def to_check_list():
             {"Shapes Names": shapes_names_fnc}
         ],
         "Topology": [
-            {"Triangles / Ngons": triangle_and_ngon_check_fnc},
-            {"Stars": star_check_fnc}
+            {"Triangles / Ngons": triangles_and_ngons_fnc},
+            {"Stars": stars_fnc}
         ]
     }
 
@@ -75,7 +75,7 @@ def shapes_names_fnc():
     return different
 
 
-def triangle_and_ngon_check_fnc():
+def triangles_and_ngons_fnc():
     """
     Check for all mesh if faces are triangles or Ngons.
     """
@@ -86,8 +86,8 @@ def triangle_and_ngon_check_fnc():
     ngon_number = 0
 
     for mesh in all_mesh:
-        triangle_number = triangle_number + triangles_in_a_mesh(triangle_set, mesh)
-        ngon_number = ngon_number + ngons_in_a_mesh(ngon_set, mesh)
+        triangle_number = triangle_number + triangles_fnc(triangle_set, mesh)
+        ngon_number = ngon_number + ngons_fnc(ngon_set, mesh)
 
     if triangle_number == 0:
         pm.delete(triangle_set)
@@ -107,7 +107,7 @@ def triangle_and_ngon_check_fnc():
         print("Check OK")
 
 
-def triangles_in_a_mesh(set_name, mesh):
+def triangles_fnc(set_name, mesh):
     """
     Check all faces of a mesh and add in set which are triangles (only  edges).
     """
@@ -123,7 +123,7 @@ def triangles_in_a_mesh(set_name, mesh):
     return result
 
 
-def ngons_in_a_mesh(set_name, mesh):
+def ngons_fnc(set_name, mesh):
     """
     Check all faces of a mesh and add in set which are Ngons (more than 4 edges).
     """
@@ -139,7 +139,7 @@ def ngons_in_a_mesh(set_name, mesh):
     return result
 
 
-def star_check_fnc():
+def stars_fnc():
     """
     List of all vertices bind to 6 or more edges.
     """
