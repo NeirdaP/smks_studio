@@ -1,5 +1,5 @@
 from qtpy import QtWidgets
-from smks_studio_home.python.smks_studio.flow.common.action import sanity_check_model as SCModel
+from smks_studio.flow.common.action import sanity_check_model as SCModel
 
 
 class SanityChecksUI(QtWidgets.QDialog):
