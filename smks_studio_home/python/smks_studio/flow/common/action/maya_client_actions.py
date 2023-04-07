@@ -811,7 +811,7 @@ class SetStatusToWipAction(SmksAction):
 
 
 class SanityChecksAction(SmksAction):
-    ICON = "clipboard"
+    ICON = "check"
     _context = flow.Parent()
 
     def get_maya_window(self):
