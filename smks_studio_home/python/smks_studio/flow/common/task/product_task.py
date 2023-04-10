@@ -368,12 +368,18 @@ class ProductTask(Task):
         return None
 
     def available_product_types(self):
+        """
+        :return: list of products which can be generated in this task
+        """
         return self.AVAILABLE_PRODUCT_TYPES
 
     def get_default_product_type(self):
         return None
 
     def available_work_types(self):
+        """
+        List of usable work type for this task
+        """
         return self.AVAILABLE_FILE_TYPES
 
     def get_default_work_type(self, for_basename=''):
