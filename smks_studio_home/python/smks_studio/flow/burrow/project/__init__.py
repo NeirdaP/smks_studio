@@ -176,7 +176,11 @@ class HookScript(File):
     def get_product_types(self):
         return self.product_types.get()
 
-    def apply(self, flow_object):
+    def apply(self, flow_object, **extra_variables):
+        """
+        :param flow_object: flow object in which we apply the hook
+        :param extra_variables: extra variables for the script
+        """
         script_filename = self.get_direct_read_path()
         if not os.path.isfile(script_filename):
             return
@@ -186,11 +190,9 @@ class HookScript(File):
             flow_object=flow_object,
             project=self.root().project()
         )
-        try:
-            exec(open(script_filename).read(), namespace, namespace)
-        except:
-            import traceback
-            traceback.print_exc()
+        if extra_variables:
+            namespace.update(extra_variables)
+        exec(open(script_filename).read(), namespace, namespace)
 
 
 class AddHookAction(SmksAction):
