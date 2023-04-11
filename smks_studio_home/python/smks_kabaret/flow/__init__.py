@@ -490,8 +490,14 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     USER_RESTRICTION = None
 
     help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
-    message = flow.SessionParam().ui(editor="label", wrap=True).ui(editable=False, label='',
-                                                                   tooltip='')
+
+    message = flow.SessionParam()\
+        .ui(editor='label', wrap=True)\
+        .ui(editable=False, label='', tooltip='')
+
+    _post_action_message = flow.SessionParam("")\
+        .ui(editor='label', wrap=True)\
+        .ui(editable=False, label='', tooltip='')
 
     @classmethod
     def make_button(cls, run_oid="run", button_text="Run", button_icon="",
@@ -599,6 +605,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
                 child._mng.value_store._db.delete(child._mng.value_store._key(child.oid()))
 
     def needs_dialog(self):
+        self._post_action_message.set("")
         return bool(self.DEFAULT_MESSAGE)
 
     def unit_test(self):
@@ -652,7 +659,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         set a formatted string to the `message` param
         """
         from smks_studio.utils.html_parse import error_message
-        self.message.set(error_message(message))
+        self._post_action_message.set(error_message(message))
         return self.get_result(close=False)
 
     def set_warning_message(self, message, solution=""):
@@ -661,7 +668,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         you can set a second parameter to indicate how to tackle the warning
         """
         from smks_studio.utils.html_parse import warning_message
-        self.message.set("%s<br/><b>%s</b>" % (warning_message(message), solution))
+        self._post_action_message.set("%s<br/><b>%s</b>" % (warning_message(message), solution))
 
 
 class AddItemAction(flow.Action):
