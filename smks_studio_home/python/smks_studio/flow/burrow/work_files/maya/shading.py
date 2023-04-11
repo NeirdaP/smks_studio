@@ -25,23 +25,27 @@ class MayaShadingWork(MayaWork):
         # Also add inputs from asset's kit
         for asset in self._asset.casting.mapped_items():
             casted = asset.casted.get()
-            self.add_inputs_from_asset(casted, asset.namespace.get())
+            self.add_inputs_from_asset(asset=casted, namespace=asset.namespace.get(), worker=worker)
 
-    def add_inputs_from_asset(self, asset, namespace=""):
+    def add_inputs_from_asset(self, asset, worker, namespace=""):
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
         from smks_studio.flow.burrow.project.asset.rig import RigTask, MayaAdditionalOutputAlembic, \
             MayaPosingOutputAlembic
         from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask, MayaRenderActor
         if asset is not self.asset:
-            # Add Render Actor if it exists, else add mod and rig outputs
+            # Add Render Actor of asset
             shading_task = asset.get_task_of_type(MayaShadingTask)
-            if shading_task:
-                render_actor = shading_task.get_product_of_type(MayaRenderActor)
-                if render_actor:
-                    input_name = "{}_{}".format(namespace, MayaRenderActor.TYPENAME)
-                    render_actor_input = self.get_task().inputs.add_input_from_product(render_actor, input_name)
-                    render_actor_input.namespace.set(namespace)
-                    return
+            if not shading_task:
+                worker.warning("Render Actor does not exist for asset {}".format(asset.name()))
+                return
+            render_actor = shading_task.get_product_of_type(MayaRenderActor)
+            if not render_actor:
+                worker.warning("Render Actor does not exist for asset {}".format(asset.name()))
+                return
+            input_name = "{}_{}".format(namespace, MayaRenderActor.TYPENAME)
+            render_actor_input = self.get_task().inputs.add_input_from_product(render_actor, input_name)
+            render_actor_input.namespace.set(namespace)
+            return
 
         # Add Mod Alembic from Mod Task (mandatory)
         mod_task = asset.get_task_of_type(ModTask, create=True)
