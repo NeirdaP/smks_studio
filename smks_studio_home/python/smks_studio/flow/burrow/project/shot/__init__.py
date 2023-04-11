@@ -2042,7 +2042,7 @@ class AddShot(AddTask):
 
 
 class AddMultiShots(AddShot):
-    ICON = 'add'
+    ICON = 'multi_add'
 
     _shots = flow.Parent()
 
