@@ -574,6 +574,13 @@ def export_scene(file_path, objects=None, keep_reference=True, messager=None):
                   preserveReferences=keep_reference)
 
 
+def set_namespace(objects, namespace):
+    if not cmds.namespace(exists=namespace):
+        cmds.namespace(add=namespace)
+    for o in objects:
+        cmds.rename(o, "{}:{}".format(namespace, o.rsplit(':', 1)[-1]))
+
+
 def reap_reference(namespace, rmv_namespace=True):
     ref = namespace
     if not ref.endswith('RN'):
@@ -895,9 +902,12 @@ def add_objects_to_set(objects, set_name, messager=None):
     add_selection_to_set(set_name, messager)
 
 
-def remove_objects_from_set(objects, set_name, messager=None):
-    cmds.select(objects)
-    remove_selection_from_set(set_name, messager)
+def remove_objects_from_set(objects, set_name):
+    try:
+        cmds.sets(objects, remove=set_name)
+    except TypeError as e:
+        if "No object" not in str(e):  # another error
+            raise
 
 
 def assert_selection_set_exists(selection_set_name, messager=None):
@@ -1977,15 +1987,13 @@ def add_selection_to_set(name, messager=None):
         cmds.sets(name=name)
 
 
-def remove_selection_from_set(name, messager=None):
-    messager = messager or print_message
-    messager('Ensuring the %s set exists.' % name)
+def remove_selection_from_set(name):
+    selected = cmds.ls(sl=True) or []
     try:
-        selected = cmds.ls(sl=True) or []
-        assert_selection_set_exists(name, messager)
         cmds.sets(selected, remove=name)
-    except:
-        cmds.sets(name=name)
+    except TypeError as e:
+        if "No object" not in str(e):  # another error
+            raise
 
 
 def repath_texture(new_texture_folder_path, messager):

@@ -9,6 +9,7 @@ from kabaret import flow
 
 # smks_studio.flow.organ imports
 from smks_kabaret.flow import SmksAction
+from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.attributes_json import (
     AttributesJsonProduct
@@ -57,8 +58,74 @@ class ShowLayoutPlayBlastManager(ShowPlayBlastManager):
         return self._asset.get_cameras()
 
 
+class ShotsChoiceValue(SmksMultiChoice):
+    _action = flow.Parent()
+
+    def unfiltered_choices(self):
+        return [shot.name() for shot in self._action._task.get_sequence_shots()]
+
+    def get_shots(self):
+        names = self.get()
+        return [shot for shot in self._action._task.get_sequence_shots() if shot.name() in names]
+
+
+class CommitToSplitAction(SmksAction):
+    _task = flow.Parent(4)
+
+    ICON = "stamp"
+
+    DEFAULT_MESSAGE = "This action brand the selected objects to make them available for split\n" \
+                      "You can select in which shots they should be present"
+    OK = "Commit"
+    OK_ALL = "Commit to All Shots"
+
+    shots = flow.Param([], ShotsChoiceValue)
+
+    def get_buttons(self):
+        return super().get_buttons() + [self.OK_ALL]
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        if button == self.CANCEL:
+            return
+        sequence = self._task.get_shot()
+
+        if button == self.OK_ALL:
+            shots = [sequence]
+        else:
+            shots = self.shots.get_shots()
+            if not shots:
+                self.logger.error("Please select at least one shot or click in '{}'".format(
+                    self.OK_ALL
+                ))
+                return self.get_result(close=False)
+
+        sets = []
+
+        for shot in self._task.get_sequence_shots() + [sequence]:
+            utils.remove_selection_from_set(shot.name())
+        for shot in shots:
+            utils.add_selection_to_set(shot.name())
+            sets.append(shot.name())
+
+        sets_names = ','.join(sets[:-1])
+        if len(sets_names) > 1:
+            sets_names += "and {}".format(sets_names[-1])
+        else:
+            sets_names = sets[0]
+
+        self.message.set("Selection has been added into {}".format(sets_names))
+
+        return self.get_result(close=False)
+
+
 class MayaLayoutContext(BaseMayaContextTools):
+
     playblast_manager = flow.Child(ShowLayoutPlayBlastManager).ui(label="Supa Blast Manager")
+    pull_range = flow.Child(flow.Action).ui(hidden=True)
+    push_range = flow.Child(flow.Action).ui(hidden=True)
+    commit_to_split = flow.Child(CommitToSplitAction)
 
 
 class MayaLayoutWork(BaseMayaAnimWork):
