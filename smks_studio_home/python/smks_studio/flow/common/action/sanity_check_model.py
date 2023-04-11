@@ -62,8 +62,9 @@ def homonyms_fnc():
     if not duplicated:
         pm.delete(homonyms_set)
     else:
-        for object in duplicated.values():
-            homonyms_set.add(object)    # TODO: Split list of dict
+        for object_list in duplicated.values():
+            for item in object_list:
+                homonyms_set.add(item)
 
     print(duplicated)
     return duplicated
@@ -77,11 +78,22 @@ def shapes_names_fnc():
     short_name_transforms = [node.split("|")[-2] for node in shapes_select]
     short_name_shapes = [node.split("|")[-1] for node in shapes_select]
     different = list()
+    set_name = "check_shapes_names"
+
+    if pm.objExists(set_name):
+        pm.delete(set_name)
+    shapes_names_set = pm.sets(name=set_name, empty=True)
 
     for transform in short_name_transforms:
         transform_to_shape = "{}Shape".format(transform)
         if short_name_shapes[short_name_transforms.index(transform)] != transform_to_shape:
             different.append(shapes_select[short_name_transforms.index(transform)])
+
+    if not different:
+        pm.delete(shapes_names_set)
+    else:
+        for item in different:
+            shapes_names_set.add(item)
 
     print(different)
     return different
