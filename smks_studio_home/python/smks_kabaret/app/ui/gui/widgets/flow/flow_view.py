@@ -103,7 +103,7 @@ class SmksFlowPage(FlowPage):
             if oid:
                 try:
                     self._navigator.goto(oid)
-                except (ImportError, KeyError) as e:
+                except (ImportError, KeyError, TypeError) as e:
                     logging.getLogger("kabaret.smks_studio.gui").debug(
                         "GOTO: {}".format(e)
                     )
