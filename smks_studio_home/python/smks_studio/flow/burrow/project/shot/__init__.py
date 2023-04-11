@@ -45,6 +45,16 @@ from ..entity import EntityWithMontage
 class ShotTasks(Tasks):
     _shots = flow.Parent()
 
+    TASK_COLORS = {
+        LayoutTask.TYPENAME: (133, 66, 66, 255),
+        AnimTask.TYPENAME: (155, 134, 69, 255),
+        GroomShotTask.TYPENAME: (69, 155, 69, 255),
+        FXTask.TYPENAME: (69, 130, 155, 255),
+        MayaPreLightingTask.TYPENAME: (91, 69, 155, 255),
+        MayaLightingTask.TYPENAME: (155, 69, 154, 255),
+        CompTask.TYPENAME: (133, 66, 91, 255)
+    }
+
     def columns(self):
         return ["Title"]
 
@@ -69,7 +79,7 @@ class ShotTasks(Tasks):
         return self._shots
 
 
-class ExtraResources(Browser):
+class ShotSourcesFolder(Browser):
     _shot = flow.Parent()
 
     def get_root_path(self):
@@ -409,12 +419,12 @@ class Shot(EntityWithMontage):
         AnimTask: 40,
         ConfoAnimTask: 50,
         GroomShotTask: 53,
+        FXTask: 54,
         MayaPreLightingTask: 55,
         BlenderLightingTask: 60,
         MayaLightingTask: 60,
         CompTask: 70,
         PolishTask: 85,
-        FXTask: 65
     }
 
     SHOT_TYPE = 'Shot'
@@ -426,6 +436,7 @@ class Shot(EntityWithMontage):
     _sequence = flow.Parent(2)
     _film = flow.Parent(4)
 
+    sources = flow.Child(ShotSourcesFolder)
     montage = flow.Child(Montage)  # type: Montage
     casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
@@ -433,9 +444,7 @@ class Shot(EntityWithMontage):
     connect = flow.Child(ConnectToProdTrackerAction)
     update_all_inputs = flow.Child(UpdateAllInputs)
     related_shots = flow.Child(ShotsFromRelatedSequence).ui(expanded=True)
-    extra_resources = flow.Child(ExtraResources)
     clone_shot = flow.Child(CloneShotAction)
-
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenShotProdTracker).ui(
@@ -823,7 +832,7 @@ class Shot(EntityWithMontage):
         return seq_shot_list
 
     def get_sounds(self):
-        extra_folder = self.extra_resources.path()
+        extra_folder = self.sources.path()
         sounds_list = []
         for root, dirs, files in os.walk(extra_folder):
             if 'anim' not in os.path.relpath(root, extra_folder).lower():
@@ -838,7 +847,7 @@ class Shot(EntityWithMontage):
         return sounds_list
 
     def get_all_sounds(self):
-        extra_folder = self.extra_resources.path()
+        extra_folder = self.sources.path()
         sounds_list = []
         for root, dirs, files in os.walk(extra_folder):
             if 'anim' not in os.path.relpath(root, extra_folder).lower():
@@ -1784,7 +1793,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
                             self._add_tasks_movies(task, to_copy)
 
                 if self.sounds.get():
-                    extra_folder = shot.extra_resources.path()
+                    extra_folder = shot.sources.path()
                     for root, dirs, files in os.walk(extra_folder):
                         if 'anim' not in os.path.relpath(root, extra_folder).lower():
                             continue
@@ -2734,7 +2743,7 @@ class Shots(Tasks):
                         shot = self.get_shot_from_filename(shots, file)
                         if shot:
                             if file_size(file_path) > 1000:
-                                path = shot.extra_resources.copy_file_here(file_path, "ANIM_SOUNDS")
+                                path = shot.sources.copy_file_here(file_path, "ANIM_SOUNDS")
                                 handled[file_path] = [path]
                             else:
                                 handled[file_path] = []
