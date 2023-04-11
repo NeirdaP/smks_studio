@@ -419,12 +419,12 @@ class Shot(EntityWithMontage):
         AnimTask: 40,
         ConfoAnimTask: 50,
         GroomShotTask: 53,
+        FXTask: 54,
         MayaPreLightingTask: 55,
         BlenderLightingTask: 60,
         MayaLightingTask: 60,
         CompTask: 70,
         PolishTask: 85,
-        FXTask: 65
     }
 
     SHOT_TYPE = 'Shot'
