@@ -45,7 +45,6 @@ class SplitJob(MayaLocalJob):
     _sequence = flow.Parent(5)
     destination = flow.Param(None, DestinationChoiceValue).ui(editable=False)
     split_only_shots = flow.Param(None).ui(editable=False)
-    skip_confo_blasts = flow.BoolParam().ui(editable=False)
 
     def get_environment_namespace(self):
         return "Maya", self._layout.get_environment_namespace()
@@ -84,6 +83,20 @@ class SplitJob(MayaLocalJob):
         sequence_blast.folder.copy_to(dst, first, last)
         blast_folder.do_publish("Split from Layout", also_validate=True)
 
+    def delete_unrelated_objects(self, shot_name):
+        import maya.cmds as cmds
+
+        to_delete = []
+        shot_lower = shot_name.lower()
+        seq_lower = self._sequence.name().lowser()
+        for obj in cmds.ls("*:*"):
+            namespace = obj.split(":", 1)[0]
+            lower_name = namespace.lower()
+            if shot_lower not in lower_name and seq_lower not in lower_name:
+                to_delete.append(obj)
+        if to_delete:
+            cmds.delete(to_delete)
+
     def run_job(self, worker):
         import maya.cmds as cmds
         import math
@@ -121,7 +134,7 @@ class SplitJob(MayaLocalJob):
         original_first, original_last = sequence.montage.get_scene_range()
         sequence_name = sequence.name()
 
-        utils.open_scene(layout_scene)
+        utils.open_scene(layout_scene, loadNoReferences=True)
 
         for shot in (cmds.sequenceManager(listShots=True) or []):
             cmds.lockNode(shot, l=False)
@@ -131,7 +144,7 @@ class SplitJob(MayaLocalJob):
             cmds.lockNode(object, l=False)
             cmds.delete(object)
 
-        utils.repath_all_with_smart_paths()
+        # utils.repath_all_with_smart_paths()
 
         reference_namespaces = set()
         for ref in cmds.ls(rf=True):
@@ -142,6 +155,7 @@ class SplitJob(MayaLocalJob):
         worker.message("Namespaces in layout: {}".format(reference_namespaces))
 
         for i, shot in enumerate(shots):
+            self.delete_unrelated_objects(shot.name())
             destination_task = shot.get_task_of_type(self.destination.get_task_type(), create=True)
 
             work = destination_task.default_work()
@@ -190,14 +204,7 @@ class SplitJob(MayaLocalJob):
                 worker.message("Waiting for previous blast: %s" % sleep_time)
                 blast_jobs[-1].wait(sleep_time)
 
-            if not self.skip_confo_blasts.get():
-                shot_blast = destination_task.get_product_of_type(MayaAnimBlastProduct, create=True)
-                worker.set_progress((i*2) + 2, nb_steps, 'Blast %s' % shot_blast.folder.path())
-                job = shot_blast.generate(force=True,
-                                          do_publish=True,
-                                          do_validate=True,
-                                          publish_message="Auto Blast from Split")
-                blast_jobs.append(job)
+            utils.open_scene(layout_scene, loadNoReferences=True)  # reopen original scene
 
         for job in blast_jobs:
             worker.message("Waiting for blast %s" % job.oid())

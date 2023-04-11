@@ -265,7 +265,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
 
     for namespace, to_load in references.items():
         if not to_load:
-            utils.unload_reference(namespace, messager)
+            utils.remove_reference(namespace, messager)
         else:
             try:
                 utils.ensure_reference(
