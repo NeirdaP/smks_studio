@@ -21,11 +21,21 @@ def to_check_list():
     return to_check
 
 
+def new_set(set_name):
+    """
+    Remove existing set and create an empty set
+    """
+    if pm.objExists(set_name):
+        pm.delete(set_name)
+    return pm.sets(name=set_name, empty=True)
+
+
 def sets_output_fnc():
     """
     Check for existing and valid sets output.
     """
-    output_set = cmds.ls('*_output*', type="objectSet")
+    output_set_name = '*_output*'
+    output_set = cmds.ls(output_set_name, type="objectSet")
     if output_set is not None and not output_set:
         print("Output set doesn't exist")
         return False
@@ -46,11 +56,8 @@ def homonyms_fnc():
     object_select = cmds.ls(long=True, geometry=True)
     short_name_nodes = [node.split("|")[-2] for node in object_select]
     duplicated = dict()
-    set_name = "check_homonyms"
 
-    if pm.objExists(set_name):
-        pm.delete(set_name)
-    homonyms_set = pm.sets(name=set_name, empty=True)
+    homonyms_set = new_set("check_homonyms")
 
     for transforms in range(len(object_select)):
         index = short_name_nodes[transforms]
@@ -78,11 +85,8 @@ def shapes_names_fnc():
     short_name_transforms = [node.split("|")[-2] for node in shapes_select]
     short_name_shapes = [node.split("|")[-1] for node in shapes_select]
     different = list()
-    set_name = "check_shapes_names"
 
-    if pm.objExists(set_name):
-        pm.delete(set_name)
-    shapes_names_set = pm.sets(name=set_name, empty=True)
+    shapes_names_set = new_set("check_shapes_names")
 
     for transform in short_name_transforms:
         transform_to_shape = "{}Shape".format(transform)
@@ -104,7 +108,7 @@ def triangle_fnc():
     Check all faces of a mesh and add in set which are triangles.
     """
     all_mesh = cmds.ls(type="mesh", visible=True)
-    triangle_set = pm.sets(name="check_triangle", empty=True, size=True)
+    triangle_set = new_set("check_triangle")
     triangle_number = 0
 
     for mesh in all_mesh:
@@ -133,7 +137,7 @@ def ngon_fnc():
     Check all faces of a mesh and add in set which are ngons (more than 4 edges).
     """
     all_mesh = cmds.ls(type="mesh", visible=True)
-    ngon_set = pm.sets(name="check_ngon", empty=True, size=True)
+    ngon_set = new_set("check_ngon")
     ngon_number = 0
 
     for mesh in all_mesh:
@@ -162,7 +166,7 @@ def stars_fnc():
     List of all vertices bind to 6 or more edges.
     """
     all_mesh = cmds.ls(type="mesh", visible=True)
-    stars_set = pm.sets(name="check_star", empty=True, size=True)
+    stars_set = new_set("check_star")
     star_number = 0
 
     for mesh in all_mesh:
