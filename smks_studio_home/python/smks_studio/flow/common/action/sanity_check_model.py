@@ -57,7 +57,7 @@ def homonyms_fnc():
         if short_name_nodes.count(index) > 1:
             if not duplicated.get(index, None):
                 duplicated[index] = list()
-            duplicated[index].append(pm.PyNode(object_select[transforms]))
+            duplicated[index].append(object_select[transforms])
 
     if not duplicated:
         pm.delete(homonyms_set)
