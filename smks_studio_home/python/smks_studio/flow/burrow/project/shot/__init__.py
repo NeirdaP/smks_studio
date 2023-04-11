@@ -45,6 +45,16 @@ from ..entity import EntityWithMontage
 class ShotTasks(Tasks):
     _shots = flow.Parent()
 
+    TASK_COLORS = {
+        LayoutTask.TYPENAME: (133, 66, 66, 255),
+        AnimTask.TYPENAME: (155, 134, 69, 255),
+        GroomShotTask.TYPENAME: (69, 155, 69, 255),
+        FXTask.TYPENAME: (69, 130, 155, 255),
+        MayaPreLightingTask.TYPENAME: (91, 69, 155, 255),
+        MayaLightingTask.TYPENAME: (155, 69, 154, 255),
+        CompTask.TYPENAME: (133, 66, 91, 255)
+    }
+
     def columns(self):
         return ["Title"]
 
