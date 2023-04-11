@@ -483,6 +483,8 @@ class MayaActor(MayaProduct):
     def post_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
+        
+        super().post_configure_scene(job, worker)
         self.fix_broken_textures()
         utils.fix_broken_shader()
         utils.unload_useless_plugins()

@@ -282,6 +282,9 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         self._current_view = None
         self.tool_bar = None
 
+        for h in list(self.logger.handlers[:-1]):
+            self.logger.removeHandler(h)
+
         try:
             os.makedirs(self.LOG_PATH)
         except OSError:

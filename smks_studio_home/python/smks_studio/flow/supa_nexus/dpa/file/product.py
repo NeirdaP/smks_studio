@@ -484,8 +484,17 @@ class Product(BaseProduct):
         return super(Product, self)._injection_provider(slot_name, default_type)
 
     def _apply_hooks(self, job, worker):
+        """
+        Apply custom hooks from common resources
+        """
         for hook in self.root().project().common_resources.hook_scripts.get_hooks(self):
-            hook.apply(self)
+            worker.message("Applying Hook {}".format(hook.path()))
+            try:
+                hook.apply(self, task=self.get_task(), asset=self.get_asset())
+            except Exception:
+                import traceback
+                worker.warning("Execution of Hook {} failed !".format(hook.name()))
+                worker.message(traceback.format_exc())
 
 
 class ExploreProductAction(ExploreEditAction):

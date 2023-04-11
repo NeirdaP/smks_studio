@@ -543,6 +543,7 @@ class MayaLayoutActor(MayaActor):
         worker.set_progress(8, 10, "Cleanup")
         self.delete_others(world_ctrls + cmds.ls("::c_rigAdd*"), meshes)
 
+        worker.set_progress(9, 10, "Post Configure")
         self.post_configure_scene(job, worker)
 
         worker.set_progress(9, 10, "Saving")

@@ -53,18 +53,8 @@ def register_products():
     Register default Product Types
     """
     from smks_studio.flow.common.task.product_task import ProductTask
-    from ..products.blender.texturing import BlenderTexturing
-    from ..products.images import TexturesFolderProduct
-    from ..products.maya import MayaProduct
-    from ..products.blender import BlenderProduct
-    from ..products.images.render import RenderProduct
     from .asset.rig import MayaAnimActor
-
-    ProductTask.register_product_file_class(BlenderTexturing)
-    ProductTask.register_product_file_class(TexturesFolderProduct)
-    ProductTask.register_product_file_class(RenderProduct)
-    ProductTask.register_product_file_class(MayaProduct)
-    ProductTask.register_product_file_class(BlenderProduct)
+    ProductTask.register_product_file_class(MayaAnimActor)
 
 
 class ProductsReferences(SmksMap):
@@ -186,7 +176,12 @@ class HookScript(File):
     def get_product_types(self):
         return self.product_types.get()
 
-    def apply(self, flow_object):
+    def apply(self, flow_object, **extra_variables):
+        """
+        Execute valid version of Hook
+        :param flow_object: flow object in which we apply the hook
+        :param extra_variables: extra variables for the script
+        """
         script_filename = self.get_direct_read_path()
         if not os.path.isfile(script_filename):
             return
@@ -196,11 +191,9 @@ class HookScript(File):
             flow_object=flow_object,
             project=self.root().project()
         )
-        try:
-            exec(open(script_filename).read(), namespace, namespace)
-        except:
-            import traceback
-            traceback.print_exc()
+        if extra_variables:
+            namespace.update(extra_variables)
+        exec(open(script_filename).read(), namespace, namespace)
 
 
 class AddHookAction(SmksAction):
@@ -240,6 +233,10 @@ class HookScriptsMap(SmksMap, FolderMixin):
         row['Summary'] = item.summary()
 
     def get_hooks(self, for_product):
+        """
+        get hook according to product type
+        :rtype: list[HookScript]
+        """
         hooks = []
         for hook in self.mapped_items():
             if for_product.type_name() in hook.get_product_types():
