@@ -923,6 +923,12 @@ class AddToAdditionalOutputAction(AddToSelectionSetAction):
         return self._scene.asset.get_additional_output_set_name()
 
 
+class AddToAdditionalAnimOutputAction(AddToSelectionSetAction):
+    def get_selection_set_name(self):
+        from smks_studio.flow.burrow.products.maya.baked import AdditionalAnimOutput
+        return AdditionalAnimOutput.SET_NAME
+
+
 class RemoveFromSetAction(SmksAction):
     ICON = 'selection_set_remove'
 
@@ -941,6 +947,13 @@ class RemoveFromSetAction(SmksAction):
 
     def get_selection_set_name(self):
         raise NotImplementedError()
+
+
+class RemoveFromAdditionalAnimOutputAction(RemoveFromSetAction):
+
+    def get_selection_set_name(self):
+        from smks_studio.flow.burrow.products.maya.baked import AdditionalAnimOutput
+        return AdditionalAnimOutput.SET_NAME
 
 
 class RemoveFromRenderActorAction(RemoveFromSetAction):
@@ -1346,16 +1359,16 @@ class PlayBlastPlayMovAction(QuickTime):
         return button
 
 
-class CreateAdditionalBksnClientAction(flow.Action):
+class CreateAdditionalAnimOutputAction(flow.Action):
     ICON = 'selection_set'
 
     def get_buttons(self):
-        self.message.set('This will create the ADDITIONAL_BKSN selection set if needed.')
+        self.message.set("This will create the additional_anim_output selection set if needed.")
         return ['Go']
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
-        rigging_anim.create_additional_bksn()
+        rigging_anim.create_additional_anim_output()
 
 
 class ShowPlayBlastManager(flow.Action):

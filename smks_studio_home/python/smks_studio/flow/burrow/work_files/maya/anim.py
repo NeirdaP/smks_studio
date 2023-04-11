@@ -12,7 +12,7 @@ from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClientAction, MayaContext, \
-    CreateAdditionalBksnClientAction, ShowPlayBlastManager
+    AddToAdditionalAnimOutputAction, RemoveFromAdditionalAnimOutputAction, ShowPlayBlastManager
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.file.versioning import PublishAll
 
@@ -398,7 +398,6 @@ class BaseMayaContextTools(MayaContext):
 
     pull_range = flow.Child(UpdateRangeClientAction)
     push_range = flow.Child(SaveRangeClientAction)
-    create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
     playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label="Supa Blast Manager")
     update_inputs = flow.Child(UpdateInputsAction)
     synchro_casting = flow.Child(SynchronizeCasting)
@@ -441,6 +440,9 @@ class BaseMayaContextTools(MayaContext):
 class BaseMayaAnimWork(MayaWork):
     _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
     _maya_context = flow.Child(BaseMayaContextTools)
+
+    def get_valid_versions(self):
+        return self.file.get_valid_versions()
 
     def get_maya_settings(self):
         settings = self._task.get_settings().maya.as_dict()
@@ -764,6 +766,8 @@ class BaseMayaAnimWork(MayaWork):
 
 class MayaAnimContext(BaseMayaContextTools):
     supa_save = indexed_relation(flow.Child(AnimSupaSave), 6)
+    add_to_additional = flow.Child(AddToAdditionalAnimOutputAction)
+    remove_from_additional = flow.Child(RemoveFromAdditionalAnimOutputAction)
 
     def on_maya_save(self):
         self.get_work().update_actors_types_from_scene()

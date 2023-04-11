@@ -235,7 +235,7 @@ class MayaPreLightingWork(MayaWork):
         """
         from smks_studio.flow.burrow.project.shot.anim import AnimTask
         from smks_studio.flow.burrow.products.maya.baked import \
-            MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked
+            MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked, AdditionalAnimOutput
         from smks_studio.flow.burrow.project.set import Set, SetDressTask
 
         super().pre_build_work()
@@ -251,13 +251,15 @@ class MayaPreLightingWork(MayaWork):
 
         for opt in input_task_outputs.mapped_items():
             # TODO: Handle ActorLayout
-            if isinstance(opt, (MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked)):
+            if isinstance(opt, (MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked, AdditionalAnimOutput)):
                 ipt = self._task.inputs.add_input_from_product(opt)
                 ipt.namespace.set(opt.namespace.get())
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.flow.burrow.products.maya.baked import MayaActorSetBaked, \
             MayaActorGPUBaked, MayaActorAnimBaked
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
         if isinstance(input, ProductRefInput):
             product = input.product.get()
 
@@ -268,7 +270,12 @@ class MayaPreLightingWork(MayaWork):
             elif type(product) is MayaActorAnimBaked:
                 parent = self.make_parent_object_from_product_input(input)
                 self.ingest_actor_anim_baked(product, parent, worker)
-
+            else:
+                maya_utils.ensure_reference(
+                    product.get_direct_read_path(),
+                    namespace=input.namespace.get()
+                )
+    
     def ingest_actor_set_baked(self, product, worker):
         from smks_studio.flow.burrow.products.maya.baked import MayaSetActorAnimBaked
         for set_alembic in product.set_alembics.mapped_items():
