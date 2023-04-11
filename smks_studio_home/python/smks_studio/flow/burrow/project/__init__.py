@@ -262,11 +262,27 @@ class CommonResourceJsonFile(JsonFile):
 
 
 class MayaAov(CommonResourceJsonFile):
-    ICON = "renderman"
+    ICON = "maya"
+    _aov_list = flow.Parent()  # type: MayaAovsMap
+    is_default = flow.BoolParam().watched()
+
+    def child_value_changed(self, child_value):
+        if child_value.get():
+            for aov in self._aov_list.mapped_items():
+                if aov is not self:
+                    aov.is_default.set(False)
 
 
 class MayaRenderSettings(CommonResourceJsonFile):
     ICON = "maya"
+    _aov_list = flow.Parent()  # type: MayaAovsMap
+    is_default = flow.BoolParam().watched()
+
+    def child_value_changed(self, child_value):
+        if child_value.get():
+            for aov in self._aov_list.mapped_items():
+                if aov is not self:
+                    aov.is_default.set(False)
 
 
 class JsonMap(SmksMap, FolderMixin):
@@ -276,11 +292,16 @@ class JsonMap(SmksMap, FolderMixin):
         return JsonCommonResource
 
     def columns(self):
-        return["Name", "Description"]
+        return["Name", "Description", "Default"]
 
     def _fill_row_cells(self, row, item):
         row["Name"] = item.name()
         row["Description"] = item.get_description() or "No description"
+        row["Default"] = ""
+
+    def _fill_row_style(self, style, item, row):
+        if item.is_default.get():
+            style["Default_icon"] = ("icons.flow", "check")
 
 
 class MayaRenderSettingsMap(JsonMap):
@@ -289,6 +310,12 @@ class MayaRenderSettingsMap(JsonMap):
     @classmethod
     def mapped_type(cls):
         return MayaRenderSettings
+
+    def get_default(self):
+        for i in self.mapped_items():
+            if i.is_default.get():
+                return i
+        return None
 
 
 class DropMayaAov(flow.ConnectAction):
@@ -313,7 +340,7 @@ class DropMayaAov(flow.ConnectAction):
 
 
 class MayaAovsMap(SmksMap, FolderMixin):
-    ICON = "renderman"
+    ICON = "maya"
 
     _drop_aov = flow.Child(DropMayaAov)
 
@@ -322,11 +349,22 @@ class MayaAovsMap(SmksMap, FolderMixin):
         return MayaAov
 
     def columns(self):
-        return["Name", "Description"]
+        return["Name", "Description", "Default"]
 
     def _fill_row_cells(self, row, item):
         row["Name"] = item.name()
         row["Description"] = item.get_description() or "No description"
+        row["Default"] = ""
+
+    def _fill_row_style(self, style, item: MayaAov, row):
+        if item.is_default.get():
+            style['Default_icon'] = ('icons.flow', 'check')
+
+    def get_default(self):
+        for i in self.mapped_items():
+            if i.is_default.get():
+                return i
+        return None
 
 
 class AovLibraryDummy(SmksObject):
