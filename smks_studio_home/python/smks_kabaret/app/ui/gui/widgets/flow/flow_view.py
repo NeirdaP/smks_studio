@@ -182,6 +182,7 @@ class DialogPage(SmksFlowPage):
             border: 2px solid black;
             """
         )
+        self.post_action_label.setWordWrap(True)
         self.post_action_label.hide()
 
         self.buttons = QtWidgets.QWidget()
