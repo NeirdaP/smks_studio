@@ -485,7 +485,13 @@ class Product(BaseProduct):
 
     def _apply_hooks(self, job, worker):
         for hook in self.root().project().common_resources.hook_scripts.get_hooks(self):
-            hook.apply(self)
+            worker.message("Applying Hook {}".format(hook.path()))
+            try:
+                hook.apply(self, task=self.get_task(), asset=self.get_asset())
+            except Exception:
+                import traceback
+                worker.warning("Execution of Hook {} failed !".format(hook.name()))
+                worker.message(traceback.format_exc())
 
 
 class ExploreProductAction(ExploreEditAction):
