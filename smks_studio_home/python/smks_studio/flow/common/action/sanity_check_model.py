@@ -72,7 +72,7 @@ def homonyms_fnc():
 
 def shapes_names_fnc():
     """
-    Checks for shapes that doesn't math the direct parent's name.
+    Checks for shapes that doesn't match the direct parent's name.
     """
     shapes_select = cmds.ls(long=True, geometry=True)
     short_name_transforms = [node.split("|")[-2] for node in shapes_select]
