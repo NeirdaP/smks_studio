@@ -921,7 +921,7 @@ def assert_selection_set_exists(selection_set_name, messager=None):
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
 
-def list_set_content(set_name, all_descendants=True):
+def list_set_content(set_name, all_descendants=False):
     """
     Lists all objects in a given set
     :param set_name: Name of the set
