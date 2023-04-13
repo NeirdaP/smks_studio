@@ -911,6 +911,26 @@ def assert_selection_set_exists(selection_set_name, messager=None):
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
 
+def list_set_content(set_name, all_descendants=False):
+    """
+    Lists all objects in a given set
+    :param set_name: Name of the set
+    :param all_descendants: Look for objects in the set + all objects below them
+    :return: set content
+    :rtype: list[str]
+    """
+    sets = cmds.ls(set_name, sets=True, l=True)
+    if not sets:
+        return []
+    try:
+        content = cmds.ls(cmds.sets(sets, q=True), l=True)
+    except ValueError:
+        return []
+    if all_descendants:
+        content = content + (cmds.listRelatives(content, allDescendents=True, fullPath=True) or [])
+    return content
+
+
 def filter_set_content(set_name, all_descendants=True, object_types=None):
     """
     Lists all objects in a given set
