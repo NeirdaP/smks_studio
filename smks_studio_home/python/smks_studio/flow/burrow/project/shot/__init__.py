@@ -982,6 +982,7 @@ class Shot(EntityWithMontage):
 
         self.touch()
 
+
 class GoToSettings(flow.Action):
     _shots = flow.Parent()
 
@@ -2036,7 +2037,7 @@ class AddShot(AddTask):
 
 
 class AddMultiShots(AddShot):
-    ICON = 'add'
+    ICON = 'multi_add'
 
     _shots = flow.Parent()
 

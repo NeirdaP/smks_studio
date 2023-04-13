@@ -8,6 +8,7 @@ from kabaret import flow
 
 from smks_kabaret import flow as smks_flow
 from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection, indexed_relation
+from smks_kabaret.flow.user import UserType
 from smks_kabaret.utils import copy_child
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue, ConnectToProdTrackerAction
@@ -375,7 +376,9 @@ class Asset(Entity):
         return os.path.join(super(Asset, self).path_dirname(), self.FOLDER)
 
     def available_task_types(self):
-        return dict((task.TYPENAME, task) for task in self.task_types.values())
+        return dict(
+            (task.TYPENAME, task) for task in self.task_types.values()
+        )
 
     def get_task_type_priority(self):
         pass
@@ -647,9 +650,12 @@ class AssetsSettings(Settings):
         return result_dict
 
 
-class GoToSettings(flow.Action):
+class GoToSettings(SmksAction):
     # Todo: Maybe hiding it for Artists
     _assets = flow.Parent()
+    ICON = "settings"
+
+    USER_RESTRICTION = UserType.LEAD_ARTIST
 
     def run(self, button):
         return self.get_result(goto=self._assets.settings.oid())
@@ -864,9 +870,9 @@ class Assets(Tasks):
 
     display_limits = flow.Param(30)
 
-    edit_settings = flow.Child(GoToSettings)
-    ingest = flow.Child(IngestAssets)
+    # ingest = flow.Child(IngestAssets)
     add_task = flow.Child(AddAsset).ui(label="Add Asset")
+    edit_settings = flow.Child(GoToSettings)
     _sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(label="Synchronize From Prod Tracker")
 
     _prod_tracker_id = flow.Param()

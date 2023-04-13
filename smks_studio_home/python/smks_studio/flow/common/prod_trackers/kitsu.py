@@ -1341,7 +1341,10 @@ class KitsuClient(ProdTrackerClient):
         """
 
         for task in gazu.task.all_tasks_for_shot(shot):
-            gazu.task.remove_task(task)
+            try:
+                gazu.task.remove_task(task)
+            except gazu.exception.RouteNotFoundException:
+                pass
 
         gazu.shot.remove_shot(shot)
 

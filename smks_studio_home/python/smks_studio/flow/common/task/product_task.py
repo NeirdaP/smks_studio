@@ -487,7 +487,6 @@ class ProductTask(Task):
         raise NotImplementedError()
 
     def connect_to_prod_tracker(self):
-
         self.task_tracker.connect_to_prod_tracker()
 
     def get_prod_tracker_id(self):

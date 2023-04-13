@@ -43,7 +43,7 @@ def local_to_server_refpath(input, force=False, messager=None):
         # Ensure reference filepath is correct
         raise RuntimeError('The input path of %s is not correct: %r' % (namespace, input_path))
     maya_utils.change_reference(refnode, input_path, messager)
-    maya_utils.load_reference(refnode, messager)
+    maya_utils.load_reference(refnode, messager=messager)
 
 
 class MakeMayaProductJob(MayaLocalJob):
@@ -240,7 +240,7 @@ class MayaProduct(Product):
         references = utils.ls(rf=True)
 
         existing = set(main_asset.casting.mapped_names())
-        logger = logging.getLogger("kabaret.smks_studio.blender")
+        logger = logging.getLogger("kabaret.smks_studio.burrow")
 
         added = []
         removed = []
@@ -315,7 +315,6 @@ class MayaProduct(Product):
         self._task.inputs.update_from_casting()
 
         logger.info("Synchronize Ended")
-        print("\nSynchronize Ended\n\n")
 
 
 class MayaBinaryProduct(MayaProduct):

@@ -226,6 +226,11 @@ def profiling(profile_file=None):
         ps = pstats.Stats(pr, stream=s).sort_stats(sortby)
 
     ps.print_stats()
+
+    try:
+        os.makedirs(os.path.dirname(profile_file))
+    except OSError:
+        pass
     with open(profile_file, 'w') as fd:
         fd.write(s.getvalue())
 

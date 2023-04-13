@@ -393,25 +393,6 @@ class CreateFilmAction(SmksAction):
             self._films.touch()
 
 
-class RemoveFilmAction(flow.Action):
-    _films = flow.Parent()
-    confirm = flow.Param('')
-
-    def get_buttons(self):
-        self.confirm.set('')
-        self.message.set('Enter "Confirm" and click the film to remove.')
-        return self._films.mapped_names()
-
-    def run(self, button):
-        if self.confirm.get() != 'Confirm':
-            self.message.set('Enter "Confirm" and click the film to remove.'
-            '<font color=red> Enter "Confirm" !</font>')
-            return self.get_result(close=False)
-
-        self._films.remove(button)
-        self._films.touch()
-
-
 class ChangeFilmTypeAction(flow.Action):
     _films = flow.Parent()
 
@@ -441,8 +422,7 @@ class Films(SmksMap, FolderMixin):
     project = flow.Parent()
 
     create_film = flow.Child(CreateFilmAction)
-    change_film_type = flow.Child(ChangeFilmTypeAction)
-    remove_film = flow.Child(RemoveFilmAction)
+    # change_film_type = flow.Child(ChangeFilmTypeAction)
 
     _sync_films_from_prod_tracker = flow.Child(SyncFilmsFromProdTracker)
 

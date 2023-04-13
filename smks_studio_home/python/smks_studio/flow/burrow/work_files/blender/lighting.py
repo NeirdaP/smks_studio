@@ -105,7 +105,7 @@ class SynchronizeCasting(flow.Action):
         added = []
         removed = []
 
-        logger = logging.getLogger("kabaret.smks_studio.blender")
+        logger = logging.getLogger("kabaret.smks_studio.burrow")
 
         for asset_col in assets_collections:
 
@@ -150,7 +150,6 @@ class SynchronizeCasting(flow.Action):
         self._work._task.inputs.update_from_casting()
 
         logger.info("Synchronize Ended")
-        print("\nSynchronize Ended\n\n")
 
 
 class UpdateAlembicAction(flow.Action):

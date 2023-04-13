@@ -8,6 +8,7 @@ from six import string_types as basestring
 from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection
 
 from smks_kabaret.flow import SmksMap
+from smks_kabaret.flow.user import UserType
 
 
 class DuplicateCastingItemAction(SmksAction):
@@ -182,16 +183,11 @@ class CastingItem(SmksObject):
 
     def get_casting_info(self, base_casting=None):
         ref_namespace = self.namespace.get()
-        ref_index = self.cast_id.get()
+        ref_id = self.cast_id.get()
 
         asset = self.casted.get()
-        return (
-            'Bank',
-            asset.__class__.__name__,
-            asset.name(),
-            ref_index,
-            ref_namespace,
-            asset.path(),
+        return dict(
+            asset_oid=asset.oid(), ref_id=ref_id, namespace=ref_namespace
         )
 
     def get_namespace(self, suffix=''):
@@ -581,22 +577,22 @@ class RemoveAssetsAction(flow.Action):
             return self.get_result()
 
 
-class ClearCastingAction(flow.Action):
-
-    ICON = 'delete'
+class ClearCastingAction(SmksAction):
 
     _casting = flow.Parent()
+    DEFAULT_MESSAGE = "Make the casting empty"
+    OK = "Clear it !"
 
     def get_buttons(self):
         if self._casting.mapped_names():
-            self.message.set('BEWARE: NO UNDO!!!')
-            return ['Confirm']
+            self.set_warning_message("BEWARE: NO UNDO !")
+            return [self.CANCEL, self.OK]
         else:
             self.message.set('The Casting is already empty...')
-            return ['I know...']
+            return [self.CANCEL]
 
     def run(self, button):
-        if button != 'Confirm':
+        if button != self.OK:
             return
         self._casting.clear()
         self._casting.touch()
@@ -606,6 +602,7 @@ class CleanCastingAction(SmksAction):
 
     _casting = flow.Parent()
 
+    USER_RESTRICTION = UserType.TECH
     DEFAULT_MESSAGE = "Clean broken casted or omit assets"
     OK = "Clean"
 
@@ -661,7 +658,7 @@ class Casting(SmksMap):
     def get_casting_info(self, base_casting=None):
         '''
         Returns a dict of:
-            casted_id -> (bank_name, asset_type, asset_name, ref_index, ref_namespace, for_anim)
+            casted_id -> (bank_name, asset_type, asset_name, ref_id, ref_namespace, for_anim)
         per casted asset.
         '''
 

@@ -207,6 +207,9 @@ class SmksSpaceField(FlowField):
         # w.setMinimumHeight(self._height)
         # self.setItemWidget(1, w)
 
+    def build_children(self):
+        return
+
     def sizeHint(self, column):
         return QtCore.QSize(1, self._height)
 

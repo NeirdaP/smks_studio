@@ -366,8 +366,9 @@ class Sequence(TasksGroupTask):
         (the anim_scene key is not used and can be missing)
         '''
         from smks_studio.flow.burrow.project.set import Set
-        logger = logging.getLogger('kabaret.organ')
+        logger = logging.getLogger('kabaret.smks_studio')
         errors = []
+        flow_actor = self.root().session().get_actor("Flow")
 
         for shot_info in info:
             shot_name = shot_info.get('name')
@@ -384,7 +385,6 @@ class Sequence(TasksGroupTask):
             casted_infos = shot_info.get('casting', [])
             for namespace, item in casted_infos.items():
                 if namespace not in current_casting_namespaces:
-                    bank_name, asset_type, asset_name, cast_id, namespace, for_anim_scene = item
                     assets = self.root().project().assets
                     asset = None
 
@@ -392,16 +392,16 @@ class Sequence(TasksGroupTask):
                         assets = self.root().project().sets
 
                     try:
-                        asset = assets.get_mapped(asset_name)
+                        asset = flow_actor.get_object(item["asset_oid"])
                     except:
                         pass
                     if asset:
                         try:
-                            shot.casting.add_asset(asset, cast_id)
+                            shot.casting.add_asset(asset, item["ref_id"])
                         except ValueError:
                             pass
                     else:
-                        errors.append('Error Gettting %s asset %s/%s' % (asset_type, bank_name, asset_name))
+                        errors.append('Error Gettting asset from info {}'.format(item))
 
             for ns in current_casting_namespaces:
                 if ns not in casted_infos:

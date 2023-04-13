@@ -569,9 +569,6 @@ class ClearInputs(SmksAction):
     DEFAULT_MESSAGE = "Are you sure to clear all inputs ? You can remove only None and inputs that are duplicates"
     CLEAR_ALL = "Clear all"
 
-    def _fill_ui(self, ui):
-        self.message.set(self.DEFAULT_MESSAGE)
-
     def get_buttons(self):
         return [self.CANCEL, self.CLEAR_ALL]
 

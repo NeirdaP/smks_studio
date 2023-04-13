@@ -2137,11 +2137,10 @@ class CastingLists(QtWidgets.QWidget):
         self._items = []
 
         for namespace, info in casting.items():
-            bank, asset_type, name, index, namespace, for_anim = info
             item = QtWidgets.QListWidgetItem()
             self._uncasted_list.addItem(item)
             item.setText(namespace)
-            item._casting_info = [bank, asset_type, name, index, namespace, for_anim]
+            item._casting_info = info
             item._namespace = namespace
             self._items.append(item)
 

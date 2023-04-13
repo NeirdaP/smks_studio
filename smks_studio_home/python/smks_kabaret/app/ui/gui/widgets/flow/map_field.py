@@ -2,6 +2,8 @@ import hashlib
 import functools
 import os
 
+import six
+from kabaret.app import resources
 from six import string_types as basestring
 
 from qtpy import QtWidgets, QtGui, QtCore
@@ -377,6 +379,59 @@ class _Widget(QtWidgets.QWidget):
         self.setLayout(lo)
 
 
+class ActionsButtonsList(QtWidgets.QWidget):
+
+    def __init__(self, session, oid, parent, action_callback, context):
+        super(ActionsButtonsList, self).__init__(parent)
+        self._layout = QtWidgets.QHBoxLayout()
+        self.setLayout(self._layout)
+        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._context = context
+        self._session = session
+        self._action_callback = action_callback
+        self.oid = oid
+        self._actions_info = []  # type: list[tuple]
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._build()
+
+    def _build(self):
+        while self._layout.count():
+            item = self._layout.takeAt(0)  # type: QtWidgets.QLayoutItem
+            if item.widget():
+                item.widget().deleteLater()
+
+        self._actions_info = self._session.cmds.Flow.get_object_actions(self.oid, self._context)
+        for index, group, relative_path, data in self._actions_info:
+            if group:
+                continue
+            action_button = self.make_action_button(data, relative_path[-1])
+            self._layout.addWidget(action_button)
+
+    def make_action_button(self, data, name):
+        ui_options = data.get('ui', {})
+        enabled = ui_options.get('enabled', True)
+        icon_name = ui_options.get('icon') or 'action'
+        if isinstance(icon_name, six.string_types):
+            icon_ref = ('icons.flow', icon_name)
+        else:
+            icon_ref = icon_name
+        label = ui_options.get('label', "")
+        tooltip = ui_options.get('tooltip', "")
+        if not label and name:
+            label = name.strip('_').replace('_', ' ').title()
+
+        tooltip = "{}: {}".format(label, tooltip) if tooltip else label
+        action_button = QtWidgets.QToolButton(self)
+        action_button.setIcon(resources.get_icon(icon_ref))
+        action_button.setToolTip(tooltip)
+        action_button.setEnabled(enabled)
+        action_button.clicked.connect(functools.partial(self._action_callback, data["oid"]))
+
+        return action_button
+
+
 class SmksMapField(MapField):
 
     def __init__(self, parent, session, oid, ui_config=None):
@@ -384,6 +439,7 @@ class SmksMapField(MapField):
         self._item_menu = None
         self._filter_edit = None
         self._children_builder = None
+        self.actions_buttons = None  # type: None|ActionsButtonsList
         self._filter = ''
         self._build_timer = QtCore.QTimer()
         self._build_timer.setSingleShot(True)
@@ -391,6 +447,15 @@ class SmksMapField(MapField):
         
     def __del__(self):
         self._children_builder = None
+
+    def _pref_id(self):
+        """ Returns an id used to manage preferences """
+        fid = ''
+        p = self.parent()
+        if p is not None:
+            fid = p._pref_id() + '.'
+        fid += self._label
+        return fid
 
     def build(self):
         # self.setTextAlignment(0, QtCore.Qt.AlignCenter|QtCore.Qt.AlignRight)
@@ -403,27 +468,41 @@ class SmksMapField(MapField):
         top_widget = _Widget(tree, QtWidgets.QHBoxLayout)
         top_layout = top_widget.layout()
 
-        actions_menu = SmksActionsMenuButton(
-            self.session, self.oid, top_widget, tree.show_action_dialog, 'Flow.menu'
-        )
-        top_layout.addWidget(actions_menu)
+        top_layout.addStretch()
 
         self._item_menu = ActionsMenu(self.treeWidget())
         self._item_menu.hide()
 
-        self._summary = ObjectSummary(self.session, top_widget)
-        self._summary.load_summary(self.oid)
-        top_layout.addWidget(self._summary)
-        top_layout.addStretch()
+        self._summary = None
+        # top_layout.addWidget(self._summary)
+
         if self.ui_config.get('show_filter', False):
             self._filter_edit = MapFieldFilterLineEdit(top_widget, self)
             self._filter_edit.setVisible(False)
             self._filter_edit.setPlaceholderText("Filter...")
             top_layout.addWidget(self._filter_edit)
 
+        title = QtWidgets.QWidget()
+        title_layout = QtWidgets.QHBoxLayout()
+        title.setLayout(title_layout)
+        title.setMaximumHeight(40)
+        title_layout.setContentsMargins(0, 5, 0, 0)
+        title_layout.addWidget(QtWidgets.QLabel(self._label))
+
+        actions_menu = SmksActionsMenuButton(
+            self.session, self.oid, title, tree.show_action_dialog, 'Flow.menu'
+        )
+        self.actions_buttons = ActionsButtonsList(
+            self.session, self.oid, title, tree.show_action_dialog, 'Flow.menu'
+        )
+        self.actions_buttons.hide()
+        title_layout.addWidget(actions_menu)
+        title_layout.addWidget(self.actions_buttons)
+        title_layout.addStretch()
+        title_layout.addWidget(top_widget)
+
         self.setIcon(0, self._get_config_icon())
-        self.setText(0, self._label)
-        self.setItemWidget(1, top_widget)
+        self.setItemWidget(0, title)
         self.show_may_have_children()
 
     def _build_children_step(self):
@@ -505,7 +584,8 @@ class SmksMapField(MapField):
                     pass
                 else:
                     self._build_timer.start(15)
-        self._summary.load_summary(self.oid)
+            self.actions_buttons.setVisible(self.isExpanded())
+        # self._summary.load_summary(self.oid)
 
     def _on_mapped_context_menu(self, point):
         if self._map_tree:

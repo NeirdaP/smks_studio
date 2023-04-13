@@ -546,12 +546,11 @@ def export_scene(file_path, objects=None, keep_reference=True, messager=None):
         objects = cmds.ls(transforms=True)
 
     objects = cmds.ls(objects)
-    objects += get_relatives(objects)
 
     attempt = 0
     while attempt < 3:
-
         cmds.select(objects, r=True, ne=True)
+        messager("Exporting {}".format(cmds.ls(sl=True)))
         try:
             if file_path.endswith('.ma'):
                 messager('Export ascii scene %r' % file_path)
@@ -573,6 +572,13 @@ def export_scene(file_path, objects=None, keep_reference=True, messager=None):
     if attempt >= 3:
         cmds.file(file_path, force=True, exportSelected=True,
                   preserveReferences=keep_reference)
+
+
+def set_namespace(objects, namespace):
+    if not cmds.namespace(exists=namespace):
+        cmds.namespace(add=namespace)
+    for o in objects:
+        cmds.rename(o, "{}:{}".format(namespace, o.rsplit(':', 1)[-1]))
 
 
 def reap_reference(namespace, rmv_namespace=True):
@@ -818,7 +824,7 @@ def clean_unsed_transforms(transforms=None, to_keep=None):
         transforms = cmds.ls(transforms, transforms=True) or []
 
     # Cannot remove referenced transforms
-    transforms = [transform for transform in transforms if not get_reference_of(transform)]
+    transforms = [transform for transform in transforms if not get_reference_of([transform])]
 
     if to_keep is None:
         to_keep = []
@@ -896,9 +902,12 @@ def add_objects_to_set(objects, set_name, messager=None):
     add_selection_to_set(set_name, messager)
 
 
-def remove_objects_from_set(objects, set_name, messager=None):
-    cmds.select(objects)
-    remove_selection_from_set(set_name, messager)
+def remove_objects_from_set(objects, set_name):
+    try:
+        cmds.sets(objects, remove=set_name)
+    except TypeError as e:
+        if "No object" not in str(e):  # another error
+            raise
 
 
 def assert_selection_set_exists(selection_set_name, messager=None):
@@ -912,7 +921,14 @@ def assert_selection_set_exists(selection_set_name, messager=None):
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
 
-def list_set_content(set_name):
+def list_set_content(set_name, all_descendants=True):
+    """
+    Lists all objects in a given set
+    :param set_name: Name of the set
+    :param all_descendants: Look for objects in the set + all objects below them
+    :return: set content
+    :rtype: list[str]
+    """
     sets = cmds.ls(set_name, sets=True, l=True)
     if not sets:
         return []
@@ -920,8 +936,9 @@ def list_set_content(set_name):
         content = cmds.ls(cmds.sets(sets, q=True), l=True)
     except ValueError:
         return []
-    else:
-        return content
+    if all_descendants:
+        content = content + (cmds.listRelatives(content, allDescendents=True, fullPath=True) or [])
+    return content
 
 
 def filter_set_content(set_name, all_descendants=True, object_types=None):
@@ -930,8 +947,8 @@ def filter_set_content(set_name, all_descendants=True, object_types=None):
     :param set_name: Name of the set
     :param all_descendants: Look for objects in the set + all objects below them
     :param list[str] object_types: List of maya object types to filter the content
-    :return: filtered set content (transforms only)
-    :rtype: list
+    :return: filtered set content
+    :rtype: list[str]
     """
     content = list_set_content(set_name)
     if not content:
@@ -1286,7 +1303,8 @@ def get_range(messager=None):
     return first, last
 
 
-def set_range(first, last, messager):
+def set_range(first, last, messager=None):
+    messager = messager or print_message
     messager('Updating Playback and Animation Range to %s->%s' % (first, last))
     cmds.playbackOptions(min=first, ast=first, max=last, aet=last)
 
@@ -1632,7 +1650,7 @@ def unload_reference(ref, messager=None):
     cmds.file(ref_scene_path, unloadReference=node)
 
 
-def load_reference(ref, messager=None):
+def load_reference(ref, force=False, messager=None):
     messager = messager or print_message
 
     messager('loading Reference %s' % ref)
@@ -1645,12 +1663,13 @@ def load_reference(ref, messager=None):
             node += 'RN'
         ref_scene_path = cmds.referenceQuery(node, filename=True, unresolvedName=True)
 
-    try:
-        cmds.file(ref_scene_path, loadReference=node)
-    except RuntimeError as e:
-        raise RuntimeError("Cannot load reference {}:{} : {}".format(
-            node, ref_scene_path, e
-        ))
+    if force or not cmds.referenceQuery(node, isLoaded=True):
+        try:
+            cmds.file(ref_scene_path, loadReference=node)
+        except RuntimeError as e:
+            raise RuntimeError("Cannot load reference {}:{} : {}".format(
+                node, ref_scene_path, e
+            ))
 
 
 def remove_reference(ref, messager=None):
@@ -1749,7 +1768,11 @@ def get_reference_of(objects):
     """
     references = set()
     for object in objects:
-        references.add(cmds.referenceQuery(object, referenceNode=True))
+        try:
+            references.add(cmds.referenceQuery(object, referenceNode=True))
+        except RuntimeError as e:
+            if "referenced" not in str(e):
+                raise
     return list(references)
 
 
@@ -1998,15 +2021,13 @@ def add_selection_to_set(name, messager=None):
         cmds.sets(name=name)
 
 
-def remove_selection_from_set(name, messager=None):
-    messager = messager or print_message
-    messager('Ensuring the %s set exists.' % name)
+def remove_selection_from_set(name):
+    selected = cmds.ls(sl=True) or []
     try:
-        selected = cmds.ls(sl=True) or []
-        assert_selection_set_exists(name, messager)
         cmds.sets(selected, remove=name)
-    except:
-        cmds.sets(name=name)
+    except TypeError as e:
+        if "No object" not in str(e):  # another error
+            raise
 
 
 def repath_texture(new_texture_folder_path, messager):

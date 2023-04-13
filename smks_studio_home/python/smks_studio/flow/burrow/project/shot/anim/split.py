@@ -3,6 +3,7 @@
 # """
 
 import os
+import tempfile
 
 from kabaret import flow
 from smks_kabaret.flow import SmksObject, SmksAction
@@ -45,7 +46,6 @@ class SplitJob(MayaLocalJob):
     _sequence = flow.Parent(5)
     destination = flow.Param(None, DestinationChoiceValue).ui(editable=False)
     split_only_shots = flow.Param(None).ui(editable=False)
-    skip_confo_blasts = flow.BoolParam().ui(editable=False)
 
     def get_environment_namespace(self):
         return "Maya", self._layout.get_environment_namespace()
@@ -84,6 +84,21 @@ class SplitJob(MayaLocalJob):
         sequence_blast.folder.copy_to(dst, first, last)
         blast_folder.do_publish("Split from Layout", also_validate=True)
 
+    def delete_unrelated_objects(self, shot_name, worker):
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        to_keep = set(utils.list_set_content(shot_name) + utils.list_set_content(self._sequence.name()))
+
+        print(to_keep)
+        to_delete = [obj for obj in cmds.ls("::*", l=True, leaf=True) if obj not in to_keep]
+        worker.message("Deleting other shots objects ({} objects)".format(len(to_delete)))
+        print(to_delete)
+
+        if to_delete:
+            cmds.delete(to_delete)
+            utils.clean_unsed_transforms()
+
     def run_job(self, worker):
         import maya.cmds as cmds
         import math
@@ -100,6 +115,7 @@ class SplitJob(MayaLocalJob):
         # INIT
         product = self._layout.get_default_work()
         layout_scene = product.get_direct_read_path()
+
         sequence = self._layout.get_shot()
         layout_casting = sequence.casting
         sequence_blast = self._layout.get_product_of_type(MayaAnimBlastProduct)
@@ -121,25 +137,30 @@ class SplitJob(MayaLocalJob):
         original_first, original_last = sequence.montage.get_scene_range()
         sequence_name = sequence.name()
 
-        utils.open_scene(layout_scene)
+        utils.open_scene(layout_scene, loadNoReferences=True, messager=worker.message)
 
         for shot in (cmds.sequenceManager(listShots=True) or []):
             cmds.lockNode(shot, l=False)
             cmds.delete(shot)
 
-        for object in cmds.ls("TRASH"):
+        trash_objects = cmds.ls("TRASH")
+        worker.message("Deleting TRASH with {} objects".format(len(trash_objects)))
+        for object in trash_objects:
             cmds.lockNode(object, l=False)
             cmds.delete(object)
 
-        utils.repath_all_with_smart_paths()
+        # utils.repath_all_with_smart_paths()
 
         reference_namespaces = set()
         for ref in cmds.ls(rf=True):
+            print(ref)
             try:
                 reference_namespaces.add(cmds.referenceQuery(ref, namespace=True).replace(':', ''))
-            except Exception as e:  # Todo: Check what exception could be catch
-                print(e)
+            except Exception as e:  # seems opening without references block getting namespaces
+                reference_namespaces.add(ref[:-2])
         worker.message("Namespaces in layout: {}".format(reference_namespaces))
+
+        original_last = max(original_last, shots[-1].montage.get_range()[1])
 
         for i, shot in enumerate(shots):
             destination_task = shot.get_task_of_type(self.destination.get_task_type(), create=True)
@@ -160,6 +181,7 @@ class SplitJob(MayaLocalJob):
             # shot_reference["CM_P020"] = false --> should unload reference with namespace CM_P020
             shot_references = dict()  # type: dict[str, bool]
 
+            worker.message("Casting of {}: {}".format(shot_name, shot_casting.keys()))
             for namespace in reference_namespaces:
                 # Get the sequence camera if unique camera option activated otherwise get the shot camera
                 shot_references[namespace] = namespace in shot_casting or\
@@ -170,11 +192,14 @@ class SplitJob(MayaLocalJob):
             work.file.add_to_versioning()
 
             # shot.load_shot_sounds_in_maya() Disabled until prod need sound, maybe it will need some refacto
+            to_keep = list(set(utils.list_set_content(shot_name) + utils.list_set_content(sequence_name)))
+
             rigging_anim.split_layout(
                 layout_scene, work.file.path(), shots_start_frame, first, last,
                 shot_references, original_first, original_last,
-                to_delete=[],
+                to_keep=to_keep,
                 split_visitor=work.synchronize_casting_from_scene,
+                preroll=sequence.montage.get_preroll(),
                 messager=worker.message
             )
 
@@ -189,15 +214,6 @@ class SplitJob(MayaLocalJob):
                 sleep_time = 5*math.log(last-first)
                 worker.message("Waiting for previous blast: %s" % sleep_time)
                 blast_jobs[-1].wait(sleep_time)
-
-            if not self.skip_confo_blasts.get():
-                shot_blast = destination_task.get_product_of_type(MayaAnimBlastProduct, create=True)
-                worker.set_progress((i*2) + 2, nb_steps, 'Blast %s' % shot_blast.folder.path())
-                job = shot_blast.generate(force=True,
-                                          do_publish=True,
-                                          do_validate=True,
-                                          publish_message="Auto Blast from Split")
-                blast_jobs.append(job)
 
         for job in blast_jobs:
             worker.message("Waiting for blast %s" % job.oid())
