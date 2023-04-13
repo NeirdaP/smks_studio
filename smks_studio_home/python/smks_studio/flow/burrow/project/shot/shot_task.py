@@ -68,7 +68,7 @@ class UpdateInputsFromCastingAction(SmksAction):
         self._inputs.touch()
 
 
-class ShotInputs(Inputs):
+class ShotInputs(CastingInputs):
     _task = flow.Parent()
     _shot = flow.Parent(3)
 

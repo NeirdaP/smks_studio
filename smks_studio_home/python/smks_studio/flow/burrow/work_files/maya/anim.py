@@ -248,6 +248,7 @@ class ShowMayaEditShotAction(SmksAction):
 
 class UpdateRangeClientAction(flow.Action):
     _anim = flow.Parent(2)
+    ICON = "timeline"
 
     def get_buttons(self):
         self.message.set('This will conform the scene playback range to the Montage range.')
@@ -263,9 +264,10 @@ class UpdateRangeClientAction(flow.Action):
 
 
 class SaveRangeClientAction(flow.Action):
-    OK = 'Save Ranges in Kabaret'
-
     _anim = flow.Parent(2)
+
+    OK = 'Save Ranges in Kabaret'
+    ICON = "timeline"
 
     def get_buttons(self):
         self.message.set('This will update the Montage range to match the scene playback range.')
@@ -396,17 +398,18 @@ class KabaretAssemblyController(controller.AssemblyController):
 class BaseMayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
-    pull_range = flow.Child(UpdateRangeClientAction)
-    push_range = flow.Child(SaveRangeClientAction)
+    update_maya_range = flow.Child(UpdateRangeClientAction)
+    save_pipe_range = flow.Child(SaveRangeClientAction)
+    # create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
     playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label="Supa Blast Manager")
     update_inputs = flow.Child(UpdateInputsAction)
-    synchro_casting = flow.Child(SynchronizeCasting)
+    save_casting = flow.Child(SynchronizeCasting)
     actors_manager = flow.Child(ShowActorsManager)
-    update_cameras = flow.Child(UpdateCamerasAction)
-    update_sounds = flow.Child(UpdateSoundsAction)
-    fix_refs_path = flow.Child(FixRefPathsAction)
-    import_board = flow.Child(ImportStoryboardAction)
-    import_previz = flow.Child(ImportPrevizAction)
+    # update_cameras = flow.Child(UpdateCamerasAction)
+    # update_sounds = flow.Child(UpdateSoundsAction)
+    # fix_refs_path = flow.Child(FixRefPathsAction)
+    # import_board = flow.Child(ImportStoryboardAction)
+    # import_previz = flow.Child(ImportPrevizAction)
     edit_shot = flow.Child(ShowMayaEditShotAction)
 
     def on_maya_load(self):
@@ -415,6 +418,10 @@ class BaseMayaContextTools(MayaContext):
         as reference of reference replacement can't be saved by maya,
         so we switch manually to the stored type in inputs on scene startup
         """
+        try:
+            self._parent.on_maya_load()
+        except AttributeError:
+            pass
 
         from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -506,18 +513,12 @@ class BaseMayaAnimWork(MayaWork):
                 self._ingest_input(worker, source_path, input, True)
             trash = cmds.ls("TRASH") or maya_utils.make_transforms('TRASH')
             for namespace in existing:
-                print("REMOVE %s" % namespace)
-                ref_node = namespace + 'RN'
                 for root in maya_utils.list_root_in_namespaces(namespace):
                     try:
                         root = cmds.parent(root, trash)
                     except:
                         pass
                     cmds.hide(root)
-                if cmds.objExists(ref_node):
-                    maya_utils.remove_objects_from_set([ref_node], "%s_Casting" % self._shot.name())
-                    maya_utils.add_objects_to_set([ref_node], "%s_Uncasted" % self._shot.name())
-                    maya_utils.unload_reference(ref_node)
             # logger.info('Post configuring\nprogress:%f' % (100 * (max-5) / max))
 
             self.file.dependencies.lock.set(True)
@@ -535,6 +536,15 @@ class BaseMayaAnimWork(MayaWork):
 
     def get_context_node(self):
         return self._maya_context
+
+    def on_maya_load(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        for casted in self.get_casting().mapped_items():
+            try:
+                utils.load_reference(casted.namespace.get())
+            except Exception as e:
+                print(casted.name(), e)
+        utils.set_range(*self.get_scene_range())
 
     def get_montage(self):
         return self._shot.montage
@@ -597,12 +607,6 @@ class BaseMayaAnimWork(MayaWork):
                                                     loaded=enabled, messager=worker.message)
 
                     if cmds.objExists(ref_node):
-                        if enabled:
-                            maya_utils.remove_objects_from_set([ref_node], "%s_Uncasted" % self._shot.name())
-                            maya_utils.add_objects_to_set([ref_node], '%s_Casting' % self._asset.name())
-                        else:
-                            maya_utils.remove_objects_from_set([ref_node], "%s_Casting" % self._shot.name())
-                            maya_utils.add_objects_to_set([ref_node], "%s_Uncasted" % self._shot.name())
                         reference = input_path
                     handled = True
                 elif isinstance(anim_input, SceneDescriptionJson) and enabled:

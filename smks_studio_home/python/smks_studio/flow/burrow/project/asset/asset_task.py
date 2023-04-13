@@ -11,7 +11,9 @@ from smks_studio.flow.burrow.project.asset.turn import AssetTurns
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.project.dispatcher import DispatcherTaskMixin
 from smks_studio.flow.common.task.product_task import ProductTask
-from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, AddProductConnectAction, ProductRefInput
+from smks_studio.flow.supa_nexus.dpa.file.input import AddProductConnectAction, ProductRefInput
+from smks_studio.flow.common.task.input import CastingInputs
+
 from smks_studio.flow.supa_nexus.dpa.file.product import BaseProduct
 
 
@@ -229,7 +231,7 @@ class AddAssetProductConnectAction(AddProductConnectAction):
         self._inputs.touch()
 
 
-class AssetInputs(Inputs):
+class AssetInputs(CastingInputs):
     _task = flow.Parent()
     _asset = flow.Parent(3)
 
