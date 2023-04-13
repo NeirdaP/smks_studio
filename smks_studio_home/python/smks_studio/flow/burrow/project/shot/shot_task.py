@@ -102,14 +102,13 @@ class ShotInputs(Inputs):
     def update_from_casting(self):
         existing = set(self.mapped_names())
         if self._task.enabled_casting_actor_types():
-            for name in self._shot.casting.mapped_names():
+            for item in self._shot.casting.mapped_items():
+                name = item.name()
                 if name in existing:
                     input = self.get_mapped(name)
-                    item = self._shot.casting.get_mapped(name)
                     input.enabled.set(item.enabled.get())
                     existing.remove(input.name())
                 else:
-                    item = self._shot.casting.get_mapped(name)
                     try:
                         existing.remove(self._add_input_from_asset(item.casted.get(), item.cast_id.get()).name())
                     except (ValueError, KeyError):
