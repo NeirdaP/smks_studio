@@ -95,7 +95,9 @@ class OpenEmptyNukeAction(NukeEdit):
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
-        return [executable, "-V", "2"]
+        if logging.getLogger("kabaret.smks_studio").level == logging.DEBUG:
+            return [executable, "-V"]
+        return [executable]
 
     def _get_edited_object(self):
         return None

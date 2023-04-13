@@ -706,13 +706,63 @@ class Casting(SmksMap):
     def columns(self):
         return ["Namespace", "Origin", "Type"]
 
+    def _filter_item(self, item_name, filters, extra_filters):
+        item = self.get_mapped(item_name)
+        casted = item.casted.get()
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.PROD):
+            if not casted:
+                self.remove(item_name)
+                self.logger.warning(
+                    "The item {} has been removed from casting,\n"
+                    "the asset used for it does not exist anymore".format(item_name)
+                )
+                return None
+        return item
+
+    def mapped_items(self, page_num=0, page_size=None):
+        """
+        Override to make clean missing asset
+        """
+        names = self.mapped_names(page_num, page_size)
+        ret = []
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+
+        for name in names:
+            try:
+                ret.append(self._mng.get_existing_child(name))
+            except flow.MissingChildError:
+                pass  # not yet instanced
+            else:
+                continue
+            object_type = self._get_mapped_item_type(name)
+            item = self._create_child(name, object_type)
+            casted = item.casted.get()
+
+            if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.PROD):
+                if not casted:
+                    self.remove(name)
+                    self.logger.warning(
+                        "The item {} has been removed from casting,\n"
+                        "the asset used for it does not exist anymore".format(name)
+                    )
+                    continue
+            ret.append(item)
+        return ret
+
     def _fill_row_cells(self, row, item):
         typename = None
         casted = item.casted.get()
         if casted:
             typename = casted.TYPENAME
         row.update(dict(
-            Namespace=item.namespace.get() if item.casted.get() else '/!\\ GHOST /!\\',
+            Namespace=item.namespace.get() if casted else '/!\\ GHOST /!\\',
             Origin=item.origin.get(),
             Type=typename
         ))
