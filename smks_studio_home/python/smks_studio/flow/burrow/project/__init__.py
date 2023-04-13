@@ -179,6 +179,7 @@ class HookScript(File):
 
     def apply(self, flow_object, **extra_variables):
         """
+        Execute valid version of Hook
         :param flow_object: flow object in which we apply the hook
         :param extra_variables: extra variables for the script
         """
@@ -233,6 +234,10 @@ class HookScriptsMap(SmksMap, FolderMixin):
         row['Summary'] = item.summary()
 
     def get_hooks(self, for_product):
+        """
+        get hook according to product type
+        :rtype: list[HookScript]
+        """
         hooks = []
         for hook in self.mapped_items():
             if for_product.type_name() in hook.get_product_types():

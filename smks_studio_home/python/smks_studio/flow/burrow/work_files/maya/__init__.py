@@ -460,6 +460,12 @@ class MayaWork(Work):
             self.post_configure_scene(worker, True)
 
     def build(self, job, worker):
+        """
+        Method called in mayapy to create the scene and save it
+        :param job: MayaLocalJob object to get job parameters
+        :param worker: Kabaret session to make logging (use worker.show_message or worker.show_warning)
+        :return:
+        """
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         super(MayaWork, self).build(job, worker)

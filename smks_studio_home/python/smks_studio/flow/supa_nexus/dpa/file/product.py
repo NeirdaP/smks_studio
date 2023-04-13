@@ -484,6 +484,9 @@ class Product(BaseProduct):
         return super(Product, self)._injection_provider(slot_name, default_type)
 
     def _apply_hooks(self, job, worker):
+        """
+        Apply custom hooks from common resources
+        """
         for hook in self.root().project().common_resources.hook_scripts.get_hooks(self):
             worker.message("Applying Hook {}".format(hook.path()))
             try:
