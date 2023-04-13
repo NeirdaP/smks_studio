@@ -9,7 +9,7 @@ try:
 except ImportError:
     from cgi import escape as html_escape
 
-from .color import ERROR_COLOR, WARNING_COLOR
+from .color import ERROR_COLOR, WARNING_COLOR, SUCCESS_COLOR
 
 
 def error_message(message):
@@ -18,6 +18,10 @@ def error_message(message):
 
 def warning_message(message):
     return "<font color=%r>%s</font>" % (WARNING_COLOR, message)
+
+
+def success_message(message):
+    return "<font color=%r>%s</font>" % (SUCCESS_COLOR, message)
 
 
 def basic_markdown_to_html(text):

@@ -145,7 +145,7 @@ class DialogForm(SmksFlowForm):
         )
 
 
-class DialogPage(SmksFlowPage):
+class SmksDialogPage(SmksFlowPage):
 
     def __init__(self, parent, view, start_oid, root_oid):
         super(FlowPage, self).__init__(parent)
@@ -156,6 +156,9 @@ class DialogPage(SmksFlowPage):
 
         self.view = view
         self.session = view.session
+        self._update_timer = QtCore.QTimer(self)
+        self._update_timer.setInterval(60)
+        self._update_timer.setSingleShot(True)
 
         self._navigator = Navigator(
             self.session, root_oid, start_oid
@@ -187,6 +190,7 @@ class DialogPage(SmksFlowPage):
 
         self.buttons = QtWidgets.QWidget()
         self.buttons.setLayout(QtWidgets.QHBoxLayout())
+        self._actions_buttons = []
 
         lo = QtWidgets.QVBoxLayout()
         lo.setContentsMargins(20, 15, 10, 10)
@@ -202,7 +206,15 @@ class DialogPage(SmksFlowPage):
 
         self.setLayout(lo)
 
+        self._update_timer.timeout.connect(self.update_content)
         self._navigator.add_on_current_changed(self.refresh)
+
+    def receive_event(self, event, data):
+        if event == 'flow_touched':
+            oid = data['oid']
+            if oid.startswith(self.root_oid()):
+                self._update_timer.start(60)
+                super().receive_event(event, data)
 
     def handle_action_goto(self, oid, view_target_id, target_type_name):
         if view_target_id is None:
@@ -265,7 +277,6 @@ class DialogPage(SmksFlowPage):
         return "", message
 
     def refresh(self):
-        from kabaret.app import resources as kabaret_resources
         oid = self.current_oid()
         window = self.window()
 
@@ -287,16 +298,23 @@ class DialogPage(SmksFlowPage):
         self.form.build_roots(oid)
 
         # build new buttons
-        buttons = self.session.cmds.Flow.get_action_buttons(oid)
+        self._actions_buttons = self.session.cmds.Flow.get_action_buttons(oid)
+
+        self.update_content()
+
+    def update_content(self):
+        from kabaret.app import resources as kabaret_resources
+        oid = self.current_oid()
 
         while self.buttons.layout().count():
             btn_widget = self.buttons.layout().takeAt(0)
             w = btn_widget.widget()
             if w:
+                w.setParent(None)
                 w.deleteLater()
-        self.buttons.layout().addStretch(5)
 
-        for button in buttons:
+        self.buttons.layout().addStretch(5)
+        for button in self._actions_buttons:
             if isinstance(button, basestring):
                 btn_widget = QtWidgets.QPushButton(button.title())
                 btn_widget.clicked.connect(
@@ -352,6 +370,7 @@ class DialogPage(SmksFlowPage):
             message = self.session.cmds.Flow.get_value(oid + '/_post_action_message')
         except (flow.MissingChildError, flow.MissingRelationError):
             message = ""
+
         if message:
             self.post_action_label.show()
             color, message = self.find_colored_message(message)
@@ -373,6 +392,7 @@ class DialogPage(SmksFlowPage):
             self.post_action_label.setText(message)
         else:
             self.post_action_label.hide()
+
         self.adjust_buttons_size()
 
     def _get_icon(self, icon_name, resource_folder='icons.flow'):
@@ -398,14 +418,14 @@ class DialogPage(SmksFlowPage):
         self.run_action(self._navigator.current_oid(), button)
 
     def resizeEvent(self, event):
-        super(DialogPage, self).resizeEvent(event)
+        super(SmksDialogPage, self).resizeEvent(event)
         self.adjust_buttons_size()
 
     def get_buttons_list(self):
         return [b for b in self.buttons.children() if isinstance(b, QtWidgets.QAbstractButton)]
 
     def adjust_buttons_size(self):
-        buttons = self.get_buttons_list()
+        buttons = [b for b in self.get_buttons_list() if b.text()]
         if not buttons:
             return
         btn_size = self.width() / len(buttons)
@@ -461,7 +481,7 @@ class SmksDialogView(FlowDialogView):
         self.setLayout(QtWidgets.QVBoxLayout())
         self.layout().setContentsMargins(10, 0, 10, 0)
 
-        self.flow_page = DialogPage(self, self, start_oid, root_oid)
+        self.flow_page = SmksDialogPage(self, self, start_oid, root_oid)
         self.flow_page.set_source_view_id(source_view_id)
         self.flow_page.form.configure(**form_config)
 

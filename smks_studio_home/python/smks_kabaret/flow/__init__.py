@@ -522,6 +522,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         self._logger = None
         self._original_get_buttons = self.get_buttons
         self.get_buttons = lambda: self._buttons_wrapper(self._original_get_buttons())
+        self._need_dialog_by_default = False
 
     def _buttons_wrapper(self, buttons):
         new_buttons = []
@@ -587,7 +588,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
             except AttributeError:
                 return False
             return UserType.get_level_of(current_user["type"]) >= UserType.get_level_of(self.USER_RESTRICTION)
-
+        self._need_dialog_by_default = self.needs_dialog()
         return True
 
     def _destroy(self):
@@ -638,7 +639,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         if ui.get("tooltip") is None:
             ui["tooltip"] = self.action_brief()
 
-        if ui.get("label") is None and self.needs_dialog():
+        if ui.get("label") is None and self._need_dialog_by_default:
             title = self.name().rsplit('.', 1)[-1].replace("_", ' ')
             titles = CAP_MATCHER.findall(title)
             if titles:
@@ -659,6 +660,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         set a formatted string to the `message` param
         """
         from smks_studio.utils.html_parse import error_message
+        print(message)
         self._post_action_message.set(error_message(message))
         return self.get_result(close=False)
 
@@ -668,7 +670,17 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         you can set a second parameter to indicate how to tackle the warning
         """
         from smks_studio.utils.html_parse import warning_message
+        print(message)
         self._post_action_message.set("%s<br/><b>%s</b>" % (warning_message(message), solution))
+
+    def set_success_message(self, message, solution=""):
+        """
+        set a formatted string to the `message` param
+        you can set a second parameter to indicate how to tackle the warning
+        """
+        from smks_studio.utils.html_parse import success_message
+        print(message)
+        self._post_action_message.set("%s<br/><b>%s</b>" % (success_message(message), solution))
 
 
 class AddItemAction(flow.Action):
