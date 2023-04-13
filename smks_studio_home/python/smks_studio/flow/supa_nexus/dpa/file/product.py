@@ -20,6 +20,9 @@ from smks_studio.flow.common.jobs.local_job import (
     PythonLocalJob,
     SingleRunningJobs,
 )
+
+from smks_kabaret import flow as smks_flow
+
 from smks_studio.utils.flow_utils import ActionMirror
 
 
@@ -211,6 +214,12 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     generate_action = flow.Child(GenerateProductAction)
     copy_read_path = flow.Child(CopyReadPath)
 
+    with flow.group("Versioning"):
+        validate_last_version = smks_flow.SmksRelative(default_type=flow.Action)
+        steal_work = smks_flow.SmksRelative(default_type=flow.Action)
+        open_history = smks_flow.SmksRelative(default_type=flow.Action)
+        trash_work = smks_flow.SmksRelative(default_type=flow.Action)
+
     with flow.group("More Actions"):
         remove_product = flow.Child(RemoveProductAction)
         change_type = flow.Child(ChangeTypeAction)
@@ -231,6 +240,14 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     def get_child_relative_oid(self, relation):
         if relation is BaseProduct.validate_last_version:
             return self.file.validate_last_version.oid()
+        elif relation is BaseProduct.validate_last_version:
+            return self.file.validate_last_version.oid()
+        elif relation is BaseProduct.steal_work:
+            return self.file.steal_work.oid()
+        elif relation is BaseProduct.open_history:
+            return self.file.open_history.oid()
+        elif relation is BaseProduct.trash_work:
+            return self.file.trash_work.oid()
 
     @classmethod
     def type_name(cls):
