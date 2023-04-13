@@ -553,8 +553,8 @@ class MayaActor(MayaProduct):
         self.post_configure_scene(job, worker)
         export_content = []
         if self.export_set_name():
-            export_content = utils.filter_set_content(
-                self.export_set_name(),
+            export_content = utils.list_set_content(
+                self.export_set_name()
             )
 
         if export_content:
