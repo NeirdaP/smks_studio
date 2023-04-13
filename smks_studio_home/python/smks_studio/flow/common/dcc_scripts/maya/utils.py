@@ -545,12 +545,11 @@ def export_scene(file_path, objects=None, keep_reference=True, messager=None):
         objects = cmds.ls(transforms=True)
 
     objects = cmds.ls(objects)
-    objects += get_relatives(objects)
 
     attempt = 0
     while attempt < 3:
-
         cmds.select(objects, r=True, ne=True)
+        messager("Exporting {}".format(cmds.ls(sl=True)))
         try:
             if file_path.endswith('.ma'):
                 messager('Export ascii scene %r' % file_path)
@@ -824,7 +823,7 @@ def clean_unsed_transforms(transforms=None, to_keep=None):
         transforms = cmds.ls(transforms, transforms=True) or []
 
     # Cannot remove referenced transforms
-    transforms = [transform for transform in transforms if not get_reference_of(transform)]
+    transforms = [transform for transform in transforms if not get_reference_of([transform])]
 
     if to_keep is None:
         to_keep = []
@@ -921,14 +920,34 @@ def assert_selection_set_exists(selection_set_name, messager=None):
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
 
+def list_set_content(set_name, all_descendants=True):
+    """
+    Lists all objects in a given set
+    :param set_name: Name of the set
+    :param all_descendants: Look for objects in the set + all objects below them
+    :return: set content
+    :rtype: list[str]
+    """
+    sets = cmds.ls(set_name, sets=True, l=True)
+    if not sets:
+        return []
+    try:
+        content = cmds.ls(cmds.sets(sets, q=True), l=True)
+    except ValueError:
+        return []
+    if all_descendants:
+        content = content + (cmds.listRelatives(content, allDescendents=True, fullPath=True) or [])
+    return content
+
+
 def filter_set_content(set_name, all_descendants=True, object_types=None):
     """
     Lists all objects in a given set
     :param set_name: Name of the set
     :param all_descendants: Look for objects in the set + all objects below them
     :param list[str] object_types: List of maya object types to filter the content
-    :return: filtered set content (transforms only)
-    :rtype: list
+    :return: filtered set content
+    :rtype: list[str]
     """
     sets = cmds.ls(set_name, sets=True, l=True)
     if not sets:
@@ -1285,7 +1304,8 @@ def get_range(messager=None):
     return first, last
 
 
-def set_range(first, last, messager):
+def set_range(first, last, messager=None):
+    messager = messager or print_message
     messager('Updating Playback and Animation Range to %s->%s' % (first, last))
     cmds.playbackOptions(min=first, ast=first, max=last, aet=last)
 
@@ -1622,7 +1642,7 @@ def unload_reference(ref, messager=None):
     cmds.file(ref_scene_path, unloadReference=node)
 
 
-def load_reference(ref, messager=None):
+def load_reference(ref, force=False, messager=None):
     messager = messager or print_message
 
     messager('loading Reference %s' % ref)
@@ -1635,12 +1655,13 @@ def load_reference(ref, messager=None):
             node += 'RN'
         ref_scene_path = cmds.referenceQuery(node, filename=True, unresolvedName=True)
 
-    try:
-        cmds.file(ref_scene_path, loadReference=node)
-    except RuntimeError as e:
-        raise RuntimeError("Cannot load reference {}:{} : {}".format(
-            node, ref_scene_path, e
-        ))
+    if force or not cmds.referenceQuery(node, isLoaded=True):
+        try:
+            cmds.file(ref_scene_path, loadReference=node)
+        except RuntimeError as e:
+            raise RuntimeError("Cannot load reference {}:{} : {}".format(
+                node, ref_scene_path, e
+            ))
 
 
 def remove_reference(ref, messager=None):
@@ -1739,7 +1760,11 @@ def get_reference_of(objects):
     """
     references = set()
     for object in objects:
-        references.add(cmds.referenceQuery(object, referenceNode=True))
+        try:
+            references.add(cmds.referenceQuery(object, referenceNode=True))
+        except RuntimeError as e:
+            if "referenced" not in str(e):
+                raise
     return list(references)
 
 

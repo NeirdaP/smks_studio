@@ -544,6 +544,15 @@ class BaseMayaAnimWork(MayaWork):
     def get_context_node(self):
         return self._maya_context
 
+    def on_maya_load(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        for casted in self.get_casting().mapped_items():
+            try:
+                utils.load_reference(casted.namespace.get())
+            except Exception as e:
+                print(casted.name(), e)
+        utils.set_range(*self.get_scene_range())
+
     def get_montage(self):
         return self._shot.montage
 

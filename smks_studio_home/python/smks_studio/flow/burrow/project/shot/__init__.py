@@ -988,6 +988,7 @@ class Shot(TasksGroupTask):
 
         self.touch()
 
+
 class GoToSettings(flow.Action):
     _shots = flow.Parent()
 

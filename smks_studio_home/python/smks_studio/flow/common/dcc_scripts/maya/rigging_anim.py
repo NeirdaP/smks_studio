@@ -38,8 +38,7 @@ def remove_keys(first, last, messager):
     messager('Remove keys from %r to %r' % (first, last))
 
     cmds.select(cmds.ls(["*", "*::*"]))
-    cmds.currentTime(first - 1)
-    cmds.cutKey(time=(first, last), option='keys')
+    cmds.cutKey(time=(first, last), clear=True, option='keys')
 
 
 def remove_objects_animation_keys(objects, first=None, last=None, messager=None):
@@ -59,22 +58,13 @@ def remove_objects_animation_keys(objects, first=None, last=None, messager=None)
     time = ()
     if first is not None and last is not None:
         time = (first, last)
-    cmds.cutKey(objects, time=time, option='keys')
+    cmds.cutKey(objects, clear=True, time=time, option='keys')
 
 
 def animated_attributes(first, last):
-    attributes = set()
-    for object in cmds.ls(["*", "*::*"], transforms=True):
-        animAttributes = cmds.listAnimatable(object)
-        if not animAttributes:
-            continue
-        for attribute in animAttributes:
-            if '[' in attribute:
-                continue
-            animated = cmds.keyframe(attribute, query=True, time=(first, last), keyframeCount=True)
-            if animated:
-                attributes.add(attribute)
-    return attributes
+    return cmds.listConnections(
+        cmds.keyframe(cmds.ls(["*", "*::*"]), time=(first, last), q=True, name=True), plugs=True
+    )
 
 
 def offset_keyframes(first, last, time_offset, messager):
@@ -228,12 +218,13 @@ def offset_time(start, end, time_offset, messager=None):
 
 def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                  references, original_first=None, original_last=None,
-                 to_delete=None, split_visitor=None, messager=None):
+                 to_keep=None, split_visitor=None, preroll=0, messager=None):
     """
     Cut a scene according to given range and send it to a new scene.
     The animations are shifted to bring the given range to the start of the scene.
     It Also unloads references that are not used.
 
+    :param preroll:
     :param layout_scene: source scene file to split
     :param anim_scene: destination scene
     :param shots_start_frame: start frame
@@ -242,7 +233,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     :param dict[str, bool] references: dict of reference to keep
     :param original_first: first frame of the layout
     :param original_last: last frame of the layout
-    :param to_delete: additional objects to delete
+    :param to_keep: additional objects to delete
     :param split_visitor: additional process to execute before saving new scene
     :param messager: messager printer
     :return:
@@ -255,65 +246,65 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     )
     messager(' references: %r' % references)
 
-    utils.open_scene(layout_scene, None, messager)
     if original_first is None or original_last is None:
         original_first, original_last = utils.get_range()
 
     messager("\t Original scene: {} -> {}".format(original_first, original_last))
     duration = last - first
-    offset_value = start_frame_to_keep = end_frame_to_keep = 0
+    original_duration = original_last - original_first
+    to_keep = to_keep or []
 
     for namespace, to_load in references.items():
         if not to_load:
-            utils.remove_reference(namespace, messager)
+            continue
+        try:
+            utils.ensure_reference(
+                utils.reference_path(namespace), namespace=namespace, messager=messager
+            )
+        except Exception as e:
+            import traceback
+            messager("Error when loading {}: {}\n{}\n".format(
+                namespace, e, traceback.format_exc()
+            ))
         else:
-            try:
-                utils.ensure_reference(
-                    utils.reference_path(namespace), namespace=namespace, messager=messager
-                )
-            except Exception as e:
-                import traceback
-                messager("Error when loading {}: {}\n{}\n".format(
-                    namespace, e, traceback.format_exc()
-                ))
-
-    if shots_start_frame:
-        # destination - start
-        offset_value = shots_start_frame - first
-        start_frame_to_keep = int(original_first - duration)
-        end_frame_to_keep = int(original_last + duration)
-
-        if offset_value != 0:
-            offset_time(start_frame_to_keep, end_frame_to_keep, offset_value, messager)
-
-        utils.set_range(shots_start_frame, shots_start_frame + duration, messager)
-    else:
-        utils.set_range(first, last, messager)
-
-    if split_visitor:
-        split_visitor()
+            ref_node = namespace if namespace.endswith("RN") else namespace + "RN"
+            to_keep += cmds.referenceQuery(ref_node, nodes=True)[:2]
 
     with utils.tempory_context():
-        if to_delete:
-            for object in to_delete:
-                try:
-                    cmds.lockNode(object, l=False)
-                    cmds.delete(object)
-                except Exception as e:
-                    messager("Cannot remove %s: %s" % (object, e))
-        utils.save_copy(anim_scene, messager)
+        if shots_start_frame:
+            # destination - start
+            offset_value = shots_start_frame - first
+            start_frame_to_keep = int(original_first - duration)
+            end_frame_to_keep = int(original_last + duration)
 
-    try:
-        cmds.undo()
-    except RuntimeError:  # There are no more commands to undo.
-        pass
+            if offset_value != 0:
+                offset_time(start_frame_to_keep, end_frame_to_keep, offset_value, messager)
 
-    if offset_value:
-        offset_time(
-            start_frame_to_keep + offset_value, end_frame_to_keep + offset_value,
-            -offset_value, messager
-        )
-    utils.set_range(original_first, original_last, messager)
+            first, last = shots_start_frame, shots_start_frame + duration
+            utils.set_range(first, last, messager)
+        else:
+            utils.set_range(first, last, messager)
+
+        attributes = animated_attributes(first-original_duration, last+original_duration)
+        cmds.currentTime(first - preroll)
+        for attribute in attributes:
+            value = cmds.getAttr(attribute)
+            object, attribute = attribute.split(".", 1)
+            cmds.setKeyframe(object, attribute=attribute, time=first - preroll, value=value)
+
+        cmds.currentTime(last + preroll)
+        for attribute in attributes:
+            value = cmds.getAttr(attribute)
+            object, attribute = attribute.split(".", 1)
+            cmds.setKeyframe(object, attribute=attribute, time=last + preroll, value=value)
+
+        remove_keys(first-original_duration, first-preroll-1, messager=messager)
+        remove_keys(last+preroll+1, last+original_duration, messager=messager)
+
+        if split_visitor:
+            split_visitor()
+
+        utils.export_scene(anim_scene, cmds.ls(to_keep), messager=messager)
 
 
 def make_controller(name, node, dimensions=None):

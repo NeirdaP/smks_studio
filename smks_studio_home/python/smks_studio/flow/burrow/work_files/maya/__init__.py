@@ -189,6 +189,12 @@ class MayaWork(Work):
     def _injection_provider(self, slot_name, default_type):
         return MayaScene
 
+    def on_maya_load(self):
+        """
+        Override this function to add start behavior when opening Maya
+        """
+        print("No custom load for type {}".format(self.__class__.__name__))
+
     def get_context_node(self):
         return self._maya_context
 
@@ -286,7 +292,6 @@ class MayaWork(Work):
         self._task.inputs.update_from_casting()
 
         logger.info("Synchronize Ended")
-        print("\nSynchronize Ended\n\n")
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput

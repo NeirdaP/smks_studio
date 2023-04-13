@@ -96,7 +96,7 @@ class CommitToSplitAction(SmksAction):
         else:
             shots = self.shots.get_shots()
             if not shots:
-                self.logger.error("Please select at least one shot or click in '{}'".format(
+                self.set_error_message("Please select at least one shot or click in '{}'".format(
                     self.OK_ALL
                 ))
                 return self.get_result(close=False)
@@ -109,13 +109,13 @@ class CommitToSplitAction(SmksAction):
             utils.add_selection_to_set(shot.name())
             sets.append(shot.name())
 
-        sets_names = ','.join(sets[:-1])
+        sets_names = ', '.join('"{}"'.format(s) for s in sets[:-1])
         if len(sets_names) > 1:
-            sets_names += "and {}".format(sets_names[-1])
+            sets_names += " and \"{}\"".format(sets[-1])
         else:
-            sets_names = sets[0]
+            sets_names = '"{}"'.format(sets[0])
 
-        self.message.set("Selection has been added into {}".format(sets_names))
+        self.set_success_message("Selection has been added into sets {}".format(sets_names))
 
         return self.get_result(close=False)
 

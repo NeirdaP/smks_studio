@@ -75,10 +75,14 @@ class Montage(SmksObject):
         range for simulation bake, it takes count of the preroll settings
         """
         first, last = self.get_scene_range()
+        preroll = self.get_preroll()
+        return first - preroll, last
+
+    def get_preroll(self):
         preroll = self.simulation_preroll.get()
         if not preroll:
             preroll = self._shot.get_settings().global_settings.simulation_preroll.get()
-        return first - preroll, last
+        return preroll or 0
 
     def set_scene_range(self, first, last):
         """

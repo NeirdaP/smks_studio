@@ -183,16 +183,11 @@ class CastingItem(SmksObject):
 
     def get_casting_info(self, base_casting=None):
         ref_namespace = self.namespace.get()
-        ref_index = self.cast_id.get()
+        ref_id = self.cast_id.get()
 
         asset = self.casted.get()
-        return (
-            'Bank',
-            asset.__class__.__name__,
-            asset.name(),
-            ref_index,
-            ref_namespace,
-            asset.path(),
+        return dict(
+            asset_oid=asset.oid(), ref_id=ref_id, namespace=ref_namespace
         )
 
     def get_namespace(self, suffix=''):
@@ -631,7 +626,7 @@ class Casting(SmksMap):
     def get_casting_info(self, base_casting=None):
         '''
         Returns a dict of:
-            casted_id -> (bank_name, asset_type, asset_name, ref_index, ref_namespace, for_anim)
+            casted_id -> (bank_name, asset_type, asset_name, ref_id, ref_namespace, for_anim)
         per casted asset.
         '''
 
