@@ -30,23 +30,40 @@ def new_set(set_name):
     return pm.sets(name=set_name, empty=True)
 
 
+def check_set_output(name_set):
+    output_set = cmds.ls(name_set, type="objectSet")
+    if output_set is not None and not output_set:
+        return -1
+    else:
+        node = cmds.listRelatives(output_set[0], children=True)
+        if node:
+            return 1
+        else:
+            print("*{} is empty".format(name_set))
+            return 0
+
+
 def sets_output_fnc():
     """
     Check for existing and valid sets output.
     """
-    output_set_name = '*_output*'
-    output_set = cmds.ls(output_set_name, type="objectSet")
-    if output_set is not None and not output_set:
-        print("Output set doesn't exist")
-        return False
-    else:
-        node = cmds.listRelatives(output_set[0], children=True)
-        if node:
-            print("Check OK")
+    from smks_studio.flow.burrow.project.asset.rig import MayaPoseOutputAlembic
+    from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic
+
+    output_set_name = ['*'+MayaPoseOutputAlembic.SET_SUFFIX, '*'+MayaAdditionalOutputAlembic.SET_SUFFIX, '*output*']
+    result = 1
+    for name in output_set_name:
+        check = check_set_output(name)
+        if check > 0:
+            print("check OK")
             return True
         else:
-            print("Output set is empty")
-            return False
+            result *= check
+    if result == 0:
+        print("Output set is empty")
+    else :
+        print("Output set doesn't exist")
+    return False
 
 
 def homonyms_fnc():
