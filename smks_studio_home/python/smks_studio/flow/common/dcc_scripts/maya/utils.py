@@ -3072,8 +3072,11 @@ def list_objects_in_camera_frustum(cam):
 
     # Create frustum object with camera.
     draw_traversal = OpenMayaUI.MDrawTraversal()
-    draw_traversal.setFrustum(mdag_path, cmds.getAttr("defaultResolution.width"),
-                              cmds.getAttr("defaultResolution.height"))  # Use render's resolution.
+    draw_traversal.setFrustum(
+        mdag_path,
+        int(cmds.getAttr("defaultResolution.width")*1.2),  # Use render's resolution + margin
+        int(cmds.getAttr("defaultResolution.height")*1.2)
+    )
     draw_traversal.traverse()  # Traverse scene to get all objects in the camera's view.
 
     frustum_objs = []
@@ -3090,6 +3093,8 @@ def list_objects_in_camera_frustum(cam):
         obj = transform_dag_path.fullPathName()
         if cmds.objExists(obj):
             frustum_objs.append(obj)
+        else:
+            print(obj)
 
     return frustum_objs
 
