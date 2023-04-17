@@ -11,6 +11,14 @@ from smks_studio.flow.common.task.tasks import TasksGroupTask, AddTask
 
 
 class SetTasks(Tasks):
+
+    TASK_COLORS = {
+        SetDressTask.TYPENAME: (142, 155, 69, 255),
+        MayaPreLightingTask.TYPENAME: (91, 69, 155, 255),
+        MayaLightingTask.TYPENAME: (155, 69, 154, 255),
+        ActorizationTask.TYPENAME: (78, 78, 78, 255)
+    }
+
     def columns(self):
         return ["Title"]
 

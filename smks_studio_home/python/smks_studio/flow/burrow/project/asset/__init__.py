@@ -58,6 +58,15 @@ class IngestAction(ActionMirror):
 
 class AssetTasks(Tasks):
     _asset = flow.Parent()
+    TASK_COLORS = {
+        ModTask.TYPENAME: (133, 66, 66, 255),
+        RigTask.TYPENAME: (155, 134, 69, 255),
+        FacialTask.TYPENAME: (69, 155, 69, 255),
+        TexturingTask.TYPENAME: (69, 130, 155, 255),
+        GroomAssetTask.TYPENAME: (91, 69, 155, 255),
+        ShadingTask.TYPENAME: (155, 69, 154, 255),
+        ActorizationTask.TYPENAME: (78, 78, 78, 255)
+    }
 
     def columns(self):
         return ["Title"]
@@ -205,9 +214,9 @@ class Asset(Entity):
         RigTask: 30,
         FacialTask: 31,
         TexturingTask: 40,
+        GroomAssetTask: 42,
         BlenderShadingTask: 45,
         MayaShadingTask: 45,
-        GroomAssetTask: 48,
         ActorizationTask: 50
     }
 

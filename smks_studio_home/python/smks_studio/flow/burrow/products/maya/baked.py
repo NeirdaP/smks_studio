@@ -603,6 +603,21 @@ class MayaSetActorGPUBaked(MayaActorGPUBaked):
                 self.assets.add_ref(asset, name, namespace)
 
 
+class AdditionalAnimOutput(MayaAlembicBaked):
+    TYPENAME = "AdditionalAnimOutput"
+    SET_NAME = "additional_anim_output"
+    namespace = flow.Param("additional_anim_output")
+
+    def get_objects_to_export(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        export_set_name = self.get_export_set_name()
+        objects = maya_utils.filter_set_content(export_set_name)
+        return objects
+
+    def get_export_set_name(self):
+        return self.SET_NAME
+
+
 class MayaActorLayoutBaked(MayaAnimBaked):
     TYPENAME = 'ActorLayoutBaked'
     INGEST_PRIORITY = 230
