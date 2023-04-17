@@ -385,16 +385,12 @@ class Sequence(TasksGroupTask):
             casted_infos = shot_info.get('casting', [])
             for namespace, item in casted_infos.items():
                 if namespace not in current_casting_namespaces:
-                    assets = self.root().project().assets
-                    asset = None
-
-                    if asset_type == Set.TYPENAME:
-                        assets = self.root().project().sets
-
                     try:
                         asset = flow_actor.get_object(item["asset_oid"])
-                    except:
-                        pass
+                    except Exception as e:
+                        logger.debug("error when getting {}:{}".format(item, e))
+                        asset = None
+
                     if asset:
                         try:
                             shot.casting.add_asset(asset, item["ref_id"])
