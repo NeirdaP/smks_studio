@@ -831,7 +831,7 @@ class SanityChecksAction(SmksAction):
         from smks_studio.flow.common.action import sanity_check_view as SCView
 
         maya_window = self.get_maya_window()
-        window_show = SCView.SanityChecksUI(maya_window)
+        window_show = SCView.SanityUI(maya_window)
 
         window_show.show()
         window_show.setFixedSize(window_show.size())
