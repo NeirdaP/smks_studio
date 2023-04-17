@@ -104,7 +104,7 @@ class SmksFlowPage(FlowPage):
             if oid:
                 try:
                     self._navigator.goto(oid)
-                except (ImportError, KeyError) as e:
+                except (ImportError, KeyError, TypeError) as e:
                     logging.getLogger("kabaret.smks_studio.gui").debug(
                         "GOTO: {}".format(e)
                     )
@@ -182,6 +182,7 @@ class DialogPage(SmksFlowPage):
             border: 2px solid black;
             """
         )
+        self.post_action_label.setWordWrap(True)
         self.post_action_label.hide()
 
         self.buttons = QtWidgets.QWidget()

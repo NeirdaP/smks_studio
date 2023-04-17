@@ -1049,6 +1049,15 @@ class KitsuClient(ProdTrackerClient):
     def update_shot_metadata(self, shot, **metadata):
         gazu.shot.update_shot_data(shot, metadata)
 
+    def change_sequence_episode(self, sequence, new_episode):
+        if isinstance(new_episode, str):
+            new_episode = gazu.shot.get_episode_by_name(project=self.project, episode_name=new_episode)
+        if isinstance(sequence, str):
+            sequence = gazu.shot.get_sequence_by_name(project=self.project, sequence_name=sequence)
+
+        sequence["parent_id"] = new_episode["id"]
+        gazu.shot.update_sequence(sequence)
+
     def _update_status(self, clear_cache=False):
         """
         Sync intern Kabaret dicts from kitsu info

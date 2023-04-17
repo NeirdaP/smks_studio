@@ -27,7 +27,21 @@ class MayaShadingWork(MayaWork):
             casted = asset.casted.get()
             self.add_inputs_from_asset(casted, asset.namespace.get())
 
-    def add_inputs_from_asset(self, asset, namespace=""):
+    def post_configure_scene(self, worker, is_update):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        project = self.root().project()
+        aov_map = project.common_resources.aov_library
+        render = project.common_resources.render_settings
+
+        aov_path = aov_map.get_default().path()
+        render_settings_path = render.get_default().path()
+
+        maya_utils.import_aovs(aov_path)
+        maya_utils.import_render_settings(render_settings_path)
+
+    def add_inputs_from_asset(self, asset):
+        from smks_studio.flow.burrow.project.asset.mod import ModTask
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
         from smks_studio.flow.burrow.project.asset.rig import RigTask, MayaAdditionalOutputAlembic, \
             MayaPosingOutputAlembic

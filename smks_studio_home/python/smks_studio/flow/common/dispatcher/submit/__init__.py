@@ -282,10 +282,16 @@ class PoolValue(flow.values.MultiChoiceValue):
 
     def get(self):
         value = super().get()
-        if PoolValue.DEFAULT_EDITOR == "choice" and isinstance(value, list):
-            return value[0]
-        elif not isinstance(value, list):
-            return [value]
+        if PoolValue.DEFAULT_EDITOR == "choice":
+            if isinstance(value, list):
+                return value[0]
+            else:
+                return value
+        else:
+            if not isinstance(value, list):
+                return [value]
+            else:
+                return value
         return value
 
     def update_pool_list(self):
