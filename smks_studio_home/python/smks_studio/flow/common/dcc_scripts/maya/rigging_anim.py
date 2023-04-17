@@ -64,7 +64,7 @@ def remove_objects_animation_keys(objects, first=None, last=None, messager=None)
 def animated_attributes(first, last):
     return cmds.listConnections(
         cmds.keyframe(cmds.ls(["*", "*::*"]), time=(first, last), q=True, name=True), plugs=True
-    )
+    ) or []
 
 
 def offset_keyframes(first, last, time_offset, messager):
