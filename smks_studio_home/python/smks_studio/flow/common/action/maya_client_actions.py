@@ -827,14 +827,30 @@ class SanityChecksAction(SmksAction):
         if ptr is not None:
             return shiboken2.wrapInstance(int(ptr), QtWidgets.QWidget)
 
-    def run(self, button):
+    def _checks_exec(self):
         from smks_studio.flow.common.action import sanity_check_view as SCView
 
+        sanity_tree_list = SCView.SanityTreeList(None)
+        for checkbox, function_call in sanity_tree_list.checkbox_actor.items():
+            if checkbox.isChecked():
+                function_call()
+
+    def run(self, button):
+        from smks_studio.flow.common.action import sanity_check_view as SCView
+        from smks_studio.flow.common.action import sanity_check_model as SCModel
+
+        to_check = SCModel.to_check_list()
+
         maya_window = self.get_maya_window()
-        window_show = SCView.SanityUI(maya_window)
+        window_show = SCView.SanityUI(to_check, maya_window)
+
+        window_show.run_checks.clicked.connect(self._on_button_clicked)
 
         window_show.show()
         window_show.setFixedSize(window_show.size())
+
+    def _on_button_clicked(self):
+        self._checks_exec()
 
 
 class MayaContext(flow.Object):
