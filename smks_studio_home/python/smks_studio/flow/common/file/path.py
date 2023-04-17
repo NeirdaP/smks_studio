@@ -45,9 +45,9 @@ class PathMixin(object):
             return 'NO_ROOT_PATH'
         try:
             return folder.path()
-        except (AttributeError, TypeError):
+        except (AttributeError, TypeError) as err:
             logging.getLogger('kabaret.smks_studio.file').warning(' '.join((
-                '!!!! NOT PathMixin', str(folder), str(folder.__class__.__mro__)
+                '!!!! NOT PathMixin', str(err), str(folder), str(folder.__class__.__mro__)
             )))
             return 'NO_PARENT_PATH'
         

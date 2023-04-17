@@ -9,28 +9,29 @@ import getpass
 import logging
 import os
 import shutil
+import traceback
 
 from kabaret import flow
 
 from smks_kabaret.flow import SmksMap, SmksObject, SmksAction
+from smks_studio.flow.burrow.project.set import Sets
 from smks_studio.flow.burrow.project.settings import Settings
 from smks_studio.flow.burrow.project.shot.film import Films
+from smks_studio.flow.burrow.project.shot.film import Films
+from smks_studio.flow.common.action.edit_action import TextEditorsAction
+from smks_studio.flow.common.action.video import ConversionPresets
 from smks_studio.flow.common.file.blender import BlenderCommonResource, BlenderRenderSet
 from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.file.file import Folder, File
-from smks_studio.flow.common.action.video import ConversionPresets
-from smks_studio.flow.common.file.json_file import JsonCommonResource, JsonFile
-from smks_studio.flow.burrow.project.shot.film import Films
-from smks_studio.flow.common.action.edit_action import TextEditorsAction
-from .shot import Shots
-from .asset import Assets
 from smks_studio.flow.common.file.json_file import JsonCommonResource
+from smks_studio.flow.common.file.json_file import JsonFile
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.substance import SubstanceCommonProject
 from smks_studio.flow.common.jobs.batch import Batches
 from smks_studio.flow.common.project import SmksProject
-from .admin import Admin
+from .admin import Admin, ProdTrackerClientChoice
+from .asset import Assets
 from .asset import Assets
 from .launchers import Launchers
 from smks_studio.flow.burrow.project.shot.edit import Edit
@@ -452,7 +453,9 @@ class BurrowProject(SmksProject):
     assets = flow.Child(Assets).ui(expanded=True, show_filter=True, columns_width=(25, 8, 8, 15, 15, 8),
                                    default_height=250, auto_fit=False)  # type: Assets
 
-    films = flow.Child(Films).ui(expanded=True, show_filter=True)  # type: Films
+    sets = flow.Child(Sets).ui(expanded=True, show_filter=True, default_height=150)
+
+    films = flow.Child(Films).ui(expanded=True, show_filter=True)
     common_resources = flow.Child(CommonResources)  # type: CommonResources
 
     with flow.group('Tech'):
@@ -504,7 +507,11 @@ class BurrowProject(SmksProject):
         :rtype: smks_studio.flow.common.prod_trackers.ProdTrackerClient
         """
         production_tracker = self.admin.production_tracker.system
-        if production_tracker.get() == production_tracker.AQUARIUM:
+
+        if production_tracker.get() == ProdTrackerClientChoice.NONE:
+            return None
+
+        if production_tracker.get() == ProdTrackerClientChoice.AQUARIUM:
             # Aquarium isn't implemented yet
             client = self.admin.production_tracker.aquarium
             if self._prod_tracker_attempt < 2:
@@ -519,6 +526,7 @@ class BurrowProject(SmksProject):
                 client.connect()
             except Exception:
                 self._prod_tracker_attempt += 1
+                traceback.print_exc()
                 logging.getLogger('kabaret.smks_studio').error("Cannot connect Prod Tracker Client")
             else:
                 statuses = self.admin.task_statuses

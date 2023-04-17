@@ -4,14 +4,15 @@
 
 from kabaret import flow
 from smks_studio.flow.burrow.work_files.maya import MayaWork
-from smks_studio.flow.burrow.project.asset.mod import MayaModContext
-from smks_studio.flow.common.action.maya_client_actions import AddToPoseOutputAction, AddToAdditionalOutputAction, \
-    RemoveFromPoseOutputAction, RemoveFromAdditionalOutput
+from smks_studio.flow.common.action.maya_client_actions import AddToPosingOutputAction, AddToAdditionalOutputAction, \
+    RemoveFromPosingOutputAction, RemoveFromAdditionalOutput, AddToBakeOutputAction, RemoveFromBakeOutputAction, MayaContext
 
 
-class MayaRigContext(MayaModContext):
-    add_to_pose_output = flow.Child(AddToPoseOutputAction)
-    remove_from_pose_output = flow.Child(RemoveFromPoseOutputAction)
+class MayaRigContext(MayaContext):
+    add_to_bake_output = flow.Child(AddToBakeOutputAction)
+    remove_from_bake_output = flow.Child(RemoveFromBakeOutputAction)
+    add_to_posing_output = flow.Child(AddToPosingOutputAction)
+    remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
     add_to_additional_output = flow.Child(AddToAdditionalOutputAction)
     remove_from_additional_output = flow.Child(RemoveFromAdditionalOutput)
 
@@ -23,51 +24,37 @@ class MayaRigWork(MayaWork):
     def get_valid_versions(self):
         return self.file.get_valid_versions()
 
-    def pre_configure_scene(self, worker, is_update):
-        from smks_studio.flow.burrow.project.asset.mod import ModTask
-        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
-        from smks_studio.flow.burrow.project.asset.rig import RigTask
-        from smks_studio.flow.burrow.project.asset.rig import MayaAnimActor
+    def pre_configure_scene(self, job, worker):
+        from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
         mod_task = self.asset.get_task_of_type(ModTask, create=True)
-        mod_product = mod_task.outputs.get_product_of_type(ModAlembic, create=True)
+        mod_product = mod_task.outputs.get_product_of_type(MayaModAlembic, create=True)
 
-        self.get_task().inputs.add_input_from_product(mod_product)
-
-        for asset in self.asset.casting.mapped_items():
-            asset = asset.casted.get()
-            rig_task = asset.get_task_of_type(RigTask, create=True)
-            anim_actor = rig_task.outputs.get_product_of_type(MayaAnimActor, create=True)
-            self.get_task().inputs.add_input_from_product(anim_actor)
+        product = self.get_task().inputs.add_input_from_product(mod_product)
+        product.namespace.set(mod_product.TYPENAME)
+        self.get_task().inputs.update_from_casting()
 
     def post_configure_scene(self, worker, is_update):
-        import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
-        from smks_studio.flow.common.dcc_scripts.maya.rig_add_fix import fix_rig_add
 
         super(MayaRigWork, self).post_configure_scene(worker, is_update)
 
         meshes = generate_alembic.list_all_msh()
-        maya_utils.add_objects_to_set(meshes, get_bksn_name(self._asset.name()),
+        maya_utils.add_objects_to_set(meshes, self.asset.get_bake_output_set_name(),
                                       worker.message)
 
-        all = cmds.ls("|ALL")
-        if not all:
-            all = cmds.group(empty=True, n='ALL')
-        else:
-            all = all[0]
+    def make_parent_object_from_actor_input(self, ipt):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        asset = ipt.asset.get()
+        group = ("rig_root_grp", "rig_compound_grp", asset.name())
 
-        geo = cmds.ls("|ALL|GEO")
-        if not geo:
-            geo = cmds.group(empty=True, n='GEO', parent=all)
-        else:
-            geo = geo[0]
+        return maya_utils.make_transforms("|".join(group))
 
-        for mesh in meshes:
-            if not cmds.objExists(mesh):
-                continue
-            if not cmds.listRelatives(mesh, p=True):
-                cmds.parent(mesh, geo)
+    def make_parent_object_from_product_input(self, ipt):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
-        fix_rig_add(worker.message)
+        group = ("rig_root_grp", "msh_grp")
+        return maya_utils.make_transforms("|".join(group))
+
+
+

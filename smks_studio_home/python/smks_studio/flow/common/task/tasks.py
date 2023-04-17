@@ -485,6 +485,7 @@ class Tasks(SmksMap, FolderMixin):
 
     add_task = flow.Child(AddTask)
 
+    TASK_COLORS = {}
     with flow.group("filter"):
         toggle_show_done = flow.Child(ToggleShowDoneAction)
         toggle_show_omit = flow.Child(ToggleShowOmitAction)
@@ -573,14 +574,16 @@ class Tasks(SmksMap, FolderMixin):
             row["Assigned"] = task.assigned.summary()
 
     def _fill_row_style(self, style, task, row):
-        style['icon'] = task.get_icon_ref()
+        style["color"] = self.TASK_COLORS.get(task.TYPENAME)
+        style["icon"] = task.get_icon_ref()
 
     def available_task_types(self):
         parent = self._mng.parent
         while parent:
             try:
                 return parent.available_task_types()
-            except (AttributeError, NotImplementedError):
+            except (AttributeError, NotImplementedError) as err:
+                print(err)
                 parent = parent._mng.parent
 
     def default_tasks_type(self):

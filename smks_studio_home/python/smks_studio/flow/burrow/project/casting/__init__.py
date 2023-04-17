@@ -134,20 +134,20 @@ class CleanSubCastingAction(SmksAction):
 
 
 class ToggleCastingItemAction(SmksAction):
-
+    _casting = flow.Parent(2)
     _casted = flow.Parent()
 
     def _fill_ui(self, ui):
         if self._casted.enabled.get():
             ui["label"] = "Disable %s" % self._casted.name()
-            ui["icon"] = "uncheck"
+            ui["icon"] = "hidden"
         else:
             ui["label"] = "Enable %s" % self._casted.name()
-            ui["icon"] = "check"
+            ui["icon"] = "visible"
 
     def run(self, button):
         self._casted.enabled.set(not self._casted.enabled.get())
-
+        self._casting.touch()
 
 class CastingItem(SmksObject):
     ICON = 'asset'
@@ -441,6 +441,37 @@ class AddAssetToCasting(flow.ConnectAction):
         self._casting.touch()
 
 
+class AddSetToCasting(flow.ConnectAction):
+
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        from smks_studio.flow.burrow.project.set import Set
+
+        droppable_objects = [o for o in objects
+                            if isinstance(o, (Set, CastingItem)) and not o.oid().startswith(self._casting.oid())]
+        if not droppable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in droppable_objects]
+        return 'Add %s to %s' % (', '.join(labels), self._casting._mng.parent.name())
+
+    def run(self, objects, urls):
+        from smks_studio.flow.burrow.project.set import Set
+
+        for o in objects:
+            set = None
+            cast_id = None
+            if not o.oid().startswith(self._casting.oid()):
+                if isinstance(o, CastingItem):
+                    set = o.asset.get()
+                    cast_id = o.cast_id.get()
+                elif isinstance(o, Set):
+                    set = o
+                if set:
+                    self._casting.add_asset(set, cast_id=cast_id, origin="User DnD")
+        self._casting.touch()
+
+
 class AddMissingAssetToCasting(flow.ConnectAction):
 
     _casting = flow.Parent()
@@ -610,6 +641,7 @@ class Casting(SmksMap):
     _add_set_and_content = flow.Child(AddSetAndContentToCasting)
     _update_set_content = flow.Child(UpdateSetContentInCasting)
     _add_asset = flow.Child(AddAssetToCasting)
+    _add_set = flow.Child(AddSetToCasting)
     _remove_asset = flow.Child(RemoveAssetFromCasting)
     _add_missing = flow.Child(AddMissingAssetToCasting)
 
@@ -675,20 +707,27 @@ class Casting(SmksMap):
         self._extended_infos = not self._extended_infos
 
     def columns(self):
-        return ["Namespace", "Origin", "Parent", 'Child_ID']
+        return ["Namespace", "Origin", "Type"]
 
     def _fill_row_cells(self, row, item):
+        typename = None
+        casted = item.casted.get()
+        if casted:
+            typename = casted.TYPENAME
         row.update(dict(
             Namespace=item.namespace.get() if item.casted.get() else '/!\\ GHOST /!\\',
             Origin=item.origin.get(),
-            Parent=item.parent.get().name() if item.parent.get() else '',
-            Child_ID=item.child_id.get()
+            Type=typename
         ))
 
     def _fill_row_style(self, style, item, row):
+        casted = item.casted.get()
+        if casted:
+            style["Namespace_icon"] = ("icons.flow", casted.ICON)
         if not item.enabled.get():
             style['foreground-color'] = (80, 80, 80)
-            style['Bank_foreground-color'] = (80, 80, 80)
+            style['Origin_foreground-color'] = (80, 80, 80)
+            style['Type_foreground-color'] = (80, 80, 80)
 
     def get_next_id(self, asset_name):
         names = self.mapped_names()

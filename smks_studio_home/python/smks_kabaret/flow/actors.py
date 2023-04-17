@@ -160,7 +160,7 @@ class Current_User(Cmd):
 
     def _execute(self):
         user = self.actor().current_user()
-        return user.info()
+        return None if not user else user.info()
 
 
 @SmksFlowCmds.cmd
@@ -1007,7 +1007,7 @@ class SmksFlow(Flow):
         self.users_root.remove_user(username)
 
     def current_user(self):
-        return self.users_root.current_user()
+        return None if self.users_root is None else self.users_root.current_user()
 
     def find_user(self, *args, **kwargs):
         return self.users_root.find_user(*args, **kwargs)

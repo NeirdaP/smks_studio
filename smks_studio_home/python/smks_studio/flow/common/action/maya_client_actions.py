@@ -895,22 +895,38 @@ class AddToRenderActorAction(AddToSelectionSetAction):
         return self._scene.asset.get_render_actor_set_name()
 
 
+class AddToModOutputAction(AddToSelectionSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_mod_output_set_name()
+
+
+class AddToBakeOutputAction(AddToSelectionSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_bake_output_set_name()
+
+
 class AddToBKSNAction(AddToSelectionSetAction):
 
     def get_selection_set_name(self):
         return self._scene.asset.get_bksn_set_name()
 
 
-class AddToPoseOutputAction(AddToSelectionSetAction):
+class AddToPosingOutputAction(AddToSelectionSetAction):
 
     def get_selection_set_name(self):
-        return self._scene.asset.get_pose_output_set_name()
+        return self._scene.asset.get_posing_output_set_name()
 
 
 class AddToAdditionalOutputAction(AddToSelectionSetAction):
 
     def get_selection_set_name(self):
         return self._scene.asset.get_additional_output_set_name()
+
+
+class AddToAdditionalAnimOutputAction(AddToSelectionSetAction):
+    def get_selection_set_name(self):
+        from smks_studio.flow.burrow.products.maya.baked import AdditionalAnimOutput
+        return AdditionalAnimOutput.SET_NAME
 
 
 class RemoveFromSetAction(SmksAction):
@@ -933,9 +949,21 @@ class RemoveFromSetAction(SmksAction):
         raise NotImplementedError()
 
 
+class RemoveFromAdditionalAnimOutputAction(RemoveFromSetAction):
+
+    def get_selection_set_name(self):
+        from smks_studio.flow.burrow.products.maya.baked import AdditionalAnimOutput
+        return AdditionalAnimOutput.SET_NAME
+
+
 class RemoveFromRenderActorAction(RemoveFromSetAction):
     def get_selection_set_name(self):
         return self._scene.asset.get_render_actor_set_name()
+
+
+class RemoveFromBakeOutputAction(RemoveFromSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_bake_output_set_name()
 
 
 class RemoveFromBKSNAction(RemoveFromSetAction):
@@ -944,17 +972,21 @@ class RemoveFromBKSNAction(RemoveFromSetAction):
         return self._scene.asset.get_bksn_set_name()
 
 
+class RemoveFromModOutputAction(RemoveFromSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_mod_output_set_name()
+
+
 class RemoveFromAdditionalOutput(RemoveFromSetAction):
 
     def get_selection_set_name(self):
         return self._scene.asset.get_additional_output_set_name()
 
 
-class RemoveFromPoseOutputAction(RemoveFromSetAction):
+class RemoveFromPosingOutputAction(RemoveFromSetAction):
 
     def get_selection_set_name(self):
-        return self._scene.asset.get_pose_output_set_name()
-
+        return self._scene.asset.get_posing_output_set_name()
 
 
 class AddToStaticBKSNAction(flow.Action):
@@ -1327,16 +1359,16 @@ class PlayBlastPlayMovAction(QuickTime):
         return button
 
 
-class CreateAdditionalBksnClientAction(flow.Action):
+class CreateAdditionalAnimOutputAction(flow.Action):
     ICON = 'selection_set'
 
     def get_buttons(self):
-        self.message.set('This will create the ADDITIONAL_BKSN selection set if needed.')
+        self.message.set("This will create the additional_anim_output selection set if needed.")
         return ['Go']
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
-        rigging_anim.create_additional_bksn()
+        rigging_anim.create_additional_anim_output()
 
 
 class ShowPlayBlastManager(flow.Action):

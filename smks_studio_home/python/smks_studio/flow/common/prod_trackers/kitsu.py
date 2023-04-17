@@ -123,11 +123,11 @@ class KitsuClient(ProdTrackerClient):
     def connect(self):
         self._authenticate()
         self.project = gazu.project.get_project_by_name(self.project_name.get())
-        self.project = gazu.project.get_project(self.project["id"])
 
         if not self.project:
             raise ConnectionError("Cannot find project %s in Kitsu" % self.project_name.get())
         else:
+            self.project = gazu.project.get_project(self.project["id"])
             self._update_status()
         # self.clean_assets_task()
 

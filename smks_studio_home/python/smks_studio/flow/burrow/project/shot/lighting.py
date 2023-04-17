@@ -9,36 +9,24 @@ from kabaret import flow
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow import indexed_relation
 from smks_kabaret.utils import copy_child
-# Work file
-from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
-from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
-from smks_studio.flow.burrow.work_files.maya.lighting import MayaLightingWork, MayaPreLightingWork
-
-# Product
 from smks_studio.flow.burrow.products.blender import BlenderProduct
-from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
-from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
-from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
 from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderLightingRenderProduct
-from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
 from smks_studio.flow.burrow.products.maya.baked import CameraBaked
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI, \
     BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor, BlenderActorRenderMDLO, BlenderActorRenderMDHI
 from smks_studio.flow.burrow.project.shot import CameraTask
-from smks_studio.flow.burrow.project.shot.shot_task import ShotDispatcherTask, ShotInputs
+from smks_studio.flow.burrow.project.shot.shot_task import ShotDispatcherTask
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
-from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
-from smks_studio.flow.common.task.status import TaskTracker
-from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
 from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
 from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
 from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
 from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
-# Work file
 from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
+from smks_studio.flow.burrow.work_files.maya.lighting import MayaLightingWork, MayaPreLightingWork
+from smks_studio.flow.common.task.input import CastingInputs
+from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-from smks_kabaret.flow import indexed_relation
 
 
 class GetKeyLights(SmksAction):
@@ -84,7 +72,7 @@ class AddAnimInputs(SmksAction):
         self.add_anim_inputs()
 
 
-class BaseLightingInputs(ShotInputs):
+class BaseLightingInputs(CastingInputs):
     add_anim_inputs = flow.Child(AddAnimInputs)
 
 
