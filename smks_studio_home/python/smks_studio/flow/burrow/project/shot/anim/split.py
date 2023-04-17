@@ -50,19 +50,15 @@ class SplitJob(MayaLocalJob):
     def get_environment_namespace(self):
         return "Maya", self._layout.get_environment_namespace()
 
-    def split_blast(self, worker, sequence_blast, shot):
+    def split_blast(self, worker, sequence_blast, shot, task_type=None):
         from .layout import LayoutTask
         from smks_studio.flow.common.action.video import ConvertVideo
 
-        shot_layout = None
-        for task in shot.tasks.mapped_items():
-            if task.name().lower() == "layout":
-                shot_layout = task
-                break
-        if not shot_layout:
-            shot_layout = shot.add_task("Layout", LayoutTask)
+        if not task_type:
+            task_type = LayoutTask
+        shot_task = shot.get_task_of_type(task_type, create=True)
 
-        shot_blast = shot_layout.get_product_of_type(MayaAnimBlastProduct, create=True)
+        shot_blast = shot_task.get_product_of_type(MayaAnimBlastProduct, create=True)
         worker.message("Split blast to %s" % shot_blast.folder.path())
         original_first, original_last = self._layout.get_shot().montage.get_scene_range()
         first, last = shot.montage.get_range()
@@ -82,7 +78,7 @@ class SplitJob(MayaLocalJob):
         dst = blast_folder.get_version_path(blast_version, in_repo=True)
         worker.message("Send %s to %s" % (sequence_blast.folder.path(), dst))
         sequence_blast.folder.copy_to(dst, first, last)
-        blast_folder.do_publish("Split from Layout", also_validate=True)
+        blast_folder.do_publish("Split from Layout", also_validate=False)
 
     def delete_unrelated_objects(self, shot_name, worker):
         import maya.cmds as cmds
@@ -161,9 +157,10 @@ class SplitJob(MayaLocalJob):
         worker.message("Namespaces in layout: {}".format(reference_namespaces))
 
         original_last = max(original_last, shots[-1].montage.get_range()[1])
+        task_type = self.destination.get_task_type()
 
         for i, shot in enumerate(shots):
-            destination_task = shot.get_task_of_type(self.destination.get_task_type(), create=True)
+            destination_task = shot.get_task_of_type(task_type, create=True)
 
             work = destination_task.default_work()
             destination_task.inputs.add_input_from_product(product)
@@ -208,7 +205,10 @@ class SplitJob(MayaLocalJob):
 
             if sequence_blast and os.path.exists(sequence_blast.get_direct_read_path()):
                 worker.set_progress((i * 2) + 1.5, nb_steps, 'Copying Blast')
-                self.split_blast(worker, sequence_blast, shot)
+                try:
+                    self.split_blast(worker, sequence_blast, shot, task_type=task_type)
+                except Exception as e:
+                    worker.warning("Cannot copy blast of {}: {}".format(shot.name(), e))
 
             if blast_jobs:
                 sleep_time = 5*math.log(last-first)
