@@ -146,7 +146,9 @@ def triangle_fnc():
         print("There {is_are} {tris} triangle{s} in the scene, please check the set.".format(
             is_are="are" if triangle_number > 1 else "is",
             tris=triangle_number,
-            s="s" if triangle_number > 1 else ""))
+            s="s" if triangle_number > 1 else ""
+            )
+        )
 
 
 def ngon_fnc():
@@ -172,10 +174,12 @@ def ngon_fnc():
         print("Check OK")
         pm.delete(ngon_set)
     else:
-        print("There {is_are} {ngon} Ngon{s} in the scene,"
-              "please check the set.".format(is_are="are" if ngon_number > 1 else "is",
-                                             ngon=ngon_number,
-                                             s="s" if ngon_number > 1 else ""))
+        print("There {is_are} {ngon} Ngon{s} in the scene, please check the set.".format(
+            is_are="are" if ngon_number > 1 else "is",
+            ngon=ngon_number,
+            s="s" if ngon_number > 1 else ""
+            )
+        )
 
 
 def stars_fnc():
@@ -199,7 +203,9 @@ def stars_fnc():
         pm.delete(stars_set)
         print("Check OK")
     else:
-        print("There {is_are} {star} star{s} in the scene,"
-              "please check the set.".format(is_are="are" if star_number > 1 else "is",
-                                             star=star_number,
-                                             s="s" if star_number > 1 else ""))
+        print("There {is_are} {star} star{s} in the scene, please check the set.".format(
+            is_are="are" if star_number > 1 else "is",
+            star=star_number,
+            s="s" if star_number > 1 else ""
+            )
+        )

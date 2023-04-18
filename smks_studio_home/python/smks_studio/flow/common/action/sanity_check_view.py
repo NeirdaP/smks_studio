@@ -1,5 +1,4 @@
 from qtpy import QtWidgets, QtGui, QtCore
-from smks_studio.flow.common.action import maya_client_actions as SCAction
 
 
 class UIColors:
@@ -20,8 +19,9 @@ class UIFonts:
 
 
 class SanityUI(QtWidgets.QDialog):
+
     def __init__(self, to_check, parent=None):
-        super(SanityUI, self).__init__()
+        super().__init__(parent)
 
         self.to_check = to_check
 
@@ -43,6 +43,7 @@ class SanityUI(QtWidgets.QDialog):
 
 
 class SanityTreeList(QtWidgets.QWidget):
+
     def __init__(self, to_check, parent=None):
         super().__init__(parent)
 
