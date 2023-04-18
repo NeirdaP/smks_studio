@@ -30,7 +30,23 @@ def new_set(set_name):
     return pm.sets(name=set_name, empty=True)
 
 
+def transform_list_to_set(set_name, list):
+    """
+    Transform a list to a set and return if this list is not empty
+    """
+    set = new_set(set_name)
+    if len(list) > 0:
+        for elem in list:
+            set.add(elem)
+        return True
+    else:
+        return False
+
+
 def check_set_output(name_set):
+    """
+    Check for existing and valid sets output named name_set.
+    """
     output_set = cmds.ls(name_set, type="objectSet")
     if output_set is not None and not output_set:
         return -1
@@ -45,12 +61,12 @@ def check_set_output(name_set):
 
 def sets_output_fnc():
     """
-    Check for existing and valid sets output.
+    Check for existing and valid at least sets output.
     """
     from smks_studio.flow.burrow.project.asset.rig import MayaPoseOutputAlembic
     from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic
 
-    output_set_name = ['*'+MayaPoseOutputAlembic.SET_SUFFIX, '*'+MayaAdditionalOutputAlembic.SET_SUFFIX, '*output*']
+    output_set_name = ['*' + MayaPoseOutputAlembic.SET_SUFFIX, '*' + MayaAdditionalOutputAlembic.SET_SUFFIX, '*output*']
     result = 1
     for name in output_set_name:
         check = check_set_output(name)
@@ -61,7 +77,7 @@ def sets_output_fnc():
             result *= check
     if result == 0:
         print("Output set is empty")
-    else :
+    else:
         print("Output set doesn't exist")
     return False
 
@@ -125,28 +141,27 @@ def triangle_fnc():
     Check all faces of a mesh and add in set which are triangles.
     """
     all_mesh = cmds.ls(type="mesh", visible=True)
-    triangle_set = new_set("check_triangle")
+    triangle_set = []
     triangle_number = 0
 
     for mesh in all_mesh:
-        result = 0
         cmds.select(mesh)
         for i in range(cmds.polyEvaluate(f=True)):
             face = "{}.f[{}]".format(mesh, i)
             cmds.select(face)
             if (len(pm.polyInfo(fe=True)[0].split()) - 2) == 3:
-                triangle_set.add(face)
-                result = result + 1
-        triangle_number = triangle_number + result
+                triangle_set.append(face)
+                triangle_number += 1
 
-    if triangle_number == 0:
-        print("Check OK")
-        pm.delete(triangle_set)
-    else:
+    there_are_triangles = transform_list_to_set("check_triangle", triangle_set)
+    if there_are_triangles:
         print("There {is_are} {tris} triangle{s} in the scene, please check the set.".format(
             is_are="are" if triangle_number > 1 else "is",
             tris=triangle_number,
             s="s" if triangle_number > 1 else ""))
+    else:
+        print("Check OK")
+        pm.delete(triangle_set)
 
 
 def ngon_fnc():
@@ -154,28 +169,27 @@ def ngon_fnc():
     Check all faces of a mesh and add in set which are ngons (more than 4 edges).
     """
     all_mesh = cmds.ls(type="mesh", visible=True)
-    ngon_set = new_set("check_ngon")
+    ngon_set = []
     ngon_number = 0
 
     for mesh in all_mesh:
-        result = 0
         cmds.select(mesh)
         for i in range(cmds.polyEvaluate(f=True)):
             face = "{}.f[{}]".format(mesh, i)
             cmds.select(face)
             if (len(pm.polyInfo(fe=True)[0].split()) - 2) > 4:
-                ngon_set.add(face)
-                result = result + 1
-        ngon_number = ngon_number + result
+                ngon_set.append(face)
+                ngon_number += 1
 
-    if ngon_number == 0:
-        print("Check OK")
-        pm.delete(ngon_set)
-    else:
+    there_are_ngones = transform_list_to_set("check_ngon", ngon_set)
+    if there_are_ngones:
         print("There {is_are} {ngon} Ngon{s} in the scene,"
               "please check the set.".format(is_are="are" if ngon_number > 1 else "is",
                                              ngon=ngon_number,
                                              s="s" if ngon_number > 1 else ""))
+    else:
+        print("Check OK")
+        pm.delete(ngon_set)
 
 
 def stars_fnc():
@@ -183,7 +197,7 @@ def stars_fnc():
     List of all vertices bind to 6 or more edges.
     """
     all_mesh = cmds.ls(type="mesh", visible=True)
-    stars_set = new_set("check_star")
+    stars_set = []
     star_number = 0
 
     for mesh in all_mesh:
@@ -192,14 +206,15 @@ def stars_fnc():
             vertex = "{}.vtx[{}]".format(mesh, i)
             cmds.select(vertex)
             if (len(pm.polyInfo(ve=True)[0].split()) - 2) > 5:
-                stars_set.add(vertex)
-                star_number = star_number + 1
+                stars_set.append(vertex)
+                star_number += 1
 
-    if star_number == 0:
-        pm.delete(stars_set)
-        print("Check OK")
-    else:
+    there_are_stars = transform_list_to_set("check_star", stars_set)
+    if star_number:
         print("There {is_are} {star} star{s} in the scene,"
               "please check the set.".format(is_are="are" if star_number > 1 else "is",
                                              star=star_number,
                                              s="s" if star_number > 1 else ""))
+    else:
+        pm.delete(stars_set)
+        print("Check OK")
