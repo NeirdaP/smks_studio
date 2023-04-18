@@ -28,6 +28,7 @@ class SmksFlowPage(FlowPage):
         self._navigator = Navigator(
             self.session, root_oid, start_oid
         )
+        self._start_oid = start_oid
         self._navigator.set_create_view_function(view.create_view)
 
         self.nav_bar = NavigationBar(self, self._navigator)
@@ -52,13 +53,17 @@ class SmksFlowPage(FlowPage):
         lo.addWidget(self.custom_page_host, 100)
 
         self._navigator.add_on_current_changed(self.refresh)
-        self._navigator.add_on_current_changed(self.store_current_oid)
 
         self._source_view_id = None
         self._load_last_page = False
+        self.destroyed.connect(self.store_current_oid)
 
     def store_current_oid(self):
         self.settings.setValue("page.oid", self.current_oid())
+
+    def closeEvent(self, event):
+        self.store_current_oid()
+        super(SmksFlowPage, self).closeEvent(event)
 
     def show_action_dialog(self, action_oid):
         if not self.session.cmds.Flow.action_needs_dialog(action_oid):
@@ -99,7 +104,7 @@ class SmksFlowPage(FlowPage):
 
     def showEvent(self, event):
         super().showEvent(event)
-        if self._load_last_page:
+        if self._load_last_page and (not self._start_oid or self.current_oid() != self._start_oid):
             oid = self.settings.value("page.oid", "")
             if oid:
                 try:
@@ -109,6 +114,7 @@ class SmksFlowPage(FlowPage):
                         "GOTO: {}".format(e)
                     )
                     self._navigator.goto(self.root_oid())
+            self._load_last_page = False
 
     def receive_event(self, event, data):
         if event == "flow_touched":
@@ -539,6 +545,15 @@ class SmksFlowView(FlowView):
 
     def remove_header_tool(self, tool_id):
         pass
+
+    def delete_view(self):
+        self.about_to_delete()
+        self.flow_page.close()
+        self.close()
+        dock = self.dock_widget()
+        self.session.main_window_manager.main_window.removeDockWidget(dock)
+        dock.deleteLater()
+        self.deleteLater()
 
     def build_page(self, main_parent):
         self.flow_page = SmksFlowPage(
