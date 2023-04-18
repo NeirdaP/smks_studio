@@ -526,6 +526,9 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         return self._current_view
 
     def close(self):
+        for this_view_id, view in list(self._views.items()):
+            view.delete_view()
+
         if not self.debug_mode:
             self.end_log()
         try:
