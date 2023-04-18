@@ -340,8 +340,38 @@ class MayaActor(MayaProduct):
         from third_party.smks_core.utils.maya.animation import remove_all_anim_curves
 
         utils.remove_smooth_preview()
-        utils.reap_references(worker.message)
+        if self.should_reap_references():
+            self.reap_references(worker)
         remove_all_anim_curves()
+
+    def reap_references(self, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        if not self.get_task().inputs.mapped_items():
+            # In case work was injected
+            utils.reap_references(rmv_namespace=True, messager=worker.message)
+        else:
+            utils.reap_references(rmv_namespace=False, messager=worker.message)
+            # Remove namespaces coming from this asset
+
+            for ipt in self.get_task().inputs.mapped_items():
+                if isinstance(ipt, AssetActorInput):
+                    asset = ipt.asset.get()
+                else:
+                    product = ipt.product.get()
+                    if product:
+                        asset = product.get_asset()
+                    else:
+                        continue
+                if asset is self.get_asset():
+                    namespace = ipt.namespace.get()
+                    if not namespace:
+                        namespace = ipt.name()
+                    if utils.cmds.namespace(exists=namespace):
+                        utils.cmds.namespace(removeNamespace=namespace, mergeNamespaceWithRoot=True)
+
+    def should_reap_references(self):
+        return True
 
     def repath_to_low(self, path):
         path = path.replace('\\', '/')
@@ -482,7 +512,7 @@ class MayaActor(MayaProduct):
 
     def post_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-
+        from smks_studio.flow.burrow.project.asset import Asset
         
         super().post_configure_scene(job, worker)
         self.fix_broken_textures()
@@ -491,6 +521,12 @@ class MayaActor(MayaProduct):
         self.clean_eyes()
         self.repath_textures_to_low(worker)
         utils.clean_shape_names()
+
+        if isinstance(self._asset, Asset):
+            # Remove Pose Output content
+            utils.cmds.delete(utils.list_set_content(
+                self._asset.get_posing_output_set_name())
+            )
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -520,6 +556,7 @@ class MayaActor(MayaProduct):
             export_content = utils.filter_set_content(
                 self.export_set_name(),
             )
+
         if export_content:
             utils.export_scene(
                 self.file.path(),
@@ -534,7 +571,7 @@ class MayaActor(MayaProduct):
             except AttributeError:
                 message = ""
             if not message:
-                message = "Initialize Product From %s:%s" % (main_source, main_source.get_valid_versions())
+                message = "Initialize Product From {}:{}".format(main_source, main_source.get_valid_versions())
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
 

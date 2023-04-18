@@ -611,8 +611,6 @@ class Casting(SmksMap):
     _add_set_and_content = flow.Child(AddSetAndContentToCasting)
     _update_set_content = flow.Child(UpdateSetContentInCasting)
     _add_asset = flow.Child(AddAssetToCasting)
-    _remove_asset = flow.Child(RemoveAssetFromCasting)
-    _add_missing = flow.Child(AddMissingAssetToCasting)
 
     clean_casting = flow.Child(CleanCastingAction)
     remove_assets_action = flow.Child(RemoveAssetsAction).ui(hidden=True, label='Remove many assets')
@@ -675,9 +673,6 @@ class Casting(SmksMap):
     def do_toggle_more_infos(self):
         self._extended_infos = not self._extended_infos
 
-    def columns(self):
-        return ["Namespace", "Origin", "Parent", 'Child_ID']
-
     def _filter_item(self, item_name, filters, extra_filters):
         item = self.get_mapped(item_name)
         casted = item.casted.get()
@@ -728,19 +723,28 @@ class Casting(SmksMap):
             ret.append(item)
         return ret
 
+    def columns(self):
+        return ["Namespace", "Origin", "Type"]
+
     def _fill_row_cells(self, row, item):
+        typename = None
         casted = item.casted.get()
+        if casted:
+            typename = casted.TYPENAME
         row.update(dict(
             Namespace=item.namespace.get() if casted else '/!\\ GHOST /!\\',
             Origin=item.origin.get(),
-            Parent=item.parent.get().name() if item.parent.get() else '',
-            Child_ID=item.child_id.get()
+            Type=typename
         ))
 
     def _fill_row_style(self, style, item, row):
+        casted = item.casted.get()
+        if casted:
+            style["Namespace_icon"] = ("icons.flow", casted.ICON)
         if not item.enabled.get():
             style['foreground-color'] = (80, 80, 80)
-            style['Bank_foreground-color'] = (80, 80, 80)
+            style['Origin_foreground-color'] = (80, 80, 80)
+            style['Type_foreground-color'] = (80, 80, 80)
 
     def get_next_id(self, asset_name):
         names = self.mapped_names()

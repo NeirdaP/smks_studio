@@ -7,6 +7,7 @@ from six import string_types as basestring
 
 from qtpy import QtWidgets, QtGui, QtCore  # those import are also to ease custom page dev
 
+from kabaret import flow
 from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView, FlowPage, NavigationBar, CustomPageHost, FlowDialogView
 from kabaret.app.ui.gui.widgets.flow.navigator import Navigator
 
@@ -151,6 +152,7 @@ class DialogPage(SmksFlowPage):
 
         self._source_view_id = None
         self._load_last_page = False
+        self._color_regex = None  # type: None|re.Pattern
 
         self.view = view
         self.session = view.session
@@ -164,11 +166,24 @@ class DialogPage(SmksFlowPage):
         self.custom_page_host.hide()
 
         self.message_label = QtWidgets.QLabel(self)
-        self.message_label.setTextInteractionFlags(
-            QtCore.Qt.TextSelectableByMouse | QtCore.Qt.TextSelectableByKeyboard
-            | QtCore.Qt.LinksAccessibleByMouse
+        self.post_action_label = QtWidgets.QLabel(self)
+
+        for label in (self.message_label, self.post_action_label):
+            label.setTextInteractionFlags(
+                QtCore.Qt.TextSelectableByMouse
+                | QtCore.Qt.TextSelectableByKeyboard
+                | QtCore.Qt.LinksAccessibleByMouse
+            )
+            label.setOpenExternalLinks(True)
+
+        self.post_action_label.setAlignment(QtCore.Qt.AlignCenter)
+        self.post_action_label.setStyleSheet(
+            """
+            border: 2px solid black;
+            """
         )
-        self.message_label.setOpenExternalLinks(True)
+        self.post_action_label.setWordWrap(True)
+        self.post_action_label.hide()
 
         self.buttons = QtWidgets.QWidget()
         self.buttons.setLayout(QtWidgets.QHBoxLayout())
@@ -182,6 +197,7 @@ class DialogPage(SmksFlowPage):
         lo.addWidget(self.form)
         lo.addWidget(self.custom_page_host)
         lo.addSpacerItem(QtWidgets.QSpacerItem(0, 10, hData=QtWidgets.QSizePolicy.MinimumExpanding))
+        lo.addWidget(self.post_action_label)
         lo.addWidget(self.buttons)
 
         self.setLayout(lo)
@@ -232,10 +248,21 @@ class DialogPage(SmksFlowPage):
 
         if action_oid == self.current_oid() and result.get('close', True):
             self.view.on_action_result_close()
+        else:
+            self.refresh()
 
     def _on_custom_button(self, object_oid, method_name, button):
         self.form.apply_all_edits()
         self.run_action_method(object_oid, method_name, button)
+
+    def find_colored_message(self, message):
+        import re
+        if not self._color_regex:
+            self._color_regex = re.compile(r"<font color=([^>\s]+)>([^\n]+)</font>")
+        match = self._color_regex.search(message)
+        if match:
+            return match.group(1), match.group(2)
+        return "", message
 
     def refresh(self):
         from kabaret.app import resources as kabaret_resources
@@ -321,6 +348,31 @@ class DialogPage(SmksFlowPage):
         message = self.session.cmds.Flow.get_value(oid + '/message')
         self.message_label.setText(message)
 
+        try:
+            message = self.session.cmds.Flow.get_value(oid + '/_post_action_message')
+        except (flow.MissingChildError, flow.MissingRelationError):
+            message = ""
+        if message:
+            self.post_action_label.show()
+            color, message = self.find_colored_message(message)
+            if color:
+                color = color.strip("'\"")
+                message.replace(color, "white")
+                self.post_action_label.setStyleSheet(
+                    """
+                    QLabel {{
+                        font-weight: bold;
+                        background: {};
+                        color: white;
+                        border-color: {};
+                        border-width: 2px;
+                        border-style: solid;
+                    }}
+                    """.format(QtGui.QColor(color).darker().name(), color)
+                )
+            self.post_action_label.setText(message)
+        else:
+            self.post_action_label.hide()
         self.adjust_buttons_size()
 
     def _get_icon(self, icon_name, resource_folder='icons.flow'):
@@ -369,11 +421,15 @@ class DialogPage(SmksFlowPage):
     def sizeHint(self):
         from qt_utils.utils import sum_of_margins
         label_size = self.message_label.sizeHint()
+        post_action_size = self.post_action_label.sizeHint()
         if self.form.isVisible():
             form_size = self.form.sizeHint()
         else:
             form_size = self.custom_page_host.sizeHint()
-        form_size.setHeight(form_size.height()+label_size.height())
+        form_size.setHeight(
+            form_size.height()+label_size.height()
+            + (post_action_size.height() if self.post_action_label.isVisible() else 0)
+        )
 
         margin = sum_of_margins(self.contentsMargins(), self.layout().contentsMargins())
 
