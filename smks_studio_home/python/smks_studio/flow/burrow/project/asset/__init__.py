@@ -19,7 +19,9 @@ from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE, ChangeTaskTypeAction
 from smks_studio.flow.common.task import UpdateFromProdTracker
 from smks_studio.flow.common.task.tasks import AddTask, TaskName
-from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssetsAction
+from smks_studio.flow.common.task.tasks import Tasks, CopyAssetsAction
+from smks_studio.flow.common.entity import Entity
+
 from smks_studio.utils.flow_utils import ActionMirror
 from .actors import ActorizationTask
 from .asset_task import AssetProductTask
@@ -33,7 +35,6 @@ from .rig import RigTask, FacialTask, MayaLayoutActor, MayaAnimActor, MayaGPUAct
 from .groom import GroomAssetTask
 from .texturing import TexturingTask
 from ..casting import Casting
-from ..entity import Entity
 
 
 class IngestAction(ActionMirror):
@@ -229,7 +230,7 @@ class Asset(Entity):
 
     _assets = flow.Parent()
 
-    assigned = copy_child(TasksGroupTask.assigned, AssetAssignedUser)
+    assigned = copy_child(Entity.assigned, AssetAssignedUser)
     source_name = flow.Param('').ui(hidden=True)
     ingest = flow.Child(IngestAction).ui(hidden=True)
     status = flow.Param("").ui(hidden=True)
@@ -275,6 +276,9 @@ class Asset(Entity):
             pass
         else:
             self.tasks.remove("Product_Creation")
+
+    def get_casting(self):
+        return self.casting
 
     def change_pack(self, pack_name):
         project = self.root().project()

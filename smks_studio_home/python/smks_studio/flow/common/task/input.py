@@ -21,8 +21,7 @@ class UpdateInputsFromCastingAction(SmksAction):
 
 
 class CastingInputs(Inputs):
-    _task = flow.Parent()
-    _shot = flow.Parent(3)
+    _task = flow.Parent()  # type: ProductTask
 
     # _add_input_from_asset_connection = flow.Child(AddAssetAsInputConnectAction)
     update_from_casting_action = flow.Child(UpdateInputsFromCastingAction).ui(
@@ -47,29 +46,42 @@ class CastingInputs(Inputs):
                         return input
         return None
 
-    def update_from_casting(self):
+    def _add_inputs_from_casting(self):
+        """
+        Use parent casting to add ActorInput in inputs
+        """
         from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
+
+        casting_inputs = set()
+        existing = set(self.mapped_names())
+
+        for item in self._entity.get_casting().mapped_items():
+            name = item.name()
+            if name in existing:
+                input = self.get_mapped(name)
+                casting_inputs.add(input.name())
+
+                input.enabled.set(item.enabled.get())
+                if isinstance(input, SetActorInput):
+                    input.update_actors_casting()
+            else:
+                try:
+                    casting_inputs.add(
+                        self._add_input_from_asset(item.casted.get(), item.cast_id.get()).name()
+                    )
+                except (ValueError, KeyError):
+                    pass
+        return casting_inputs
+
+    def update_from_casting(self):
+        """
+        Update inputs from casting (add new cast entities and remove old one)
+        :return:
+        """
         existing = set(self.mapped_names())
         if self._task.enabled_casting_actor_types():
-            for name in self._shot.casting.mapped_names():
-                if name in existing:
-                    input = self.get_mapped(name)
-                    item = self._shot.casting.get_mapped(name)
-                    input.enabled.set(item.enabled.get())
-                    if isinstance(input, SetActorInput):
-                        input.update_actors_casting()
-                    existing.remove(input.name())
+            existing -= self._add_inputs_from_casting()
 
-                else:
-                    item = self._shot.casting.get_mapped(name)
-                    try:
-                        existing.remove(
-                            self._add_input_from_asset(
-                                item.casted.get(), item.cast_id.get()
-                            ).name()
-                        )
-                    except (ValueError, KeyError):
-                        pass
         for name in existing:
             if isinstance(self.get_mapped(name), AssetActorInput):
                 self.remove(name)
@@ -141,21 +153,21 @@ class CastingInputs(Inputs):
         for item in casting_items:
             cast_id = str(item["cast_id"])
             asset = item["asset"]
+            existing = None
             for existing_name in self.mapped_names():
-                if (
-                    cast_id not in existing_name
-                    or cast_id != self.get_mapped(existing_name).cast_id.get()
-                ):
+                if cast_id not in existing_name:
                     continue
-                if asset.name() in existing_name:
-                    input = self.get_mapped(existing_name)
-                    if (
-                        isinstance(input, AssetActorInput)
-                        and input.asset.get() == asset
-                    ):
-                        inputs.append(input)
-                        continue
-            inputs.append(self._add_input_from_asset(asset, cast_id))
+                if asset.name() not in existing_name:
+                    continue
+                input = self.get_mapped(existing_name)
+                if not isinstance(input, AssetActorInput) or cast_id != input.cast_id.get():
+                    continue
+                if input.asset.get() == asset:
+                    existing = input
+                    inputs.append(input)
+                    break
+            if not existing:
+                inputs.append(self._add_input_from_asset(asset, cast_id))
         return inputs
 
     def _add_input_from_asset(self, asset, cast_id=None):
