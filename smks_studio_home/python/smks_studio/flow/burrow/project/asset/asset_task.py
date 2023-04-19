@@ -10,6 +10,7 @@ from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.project.asset.turn import AssetTurns
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.project.dispatcher import DispatcherTaskMixin
+from smks_studio.flow.common.task.input import CastingInputs
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, AddProductConnectAction, ProductRefInput
 from smks_studio.flow.supa_nexus.dpa.file.product import BaseProduct
@@ -35,6 +36,7 @@ class AddAssetAsInputConnectAction(flow.ConnectAction):
         from ..casting import CastingItem
 
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
+        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
 
         for asset in objects:
@@ -42,28 +44,12 @@ class AddAssetAsInputConnectAction(flow.ConnectAction):
             if isinstance(asset, CastingItem):
                 cast_id = asset.cast_id.get()
                 asset = asset.asset.get()
-            if isinstance(asset, (ModAlembic, BlenderModellingFBX)):
+            if isinstance(asset, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
                 self._inputs.add_mesh_export_input(asset)
             if not isinstance(asset, Asset):
                 continue
             self._inputs.add_input_from_asset(asset, cast_id)
         self._inputs.touch()
-
-
-class UpdateInputsFromCastingAction(SmksAction):
-    _inputs = flow.Parent()
-    _task = flow.Parent(2)
-    _asset = flow.Parent(4)
-
-    def allow_context(self, context):
-        return self._task.enabled_casting_actor_types() and self._asset.casting.mapped_names()
-
-    def run(self, button):
-        if self._task.enabled_casting_actor_types():
-            for item in self._asset.casting.mapped_items():
-                if not self._inputs.has_asset(item.asset.get(), item.cast_id.get()):
-                    self._inputs.add_input_from_asset(item.asset.get(), item.cast_id.get())
-            self._inputs.touch()
 
 
 class TaskChoice(flow.values.ChoiceValue):
@@ -94,7 +80,7 @@ class TaskChoice(flow.values.ChoiceValue):
 
 class GeometryOutputChoice(flow.values.ChoiceValue):
     """
-    Choice Value of all Geometry Outputs of type MayaModOutputAlembic, ModAlembic, BlenderModellingFBX
+    Choice Value of all Geometry Outputs of type MayaModAlembic, ModAlembic, BlenderModellingFBX
     of the selected source task in ``AddGeometryInput``
     """
     CHOICES = []
@@ -109,12 +95,13 @@ class GeometryOutputChoice(flow.values.ChoiceValue):
 
     def _compute_ouputs(self):
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
+        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
 
         self._outputs_dict = dict()
         task = self.source_task()
         for output in task.outputs.mapped_items():
-            if isinstance(output, (ModAlembic, BlenderModellingFBX)):
+            if isinstance(output, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
                 self._outputs_dict[output.name()] = output
 
     def choices(self):
@@ -161,13 +148,14 @@ class AddGeometryInput(SmksAction):
 
     def run(self, button):
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
+        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
 
         if button is self.CANCEL:
             return
 
         replace = self.replace_current_input.get()
-        mod_types = (ModAlembic, BlenderModellingFBX)
+        mod_types = (MayaModAlembic, ModAlembic, BlenderModellingFBX)
 
         # Check if the input already exists
         for object_input in self._inputs.mapped_items():
@@ -190,15 +178,16 @@ class AddGeometryInput(SmksAction):
 
 class AddAssetProductConnectAction(AddProductConnectAction):
     """
-    Override of the Inputs connection action for MayaModOutputAlembic, ModAlembic, BlenderModellingFBX.
+    Override of the Inputs connection action for MayaModAlembic, ModAlembic, BlenderModellingFBX.
     """
 
     def run(self, drag_n_drop_objects, urls):
+        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 
         for product in drag_n_drop_objects:
-            if isinstance(product, (ModAlembic, BlenderModellingFBX)):
+            if isinstance(product, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
 
                 # Auto namespace increment : Very weak because it only search the name of the task in namespaces
                 id_number = 1
@@ -229,109 +218,11 @@ class AddAssetProductConnectAction(AddProductConnectAction):
         self._inputs.touch()
 
 
-class AssetInputs(Inputs):
-    _task = flow.Parent()
-    _asset = flow.Parent(3)
-
+class AssetInputs(CastingInputs):
     _add_input_from_asset_connection = flow.Child(AddAssetAsInputConnectAction)
 
     _add_product_connect_action = flow.Child(AddAssetProductConnectAction)
     add_geometry_input = flow.Child(AddGeometryInput)
-    update_from_casting_action = flow.Child(UpdateInputsFromCastingAction).ui(label="Update From Casting...")
-
-    def __init__(self, parent, name):
-        super(AssetInputs, self).__init__(parent, name)
-
-    def make_name(self, asset, id):
-        return "%s_id%s" % (asset.name(), id)
-
-    def update_from_casting(self):
-        existing = set(self.mapped_names())
-        if self._task.enabled_casting_actor_types():
-            for item in self._asset.casting.mapped_items():
-                asset = item.asset.get()
-                if asset:
-                    if self.make_name(asset, item.cast_id.get()) in existing:
-                        input = self.get_mapped(self.make_name(asset, item.cast_id.get()))
-                        input.enabled.set(item.enabled.get())
-                        existing.remove(input.name())
-                    else:
-                        try:
-                            existing.remove(self.add_input_from_asset(asset, item.cast_id.get()).name())
-                        except (ValueError, KeyError):
-                            pass
-        for name in existing:
-            if isinstance(self.get_mapped(name), AssetActorInput):
-                self.remove(name)
-
-    def has_asset(self, asset, cast_id):
-        return self.has_mapped_name(self.make_name(asset, cast_id))
-
-    def get_next_id(self, asset):
-        names = self.mapped_names()
-        max_index = 0
-        for name in names:
-            item = self.get_mapped(name)
-            if not isinstance(item, AssetActorInput):
-                continue
-            if not item.asset.get() or item.asset.get() != asset:
-                continue
-            index = item.cast_id.get() or 0
-            max_index = max(max_index, index)
-        return max_index + 1
-
-    def add_input_from_asset(self, asset, cast_id=None):
-        cast_id = str(cast_id) if cast_id else ''
-        for existing_name in self.mapped_names():
-            if cast_id:
-                if cast_id not in existing_name or cast_id != self.get_mapped(existing_name).cast_id.get():
-                    continue
-            if asset.name() in existing_name:
-                input = self.get_mapped(existing_name)
-                if isinstance(input, AssetActorInput) and input.asset.get() == asset:
-                    return input
-        input_name = asset.name()
-        if cast_id:
-            input_name = "%s_id%s" % (input_name, cast_id)
-        else:
-            cast_id = self.get_next_id(asset)
-        input = self.add(input_name, AssetActorInput)
-        input.namespace.set(input_name)
-        input.cast_id.set(cast_id)
-        input.asset.set(asset)
-        return input
-
-    def add_input_from_casting_items(self, casting_items):
-        """
-        :param casting_items: list of dict (asset, cast_id)
-        :return:
-        """
-        inputs = []
-        for item in casting_items:
-            cast_id = str(item['cast_id'])
-            asset = item['asset']
-            for existing_name in self.mapped_names():
-                if cast_id not in existing_name or cast_id != self.get_mapped(existing_name).cast_id.get():
-                    continue
-                if asset.name() in existing_name:
-                    input = self.get_mapped(existing_name)
-                    if isinstance(input, AssetActorInput) and input.asset.get() == asset:
-                        inputs.append(input)
-                        continue
-                inputs.append(self._add_input_from_asset(asset, cast_id))
-        return inputs
-
-    def _add_input_from_asset(self, asset, cast_id=None):
-        input_name = asset.name()
-        if cast_id:
-            input_name = "%s_id%s" % (input_name, cast_id)
-        else:
-            cast_id = self.get_next_id(asset)
-        input = self.add(input_name, AssetActorInput)
-        input.namespace.set(input_name)
-        input.cast_id.set(cast_id)
-        input.asset.set(asset)
-        return input
 
 
 class AssetProductTask(ProductTask):

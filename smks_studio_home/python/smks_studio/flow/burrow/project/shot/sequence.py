@@ -14,7 +14,7 @@ from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from smks_studio.flow.common.task import OpenProdTracker
-from smks_studio.flow.common.task.tasks import TasksGroupTask
+from smks_studio.flow.common.entity import Entity
 from smks_studio.utils.flow_utils import ActionMirror
 
 
@@ -230,7 +230,7 @@ class MakeMayaCamerasJobs(SingleRunningJobs):
         return len(to_update)
 
 
-class Sequence(TasksGroupTask):
+class Sequence(Entity):
     TYPENAME = "Sequence"
 
     SHOT_TYPE = 'Shot'
