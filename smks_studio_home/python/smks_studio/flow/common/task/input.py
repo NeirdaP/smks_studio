@@ -47,6 +47,9 @@ class CastingInputs(Inputs):
         return None
 
     def _add_inputs_from_casting(self):
+        """
+        Use parent casting to add ActorInput in inputs
+        """
         from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
 
         casting_inputs = set()
@@ -71,6 +74,10 @@ class CastingInputs(Inputs):
         return casting_inputs
 
     def update_from_casting(self):
+        """
+        Update inputs from casting (add new cast entities and remove old one)
+        :return:
+        """
         existing = set(self.mapped_names())
         if self._task.enabled_casting_actor_types():
             existing -= self._add_inputs_from_casting()

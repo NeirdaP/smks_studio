@@ -706,6 +706,13 @@ class Casting(SmksMap):
         self._extended_infos = not self._extended_infos
 
     def _filter_item(self, item_name, filters, extra_filters):
+        """
+        Override to check if cast items are still available
+        :param item_name:
+        :param filters:
+        :param extra_filters:
+        :rtype: CastingItem
+        """
         item = self.get_mapped(item_name)
         casted = item.casted.get()
         try:
@@ -720,7 +727,7 @@ class Casting(SmksMap):
                     "the asset used for it does not exist anymore".format(item_name)
                 )
                 return None
-        return item
+        return super(Casting, self)._filter_item(item_name, filters, extra_filters)
 
     def mapped_items(self, page_num=0, page_size=None):
         """
