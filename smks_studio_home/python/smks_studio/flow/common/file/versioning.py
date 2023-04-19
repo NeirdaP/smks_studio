@@ -557,6 +557,7 @@ class VersioningSystem(smks_flow.SmksObject):
 
 
 class VersionEditAction(ExtensionBasedEditAction):
+    ICON = "edit_file"
     _entry = flow.Parent()
 
     def _get_edited_path(self, button):

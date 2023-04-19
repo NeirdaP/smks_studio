@@ -816,9 +816,9 @@ class MayaContext(flow.Object):
 
     _parent = flow.Parent()  # type: Task|Work
     status = SmksRelative().ui(hidden=True)
-    init_settings = flow.Child(InitMayaSettings)
+    # init_settings = flow.Child(InitMayaSettings)
     library = flow.Child(MayaLibraryView).ui(hidden=True)
-    open_library = flow.Child(OpenLibraryBrowserAction)
+    # open_library = flow.Child(OpenLibraryBrowserAction)
     supa_save = flow.Child(MayaSupaSaveClientAction)
 
     def get_child_relative_oid(self, relation):
@@ -1323,6 +1323,8 @@ class ExportVRayAttributesToAsset(flow.Action):
 
 
 class UseCurrentSceneAsWorkAction(flow.Action):
+
+    ICON = "reset"
     CANCEL, OK = "No Don't Do That !", "Yes I Want !"
 
     def needs_dialog(self):

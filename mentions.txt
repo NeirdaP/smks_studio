@@ -2,6 +2,7 @@ Artists:
 - Freepik
 - Paul J.
 - Google
+- dinosoftlabs
 
 Websites:
 - flaticon.com

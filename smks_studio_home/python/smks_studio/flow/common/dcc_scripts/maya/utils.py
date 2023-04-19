@@ -453,6 +453,7 @@ def save_scene(scene_filename='', messager=None):
             cmds.file(rename=scene_filename)
 
     file_path = scene_filename or cmds.file(q=True, sn=True)
+    clean_maya_covid()
 
     attempt = 0
     while attempt < 3:
@@ -3230,3 +3231,49 @@ def unload_useless_plugins():
             print("Successfully unloaded {}".format(plugin))
         except RuntimeError:
             print("Cant unload plugin {} as it is still in use".format(plugin))
+
+
+def clean_maya_covid():
+    """
+    https://forums.autodesk.com/t5/maya-forum/saving-file-creates-a-warning-in-chinese-characters/td-p/9731549
+    We are aware of a script that is attempting to clean out a previous malicious code (virus)
+    that was floating around a few months back
+    """
+    import maya.cmds as cmds
+    import os
+
+    script_nodes = cmds.ls("vaccine_gene", type="script")
+    if script_nodes:
+        print("REMOVE VIRUS %s" % script_nodes)
+        cmds.delete(script_nodes)
+
+    script_nodes = cmds.ls("breed_gene", type="script")
+    if script_nodes:
+        print("REMOVE VIRUS %s" % script_nodes)
+        cmds.delete(script_nodes)
+
+    jobs = cmds.scriptJob(lj=True) or []
+    for job in jobs:
+        if "leukocyte.antivirus()" in job:
+            print("REMOVE VIRUS %s" % job)
+            id = job.split(":")[0]
+            if id.isdigit():
+                cmds.scriptJob(k=int(id), f=True)
+
+    user_scripts = os.path.join(cmds.internalVar(userAppDir=True), "scripts")
+    for script in os.listdir(user_scripts):
+        if 'vaccine' in script:
+            script_path = os.path.join(user_scripts, script)
+            print("REMOVE VIRUS %s" % script_path)
+            os.remove(script_path)
+        if script == 'userSetup.py':
+            user_script = os.path.join(user_scripts, script)
+            user_content = []
+            with open(user_script) as fp:
+                for line in fp.readlines():
+                    if 'vaccine' not in line and 'leukocyte' not in line:
+                        user_content.append(line)
+                    else:
+                        print("REMOVE VIRUS %s:%s" % (script, line))
+            with open(user_script, 'w') as fp:
+                fp.writelines(user_content)
