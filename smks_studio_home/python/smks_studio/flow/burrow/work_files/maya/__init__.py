@@ -179,6 +179,9 @@ class RepathTexturesGroup(flow.Object):
 
 
 class TaskUseCurrentSceneAsWorkAction(UseCurrentSceneAsWorkAction):
+    """
+    override the old revision with the current scene
+    """
 
     _revision = flow.Parent(2)
 
@@ -187,6 +190,9 @@ class TaskUseCurrentSceneAsWorkAction(UseCurrentSceneAsWorkAction):
 
 
 class MayaContextForRevision(MayaContext):
+    """
+    Override of Maya Context for old scene revisions, it allows to get back a revision
+    """
 
     _revision = flow.Parent()
 
