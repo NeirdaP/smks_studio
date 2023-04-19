@@ -109,7 +109,7 @@ class SplitJob(MayaLocalJob):
         worker.set_progress(0, 1, 'Split Layout.')
 
         # INIT
-        product = self._layout.default_product()
+        product = self._layout.default_product() or self._layout.default_work()
         layout_scene = product.get_direct_read_path()
 
         sequence = self._layout.get_shot()
@@ -196,7 +196,7 @@ class SplitJob(MayaLocalJob):
                 shot_references, original_first, original_last,
                 to_keep=to_keep,
                 split_visitor=work.synchronize_casting_from_scene,
-                preroll=sequence.montage.get_preroll(),
+                preroll=shot.montage.get_preroll() or sequence.montage.get_preroll(),
                 messager=worker.message
             )
 
