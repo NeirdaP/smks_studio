@@ -146,21 +146,21 @@ class CastingInputs(Inputs):
         for item in casting_items:
             cast_id = str(item["cast_id"])
             asset = item["asset"]
+            existing = None
             for existing_name in self.mapped_names():
-                if (
-                    cast_id not in existing_name
-                    or cast_id != self.get_mapped(existing_name).cast_id.get()
-                ):
+                if cast_id not in existing_name:
                     continue
-                if asset.name() in existing_name:
-                    input = self.get_mapped(existing_name)
-                    if (
-                        isinstance(input, AssetActorInput)
-                        and input.asset.get() == asset
-                    ):
-                        inputs.append(input)
-                        continue
-            inputs.append(self._add_input_from_asset(asset, cast_id))
+                if asset.name() not in existing_name:
+                    continue
+                input = self.get_mapped(existing_name)
+                if not isinstance(input, AssetActorInput) or cast_id != input.cast_id.get():
+                    continue
+                if input.asset.get() == asset:
+                    existing = input
+                    inputs.append(input)
+                    break
+            if not existing:
+                inputs.append(self._add_input_from_asset(asset, cast_id))
         return inputs
 
     def _add_input_from_asset(self, asset, cast_id=None):
