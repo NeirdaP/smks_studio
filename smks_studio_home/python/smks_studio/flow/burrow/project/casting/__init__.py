@@ -442,6 +442,37 @@ class AddAssetToCasting(flow.ConnectAction):
         self._casting.touch()
 
 
+class AddSetToCasting(flow.ConnectAction):
+
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        from smks_studio.flow.burrow.project.set import Set
+
+        droppable_objects = [o for o in objects
+                            if isinstance(o, (Set, CastingItem)) and not o.oid().startswith(self._casting.oid())]
+        if not droppable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in droppable_objects]
+        return 'Add %s to %s' % (', '.join(labels), self._casting._mng.parent.name())
+
+    def run(self, objects, urls):
+        from smks_studio.flow.burrow.project.set import Set
+
+        for o in objects:
+            set = None
+            cast_id = None
+            if not o.oid().startswith(self._casting.oid()):
+                if isinstance(o, CastingItem):
+                    set = o.asset.get()
+                    cast_id = o.cast_id.get()
+                elif isinstance(o, Set):
+                    set = o
+                if set:
+                    self._casting.add_asset(set, cast_id=cast_id, origin="User DnD")
+        self._casting.touch()
+
+
 class AddMissingAssetToCasting(flow.ConnectAction):
 
     _casting = flow.Parent()
@@ -611,6 +642,7 @@ class Casting(SmksMap):
     _add_set_and_content = flow.Child(AddSetAndContentToCasting)
     _update_set_content = flow.Child(UpdateSetContentInCasting)
     _add_asset = flow.Child(AddAssetToCasting)
+    _add_set = flow.Child(AddSetToCasting)
 
     clean_casting = flow.Child(CleanCastingAction)
     remove_assets_action = flow.Child(RemoveAssetsAction).ui(hidden=True, label='Remove many assets')
