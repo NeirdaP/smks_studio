@@ -14,7 +14,7 @@ from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from smks_studio.flow.common.task import OpenProdTracker
-from smks_studio.flow.common.task.tasks import TasksGroupTask
+from smks_studio.flow.common.entity import Entity
 from smks_studio.utils.flow_utils import ActionMirror
 
 
@@ -230,7 +230,7 @@ class MakeMayaCamerasJobs(SingleRunningJobs):
         return len(to_update)
 
 
-class Sequence(TasksGroupTask):
+class Sequence(Entity):
     TYPENAME = "Sequence"
 
     SHOT_TYPE = 'Shot'
@@ -365,7 +365,7 @@ class Sequence(TasksGroupTask):
         the 'infos' argument must match the return value of self.get_shots_info()
         (the anim_scene key is not used and can be missing)
         '''
-
+        from smks_studio.flow.burrow.project.set import Set
         logger = logging.getLogger('kabaret.smks_studio')
         errors = []
         flow_actor = self.root().session().get_actor("Flow")
@@ -385,7 +385,12 @@ class Sequence(TasksGroupTask):
             casted_infos = shot_info.get('casting', [])
             for namespace, item in casted_infos.items():
                 if namespace not in current_casting_namespaces:
+                    assets = self.root().project().assets
                     asset = None
+
+                    if asset_type == Set.TYPENAME:
+                        assets = self.root().project().sets
+
                     try:
                         asset = flow_actor.get_object(item["asset_oid"])
                     except:

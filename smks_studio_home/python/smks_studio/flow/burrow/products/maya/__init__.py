@@ -169,6 +169,12 @@ class MayaProduct(Product):
                 if r:
                     worker.warning(r)
 
+    def pre_configure_scene(self, job, worker):
+        """
+        Function called right after opening the work
+        """
+        pass
+
     def build(self, job, worker):
         """
         One of the main methods, it is used in the initialisation process/job to build the file.

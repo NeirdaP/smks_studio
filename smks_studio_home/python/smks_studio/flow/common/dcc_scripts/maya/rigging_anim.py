@@ -92,15 +92,15 @@ def add_to_bksn(objects, bksn_set_name, messager=None):
     utils.add_objects_to_set(objects, bksn_set_name, messager)
 
 
-def create_additional_bksn(messager=None):
+def create_additional_anim_output(messager=None):
     from .utils import assert_selection_set_exists
     messager = messager or utils.print_message
-    messager('Ensuring the ADDITIONAL_BKSN set exists.')
+    messager("Ensuring the additional_anim_output set exists.")
 
     try:
-        assert_selection_set_exists('ADDITIONAL_BKSN', messager)
+        assert_selection_set_exists("additional_anim_output", messager)
     except:
-        cmds.sets(name='ADDITIONAL_BKSN')
+        cmds.sets(name="additional_anim_output")
 
 
 def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, messager=None):

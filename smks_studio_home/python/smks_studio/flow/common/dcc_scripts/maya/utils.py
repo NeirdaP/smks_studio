@@ -17,6 +17,7 @@ try:
     import maya.cmds as cmds
     import maya.mel as mel
     import maya.OpenMaya as OpenMaya
+
 except (ImportError, SyntaxError) as e:
     raise
     logging.getLogger("kabaret.smks_studio.maya").exception(
@@ -920,7 +921,7 @@ def assert_selection_set_exists(selection_set_name, messager=None):
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
 
-def list_set_content(set_name, all_descendants=True):
+def list_set_content(set_name, all_descendants=False):
     """
     Lists all objects in a given set
     :param set_name: Name of the set
@@ -949,13 +950,9 @@ def filter_set_content(set_name, all_descendants=True, object_types=None):
     :return: filtered set content
     :rtype: list[str]
     """
-    sets = cmds.ls(set_name, sets=True, l=True)
-    if not sets:
-        return []
-    try:
-        content = cmds.ls(cmds.sets(sets, q=True), l=True)
-    except ValueError:
-        return []
+    content = list_set_content(set_name)
+    if not content:
+        return content
     if not object_types:
         object_types = ["mesh", "camera"]
     content = filter_objects(content, all_descendants, object_types)
@@ -984,8 +981,10 @@ def bake_visibility(objects, start_frame, end_frame):
                 objects_vis[obj]["not_visible"].append(frame)
 
     for obj, vis_data in objects_vis.items():
-        cmds.setKeyframe(obj, t=vis_data["visible"], at="v", v=True)
-        cmds.setKeyframe(obj, t=vis_data["not_visible"], at="v", v=False)
+        if vis_data["visible"]:
+            cmds.setKeyframe(obj, t=vis_data["visible"], at="v", v=True)
+        if vis_data["not_visible"]:
+            cmds.setKeyframe(obj, t=vis_data["not_visible"], at="v", v=False)
 
 
 def bake_visibility_from_hierarchy(objects, start_frame, end_frame):
@@ -1324,17 +1323,26 @@ def import_files(files_by_namespace, messager=None):
 def match_shapes_namespaces_with_transforms(force=True):
     """
     Add namespace to all shapes depending on namespace of their transform
+    Keep in mind that references cannot be renamed
+    :param bool force: when set to True,
+    if the outcome name is already taken by another object,
+    will try to rename this other object first
     """
-    for shape in cmds.ls("*", s=True):
-        transform = cmds.listRelatives(shape, p=True)[0]
+    for shape in cmds.ls("*", type="mesh"):
+        transform = cmds.listRelatives(shape, p=True)
+        if not transform:
+            continue
+        else:
+            transform = transform[0]
         namespace = ":".join(transform.split(":")[:-1])
-        new_name = "{}:{}".format(namespace, shape)
+        new_name = "{}:{}".format(namespace, shape.split("|")[-1])
         if namespace and new_name != shape:
             try:
                 if cmds.objExists(new_name) and force:
                     cmds.rename(new_name, new_name + "1")
                 cmds.rename(shape, new_name)
-            except RuntimeError:
+            except RuntimeError as e:
+                print(e)
                 #  Cannot rename a read only node (such as references)
                 pass
 
@@ -1348,9 +1356,9 @@ def clean_shape_names():
         if cmds.objExists(original_name) and cmds.objectType(original_name) == "mesh":
             # If there is another shape with the original name, rename it
             orig_name = original_name + "Orig"
-            cmds.rename(original_name, orig_name)
+            cmds.rename(original_name, orig_name.split("|")[-1])
 
-        cmds.rename(shape_deformed, original_name)
+        cmds.rename(shape_deformed, original_name.split("|")[-1])
 
 
 def merge_alembic(alembic_path, merge_list, worker=None):
@@ -1580,8 +1588,8 @@ def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=N
                 descendents = cmds.listRelatives(new_root, allDescendents=True)
                 if descendents:
                     parented += descendents
-            except RuntimeError:
-                pass  #
+            except RuntimeError as e:
+                print("ERROR", e)
         return parented + ls(new_nodes, transforms=False)
     return new_nodes
 
@@ -1792,10 +1800,10 @@ def reference_roots(ref):
     ref_node = ref
     if not ref_node.endswith('RN'):
         ref_node += 'RN'
-
     try:
         return roots_of(cmds.referenceQuery(ref_node, nodes=True, dagPath=True))
-    except RuntimeError:
+    except RuntimeError as e:
+        print("ERROR", e)
         return []
 
 
@@ -1913,6 +1921,7 @@ def import_alembic(file_path, parent=None):
 
     cmds.AbcImport(file_path, fitTimeRange=True, setToStartFrame=True, mode="import",
                    reparent=parent)
+
 
 def import_file(file_path, namespace='', preserve_references=True, parent=None, messager=None):
     from smks_studio.utils.file import compute_smart_path
@@ -2965,7 +2974,6 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
 
             max_bb = [0, 0, 0, 0, 0, 0]
 
-            print(namespace)
             if not cmds.objExists("{}RN".format(namespace)):
                 messager('%s : cannot find reference node' % namespace)
                 namespaces_list.remove(namespace)

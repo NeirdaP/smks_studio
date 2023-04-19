@@ -3,32 +3,20 @@
 # """
 
 import logging
-import os
 
 from kabaret import flow
-
-# smks_studio.flow.organ imports
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.burrow.products.maya import MayaProduct
-from smks_studio.flow.burrow.products.maya.attributes_json import (
-    AttributesJsonProduct
-)
-from smks_studio.flow.burrow.products.maya.baked import (
-    MayaAnimBaked
-)
+
 from smks_studio.flow.burrow.products.maya.blast import MayaLayoutBlastProduct
-from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
-from smks_studio.flow.burrow.project.asset import CameraAsset
-from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask, AnimTask, BaseMayaAnimWork
+from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask
+from smks_studio.flow.burrow.work_files.maya.anim import BaseMayaAnimWork, BaseMayaContextTools
 from smks_studio.flow.burrow.project.shot.anim.split import SplitMirror, SplitGroup
-from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.burrow.project.asset import CameraAsset
 from smks_studio.flow.common.action.maya_client_actions import ShowPlayBlastManager
-from smks_studio.flow.burrow.project.shot.anim import BaseMayaContextTools
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.common.task.status import TaskTracker
-from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 
 
 class ShowKabaretEditShotAction(SmksAction):
@@ -252,8 +240,7 @@ class LayoutTask(BaseAnimTask):
         split_group = flow.Child(SplitGroup)
 
     def available_product_types(self):
-        return [MayaLayoutProduct, MayaAnimBaked, MayaLayoutBlastProduct,
-                MayaSceneDescription, MayaAnimBlastProduct]
+        return [MayaLayoutBlastProduct]
 
     def available_work_types(self):
         return [MayaLayoutWork]
@@ -262,7 +249,7 @@ class LayoutTask(BaseAnimTask):
         return MayaLayoutWork
 
     def get_default_product_type(self):
-        return MayaLayoutProduct
+        return None
 
     def get_sequence_shots(self, sorted=True):
         return self._shot.get_sequence_shots(sorted)
@@ -271,26 +258,6 @@ class LayoutTask(BaseAnimTask):
         product = self.get_product_of_type(MayaLayoutBlastProduct, create=True, strict=True)
 
         return product
-
-    def on_validate(self, product):
-        super(LayoutTask, self).on_validate(product)
-        if isinstance(product, MayaWork):
-            new_product = self.get_product_of_type(MayaLayoutProduct, create=True)
-            if not new_product.main_source.get() or not os.path.isfile(new_product.file_path()):
-                new_product.main_source.set(product)
-                new_product.generate(force=True, do_publish=True, do_validate=True)
-        if not self._shot.is_sequence() and isinstance(product, MayaLayoutProduct):
-            anim_task = self.get_shot().get_task_of_type(AnimTask, create=True)
-
-            anim_task.inputs.clear()
-            anim_task.copy_actor_inputs_from_task(self)
-
-            input = anim_task.inputs.add_input_from_product(product)
-            work = anim_task.get_default_work(create=True)
-            work.main_source.set(input)
-            if not os.path.isfile(work.file_path()) \
-                    or anim_task.status.get() in ("TODO", "WTS"):
-                work.initialize(force=True, do_publish=True, do_validate=False)
 
 
 class ConfoLayoutTask(LayoutTask):

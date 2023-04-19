@@ -379,7 +379,7 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
             if isinstance(child, SmksObject) or isinstance(child, SmksAction) or isinstance(child, SmksMap):
                 child._destroy()
             elif isinstance(child, flow.values.Value):
-                child._mng.value_store._db.delete(child._mng.value_store._key(child.oid()))
+                child._mng.value_store.delete(child.oid())
 
     def __repr__(self):
         return "%s <%s>" % (self.__class__.__name__, self.name())
@@ -603,7 +603,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
             if isinstance(child, SmksObject) or isinstance(child, SmksAction) or isinstance(child, SmksMap):
                 child._destroy()
             elif isinstance(child, flow.values.Value):
-                child._mng.value_store._db.delete(child._mng.value_store._key(child.oid()))
+                child._mng.value_store.delete(child.oid())
 
     def needs_dialog(self):
         self._post_action_message.set("")
@@ -748,6 +748,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
 
     def __init__(self, parent, name):
         super(SmksMap, self).__init__(parent, name)
+        self._logger = None
         try:
             monkey_override = self.root().project().get_object_monkey_patch(self)
         except Exception as e:
@@ -761,6 +762,19 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
                 except Exception:
                     import traceback
                     traceback.print_exc()
+
+    @property
+    def logger(self):
+        """
+        property which return a logger with a name depending on the module
+        :rtype: logging.Logger
+        """
+        if not self._logger:
+            module = self.__module__
+            self._logger = logging.getLogger(
+                "kabaret." + module
+            )
+        return self._logger
 
     def _item_cmp(self, name1, name2):
         return name1.__cmp__(name2)
@@ -781,7 +795,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
             if isinstance(child, SmksObject) or isinstance(child, SmksAction) or isinstance(child, SmksMap):
                 child._destroy()
             elif isinstance(child, flow.values.Value):
-                child._mng.value_store._db.delete(child._mng.value_store._key(child.oid()))
+                child._mng.value_store.delete(child.oid())
 
     def remove(self, name):
         object = self.get_mapped(name)
@@ -792,14 +806,20 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         self.touch()
         super(SmksMap, self).remove(name)
 
+    def empty(self):
+        """
+        Remove all elements but do not destroy them
+        """
+        self._mapped_names.revert_to_default()
+        self._mapped_types.set({})
+
     def clear(self):
         '''
         Remove all Objects from the Map.
         '''
         items = self.mapped_items()
 
-        self._mapped_names.revert_to_default()
-        self._mapped_types.set({})
+        self.empty()
 
         for item in items:
             if isinstance(item, SmksObject) or isinstance(item, SmksAction) or isinstance(item, SmksMap):
@@ -1064,9 +1084,10 @@ def _smks_ref(ref_type):
                 try:
                     self.source_object = root._mng.get_object(source_oid)
                 except (flow.MissingChildError, flow.MissingRelationError):
-                    logging.getLogger("kabaret.smks_studio.flow").warning("The reference %s does not exist anymore" %
-                                                                          source_oid)
-                    self.set(None)
+                    logging.getLogger("kabaret.smks_studio.flow").debug(
+                        "The reference %s does not exist anymore" % source_oid
+                    )
+                    return None
 
             return self.source_object
 
