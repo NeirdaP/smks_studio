@@ -139,7 +139,8 @@ class IngestTask(AssetProductTask):
 
     def _ingest_setup(self, root, files, handled, progress_visitor):
         from ...work_files.maya.rig import MayaRigWork
-        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic, RigTask
+        from smks_studio.flow.burrow.project.asset.rig import RigTask
+        from smks_studio.flow.burrow.project.asset.mod import ModAlembic
         from smks_studio.flow.burrow.products.maya import MayaProduct
 
         rig_work = None
@@ -184,7 +185,7 @@ class IngestTask(AssetProductTask):
             products = rig_task.outputs.mapped_items()
 
             for product in products:
-                if isinstance(product, MayaModAlembic):
+                if isinstance(product, ModAlembic):
                     baked_product = product
                 elif isinstance(product, MayaProduct):
                     rig_product = product
@@ -193,7 +194,7 @@ class IngestTask(AssetProductTask):
                 rig_product = rig_task.outputs.add_product_from(rig_work, MayaProduct)
 
             if not baked_product:
-                baked_product = rig_task.outputs.add_product_from(rig_work, MayaModAlembic)
+                baked_product = rig_task.outputs.add_product_from(rig_work, ModAlembic)
             progress_visitor("Ingest %s" % ani_input, 0.6)
 
             handled[ani_input].append(rig_work.file.path())
@@ -292,7 +293,8 @@ class IngestTask(AssetProductTask):
         from . import CharTask
         from smks_studio.flow.burrow.work_files.blender.shading import BlenderShadingWork
         from smks_studio.flow.burrow.project.asset.texturing import TexturesFolderProduct
-        from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic, MayaProduct
+        from smks_studio.flow.burrow.project.asset.rig import MayaProduct
+        from smks_studio.flow.burrow.project.asset.mod import ModAlembic
 
         asset_prod_id = self._asset._prod_tracker_id.get()
         prod_id = self._prod_tracker_id.get()
@@ -326,7 +328,7 @@ class IngestTask(AssetProductTask):
                     mod_product = None
                     rig_product = None
                     for output in asset_object.get_task("Rig").outputs.mapped_items():
-                        if isinstance(output, MayaModAlembic):
+                        if isinstance(output, ModAlembic):
                             mod_product = output
                         elif isinstance(output, MayaProduct):
                             rig_product = output

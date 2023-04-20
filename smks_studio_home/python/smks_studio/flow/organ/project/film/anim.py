@@ -19,7 +19,7 @@ from smks_studio.flow.common.action.images import BABPDPlayer
 
 from smks_studio.flow.common.file.rumba import RumbaScene
 from smks_studio.flow.common.action.maya_client_actions import (
-    MayaContext, ShowPlayBlastManager, CreateAdditionalBksnClientAction
+    MayaContext, ShowPlayBlastManager, CreateAdditionalAnimOutputAction
 )
 from smks_studio.flow.common.action.rumba import RumbaEdit
 from smks_studio.flow.common.jobs.local_job import GoToLastJobAction
@@ -669,7 +669,7 @@ class BaseMayaContextTools(MayaContext):
 
     pull_range = flow.Child(UpdateRangeClientAction)
     push_range = flow.Child(SaveRangeClientAction)
-    create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
+    create_additional_bksn = flow.Child(CreateAdditionalAnimOutputAction)
     create_extra_anim_set = flow.Child(CreateExtraAnimSetAction)
     edit_casting = flow.Child(EditCastingAction)
     apply_casting = flow.Child(ApplyCastingAction)

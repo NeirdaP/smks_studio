@@ -8,6 +8,7 @@ from six import string_types as basestring
 from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection
 
 from smks_kabaret.flow import SmksMap
+from smks_kabaret.flow.user import UserType
 
 
 class DuplicateCastingItemAction(SmksAction):
@@ -134,20 +135,20 @@ class CleanSubCastingAction(SmksAction):
 
 
 class ToggleCastingItemAction(SmksAction):
-
+    _casting = flow.Parent(2)
     _casted = flow.Parent()
 
     def _fill_ui(self, ui):
         if self._casted.enabled.get():
             ui["label"] = "Disable %s" % self._casted.name()
-            ui["icon"] = "uncheck"
+            ui["icon"] = "hidden"
         else:
             ui["label"] = "Enable %s" % self._casted.name()
-            ui["icon"] = "check"
+            ui["icon"] = "visible"
 
     def run(self, button):
         self._casted.enabled.set(not self._casted.enabled.get())
-
+        self._casting.touch()
 
 class CastingItem(SmksObject):
     ICON = 'asset'
@@ -441,6 +442,37 @@ class AddAssetToCasting(flow.ConnectAction):
         self._casting.touch()
 
 
+class AddSetToCasting(flow.ConnectAction):
+
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        from smks_studio.flow.burrow.project.set import Set
+
+        droppable_objects = [o for o in objects
+                            if isinstance(o, (Set, CastingItem)) and not o.oid().startswith(self._casting.oid())]
+        if not droppable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in droppable_objects]
+        return 'Add %s to %s' % (', '.join(labels), self._casting._mng.parent.name())
+
+    def run(self, objects, urls):
+        from smks_studio.flow.burrow.project.set import Set
+
+        for o in objects:
+            set = None
+            cast_id = None
+            if not o.oid().startswith(self._casting.oid()):
+                if isinstance(o, CastingItem):
+                    set = o.asset.get()
+                    cast_id = o.cast_id.get()
+                elif isinstance(o, Set):
+                    set = o
+                if set:
+                    self._casting.add_asset(set, cast_id=cast_id, origin="User DnD")
+        self._casting.touch()
+
+
 class AddMissingAssetToCasting(flow.ConnectAction):
 
     _casting = flow.Parent()
@@ -610,8 +642,7 @@ class Casting(SmksMap):
     _add_set_and_content = flow.Child(AddSetAndContentToCasting)
     _update_set_content = flow.Child(UpdateSetContentInCasting)
     _add_asset = flow.Child(AddAssetToCasting)
-    _remove_asset = flow.Child(RemoveAssetFromCasting)
-    _add_missing = flow.Child(AddMissingAssetToCasting)
+    _add_set = flow.Child(AddSetToCasting)
 
     clean_casting = flow.Child(CleanCastingAction)
     remove_assets_action = flow.Child(RemoveAssetsAction).ui(hidden=True, label='Remove many assets')
@@ -674,21 +705,85 @@ class Casting(SmksMap):
     def do_toggle_more_infos(self):
         self._extended_infos = not self._extended_infos
 
+    def _filter_item(self, item_name, filters, extra_filters):
+        """
+        Override to check if cast items are still available
+        :param item_name:
+        :param filters:
+        :param extra_filters:
+        :rtype: CastingItem
+        """
+        item = self.get_mapped(item_name)
+        casted = item.casted.get()
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.PROD):
+            if not casted:
+                self.remove(item_name)
+                self.logger.warning(
+                    "The item {} has been removed from casting,\n"
+                    "the asset used for it does not exist anymore".format(item_name)
+                )
+                return None
+        return super(Casting, self)._filter_item(item_name, filters, extra_filters)
+
+    def mapped_items(self, page_num=0, page_size=None):
+        """
+        Override to make clean missing asset
+        """
+        names = self.mapped_names(page_num, page_size)
+        ret = []
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+
+        for name in names:
+            try:
+                ret.append(self._mng.get_existing_child(name))
+            except flow.MissingChildError:
+                pass  # not yet instanced
+            else:
+                continue
+            object_type = self._get_mapped_item_type(name)
+            item = self._create_child(name, object_type)
+            casted = item.casted.get()
+
+            if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.PROD):
+                if not casted:
+                    self.remove(name)
+                    self.logger.warning(
+                        "The item {} has been removed from casting,\n"
+                        "the asset used for it does not exist anymore".format(name)
+                    )
+                    continue
+            ret.append(item)
+        return ret
+
     def columns(self):
-        return ["Namespace", "Origin", "Parent", 'Child_ID']
+        return ["Namespace", "Origin", "Type"]
 
     def _fill_row_cells(self, row, item):
+        typename = None
+        casted = item.casted.get()
+        if casted:
+            typename = casted.TYPENAME
         row.update(dict(
-            Namespace=item.namespace.get() if item.casted.get() else '/!\\ GHOST /!\\',
+            Namespace=item.namespace.get() if casted else '/!\\ GHOST /!\\',
             Origin=item.origin.get(),
-            Parent=item.parent.get().name() if item.parent.get() else '',
-            Child_ID=item.child_id.get()
+            Type=typename
         ))
 
     def _fill_row_style(self, style, item, row):
+        casted = item.casted.get()
+        if casted:
+            style["Namespace_icon"] = ("icons.flow", casted.ICON)
         if not item.enabled.get():
             style['foreground-color'] = (80, 80, 80)
-            style['Bank_foreground-color'] = (80, 80, 80)
+            style['Origin_foreground-color'] = (80, 80, 80)
+            style['Type_foreground-color'] = (80, 80, 80)
 
     def get_next_id(self, asset_name):
         names = self.mapped_names()

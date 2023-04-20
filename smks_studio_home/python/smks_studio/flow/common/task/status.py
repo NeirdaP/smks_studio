@@ -231,6 +231,10 @@ class PublishTrackedTask(TrackedTask):
     def filter_statuses(self, statuses):
         supa_statuses = self.root().project().admin.task_statuses
         current_user = self.root().session().cmds.Flow.current_user()
+
+        if not current_user:
+            return statuses
+
         status_filter = [supa_statuses.work_in_progress.get(),
                          supa_statuses.on_hold.get(),
                          supa_statuses.supervisor_review.get()]

@@ -68,6 +68,10 @@ class WorkerSession(KabaretSession):
             signal = None
 
         super(WorkerSession, self).__init__(name, debug=False)
+
+        for h in list(self.logger.handlers[:-1]):
+            self.logger.removeHandler(h)
+
         self.debug_mode = True
         self.cmds.Cluster.connect_from_env()
 
@@ -86,13 +90,6 @@ class WorkerSession(KabaretSession):
         self.job_oid = job_oid
 
         self.logger = logging.getLogger("kabaret.smks_studio")
-        self.log_formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s: %(message)s')
-        self.logger.setLevel(logging.DEBUG)
-
-        default_log_handler = logging.StreamHandler(sys.stdout)
-        default_log_handler.setFormatter(self.log_formatter)
-        self.logger.addHandler(default_log_handler)
-
         if signal:
             for sig in (signal.SIGABRT, signal.SIGTERM):
                 signal.signal(sig, self.cancel)
@@ -242,12 +239,14 @@ class WorkerSession(KabaretSession):
 
     def message(self, *args):
         message = ' '.join((str(arg) for arg in args))
-        self.logger.info('MESSAGE: %s', message)
+        # self.logger.info('MESSAGE: %s', message)
+        print(message)
         self.job.show_message(message)
 
     def warning(self, *args):
         message = ' '.join((str(arg) for arg in args))
-        # self.logger.warning(message)  # logger is connected to worker.warning, skip it to avoid double calls
+        # self.logger.warning(message)
+        # logger is connected to worker.warning, skip it to avoid double calls
         print("WARNING:", message)
         self.job.show_warning(message)
 
@@ -348,3 +347,4 @@ def execute_job(job_oid, name='OrganWorker'):
         logger.error('\n'.join(error_msg))
         return_code = -1
     return return_code
+

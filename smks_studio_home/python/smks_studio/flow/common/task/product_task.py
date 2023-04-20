@@ -267,7 +267,7 @@ class ProductTask(Task):
     _references = flow.Child(References).ui(inline_view=True, expanded=True)  # Maybe useless so we hide it for now
     task_tracker = indexed_relation(flow.Child(TaskTracker), 1)
     connect_to_prod_tracker_action = flow.Child(ConnectTaskToProdTrackerAction)
-    works = flow.Child(Works).ui(expanded=True)
+    works = flow.Child(Works).ui(expanded=True)  # type: Works
     inputs = flow.Child(Inputs).ui(expanded=False)
     outputs = flow.Child(Products).ui(expanded=False)
 
@@ -368,12 +368,18 @@ class ProductTask(Task):
         return None
 
     def available_product_types(self):
+        """
+        :return: list of products which can be generated in this task
+        """
         return self.AVAILABLE_PRODUCT_TYPES
 
     def get_default_product_type(self):
         return None
 
     def available_work_types(self):
+        """
+        List of usable work type for this task
+        """
         return self.AVAILABLE_FILE_TYPES
 
     def get_default_work_type(self, for_basename=''):
