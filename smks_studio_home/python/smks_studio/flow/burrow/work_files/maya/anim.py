@@ -447,6 +447,9 @@ class BaseMayaAnimWork(MayaWork):
     def on_maya_load(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         for casted in self.get_casting().mapped_items():
+            namespace = casted.namespace.get()
+            if len(utils.cmds.ls("{}:*".format(namespace), transforms=True))>2:
+                continue
             try:
                 utils.load_reference(casted.namespace.get())
             except Exception as e:

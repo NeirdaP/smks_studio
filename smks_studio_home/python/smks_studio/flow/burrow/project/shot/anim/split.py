@@ -101,19 +101,18 @@ class SplitJob(MayaLocalJob):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
 
-        from .layout import LayoutTask
-        from smks_studio.flow.burrow.project.shot.anim import AnimTask
-
         # with profiling("MAYA_SPLIT"):
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(0, 1, 'Split Layout.')
 
         # INIT
-        product = self._layout.default_product() or self._layout.default_work()
+        product = self._layout.default_product()
+        work = self._layout.default_work()
+        if not product or product.file.modification_date() < work.file.modification_date():
+            product = work
         layout_scene = product.get_direct_read_path()
 
         sequence = self._layout.get_shot()
-        layout_casting = sequence.casting
         sequence_blast = self._layout.get_product_of_type(MayaAnimBlastProduct)
         blast_jobs = []
 
@@ -158,6 +157,7 @@ class SplitJob(MayaLocalJob):
 
         original_last = max(original_last, shots[-1].montage.get_range()[1])
         task_type = self.destination.get_task_type()
+        previous_shot = None
 
         for i, shot in enumerate(shots):
             destination_task = shot.get_task_of_type(task_type, create=True)
@@ -190,18 +190,21 @@ class SplitJob(MayaLocalJob):
 
             # shot.load_shot_sounds_in_maya() Disabled until prod need sound, maybe it will need some refacto
             to_keep = list(set(utils.list_set_content(shot_name) + utils.list_set_content(sequence_name)))
+            preroll = shot.montage.get_preroll() or sequence.montage.get_preroll()
+            if preroll and previous_shot:
+                preroll = min(preroll, previous_shot.montage.nb_frames.get())
 
             rigging_anim.split_layout(
                 layout_scene, work.file.path(), shots_start_frame, first, last,
                 shot_references, original_first, original_last,
                 to_keep=to_keep,
-                split_visitor=work.synchronize_casting_from_scene,
-                preroll=shot.montage.get_preroll() or sequence.montage.get_preroll(),
+                preroll=preroll,
                 messager=worker.message
             )
 
             worker.message("Publish %s" % work.file.path())
             work.file.do_publish('Split %s' % layout_scene, False)
+            previous_shot = shot
 
             if sequence_blast and os.path.exists(sequence_blast.get_direct_read_path()):
                 worker.set_progress((i * 2) + 1.5, nb_steps, 'Copying Blast')
