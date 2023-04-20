@@ -720,7 +720,8 @@ class Casting(SmksMap):
                 self.remove(item_name)
                 self.logger.warning(
                     "The item {} has been removed from casting,\n"
-                    "the asset used for it does not exist anymore".format(item_name)
+                    "the asset used for it does not exist anymore\n"
+                    "<small>{}</small>".format(name, self.oid())
                 )
                 return None
         return super(Casting, self)._filter_item(item_name, filters, extra_filters)
@@ -752,7 +753,8 @@ class Casting(SmksMap):
                     self.remove(name)
                     self.logger.warning(
                         "The item {} has been removed from casting,\n"
-                        "the asset used for it does not exist anymore".format(name)
+                        "the asset used for it does not exist anymore\n"
+                        "<small>{}</small>".format(name, self.oid())
                     )
                     continue
             ret.append(item)

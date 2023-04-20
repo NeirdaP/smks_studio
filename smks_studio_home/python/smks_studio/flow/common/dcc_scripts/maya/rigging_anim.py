@@ -227,7 +227,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     :param preroll:
     :param layout_scene: source scene file to split
     :param anim_scene: destination scene
-    :param shots_start_frame: start frame
+    :param shots_start_frame: start frame.
     :param first: start frame to take
     :param last: last frame to take
     :param dict[str, bool] references: dict of reference to keep
