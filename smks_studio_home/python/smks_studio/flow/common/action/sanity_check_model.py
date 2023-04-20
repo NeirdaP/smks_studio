@@ -15,6 +15,9 @@ def to_check_list():
             {"Triangle": triangle_fnc},
             {"Ngon": ngon_fnc},
             {"Stars": stars_fnc}
+        ],
+        "Rig": [
+            {"Hiérarchie": rig_hierarchy_fnc}
         ]
     }
 
@@ -218,3 +221,25 @@ def stars_fnc():
     else:
         pm.delete(stars_set)
         print("Check OK")
+
+
+def rig_hierarchy_fnc():
+    result = True
+    result_logger = "check OK"
+    folder_list = ["rig_root_grp",
+                   "rig_root_grp|msh_grp",
+                   "rig_root_grp|anim_grp",
+                   "rig_root_grp|anim_grp|position_null",
+                   "rig_root_grp|anim_grp|position_null|position_anim",
+                   "rig_root_grp|anim_grp|position_null|position_anim|traj_null",
+                   "rig_root_grp|anim_grp|position_null|position_anim|traj_null|traj_anim",
+                   "rig_root_grp|anim_grp|position_null|position_anim|traj_null|traj_anim|fly_null",
+                   "rig_root_grp|anim_grp|position_null|position_anim|traj_null|traj_anim|fly_null|fly_anim",
+                   "*_bake_output"]
+    for elem in folder_list:
+        selection = cmds.ls(elem)
+        if selection is not None and not selection:
+            result = False
+            result_logger = elem + " doesn't exist"
+    print(result_logger)
+    return result
