@@ -66,10 +66,13 @@ def sets_output_fnc():
     """
     Check for existing and valid at least sets output.
     """
-    from smks_studio.flow.burrow.project.asset.rig import MayaPoseOutputAlembic
+    from smks_studio.flow.burrow.project.asset.rig import MayaPosingOutputAlembic
     from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic
+    from smks_studio.flow.burrow.project.asset.rig import RigModAlembic
 
-    output_set_name = ['*' + MayaPoseOutputAlembic.SET_SUFFIX, '*' + MayaAdditionalOutputAlembic.SET_SUFFIX, '*output*']
+    output_set_name = ['*' + MayaPosingOutputAlembic.SET_SUFFIX,
+                       '*' + MayaAdditionalOutputAlembic.SET_SUFFIX,
+                       '*' + RigModAlembic.SET_SUFFIX]
     result = 1
     for name in output_set_name:
         check = check_set_output(name)
