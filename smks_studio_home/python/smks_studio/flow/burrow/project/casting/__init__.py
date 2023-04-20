@@ -639,8 +639,6 @@ class Casting(SmksMap):
     _update_set_content = flow.Child(UpdateSetContentInCasting)
     _add_asset = flow.Child(AddAssetToCasting)
     _add_set = flow.Child(AddSetToCasting)
-    _remove_asset = flow.Child(RemoveAssetFromCasting)
-    _add_missing = flow.Child(AddMissingAssetToCasting)
 
     clean_casting = flow.Child(CleanCastingAction)
     remove_assets_action = flow.Child(RemoveAssetsAction).ui(hidden=True, label='Remove many assets')
@@ -703,10 +701,14 @@ class Casting(SmksMap):
     def do_toggle_more_infos(self):
         self._extended_infos = not self._extended_infos
 
-    def columns(self):
-        return ["Namespace", "Origin", "Type"]
-
     def _filter_item(self, item_name, filters, extra_filters):
+        """
+        Override to check if cast items are still available
+        :param item_name:
+        :param filters:
+        :param extra_filters:
+        :rtype: CastingItem
+        """
         item = self.get_mapped(item_name)
         casted = item.casted.get()
         try:
@@ -718,10 +720,11 @@ class Casting(SmksMap):
                 self.remove(item_name)
                 self.logger.warning(
                     "The item {} has been removed from casting,\n"
-                    "the asset used for it does not exist anymore".format(item_name)
+                    "the asset used for it does not exist anymore\n"
+                    "<small>{}</small>".format(name, self.oid())
                 )
                 return None
-        return item
+        return super(Casting, self)._filter_item(item_name, filters, extra_filters)
 
     def mapped_items(self, page_num=0, page_size=None):
         """
@@ -750,11 +753,15 @@ class Casting(SmksMap):
                     self.remove(name)
                     self.logger.warning(
                         "The item {} has been removed from casting,\n"
-                        "the asset used for it does not exist anymore".format(name)
+                        "the asset used for it does not exist anymore\n"
+                        "<small>{}</small>".format(name, self.oid())
                     )
                     continue
             ret.append(item)
         return ret
+
+    def columns(self):
+        return ["Namespace", "Origin", "Type"]
 
     def _fill_row_cells(self, row, item):
         typename = None

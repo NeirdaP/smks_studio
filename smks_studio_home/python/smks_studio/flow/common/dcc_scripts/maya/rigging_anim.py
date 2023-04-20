@@ -227,7 +227,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     :param preroll:
     :param layout_scene: source scene file to split
     :param anim_scene: destination scene
-    :param shots_start_frame: start frame
+    :param shots_start_frame: start frame.
     :param first: start frame to take
     :param last: last frame to take
     :param dict[str, bool] references: dict of reference to keep
@@ -242,7 +242,10 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     messager = messager or utils.print_message
 
     messager(
-        'Spliting %s for %r [%s->%s] (start_override: %r)' % (layout_scene, anim_scene, first, last, shots_start_frame)
+        'Spliting {} for {} [{}->{}] (start_override: {})'
+        '\n\tPreroll: {}'.format(
+            layout_scene, anim_scene, first, last, shots_start_frame, preroll
+        )
     )
     messager(' references: %r' % references)
 

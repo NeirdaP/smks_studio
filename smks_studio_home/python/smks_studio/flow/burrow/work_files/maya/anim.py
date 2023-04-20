@@ -400,7 +400,6 @@ class BaseMayaContextTools(MayaContext):
 
     update_maya_range = flow.Child(UpdateRangeClientAction)
     save_pipe_range = flow.Child(SaveRangeClientAction)
-    # create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
     playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label="Supa Blast Manager")
     update_inputs = flow.Child(UpdateInputsAction)
     save_casting = flow.Child(SynchronizeCasting)
@@ -425,6 +424,8 @@ class BaseMayaContextTools(MayaContext):
 
         from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
         from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        super(BaseMayaContextTools, self).on_maya_load()
         set_inputs = [i for i in self.get_task().inputs.mapped_items() if isinstance(i, SetActorInput)]
         actors_manager = KabaretAssemblyController(self.get_task(), self.get_task().get_default_work())
 
@@ -447,6 +448,18 @@ class BaseMayaContextTools(MayaContext):
 class BaseMayaAnimWork(MayaWork):
     _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
     _maya_context = flow.Child(BaseMayaContextTools)
+
+    def on_maya_load(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        for casted in self.get_casting().mapped_items():
+            namespace = casted.namespace.get()
+            if len(utils.cmds.ls("{}:*".format(namespace), transforms=True))>2:
+                continue
+            try:
+                utils.load_reference(casted.namespace.get())
+            except Exception as e:
+                print(casted.name(), e)
+        utils.set_range(*self.get_scene_range())
 
     def get_valid_versions(self):
         return self.file.get_valid_versions()

@@ -6,8 +6,9 @@ import os
 
 from kabaret import flow
 
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.action.maya_client_actions import MayaContext, UseCurrentSceneAsWorkAction
 from smks_studio.flow.common.file.maya import MayaScene, MayaBinaryScene
+from smks_studio.flow.common.file.versioning import VersionHistoryEntry
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
@@ -177,6 +178,55 @@ class RepathTexturesGroup(flow.Object):
     submit = flow.Child(SubmitRepathJob)
 
 
+class TaskUseCurrentSceneAsWorkAction(UseCurrentSceneAsWorkAction):
+    """
+    override the old revision with the current scene
+    """
+
+    _revision = flow.Parent(2)
+
+    def get_work_scene(self):
+        return self._revision._file
+
+
+class MayaContextForRevision(MayaContext):
+    """
+    Override of Maya Context for old scene revisions, it allows to get back a revision
+    """
+
+    _revision = flow.Parent()
+
+    revision_date = flow.Computed().ui(editor="label", label="")
+    use_this_version_as_work = flow.Child(TaskUseCurrentSceneAsWorkAction)
+
+    def compute_child_value(self, child_value):
+        import time
+        version_date = time.localtime(self._revision.timestamp.get())
+        if child_value is self.revision_date:
+            self.revision_date.set(
+                "<h4>This version is dated<h4>"
+                "<h3>%s</h3>"
+                "<h4>%s</h4>" % (time.strftime("%a, %d %b %Y", version_date), time.strftime("%H:%M:%S", version_date))
+            )
+        else:
+            super(MayaContextForRevision, self).compute_child_value(child_value)
+
+
+class ShotMayaVersionHistoryEntry(VersionHistoryEntry):
+
+    _file = flow.Parent(3)
+    _maya_context = flow.Child(MayaContextForRevision)
+
+    def get_context_node(self):
+        return self._maya_context
+
+
+class _MayaWorkScene(MayaScene):
+
+    def version_entry_type(self):
+        return ShotMayaVersionHistoryEntry
+
+
 class MayaWork(Work):
     _maya_context = flow.Child(MayaContext)
 
@@ -187,7 +237,7 @@ class MayaWork(Work):
         repath_jobs = flow.Child(RepathTexturesGroup)
 
     def _injection_provider(self, slot_name, default_type):
-        return MayaScene
+        return _MayaWorkScene
 
     def on_maya_load(self):
         """

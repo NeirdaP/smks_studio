@@ -73,7 +73,7 @@ def visible_assets_in_cameras(maya, camera):
     max_time = cmds.playbackOptions(query=True, maxTime=True)
 
     # pas = fraction du range + min & max
-    for frame in range(int(min_time), int(max_time), 10):
+    for frame in list(range(int(min_time), int(max_time), 10)) + [max_time]:
         cmds.currentTime(frame)
         frustum_objects = maya_utils.list_objects_in_camera_frustum(camera)
         items.update(frustum_objects)
@@ -91,7 +91,9 @@ def select_visible_assets(maya, shot):
         camera = maya.cmds.modelPanel(model_panel, q=True, camera=True)
 
     objects = visible_assets_in_cameras(maya, camera)
-    maya.cmds.select(maya.cmds.listRelatives(objects, c=True, type="mesh", fullPath=True), replace=True)
+    objects = maya.cmds.listRelatives(objects, c=True, type="mesh", fullPath=True) or []
+    objects.append(camera)
+    maya.cmds.select(objects, replace=True)
 
 
 def add_assets_to_shot(layout, shot, objects):
@@ -1104,7 +1106,7 @@ class ShotLine(QtWidgets.QWidget):
 
     def _set_playback_range(self, shot):
         scene_first = self.layout_panel.layout_task.get_montage().get_scene_range()[0]
-        self._maya.cmds.playbackOptions(min=scene_first+shot.first, max=scene_first+shot.last)
+        self._maya.cmds.playbackOptions(min=scene_first+shot.first, max=scene_first+shot.last-1)
         self._maya.cmds.currentTime(scene_first+shot.first)
 
     def _select_visible_assets(self, shot):
@@ -2357,7 +2359,7 @@ class LayoutPanel(QtWidgets.QWidget):
                 self._maya.cmds.modelPanel(model_panel, e=True, camera=shot.camera)
         scene_first = self.layout_task.get_montage().get_scene_range()[0]
         self._maya.cmds.currentTime(int(scene_first + (shot.first + shot.last) / 2))
-        self._maya.cmds.playbackOptions(min=scene_first + shot.first, max=scene_first + shot.last)
+        self._maya.cmds.playbackOptions(min=scene_first + shot.first, max=scene_first + shot.last - 1)
 
     def update_casted(self, casting):
         self.casting_tree.update_casted(casting)
@@ -2416,7 +2418,7 @@ class LayoutPanel(QtWidgets.QWidget):
 
     def _auto_casting_shot(self, shot):
         scene_first = self.layout_task.get_montage().get_scene_range()[0]
-        self._maya.cmds.playbackOptions(min=scene_first + shot.first, max=scene_first + shot.last)
+        self._maya.cmds.playbackOptions(min=scene_first + shot.first, max=scene_first + shot.last - 1)
         self._maya.cmds.currentTime(scene_first + shot.first)
 
         select_visible_assets(self._maya, shot)

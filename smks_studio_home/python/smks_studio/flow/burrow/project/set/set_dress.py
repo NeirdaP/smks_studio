@@ -41,6 +41,8 @@ class SetActorInput(AssetActorInput):
 
     def update_actors_casting(self):
         set_actor = self.actor.get_actor()
+        if not set_actor:
+            return
         set_actors = [actor for actor in set_actor.actors.mapped_items()]
         for actor in set_actors:
             if not self.actors.has_mapped_name(actor.name()):

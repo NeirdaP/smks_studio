@@ -3,13 +3,14 @@ from typing import Type, TypeVar
 
 from smks_studio.flow.common.task import Task
 from smks_studio.flow.common.task.product_task import ProductTask
-from smks_studio.flow.common.task.tasks import TasksGroupTask, AddTask
+from smks_studio.flow.common.task.tasks import AddTask
+from smks_studio.flow.common.entity import Entity
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 
 TTask = TypeVar("TTask", bound=Task)
 
 
-def run_add_task_action_for(entity: TasksGroupTask, task_type: Type[TTask]) -> TTask:
+def run_add_task_action_for(entity: Entity, task_type: Type[TTask]) -> TTask:
     """
     Manually run the add_task action for an entity (shot, asset, set...) and a provided task type
     Returns the added task
