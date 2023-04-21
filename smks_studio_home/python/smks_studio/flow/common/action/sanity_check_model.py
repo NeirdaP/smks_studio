@@ -17,7 +17,8 @@ def to_check_list():
             {"Stars": stars_fnc}
         ],
         "Rig": [
-            {"Hiérarchie": rig_hierarchy_fnc}
+            {"Hierarchy": rig_hierarchy_fnc},
+            {"Controller": all_controller_in_at_least_one_set_fnc}
         ]
     }
 
@@ -227,6 +228,9 @@ def stars_fnc():
 
 
 def rig_hierarchy_fnc():
+    """
+    Check existence of some group and if there is the good hierarchy
+    """
     result = True
     result_logger = "check OK"
     folder_list = ["rig_root_grp",
@@ -246,3 +250,29 @@ def rig_hierarchy_fnc():
             result_logger = elem + " doesn't exist"
     print(result_logger)
     return result
+
+
+def all_controller_in_at_least_one_set_fnc():
+    """
+    Check if all controllers are in at least one set
+    """
+    controller_selection = cmds.ls("*_anim*", type="nurbsCurve")
+    set_selection = cmds.ls(type="objectSet")
+    for current_set in set_selection:
+        set_children = cmds.listRelatives(current_set)
+        if set_children is not None:
+            for controller in controller_selection:
+                if controller in set_children:
+                    controller_selection.remove(controller)
+
+    nb_controller = len(controller_selection)
+    if nb_controller == 0:
+        print("check ok")
+        return True
+    else:
+        print("There {is_are} {controller} controller{s} without set :".format(
+            is_are="are" if nb_controller > 1 else "is",
+            controller=nb_controller,
+            s="s" if nb_controller > 1 else ""))
+        print(controller_selection)
+        return False
