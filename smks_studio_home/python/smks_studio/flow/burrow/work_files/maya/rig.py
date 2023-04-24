@@ -5,7 +5,8 @@
 from kabaret import flow
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import AddToPosingOutputAction, AddToAdditionalOutputAction, \
-    RemoveFromPosingOutputAction, RemoveFromAdditionalOutput, AddToBakeOutputAction, RemoveFromBakeOutputAction, MayaContext
+    RemoveFromPosingOutputAction, RemoveFromAdditionalOutput, AddToBakeOutputAction, RemoveFromBakeOutputAction, \
+    MayaContext, SanityChecksRigAction
 
 
 class MayaRigContext(MayaContext):
@@ -15,6 +16,7 @@ class MayaRigContext(MayaContext):
     remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
     add_to_additional_output = flow.Child(AddToAdditionalOutputAction)
     remove_from_additional_output = flow.Child(RemoveFromAdditionalOutput)
+    sanity_checks_rig = flow.Child(SanityChecksRigAction)
 
 
 class MayaRigWork(MayaWork):
