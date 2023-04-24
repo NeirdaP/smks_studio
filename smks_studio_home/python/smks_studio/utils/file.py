@@ -8,11 +8,7 @@ import os
 import re
 import shutil
 import stat
-import subprocess
-from pathlib import Path
-
 import sys
-import tempfile
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png', '.tx', '.ico']
 VID_EXTS = ['.mp4', '.avi', '.mov', '.mkv', '.webm']
@@ -39,6 +35,17 @@ DRIVE_TO_SERVER_PATH = {
     "L:": "/data/SMKS_SITE/SUPALIB",
     "I:": "/data/SMKS_SITE/IT"
 }
+
+LOGGER = logging.getLogger("kabaret.smks_studio.file")
+
+
+def touch(file):
+    try:
+        from pathlib import Path
+    except ImportError:
+        LOGGER.debug("Cannot touch file with {}:{}".format(sys.executable, sys.version))
+    else:
+        Path(file).touch()
 
 
 def map_path_to_smks_server(path):
@@ -217,7 +224,7 @@ def copy_file(source, destination, destination_name='',
                 pass
             shutil.copy2(source, destination)
             if update_date:
-                Path(destination).touch()
+                touch(destination)
     else:
         logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
     return destination
