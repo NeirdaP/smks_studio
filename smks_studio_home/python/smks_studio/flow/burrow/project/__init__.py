@@ -357,7 +357,7 @@ class MayaAovsMap(SmksMap, FolderMixin):
         row["Description"] = item.get_description() or "No description"
         row["Default"] = ""
 
-    def _fill_row_style(self, style, item: MayaAov, row):
+    def _fill_row_style(self, style, item, row):
         if item.is_default.get():
             style['Default_icon'] = ('icons.flow', 'check')
 
