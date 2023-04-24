@@ -1323,6 +1323,8 @@ class ExportVRayAttributesToAsset(flow.Action):
 
 
 class UseCurrentSceneAsWorkAction(flow.Action):
+
+    ICON = "reset"
     CANCEL, OK = "No Don't Do That !", "Yes I Want !"
 
     def needs_dialog(self):

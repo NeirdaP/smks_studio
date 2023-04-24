@@ -233,10 +233,13 @@ class MayaPreLightingWork(MayaWork):
         Function called before the build method
         Used to get the inputs we need from anim, and the render actors
         """
+        import os
+        import logging
         from smks_studio.flow.burrow.project.shot.anim import AnimTask
         from smks_studio.flow.burrow.products.maya.baked import \
             MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked, AdditionalAnimOutput
         from smks_studio.flow.burrow.project.set import Set, SetDressTask
+        from smks_studio.flow.burrow.project.shot.fx import FXTask
 
         super().pre_build_work()
         # Determine if we are in a Set or in a Shot and choose the right input task type
@@ -254,6 +257,35 @@ class MayaPreLightingWork(MayaWork):
             if isinstance(opt, (MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked, AdditionalAnimOutput)):
                 ipt = self._task.inputs.add_input_from_product(opt)
                 ipt.namespace.set(opt.namespace.get())
+
+        # Add Fxs
+
+        fx_task = self.get_task()._tasks.get_task_of_type(FXTask)
+        for fx_work in fx_task.works.mapped_items():
+            root = fx_work.cache.get_valid_read_path()
+            if not os.path.isdir(root.replace("\\", "/")):
+                continue
+
+            for obj in os.listdir(root):
+                object_path = os.path.normpath(os.path.join(root, obj))
+                if os.path.isdir(object_path):
+                    print("DIR")
+                    for file in os.listdir(object_path):
+                        # Import the first vdb found
+                        if not os.path.splitext(file)[1] == ".vdb":
+                            continue
+                        filepath = os.path.join(object_path, file)
+
+                        self.get_task().inputs.add_input_from_file(filepath)
+                        break
+
+                else:
+                    extension = os.path.splitext(object_path)[1]
+                    if not extension == ".abc":
+                        logging.getLogger("kabaret.smks_studio.blender").info(
+                            "{} object not imported because '{}' not supported".format(object_path, extension))
+                        continue
+                    self.get_task().inputs.add_input_from_file(object_path)
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.flow.burrow.products.maya.baked import MayaActorSetBaked, \
@@ -275,6 +307,8 @@ class MayaPreLightingWork(MayaWork):
                     product.get_direct_read_path(),
                     namespace=input.namespace.get()
                 )
+        else:
+            super()._ingest_input(worker, main_source_path, input, is_update)
     
     def ingest_actor_set_baked(self, product, worker):
         from smks_studio.flow.burrow.products.maya.baked import MayaSetActorAnimBaked
@@ -502,6 +536,19 @@ class MayaLightingWork(MayaPreLightingWork):
         maya_utils.save_scene()
         if job.do_publish.get():
             self.file.do_publish("", job.do_validate.get())
+
+    def post_configure_scene(self, worker, is_update):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        project = self.root().project()
+        aov_map = project.common_resources.aov_library
+        render = project.common_resources.render_settings
+
+        aov_path = aov_map.get_default().path()
+        render_settings_path = render.get_default().path()
+
+        maya_utils.import_aovs(aov_path)
+        maya_utils.import_render_settings(render_settings_path)
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         super(MayaLightingWork, self)._ingest_input(worker, main_source_path, input, is_update)
