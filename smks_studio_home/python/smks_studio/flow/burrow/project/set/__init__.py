@@ -1,13 +1,13 @@
 from kabaret import flow
 
 from smks_studio.flow.burrow.project.casting import Casting
-from smks_studio.flow.burrow.project.entity import EntityWithMontage
 from smks_studio.flow.burrow.project.asset import ActorizationTask
 from smks_studio.flow.burrow.project.set.set_dress import SetDressTask
 from smks_studio.flow.burrow.project.set.lighting import MayaPreLightingSetTask
 from smks_studio.flow.burrow.project.shot import MayaPreLightingTask, MayaLightingTask
 from smks_studio.flow.common.task.tasks import Tasks
-from smks_studio.flow.common.task.tasks import TasksGroupTask, AddTask
+from smks_studio.flow.common.entity import Entity, EntityWithMontage
+from smks_studio.flow.common.task.tasks import AddTask
 
 
 class SetTasks(Tasks):
