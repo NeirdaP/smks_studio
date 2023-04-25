@@ -33,9 +33,7 @@ def add_shelf_button(shelf_name, button_name, command):
         label=button_name,
         annotation=button_name,
         image1='commandButton.png',
-        command=(
-            command
-        ),
+        command=command,
         sourceType="python",
         parent=shelf
     )
