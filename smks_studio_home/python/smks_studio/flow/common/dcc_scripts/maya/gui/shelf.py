@@ -25,7 +25,7 @@ def add_shelf_button(shelf_name, button_name, command):
             if 'shelf' in tab.lower():
                 shelf = cmds.shelfLayout(shelf_name, parent=tab)
 
-    for button in cmds.shelfLayout(shelf, q=True, childArray=True):
+    for button in (cmds.shelfLayout(shelf, q=True, childArray=True) or []):
         if button_name in cmds.shelfButton(button, q=True, label=True):
             cmds.deleteUI(button, control=True)
 
