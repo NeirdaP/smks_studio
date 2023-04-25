@@ -18,7 +18,8 @@ def to_check_list():
         ],
         "Rig": [
             {"Hierarchy": rig_hierarchy_fnc},
-            {"Controller": all_controller_in_at_least_one_set_fnc}
+            {"Controller": all_controller_in_at_least_one_set_fnc},
+            {"Rotate order": check_rotate_order_fnc}
         ]
     }
 
@@ -276,3 +277,32 @@ def all_controller_in_at_least_one_set_fnc():
             s="s" if nb_controller > 1 else ""))
         print(controller_selection)
         return False
+
+
+def check_rotate_order_fnc():
+    """
+    Check for all controllers if it's not keyable or locked but visible in channel box
+    Controllers are curves with name contains "_anim"
+    """
+    controller_selection = cmds.ls("*_anim*", sl=True)
+    for cont in controller_selection:
+        if cmds.listRelatives(cont, shapes=True, type="nurbsCurve"):
+            if cmds.attributeQuery('rotateOrder', node=cont, keyable=False, writable=True, channelBox=True):
+                print("{} is ok".format(cont))
+                controller_selection.remove(cont)
+            else:
+                print("{} is not ok".format(cont))
+        else :
+            controller_selection.remove(cont)
+
+    nb_controller = len(controller_selection)
+    if nb_controller > 0:
+        print("There {is_are} {controller} controller{s} without set :"
+              .format(is_are="are" if nb_controller > 1 else "is",
+                      controller=nb_controller,
+                      s="s" if nb_controller > 1 else ""))
+        return False
+    else:
+        print("check ok")
+        return True
+
