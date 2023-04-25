@@ -365,7 +365,8 @@ class MayaAovsMap(SmksMap, FolderMixin):
         for i in self.mapped_items():
             if i.is_default.get():
                 return i
-        return None
+        if self.mapped_items():
+            return self.mapped_item()[0]
 
 
 class AovLibraryDummy(SmksObject):
