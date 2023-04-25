@@ -387,7 +387,7 @@ class SmksFlowForm(FlowForm):
                 if widget:
                     widget.update()
                     w_size_hint = widget.sizeHint()
-                    row_height = max(row_height, w_size_hint.height()+10)
+                    row_height = max(row_height, w_size_hint.height()+15)
                     width = max(width, w_size_hint.width())
 
                 total_sub_height = 0

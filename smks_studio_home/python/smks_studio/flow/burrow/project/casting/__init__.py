@@ -721,7 +721,7 @@ class Casting(SmksMap):
                 self.logger.warning(
                     "The item {} has been removed from casting,\n"
                     "the asset used for it does not exist anymore\n"
-                    "<small>{}</small>".format(name, self.oid())
+                    "<small>{}</small>".format(item_name, self.oid())
                 )
                 return None
         return super(Casting, self)._filter_item(item_name, filters, extra_filters)
