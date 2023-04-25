@@ -266,8 +266,13 @@ class SmksDialogPage(SmksFlowPage):
 
         if action_oid == self.current_oid() and result.get('close', True):
             self.view.on_action_result_close()
-        else:
+        elif result.get("refresh", False):
             self.refresh()
+        else:
+            self.update_content()
+
+    def minimumSizeHint(self):
+        return super().minimumSizeHint() * 1.1
 
     def _on_custom_button(self, object_oid, method_name, button):
         self.form.apply_all_edits()

@@ -307,7 +307,6 @@ class EditAction(SmksAction):
         except (AttributeError, NotImplementedError) as e:
             file_object = None
 
-
         if button == self.INITIALIZE:
             try:
                 return self.get_result(next_action=self._mng.parent.initialize.oid())

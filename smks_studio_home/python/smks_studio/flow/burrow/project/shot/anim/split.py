@@ -185,8 +185,12 @@ class SplitJob(MayaLocalJob):
                                              shot_name in namespace or \
                                              sequence_name in namespace
 
-            worker.set_progress((i*2) + 1, nb_steps, 'Split to %s' % shot.name())
+            current_state = 'Split to {}'.format(shot.name())
+            worker.set_progress((i*2) + 1, nb_steps, current_state)
             work.file.add_to_versioning()
+
+            def messager(message):
+                worker.set_progress((i * 2) + 1, nb_steps, '{}:\n{}'.format(current_state, message))
 
             # shot.load_shot_sounds_in_maya() Disabled until prod need sound, maybe it will need some refacto
             to_keep = list(set(utils.list_set_content(shot_name) + utils.list_set_content(sequence_name)))
@@ -199,7 +203,7 @@ class SplitJob(MayaLocalJob):
                 shot_references, original_first, original_last,
                 to_keep=to_keep,
                 preroll=preroll,
-                messager=worker.message
+                messager=messager
             )
 
             worker.message("Publish %s" % work.file.path())

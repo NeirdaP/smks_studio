@@ -57,7 +57,7 @@ class ShotsChoiceValue(SmksMultiChoice):
         return [shot for shot in self._action._task.get_sequence_shots() if shot.name() in names]
 
 
-class CommitToSplitAction(SmksAction):
+class AddObjectsToShotAction(SmksAction):
     _task = flow.Parent(4)
 
     ICON = "stamp"
@@ -65,9 +65,9 @@ class CommitToSplitAction(SmksAction):
     DEFAULT_MESSAGE = "This action brand the selected objects to make them available for split\n" \
                       "You can select in which shots they should be present"
     OK = "Commit"
-    OK_ALL = "Commit to All Shots"
+    OK_ALL = "Add to All Shots"
 
-    shots = flow.Param([], ShotsChoiceValue)
+    shots = flow.Param([], ShotsChoiceValue).ui(editor="select", label="", alignment="center")
 
     def get_buttons(self):
         return super().get_buttons() + [self.OK_ALL]
@@ -113,7 +113,7 @@ class MayaLayoutContext(BaseMayaContextTools):
     playblast_manager = flow.Child(ShowLayoutPlayBlastManager).ui(label="Supa Blast Manager")
     pull_range = flow.Child(flow.Action).ui(hidden=True)
     push_range = flow.Child(flow.Action).ui(hidden=True)
-    commit_to_split = flow.Child(CommitToSplitAction)
+    add_to_shot = flow.Child(AddObjectsToShotAction)
 
 
 class MayaLayoutWork(BaseMayaAnimWork):
