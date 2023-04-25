@@ -34,11 +34,39 @@ def has_keyframes(first, last):
     return bool(cmds.keyframe(time=(first, last), query=True, valueChange=True, timeChange=True))
 
 
-def remove_keys(first, last, messager):
+def remove_keys(first, last, attributes=None, messager=None):
+    import maya.api.OpenMaya as om
+    import maya.api.OpenMayaAnim as oma
+
+    messager = messager or utils.print_message
     messager('Remove keys from %r to %r' % (first, last))
 
-    cmds.select(cmds.ls(["*", "*::*"]))
-    cmds.cutKey(time=(first, last), clear=True, option='keys')
+    if not attributes:
+        curves = cmds.ls(type="animCurve")
+    else:
+        curves = cmds.listConnections(attributes, type="animCurve")
+
+    cmds.select(curves)
+    sel = om.MGlobal.getActiveSelectionList()
+    changes = oma.MAnimCurveChange()
+
+    for i in range(sel.length()):
+        object = sel.getDependNode(i)
+        if object.apiType() < om.MFn.kAnimCurve or object.apiType() > om.MFn.kAnimCurveUnitlessToUnitless:
+            continue
+
+        curve = oma.MFnAnimCurve(object)
+        k = 0
+        while k < curve.numKeys:
+            try:
+                time = curve.input(k).value
+            except AttributeError:
+                time = curve.input(k)
+            if first < time < last:
+                curve.remove(k, changes)
+            else:
+                k += 1
+    return changes
 
 
 def remove_objects_animation_keys(objects, first=None, last=None, messager=None):
@@ -62,16 +90,24 @@ def remove_objects_animation_keys(objects, first=None, last=None, messager=None)
 
 
 def animated_attributes(first, last):
-    return cmds.listConnections(
-        cmds.keyframe(cmds.ls(["*", "*::*"]), time=(first, last), q=True, name=True), plugs=True
-    ) or []
+    return cmds.listConnections(cmds.ls(type="animCurve"), plugs=True) or []
 
 
 def offset_keyframes(first, last, time_offset, messager):
     messager('Offset keys from %r to %r by %r' % (first, last, time_offset))
 
     first, last, time_offset = int(first), int(last), int(time_offset)
-    for attr in animated_attributes(first, last):
+    attributes = animated_attributes(first, last)
+    try:
+        cmds.keyframe(attributes, edit=True, relative=True, timeChange=time_offset, time=(first, last), option="segmentOver")
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        print("Cannot offset {} attributes at the same time".format(len(attributes)))
+    else:
+        return
+
+    for attr in attributes:
         try:
             cmds.keyframe(attr, edit=True, relative=True, timeChange=time_offset, time=(first, last), option="segmentOver")
         except Exception as e:
@@ -173,12 +209,12 @@ def offset_time(start, end, time_offset, messager=None):
     :param end:
     """
     messager = messager or utils.print_message
+    messager("Offset time from {} to {} by {}".format(start, end, time_offset))
 
-    if has_keyframes(start, end):
-        try:
-            offset_keyframes(start, end, time_offset, messager)
-        except RuntimeError as e:
-            messager("ERROR: %r" % e)
+    try:
+        offset_keyframes(start, end, time_offset, messager)
+    except RuntimeError as e:
+        messager("ERROR: %r" % e)
 
     for node in (cmds.ls(type="AlembicNode") + cmds.ls(type="audio")):
         offset_value = cmds.getAttr('{0}.offset'.format(node))
@@ -261,9 +297,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
         if not to_load:
             continue
         try:
-            utils.ensure_reference(
-                utils.reference_path(namespace), namespace=namespace, messager=messager
-            )
+            utils.load_reference(namespace, messager=messager)
         except Exception as e:
             import traceback
             messager("Error when loading {}: {}\n{}\n".format(
@@ -273,6 +307,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
             ref_node = namespace if namespace.endswith("RN") else namespace + "RN"
             to_keep += cmds.referenceQuery(ref_node, nodes=True)[:2]
 
+    messager("Set new range...")
     with utils.tempory_context():
         if shots_start_frame:
             # destination - start
@@ -288,26 +323,40 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
         else:
             utils.set_range(first, last, messager)
 
+        messager("Get animated attributes...")
         attributes = animated_attributes(first-original_duration, last+original_duration)
+
+        messager("Bake {} attributes at frame {}".format(len(attributes), first - preroll))
         cmds.currentTime(first - preroll)
         for attribute in attributes:
-            value = cmds.getAttr(attribute)
+            try:
+                value = cmds.getAttr(attribute)
+            except RuntimeError as e:  # attribute have no data values
+                print(e)
+                continue
             object, attribute = attribute.split(".", 1)
             cmds.setKeyframe(object, attribute=attribute, time=first - preroll, value=value)
 
+        messager("Bake {} attributes at frame {}".format(len(attributes), last + preroll))
         cmds.currentTime(last + preroll)
         for attribute in attributes:
-            value = cmds.getAttr(attribute)
+            try:
+                value = cmds.getAttr(attribute)
+            except RuntimeError as e:  # attribute have no data values
+                print(e)
+                continue
             object, attribute = attribute.split(".", 1)
             cmds.setKeyframe(object, attribute=attribute, time=last + preroll, value=value)
 
-        remove_keys(first-original_duration, first-preroll-1, messager=messager)
-        remove_keys(last+preroll+1, last+original_duration, messager=messager)
+        changes1 = remove_keys(first-original_duration, first-preroll-1, attributes, messager=messager)
+        changes2 = remove_keys(last+preroll+1, last+original_duration, attributes, messager=messager)
 
         if split_visitor:
             split_visitor()
 
         utils.export_scene(anim_scene, cmds.ls(to_keep), messager=messager)
+        changes2.undoIt()
+        changes1.undoIt()
 
 
 def make_controller(name, node, dimensions=None):

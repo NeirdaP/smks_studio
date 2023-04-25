@@ -10,6 +10,7 @@ from .editors.path_editor import PathEditor
 from .editors.smks_choice_editor import SmksChoiceEditor
 from .editors.smks_bool_editor import SmksBoolEditor
 from .editors.smks_python_value_editor import SmksPythonValueEditor
+from .editors.select_editor import SelectEditor
 
 from .subtitlebar import SmksTitleBar
 
@@ -32,6 +33,7 @@ class SmksMainWindow(MainWindow):
 
         self.setCentralWidget(self._middle_space)
         self.setStatusBar(self._status_bar)
+        self.setAttribute(QtCore.Qt.WA_QuitOnClose)
         # self._middle_space.setVisible(False)
 
     def resizeEvent(self, event):
@@ -79,6 +81,7 @@ class SmksWindowManager(MainWindowManager):
         editor_factory().register_editor_type(PathEditor)
         editor_factory().register_editor_type(SmksChoiceEditor)
         editor_factory().register_editor_type(SmksBoolEditor)
+        editor_factory().register_editor_type(SelectEditor)
 
     def create_docked_view_dock(self, view, hidden=False, area=None):
         dock = super(SmksWindowManager, self).create_docked_view_dock(view, hidden, area)
@@ -100,6 +103,7 @@ class SmksWindowManager(MainWindowManager):
         from smks_studio.gui.progress_bar import SmksProgressDialog
         if not self.progress_dialog:
             self.progress_dialog = SmksProgressDialog(self.main_window)
+            self.progress_dialog.setMaximumWidth(500)
             StylesManager.get().apply_default_style(self.progress_dialog)
         self.progress_dialog.add_progress_section(id)
 

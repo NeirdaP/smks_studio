@@ -553,15 +553,15 @@ def export_scene(file_path, objects=None, keep_reference=True, messager=None):
         messager("Exporting {}".format(cmds.ls(sl=True)))
         try:
             if file_path.endswith('.ma'):
-                messager('Export ascii scene %r' % file_path)
+                messager('Export ascii scene {}'.format(file_path))
                 cmds.file(file_path, force=True, exportSelected=True, type="mayaAscii",
                           preserveReferences=keep_reference)
             else:
-                messager('Export binary scene %r' % file_path)
+                messager('Export binary scene {}'.format(file_path))
                 cmds.file(file_path, force=True, exportSelected=True, type="mayaBinary",
                           preserveReferences=keep_reference)
         except Exception as e:
-            messager("Error when exporting %r" % e)
+            messager("Error when exporting {}".format(e))
             for node in cmds.ls(type="unknown"):
                 if cmds.objExists(node):
                     cmds.lockNode(node, l=False)
@@ -1782,10 +1782,10 @@ def roots_of(objects, reference=True):
     :param reference: if True get the reference roots
     """
     roots = set()
-    objects = cmds.ls(objects, transforms=True)
+    objects = cmds.ls(objects, transforms=True, l=True)
     if not reference:
         for node in objects:
-            roots.add("|" + cmds.ls(node, l=True)[0].split("|", 2)[1])
+            roots.add("|" + node.split("|", 2)[1])
     else:
         for node in objects:
             parent = cmds.listRelatives(node, p=True, fullPath=True)
@@ -1801,10 +1801,19 @@ def reference_roots(ref):
     if not ref_node.endswith('RN'):
         ref_node += 'RN'
     try:
-        return roots_of(cmds.referenceQuery(ref_node, nodes=True, dagPath=True))
+        transforms = cmds.ls(cmds.referenceQuery(ref_node, nodes=True, dagPath=True), l=True, transforms=True)
     except RuntimeError as e:
-        print("ERROR", e)
+        print("ERROR", e, ref)
         return []
+
+    parent = transforms[0]
+    parents = []
+    for t in transforms:
+        if not t.startswith(parent):
+            parents.append(parent)
+            parent = t
+    parents.append(parent)
+    return parents
 
 
 def export_fbx_file(file_path, messager=None):
