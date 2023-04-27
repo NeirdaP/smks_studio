@@ -317,7 +317,8 @@ def check_rotate_order_fnc():
     controller_selection = cmds.ls("*_anim*", sl=True)
     for ctrl in controller_selection:
         if cmds.listRelatives(ctrl, shapes=True, type="nurbsCurve"):
-            if cmds.attributeQuery('rotateOrder', node=ctrl, keyable=False, writable=True, channelBox=True):
+            attr = ctrl+".rotateOrder"
+            if pm.getAttr(attr, keyable=False, lock=False, channelBox=True):
                 print("{} is ok".format(ctrl))
                 controller_selection.remove(ctrl)
             else:
