@@ -76,7 +76,6 @@ class SanityTreeList(QtWidgets.QWidget):
 
         for category, check_list in self.to_check.items():
             category_item = QtWidgets.QTreeWidgetItem(self.tree_list, [category])
-            self.tree_list.addTopLevelItem(category_item)
 
             category_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
             category_item.setFlags(category_item.flags()&~QtCore.Qt.ItemIsSelectable)
