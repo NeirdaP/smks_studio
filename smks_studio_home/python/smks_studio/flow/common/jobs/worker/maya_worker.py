@@ -37,6 +37,7 @@ if __name__ == '__main__':
     import maya.cmds as cmds
     import maya.standalone
 
+
     logger = logging.getLogger('kabaret.smks_studio.maya')
     maya_init()
 

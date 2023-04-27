@@ -19,7 +19,9 @@ from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE, ChangeTaskTypeAction
 from smks_studio.flow.common.task import UpdateFromProdTracker
 from smks_studio.flow.common.task.tasks import AddTask, TaskName
-from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssetsAction
+from smks_studio.flow.common.task.tasks import Tasks, CopyAssetsAction
+from smks_studio.flow.common.entity import Entity
+
 from smks_studio.utils.flow_utils import ActionMirror
 from .actors import ActorizationTask
 from .asset_task import AssetProductTask
@@ -57,6 +59,15 @@ class IngestAction(ActionMirror):
 
 class AssetTasks(Tasks):
     _asset = flow.Parent()
+    TASK_COLORS = {
+        ModTask.TYPENAME: (133, 66, 66, 255),
+        RigTask.TYPENAME: (155, 134, 69, 255),
+        FacialTask.TYPENAME: (69, 155, 69, 255),
+        TexturingTask.TYPENAME: (69, 130, 155, 255),
+        GroomAssetTask.TYPENAME: (91, 69, 155, 255),
+        ShadingTask.TYPENAME: (155, 69, 154, 255),
+        ActorizationTask.TYPENAME: (78, 78, 78, 255)
+    }
 
     def columns(self):
         return ["Title"]
@@ -185,7 +196,7 @@ class ChangePack(SmksAction):
             self._asset.root().project().assets.touch()
 
 
-class Asset(TasksGroupTask):
+class Asset(Entity):
     """
     Asset Object
 
@@ -200,13 +211,14 @@ class Asset(TasksGroupTask):
     ICON = "asset"
 
     TASKS_ORDER = {
-        RigTask: 50,
-        FacialTask: 51,
         ModTask: 20,
-        GroomAssetTask: 30,
+        RigTask: 30,
+        FacialTask: 31,
         TexturingTask: 40,
+        GroomAssetTask: 42,
         BlenderShadingTask: 45,
         MayaShadingTask: 45,
+        ActorizationTask: 50
     }
 
     PREDEFINED_TASKS = ["Actors"]
@@ -218,7 +230,7 @@ class Asset(TasksGroupTask):
 
     _assets = flow.Parent()
 
-    assigned = copy_child(TasksGroupTask.assigned, AssetAssignedUser)
+    assigned = copy_child(Entity.assigned, AssetAssignedUser)
     source_name = flow.Param('').ui(hidden=True)
     ingest = flow.Child(IngestAction).ui(hidden=True)
     status = flow.Param("").ui(hidden=True)
@@ -264,6 +276,9 @@ class Asset(TasksGroupTask):
             pass
         else:
             self.tasks.remove("Product_Creation")
+
+    def get_casting(self):
+        return self.casting
 
     def change_pack(self, pack_name):
         project = self.root().project()
@@ -330,13 +345,20 @@ class Asset(TasksGroupTask):
         from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor
         return "{}{}".format(self.name(), MayaRenderActor.SET_SUFFIX)
 
-    def get_bksn_set_name(self):
+    def get_bake_output_set_name(self):
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
         return "{}{}".format(self.name(), MayaAlembicBaked.SET_SUFFIX)
 
-    def get_pose_output_set_name(self):
-        from smks_studio.flow.burrow.project.asset.rig import MayaPoseOutputAlembic
-        return "{}{}".format(self.name(), MayaPoseOutputAlembic.SET_SUFFIX)
+    def get_bksn_set_name(self):
+        return "{}_BKSN".format(self.name())
+
+    def get_mod_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
+        return "{}{}".format(self.name(), MayaModAlembic.SET_SUFFIX)
+
+    def get_posing_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.rig import MayaPosingOutputAlembic
+        return "{}{}".format(self.name(), MayaPosingOutputAlembic.SET_SUFFIX)
 
     def get_additional_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic
@@ -473,6 +495,19 @@ class Asset(TasksGroupTask):
         shading_task = self.get_task_of_type(MayaShadingTask, create=True)
         return shading_task.get_product_of_type(MayaRenderActor, create=True)
 
+    def get_anim_actor(self):
+        rig_task = self.get_task_of_type(RigTask)
+        return rig_task.get_product_of_type(MayaAnimActor, create=True)
+
+    def get_gpu_actor(self):
+        rig_task = self.get_task_of_type(RigTask)
+        return rig_task.get_product_of_type(MayaGPUActor, create=True)
+
+    def get_mod_output(self):
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
+        mod_task = self.get_task_of_type(ModTask)
+        return mod_task.get_product_of_type(MayaModAlembic)
+
 
 class LibraryTask(Asset):
     ICON = "prop"
@@ -563,6 +598,7 @@ class SetTask(Asset):
 
 
 class CameraAsset(Asset):
+    ICON = "camera"
     ASSET_TYPE = 'Cam'
     ASSET_SHORT_TYPE = 'CM'
     FOLDER = 'CAMS'
@@ -814,7 +850,8 @@ class AddAsset(AddTask):
 
     def _add_task(self, connect_to_prod_tracker=False):
         asset = super()._add_task(connect_to_prod_tracker)
-        asset.role.set(self.role.get())
+        if asset is not None:
+            asset.role.set(self.role.get())
         return asset
 
     def _connect_task_to_prod_tracker(self, asset):
@@ -870,6 +907,10 @@ class Assets(Tasks):
                 else:
                     return None
         return super(Assets, self)._filter_item(item_name, filters, extra_filters)
+
+    def _fill_row_style(self, style, task, row):
+
+        style["Title_icon"] = ("icons.flow", task.ICON)
 
     def available_task_types(self):
         return {

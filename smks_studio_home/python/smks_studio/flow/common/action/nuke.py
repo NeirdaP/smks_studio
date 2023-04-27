@@ -29,6 +29,8 @@ class NukeEdit(EditAction):
 
     def _get_command_args(self, button):
         args = super(NukeEdit, self)._get_command_args(button)
+        if logging.getLogger("kabaret.smks_studio").level == logging.DEBUG:
+            args.insert(-2, "-V")
         return args
 
     def _get_context_node(self, button):

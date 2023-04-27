@@ -6,8 +6,9 @@ import os
 
 from kabaret import flow
 
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.action.maya_client_actions import MayaContext, UseCurrentSceneAsWorkAction
 from smks_studio.flow.common.file.maya import MayaScene, MayaBinaryScene
+from smks_studio.flow.common.file.versioning import VersionHistoryEntry
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
@@ -177,6 +178,55 @@ class RepathTexturesGroup(flow.Object):
     submit = flow.Child(SubmitRepathJob)
 
 
+class TaskUseCurrentSceneAsWorkAction(UseCurrentSceneAsWorkAction):
+    """
+    override the old revision with the current scene
+    """
+
+    _revision = flow.Parent(2)
+
+    def get_work_scene(self):
+        return self._revision._file
+
+
+class MayaContextForRevision(MayaContext):
+    """
+    Override of Maya Context for old scene revisions, it allows to get back a revision
+    """
+
+    _revision = flow.Parent()
+
+    revision_date = flow.Computed().ui(editor="label", label="")
+    use_this_version_as_work = flow.Child(TaskUseCurrentSceneAsWorkAction)
+
+    def compute_child_value(self, child_value):
+        import time
+        version_date = time.localtime(self._revision.timestamp.get())
+        if child_value is self.revision_date:
+            self.revision_date.set(
+                "<h4>This version is dated<h4>"
+                "<h3>%s</h3>"
+                "<h4>%s</h4>" % (time.strftime("%a, %d %b %Y", version_date), time.strftime("%H:%M:%S", version_date))
+            )
+        else:
+            super(MayaContextForRevision, self).compute_child_value(child_value)
+
+
+class ShotMayaVersionHistoryEntry(VersionHistoryEntry):
+
+    _file = flow.Parent(3)
+    _maya_context = flow.Child(MayaContextForRevision)
+
+    def get_context_node(self):
+        return self._maya_context
+
+
+class _MayaWorkScene(MayaScene):
+
+    def version_entry_type(self):
+        return ShotMayaVersionHistoryEntry
+
+
 class MayaWork(Work):
     _maya_context = flow.Child(MayaContext)
 
@@ -187,13 +237,44 @@ class MayaWork(Work):
         repath_jobs = flow.Child(RepathTexturesGroup)
 
     def _injection_provider(self, slot_name, default_type):
-        return MayaScene
+        return _MayaWorkScene
 
     def get_context_node(self):
         return self._maya_context
 
     def get_build_work_job_type(self):
         return BuildMayaWorkJob
+
+    def update_actors_types_from_scene(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
+        references = utils.ls(rf=True)
+        for ref in references:
+            path = utils.reference_path(ref)
+            try:
+                namespace = utils.cmds.referenceQuery(ref, namespace=True)
+            except RuntimeError:
+                continue
+            if namespace.startswith(':'):
+                namespace = namespace[1:]
+            inputs = self.get_task().inputs
+            if ":" in namespace:
+
+                set_namespace, asset_namespace = namespace.split(":")
+                if not inputs.has_mapped_name(set_namespace):
+                    continue
+                set_input = inputs.get_mapped(set_namespace)
+                if not isinstance(set_input, SetActorInput):
+                    continue
+                if not set_input.actors.has_mapped_name(asset_namespace):
+                    continue
+                actor_ipt = set_input.actors.get_mapped(asset_namespace)
+                actor_ipt.actor.set_from_path(path)
+            else:
+                if not inputs.has_mapped_name(namespace):
+                    continue
+                actor_input = inputs.get_mapped(namespace)
+                actor_input.actor.set_from_path(path)
 
     def synchronize_casting_from_scene(self):
         import maya.cmds as cmds
@@ -203,7 +284,7 @@ class MayaWork(Work):
         references = utils.ls(rf=True)
 
         existing = set(main_asset.casting.mapped_names())
-        logger = logging.getLogger("kabaret.smks_studio.blender")
+        logger = logging.getLogger("kabaret.smks_studio.maya")
 
         added = []
         removed = []
@@ -250,6 +331,7 @@ class MayaWork(Work):
                 input = self._task.inputs.get_input_from_asset(casted.asset.get(), casted.cast_id.get())
                 if not input:
                     input = self._task.inputs.add_input_from_asset(casted.asset.get(), casted.cast_id.get())
+
                 input.actor.set_from_path(path)
                 print("\tActor %s:%s" % (input.name(), input.actor.get()))
                 new_ref_name = "%sRN" % casted.reference_id.get()
@@ -285,8 +367,52 @@ class MayaWork(Work):
 
         self._task.inputs.update_from_casting()
 
-        logger.info("Synchronize Ended")
-        print("\nSynchronize Ended\n\n")
+    def make_parent_object_from_actor_input(self, ipt):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.asset import CameraAsset
+        asset = ipt.asset.get()
+        group = ("ASSETS", asset.ASSET_SHORT_TYPE, asset.name())
+        if isinstance(asset, CameraAsset):
+            group = group[:-1]
+        return maya_utils.make_transforms("|".join(group))
+
+    def make_parent_object_from_input(self, ipt):
+
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+
+        if isinstance(ipt, AssetActorInput):
+            return self.make_parent_object_from_actor_input(ipt)
+
+        elif isinstance(ipt, ProductRefInput):
+            return self.make_parent_object_from_product_input(ipt)
+
+    def make_parent_object_from_product_input(self, ipt):
+
+        from smks_studio.flow.burrow.products.maya.baked import MayaSetActorAnimBaked, MayaSetActorGPUBaked, \
+            AssetRef, MayaActorAnimBaked, MayaActorGPUBaked
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.asset import CameraAsset
+        from smks_studio.flow.burrow.work_files.maya.lighting import MayaPreLightingWork
+        product = ipt.product.get()
+        if isinstance(product, MayaActorAnimBaked):
+            if isinstance(product, (MayaSetActorAnimBaked, MayaSetActorGPUBaked)):
+                set_baked = product._parent
+                set_asset = product._parent.asset_from.get()
+                group = ("ASSETS", set_asset.ASSET_SHORT_TYPE, set_asset.name(), "{}_grp".format(set_baked.namespace.get()))
+            elif isinstance(product, AssetRef):
+                return self.make_parent_object_from_actor_input(product.ref.get())
+            else:
+                asset = product.asset_from.get()
+                group = ("ASSETS", asset.ASSET_SHORT_TYPE, asset.name())
+
+                if isinstance(asset, CameraAsset):
+                    group = group[:-1]
+        elif isinstance(product, MayaPreLightingWork):
+            return
+        else:
+            group = ("ASSETS", product.get_asset().ASSET_SHORT_TYPE)
+        return maya_utils.make_transforms("|".join(group))
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
@@ -305,11 +431,14 @@ class MayaWork(Work):
         ext = os.path.splitext(input_path)[1]
         version = None
         namespace = input.namespace.get()
+        if not namespace:
+            namespace = input.name()
         reference = ''
         enabled = input.enabled.get()
-
+        parent = self.make_parent_object_from_input(input)
         if isinstance(input, AssetActorInput):
             input = input.actor.get_actor()
+
         elif isinstance(input, ProductRefInput):
             version = input.version.get()
             input = input.product.get()
@@ -319,11 +448,13 @@ class MayaWork(Work):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
                     if ext == '.fbx':
                         cmds.loadPlugin('fbxmaya.mll')
-                    new_nodes = maya_utils.add_reference(
+
+                    new_nodes = maya_utils.ensure_reference(
                         input_path,
                         namespace=namespace,
                         loaded=enabled,
                         messager=worker.message,
+                        parent=parent
                     )
                     new_objects = cmds.ls(new_nodes)
                     if ext in ('.abc', '.fbx'):
@@ -352,7 +483,7 @@ class MayaWork(Work):
             except AttributeError:
                 self.file.dependencies.list.add_item_from(input_path, input)
 
-    def pre_configure_scene(self, worker, is_update):
+    def pre_configure_scene(self, job, worker):
         pass
 
     def post_configure_scene(self, worker, is_update):
@@ -379,6 +510,12 @@ class MayaWork(Work):
             self.post_configure_scene(worker, True)
 
     def build(self, job, worker):
+        """
+        Method called in mayapy to create the scene and save it
+        :param job: MayaLocalJob object to get job parameters
+        :param worker: Kabaret session to make logging (use worker.show_message or worker.show_warning)
+        :return:
+        """
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         super(MayaWork, self).build(job, worker)

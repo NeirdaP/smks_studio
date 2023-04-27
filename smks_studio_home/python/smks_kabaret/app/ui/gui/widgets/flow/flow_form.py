@@ -1,3 +1,5 @@
+from qtpy import QtWidgets, QtCore, QtGui
+
 from kabaret.app.ui.gui.widgets import event_filters
 from kabaret.app.ui.gui.widgets.editors import editor_factory
 from kabaret.app.ui.gui.widgets.flow.flow_field import ObjectActionsMenu
@@ -6,7 +8,6 @@ from kabaret.app.ui.gui.widgets.flow.flow_form import (
     ParamField, ParentField, ActionField,
     ConnectionField, GroupField, ErrorField
 )
-from qtpy import QtWidgets, QtCore
 
 from .flow_field import SmksActionsMenuButton, SmksSpaceField
 from .map_field import SmksMapField
@@ -183,6 +184,7 @@ class SmksParamField(ParamField):
             self.setItemWidget(1, widget)
             label.setMinimumWidth(label.sizeHint().width()+55)
         else:
+            self.setIcon(0, QtGui.QIcon())
             self.setText(0, '')
             # self.setIcon(0, self._get_config_icon())
             self.setItemWidget(0, widget)
