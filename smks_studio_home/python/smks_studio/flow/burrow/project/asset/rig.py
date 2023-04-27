@@ -408,16 +408,13 @@ class FacialTask(AssetProductTask):
         return MayaFacialWork
 
     def available_product_types(self):
-        return [RigProduct]
+        return []
 
     def get_default_product_type(self):
-        return RigProduct
+        return None
 
     def on_validate(self, product):
-        super(FacialTask, self).on_validate(product)
-
-        if isinstance(product, MayaRigWork):
-            self.ensure_product_from_work(product, MayaProduct)
+        pass
 
 
 class MayaLayoutActor(MayaActor):
