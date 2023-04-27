@@ -261,6 +261,8 @@ class MayaPreLightingWork(MayaWork):
         # Add Fxs
 
         fx_task = self.get_task()._tasks.get_task_of_type(FXTask)
+        if not fx_task:
+            return
         for fx_work in fx_task.works.mapped_items():
             root = fx_work.cache.get_valid_read_path()
             if not os.path.isdir(root.replace("\\", "/")):
