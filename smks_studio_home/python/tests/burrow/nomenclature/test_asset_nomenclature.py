@@ -41,10 +41,10 @@ def collect_asset_tests():
     project = create_project()
 
     for asset_type in ASSET_TYPES:
-        asset = project.assets.add(f"A{asset_type.__name__}", asset_type)
+        asset: Asset = project.assets.add(f"A{asset_type.__name__}", asset_type)
 
         for task_type in asset.available_task_types().values():
-            task = asset.tasks.add(f"T{task_type.__name__}", task_type)
+            task: task_type = asset.tasks.add(f"T{task_type.__name__}", task_type)
 
             # Gather all work types for each asset task type
             for work_type in task.available_work_types():

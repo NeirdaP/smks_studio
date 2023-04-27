@@ -123,11 +123,11 @@ class KitsuClient(ProdTrackerClient):
     def connect(self):
         self._authenticate()
         self.project = gazu.project.get_project_by_name(self.project_name.get())
-        self.project = gazu.project.get_project(self.project["id"])
 
         if not self.project:
             raise ConnectionError("Cannot find project %s in Kitsu" % self.project_name.get())
         else:
+            self.project = gazu.project.get_project(self.project["id"])
             self._update_status()
         # self.clean_assets_task()
 
@@ -1395,7 +1395,7 @@ class KitsuClient(ProdTrackerClient):
         self.project_type.set(project_type)
         self._authenticate()
         if self.is_kitsu_project_exist():
-            project = gazu.project.get_project(project_name)
+            project = gazu.project.get_project_by_name(project_name)
             if len(gazu.task.all_task_types()) > 2:
                 raise RuntimeError("This kitsu project already exist !")
         else:

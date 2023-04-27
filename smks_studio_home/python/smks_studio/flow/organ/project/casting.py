@@ -798,7 +798,6 @@ class Casting(BaseCasting):
     def mapped_type(cls):
         return SimulatedCastingItem
 
-
 class FXCastingItem(CastingItem):
     pass
 
