@@ -59,7 +59,7 @@ class SyncSequenceFromProdTracker(ActionMirror):
 
     def __init__(self, parent, name):
         super(SyncSequenceFromProdTracker, self).__init__(parent, name)
-        self.set_mirrored_action(self._sequence.shots.sync_from_prod_tracker)
+        self.set_mirrored_action(self._sequence.shots.connect_to_prod_tracker_action)
 
     def _fill_ui(self, ui):
         super(SyncSequenceFromProdTracker, self)._fill_ui(ui)

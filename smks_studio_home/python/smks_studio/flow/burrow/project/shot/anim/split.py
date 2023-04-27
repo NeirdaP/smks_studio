@@ -74,11 +74,15 @@ class SplitJob(MayaLocalJob):
 
         blast_folder.add_to_versioning()
         blast_version = sequence_blast.folder.get_valid_versions()[0]
-        blast_folder.create_new_version(blast_version, False)
+        blast_folder.create_new_version(blast_version, False, message="Split from Layout")
         dst = blast_folder.get_version_path(blast_version, in_repo=True)
         worker.message("Send %s to %s" % (sequence_blast.folder.path(), dst))
         sequence_blast.folder.copy_to(dst, first, last)
-        blast_folder.do_publish("Split from Layout", also_validate=False)
+        blast_folder.do_validate_last_version()
+
+        worker.message("Send %s to prod tracker" % sequence_blast.name())
+        shot_blast.send_to_prod_tracker.anim_type.set(shot_blast.send_to_prod_tracker.anim_type.choices()[0])
+        shot_blast.send_to_prod_tracker.run(shot_blast.send_to_prod_tracker.OK)
 
     def delete_unrelated_objects(self, shot_name, worker):
         import maya.cmds as cmds
@@ -161,7 +165,8 @@ class SplitJob(MayaLocalJob):
 
         for i, shot in enumerate(shots):
             destination_task = shot.get_task_of_type(task_type, create=True)
-
+            if sequence.is_connected_to_prod_tracker():
+                shot.connect_to_prod_tracker()
             work = destination_task.default_work()
             destination_task.inputs.add_input_from_product(product)
             first, last = shot.montage.get_range()
