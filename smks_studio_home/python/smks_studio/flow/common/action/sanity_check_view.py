@@ -4,18 +4,22 @@ from qtpy import QtWidgets, QtGui, QtCore
 class UIColors:
 
     dark_gray = "#303233"
-    mid_gray = "#595C5E"
-    light_gray = "#8A8E91"
+    mid_gray = "#474A4C"
+    light_gray = "#5F6366"
 
 
 class UIFonts:
 
-    tree_font = QtGui.QFont()
-    tree_font.setPointSize(10)
-    tree_font.setBold(True)
+    category_font = QtGui.QFont()
+    category_font.setPointSize(10)
+    category_font.setBold(True)
+
+    check_font = QtGui.QFont()
+    check_font.setPointSize(10)
 
     log_font = QtGui.QFont()
     log_font.setPointSize(8)
+    log_font.setBold(True)
 
 
 class SanityUI(QtWidgets.QDialog):
@@ -32,12 +36,45 @@ class SanityUI(QtWidgets.QDialog):
         self.setMinimumSize(300, 500)
 
         self.sanity_tree_list = SanityTreeList(self.to_check)
+        self.sanity_log_list = SanityLogs()
         self.run_checks = QtWidgets.QPushButton("Run Checks")
+        self.run_checks.setStyleSheet(
+            """
+            QPushButton {{
+                background-color: {base_color};
+                border-radius: 5px;
+                font: bold 12px;
+                padding: 5px;
+            }}
+            QPushButton:hover {{
+                background-color: {hover_color};
+            }}
+            QPushButton:pressed {{
+                background-color: {pressed_color};
+            }}
+            """.format(
+                base_color=UIColors.dark_gray,
+                hover_color=UIColors.light_gray,
+                pressed_color=UIColors.mid_gray
+            )
+        )
+
+        self.tree_layout = QtWidgets.QVBoxLayout()
+        self.tree_layout.setContentsMargins(10, 0, 0, 10)
+        self.tree_layout.setSpacing(7)
+        self.tree_layout.addWidget(self.sanity_tree_list)
+        self.tree_layout.addWidget(self.run_checks)
+
+        self.tree_widget = QtWidgets.QWidget()
+        self.tree_widget.setLayout(self.tree_layout)
+
+        self.splitter = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
+        self.splitter.addWidget(self.tree_widget)
+        self.splitter.addWidget(self.sanity_log_list)
 
         self.main_layout = QtWidgets.QVBoxLayout()
         self.main_layout.setContentsMargins(0, 0, 0, 0)
-        self.main_layout.addWidget(self.sanity_tree_list)
-        self.main_layout.addWidget(self.run_checks)
+        self.main_layout.addWidget(self.splitter)
 
         self.setLayout(self.main_layout)
 
@@ -55,34 +92,68 @@ class SanityTreeList(QtWidgets.QWidget):
     def __init_ui(self):
         self.tree_list = QtWidgets.QTreeWidget()
         self.tree_list.setHeaderHidden(True)
-        self.tree_list.setFont(UIFonts.tree_font)
         self.tree_list.setStyleSheet(
             """
             QTreeView {{
-                background-color: {dark};
+                background-color: {canvas_color};
+                border-radius: 7px;
                 border: none;
+                padding: 10px;
             }}
-            """.format(dark=UIColors.dark_gray)
+            """.format(canvas_color=UIColors.dark_gray)
         )
 
         self.tree_layout = QtWidgets.QVBoxLayout()
+        self.tree_layout.setContentsMargins(0, 10, 0, 0)
         self.tree_layout.addWidget(self.tree_list)
 
         self.setLayout(self.tree_layout)
-
 
     def _populate_tree(self):
         self.checkbox_actor = dict()
 
         for category, check_list in self.to_check.items():
             category_item = QtWidgets.QTreeWidgetItem(self.tree_list, [category])
-
+            category_item.setFont(0, UIFonts.category_font)
             category_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
+            category_item.setExpanded(True)
             category_item.setFlags(category_item.flags()&~QtCore.Qt.ItemIsSelectable)
 
             for check in check_list:
                 for check_name, function_call in check.items():
                     check_item = QtWidgets.QTreeWidgetItem(category_item, [check_name])
+                    check_item.setFont(0, UIFonts.check_font)
                     check_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
 
                     self.checkbox_actor[check_item] = function_call
+
+
+class SanityLogs(QtWidgets.QWidget):
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+
+        self._logs = "No log to show..."
+
+        self.__init_ui()
+
+    def __init_ui(self):
+        self.log_canvas = QtWidgets.QTextEdit()
+        self.log_canvas.setStyleSheet(
+            """
+            QTextEdit {{
+                background-color: {canvas_color};
+                border-radius: 7px;
+                border: none;
+                padding: 10px;
+            }}
+            """.format(canvas_color=UIColors.dark_gray))
+        self.log_canvas.setReadOnly(True)
+        self.log_canvas.setFont(UIFonts.log_font)
+        self.log_canvas.setText(self._logs)
+
+        self.log_layout = QtWidgets.QVBoxLayout()
+        self.log_layout.setContentsMargins(0, 10, 10, 10)
+        self.log_layout.addWidget(self.log_canvas)
+
+        self.setLayout(self.log_layout)
