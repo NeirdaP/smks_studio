@@ -4,6 +4,7 @@
 
 import logging
 import os
+import sys
 
 from kabaret import flow
 
@@ -217,8 +218,17 @@ class MayaEnvironment(Environment):
         super(MayaEnvironment, self).setup(context, for_rendering)
 
     def install_supa_tools(self, tools=None):
-        import supa_tools_install  # @UnresolvedImport
+        from smks_studio.flow.common.dcc_scripts.maya.gui.shelf import add_shelf_button
 
+        add_shelf_button(
+            "SupaToolsShelf", "OpenSupaTools",
+            "from supa_tools_install import tool_view, install;"
+            "tool_view.show() if tool_view else install(None, '{}', '{}');".format(
+                self.oid(), os.environ.get("KABARET_CONTEXT_OID")
+            )
+        )
+
+        import supa_tools_install  # @UnresolvedImport
         logger = logging.getLogger('kabaret.smks_studio.maya')
         logger.info('Install %r' % supa_tools_install.__file__)
         supa_tools_install.install(self.root().session(), self.oid(),
@@ -226,7 +236,6 @@ class MayaEnvironment(Environment):
         logger.info('%r successfully installed' % supa_tools_install.__file__)
 
     def prepare_supa_tools(self, tools=None):
-        import sys
         import maya.utils  # @UnresolvedImport
         import third_party
 
@@ -248,13 +257,14 @@ class MayaEnvironment(Environment):
         if tools_root is not None and tools_root not in sys.path:
             sys.path.append(tools_root)
 
+        maya.utils.executeDeferred(self.install_supa_tools)
+
         import supa_tools_install  # @UnresolvedImport
 
         if os.getenv(self.SMKS_RENDER_ENV) or maya.cmds.about(batch=True):
             supa_tools_install.install_env(["render"])
         else:
             supa_tools_install.install_env()
-            maya.utils.executeDeferred(self.install_supa_tools)
 
     def install(self):
         import maya.utils  # @UnresolvedImport

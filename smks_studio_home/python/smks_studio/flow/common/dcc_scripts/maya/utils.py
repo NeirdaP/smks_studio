@@ -17,9 +17,7 @@ try:
     import maya.cmds as cmds
     import maya.mel as mel
     import maya.OpenMaya as OpenMaya
-
 except (ImportError, SyntaxError) as e:
-    raise
     logging.getLogger("kabaret.smks_studio.maya").exception(
         "Cannot import cmds ! You should use this module in Maya"
     )

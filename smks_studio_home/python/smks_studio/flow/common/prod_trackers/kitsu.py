@@ -1398,7 +1398,7 @@ class KitsuClient(ProdTrackerClient):
         self.project_type.set(project_type)
         self._authenticate()
         if self.is_kitsu_project_exist():
-            project = gazu.project.get_project(project_name)
+            project = gazu.project.get_project_by_name(project_name)
             if len(gazu.task.all_task_types()) > 2:
                 raise RuntimeError("This kitsu project already exist !")
         else:
