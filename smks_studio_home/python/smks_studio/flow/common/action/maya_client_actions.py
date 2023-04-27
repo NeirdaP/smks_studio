@@ -3,6 +3,7 @@ from __future__ import absolute_import
 import os
 
 import kabaret.flow as flow
+from qtpy import QtCore
 
 import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
 from smks_kabaret.flow import SmksAction
@@ -821,6 +822,7 @@ class SanityChecksAction(SmksAction):
 
         self.SCView = SCView
         self.to_check = SCModel.to_check_list()
+        self.sanity_ui = None
 
     def get_maya_window(self):
         """
@@ -836,19 +838,18 @@ class SanityChecksAction(SmksAction):
             return shiboken2.wrapInstance(int(ptr), QtWidgets.QWidget)
 
     def _checks_exec(self):
-        sanity_tree_list = self.SCView.SanityTreeList(self.to_check)
-        for checkbox, function_call in sanity_tree_list.checkbox_actor.items():
-            if checkbox.checkState(0):
+        for checkbox, function_call in self.sanity_ui.sanity_tree_list.checkbox_actor.items():
+            if checkbox.checkState(0) == QtCore.Qt.Checked:
                 function_call()
 
     def run(self, button):
         maya_window = self.get_maya_window()
-        sanity_ui = self.SCView.SanityUI(self.to_check, maya_window)
+        self.sanity_ui = self.SCView.SanityUI(self.to_check, maya_window)
 
-        sanity_ui.run_checks.clicked.connect(self._on_button_clicked)
+        self.sanity_ui.run_checks.clicked.connect(self._on_button_clicked)
 
-        sanity_ui.show()
-        sanity_ui.setFixedSize(sanity_ui.size())
+        self.sanity_ui.show()
+        self.sanity_ui.setFixedSize(self.sanity_ui.size())
 
     def _on_button_clicked(self):
         self._checks_exec()

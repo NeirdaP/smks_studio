@@ -70,16 +70,21 @@ class SanityTreeList(QtWidgets.QWidget):
 
         self.setLayout(self.tree_layout)
 
+
     def _populate_tree(self):
         self.checkbox_actor = dict()
 
         for category, check_list in self.to_check.items():
             category_item = QtWidgets.QTreeWidgetItem(self.tree_list, [category])
+            self.tree_list.addTopLevelItem(category_item)
+
             category_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
             category_item.setFlags(category_item.flags()&~QtCore.Qt.ItemIsSelectable)
+
             for check in check_list:
                 for check_name, function_call in check.items():
                     check_item = QtWidgets.QTreeWidgetItem(category_item, [check_name])
                     check_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
+                    category_item.addChild(check_item)
 
                     self.checkbox_actor[check_item] = function_call
