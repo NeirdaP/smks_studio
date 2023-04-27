@@ -166,7 +166,9 @@ def triangle_fnc():
         print("There {is_are} {tris} triangle{s} in the scene, please check the set.".format(
             is_are="are" if triangle_number > 1 else "is",
             tris=triangle_number,
-            s="s" if triangle_number > 1 else ""))
+            s="s" if triangle_number > 1 else ""
+            )
+        )
     else:
         print("Check OK")
         pm.delete(triangle_set)
@@ -189,12 +191,25 @@ def ngon_fnc():
                 ngon_set.append(face)
                 ngon_number += 1
 
+    if ngon_number == 0:
+        print("Check OK")
+        pm.delete(ngon_set)
+    else:
+        print("There {is_are} {ngon} Ngon{s} in the scene, please check the set.".format(
+            is_are="are" if ngon_number > 1 else "is",
+            ngon=ngon_number,
+            s="s" if ngon_number > 1 else ""
+            )
+        )
+
     there_are_ngones = transform_list_to_set("check_ngon", ngon_set)
     if there_are_ngones:
-        print("There {is_are} {ngon} Ngon{s} in the scene,"
-              "please check the set.".format(is_are="are" if ngon_number > 1 else "is",
-                                             ngon=ngon_number,
-                                             s="s" if ngon_number > 1 else ""))
+        print("There {is_are} {ngon} Ngon{s} in the scene, please check the set.".format(
+            is_are="are" if ngon_number > 1 else "is",
+            ngon=ngon_number,
+            s="s" if ngon_number > 1 else ""
+        )
+    )
     else:
         print("Check OK")
         pm.delete(ngon_set)
@@ -217,12 +232,25 @@ def stars_fnc():
                 stars_set.append(vertex)
                 star_number += 1
 
+    if star_number == 0:
+        pm.delete(stars_set)
+        print("Check OK")
+    else:
+        print("There {is_are} {star} star{s} in the scene, please check the set.".format(
+            is_are="are" if star_number > 1 else "is",
+            star=star_number,
+            s="s" if star_number > 1 else ""
+            )
+        )
+
     there_are_stars = transform_list_to_set("check_star", stars_set)
     if star_number:
-        print("There {is_are} {star} star{s} in the scene,"
-              "please check the set.".format(is_are="are" if star_number > 1 else "is",
-                                             star=star_number,
-                                             s="s" if star_number > 1 else ""))
+        print("There {is_are} {star} star{s} in the scene, please check the set.".format(
+            is_are="are" if star_number > 1 else "is",
+            star=star_number,
+            s="s" if star_number > 1 else ""
+        )
+    )
     else:
         pm.delete(stars_set)
         print("Check OK")
@@ -274,7 +302,9 @@ def all_controller_in_at_least_one_set_fnc():
         print("There {is_are} {controller} controller{s} without set :".format(
             is_are="are" if nb_controller > 1 else "is",
             controller=nb_controller,
-            s="s" if nb_controller > 1 else ""))
+            s="s" if nb_controller > 1 else ""
+        )
+    )
         print(controller_selection)
         return False
 
@@ -297,12 +327,13 @@ def check_rotate_order_fnc():
 
     nb_controller = len(controller_selection)
     if nb_controller > 0:
-        print("There {is_are} {controller} controller{s} without set :"
-              .format(is_are="are" if nb_controller > 1 else "is",
-                      controller=nb_controller,
-                      s="s" if nb_controller > 1 else ""))
+        print("There {is_are} {controller} controller{s} without set :".format(
+            is_are="are" if nb_controller > 1 else "is",
+            controller=nb_controller,
+            s="s" if nb_controller > 1 else ""
+        )
+    )
         return False
     else:
         print("check ok")
         return True
-
