@@ -285,15 +285,15 @@ def check_rotate_order_fnc():
     Controllers are curves with name contains "_anim"
     """
     controller_selection = cmds.ls("*_anim*", sl=True)
-    for cont in controller_selection:
-        if cmds.listRelatives(cont, shapes=True, type="nurbsCurve"):
-            if cmds.attributeQuery('rotateOrder', node=cont, keyable=False, writable=True, channelBox=True):
-                print("{} is ok".format(cont))
-                controller_selection.remove(cont)
+    for ctrl in controller_selection:
+        if cmds.listRelatives(ctrl, shapes=True, type="nurbsCurve"):
+            if cmds.attributeQuery('rotateOrder', node=ctrl, keyable=False, writable=True, channelBox=True):
+                print("{} is ok".format(ctrl))
+                controller_selection.remove(ctrl)
             else:
-                print("{} is not ok".format(cont))
-        else :
-            controller_selection.remove(cont)
+                print("{} is not ok".format(ctrl))
+        else:
+            controller_selection.remove(ctrl)
 
     nb_controller = len(controller_selection)
     if nb_controller > 0:
