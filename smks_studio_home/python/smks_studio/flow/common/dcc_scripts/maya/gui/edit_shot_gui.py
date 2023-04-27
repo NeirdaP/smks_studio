@@ -1647,7 +1647,7 @@ class AddMultiShots(EditShotDialog):
 
             add_task = shots.add_task
             add_task.task_name.set(shot_name)
-            add_task.connect_to_prod_tracker.set(connected)
+            add_task.connect_to_prod_tracker_action.set(connected)
 
             try:
                 add_task.run("OK")
@@ -1718,7 +1718,7 @@ class AddShot(EditShotDialog):
 
         add_task = shots.add_task
         add_task.task_name.set(shot_name)
-        add_task.connect_to_prod_tracker.set(connected)
+        add_task.connect_to_prod_tracker_action.set(connected)
 
         try:
             add_task.run("OK")

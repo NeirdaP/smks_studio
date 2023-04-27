@@ -535,7 +535,7 @@ class SendToProdTracker(ProdTrackerAction):
 
         logger = logging.getLogger("kabaret.smks_studio.images")
         logger.info("Sending movie from {}.{} to Kitsu\nprogress:0".format(
-            self._product.path(), render_version
+            self._product.file_path(), render_version
         ))
 
         source_path, start, duration = self.get_product_images_info(render_version)
