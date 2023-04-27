@@ -290,9 +290,9 @@ def all_controller_in_at_least_one_set_fnc():
     for current_set in set_selection:
         set_children = cmds.listRelatives(current_set)
         if set_children is not None:
-            for controller in controller_selection:
-                if controller in set_children:
-                    controller_selection.remove(controller)
+            for ctrl in controller_selection:
+                if ctrl in set_children:
+                    controller_selection.remove(ctrl)
 
     nb_controller = len(controller_selection)
     if nb_controller == 0:
@@ -316,6 +316,7 @@ def check_rotate_order_fnc():
     """
     controller_selection = cmds.ls("*_anim*", sl=True)
     for ctrl in controller_selection:
+        # filter only transform (ctrl with a shape child)
         if cmds.listRelatives(ctrl, shapes=True, type="nurbsCurve"):
             attr = ctrl+".rotateOrder"
             if pm.getAttr(attr, keyable=False, lock=False, channelBox=True):
