@@ -34,7 +34,7 @@ def has_keyframes(first, last):
     return bool(cmds.keyframe(time=(first, last), query=True, valueChange=True, timeChange=True))
 
 
-def remove_keys(first, last, attributes=None, messager=None):
+def remove_keys(first, last, attributes=None, messager=None, changes=None):
     import maya.api.OpenMaya as om
     import maya.api.OpenMayaAnim as oma
 
@@ -48,7 +48,9 @@ def remove_keys(first, last, attributes=None, messager=None):
 
     cmds.select(curves)
     sel = om.MGlobal.getActiveSelectionList()
-    changes = oma.MAnimCurveChange()
+
+    if not changes:
+        changes = oma.MAnimCurveChange()
 
     for i in range(sel.length()):
         object = sel.getDependNode(i)
@@ -348,15 +350,14 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
             object, attribute = attribute.split(".", 1)
             cmds.setKeyframe(object, attribute=attribute, time=last + preroll, value=value)
 
-        changes1 = remove_keys(first-original_duration, first-preroll-1, attributes, messager=messager)
-        changes2 = remove_keys(last+preroll+1, last+original_duration, attributes, messager=messager)
+        changes = remove_keys(first-original_duration, first-preroll-1, attributes, messager=messager)
+        remove_keys(last+preroll+1, last+original_duration, attributes, messager=messager, changes=changes)
 
         if split_visitor:
             split_visitor()
 
         utils.export_scene(anim_scene, cmds.ls(to_keep), messager=messager)
-        changes2.undoIt()
-        changes1.undoIt()
+        changes.undoIt()
 
 
 def make_controller(name, node, dimensions=None):
