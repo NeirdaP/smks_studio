@@ -38,6 +38,7 @@ from .anim_export import (
 )
 from .anim_ingest import AnimaAnimBlastProduct
 from ...asset import MayaLayoutActor, MayaAnimActor, MayaGPUActor
+from ...set.set_dress import MayaSetActor
 from ...shared.data_export import ExportData, BakeGroup, ExportDataJobs
 
 
@@ -63,7 +64,7 @@ class BaseAnimTask(ShotProductTask):
 
     @classmethod
     def enabled_casting_actor_types(cls):
-        return [MayaAnimActor, MayaLayoutActor, MayaGPUActor]
+        return [MayaAnimActor, MayaLayoutActor, MayaGPUActor, MayaSetActor]
 
     def get_environment_namespace(self):
         return "Anim"
