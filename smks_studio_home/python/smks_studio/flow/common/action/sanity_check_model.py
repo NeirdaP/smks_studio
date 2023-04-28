@@ -2,24 +2,27 @@ import maya.cmds as cmds
 import pymel.core as pm
 
 
+DEFAULT_LOG = "No log to show..."
+
+
 def to_check_list():
     to_check = {
         "Output": [
-            {"Sets Output": sets_output_fnc}
+            {"Sets Output": [sets_output_fnc, DEFAULT_LOG]}
         ],
         "Nomenclature": [
-            {"Homonyms": homonyms_fnc},
-            {"Shapes Names": shapes_names_fnc}
+            {"Homonyms": [homonyms_fnc, DEFAULT_LOG]},
+            {"Shapes Names": [shapes_names_fnc, DEFAULT_LOG]}
         ],
         "Topology": [
-            {"Triangle": triangle_fnc},
-            {"Ngon": ngon_fnc},
-            {"Stars": stars_fnc}
+            {"Triangle": [triangle_fnc, DEFAULT_LOG]},
+            {"Ngon": [ngon_fnc, DEFAULT_LOG]},
+            {"Stars": [stars_fnc, DEFAULT_LOG]}
         ],
         "Rig": [
-            {"Hierarchy": rig_hierarchy_fnc},
-            {"Controller": all_controller_in_at_least_one_set_fnc},
-            {"Rotate order": check_rotate_order_fnc}
+            {"Hierarchy": [rig_hierarchy_fnc, DEFAULT_LOG]},
+            {"Controller": [all_controller_in_at_least_one_set_fnc, DEFAULT_LOG]},
+            {"Rotate order": [check_rotate_order_fnc, DEFAULT_LOG]}
         ]
     }
 
@@ -208,8 +211,8 @@ def ngon_fnc():
             is_are="are" if ngon_number > 1 else "is",
             ngon=ngon_number,
             s="s" if ngon_number > 1 else ""
+            )
         )
-    )
     else:
         print("Check OK")
         pm.delete(ngon_set)
@@ -249,8 +252,8 @@ def stars_fnc():
             is_are="are" if star_number > 1 else "is",
             star=star_number,
             s="s" if star_number > 1 else ""
+            )
         )
-    )
     else:
         pm.delete(stars_set)
         print("Check OK")
@@ -303,8 +306,8 @@ def all_controller_in_at_least_one_set_fnc():
             is_are="are" if nb_controller > 1 else "is",
             controller=nb_controller,
             s="s" if nb_controller > 1 else ""
+            )
         )
-    )
         print(controller_selection)
         return False
 
@@ -333,8 +336,8 @@ def check_rotate_order_fnc():
             is_are="are" if nb_controller > 1 else "is",
             controller=nb_controller,
             s="s" if nb_controller > 1 else ""
+            )
         )
-    )
         return False
     else:
         print("check ok")

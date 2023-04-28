@@ -842,14 +842,22 @@ class SanityChecksAction(SmksAction):
             if checkbox.checkState(0) == QtCore.Qt.Checked:
                 function_call()
 
+    def _selected_widget(self):
+        for check_list in self.to_check.values():
+            for check in check_list:
+                for check_name, check_info in check.items():
+                    for item in check_info:
+                        if check_name == self.SCView.SanityUI.on_selected():
+                            return item[1]
+
     def run(self, button):
         maya_window = self.get_maya_window()
-        self.sanity_ui = self.SCView.SanityUI(self.to_check, maya_window)
+        self.sanity_ui = self.SCView.SanityUI(self.to_check, self._selected_widget(), maya_window)
 
         self.sanity_ui.run_checks.clicked.connect(self._on_button_clicked)
 
         self.sanity_ui.show()
-        self.sanity_ui.setFixedSize(self.sanity_ui.size())
+        # self.sanity_ui.setFixedSize(self.sanity_ui.size())
 
     def _on_button_clicked(self):
         self._checks_exec()
