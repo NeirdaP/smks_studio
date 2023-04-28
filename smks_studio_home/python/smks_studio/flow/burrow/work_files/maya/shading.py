@@ -40,7 +40,7 @@ class MayaShadingWork(MayaWork):
         maya_utils.import_aovs(aov_path)
         maya_utils.import_render_settings(render_settings_path)
 
-    def add_inputs_from_asset(self, asset):
+    def add_inputs_from_asset(self, asset, namespace=""):
         from smks_studio.flow.burrow.project.asset.mod import ModTask
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
         from smks_studio.flow.burrow.project.asset.rig import RigTask, MayaAdditionalOutputAlembic, \
@@ -50,11 +50,11 @@ class MayaShadingWork(MayaWork):
             # Add Render Actor of asset
             shading_task = asset.get_task_of_type(MayaShadingTask)
             if not shading_task:
-                worker.warning("Render Actor does not exist for asset {}".format(asset.name()))
+                self.logger.warning("Render Actor does not exist for asset {}".format(asset.name()))
                 return
             render_actor = shading_task.get_product_of_type(MayaRenderActor)
             if not render_actor:
-                worker.warning("Render Actor does not exist for asset {}".format(asset.name()))
+                self.logger.warning("Render Actor does not exist for asset {}".format(asset.name()))
                 return
             input_name = "{}_{}".format(namespace, MayaRenderActor.TYPENAME)
             render_actor_input = self.get_task().inputs.add_input_from_product(render_actor, input_name)

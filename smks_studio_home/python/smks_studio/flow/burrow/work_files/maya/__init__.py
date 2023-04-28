@@ -556,12 +556,13 @@ class MayaWork(Work):
             try:
                 self._ingest_input(worker, source_path, input, is_update)
             except Exception as e:
-                errors.append((input.name(), e))
+                import traceback
+                traceback.print_exc()
+                errors.append((input.name(), e, traceback.format_exc()))
 
-        for name, error in errors:
-            worker.log_error("Error when handling {}: {}".format(name, str(error)))
         if errors:
-            raise RuntimeError("Inputs management failed")
+            error = "\n".join("Error when handling {}: {}".format(name, str(error)) for (name, error, _) in errors)
+            raise RuntimeError(error)
 
         self.file.dependencies.lock.set(True)
 
