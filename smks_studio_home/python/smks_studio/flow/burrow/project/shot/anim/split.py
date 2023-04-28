@@ -211,6 +211,7 @@ class SplitJob(MayaLocalJob):
                 messager=messager
             )
 
+            destination_task.inputs.update_from_casting()
             worker.message("Publish %s" % work.file.path())
             work.file.do_publish('Split %s' % layout_scene, False)
             previous_shot = shot

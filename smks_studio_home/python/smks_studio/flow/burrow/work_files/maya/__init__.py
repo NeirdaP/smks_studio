@@ -550,9 +550,20 @@ class MayaWork(Work):
                     worker.message(str(e))
 
         self.file.dependencies.clear()
+        errors = []
         for i, input in enumerate(self._task.inputs.mapped_items()):
             worker.set_progress(1 + i, max, 'Ingest input %s' % input)
-            self._ingest_input(worker, source_path, input, is_update)
+            try:
+                self._ingest_input(worker, source_path, input, is_update)
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                errors.append((input.name(), e, traceback.format_exc()))
+
+        if errors:
+            error = "\n".join("Error when handling {}: {}".format(name, str(error)) for (name, error, _) in errors)
+            raise RuntimeError(error)
+
         self.file.dependencies.lock.set(True)
 
         self.post_configure_scene(worker, is_update)

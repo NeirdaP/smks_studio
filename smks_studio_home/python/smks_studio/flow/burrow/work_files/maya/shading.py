@@ -25,7 +25,7 @@ class MayaShadingWork(MayaWork):
         # Also add inputs from asset's kit
         for asset in self._asset.casting.mapped_items():
             casted = asset.casted.get()
-            self.add_inputs_from_asset(asset=casted, namespace=asset.namespace.get(), worker=worker)
+            self.add_inputs_from_asset(asset=casted, namespace=asset.namespace.get())
 
     def post_configure_scene(self, worker, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -34,13 +34,15 @@ class MayaShadingWork(MayaWork):
         aov_map = project.common_resources.aov_library
         render = project.common_resources.render_settings
 
-        aov_path = aov_map.get_default().path()
-        render_settings_path = render.get_default().path()
+        aov = aov_map.get_default()
+        if aov:
+            maya_utils.import_aovs(aov.path())
 
-        maya_utils.import_aovs(aov_path)
-        maya_utils.import_render_settings(render_settings_path)
+        render_settings = render.get_default()
+        if render_settings:
+            maya_utils.import_render_settings(render_settings)
 
-    def add_inputs_from_asset(self, asset):
+    def add_inputs_from_asset(self, asset, namespace=""):
         from smks_studio.flow.burrow.project.asset.mod import ModTask
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
         from smks_studio.flow.burrow.project.asset.rig import RigTask, MayaAdditionalOutputAlembic, \
@@ -50,11 +52,11 @@ class MayaShadingWork(MayaWork):
             # Add Render Actor of asset
             shading_task = asset.get_task_of_type(MayaShadingTask)
             if not shading_task:
-                worker.warning("Render Actor does not exist for asset {}".format(asset.name()))
+                self.logger.warning("Render Actor does not exist for asset {}".format(asset.name()))
                 return
             render_actor = shading_task.get_product_of_type(MayaRenderActor)
             if not render_actor:
-                worker.warning("Render Actor does not exist for asset {}".format(asset.name()))
+                self.logger.warning("Render Actor does not exist for asset {}".format(asset.name()))
                 return
             input_name = "{}_{}".format(namespace, MayaRenderActor.TYPENAME)
             render_actor_input = self.get_task().inputs.add_input_from_product(render_actor, input_name)

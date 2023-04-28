@@ -1801,7 +1801,11 @@ def reference_roots(ref):
     try:
         transforms = cmds.ls(cmds.referenceQuery(ref_node, nodes=True, dagPath=True), l=True, transforms=True)
     except RuntimeError as e:
-        print("ERROR", e, ref)
+        print_message("ERROR", e, ref)
+        return []
+
+    if not transforms:
+        print_message("There is no objects in reference {}".format(ref))
         return []
 
     parent = transforms[0]
