@@ -546,11 +546,14 @@ class MayaLightingWork(MayaPreLightingWork):
         aov_map = project.common_resources.aov_library
         render = project.common_resources.render_settings
 
-        aov_path = aov_map.get_default().path()
-        render_settings_path = render.get_default().path()
-
-        maya_utils.import_aovs(aov_path)
-        maya_utils.import_render_settings(render_settings_path)
+        default_aov = aov_map.get_default()
+        if default_aov:
+            aov_path = aov_map.get_default().path()
+            maya_utils.import_aovs(aov_path)
+        default_render_settings = render.get_default()
+        if default_render_settings:
+            render_settings_path = render.get_default().path()
+            maya_utils.import_render_settings(render_settings_path)
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         super(MayaLightingWork, self)._ingest_input(worker, main_source_path, input, is_update)
