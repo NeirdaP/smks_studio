@@ -838,7 +838,7 @@ class SanityChecksAction(SmksAction):
             return shiboken2.wrapInstance(int(ptr), QtWidgets.QWidget)
 
     def _checks_exec(self):
-        for checkbox, function_call in self.sanity_ui.sanity_tree_list.checkbox_actor.items():
+        for checkbox, function_call in self.sanity_ui.checkbox_actor.items():
             if checkbox.checkState(0) == QtCore.Qt.Checked:
                 function_call()
 
