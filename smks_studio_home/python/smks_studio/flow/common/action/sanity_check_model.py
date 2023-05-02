@@ -2,27 +2,24 @@ import maya.cmds as cmds
 import pymel.core as pm
 
 
-DEFAULT_LOG = "No log to show..."
-
-
 def to_check_list():
     to_check = {
         "Output": [
-            {"Sets Output": [sets_output_fnc, DEFAULT_LOG]}
+            {"Sets Output": [sets_output_fnc, "Tooltip :\nCheck for existing and valid set output in the scene."]}
         ],
         "Nomenclature": [
-            {"Homonyms": [homonyms_fnc, DEFAULT_LOG]},
-            {"Shapes Names": [shapes_names_fnc, DEFAULT_LOG]}
+            {"Homonyms": [homonyms_fnc, "Tooltip :\nCheck for similar named object in the scene."]},
+            {"Shapes Names": [shapes_names_fnc, "Tooltip :\nCheck that the shape names correspond to their parent transforms."]}
         ],
         "Topology": [
-            {"Triangle": [triangle_fnc, DEFAULT_LOG]},
-            {"Ngon": [ngon_fnc, DEFAULT_LOG]},
-            {"Stars": [stars_fnc, DEFAULT_LOG]}
+            {"Triangle": [triangle_fnc, "Tooltip :\nCheck for any triangles in the objects that are marked for export."]},
+            {"Ngon": [ngon_fnc, "Tooltip :\nCheck for any Ngons in the objects that are marked for export."]},
+            {"Stars": [stars_fnc, "Tooltip :\nCheck for any stars (vertex with 6 connections or more) in the objects that are marked for export."]}
         ],
         "Rig": [
-            {"Hierarchy": [rig_hierarchy_fnc, DEFAULT_LOG]},
-            {"Controller": [all_controller_in_at_least_one_set_fnc, DEFAULT_LOG]},
-            {"Rotate order": [check_rotate_order_fnc, DEFAULT_LOG]}
+            {"Hierarchy": [rig_hierarchy_fnc, "Tooltip :\nCheck existence of groups and if there is the require hierarchy."]},
+            {"Controller": [all_controller_in_at_least_one_set_fnc, "Tooltip :\nCheck if all controllers are present in at least one set."]},
+            {"Rotate order": [check_rotate_order_fnc, "Tooltip :\nCheck for all controllers if there are not keyable or locked but visible in the channel box."]}
         ]
     }
 
