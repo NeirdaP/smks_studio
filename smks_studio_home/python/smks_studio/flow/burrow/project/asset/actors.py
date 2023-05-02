@@ -528,6 +528,18 @@ class MayaActor(MayaProduct):
                 self._asset.get_posing_output_set_name())
             )
 
+    def get_export_content(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        export_content = []
+        if self.export_set_name():
+            export_content = utils.list_set_content(
+                self.export_set_name()
+            )
+        return export_content
+
+    def export_all_when_no_content(self):
+        return True
+
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
@@ -551,11 +563,7 @@ class MayaActor(MayaProduct):
         self.pre_configure_scene(job, worker)
 
         self.post_configure_scene(job, worker)
-        export_content = []
-        if self.export_set_name():
-            export_content = utils.list_set_content(
-                self.export_set_name()
-            )
+        export_content = self.get_export_content()
 
         if export_content:
             utils.export_scene(
@@ -563,6 +571,8 @@ class MayaActor(MayaProduct):
                 export_content
             )
         else:
+            if not self.export_all_when_no_content():
+                utils.cmds.file(new=True, force=True)
             utils.save_scene(self.file.path())
 
         if job.do_publish.get():

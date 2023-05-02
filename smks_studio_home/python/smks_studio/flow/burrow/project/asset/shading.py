@@ -101,12 +101,13 @@ class MayaShadingTask(AssetDispatcherTask):
         return MayaShadingWork
 
     def available_product_types(self):
-        return [MayaRenderActor]
+        return [MayaRenderActor, MayaBifrostActor]
 
     def on_validate(self, validated):
         super(MayaShadingTask, self).on_validate(validated)
         if isinstance(validated, MayaShadingWork):
             self.ensure_product_from_work(validated, MayaRenderActor)
+            self.ensure_product_from_work(validated, MayaBifrostActor)
 
 
 class BlenderShadingTask(AssetDispatcherTask):
@@ -229,4 +230,19 @@ class MayaRenderActor(MayaActor):
 
     def export_set_name(self):
         return self.get_asset().get_render_actor_set_name()
+
+
+class MayaBifrostActor(MayaActor):
+    SET_SUFFIX = "_bifrost_actor"
+    TYPENAME = "ActorBifrost"
+
+    def get_environment_namespace(self):
+        return "Lighting"
+
+    def get_export_content(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        return utils.cmds.ls(type="bifrostGraphShape")
+
+    def export_all_when_no_content(self):
+        return False
 

@@ -524,11 +524,24 @@ class MayaLightingWork(MayaPreLightingWork):
 
     def pre_build_work(self):
         from smks_studio.flow.burrow.project.shot.lighting import MayaPreLightingTask
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask, MayaBifrostActor
         # Get pre lighting work
         pre_lighting_task = self._shot.get_task_of_type(MayaPreLightingTask)
         pre_lighting_work = pre_lighting_task.get_work_of_type(MayaPreLightingWork)
         pre_lighting_input = self._task.inputs.add_input_from_work(pre_lighting_work)
         pre_lighting_input.namespace.set(MayaPreLightingTask.TASK_SHORT_TYPE)
+        for item in self._shot.casting.mapped_items():
+            casted = item.casted.get()
+            if not casted:
+                continue
+            shading_task = casted.get_task_of_type(MayaShadingTask)
+            if not shading_task:
+                continue
+            bifrost_actor = shading_task.get_product_of_type(MayaBifrostActor)
+            if not bifrost_actor:
+                continue
+            bifrost_input = self._task.inputs.add_input_from_product(bifrost_actor)
+            bifrost_input.namespace.set(item.reference_id.get())
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -556,12 +569,21 @@ class MayaLightingWork(MayaPreLightingWork):
             maya_utils.import_render_settings(render_settings_path)
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
-        super(MayaLightingWork, self)._ingest_input(worker, main_source_path, input, is_update)
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.asset.shading import MayaBifrostActor
         if isinstance(input, ProductRefInput):
             product = input.product.get()
-            if isinstance(product, MayaWork):
-                from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-                maya_utils.add_reference(product.get_direct_read_path(), namespace=input.namespace.get())
+            print(product)
+            print(isinstance(product, MayaBifrostActor))
+            # if isinstance(product, MayaWork):
+            #
+            #     maya_utils.add_reference(product.get_direct_read_path(), namespace=input.namespace.get())
+            if isinstance(product, MayaBifrostActor):
+                maya_utils.import_file(product.get_direct_read_path(), namespace=input.namespace.get())
+            else:
+                super()._ingest_input(worker, main_source_path, input, is_update)
+        else:
+            super()._ingest_input(worker, main_source_path, input, is_update)
 
     def on_validate(self, file):
         super(MayaLightingWork, self).on_validate(file)
