@@ -15,7 +15,7 @@ from smks_studio.flow.burrow.products.maya import local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.attributes_json import (
     AttributesJsonProduct
 )
-from smks_studio.flow.burrow.products.maya.baked import CameraBaked
+from smks_studio.flow.burrow.products.maya.baked import CameraBaked, AdditionalAnimOutput, MayaActorSetBaked
 from smks_studio.flow.burrow.products.maya.baked import (
     MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked, MayaActorGPUBaked
 )
@@ -121,7 +121,7 @@ class AnimTask(BaseAnimTask):
 
     def available_product_types(self):
         return [MayaActorAnimBaked, MayaAnimBlastProduct,
-                CameraBaked, MayaActorGPUBaked]
+                CameraBaked, MayaActorGPUBaked, MayaActorSetBaked, AdditionalAnimOutput]
 
     def default_images_product(self):
         product = self.get_product_of_type(MayaAnimBlastProduct, strict=True)
@@ -157,6 +157,7 @@ class AnimTask(BaseAnimTask):
         if isinstance(product, BABGroup):
             return
 
+        self.ensure_product_from_work(product, AdditionalAnimOutput)
         super(AnimTask, self).on_validate(product)
 
         self.touch()
