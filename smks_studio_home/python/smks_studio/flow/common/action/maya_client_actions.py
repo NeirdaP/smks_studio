@@ -810,6 +810,16 @@ class SetStatusToWipAction(SmksAction):
         self._context.status.set(self.root().project().admin.task_statuses.work_in_progress.get().upper())
 
 
+class SanityChecksShadingAction(SmksAction):
+    ICON = "safety_helmet"
+    _context = flow.Parent()
+
+    def run(self, button):
+        from smks_studio.flow.common.action import sanity_checks_shading as SCS
+
+        SCS.sanity_checks_shading_V01()
+
+
 class SanityChecksRigAction(SmksAction):
     ICON = "safety_helmet"
     _context = flow.Parent()
