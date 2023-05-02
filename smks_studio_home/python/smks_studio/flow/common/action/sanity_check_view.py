@@ -24,22 +24,21 @@ class UIFonts:
 
 class SanityUI(QtWidgets.QDialog):
 
-    def __init__(self, to_check, logs, parent=None):
+    def __init__(self, to_check, parent=None):
         super().__init__(parent)
 
         self.to_check = to_check
-        self.logs = logs
         self.checkbox_actor = dict()
 
         self.__init_ui()
-        self.on_selected()
+        self.sanity_tree_list.tree_list.itemSelectionChanged.connect(self._refresh_log)
 
     def __init_ui(self):
         self.setWindowTitle("Sanity Checks")
         self.setMinimumSize(300, 500)
 
-        self.sanity_tree_list = SanityTreeList(self.to_check)
-        self.sanity_log_list = SanityLogs(self.logs)
+        self.sanity_tree_list = SanityTreeList(self.to_check, self)
+        self.sanity_log_list = SanityLogs()
         self.run_checks = QtWidgets.QPushButton("Run Checks")
         self.run_checks.setStyleSheet(
             """
@@ -81,18 +80,23 @@ class SanityUI(QtWidgets.QDialog):
 
         self.setLayout(self.main_layout)
 
-    def on_selected(self):
-        for widget in self.checkbox_actor.keys():
-            if widget.isSelected():
-                return widget
+    def get_selected(self):
+        for widget in self.sanity_tree_list.tree_list.selectedItems():
+            return widget
+
+    def _refresh_log(self):
+        selected_widget = self.get_selected()
+        if selected_widget:
+            self.sanity_log_list.log_canvas.setText(selected_widget.existing_log)
 
 
 class SanityTreeList(QtWidgets.QWidget):
 
-    def __init__(self, to_check, parent=None):
+    def __init__(self, to_check, sanity_ui, parent=None):
         super().__init__(parent)
 
         self.to_check = to_check
+        self.sanity_ui = sanity_ui
 
         self.__init_ui()
         self._populate_tree()
@@ -128,21 +132,16 @@ class SanityTreeList(QtWidgets.QWidget):
             for check in check_list:
                 for check_name, check_info in check.items():
                     check_item = QtWidgets.QTreeWidgetItem(category_item, [check_name])
+                    check_item.existing_log = check_info[1]
                     check_item.setFont(0, UIFonts.check_font)
                     check_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
-                    for item in check_info:
-                        function_call = item[0]
-
-                        SanityUI.self.checkbox_actor[check_item] = function_call
+                    self.sanity_ui.checkbox_actor[check_item] = check_info[0]
 
 
 class SanityLogs(QtWidgets.QWidget):
 
-    def __init__(self, logs, parent=None):
+    def __init__(self, parent=None):
         super().__init__(parent)
-
-        self.logs = logs
-
         self.__init_ui()
 
     def __init_ui(self):
@@ -158,7 +157,6 @@ class SanityLogs(QtWidgets.QWidget):
             """.format(canvas_color=UIColors.dark_gray))
         self.log_canvas.setReadOnly(True)
         self.log_canvas.setFont(UIFonts.log_font)
-        self.log_canvas.setText(self.logs)
 
         self.log_layout = QtWidgets.QVBoxLayout()
         self.log_layout.setContentsMargins(0, 10, 10, 10)
