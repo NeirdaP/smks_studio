@@ -817,25 +817,14 @@ class SanityChecksAction(SmksAction):
 
     def __init__(self, parent, name):
         super().__init__(parent, name)
+        from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
         from smks_studio.flow.common.action import sanity_check_model as SCModel
         from smks_studio.flow.common.action import sanity_check_view as SCView
 
+        self.maya_window = find_main_window()
         self.SCView = SCView
         self.to_check = SCModel.to_check_list()
         self.sanity_ui = None
-
-    def get_maya_window(self):
-        """
-        Get the main Maya window as a QtWidgets.QMainWindow instance
-        @return: QtWidgets.QMainWindow instance of the top level Maya windows
-        """
-        import shiboken2
-        import maya.OpenMayaUI as apiUI
-        from qtpy import QtWidgets
-
-        ptr = apiUI.MQtUtil.mainWindow()
-        if ptr is not None:
-            return shiboken2.wrapInstance(int(ptr), QtWidgets.QWidget)
 
     def _checks_exec(self):
         for checkbox, function_call in self.sanity_ui.checkbox_actor.items():
@@ -843,8 +832,7 @@ class SanityChecksAction(SmksAction):
                 function_call()
 
     def run(self, button):
-        maya_window = self.get_maya_window()
-        self.sanity_ui = self.SCView.SanityUI(self.to_check, maya_window)
+        self.sanity_ui = self.SCView.SanityUI(self.to_check, self.maya_window)
 
         self.sanity_ui.run_checks.clicked.connect(self._on_button_clicked)
 
