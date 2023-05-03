@@ -568,18 +568,30 @@ class MayaLightingWork(MayaPreLightingWork):
             render_settings_path = render.get_default().path()
             maya_utils.import_render_settings(render_settings_path)
 
-    def _ingest_input(self, worker, main_source_path, input, is_update):
+    def make_parent_object_from_product_input(self, ipt):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.asset.shading import MayaBifrostActor
+
+        product = ipt.product.get()
+        if isinstance(product, MayaBifrostActor):
+            group = ["_bifrost_set_"]
+            return maya_utils.make_transforms("|".join(group))
+        else:
+            return super().make_parent_object_from_product_input(ipt)
+
+    def _ingest_input(self, worker, main_source_path, input, is_update):
+        from smks_studio.flow.burrow.project.asset.shading import MayaBifrostActor
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
         if isinstance(input, ProductRefInput):
             product = input.product.get()
-            print(product)
-            print(isinstance(product, MayaBifrostActor))
-            # if isinstance(product, MayaWork):
-            #
-            #     maya_utils.add_reference(product.get_direct_read_path(), namespace=input.namespace.get())
             if isinstance(product, MayaBifrostActor):
-                maya_utils.import_file(product.get_direct_read_path(), namespace=input.namespace.get())
+                parent = self.make_parent_object_from_product_input(input)
+                maya_utils.import_file(
+                    product.get_direct_read_path(),
+                    namespace=input.namespace.get(),
+                    parent=parent
+                )
             else:
                 super()._ingest_input(worker, main_source_path, input, is_update)
         else:

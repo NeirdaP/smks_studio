@@ -915,6 +915,12 @@ class AddToRenderActorAction(AddToSelectionSetAction):
         return self._scene.asset.get_render_actor_set_name()
 
 
+class AddToBifrostSetAction(AddToSelectionSetAction):
+
+    def get_selection_set_name(self):
+        return self._scene.asset.get_bifrost_actor_set_name()
+
+
 class AddToModOutputAction(AddToSelectionSetAction):
     def get_selection_set_name(self):
         return self._scene.asset.get_mod_output_set_name()
@@ -979,6 +985,12 @@ class RemoveFromAdditionalAnimOutputAction(RemoveFromSetAction):
 class RemoveFromRenderActorAction(RemoveFromSetAction):
     def get_selection_set_name(self):
         return self._scene.asset.get_render_actor_set_name()
+
+
+class RemoveFromBifrostSetAction(RemoveFromSetAction):
+
+    def get_selection_set_name(self):
+        return self._scene.asset.get_bifrost_actor_set_name()
 
 
 class RemoveFromBakeOutputAction(RemoveFromSetAction):

@@ -233,15 +233,14 @@ class MayaRenderActor(MayaActor):
 
 
 class MayaBifrostActor(MayaActor):
-    SET_SUFFIX = "_bifrost_actor"
+    SET_SUFFIX = "_bifrost_output"
     TYPENAME = "ActorBifrost"
 
     def get_environment_namespace(self):
         return "Lighting"
 
-    def get_export_content(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        return utils.cmds.ls(type="bifrostGraphShape")
+    def export_set_name(self):
+        return self.get_asset().get_bifrost_actor_set_name()
 
     def export_all_when_no_content(self):
         return False

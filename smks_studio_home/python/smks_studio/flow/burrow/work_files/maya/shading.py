@@ -1,13 +1,16 @@
 from kabaret import flow
 from smks_studio.flow.burrow.work_files.shading import InitializeShadingAction
 from smks_studio.flow.burrow.work_files.maya import MayaWork
-from smks_studio.flow.common.action.maya_client_actions import AddToRenderActorAction, RemoveFromRenderActorAction
+from smks_studio.flow.common.action.maya_client_actions import AddToRenderActorAction, \
+    RemoveFromRenderActorAction, AddToBifrostSetAction, RemoveFromBifrostSetAction
 from .lighting import MayaLightingContext
 
 
 class MayaShadingContext(MayaLightingContext):
     add_to_render_actor = flow.Child(AddToRenderActorAction)
     remove_from_render_actor = flow.Child(RemoveFromRenderActorAction)
+    add_to_bifrost_set = flow.Child(AddToBifrostSetAction)
+    remove_from_bifrost_set = flow.Child(RemoveFromBifrostSetAction)
 
 
 class MayaShadingWork(MayaWork):
@@ -43,7 +46,6 @@ class MayaShadingWork(MayaWork):
             maya_utils.import_render_settings(render_settings)
 
     def add_inputs_from_asset(self, asset, namespace=""):
-        from smks_studio.flow.burrow.project.asset.mod import ModTask
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
         from smks_studio.flow.burrow.project.asset.rig import RigTask, MayaAdditionalOutputAlembic, \
             MayaPosingOutputAlembic
