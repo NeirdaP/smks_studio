@@ -342,6 +342,10 @@ class MayaActor(MayaProduct):
         utils.remove_smooth_preview()
         if self.should_reap_references():
             self.reap_references(worker)
+            asset = self.get_asset()
+            utils.search_and_replace("_mshShape", "_msh")
+            utils.add_objects_to_set(utils.cmds.ls("msh_grp"), asset.get_bake_output_set_name())
+
         remove_all_anim_curves()
 
     def reap_references(self, worker):
@@ -527,6 +531,7 @@ class MayaActor(MayaProduct):
             utils.cmds.delete(utils.list_set_content(
                 self._asset.get_posing_output_set_name())
             )
+
 
     def get_export_content(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
