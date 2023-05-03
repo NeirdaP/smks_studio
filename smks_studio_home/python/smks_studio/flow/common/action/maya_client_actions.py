@@ -925,7 +925,7 @@ class AddToRenderActorAction(AddToSelectionSetAction):
         return self._scene.asset.get_render_actor_set_name()
 
 
-class AddToBifrostSetAction(AddToSelectionSetAction):
+class AddToBifrostOutputAction(AddToSelectionSetAction):
 
     def get_selection_set_name(self):
         return self._scene.asset.get_bifrost_actor_set_name()
@@ -997,7 +997,7 @@ class RemoveFromRenderActorAction(RemoveFromSetAction):
         return self._scene.asset.get_render_actor_set_name()
 
 
-class RemoveFromBifrostSetAction(RemoveFromSetAction):
+class RemoveFromBifrostOutputAction(RemoveFromSetAction):
 
     def get_selection_set_name(self):
         return self._scene.asset.get_bifrost_actor_set_name()
