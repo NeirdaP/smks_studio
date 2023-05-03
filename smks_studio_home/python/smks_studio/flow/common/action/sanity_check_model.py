@@ -29,6 +29,39 @@ def to_check_list():
     return to_check
 
 
+def filtered_check_list(sanity_checks_for_section):
+    to_check = {
+        "Output": [
+            {"Sets Output": [sets_output_fnc, DEFAULT_LOG]}
+        ],
+        "Nomenclature": [
+            {"Homonyms": [homonyms_fnc, DEFAULT_LOG]},
+            {"Shapes Names": [shapes_names_fnc, DEFAULT_LOG]},
+            {"Root group": [root_group_fnc, DEFAULT_LOG]},
+            {"Hierarchy": [rig_hierarchy_fnc, DEFAULT_LOG]}
+        ],
+        "Topology": [
+            {"Triangle": [triangle_fnc, DEFAULT_LOG]},
+            {"Ngon": [ngon_fnc, DEFAULT_LOG]},
+            {"Stars": [stars_fnc, DEFAULT_LOG]}
+        ],
+        "Rig": [
+            {"Controller": [all_controller_in_at_least_one_set_fnc, DEFAULT_LOG]},
+            {"Rotate order": [check_rotate_order_fnc, DEFAULT_LOG]}
+        ]
+    }
+    result = {}
+    for check_type in to_check:
+        list_sanity = []
+        for index in range(len(to_check[check_type])):
+            sanity_check = {k: v for k, v in to_check[check_type][index].items() if k in sanity_checks_for_section}
+            if len(sanity_check) > 0:
+                list_sanity.append(sanity_check)
+                if len(list_sanity) > 0:
+                    result[check_type] = list_sanity
+    return result
+
+
 def new_set(set_name):
     """
     Remove existing set and create an empty set
