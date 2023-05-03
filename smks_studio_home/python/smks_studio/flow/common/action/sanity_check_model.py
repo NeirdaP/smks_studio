@@ -1,7 +1,6 @@
 import maya.cmds as cmds
 import pymel.core as pm
 
-
 DEFAULT_LOG = "No log to show..."
 
 
@@ -12,7 +11,9 @@ def to_check_list():
         ],
         "Nomenclature": [
             {"Homonyms": [homonyms_fnc, DEFAULT_LOG]},
-            {"Shapes Names": [shapes_names_fnc, DEFAULT_LOG]}
+            {"Shapes Names": [shapes_names_fnc, DEFAULT_LOG]},
+            {"Hierarchy": [rig_hierarchy_fnc, DEFAULT_LOG]},
+            {"Root Group": [root_group_fnc, DEFAULT_LOG]}
         ],
         "Topology": [
             {"Triangle": [triangle_fnc, DEFAULT_LOG]},
@@ -20,7 +21,6 @@ def to_check_list():
             {"Stars": [stars_fnc, DEFAULT_LOG]}
         ],
         "Rig": [
-            {"Hierarchy": [rig_hierarchy_fnc, DEFAULT_LOG]},
             {"Controller": [all_controller_in_at_least_one_set_fnc, DEFAULT_LOG]},
             {"Rotate order": [check_rotate_order_fnc, DEFAULT_LOG]}
         ]
@@ -203,7 +203,7 @@ def triangle_fnc():
             is_are="are" if triangle_number > 1 else "is",
             tris=triangle_number,
             s="s" if triangle_number > 1 else ""
-            )
+        )
         )
     else:
         print("Check OK")
@@ -235,7 +235,7 @@ def ngon_fnc():
             is_are="are" if ngon_number > 1 else "is",
             ngon=ngon_number,
             s="s" if ngon_number > 1 else ""
-            )
+        )
         )
 
     there_are_ngones = transform_list_to_set("check_ngon", ngon_set)
@@ -244,7 +244,7 @@ def ngon_fnc():
             is_are="are" if ngon_number > 1 else "is",
             ngon=ngon_number,
             s="s" if ngon_number > 1 else ""
-            )
+        )
         )
     else:
         print("Check OK")
@@ -276,7 +276,7 @@ def stars_fnc():
             is_are="are" if star_number > 1 else "is",
             star=star_number,
             s="s" if star_number > 1 else ""
-            )
+        )
         )
 
     there_are_stars = transform_list_to_set("check_star", stars_set)
@@ -285,7 +285,7 @@ def stars_fnc():
             is_are="are" if star_number > 1 else "is",
             star=star_number,
             s="s" if star_number > 1 else ""
-            )
+        )
         )
     else:
         pm.delete(stars_set)
@@ -339,7 +339,7 @@ def all_controller_in_at_least_one_set_fnc():
             is_are="are" if nb_controller > 1 else "is",
             controller=nb_controller,
             s="s" if nb_controller > 1 else ""
-            )
+        )
         )
         print(controller_selection)
         return False
@@ -354,7 +354,7 @@ def check_rotate_order_fnc():
     for ctrl in controller_selection:
         # filter only transform (ctrl with a shape child)
         if cmds.listRelatives(ctrl, shapes=True, type="nurbsCurve"):
-            attr = ctrl+".rotateOrder"
+            attr = ctrl + ".rotateOrder"
             if pm.getAttr(attr, keyable=False, lock=False, channelBox=True):
                 print("{} is ok".format(ctrl))
                 controller_selection.remove(ctrl)
@@ -369,9 +369,66 @@ def check_rotate_order_fnc():
             is_are="are" if nb_controller > 1 else "is",
             controller=nb_controller,
             s="s" if nb_controller > 1 else ""
-            )
+        )
         )
         return False
     else:
         print("check ok")
         return True
+
+
+def list_camera():
+    """
+    List all camera
+    """
+    result = []
+    cameras = cmds.ls(type=('camera'))
+    for cam in cameras:
+        result.append(cam[:-5])
+    return result
+
+
+def list_root():
+    """
+    List all root group (group without parent) except camera
+    """
+    result = []
+    cameras = list_camera()
+    list = cmds.ls(type='transform')
+    for items in list:
+        if cmds.listRelatives(items, parent=True) is None and items not in cameras:
+            result.append(items)
+
+    return result
+
+
+def root_group_fnc():
+    """
+    Check existence of a only root group, if it isn't empty and correctly named
+    """
+    result = True
+    result_logger = "check OK"
+    root_group_name = "*_root_grp"
+    selection = cmds.ls(root_group_name)
+    roots = list_root()
+    if selection is not None and not selection:
+        result = False
+        result_logger = "*{} doesn't exist".format(root_group_name)
+    else:
+        node = cmds.listRelatives(selection[0], children=True)
+        if not node:
+            result = False
+            result_logger = "*{} is empty".format(root_group_name)
+        else:
+            if root_group_name in roots:
+                if len(roots) != 1:
+                    result = False
+                    result_logger = "*{} isn't the only root group".format(root_group_name)
+                else:
+                    result = True
+                    result_logger = "*{} is the only root group".format(root_group_name)
+            else:
+                result = False
+                result_logger = "*{} isn't a root group".format(root_group_name)
+    print(result_logger)
+    return result
