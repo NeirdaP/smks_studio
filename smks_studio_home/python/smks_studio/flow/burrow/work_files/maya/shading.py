@@ -1,8 +1,8 @@
 from kabaret import flow
 from smks_studio.flow.burrow.work_files.shading import InitializeShadingAction
 from smks_studio.flow.burrow.work_files.maya import MayaWork
-from smks_studio.flow.common.action.maya_client_actions import AddToRenderActorAction, \
-    RemoveFromRenderActorAction, AddToBifrostSetAction, RemoveFromBifrostSetAction
+from smks_studio.flow.common.action.maya_client_actions import AddToRenderActorAction, RemoveFromRenderActorAction, \
+    SanityChecksShadingAction, AddToBifrostSetAction, RemoveFromBifrostSetAction
 from .lighting import MayaLightingContext
 
 
@@ -11,6 +11,7 @@ class MayaShadingContext(MayaLightingContext):
     remove_from_render_actor = flow.Child(RemoveFromRenderActorAction)
     add_to_bifrost_set = flow.Child(AddToBifrostSetAction)
     remove_from_bifrost_set = flow.Child(RemoveFromBifrostSetAction)
+    sanity_checks_shading = flow.Child(SanityChecksShadingAction)
 
 
 class MayaShadingWork(MayaWork):
