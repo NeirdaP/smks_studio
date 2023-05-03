@@ -359,7 +359,7 @@ class KabaretAssemblyController(controller.AssemblyController):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.utils.file import make_smart_path
         input = self.get_input_from_namespace(actor_namespace)
-        print(input)
+
         try:
             input.actor.set(target_type)
         except flow.MappedNameError:
@@ -378,7 +378,8 @@ class KabaretAssemblyController(controller.AssemblyController):
             self._work.file.notify_local_dependency(local_path, input)
         else:
             path = make_smart_path(input.get_direct_read_path())
-            new_nodes = utils.change_reference(ref, path)
+            if path.replace('\\', '/') != utils.reference_path(ref).replace('\\', '/'):
+                new_nodes = utils.change_reference(ref, path)
             self._work.file.notify_dependency(path, input)
 
         new_nodes = utils.cmds.ls(new_nodes, type="transform")

@@ -369,7 +369,7 @@ class MayaPreLightingWork(MayaWork):
             maya_utils.cmds.namespace(setNamespace=':')
             maya_utils.cmds.namespace(relativeNames=False)
 
-            maya_utils.merge_alembic(
+            failures = maya_utils.merge_alembic(
                 product_path,
                 maya_utils.filter_objects(
                     objs,
@@ -378,6 +378,9 @@ class MayaPreLightingWork(MayaWork):
                 ),
                 worker=worker
             )
+
+            for fail in failures:
+                worker.warning(str(fail))
 
         else:
             maya_utils.ensure_reference(

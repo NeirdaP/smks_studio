@@ -24,7 +24,7 @@ def export_alembic(alembic_filepath, objects_list, start=0, end=0, root=True, me
     """
     from smks_studio.flow.common.dcc_scripts.maya.utils import ensure_alembic_loaded
 
-    utils.set_export_extra_attributes(objects_list)
+    # utils.set_export_extra_attributes(objects_list)
 
     messenger = messenger or utils.print_message
 
@@ -81,7 +81,7 @@ def export_animated_alembic(alembic_filepath, roots, start=0, end=0, scale=1.0,
     messager = messager if messager else utils.print_message
 
     objects_list = get_shapes(roots)
-    utils.set_export_extra_attributes(objects_list)
+    # utils.set_export_extra_attributes(objects_list)
 
     ensure_alembic_loaded(messager)
 
@@ -165,7 +165,7 @@ def export_static_alembic(alembic_filepath, objects_list, scale=1.0, messager=No
     messager("Static Bake of {} objects".format(len(objects_list)))
     cmds.select(objects_list, replace=True)
 
-    utils.set_export_extra_attributes(objects_list)
+    # utils.set_export_extra_attributes(objects_list)
     cmd = " -file %s -frameRange 1 1 -uvWrite -worldSpace -writeVisibility " \
           " -selection" % alembic_filepath
     cmd += ' -attrPrefix smks_'
@@ -468,7 +468,7 @@ def export_alembic_to_path(path, asset_group, object_list, animated=False):
     else:
         range_min = range_max = 1
 
-    utils.set_export_extra_attributes(object_list)
+    # utils.set_export_extra_attributes(object_list)
     command = 'AbcExport -j "-frameRange {0} {1} -worldSpace -uvWrite -wholeFrameGeo -writeVisibility -autoSubd -writeUVSets -dataFormat ogawa -root |{2} -file {3}";'.format(
         range_min,
         range_max,

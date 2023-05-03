@@ -288,6 +288,11 @@ def get_maya_time_unit(frame_rate):
     return _to_unit.get(frame_rate, '%sfps' % frame_rate)
 
 
+def search_and_replace(pattern, replace_word, type="transform"):
+    for object in cmds.ls("*{}*".format(pattern), type=type):
+        cmds.rename(object, object.replace(pattern, replace_word))
+
+
 def apply_maya_settings(settings, messager):
     """
 
@@ -1372,13 +1377,14 @@ def merge_alembic(alembic_path, merge_list, worker=None):
         worker = worker or print_message
     temp_group_name = "alembic_import_tmp"
     temp_node = "temp_alembic_node"
-    cmds.createNode("addDoubleLinear", n=temp_node)
+    temp_node = cmds.createNode("addDoubleLinear", n=temp_node)
     cmds.group(n=temp_group_name, em=True, w=True)
     cmd = 'AbcImport -mode import -reparent "|{}" "{}";'.format(temp_group_name, alembic_path)
 
     data_dict = {"transforms": defaultdict(dict),
                  "connections": defaultdict(dict)}
     relation_dict = defaultdict(dict)
+    failures = []
 
     # First we add shapes of meshes from the merge_list (if not already in there)
 
@@ -1510,12 +1516,20 @@ def merge_alembic(alembic_path, merge_list, worker=None):
     cmds.delete(temp_group_name)
 
     for obj in merge_list_with_shapes:
+        if obj not in relation_dict or "source" not in relation_dict[obj]:
+            failures.append("{} not found in alembic, skipping".format(obj))
+            continue
+
         found = False
         # Apply transforms
         if data_dict["transforms"].get(obj):
-            found = True
             for attr, value in data_dict["transforms"][obj].items():
-                cmds.setAttr(attr, value)
+                try:
+                    cmds.setAttr(attr, value)
+                except RuntimeError as e:
+                    failures.append("Cannot connect {}, skipping ({})".format(attr, e))
+                else:
+                    found = True
 
         # Apply connections
         if data_dict["connections"].get(obj):
@@ -1526,10 +1540,12 @@ def merge_alembic(alembic_path, merge_list, worker=None):
                     in_mesh = True
                 print("connected {} to {}".format(source, destination))
         if not found:
-            print("{} not found in alembic, skipping".format(obj))
+            print("no connection of {} found, skipping".format(obj))
 
     if cmds.objExists(temp_node):
         cmds.delete(temp_node)
+
+    return failures
 
 
 def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=None, group=None):

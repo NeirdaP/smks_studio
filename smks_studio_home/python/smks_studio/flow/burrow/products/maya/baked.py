@@ -585,22 +585,29 @@ class MayaSetActorGPUBaked(MayaActorGPUBaked):
         super().pre_configure_scene(job, worker)
 
     def link_assets(self):
-        from smks_studio.flow.burrow.project.set.set_dress import MayaSetActor
         from smks_studio.flow.burrow.project.asset import MayaGPUActor
-        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 
         self.assets.clear()
-        set_actors = [ipt for ipt in self.get_task().inputs.mapped_items() if isinstance(ipt, AssetActorInput)
-                      and isinstance(ipt.actor.get_actor(), MayaSetActor)]
-        for set_actor in set_actors:
-            gpu_inputs = [i for i in set_actor.actors.mapped_items()
-                          if isinstance(i.actor.get_actor(), MayaGPUActor)]
+        inputs = self.get_task().inputs
+        namespace = self.namespace.get()
 
-            for gpu_input in gpu_inputs:
-                name = gpu_input.namespace.get()
-                namespace = "{}:{}".format(set_actor.namespace.get(), gpu_input.namespace.get())
-                asset = gpu_input.asset.get()
-                self.assets.add_ref(asset, name, namespace)
+        try:
+            set_actor = inputs.get_mapped(namespace)
+        except flow.MappedNameError:
+            set_actor = [input_name for input_name in inputs.mapped_names() if namespace in input_name]
+            try:
+                set_actor = inputs.get_mapped(set_actor)
+            except IndexError:
+                raise RuntimeError("Cannot find input corresponding to {}".format(namespace))
+
+        gpu_inputs = [i for i in set_actor.actors.mapped_items()
+                      if isinstance(i.actor.get_actor(), MayaGPUActor)]
+
+        for gpu_input in gpu_inputs:
+            name = gpu_input.namespace.get()
+            namespace = "{}:{}".format(set_actor.namespace.get(), gpu_input.namespace.get())
+            asset = gpu_input.asset.get()
+            self.assets.add_ref(asset, name, namespace)
 
 
 class AdditionalAnimOutput(MayaAlembicBaked):

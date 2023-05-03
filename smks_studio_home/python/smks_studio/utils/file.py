@@ -642,6 +642,8 @@ def make_smart_path(path, environ=None, path_key_suffix="_PATH"):
     :return: Reformatted path
     :rtype: str
     """
+    return path
+    # Disable for now
     if environ is None:
         environ = os.environ
     path = path.replace('\\', '/')
