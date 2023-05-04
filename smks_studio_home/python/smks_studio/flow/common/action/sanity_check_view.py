@@ -131,15 +131,15 @@ class SanityTreeList(QtWidgets.QWidget):
             category_item.setFont(0, UIFonts.category_font)
             category_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
             category_item.setExpanded(True)
-            category_item.setFlags(category_item.flags() & ~ QtCore.Qt.ItemIsSelectable)
+            category_item.setFlags(category_item.flags() & ~ QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsTristate)
 
             for check in check_list:
                 for check_name, check_info in check.items():
                     check_item = QtWidgets.QTreeWidgetItem(category_item, [check_name])
-                    check_item.description_log = check_info[1]
-                    check_item.return_log = None
                     check_item.setFont(0, UIFonts.check_font)
                     check_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
+                    check_item.description_log = check_info[1]
+                    check_item.return_log = None
                     self.sanity_ui.checkbox_actor[check_item] = check_info[0]
 
 
