@@ -1,5 +1,4 @@
 from qtpy import QtWidgets, QtGui, QtCore
-from smks_studio.flow.common.action.maya_client_actions import SanityChecksAction
 
 
 class UIColors:
@@ -23,25 +22,13 @@ class UIFonts:
     log_font.setBold(True)
 
 
-class SanityUI(QtWidgets.QDialog):
+class SanityButton(QtWidgets.QPushButton):
 
-    def __init__(self, to_check, parent=None):
+    def __init__(self, text, parent=None):
         super().__init__(parent)
 
-        self.to_check = to_check
-        self.checkbox_actor = dict()
-
-        self.__init_ui()
-        self.sanity_tree_list.tree_list.itemSelectionChanged.connect(self._refresh_log)
-
-    def __init_ui(self):
-        self.setWindowTitle("Sanity Checks")
-        self.setMinimumSize(300, 500)
-
-        self.sanity_tree_list = SanityTreeList(self.to_check, self)
-        self.sanity_log_list = SanityLogs()
-        self.run_checks = QtWidgets.QPushButton("Run Checks")
-        self.run_checks.setStyleSheet(
+        self.setText(text)
+        self.setStyleSheet(
             """
             QPushButton {{
                 background-color: {base_color};
@@ -62,9 +49,40 @@ class SanityUI(QtWidgets.QDialog):
             )
         )
 
+
+class SanityUI(QtWidgets.QDialog):
+
+    def __init__(self, to_check, parent=None):
+        super().__init__(parent)
+
+        self.to_check = to_check
+        self.checkbox_actor = dict()
+
+        self.__init_ui()
+        self.sanity_tree_list.tree_list.itemSelectionChanged.connect(self._refresh_log)
+
+    def __init_ui(self):
+        self.setWindowTitle("Sanity Checks")
+        self.setMinimumSize(500, 500)
+
+        self.sanity_tree_list = SanityTreeList(self.to_check, self)
+        self.sanity_log_list = SanityLogs()
+        self.check_all = SanityButton("Check All")
+        self.uncheck_all = SanityButton("Uncheck All")
+        self.run_checks = SanityButton("Run Checks")
+
+        self.check_buttons_layout = QtWidgets.QHBoxLayout()
+        self.check_buttons_layout.setContentsMargins(0, 10, 0, 0)
+        self.check_buttons_layout.addWidget(self.check_all)
+        self.check_buttons_layout.addWidget(self.uncheck_all)
+
+        self.check_buttons_widget = QtWidgets.QWidget()
+        self.check_buttons_widget.setLayout(self.check_buttons_layout)
+
         self.tree_layout = QtWidgets.QVBoxLayout()
         self.tree_layout.setContentsMargins(10, 0, 0, 10)
         self.tree_layout.setSpacing(7)
+        self.tree_layout.addWidget(self.check_buttons_widget)
         self.tree_layout.addWidget(self.sanity_tree_list)
         self.tree_layout.addWidget(self.run_checks)
 
@@ -120,7 +138,7 @@ class SanityTreeList(QtWidgets.QWidget):
         )
 
         self.tree_layout = QtWidgets.QVBoxLayout()
-        self.tree_layout.setContentsMargins(0, 10, 0, 0)
+        self.tree_layout.setContentsMargins(0, 0, 0, 0)
         self.tree_layout.addWidget(self.tree_list)
 
         self.setLayout(self.tree_layout)
@@ -138,8 +156,10 @@ class SanityTreeList(QtWidgets.QWidget):
                     check_item = QtWidgets.QTreeWidgetItem(category_item, [check_name])
                     check_item.setFont(0, UIFonts.check_font)
                     check_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
+
                     check_item.description_log = check_info[1]
                     check_item.return_log = None
+
                     self.sanity_ui.checkbox_actor[check_item] = check_info[0]
 
 

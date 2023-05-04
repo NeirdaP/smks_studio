@@ -827,6 +827,14 @@ class SanityChecksAction(SmksAction):
         self.to_check = SCModel.filtered_check_list(self._work.get_sanity_check())
         self.sanity_ui = None
 
+    def _check_all(self):
+        for check_item in self.sanity_ui.checkbox_actor.keys():
+            check_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
+
+    def _uncheck_all(self):
+        for check_item in self.sanity_ui.checkbox_actor.keys():
+            check_item.setCheckState(0, QtCore.Qt.CheckState.Unchecked)
+
     def _checks_exec(self):
         for check_item, function_call in self.sanity_ui.checkbox_actor.items():
             if check_item.checkState(0) == QtCore.Qt.Checked:
@@ -835,12 +843,14 @@ class SanityChecksAction(SmksAction):
     def run(self, button):
         self.sanity_ui = self.SCView.SanityUI(self.to_check, self.maya_window)
 
-        self.sanity_ui.run_checks.clicked.connect(self._on_button_clicked)
+        self.sanity_ui.check_all.clicked.connect(self._check_all)
+        self.sanity_ui.uncheck_all.clicked.connect(self._uncheck_all)
+        self.sanity_ui.run_checks.clicked.connect(self._checks_exec)
 
         self.sanity_ui.show()
 
-    def _on_button_clicked(self):
-        self._checks_exec()
+    # def _on_button_clicked(self):
+    #     self._checks_exec()
 
 
 class MayaContext(flow.Object):
