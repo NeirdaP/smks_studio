@@ -452,8 +452,8 @@ class BaseMayaContextTools(MayaContext):
                     actors_manager.update_actor_ref_path(ref_node, actor_namespace)
                 except Exception as e:
                     print("\tError when changing actor {}: {}".format(actor_namespace, e))
-
-                utils.load_reference(ref_node)
+                else:
+                    utils.load_reference(ref_node)
 
 
 class BaseMayaAnimWork(MayaWork):
