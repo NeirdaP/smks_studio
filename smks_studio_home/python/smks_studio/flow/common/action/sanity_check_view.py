@@ -69,7 +69,7 @@ class SanityUI(QtWidgets.QDialog):
         self.sanity_log_list = SanityLogs()
         self.check_all = SanityButton("Check All")
         self.uncheck_all = SanityButton("Uncheck All")
-        self.run_checks = SanityButton("Run Checks")
+        self.run_checks = SanityButton("Run Check(s)")
 
         self.check_buttons_layout = QtWidgets.QHBoxLayout()
         self.check_buttons_layout.setContentsMargins(0, 10, 0, 0)
