@@ -94,7 +94,10 @@ class BakeJob(MayaLocalJob):
         max = 2 + len(self.to_bake.get())
 
         worker.set_progress(0, max, 'Opening Scene')
-        maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
+        maya_utils.open_scene(
+            source.get_direct_read_path(), maya_settings=None, messager=worker.message,
+            loadNoReferences=True
+        )
         shot_range = self._task.get_shot().get_range_with_preroll()
 
         if self.parallel.get():
@@ -102,6 +105,18 @@ class BakeJob(MayaLocalJob):
         else:
             maya_utils.switch_eval_mode("dg")
         errors = []
+
+        for input in self._task.inputs.mapped_items():
+            if isinstance(input, AssetActorInput):
+                actor = input.actor.get_actor()
+                if isinstance(actor, MayaSetActor):
+                    maya_utils.load_reference(
+                        input.namespace.get(), loadReferenceDepth="topOnly", messager=worker.message
+                    )
+                else:
+                    maya_utils.load_reference(
+                        input.namespace.get(), messager=worker.message
+                    )
 
         source.get_context_node().on_maya_load()
         self.pre_configure_scene()

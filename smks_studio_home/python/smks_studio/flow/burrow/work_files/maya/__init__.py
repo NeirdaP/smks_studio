@@ -1,11 +1,14 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import datetime
 import logging
 import os
+import tempfile
 
 from kabaret import flow
 
+from smks_studio.flow.common.action.maya import MayaEdit
 from smks_studio.flow.common.action.maya_client_actions import MayaContext, UseCurrentSceneAsWorkAction
 from smks_studio.flow.common.file.maya import MayaScene, MayaBinaryScene
 from smks_studio.flow.common.file.versioning import VersionHistoryEntry
@@ -221,7 +224,45 @@ class ShotMayaVersionHistoryEntry(VersionHistoryEntry):
         return self._maya_context
 
 
+class EmptyMayaEdit(MayaEdit):
+
+    _work = flow.Parent(2)
+
+    @classmethod
+    def default_maya_content(cls, scene_filename):
+        file_content = \
+            "//Maya ASCII 2015 scene" \
+            "//Name: %s" \
+            "//Last modified: %s" \
+            "//Codeset: 1252" \
+            "requires maya \"2015\";"
+        return file_content % (scene_filename, datetime.datetime.now().isoformat().replace('T', ' '))
+
+    @classmethod
+    def ensure_file_exists(cls, path):
+        if os.path.exists(path):
+            return False
+
+        try:
+            os.makedirs(os.path.dirname(path))
+        except OSError:
+            pass
+
+        default_file_content = cls.default_maya_content(path)
+        with open(path, 'w') as fh:
+            fh.write(default_file_content)
+
+    def _get_edited_path(self, button):
+        if self._work.get_task().inputs.mapped_names():
+            empty_file = os.path.join(tempfile.gettempdir(), "untitled.ma")
+            self.ensure_file_exists(empty_file)
+            return empty_file
+        return super(EmptyMayaEdit, self)._get_edited_path(button)
+
+
 class _MayaWorkScene(MayaScene):
+
+    maya_edit = flow.Child(EmptyMayaEdit).ui(label='Open in Maya')
 
     def version_entry_type(self):
         return ShotMayaVersionHistoryEntry
@@ -552,7 +593,7 @@ class MayaWork(Work):
         self.file.dependencies.clear()
         errors = []
         for i, input in enumerate(self._task.inputs.mapped_items()):
-            worker.set_progress(1 + i, max, 'Ingest input %s' % input)
+            worker.set_progress(1 + i, max, 'Ingest input {}'.format(input.name()))
             try:
                 self._ingest_input(worker, source_path, input, is_update)
             except Exception as e:

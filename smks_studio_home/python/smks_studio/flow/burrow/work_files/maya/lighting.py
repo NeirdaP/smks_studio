@@ -185,6 +185,8 @@ class MayaLightingContext(MayaContext):
     def on_maya_load(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
+        super(MayaLightingContext, self).on_maya_load()
+
         maya_engine = self.root().project().settings.rendering.maya_engine
         render_engine = maya_engine.get()
 

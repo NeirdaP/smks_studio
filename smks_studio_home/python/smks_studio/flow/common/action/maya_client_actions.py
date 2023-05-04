@@ -881,6 +881,19 @@ class MayaContext(flow.Object):
         return True, "No Sanity Check"
 
     def on_maya_load(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        work = self.get_work()
+
+        current_scene = maya_utils.current_scene_name()
+        if not current_scene or current_scene.endswith("untitled.ma"):
+            try:
+                file_path = work.file_path()
+            except AttributeError:
+                file_path = work.path()
+
+            maya_utils.open_scene(file_path, loadReferenceDepth="topOnly")
+
         try:
             self._parent.on_maya_load()
         except AttributeError:

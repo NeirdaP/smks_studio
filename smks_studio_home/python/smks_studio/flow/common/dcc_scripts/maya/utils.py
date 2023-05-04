@@ -289,8 +289,9 @@ def get_maya_time_unit(frame_rate):
 
 
 def search_and_replace(pattern, replace_word, type="transform"):
-    for object in cmds.ls("*{}*".format(pattern), type=type):
-        cmds.rename(object, object.replace(pattern, replace_word))
+    for object in cmds.ls("*{}*".format(pattern), type=type, sn=True):
+        short_object = object.rsplit("|", 1)[-1]
+        cmds.rename(object, short_object.replace(pattern, replace_word))
 
 
 def apply_maya_settings(settings, messager):
@@ -401,13 +402,16 @@ def open_new_scene(scene_filename, maya_settings, messager=None):
     apply_maya_settings(maya_settings, messager)
 
 
-def open_scene(scene_filename, maya_settings=None, messager=None, **kwargs):
+def open_scene(scene_filename, maya_settings=None, messager=None, verbose=False, **kwargs):
     """
     Opens the scene and apply settings (unless maya_settings is None)
     """
     messager = messager or print_message
 
-    messager('Opening Scene {}'.format(scene_filename))
+    old_prompt = cmds.file(q=True, prompt=True)
+    cmds.file(prompt=verbose)
+
+    messager('Opening Scene {} ({})'.format(scene_filename, kwargs))
     try:
         if os.path.realpath(cmds.file(sn=True, q=True)) != os.path.realpath(scene_filename):
             cmds.file(scene_filename, open=True, force=True, **kwargs)
@@ -423,6 +427,8 @@ def open_scene(scene_filename, maya_settings=None, messager=None, **kwargs):
         if "Unrecognized" in message:
             raise RuntimeError("Cannot open {}: {}".format(scene_filename, message))
         messager(traceback.format_exc())
+
+    cmds.file(prompt=old_prompt)
     cmds.file(rename=os.path.abspath(scene_filename))
     if maya_settings is not None:
         apply_maya_settings(maya_settings, messager)
@@ -1354,6 +1360,7 @@ def clean_shape_names():
     """
     Rename ShapeDeformed to Shape
     """
+
     for shape_deformed in cmds.ls("*Deformed", type="mesh"):
         original_name = shape_deformed[:-len("Deformed")]
         if cmds.objExists(original_name) and cmds.objectType(original_name) == "mesh":
@@ -1362,6 +1369,18 @@ def clean_shape_names():
             cmds.rename(original_name, orig_name.split("|")[-1])
 
         cmds.rename(shape_deformed, original_name.split("|")[-1])
+
+
+def ensure_object_visible(object):
+    if cmds.ls(object, v=True):
+        return
+    long_obj = cmds.ls(object, l=True)[0].rsplit("|", 1)[0]
+    while long_obj:
+        try:
+            cmds.setAttr(long_obj + ".v", True)
+        except Exception:
+            pass
+        long_obj = long_obj.rsplit("|", 1)[0]
 
 
 def merge_alembic(alembic_path, merge_list, worker=None):
@@ -1529,6 +1548,8 @@ def merge_alembic(alembic_path, merge_list, worker=None):
                 except RuntimeError as e:
                     failures.append("Cannot connect {}, skipping ({})".format(attr, e))
                 else:
+                    if attr.endswith(".v") and value:
+                        ensure_object_visible(obj)
                     found = True
 
         # Apply connections
@@ -1536,8 +1557,6 @@ def merge_alembic(alembic_path, merge_list, worker=None):
             found = True
             for source, destination in data_dict["connections"][obj].items():
                 cmds.connectAttr(source, destination, force=True)
-                if ".inMesh" in destination:
-                    in_mesh = True
                 print("connected {} to {}".format(source, destination))
         if not found:
             print("no connection of {} found, skipping".format(obj))
@@ -1644,6 +1663,30 @@ def change_reference(ref_node, scene_path, loaded=True, messager=None):
     return new_nodes
 
 
+def light_change_reference(ref_node, scene_path, messager=None):
+    messager = messager or print_message
+    messager('Change reference (light) of %s:%s' % (ref_node, scene_path))
+
+    if not cmds.objExists(ref_node) and not ref_node.endswith("RN"):
+        ref_node = cmds.ls(ref_node + "RN")[0]
+        if not ref_node:
+            messager("Cannot find reference %s" % ref_node)
+            return
+
+    file_type = "mayaAscii"
+    if scene_path.endswith('.abc'):
+        file_type = "Alembic"
+    elif scene_path.endswith('.mb'):
+        file_type = "mayaBinary"
+
+    cmds.file(
+        str(scene_path),
+        type=file_type,
+        loadReference=str(ref_node),
+        loadReferenceDepth="none",
+    )
+
+
 def unload_reference(ref, messager=None):
     messager = messager or print_message
 
@@ -1664,10 +1707,10 @@ def unload_reference(ref, messager=None):
     cmds.file(ref_scene_path, unloadReference=node)
 
 
-def load_reference(ref, force=False, messager=None):
+def load_reference(ref, force=False, messager=None, **kwargs):
     messager = messager or print_message
 
-    messager('loading Reference %s' % ref)
+    messager('loading Reference {} ({})'.format(ref, kwargs))
     if os.path.dirname(ref):  # is path
         node = cmds.referenceQuery(ref, referenceNode=True)
         ref_scene_path = ref
@@ -1679,7 +1722,7 @@ def load_reference(ref, force=False, messager=None):
 
     if force or not cmds.referenceQuery(node, isLoaded=True):
         try:
-            cmds.file(ref_scene_path, loadReference=node)
+            cmds.file(ref_scene_path, loadReference=node, **kwargs)
         except RuntimeError as e:
             raise RuntimeError("Cannot load reference {}:{} : {}".format(
                 node, ref_scene_path, e
@@ -3330,3 +3373,45 @@ def clean_maya_covid():
                         print("REMOVE VIRUS %s:%s" % (script, line))
             with open(user_script, 'w') as fp:
                 fp.writelines(user_content)
+
+
+def check_histories():
+    cleaned = []
+    for transform in cmds.ls(type="transform"):
+        if transform.endswith("_guide") or "_crv" in transform:
+            continue
+        shapes = cmds.listRelatives(transform, shapes=True) or []
+        if len(shapes) > 1 and not any(("Orig" in shape or "Deformed" in shape) for shape in shapes):
+            cleaned.append(transform)
+    return cleaned
+
+
+def clean_histories(objects):
+    cleaned = []
+
+    for o in objects:
+        try:
+            cleaned.append(cmds.bakePartialHistory(o, prePostDeformers=True))
+        except RuntimeError as e:
+            print(e)
+
+    return cleaned
+
+
+def clean_weird_transforms():
+    cleaned = []
+    for transform in cmds.ls(type="transform"):
+        transform_name = transform.rsplit("|", 1)[-1]
+        if transform_name.count("_msh") > 1 or transform_name.count("_grp") > 1:
+            cleaned.append(transform)
+    if cleaned:
+        cmds.delete(sorted(cleaned, key=lambda x:-len(x)))
+    return cleaned
+
+
+def find_homonyms():
+    homonyms = []
+    for transform in cmds.ls(type="transform"):
+        if '|' in transform:
+            homonyms.append(transform)
+    return homonyms

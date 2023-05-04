@@ -355,6 +355,18 @@ class KabaretAssemblyController(controller.AssemblyController):
             print(e)
             return self.available_actors_type()
 
+    def update_actor_ref_path(self, ref, actor_namespace):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        input = self.get_input_from_namespace(actor_namespace)
+
+        if self._work.file.is_local():
+            local_path = input.pull_to_local()
+            utils.light_change_reference(ref, local_path)
+        else:
+            path = input.get_direct_read_path()
+            if path.replace('\\', '/') != utils.reference_path(ref).replace('\\', '/'):
+                utils.light_change_reference(ref, path)
+
     def switch_actor(self, ref, actor_namespace, target_type):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.utils.file import make_smart_path
@@ -434,14 +446,12 @@ class BaseMayaContextTools(MayaContext):
             set_namespace = set_input.namespace.get()
             for actor in set_input.actors.mapped_items():
                 actor_namespace = "{}:{}".format(set_namespace, actor.namespace.get())
-                actor_type_name = actor.actor.get()
                 ref_node = "{}RN".format(actor_namespace)
-                if not utils.cmds.objExists(ref_node):
-                    continue
+
                 try:
-                    actors_manager.switch_actor(ref_node, actor_namespace, actor_type_name)
+                    actors_manager.update_actor_ref_path(ref_node, actor_namespace)
                 except Exception as e:
-                    print("Error when changing actor {}: {}".format(actor_namespace, e))
+                    print("\tError when changing actor {}: {}".format(actor_namespace, e))
 
                 utils.load_reference(ref_node)
 

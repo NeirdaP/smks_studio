@@ -246,7 +246,7 @@ class WorkerSession(KabaretSession):
         message = ' '.join((str(arg) for arg in args))
         self.logger.warning(message)
         # logger is connected to worker.warning, skip it to avoid double calls
-        self.job.show_warning(message)
+        # self.job.show_warning(message)
 
     def set_progress(self, step, nb_step, message):
         self.logger.info('PROGRESS: %s/%s %s' % (step, nb_step, message))
