@@ -69,7 +69,6 @@ def check_set_output(name_set):
         if node:
             return 1
         else:
-            print("*{} is empty".format(name_set))
             return 0
 
 
@@ -88,15 +87,13 @@ def sets_output_fnc():
     for name in output_set_name:
         check = check_set_output(name)
         if check > 0:
-            print("check OK")
-            return True
+            return "Check OK"
         else:
             result *= check
     if result == 0:
-        print("Output set is empty")
+        return "Check KO :\nOutput set is empty"
     else:
-        print("Output set doesn't exist")
-    return False
+        return "Check KO :\nOutput set doesn't exist"
 
 
 def homonyms_fnc():
@@ -123,8 +120,10 @@ def homonyms_fnc():
             for item in object_list:
                 homonyms_set.add(item)
 
-    print(duplicated)
-    return duplicated
+    if len(duplicated) == 0:
+        return "Check OK"
+    else:
+        return "Check KO :\nList of similar object name : \n" + str(duplicated)
 
 
 def shapes_names_fnc():
@@ -149,8 +148,10 @@ def shapes_names_fnc():
         for item in different:
             shapes_names_set.add(item)
 
-    print(different)
-    return different
+    if len(different) == 0:
+        return "Check OK"
+    else:
+        return "Check KO :\nList of shapes doesn't match the direct parent's name\n"+str(different)
 
 
 def triangle_fnc():
@@ -159,7 +160,6 @@ def triangle_fnc():
     """
     all_mesh = cmds.ls(type="mesh", visible=True)
     triangle_set = []
-    triangle_number = 0
 
     for mesh in all_mesh:
         cmds.select(mesh)
@@ -168,19 +168,17 @@ def triangle_fnc():
             cmds.select(face)
             if (len(pm.polyInfo(fe=True)[0].split()) - 2) == 3:
                 triangle_set.append(face)
-                triangle_number += 1
 
-    there_are_triangles = transform_list_to_set("check_triangle", triangle_set)
-    if there_are_triangles:
-        print("There {is_are} {tris} triangle{s} in the scene, please check the set.".format(
-            is_are="are" if triangle_number > 1 else "is",
-            tris=triangle_number,
-            s="s" if triangle_number > 1 else ""
-            )
-        )
+    triangle_number = len(triangle_set)
+    if triangle_number == 0:
+        return "Check OK"
     else:
-        print("Check OK")
-        pm.delete(triangle_set)
+        there_are_triangles = transform_list_to_set("check_triangle", triangle_set)
+        return "Check KO :\nThere {is_are} {tris} triangle{s} in the scene, please check the set.".format(
+                                                                is_are="are" if triangle_number > 1 else "is",
+                                                                tris=triangle_number,
+                                                                s="s" if triangle_number > 1 else ""
+                                                                )
 
 
 def ngon_fnc():
@@ -189,7 +187,6 @@ def ngon_fnc():
     """
     all_mesh = cmds.ls(type="mesh", visible=True)
     ngon_set = []
-    ngon_number = 0
 
     for mesh in all_mesh:
         cmds.select(mesh)
@@ -198,30 +195,17 @@ def ngon_fnc():
             cmds.select(face)
             if (len(pm.polyInfo(fe=True)[0].split()) - 2) > 4:
                 ngon_set.append(face)
-                ngon_number += 1
 
+    ngon_number = len(ngon_set)
     if ngon_number == 0:
-        print("Check OK")
-        pm.delete(ngon_set)
+        return "Check OK"
     else:
-        print("There {is_are} {ngon} Ngon{s} in the scene, please check the set.".format(
+        there_are_ngones = transform_list_to_set("check_ngon", ngon_set)
+        return "Check KO :\nThere {is_are} {ngon} Ngon{s} in the scene, please check the set.".format(
             is_are="are" if ngon_number > 1 else "is",
             ngon=ngon_number,
             s="s" if ngon_number > 1 else ""
             )
-        )
-
-    there_are_ngones = transform_list_to_set("check_ngon", ngon_set)
-    if there_are_ngones:
-        print("There {is_are} {ngon} Ngon{s} in the scene, please check the set.".format(
-            is_are="are" if ngon_number > 1 else "is",
-            ngon=ngon_number,
-            s="s" if ngon_number > 1 else ""
-            )
-        )
-    else:
-        print("Check OK")
-        pm.delete(ngon_set)
 
 
 def stars_fnc():
@@ -230,7 +214,6 @@ def stars_fnc():
     """
     all_mesh = cmds.ls(type="mesh", visible=True)
     stars_set = []
-    star_number = 0
 
     for mesh in all_mesh:
         cmds.select(mesh)
@@ -239,38 +222,24 @@ def stars_fnc():
             cmds.select(vertex)
             if (len(pm.polyInfo(ve=True)[0].split()) - 2) > 5:
                 stars_set.append(vertex)
-                star_number += 1
 
+    star_number = len(stars_set)
     if star_number == 0:
-        pm.delete(stars_set)
-        print("Check OK")
+        return "Check OK"
     else:
-        print("There {is_are} {star} star{s} in the scene, please check the set.".format(
+        there_are_stars = transform_list_to_set("check_star", stars_set)
+        return "Check KO :\nThere {is_are} {star} star{s} in the scene, please check the set.".format(
             is_are="are" if star_number > 1 else "is",
             star=star_number,
             s="s" if star_number > 1 else ""
             )
-        )
-
-    there_are_stars = transform_list_to_set("check_star", stars_set)
-    if star_number:
-        print("There {is_are} {star} star{s} in the scene, please check the set.".format(
-            is_are="are" if star_number > 1 else "is",
-            star=star_number,
-            s="s" if star_number > 1 else ""
-            )
-        )
-    else:
-        pm.delete(stars_set)
-        print("Check OK")
 
 
 def rig_hierarchy_fnc():
     """
     Check existence of some group and if there is the good hierarchy
     """
-    result = True
-    result_logger = "check OK"
+    result = "Check OK"
     folder_list = ["rig_root_grp",
                    "rig_root_grp|msh_grp",
                    "rig_root_grp|anim_grp",
@@ -284,9 +253,7 @@ def rig_hierarchy_fnc():
     for elem in folder_list:
         selection = cmds.ls(elem)
         if selection is not None and not selection:
-            result = False
-            result_logger = elem + " doesn't exist"
-    print(result_logger)
+            result = "Check KO :\n" + elem + " doesn't exist"
     return result
 
 
@@ -305,17 +272,14 @@ def all_controller_in_at_least_one_set_fnc():
 
     nb_controller = len(controller_selection)
     if nb_controller == 0:
-        print("check ok")
-        return True
+        return "Check OK"
     else:
-        print("There {is_are} {controller} controller{s} without set :".format(
+        log = "Check KO :\nThere {is_are} {controller} controller{s} without set :\n".format(
             is_are="are" if nb_controller > 1 else "is",
             controller=nb_controller,
             s="s" if nb_controller > 1 else ""
             )
-        )
-        print(controller_selection)
-        return False
+        return log+str(controller_selection)
 
 
 def check_rotate_order_fnc():
@@ -329,25 +293,20 @@ def check_rotate_order_fnc():
         if cmds.listRelatives(ctrl, shapes=True, type="nurbsCurve"):
             attr = ctrl + ".rotateOrder"
             if pm.getAttr(attr, keyable=False, lock=False, channelBox=True):
-                print("{} is ok".format(ctrl))
                 controller_selection.remove(ctrl)
-            else:
-                print("{} is not ok".format(ctrl))
         else:
             controller_selection.remove(ctrl)
 
     nb_controller = len(controller_selection)
     if nb_controller > 0:
-        print("There {is_are} {controller} controller{s} without set :".format(
+        log = "Check KO :\nThere {is_are} {controller} controller{s} without set :\n".format(
             is_are="are" if nb_controller > 1 else "is",
             controller=nb_controller,
             s="s" if nb_controller > 1 else ""
             )
-        )
-        return False
+        return log+str(controller_selection)
     else:
-        print("check ok")
-        return True
+        return "Check OK"
 
 
 def list_camera():
@@ -377,31 +336,23 @@ def list_root():
 
 def root_group_fnc():
     """
-    Check existence of a only root group, if it isn't empty and correctly named
+    Check existence of an only root group, if it isn't empty and correctly named
     """
-    result = True
-    result_logger = "check OK"
     root_group_name = "*_root_grp"
     selection = cmds.ls(root_group_name)
     roots = list_root()
     if selection is not None and not selection:
-        result = False
-        result_logger = "*{} doesn't exist".format(root_group_name)
+        result = "Check KO :\n*{} doesn't exist".format(root_group_name)
     else:
         node = cmds.listRelatives(selection[0], children=True)
         if not node:
-            result = False
-            result_logger = "*{} is empty".format(root_group_name)
+            result = "Check KO :\n*{} is empty".format(root_group_name)
         else:
             if root_group_name in roots:
                 if len(roots) != 1:
-                    result = False
-                    result_logger = "*{} isn't the only root group".format(root_group_name)
+                    result = "Check KO :\n*{} isn't the only root group".format(root_group_name)
                 else:
-                    result = True
-                    result_logger = "*{} is the only root group".format(root_group_name)
+                    result = "Check OK :\n*{} is the only root group".format(root_group_name)
             else:
-                result = False
-                result_logger = "*{} isn't a root group".format(root_group_name)
-    print(result_logger)
+                result = "Check KO :\n*{} isn't a root group".format(root_group_name)
     return result
