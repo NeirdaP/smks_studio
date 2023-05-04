@@ -1,67 +1,26 @@
 import maya.cmds as cmds
 import pymel.core as pm
 
-<<<<<<< HEAD
-=======
-DEFAULT_LOG = "No log to show..."
-
->>>>>>> 7a3354aed9f3732f153c3c380d7215c63a2b7957
-
-def to_check_list():
-    to_check = {
-        "Output": [
-            {"Sets Output": [sets_output_fnc, "Tooltip :\nCheck for existing and valid set output in the scene."]}
-        ],
-        "Nomenclature": [
-<<<<<<< HEAD
-            {"Homonyms": [homonyms_fnc, "Tooltip :\nCheck for similar named object in the scene."]},
-            {"Shapes Names": [shapes_names_fnc, "Tooltip :\nCheck that the shape names correspond to their parent transforms."]}
-=======
-            {"Homonyms": [homonyms_fnc, DEFAULT_LOG]},
-            {"Shapes Names": [shapes_names_fnc, DEFAULT_LOG]},
-            {"Hierarchy": [rig_hierarchy_fnc, DEFAULT_LOG]},
-            {"Root Group": [root_group_fnc, DEFAULT_LOG]}
->>>>>>> 7a3354aed9f3732f153c3c380d7215c63a2b7957
-        ],
-        "Topology": [
-            {"Triangle": [triangle_fnc, "Tooltip :\nCheck for any triangles in the objects that are marked for export."]},
-            {"Ngon": [ngon_fnc, "Tooltip :\nCheck for any Ngons in the objects that are marked for export."]},
-            {"Stars": [stars_fnc, "Tooltip :\nCheck for any stars (vertex with 6 connections or more) in the objects that are marked for export."]}
-        ],
-        "Rig": [
-<<<<<<< HEAD
-            {"Hierarchy": [rig_hierarchy_fnc, "Tooltip :\nCheck existence of groups and if there is the require hierarchy."]},
-            {"Controller": [all_controller_in_at_least_one_set_fnc, "Tooltip :\nCheck if all controllers are present in at least one set."]},
-            {"Rotate order": [check_rotate_order_fnc, "Tooltip :\nCheck for all controllers if there are not keyable or locked but visible in the channel box."]}
-=======
-            {"Controller": [all_controller_in_at_least_one_set_fnc, DEFAULT_LOG]},
-            {"Rotate order": [check_rotate_order_fnc, DEFAULT_LOG]}
->>>>>>> 7a3354aed9f3732f153c3c380d7215c63a2b7957
-        ]
-    }
-
-    return to_check
-
 
 def filtered_check_list(sanity_checks_for_section):
     to_check = {
         "Output": [
-            {"Sets Output": [sets_output_fnc, DEFAULT_LOG]}
+            {"Sets Output": [sets_output_fnc, "Description :\nCheck for existing and valid set output in the scene."]}
         ],
         "Nomenclature": [
-            {"Homonyms": [homonyms_fnc, DEFAULT_LOG]},
-            {"Shapes Names": [shapes_names_fnc, DEFAULT_LOG]},
-            {"Root group": [root_group_fnc, DEFAULT_LOG]},
-            {"Hierarchy": [rig_hierarchy_fnc, DEFAULT_LOG]}
+            {"Homonyms": [homonyms_fnc, "Description :\nCheck for similar named object in the scene."]},
+            {"Shapes Names": [shapes_names_fnc, "Description :\nCheck that the shape names correspond to their parent transforms."]},
+            {"Root group": [root_group_fnc, "Description :\nCheck existence of a only root group, if it isn't empty and correctly named."]},
+            {"Hierarchy": [rig_hierarchy_fnc, "Description :\nCheck existence of groups and if there is the require hierarchy."]}
         ],
         "Topology": [
-            {"Triangle": [triangle_fnc, DEFAULT_LOG]},
-            {"Ngon": [ngon_fnc, DEFAULT_LOG]},
-            {"Stars": [stars_fnc, DEFAULT_LOG]}
+            {"Triangle": [triangle_fnc, "Description :\nCheck for any triangles in the objects that are marked for export."]},
+            {"Ngon": [ngon_fnc, "Description :\nCheck for any Ngons in the objects that are marked for export."]},
+            {"Stars": [stars_fnc, "Description :\nCheck for any stars (vertex with 6 connections or more) in the objects that are marked for export."]}
         ],
         "Rig": [
-            {"Controller": [all_controller_in_at_least_one_set_fnc, DEFAULT_LOG]},
-            {"Rotate order": [check_rotate_order_fnc, DEFAULT_LOG]}
+            {"Controller": [all_controller_in_at_least_one_set_fnc, "Description :\nCheck if all controllers are present in at least one set."]},
+            {"Rotate order": [check_rotate_order_fnc, "Description :\nCheck for all controllers if there are not keyable or locked but visible in the channel box."]}
         ]
     }
     result = {}
