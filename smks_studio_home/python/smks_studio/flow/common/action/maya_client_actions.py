@@ -849,9 +849,6 @@ class SanityChecksAction(SmksAction):
 
         self.sanity_ui.show()
 
-    # def _on_button_clicked(self):
-    #     self._checks_exec()
-
 
 class MayaContext(flow.Object):
     _work = flow.Parent()
