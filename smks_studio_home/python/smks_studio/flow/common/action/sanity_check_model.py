@@ -9,8 +9,8 @@ def filtered_check_list(sanity_checks_for_section):
         ],
         "Nomenclature": [
             {"Homonyms": [homonyms_fnc, "Description :\nCheck for similar named object in the scene."]},
-            {"Shapes Names": [shapes_names_fnc, "Description :\nCheck that the shape names correspond to their parent transforms."]},
-            {"Root group": [root_group_fnc, "Description :\nCheck existence of a only root group, if it isn't empty and correctly named."]},
+            {"Shapes Names": [shapes_names_fnc, "Description :\nEnsure that the shape names correspond to their parent transforms."]},
+            {"Root group": [root_group_fnc, "Description :\nCheck existence a unique root group, if it isn't empty and is correctly named."]},
             {"Hierarchy": [rig_hierarchy_fnc, "Description :\nCheck existence of groups and if there is the require hierarchy."]}
         ],
         "Topology": [
@@ -176,7 +176,7 @@ def triangle_fnc():
             is_are="are" if triangle_number > 1 else "is",
             tris=triangle_number,
             s="s" if triangle_number > 1 else ""
-        )
+            )
         )
     else:
         print("Check OK")
@@ -208,7 +208,7 @@ def ngon_fnc():
             is_are="are" if ngon_number > 1 else "is",
             ngon=ngon_number,
             s="s" if ngon_number > 1 else ""
-        )
+            )
         )
 
     there_are_ngones = transform_list_to_set("check_ngon", ngon_set)
@@ -217,7 +217,7 @@ def ngon_fnc():
             is_are="are" if ngon_number > 1 else "is",
             ngon=ngon_number,
             s="s" if ngon_number > 1 else ""
-        )
+            )
         )
     else:
         print("Check OK")
@@ -249,7 +249,7 @@ def stars_fnc():
             is_are="are" if star_number > 1 else "is",
             star=star_number,
             s="s" if star_number > 1 else ""
-        )
+            )
         )
 
     there_are_stars = transform_list_to_set("check_star", stars_set)
@@ -258,7 +258,7 @@ def stars_fnc():
             is_are="are" if star_number > 1 else "is",
             star=star_number,
             s="s" if star_number > 1 else ""
-        )
+            )
         )
     else:
         pm.delete(stars_set)
@@ -312,7 +312,7 @@ def all_controller_in_at_least_one_set_fnc():
             is_are="are" if nb_controller > 1 else "is",
             controller=nb_controller,
             s="s" if nb_controller > 1 else ""
-        )
+            )
         )
         print(controller_selection)
         return False
@@ -342,7 +342,7 @@ def check_rotate_order_fnc():
             is_are="are" if nb_controller > 1 else "is",
             controller=nb_controller,
             s="s" if nb_controller > 1 else ""
-        )
+            )
         )
         return False
     else:
