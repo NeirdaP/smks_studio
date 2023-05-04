@@ -70,11 +70,15 @@ class MayaAlembicBaked(MayaProduct):
         asset = self.get_asset()
         utils.search_and_replace("_mshShape", "_msh")
 
-        meshes_group = utils.cmds.ls("msh_grp", l=True)
-        bake_output = asset.get_bake_output_set_name()
-        if meshes_group and meshes_group[0] not in utils.list_set_content(bake_output):
-            utils.add_objects_to_set(meshes_group, bake_output)
-            worker.warning("msh_grp is not in in {}".format(bake_output))
+        try:
+            bake_output = asset.get_bake_output_set_name()
+        except AttributeError:
+            pass
+        else:
+            meshes_group = utils.cmds.ls("msh_grp", l=True)
+            if meshes_group and meshes_group[0] not in utils.list_set_content(bake_output):
+                utils.add_objects_to_set(meshes_group, bake_output)
+                worker.warning("msh_grp is not in in {}".format(bake_output))
 
         utils.clean_shape_names()
         utils.match_shapes_namespaces_with_transforms()
