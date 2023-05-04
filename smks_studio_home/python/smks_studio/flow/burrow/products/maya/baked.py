@@ -67,6 +67,15 @@ class MayaAlembicBaked(MayaProduct):
         super().pre_configure_scene(job, worker)
         # Reap references to allow renaming of object
         utils.reap_references(rmv_namespace=False)
+        asset = self.get_asset()
+        utils.search_and_replace("_mshShape", "_msh")
+
+        meshes_group = utils.cmds.ls("msh_grp")
+        bake_output = asset.get_bake_output_set_name()
+        if meshes_group and meshes_group[0] not in utils.list_set_content(bake_output):
+            utils.add_objects_to_set(meshes_group, bake_output)
+            worker.warning("msh")
+
         utils.clean_shape_names()
         utils.match_shapes_namespaces_with_transforms()
     
@@ -512,6 +521,7 @@ class MayaActorSetBaked(MayaActorAnimBaked):
 
         worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+        source.get_context_node().on_maya_load()
         self.pre_configure_scene(job, worker)
         root = maya_utils.reference_roots(namespace)
         if not root:
@@ -534,7 +544,6 @@ class MayaActorSetBaked(MayaActorAnimBaked):
     def export(self):
         from smks_studio.utils.file import file_modification_date
         self.link_to_set()
-        self.main_source.get().get_context_node().on_maya_load()
         for set_alembic in self.set_alembics.mapped_items():
             set_alembic.file.add_to_versioning()
             set_alembic.export()

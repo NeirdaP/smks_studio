@@ -245,7 +245,13 @@ class SmksDialogPage(SmksFlowPage):
         """
         Callback for dialog buttons triggering
         """
-        result = self.session.cmds.Flow.call(action_oid, method_name, [button_text], dict())
+        try:
+            result = self.session.cmds.Flow.call(action_oid, method_name, [button_text], dict())
+        except Exception as e:
+            import traceback
+            print(traceback)
+            logging.getLogger("kabaret.smks_studio.action").error(str(e))
+            return
         result = result or {}
 
         # Default result management

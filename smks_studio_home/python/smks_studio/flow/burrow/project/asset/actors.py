@@ -526,6 +526,23 @@ class MayaActor(MayaProduct):
         self.repath_textures_to_low(worker)
         utils.clean_shape_names()
 
+        homonyms = utils.find_homonyms()
+        if homonyms:
+            print(homonyms)
+            worker.warning("Some homonyms has been found:\n\t* {}".format("\n\t* ".join(homonyms)))
+
+        cleaned = utils.check_histories()
+        for object in cleaned:
+            if "rig" not in self.get_task().name().lower():
+                cleaned = utils.clean_histories(cleaned)
+                worker.warning("{} has multiple shapes and has been cleaned !".format(object))
+            else:
+                worker.warning("{} has multiple shapes !".format(object))
+
+        cleaned = utils.clean_weird_transforms()
+        for object in cleaned:
+            worker.warning("{}'s name is weird and has been deleted !".format(object))
+
         if isinstance(self._asset, Asset):
             # Remove Pose Output content
             utils.cmds.delete(utils.list_set_content(
