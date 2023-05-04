@@ -392,6 +392,8 @@ class KabaretAssemblyController(controller.AssemblyController):
             path = make_smart_path(input.get_direct_read_path())
             if path.replace('\\', '/') != utils.reference_path(ref).replace('\\', '/'):
                 new_nodes = utils.change_reference(ref, path)
+            else:
+                return
             self._work.file.notify_dependency(path, input)
 
         new_nodes = utils.cmds.ls(new_nodes, type="transform")
