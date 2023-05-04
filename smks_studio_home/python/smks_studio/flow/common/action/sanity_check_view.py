@@ -1,4 +1,5 @@
 from qtpy import QtWidgets, QtGui, QtCore
+from smks_studio.flow.common.action.maya_client_actions import SanityChecksAction
 
 
 class UIColors:
@@ -87,7 +88,10 @@ class SanityUI(QtWidgets.QDialog):
     def _refresh_log(self):
         selected_widget = self.get_selected()
         if selected_widget:
-            self.sanity_log_list.log_canvas.setText(selected_widget.existing_log)
+            if selected_widget.return_log is not None:
+                self.sanity_log_list.log_canvas.setText(str(selected_widget.return_log))
+            else:
+                self.sanity_log_list.log_canvas.setText(selected_widget.description_log)
 
 
 class SanityTreeList(QtWidgets.QWidget):
@@ -132,7 +136,8 @@ class SanityTreeList(QtWidgets.QWidget):
             for check in check_list:
                 for check_name, check_info in check.items():
                     check_item = QtWidgets.QTreeWidgetItem(category_item, [check_name])
-                    check_item.existing_log = check_info[1]
+                    check_item.description_log = check_info[1]
+                    check_item.return_log = None
                     check_item.setFont(0, UIFonts.check_font)
                     check_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
                     self.sanity_ui.checkbox_actor[check_item] = check_info[0]

@@ -816,7 +816,7 @@ class SanityChecksAction(SmksAction):
     _context = flow.Parent()
     _work = flow.Parent(2)
 
-    def __init__(self, parent, name, ):
+    def __init__(self, parent, name):
         super().__init__(parent, name)
         from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
         from smks_studio.flow.common.action import sanity_check_model as SCModel
@@ -824,22 +824,23 @@ class SanityChecksAction(SmksAction):
 
         self.maya_window = find_main_window()
         self.SCView = SCView
-
         self.to_check = SCModel.filtered_check_list(self._work.get_sanity_check())
         self.sanity_ui = None
 
     def _checks_exec(self):
-        for checkbox, function_call in self.sanity_ui.checkbox_actor.items():
-            if checkbox.checkState(0) == QtCore.Qt.Checked:
-                function_call()
+        for check_item, function_call in self.sanity_ui.checkbox_actor.items():
+            if check_item.checkState(0) == QtCore.Qt.Checked:
+                check_item.return_log = function_call()
+
+    def button_connect(self):
+        self.sanity_ui.run_checks.clicked.connect(self._on_button_clicked)
 
     def run(self, button):
         self.sanity_ui = self.SCView.SanityUI(self.to_check, self.maya_window)
 
-        self.sanity_ui.run_checks.clicked.connect(self._on_button_clicked)
+        self.button_connect()
 
         self.sanity_ui.show()
-        # self.sanity_ui.setFixedSize(self.sanity_ui.size())
 
     def _on_button_clicked(self):
         self._checks_exec()
