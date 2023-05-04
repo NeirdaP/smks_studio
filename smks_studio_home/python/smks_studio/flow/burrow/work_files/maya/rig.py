@@ -5,7 +5,8 @@
 from kabaret import flow
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import AddToPosingOutputAction, AddToAdditionalOutputAction, \
-    RemoveFromPosingOutputAction, RemoveFromAdditionalOutput, AddToBakeOutputAction, RemoveFromBakeOutputAction, MayaContext
+    RemoveFromPosingOutputAction, RemoveFromAdditionalOutput, AddToBakeOutputAction, RemoveFromBakeOutputAction, \
+    MayaContext, SanityChecksAction
 
 
 class MayaRigContext(MayaContext):
@@ -56,5 +57,10 @@ class MayaRigWork(MayaWork):
         group = ("rig_root_grp", "msh_grp")
         return maya_utils.make_transforms("|".join(group))
 
-
+    def get_sanity_check(self):
+        return ["Sets Output",
+                "Homonyms",
+                "Hierarchy",
+                "Controller",
+                "Rotate order"]
 
