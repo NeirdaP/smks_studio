@@ -29,7 +29,8 @@ from smks_studio.flow.common.task import TaskStatusValue
 from smks_studio.flow.common.task import UpdateFromProdTracker, STATUS_DONE
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.common.task.tasks import CopyAssetsAction
-from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, AddTask, TaskTypes
+from smks_studio.flow.common.task.tasks import Tasks, AddTask, TaskTypes
+from smks_studio.flow.common.entity import Entity, EntityWithMontage
 from smks_studio.flow.burrow.project.shot.groom import GroomShotTask
 
 from .anim import AnimTask
@@ -39,7 +40,6 @@ from .lighting import BlenderLightingTask, MayaLightingTask, MayaPreLightingTask
 from .lighting import ConfoAnimTask
 from .polish import PolishTask
 from .shot_task import ShotProductTask, WhichToSend, BurninOptions
-from ..entity import EntityWithMontage
 
 
 class ShotTasks(Tasks):

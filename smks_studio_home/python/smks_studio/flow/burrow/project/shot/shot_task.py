@@ -12,10 +12,12 @@ import datetime
 from kabaret import flow
 from smks_kabaret.flow import SmksAction, SmksMap
 from smks_kabaret.utils import copy_child
+from smks_studio.flow.common.task.input import CastingInputs
 
+from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, BaseInput
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
 from smks_studio.flow.common.file.video import Video
-from smks_studio.flow.common.task.input import CastingInputs
+from smks_studio.flow.common.file.path import FileMixin, FolderMixin
 
 from smks_studio.flow.common.task.product_task import ProductTask
 

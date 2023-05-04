@@ -810,6 +810,36 @@ class SetStatusToWipAction(SmksAction):
         self._context.status.set(self.root().project().admin.task_statuses.work_in_progress.get().upper())
 
 
+class SanityChecksShadingAction(SmksAction):
+    ICON = "safety_helmet"
+    _context = flow.Parent()
+
+    def run(self, button):
+        from smks_studio.flow.common.action import sanity_checks_shading as SCS
+
+        SCS.sanity_checks_shading_V01()
+
+
+class SanityChecksRigAction(SmksAction):
+    ICON = "safety_helmet"
+    _context = flow.Parent()
+
+    def run(self, button):
+        from smks_studio.flow.common.action import sanity_checks_rig as SCR
+
+        SCR.sanity_checks_rig()
+
+
+class SanityChecksModAction(SmksAction):
+    ICON = "safety_helmet"
+    _context = flow.Parent()
+
+    def run(self, button):
+        from smks_studio.flow.common.action import sanity_checks_modeling as SCM
+
+        SCM.sanity_checks_modeling_V03()
+
+
 class MayaContext(flow.Object):
     _work = flow.Parent()
     ICON = 'maya_tools'
@@ -1323,7 +1353,6 @@ class ExportVRayAttributesToAsset(flow.Action):
 
 
 class UseCurrentSceneAsWorkAction(flow.Action):
-
     ICON = "reset"
     CANCEL, OK = "No Don't Do That !", "Yes I Want !"
 

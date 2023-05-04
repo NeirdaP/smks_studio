@@ -726,6 +726,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
 
     def __init__(self, parent, name):
         super(SmksMap, self).__init__(parent, name)
+        self._logger = None
         try:
             monkey_override = self.root().project().get_object_monkey_patch(self)
         except Exception as e:
@@ -739,6 +740,19 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
                 except Exception:
                     import traceback
                     traceback.print_exc()
+
+    @property
+    def logger(self):
+        """
+        property which return a logger with a name depending on the module
+        :rtype: logging.Logger
+        """
+        if not self._logger:
+            module = self.__module__
+            self._logger = logging.getLogger(
+                "kabaret." + module
+            )
+        return self._logger
 
     def _item_cmp(self, name1, name2):
         return name1.__cmp__(name2)
@@ -1048,9 +1062,10 @@ def _smks_ref(ref_type):
                 try:
                     self.source_object = root._mng.get_object(source_oid)
                 except (flow.MissingChildError, flow.MissingRelationError):
-                    logging.getLogger("kabaret.smks_studio.flow").warning("The reference %s does not exist anymore" %
-                                                                          source_oid)
-                    self.set(None)
+                    logging.getLogger("kabaret.smks_studio.flow").debug(
+                        "The reference %s does not exist anymore" % source_oid
+                    )
+                    return None
 
             return self.source_object
 

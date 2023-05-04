@@ -584,7 +584,8 @@ class ClearInputs(SmksAction):
 
 
 class Inputs(SmksMap, FolderMixin):
-    _task = flow.Parent()
+    _entity = flow.Parent(3)  # type: Entity
+    _task = flow.Parent()  # type: ProductTask
 
     ICON = "input"
 
