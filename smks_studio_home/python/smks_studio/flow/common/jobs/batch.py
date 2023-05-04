@@ -218,10 +218,10 @@ class BatchItem(SmksObject):
 
     def get_icon_ref(self):
         status_to_icon = {
-            'WAIT' : 'INV',
-            'WIP' : 'WIP',
-            'DONE' : 'DONE',
-            'OOP' : 'OOP',
+            'WAIT': 'INV',
+            'WIP': 'WIP',
+            'DONE': 'DONE',
+            'OOP': 'OOP',
             'ERR': 'ERR'
         }
         icon = status_to_icon.get(self.status.get())

@@ -994,8 +994,8 @@ class SingleRunningJobs(Jobs):
         if not self.ALLOW_MULTIPLE_RUNNING and not force and self.running_job.get() \
                 and self.running_job.get().is_running():
             raise RuntimeError(
-                "Cannot run a new Job when another is currently running (ALLOW_MULTIPLE_RUNNING={}, running_job={})".format(
-                    self.ALLOW_MULTIPLE_RUNNING, self.running_job))
+                "Cannot run a new Job when another is currently running (running_job={})".format(
+                    self.ALLOW_MULTIPLE_RUNNING, self.running_job.pid.get()))
         job = super(SingleRunningJobs, self).create_job(show_console, force)
         return job
 

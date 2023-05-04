@@ -482,6 +482,7 @@ def save_scene(scene_filename='', messager=None):
         else:
             break
         attempt = attempt + 1
+    messager("End save !")
     if attempt >= 3:
         cmds.file(save=True, force=True)
 
@@ -1557,9 +1558,9 @@ def merge_alembic(alembic_path, merge_list, worker=None):
             found = True
             for source, destination in data_dict["connections"][obj].items():
                 cmds.connectAttr(source, destination, force=True)
-                print("connected {} to {}".format(source, destination))
+                # print_message("connected {} to {}".format(source, destination))
         if not found:
-            print("no connection of {} found, skipping".format(obj))
+            print_message("no connection of {} found, skipping".format(obj))
 
     if cmds.objExists(temp_node):
         cmds.delete(temp_node)
@@ -3382,7 +3383,8 @@ def check_histories():
             continue
         shapes = cmds.listRelatives(transform, shapes=True) or []
         if len(shapes) > 1 and not any(("Orig" in shape or "Deformed" in shape) for shape in shapes):
-            cleaned.append(transform)
+            if not all("nurbs" in cmds.nodeType(shape) for shape in shapes):
+                cleaned.append(transform)
     return cleaned
 
 

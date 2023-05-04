@@ -343,8 +343,13 @@ class MayaActor(MayaProduct):
         if self.should_reap_references():
             self.reap_references(worker)
             asset = self.get_asset()
+
             utils.search_and_replace("_mshShape", "_msh")
-            utils.add_objects_to_set(utils.cmds.ls("msh_grp"), asset.get_bake_output_set_name())
+            meshes_group = utils.cmds.ls("msh_grp", l=True)
+            bake_output = asset.get_bake_output_set_name()
+            if meshes_group and meshes_group[0] not in utils.list_set_content(bake_output):
+                utils.add_objects_to_set(meshes_group, bake_output)
+                worker.warning("msh_grp is not in in {}".format(bake_output))
 
         remove_all_anim_curves()
 
