@@ -832,13 +832,10 @@ class SanityChecksAction(SmksAction):
             if check_item.checkState(0) == QtCore.Qt.Checked:
                 check_item.return_log = function_call()
 
-    def button_connect(self):
-        self.sanity_ui.run_checks.clicked.connect(self._on_button_clicked)
-
     def run(self, button):
         self.sanity_ui = self.SCView.SanityUI(self.to_check, self.maya_window)
 
-        self.button_connect()
+        self.sanity_ui.run_checks.clicked.connect(self._on_button_clicked)
 
         self.sanity_ui.show()
 
