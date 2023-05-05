@@ -571,6 +571,7 @@ class MayaWork(Work):
                 "Triangle",
                 "Ngon",
                 "Stars",
+                "Intermediate Shape",
                 "Controller",
                 "Rotate order"]
 

@@ -344,7 +344,8 @@ class MayaModWork(MayaWork):
                 "Shapes Names",
                 "Triangle",
                 "Ngon",
-                "Stars"]
+                "Stars",
+                "Intermediate Shape"]
 
 
 class ModTaskTracker(TaskTracker):
