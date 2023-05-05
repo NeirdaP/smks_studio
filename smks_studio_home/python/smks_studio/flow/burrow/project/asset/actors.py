@@ -536,13 +536,20 @@ class MayaActor(MayaProduct):
             print(homonyms)
             worker.warning("Some homonyms has been found:\n\t* {}".format("\n\t* ".join(homonyms)))
 
-        cleaned = utils.check_histories()
-        for object in cleaned:
-            if "rig" not in self.get_task().name().lower():
-                cleaned = utils.clean_histories(cleaned)
-                worker.warning("{} has multiple shapes and has been cleaned !".format(object))
-            else:
-                worker.warning("{} has multiple shapes !".format(object))
+        asset = self.get_asset()
+
+        try:
+            bake_output = asset.get_bake_output_set_name()
+        except AttributeError:
+            pass
+        else:
+            cleaned = utils.check_histories(utils.list_set_content(bake_output, all_descendants=True))
+            for object in cleaned:
+                if "rig" not in self.get_task().name().lower():
+                    cleaned = utils.clean_histories(cleaned)
+                    worker.warning("{} has multiple shapes and has been cleaned !".format(object))
+                else:
+                    worker.warning("{} has multiple shapes !".format(object))
 
         cleaned = utils.clean_weird_transforms()
         for object in cleaned:
