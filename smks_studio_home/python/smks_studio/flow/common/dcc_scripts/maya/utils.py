@@ -1388,6 +1388,38 @@ def ensure_object_visible(object):
         long_obj = long_obj.rsplit("|", 1)[0]
 
 
+def _fill_pivot_data(transform, transform_real_name, data_dict):
+    for axis in ("X", "Y", "Z"):
+        for attr in ("scalePivot", "rotatePivot"):
+            plug = "{}.{}{}".format(transform, attr, axis)
+            if cmds.listConnections(plug, s=True, d=False):
+                continue
+            value = cmds.getAttr(plug)
+            plug_real_name = plug.split("|")[-1]
+            data_dict["transforms"][transform_real_name][plug_real_name] = value
+
+
+def _fill_visibility_data(transform, transform_real_name, data_dict):
+    plug = "{}.v".format(transform)
+    if cmds.listConnections(plug, s=True, d=False):
+        return
+    value = cmds.getAttr(plug)
+    plug_real_name = plug.split("|")[-1]
+    data_dict["transforms"][transform_real_name][plug_real_name] = value
+
+
+def _fill_xform_data(transform, transform_real_name, data_dict):
+    for attr in ("t", "r", "s"):
+        for axis in ("x", "y", "z"):
+            plug = "{}.{}{}".format(transform, attr, axis)
+            # Skip if they have connections from the alembic node
+            if cmds.listConnections(plug, s=True, d=False):
+                continue
+            value = cmds.getAttr(plug)
+            plug_real_name = plug.split("|")[-1]
+            data_dict["transforms"][transform_real_name][plug_real_name] = value
+
+
 def merge_alembic(alembic_path, merge_list, worker=None):
     """
     Merges the given alembic to the given objects
@@ -1514,23 +1546,13 @@ def merge_alembic(alembic_path, merge_list, worker=None):
     # Get all transforms data
     for transform in transforms:
         transform_real_name = transform.split("|")[-1]
-        for attr in ("t", "r", "s"):
-            for axis in ("x", "y", "z"):
-                plug = "{}.{}{}".format(transform, attr, axis)
-                # Skip if they have connections from the alembic node
-                if cmds.listConnections(plug, s=True, d=False):
-                    continue
-                value = cmds.getAttr(plug)
-                plug_real_name = plug.split("|")[-1]
-                data_dict["transforms"][transform_real_name][plug_real_name] = value
+        _fill_xform_data(transform, transform_real_name, data_dict)
 
         # Get Visibility
-        plug = "{}.v".format(transform)
-        if cmds.listConnections(plug, s=True, d=False):
-            continue
-        value = cmds.getAttr(plug)
-        plug_real_name = plug.split("|")[-1]
-        data_dict["transforms"][transform_real_name][plug_real_name] = value
+        _fill_visibility_data(transform, transform_real_name, data_dict)
+
+        # Get Pivot
+        _fill_pivot_data(transform, transform_real_name, data_dict)
 
     # Remove all nodes imported by the alembic
 
@@ -3413,7 +3435,7 @@ def clean_histories(objects):
 
     for o in objects:
         try:
-            cleaned.append(cmds.bakePartialHistory(o, prePostDeformers=True))
+            cleaned.append(cmds.ls(cmds.bakePartialHistory(o, prePostDeformers=True), l=True)[0])
         except RuntimeError as e:
             print(e)
 
@@ -3431,9 +3453,13 @@ def clean_weird_transforms():
     return cleaned
 
 
-def find_homonyms():
+def find_homonyms(objects=None):
     homonyms = []
-    for transform in cmds.ls(type="transform"):
+    if not objects:
+        objects = cmds.ls(type="transform", sn=True)
+    else:
+        objects = cmds.ls(objects, sn=True)
+    for transform in objects:
         if '|' in transform:
             homonyms.append(transform)
     return homonyms
