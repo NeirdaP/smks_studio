@@ -22,7 +22,7 @@ def filtered_check_list(sanity_checks_for_section):
             {"Ngon": [ngon_fnc, "Description :\nCheck for any Ngons in the objects that are marked for export."]},
             {"Stars": [stars_fnc, "Description :\nCheck for any stars (vertex with 6 connections or more) in the objects that are marked for export."]},
             {"Intermediate Shape": [intermediate_shape_fnc, "Description :\nCheck existence of intermediate shape."]},
-            {"Ghost Shapes": [select_ghost_shapes, "Description: \nCheck for shape nodes in the output set that doesn't have any connections."]}
+            {"Ghost Shapes": [select_ghost_shapes, "Description :\nCheck for shape nodes in the output set that doesn't have any connections."]}
         ],
         "Rig": [
             {"Controller": [all_controller_in_at_least_one_set_fnc, "Description :\nCheck if all controllers are present in at least one set."]},
