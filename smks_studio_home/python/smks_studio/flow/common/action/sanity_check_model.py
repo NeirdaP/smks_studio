@@ -241,7 +241,7 @@ def ghost_shapes():
 
     selection = cmds.ls(transforms=True)
     obj_in_set = list()
-    ghost_shapes = list()
+    ghost_shapes_list = list()
 
     for obj in selection:
         if cmds.sets(obj, anyMember="*_output"):
@@ -251,14 +251,14 @@ def ghost_shapes():
         shapes = cmds.listRelatives(obj, shapes=True)
         for shape in shapes:
             if cmds.listConnections(shape, connections=True) is None:
-                ghost_shapes.append(shape)
+                ghost_shapes_list.append(shape)
 
-    if ghost_shapes:
-        for shape in ghost_shapes:
+    if ghost_shapes_list:
+        for shape in ghost_shapes_list:
             ghost_set.add(shape)
         return "Check KO :\nList of ghost shape{s} :\n{shapes}".format(
-            s="s" if len(ghost_shapes) > 1 else "",
-            shapes=ghost_shapes
+            s="s" if len(ghost_shapes_list) > 1 else "",
+            shapes=ghost_shapes_list
         )
     else:
         pm.delete(ghost_set)
