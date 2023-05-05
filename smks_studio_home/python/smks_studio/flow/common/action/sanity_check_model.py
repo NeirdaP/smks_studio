@@ -77,22 +77,15 @@ def sets_output_fnc():
     """
     Check for existing and valid at least sets output.
     """
-    from smks_studio.flow.burrow.project.asset.rig import MayaPosingOutputAlembic
-    from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic
-    from smks_studio.flow.burrow.project.asset.rig import RigModAlembic
+    set_output_name = "*_output"
+    set_output = cmds.ls(set_output_name)
 
-    output_set_name = ['*' + MayaPosingOutputAlembic.SET_SUFFIX,
-                       '*' + MayaAdditionalOutputAlembic.SET_SUFFIX,
-                       '*' + RigModAlembic.SET_SUFFIX]
-    result = 1
-    for name in output_set_name:
-        check = check_set_output(name)
-        if check > 0:
+    if set_output:
+        set_size = cmds.sets(set_output_name, query=True, size=True)
+        if set_size >= 1:
             return "Check OK"
         else:
-            result *= check
-    if result == 0:
-        return "Check KO :\nOutput set is empty"
+            return "Check KO :\nOutput set is empty"
     else:
         return "Check KO :\nOutput set doesn't exist"
 
