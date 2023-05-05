@@ -3,10 +3,10 @@ from smks_studio.flow.burrow.work_files.shading import InitializeShadingAction
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import AddToRenderActorAction, RemoveFromRenderActorAction, \
     SanityChecksShadingAction, AddToBifrostOutputAction, RemoveFromBifrostOutputAction
-from .lighting import MayaLightingContext
+from .render import MayaRenderContext
 
 
-class MayaShadingContext(MayaLightingContext):
+class MayaShadingContext(MayaRenderContext):
     add_to_render_actor = flow.Child(AddToRenderActorAction)
     remove_from_render_actor = flow.Child(RemoveFromRenderActorAction)
     add_to_bifrost_output = flow.Child(AddToBifrostOutputAction)

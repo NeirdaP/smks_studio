@@ -842,7 +842,9 @@ class SanityChecksModAction(SmksAction):
 
 class MayaContext(flow.Object):
     _work = flow.Parent()
+
     ICON = 'maya_tools'
+    PARTIAL_LOAD = True
 
     _parent = flow.Parent()  # type: Task|Work
     status = SmksRelative().ui(hidden=True)
@@ -892,7 +894,12 @@ class MayaContext(flow.Object):
             except AttributeError:
                 file_path = work.path()
 
-            maya_utils.open_scene(file_path, loadReferenceDepth="topOnly")
+            if self.__class__.PARTIAL_LOAD:
+                maya_utils.open_scene(file_path, loadReferenceDepth="topOnly")
+
+            else:
+                maya_utils.open_scene(file_path)
+
 
         try:
             self._parent.on_maya_load()

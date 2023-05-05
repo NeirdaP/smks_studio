@@ -6,6 +6,7 @@ import datetime
 import logging
 import os
 import re
+import tempfile
 from math import floor
 from collections import defaultdict
 
@@ -448,30 +449,29 @@ def current_scene_name():
 
 
 def save_scene(scene_filename='', messager=None):
+    import shutil
+
     messager = messager or print_message
 
+    file_path = scene_filename or cmds.file(q=True, sn=True)
+    tmp_local_file = os.path.join(tempfile.gettempdir(), os.path.basename(file_path))
+
     try:
-        os.makedirs(os.path.dirname(scene_filename))
+        os.makedirs(os.path.dirname(file_path))
     except OSError:
         pass
-    if scene_filename:
-        ext = scene_filename.rsplit('.', 1)[-1]
-        if ext not in ('ma', 'mb'):
-            scene_filename = scene_filename + ".ma"
-        if os.path.abspath(scene_filename) != os.path.abspath(cmds.file(q=True, sn=True)):
-            cmds.file(rename=scene_filename)
+    cmds.file(rename=tmp_local_file)
 
-    file_path = scene_filename or cmds.file(q=True, sn=True)
     clean_maya_covid()
 
     attempt = 0
     while attempt < 3:
         try:
             if file_path.endswith('.ma'):
-                messager('Saving ascii scene %r' % file_path)
+                messager('Saving ascii scene %r' % tmp_local_file)
                 cmds.file(save=True, force=True, type="mayaAscii")
             else:
-                messager('Saving binary scene %r' % file_path)
+                messager('Saving binary scene %r' % tmp_local_file)
                 cmds.file(save=True, force=True, type="mayaBinary")
         except Exception as e:
             messager("Error when saving %r" % e)
@@ -482,9 +482,13 @@ def save_scene(scene_filename='', messager=None):
         else:
             break
         attempt = attempt + 1
-    messager("End save !")
+
     if attempt >= 3:
         cmds.file(save=True, force=True)
+
+    cmds.file(rename=file_path)
+    shutil.move(tmp_local_file, file_path)
+    messager("End save !")
 
 
 def set_export_extra_attributes(object_list, messager=None):
@@ -1412,7 +1416,7 @@ def merge_alembic(alembic_path, merge_list, worker=None):
     for obj in merge_list:
         merge_list_with_shapes.append(obj)
         if cmds.objectType(obj) == "transform":
-            shapes = cmds.listRelatives(obj, s=True)
+            shapes = cmds.listRelatives(obj, s=True, type="mesh")
             for shape in shapes:
                 if shape not in merge_list:
                     merge_list_with_shapes.append(shape)
@@ -1492,6 +1496,7 @@ def merge_alembic(alembic_path, merge_list, worker=None):
             if source_points_array.length() != destination_points_array.length():
                 worker.warning("WARNING: Vertex count of alembic is not matching render actor for '{}'"
                                "You may find unexpected results for this mesh".format(obj))
+                continue
             try:
                 destination_mesh_fn.setPoints(source_points_array, om.MSpace.kObject)
             except RuntimeError as e:
@@ -1642,8 +1647,6 @@ def change_reference(ref_node, scene_path, loaded=True, messager=None):
     messager("%s %s" % (current_path, os.path.abspath(scene_path)))
     if current_path == os.path.abspath(scene_path):
         messager("\tReference is already from %s" % scene_path)
-        if not loaded:
-            cmds.file(unloadReference=ref_node)
         return
 
     file_type = "mayaAscii"
@@ -1652,16 +1655,22 @@ def change_reference(ref_node, scene_path, loaded=True, messager=None):
     elif scene_path.endswith('.mb'):
         file_type = "mayaBinary"
 
-    new_nodes = cmds.file(
+    if loaded:
+        new_nodes = cmds.file(
+            str(scene_path),
+            type=file_type,
+            loadReference=str(ref_node),
+            returnNewNodes=True,
+        )
+        return new_nodes
+
+    cmds.file(
         str(scene_path),
         type=file_type,
         loadReference=str(ref_node),
-        returnNewNodes=True,
+        loadReferenceDepth="none"
     )
-
-    if not loaded:
-        cmds.file(unloadReference=ref_node)
-    return new_nodes
+    return []
 
 
 def light_change_reference(ref_node, scene_path, messager=None):
@@ -1759,6 +1768,13 @@ def remove_all_references(messager=None):
     for path in ref_paths:
         node = cmds.referenceQuery(path, referenceNode=True)
         remove_reference(node, messager=messager)
+
+
+def get_all_references():
+    """
+    get all references in the scene
+    """
+    return cmds.ls(type="reference")
 
 
 def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload=False, messager=None):
@@ -3376,9 +3392,13 @@ def clean_maya_covid():
                 fp.writelines(user_content)
 
 
-def check_histories():
+def check_histories(objects=None):
     cleaned = []
-    for transform in cmds.ls(type="transform"):
+    if objects:
+        transforms = cmds.ls(objects, type="transform")
+    else:
+        transforms = cmds.ls(type="transform")
+    for transform in transforms:
         if transform.endswith("_guide") or "_crv" in transform:
             continue
         shapes = cmds.listRelatives(transform, shapes=True) or []
