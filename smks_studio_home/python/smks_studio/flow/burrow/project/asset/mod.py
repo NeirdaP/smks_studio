@@ -336,13 +336,20 @@ class MayaModWork(MayaWork):
         return self.file.get_valid_versions()
 
     def get_sanity_check(self):
+        """
+        List of all sanity check for Mod
+        """
         return ["Sets Output",
                 "Homonyms",
                 "Shapes Names",
                 "Triangle",
                 "Ngon",
                 "Stars",
+<<<<<<< HEAD
                 "Ghost Shapes"]
+=======
+                "Intermediate Shape"]
+>>>>>>> 5431a1349210f2919fcfdc906e22162df2152e97
 
 
 class ModTaskTracker(TaskTracker):

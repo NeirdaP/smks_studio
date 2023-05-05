@@ -3,6 +3,9 @@ import pymel.core as pm
 
 
 def filtered_check_list(sanity_checks_for_section):
+    """
+    Return the list of sanity check according to work
+    """
     to_check = {
         "Output": [
             {"Sets Output": [sets_output_fnc, "Description :\nCheck for existing and valid set output in the scene."]}
@@ -17,7 +20,11 @@ def filtered_check_list(sanity_checks_for_section):
             {"Triangle": [triangle_fnc, "Description :\nCheck for any triangles in the objects that are marked for export."]},
             {"Ngon": [ngon_fnc, "Description :\nCheck for any Ngons in the objects that are marked for export."]},
             {"Stars": [stars_fnc, "Description :\nCheck for any stars (vertex with 6 connections or more) in the objects that are marked for export."]},
+<<<<<<< HEAD
             {"Ghost Shapes": [select_ghost_shapes, "Description: \nCheck for shape nodes in the output set that doesn't have any connections."]}
+=======
+            {"Intermediate Shape": [intermediate_shape_fnc, "Description :\nCheck existence of intermediate shape."]},
+>>>>>>> 5431a1349210f2919fcfdc906e22162df2152e97
         ],
         "Rig": [
             {"Controller": [all_controller_in_at_least_one_set_fnc, "Description :\nCheck if all controllers are present in at least one set."]},
@@ -382,3 +389,26 @@ def root_group_fnc():
             else:
                 result = "Check KO :\n*{} isn't a root group".format(root_group_name)
     return result
+
+
+def intermediate_shape_fnc():
+    """
+    Check existence of intermediate shape
+    """
+    result = []
+    result_logger = "Check OK"
+    selection = cmds.ls( shapes=True )
+    for item in selection:
+        attr = item + ".intermediateObject"
+        if pm.getAttr(attr):
+            result.append(item)
+
+    nb_result = len(result)
+    if nb_result > 0:
+        result_logger = "Check KO :\nThere {is_are} {shape} intermediate shape{s} :\n".format(
+            is_are="are" if nb_result > 1 else "is",
+            shape=nb_result,
+            s="s" if nb_result > 1 else ""
+            )
+        result_logger = result_logger+str(result)
+    return result_logger
