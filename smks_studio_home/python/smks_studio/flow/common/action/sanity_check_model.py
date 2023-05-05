@@ -16,7 +16,8 @@ def filtered_check_list(sanity_checks_for_section):
         "Topology": [
             {"Triangle": [triangle_fnc, "Description :\nCheck for any triangles in the objects that are marked for export."]},
             {"Ngon": [ngon_fnc, "Description :\nCheck for any Ngons in the objects that are marked for export."]},
-            {"Stars": [stars_fnc, "Description :\nCheck for any stars (vertex with 6 connections or more) in the objects that are marked for export."]}
+            {"Stars": [stars_fnc, "Description :\nCheck for any stars (vertex with 6 connections or more) in the objects that are marked for export."]},
+            {"Ghost Shapes": [select_ghost_shapes, "Description: \nCheck for shape nodes in the output set that doesn't have any connections."]}
         ],
         "Rig": [
             {"Controller": [all_controller_in_at_least_one_set_fnc, "Description :\nCheck if all controllers are present in at least one set."]},
@@ -233,6 +234,38 @@ def stars_fnc():
             star=star_number,
             s="s" if star_number > 1 else ""
             )
+
+
+def select_ghost_shapes():
+    """
+    Check for shape nodes that doesn't have any connections.
+    """
+    ghost_set = new_set("check_ghost_shape")
+
+    selection = cmds.ls(transforms=True)
+    obj_in_set = list()
+    ghost_shapes = list()
+
+    for obj in selection:
+        if cmds.sets(obj, anyMember="*_output"):
+            obj_in_set.append(obj)
+
+    for obj in obj_in_set:
+        shapes = cmds.listRelatives(obj, shapes=True)
+        for shape in shapes:
+            if cmds.listConnections(shape, connections=True) is None:
+                ghost_shapes.append(shape)
+
+    if ghost_shapes:
+        for shape in ghost_shapes:
+            ghost_set.add(shape)
+        return "Check KO :\nList of ghost shape{s} :\n{shapes}".format(
+            s="s" if len(ghost_shapes) > 1 else "",
+            shapes=ghost_shapes
+        )
+    else:
+        pm.delete(ghost_set)
+        return "Check OK"
 
 
 def rig_hierarchy_fnc():
