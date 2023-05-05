@@ -109,6 +109,10 @@ class BakeJob(MayaLocalJob):
         for input in self._task.inputs.mapped_items():
             if isinstance(input, AssetActorInput):
                 actor = input.actor.get_actor()
+                input_path = input.file_path()
+                if not input_path:
+                    worker.warning("Cannot find reference of {}".format(input.namespace.get()))
+                    continue
                 if isinstance(actor, MayaSetActor):
                     maya_utils.load_reference(
                         input.namespace.get(), loadReferenceDepth="topOnly", messager=worker.message
