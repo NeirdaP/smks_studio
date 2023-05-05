@@ -6,6 +6,7 @@ def filtered_check_list(sanity_checks_for_section):
     """
     Return the list of sanity check according to work
     """
+    result = {}
     to_check = {
         "Output": [
             {"Sets Output": [sets_output_fnc, "Description :\nCheck for existing and valid set output in the scene."]}
@@ -20,18 +21,14 @@ def filtered_check_list(sanity_checks_for_section):
             {"Triangle": [triangle_fnc, "Description :\nCheck for any triangles in the objects that are marked for export."]},
             {"Ngon": [ngon_fnc, "Description :\nCheck for any Ngons in the objects that are marked for export."]},
             {"Stars": [stars_fnc, "Description :\nCheck for any stars (vertex with 6 connections or more) in the objects that are marked for export."]},
-<<<<<<< HEAD
-            {"Ghost Shapes": [select_ghost_shapes, "Description: \nCheck for shape nodes in the output set that doesn't have any connections."]}
-=======
             {"Intermediate Shape": [intermediate_shape_fnc, "Description :\nCheck existence of intermediate shape."]},
->>>>>>> 5431a1349210f2919fcfdc906e22162df2152e97
+            {"Ghost Shapes": [select_ghost_shapes, "Description: \nCheck for shape nodes in the output set that doesn't have any connections."]}
         ],
         "Rig": [
             {"Controller": [all_controller_in_at_least_one_set_fnc, "Description :\nCheck if all controllers are present in at least one set."]},
             {"Rotate order": [check_rotate_order_fnc, "Description :\nCheck for all controllers if there are not keyable or locked but visible in the channel box."]}
         ]
     }
-    result = {}
     for check_type in to_check:
         list_sanity = []
         for index in range(len(to_check[check_type])):

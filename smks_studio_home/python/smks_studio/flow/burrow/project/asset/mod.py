@@ -345,11 +345,8 @@ class MayaModWork(MayaWork):
                 "Triangle",
                 "Ngon",
                 "Stars",
-<<<<<<< HEAD
+                "Intermediate Shape",
                 "Ghost Shapes"]
-=======
-                "Intermediate Shape"]
->>>>>>> 5431a1349210f2919fcfdc906e22162df2152e97
 
 
 class ModTaskTracker(TaskTracker):
