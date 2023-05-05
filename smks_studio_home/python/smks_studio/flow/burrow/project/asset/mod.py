@@ -336,6 +336,9 @@ class MayaModWork(MayaWork):
         return self.file.get_valid_versions()
 
     def get_sanity_check(self):
+        """
+        List of all sanity check for Mod
+        """
         return ["Sets Output",
                 "Homonyms",
                 "Shapes Names",

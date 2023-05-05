@@ -560,10 +560,14 @@ class MayaWork(Work):
         return self._task.get_settings().maya.as_dict()
 
     def get_sanity_check(self):
+        """
+        List of all sanity check
+        """
         return ["Sets Output",
                 "Homonyms",
                 "Shapes Names",
                 "Hierarchy",
+                "Root group",
                 "Triangle",
                 "Ngon",
                 "Stars",

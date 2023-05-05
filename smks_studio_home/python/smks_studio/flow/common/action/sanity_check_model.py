@@ -3,6 +3,9 @@ import pymel.core as pm
 
 
 def filtered_check_list(sanity_checks_for_section):
+    """
+    Return the list of sanity check according to work
+    """
     to_check = {
         "Output": [
             {"Sets Output": [sets_output_fnc, "Description :\nCheck for existing and valid set output in the scene."]}
