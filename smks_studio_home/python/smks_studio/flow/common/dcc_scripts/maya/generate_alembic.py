@@ -36,13 +36,14 @@ def export_alembic(alembic_filepath, objects_list, start=0, end=0, root=True, me
 
     cmd = "-file {} -frameRange {} {} -uvWrite -worldSpace -writeVisibility -dataFormat ogawa".format(tmp_path, start, end)
     cmd += " -attrPrefix smks_ "
+    selection = []
+
     if root:
         for obj in objects_list:
             cmd += "-root {} ".format(obj)
     else:
         # Get shapes as selection export will only take the given object and above,
         # ignoring its shape if it has one shape
-        selection = []
         for obj in objects_list:
             shapes = cmds.listRelatives(obj, s=True)
             if shapes:
@@ -53,7 +54,7 @@ def export_alembic(alembic_filepath, objects_list, start=0, end=0, root=True, me
         cmds.select(selection, r=True)
         cmd += "-selection "
 
-    if not objects_list:
+    if not objects_list and not selection:
         raise RuntimeError("Cannot find any objects to bake")
 
     messenger("Bake of {} objects from frame {} to {}".format(len(objects_list), start, end))
