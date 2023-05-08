@@ -92,7 +92,7 @@ class MayaSetActor(MayaActor):
 
     def post_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import maya_functions
-        from smks_studio.flow.burrow.work_files.maya.anim import KabaretAssemblyController
+        from smks_studio.flow.burrow.work_files.maya.anim import AnimAssemblyController
         super().post_configure_scene(job, worker)
 
         # Here we switch all references to all available actors,
@@ -101,7 +101,7 @@ class MayaSetActor(MayaActor):
         worker.message("Switching all actor types to ensure reference edits are stored")
 
         references = maya_functions.get_reference(selection=False)
-        actors_manager = KabaretAssemblyController(self.get_task(), self.get_task().get_default_work())
+        actors_manager = AnimAssemblyController(self.get_task(), self.get_task().get_default_work())
         for ref in references:
 
             namespace = maya_functions.cmds.referenceQuery(ref, namespace=True)

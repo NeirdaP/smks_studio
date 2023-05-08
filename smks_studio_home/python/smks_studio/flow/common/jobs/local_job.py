@@ -448,7 +448,7 @@ class LocalJob(SmksObject):
             time.sleep(1)
             i = i + 1
         if i >= 5:
-            self.status.set(PythonLocalJob.CANCELLED_STATUS)
+            self.cancel()
             self.kill()
             if isinstance(self._jobs, SingleRunningJobs):
                 if self._jobs.running_job.get() == self:
@@ -995,7 +995,8 @@ class SingleRunningJobs(Jobs):
                 and self.running_job.get().is_running():
             raise RuntimeError(
                 "Cannot run a new Job when another is currently running (running_job={})".format(
-                    self.ALLOW_MULTIPLE_RUNNING, self.running_job.pid.get()))
+                    self.running_job.get().pid.get())
+            )
         job = super(SingleRunningJobs, self).create_job(show_console, force)
         return job
 

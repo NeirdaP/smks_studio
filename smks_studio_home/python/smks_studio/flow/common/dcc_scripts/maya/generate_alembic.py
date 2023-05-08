@@ -53,6 +53,9 @@ def export_alembic(alembic_filepath, objects_list, start=0, end=0, root=True, me
         cmds.select(selection, r=True)
         cmd += "-selection "
 
+    if not objects_list:
+        raise RuntimeError("Cannot find any objects to bake")
+
     messenger("Bake of {} objects from frame {} to {}".format(len(objects_list), start, end))
 
     messenger("Execute {}".format(cmd))

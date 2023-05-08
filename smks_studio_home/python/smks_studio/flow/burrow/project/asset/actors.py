@@ -344,12 +344,13 @@ class MayaActor(MayaProduct):
             self.reap_references(worker)
             asset = self.get_asset()
 
-            utils.search_and_replace("_mshShape", "_msh")
-            meshes_group = utils.cmds.ls("msh_grp", l=True)
-            bake_output = asset.get_bake_output_set_name()
-            if meshes_group and meshes_group[0] not in utils.list_set_content(bake_output):
-                utils.add_objects_to_set(meshes_group, bake_output)
-                worker.warning("msh_grp is not in in {}".format(bake_output))
+            if "rig" in self.get_task().name().lower():
+                utils.search_and_replace("_mshShape", "_msh")
+                meshes_group = utils.cmds.ls("msh_grp", l=True)
+                bake_output = asset.get_bake_output_set_name()
+                if meshes_group and meshes_group[0] not in utils.list_set_content(bake_output):
+                    utils.add_objects_to_set(meshes_group, bake_output)
+                    worker.warning("msh_grp is not in in {}".format(bake_output))
 
         remove_all_anim_curves()
 
@@ -530,13 +531,19 @@ class MayaActor(MayaProduct):
         self.clean_eyes()
         self.repath_textures_to_low(worker)
         utils.clean_shape_names()
+        asset = self.get_asset()
 
-        homonyms = utils.find_homonyms()
+        try:
+            export_set = self.export_set_name()
+        except AttributeError:
+            homonyms = utils.find_homonyms()
+        else:
+            print(export_set)
+            homonyms = utils.find_homonyms(utils.list_set_content(export_set, all_descendants=True))
         if homonyms:
             print(homonyms)
             worker.warning("Some homonyms has been found:\n\t* {}".format("\n\t* ".join(homonyms)))
 
-        asset = self.get_asset()
 
         try:
             bake_output = asset.get_bake_output_set_name()
@@ -544,11 +551,12 @@ class MayaActor(MayaProduct):
             pass
         else:
             cleaned = utils.check_histories(utils.list_set_content(bake_output, all_descendants=True))
-            for object in cleaned:
-                if "rig" not in self.get_task().name().lower():
-                    cleaned = utils.clean_histories(cleaned)
+            if "rig" not in self.get_task().name().lower():
+                cleaned = utils.clean_histories(cleaned)
+                for object in cleaned:
                     worker.warning("{} has multiple shapes and has been cleaned !".format(object))
-                else:
+            else:
+                for object in cleaned:
                     worker.warning("{} has multiple shapes !".format(object))
 
         cleaned = utils.clean_weird_transforms()
@@ -560,7 +568,6 @@ class MayaActor(MayaProduct):
             utils.cmds.delete(utils.list_set_content(
                 self._asset.get_posing_output_set_name())
             )
-
 
     def get_export_content(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils

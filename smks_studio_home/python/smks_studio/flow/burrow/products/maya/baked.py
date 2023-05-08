@@ -445,7 +445,10 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         meshes = self.get_meshes_to_bake()
         shot_range = self._task.get_shot().get_range_with_preroll()
-        abc.export_alembic(filepath, objects_list=meshes, start=shot_range[0], end=shot_range[1])
+        abc.export_alembic(
+            filepath, objects_list=meshes, start=shot_range[0], end=shot_range[1],
+            messenger=self.logger.info
+        )
 
 
 class MayaActorSetBaked(MayaActorAnimBaked):
