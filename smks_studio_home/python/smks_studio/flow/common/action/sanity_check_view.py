@@ -152,6 +152,7 @@ class SanityTreeList(QtWidgets.QWidget):
     def __init_ui(self):
         self.tree_list = QtWidgets.QTreeWidget()
         self.tree_list.setHeaderHidden(True)
+        self.tree_list.setFocusPolicy(QtCore.Qt.NoFocus)
         self.tree_list.setStyleSheet(
             """
             QTreeView {{
