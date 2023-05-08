@@ -249,9 +249,10 @@ def ghost_shapes():
 
     for obj in obj_in_set:
         shapes = cmds.listRelatives(obj, shapes=True)
-        for shape in shapes:
-            if cmds.listConnections(shape, connections=True) is None:
-                ghost_shapes_list.append(shape)
+        if shapes is not None and not shapes:
+            for shape in shapes:
+                if cmds.listConnections(shape, connections=True) is None:
+                    ghost_shapes_list.append(shape)
 
     if ghost_shapes_list:
         for shape in ghost_shapes_list:
