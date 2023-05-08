@@ -103,6 +103,7 @@ class BakeJob(MayaLocalJob):
 
     def run_job(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.set.set_dress import MayaSetActor
 
         worker.set_log_filename(self.get_log_filename())
 
