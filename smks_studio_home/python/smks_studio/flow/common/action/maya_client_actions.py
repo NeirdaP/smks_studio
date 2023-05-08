@@ -5,7 +5,7 @@ import os
 import kabaret.flow as flow
 
 import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksObject
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
     ShadersList, ImagesList, ActorsList, LightsList, ImportFileAction, ThumbnailAction
@@ -840,7 +840,7 @@ class SanityChecksModAction(SmksAction):
         SCM.sanity_checks_modeling_V03()
 
 
-class MayaContext(flow.Object):
+class MayaContext(SmksObject):
     _work = flow.Parent()
 
     ICON = 'maya_tools'
@@ -896,7 +896,6 @@ class MayaContext(flow.Object):
 
             if self.__class__.PARTIAL_LOAD:
                 maya_utils.open_scene(file_path, loadReferenceDepth="topOnly")
-
             else:
                 maya_utils.open_scene(file_path)
 

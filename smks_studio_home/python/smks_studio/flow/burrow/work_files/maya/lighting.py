@@ -1,4 +1,5 @@
 import os
+import tempfile
 
 from kabaret import flow
 from smks_kabaret.flow import SmksAction, SmksRelative
@@ -173,6 +174,8 @@ class MayaPreLightingWork(MayaWork):
     
     def ingest_actor_set_baked(self, product, worker):
         from smks_studio.flow.burrow.products.maya.baked import MayaSetActorAnimBaked
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
         for set_alembic in product.set_alembics.mapped_items():
             if isinstance(set_alembic, MayaSetActorAnimBaked):
                 parent = self.make_parent_object_from_set_alembic(set_alembic)
@@ -292,9 +295,14 @@ class MayaPreLightingWork(MayaWork):
             try:
                 namespace_gpu_root = list(namespace_content - namespace_dict["roots"])[0]
             except IndexError:
-                raise RuntimeError("An error occurred, please open the animation scene, "
-                                   "publish/validate it and redo the exports\n"
-                                   "If it persists, contact support.")
+                raise RuntimeError(
+                    "An error occurred, please open the animation scene, "
+                    "publish/validate it and redo the exports\n"
+                    "If it persists, contact support.\n\n"
+                    "Extra Info: {}: {} objects. roots: {}".format(
+                        namespace, len(namespace_content), len(namespace_dict["roots"])
+                    )
+                )
             maya_utils.cmds.parent(namespace_dict["roots"], namespace_gpu_root, r=True)
             if namespace_dict["parent"]:
                 maya_utils.cmds.parent(namespace_gpu_root, namespace_dict["parent"])
