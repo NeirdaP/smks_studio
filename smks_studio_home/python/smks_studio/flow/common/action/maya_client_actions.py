@@ -840,12 +840,17 @@ class SanityChecksAction(SmksAction):
             if check_item.checkState(0) == QtCore.Qt.Checked:
                 check_item.return_log = function_call()
 
+    def _reset_checks(self):
+        for check_item in self.sanity_ui.checkbox_actor.keys():
+            check_item.return_log = check_item.description_log
+
     def run(self, button):
         self.sanity_ui = self.SCView.SanityUI(self.to_check, self.maya_window)
 
         self.sanity_ui.check_all.clicked.connect(self._check_all)
         self.sanity_ui.uncheck_all.clicked.connect(self._uncheck_all)
         self.sanity_ui.run_checks.clicked.connect(self._checks_exec)
+        self.sanity_ui.reset_checks.clicked.connect(self._reset_checks)
 
         self.sanity_ui.show()
 

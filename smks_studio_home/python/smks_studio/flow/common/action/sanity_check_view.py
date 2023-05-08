@@ -6,6 +6,8 @@ class UIColors:
     dark_gray = "#303233"
     mid_gray = "#474A4C"
     light_gray = "#5F6366"
+    light_red = "#DF5441"
+    dark_red = "#AA3F31"
 
 
 class UIFonts:
@@ -50,6 +52,28 @@ class SanityButton(QtWidgets.QPushButton):
         )
 
 
+class SanityResetButton(SanityButton):
+
+    def __init__(self, text, parent=None):
+        super().__init__(text, parent)
+
+        base_style_sheet = self.styleSheet()
+        self.setStyleSheet(
+            base_style_sheet +
+            """
+            QPushButton:hover {{
+                background-color: {warning};
+            }}
+            QPushButton:pressed {{
+                background-color: {pressed_warning};
+            }}
+            """.format(
+                warning=UIColors.light_red,
+                pressed_warning=UIColors.dark_red
+            )
+        )
+
+
 class SanityUI(QtWidgets.QDialog):
 
     def __init__(self, to_check, parent=None):
@@ -70,6 +94,7 @@ class SanityUI(QtWidgets.QDialog):
         self.check_all = SanityButton("Check All")
         self.uncheck_all = SanityButton("Uncheck All")
         self.run_checks = SanityButton("Run Check(s)")
+        self.reset_checks = SanityResetButton("Reset")
 
         self.check_buttons_layout = QtWidgets.QHBoxLayout()
         self.check_buttons_layout.setContentsMargins(0, 10, 0, 0)
@@ -85,6 +110,7 @@ class SanityUI(QtWidgets.QDialog):
         self.tree_layout.addWidget(self.check_buttons_widget)
         self.tree_layout.addWidget(self.sanity_tree_list)
         self.tree_layout.addWidget(self.run_checks)
+        self.tree_layout.addWidget(self.reset_checks)
 
         self.tree_widget = QtWidgets.QWidget()
         self.tree_widget.setLayout(self.tree_layout)
