@@ -842,7 +842,7 @@ class SanityChecksAction(SmksAction):
 
     def _reset_checks(self):
         for check_item in self.sanity_ui.checkbox_actor.keys():
-            check_item.return_log = check_item.description_log
+            check_item.return_log = None
 
     def run(self, button):
         self.sanity_ui = self.SCView.SanityUI(self.to_check, self.maya_window)

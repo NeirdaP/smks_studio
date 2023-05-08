@@ -91,6 +91,7 @@ class SanityUI(QtWidgets.QDialog):
 
         self.sanity_tree_list = SanityTreeList(self.to_check, self)
         self.sanity_log_list = SanityLogs()
+        self.sanity_description_list = SanityDescription()
         self.check_all = SanityButton("Check All")
         self.uncheck_all = SanityButton("Uncheck All")
         self.run_checks = SanityButton("Run Check(s)")
@@ -113,11 +114,21 @@ class SanityUI(QtWidgets.QDialog):
         self.tree_layout.addWidget(self.reset_checks)
 
         self.tree_widget = QtWidgets.QWidget()
+        self.tree_widget.setSizePolicy(QtWidgets.QSizePolicy.Fixed,
+                                       QtWidgets.QSizePolicy.Fixed)
         self.tree_widget.setLayout(self.tree_layout)
+
+        self.log_layout = QtWidgets.QVBoxLayout()
+        self.log_layout.setContentsMargins(0, 10, 10, 10)
+        self.log_layout.addWidget(self.sanity_description_list)
+        self.log_layout.addWidget(self.sanity_log_list)
+
+        self.log_widget = QtWidgets.QWidget()
+        self.log_widget.setLayout(self.log_layout)
 
         self.splitter = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
         self.splitter.addWidget(self.tree_widget)
-        self.splitter.addWidget(self.sanity_log_list)
+        self.splitter.addWidget(self.log_widget)
 
         self.main_layout = QtWidgets.QVBoxLayout()
         self.main_layout.setContentsMargins(0, 0, 0, 0)
@@ -132,10 +143,12 @@ class SanityUI(QtWidgets.QDialog):
     def _refresh_log(self):
         selected_widget = self.get_selected()
         if selected_widget:
+            self.sanity_description_list.log_canvas.setText(selected_widget.description_log)
+
             if selected_widget.return_log is not None:
                 self.sanity_log_list.log_canvas.setText(str(selected_widget.return_log))
             else:
-                self.sanity_log_list.log_canvas.setText(selected_widget.description_log)
+                self.sanity_log_list.log_canvas.setText("")
 
 
 class SanityTreeList(QtWidgets.QWidget):
@@ -211,7 +224,21 @@ class SanityLogs(QtWidgets.QWidget):
         self.log_canvas.setFont(UIFonts.log_font)
 
         self.log_layout = QtWidgets.QVBoxLayout()
-        self.log_layout.setContentsMargins(0, 10, 10, 10)
+        self.log_layout.setContentsMargins(0, 0, 0, 0)
         self.log_layout.addWidget(self.log_canvas)
 
         self.setLayout(self.log_layout)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
+                           QtWidgets.QSizePolicy.Expanding)
+
+
+class SanityDescription(SanityLogs):
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.__init_ui()
+
+    def __init_ui(self):
+        pass
+        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
+                           QtWidgets.QSizePolicy.Maximum)

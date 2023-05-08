@@ -9,7 +9,8 @@ def filtered_check_list(sanity_checks_for_section):
     result = {}
     to_check = {
         "Output": [
-            {"Sets Output": [sets_output_fnc, "Description :\nCheck for existing and valid set output in the scene."]}
+            {"Sets Output": [sets_output_fnc, "Description :\nCheck for any existing set output in the scene."]},
+            {"Sets Output Content": [sets_output_content_fnc, "Description :\nCheck that the existing sets output have content."]}
         ],
         "Nomenclature": [
             {"Homonyms": [homonyms_fnc, "Description :\nCheck for similar named object in the scene."]},
@@ -79,19 +80,33 @@ def check_set_output(name_set):
 
 def sets_output_fnc():
     """
-    Check for existing and valid at least sets output.
+    Check for existing sets output.
     """
     set_output_name = "*_output"
     set_output = cmds.ls(set_output_name)
 
     if set_output:
-        set_size = cmds.sets(set_output_name, query=True, size=True)
-        if set_size >= 1:
-            return "Check OK"
-        else:
-            return "Check KO :\nOutput set is empty"
+        return "Check OK"
     else:
-        return "Check KO :\nOutput set doesn't exist"
+        return "Check KO :\nSet output doesn't exist"
+
+
+def sets_output_content_fnc():
+    """
+    Check that the existing set output have content.
+    """
+    set_output_name = "*_output"
+    set_output = cmds.ls(set_output_name)
+
+    if set_output:
+        for sets in set_output:
+            set_size = cmds.sets(sets, query=True, size=True)
+            if set_size >= 1:
+                return "Check OK"
+            else:
+                return "Check KO :\n{set_name} set output is empty".format(
+                    set_name=sets
+                )
 
 
 def homonyms_fnc():

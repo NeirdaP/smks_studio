@@ -62,6 +62,7 @@ class MayaRigWork(MayaWork):
         List of all sanity check for Rig
         """
         return ["Sets Output",
+                "Sets Output Content",
                 "Root group",
                 "Homonyms",
                 "Hierarchy",
