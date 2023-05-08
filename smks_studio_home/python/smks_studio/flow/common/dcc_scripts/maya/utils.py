@@ -630,11 +630,9 @@ def reap_references(rmv_namespace=True, messager=None):
                     namespace = cmds.referenceQuery(path, namespace=True)
                     messager("Import file %s" % path)
                     cmds.file(path, importReference=True)
-                    if namespace:
+                    if rmv_namespace and namespace and len(namespace) > 1:
                         namespace = namespace[1:]
-                        if rmv_namespace:
-                            if namespace:
-                                cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
+                        cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
                 else:
                     remove_reference(node)
 
