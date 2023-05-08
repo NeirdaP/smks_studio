@@ -18,7 +18,42 @@ class LightingAssemblyController(controller.KabaretAssemblyController):
     }
 
 
+class ImportBifrostAction(SmksAction):
+    ICON = "bifrost"
+    _context = flow.Parent()
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
+        from smks_studio.flow.burrow.project.asset.shading import MayaBifrostActor
+        if button == self.CANCEL:
+            return
+
+        casting_items = self._context.get_work().get_task().get_shot().casting.mapped_items()
+        for item in casting_items:
+            casted = item.casted.get()
+            if not casted:
+                continue
+            shading_task = casted.get_task_of_type(MayaShadingTask)
+            if not shading_task:
+                continue
+            bifrost_product = shading_task.get_product_of_type(MayaBifrostActor)
+            if not bifrost_product:
+                continue
+            maya_utils.ensure_group_exists("|_bifrost_set_")
+            maya_utils.import_file(
+                bifrost_product.get_direct_read_path(),
+                namespace=item.reference_id.get(),
+                parent="_bifrost_set_"
+            )
+
+    def needs_dialog(self):
+        return False
+
+
 class MayaLightingContext(MayaRenderContext):
+
+    import_bifrost = flow.Child(ImportBifrostAction)
 
     def _update_flow_data(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -463,3 +498,4 @@ class MayaLightingWork(MayaPreLightingWork):
     def on_validate(self, file):
         super(MayaLightingWork, self).on_validate(file)
         return dict(next_action=self.dispatcher.submit.oid())
+

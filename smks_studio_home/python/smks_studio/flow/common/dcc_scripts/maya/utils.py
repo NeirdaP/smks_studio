@@ -1214,8 +1214,10 @@ def filter_objects(content, all_descendants=True, object_types=None):
     return content
 
 
-def ensure_group_exists(group_path, messager):
-    messager('Ensuring Group exists: %r' % group_path)
+def ensure_group_exists(group_path, messenger=None):
+    if not messenger:
+        messenger = print_message
+    messenger('Ensuring Group exists: %r' % group_path)
 
     from . import ent
 
@@ -2033,10 +2035,11 @@ def import_file(file_path, namespace='', preserve_references=True, parent=None, 
             file_path,
             i=True,
             type=file_type,
-            namespace=namespace,
             returnNewNodes=True,
-            preserveReferences=preserve_references
+            preserveReferences=preserve_references,
+            namespace=namespace
         )
+
     else:
         new_nodes = cmds.file(
             file_path,
