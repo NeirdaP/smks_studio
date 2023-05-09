@@ -711,6 +711,7 @@ class MayaAnimContext(BaseMayaContextTools):
     remove_from_additional = flow.Child(RemoveFromAdditionalAnimOutputAction)
 
     def on_maya_save(self):
+        self.get_work().update_sets_inputs_casting_from_scene()
         self.get_work().update_actors_types_from_scene()
 
 
