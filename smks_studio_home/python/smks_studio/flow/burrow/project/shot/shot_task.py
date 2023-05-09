@@ -511,10 +511,14 @@ class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
         try:
             render = self.products.get_mapped(name)
         except flow.MappedNameError:
-            render_product_type = next(
+            type_finder = (
                 product_type for product_type in self.available_product_types()
                 if issubclass(product_type, RenderProduct)
             )
+            try:
+                render_product_type = next(type_finder)
+            except StopIteration:
+                render_product_type = RenderProduct
             if create:
                 render = self.products.direct_add_product(name, render_product_type)
             else:

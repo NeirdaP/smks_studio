@@ -235,11 +235,11 @@ class SmksDialogPage(SmksFlowPage):
                 new_view_id = view_target_id
             view = self.session.add_view(
                 view_type_name=target_type_name,
-                view_id=new_view_id
+                view_id=new_view_id, oid=oid
             )
         else:
             view.ensure_visible()
-        view.goto_request(oid)
+            view.goto_request(oid)
 
     def run_action_method(self, action_oid, method_name, button_text):
         """
@@ -261,7 +261,7 @@ class SmksDialogPage(SmksFlowPage):
         default_view_type = 'Flow'
         goto_oid = result.get('goto')
         if goto_oid is not None:
-            target_id = result.get('goto_target', self._source_view_id)
+            target_id = result.get('goto_target')
             target_type = result.get('goto_target_type', default_view_type)
             self.handle_action_goto(goto_oid, target_id, target_type)
 

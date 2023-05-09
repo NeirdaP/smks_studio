@@ -1,9 +1,32 @@
+import logging
 from kabaret import flow
-from smks_studio.flow.burrow.work_files.shading import InitializeShadingAction
+from smks_kabaret.flow import SmksAction
+
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import AddToRenderActorAction, RemoveFromRenderActorAction, \
     SanityChecksShadingAction, AddToBifrostOutputAction, RemoveFromBifrostOutputAction
 from .render import MayaRenderContext
+
+
+class UpdateInputsAction(SmksAction):
+    ICON = "update"
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+    DEFAULT_MESSAGE = "Import asset that are not in the scene and update all assets"
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        logger = logging.getLogger("kabaret.smks_studio.maya")
+
+        self._work.update(only_missing=True)
+
+        logger.info("Update Ended")
 
 
 class MayaShadingContext(MayaRenderContext):
@@ -11,6 +34,7 @@ class MayaShadingContext(MayaRenderContext):
     remove_from_render_actor = flow.Child(RemoveFromRenderActorAction)
     add_to_bifrost_output = flow.Child(AddToBifrostOutputAction)
     remove_from_bifrost_output = flow.Child(RemoveFromBifrostOutputAction)
+    update_inputs = flow.Child(UpdateInputsAction)
     sanity_checks_shading = flow.Child(SanityChecksShadingAction)
 
 
