@@ -61,15 +61,15 @@ class MayaEnvironments(EditorEnvironments):
     def add_default_environment(self):
         env = self.add("Default")
         env.add_plugin("BCS", BCSEnvironment)
-        env.add_plugin("RenderMan", RenderManEnvironment)
+        # env.add_plugin("RenderMan", RenderManEnvironment)
         env.is_default.set(True)
 
         env = self.add("Anim")
         env.add_plugin("BCS", BCSEnvironment)
 
         env = self.add("Lighting")
-        plug = env.add_plugin("RenderMan", RenderManEnvironment)
-        plug.active.set(True)
+        # plug = env.add_plugin("RenderMan", RenderManEnvironment)
+        # plug.active.set(True)
         self.touch()
 
 

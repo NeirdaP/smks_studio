@@ -22,11 +22,6 @@ from kabaret.flow_button_pages import button_home
 from kabaret.flow_button_pages.button_home import HomeSettings
 from six import text_type as unicode
 
-try:
-    from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
-except ImportError:
-    JobStatusSoundPlayer = None
-
 from .user import Users, User
 
 
@@ -237,7 +232,7 @@ class Run_Action(Cmd):
                 with open(cls.ANALYTICS_DATA_FILE, 'r') as fp:
                     try:
                         data = json.load(fp)  # type: dict
-                    except json.JSONDecoder:
+                    except json.JSONDecodeError:
                         data = dict()
             if data:
                 for action in cls.ANALYTICS_DATA:
@@ -1129,6 +1124,10 @@ class MessageHandlerActor(Actor):
         pass
 
     def _on_message(self, packet):
+        try:
+            from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
+        except ImportError:
+            JobStatusSoundPlayer = None
 
         import json
         import getpass
@@ -1158,7 +1157,7 @@ class MessageHandlerActor(Actor):
         tool_bar = self.session().tool_bar
         if data.get('type', 'info').lower() == 'error':
             log = logger.critical
-            if data.get('user') == current_user.get('name'):
+            if JobStatusSoundPlayer and data.get('user') == current_user.get('name'):
                 if not tool_bar.get_is_sound_muted():
                     media = JobStatusSoundPlayer(parent=QCoreApplication.instance())
                     media.set_error()
@@ -1167,7 +1166,7 @@ class MessageHandlerActor(Actor):
 
         elif data.get('type', 'info').startswith('warn'):
             log = logger.warning
-            if data.get('user') == current_user.get('name'):
+            if JobStatusSoundPlayer and data.get('user') == current_user.get('name'):
                 if not tool_bar.get_is_sound_muted():
                     media = JobStatusSoundPlayer(parent=QCoreApplication.instance())
                     media.set_warning()
@@ -1175,7 +1174,7 @@ class MessageHandlerActor(Actor):
                     media.play()
 
         elif 'Job Finished without error' in data.get('content'):
-            if data.get('user') == current_user.get('name'):
+            if JobStatusSoundPlayer and data.get('user') == current_user.get('name'):
                 if not tool_bar.get_is_sound_muted():
                     media = JobStatusSoundPlayer(parent=QCoreApplication.instance())
                     media.set_valid()

@@ -301,5 +301,9 @@ class BlenderLightingRenderProduct(RenderProduct):
         return "rgba"
 
 
+class MayaLightingRenderProduct(RenderProduct):
+    send_to_prod_tracker = flow.Child(SendLightingToProdTracker)
+
+
 class BlenderShadingRenderProduct(BlenderLightingRenderProduct):
     send_to_prod_tracker = flow.Child(SendShadingRenderToProdTracker)
