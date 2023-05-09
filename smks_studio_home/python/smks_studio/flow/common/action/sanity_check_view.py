@@ -91,7 +91,7 @@ class SanityUI(QtWidgets.QDialog):
 
         self.sanity_tree_list = SanityTreeList(self.to_check, self)
         self.sanity_log_list = SanityLogs()
-        self.sanity_description_list = SanityDescription()
+        self.sanity_description_list = SanityLogs()
         self.check_all = SanityButton("Check All")
         self.uncheck_all = SanityButton("Uncheck All")
         self.run_checks = SanityButton("Run Check(s)")
@@ -115,24 +115,20 @@ class SanityUI(QtWidgets.QDialog):
 
         self.tree_widget = QtWidgets.QWidget()
         self.tree_widget.setSizePolicy(QtWidgets.QSizePolicy.Fixed,
-                                       QtWidgets.QSizePolicy.Fixed)
+                                       QtWidgets.QSizePolicy.Expanding)
         self.tree_widget.setLayout(self.tree_layout)
 
-        self.log_layout = QtWidgets.QVBoxLayout()
-        self.log_layout.setContentsMargins(0, 10, 10, 10)
-        self.log_layout.addWidget(self.sanity_description_list)
-        self.log_layout.addWidget(self.sanity_log_list)
+        self.log_splitter = QtWidgets.QSplitter(QtCore.Qt.Vertical)
+        self.log_splitter.setSizes([self.log_splitter.size().height() * 0.1,
+                                    self.log_splitter.size().height() * 1.0])
+        self.log_splitter.setContentsMargins(0, 10, 10, 10)
+        self.log_splitter.addWidget(self.sanity_description_list)
+        self.log_splitter.addWidget(self.sanity_log_list)
 
-        self.log_widget = QtWidgets.QWidget()
-        self.log_widget.setLayout(self.log_layout)
-
-        self.splitter = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
-        self.splitter.addWidget(self.tree_widget)
-        self.splitter.addWidget(self.log_widget)
-
-        self.main_layout = QtWidgets.QVBoxLayout()
+        self.main_layout = QtWidgets.QHBoxLayout()
         self.main_layout.setContentsMargins(0, 0, 0, 0)
-        self.main_layout.addWidget(self.splitter)
+        self.main_layout.addWidget(self.tree_widget)
+        self.main_layout.addWidget(self.log_splitter)
 
         self.setLayout(self.main_layout)
 
@@ -162,7 +158,7 @@ class SanityUI(QtWidgets.QDialog):
             if selected_widget.return_log is not None:
                 self.sanity_log_list.log_canvas.setText(str(selected_widget.return_log))
             else:
-                self.sanity_log_list.log_canvas.setText("")
+                self.sanity_log_list.log_canvas.setText("Run check(s) to display log(s).")
 
     def reset(self):
         for check_item in self.checkbox_actor.keys():
@@ -255,17 +251,3 @@ class SanityLogs(QtWidgets.QWidget):
         self.log_layout.addWidget(self.log_canvas)
 
         self.setLayout(self.log_layout)
-        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
-                           QtWidgets.QSizePolicy.Expanding)
-
-
-class SanityDescription(SanityLogs):
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.__init_ui()
-
-    def __init_ui(self):
-        pass
-        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
-                           QtWidgets.QSizePolicy.Maximum)
