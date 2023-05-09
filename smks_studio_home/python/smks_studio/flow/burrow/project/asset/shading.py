@@ -231,6 +231,24 @@ class MayaRenderActor(MayaActor):
     def export_set_name(self):
         return self.get_asset().get_render_actor_set_name()
 
+    def post_configure_scene(self, job, worker):
+        import os
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().post_configure_scene(job, worker)
+        # Convert all textures to tx
+        from mtoa.txManager import lib
+        lib.updateAllTx(force=True)
+
+        # Replace all texture files by tx
+        files = utils.cmds.ls(type="file")
+        for texture_file in files:
+            file_path_plug = "{}.fileTextureName".format(texture_file)
+            path = utils.cmds.getAttr(file_path_plug)
+            file_name, extension = os.path.splitext(path)
+            if extension != ".tx":
+                new_path = "{}.tx".format(file_name)
+                utils.cmds.setAttr(file_path_plug, new_path, type="string")
+
 
 class MayaBifrostActor(MayaActor):
     SET_SUFFIX = "_bifrost_output"
