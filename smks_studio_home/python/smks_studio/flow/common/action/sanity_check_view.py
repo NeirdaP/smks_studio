@@ -2,16 +2,19 @@ from qtpy import QtWidgets, QtGui, QtCore
 
 
 class UIColors:
+
+    default_color = "#B64BDD"
     dark_gray = "#303233"
     mid_gray = "#474A4C"
     light_gray = "#5F6366"
     light_red = "#DF5441"
     dark_red = "#AA3F31"
-    green = "#1db304"
-    orange = "#ffa500"
+    green = "#51AA31"
+    orange = "#AA7631"
 
 
 class UIFonts:
+
     category_font = QtGui.QFont()
     category_font.setPointSize(10)
     category_font.setBold(True)
@@ -136,22 +139,6 @@ class SanityUI(QtWidgets.QDialog):
         for widget in self.sanity_tree_list.tree_list.selectedItems():
             return widget
 
-    def exec(self):
-        for check_item, function_call in self.checkbox_actor.items():
-            if check_item.checkState(0) == QtCore.Qt.Checked:
-                check_item.return_log = function_call()
-                self.sanity_log_list.log_canvas.setText(str(check_item.return_log))
-                if check_item.return_log.startswith("Valid"):
-                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor("green")))
-                elif check_item.return_log.startswith("Warning"):
-                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor("orange")))
-                elif check_item.return_log.startswith("Blocking"):
-                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor("red")))
-                else:
-                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor("blue")))
-
-        self._refresh_log()
-
     def _refresh_log(self):
         selected_widget = self.get_selected()
         if selected_widget:
@@ -161,6 +148,24 @@ class SanityUI(QtWidgets.QDialog):
                 self.sanity_log_list.log_canvas.setText(str(selected_widget.return_log))
             else:
                 self.sanity_log_list.log_canvas.setText("Run check(s) to display log(s).")
+
+    def exec(self):
+        for check_item, function_call in self.checkbox_actor.items():
+            if check_item.checkState(0) == QtCore.Qt.Checked:
+                check_item.return_log = function_call()
+
+                self.sanity_log_list.log_canvas.setText(str(check_item.return_log))
+
+                if check_item.return_log.startswith("Valid"):
+                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.green)))
+                elif check_item.return_log.startswith("Warning"):
+                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.orange)))
+                elif check_item.return_log.startswith("Blocking"):
+                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_red)))
+                else:
+                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.default_color)))
+
+        self._refresh_log()
 
     def reset(self):
         for check_item in self.checkbox_actor.keys():
@@ -200,6 +205,9 @@ class SanityTreeList(QtWidgets.QWidget):
                 border-radius: 7px;
                 border: none;
                 padding: 10px;
+            }}
+            QTreeView::item {{
+                padding: 3px;
             }}
             """.format(canvas_color=UIColors.dark_gray)
         )
