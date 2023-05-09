@@ -119,11 +119,11 @@ class SanityUI(QtWidgets.QDialog):
         self.tree_widget.setLayout(self.tree_layout)
 
         self.log_splitter = QtWidgets.QSplitter(QtCore.Qt.Vertical)
-        self.log_splitter.setSizes([self.log_splitter.size().height() * 0.1,
-                                    self.log_splitter.size().height() * 1.0])
         self.log_splitter.setContentsMargins(0, 10, 10, 10)
         self.log_splitter.addWidget(self.sanity_description_list)
         self.log_splitter.addWidget(self.sanity_log_list)
+        self.log_splitter.setSizes([self.log_splitter.size().height() * 0.1,
+                                    self.log_splitter.size().height() * 1.0])
 
         self.main_layout = QtWidgets.QHBoxLayout()
         self.main_layout.setContentsMargins(0, 0, 0, 0)
@@ -150,6 +150,8 @@ class SanityUI(QtWidgets.QDialog):
                 else:
                     check_item.setBackground(0, QtGui.QBrush(QtGui.QColor("blue")))
 
+        self._refresh_log()
+
     def _refresh_log(self):
         selected_widget = self.get_selected()
         if selected_widget:
@@ -164,6 +166,8 @@ class SanityUI(QtWidgets.QDialog):
         for check_item in self.checkbox_actor.keys():
             check_item.return_log = None
             check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_gray)))
+
+        self._refresh_log()
 
     def check_all_lines(self):
         for check_item in self.checkbox_actor.keys():
