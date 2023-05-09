@@ -157,7 +157,7 @@ class SanityUI(QtWidgets.QDialog):
     def _refresh_log(self):
         selected_widget = self.get_selected()
         if selected_widget:
-            self.sanity_description_list.log_canvas.setText(selected_widget.description_log)
+            self.sanity_description_list.log_canvas.setText("Description :\n" + selected_widget.description_log)
 
             if selected_widget.return_log is not None:
                 self.sanity_log_list.log_canvas.setText(str(selected_widget.return_log))

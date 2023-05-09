@@ -9,25 +9,25 @@ def filtered_check_list(sanity_checks_for_section):
     result = {}
     to_check = {
         "Output": [
-            {"Sets Output": [sets_output_fnc, "Description :\nCheck for any existing set output in the scene."]},
-            {"Sets Output Content": [sets_output_content_fnc, "Description :\nCheck that the existing sets output have content."]}
+            {"Sets Output": [sets_output_fnc, "Check for any existing set output in the scene."]},
+            {"Sets Output Content": [sets_output_content_fnc, "Check that the existing sets output have content."]}
         ],
         "Nomenclature": [
-            {"Homonyms": [homonyms_fnc, "Description :\nCheck for similar named object in the scene."]},
-            {"Shapes Names": [shapes_names_fnc, "Description :\nEnsure that the shape names correspond to their parent transforms."]},
-            {"Root group": [root_group_fnc, "Description :\nCheck existence a unique root group, if it isn't empty and is correctly named."]},
-            {"Hierarchy": [rig_hierarchy_fnc, "Description :\nCheck existence of groups and if there is the require hierarchy."]}
+            {"Homonyms": [homonyms_fnc, "Check for similar named object in the scene."]},
+            {"Shapes Names": [shapes_names_fnc, "Ensure that the shape names correspond to their parent transforms."]},
+            {"Root group": [root_group_fnc, "Check existence a unique root group, if it isn't empty and is correctly named."]},
+            {"Hierarchy": [rig_hierarchy_fnc, "Check existence of groups and if there is the require hierarchy."]}
         ],
         "Topology": [
-            {"Triangle": [triangle_fnc, "Description :\nCheck for any triangles in the objects that are marked for export."]},
-            {"Ngon": [ngon_fnc, "Description :\nCheck for any Ngons in the objects that are marked for export."]},
-            {"Stars": [stars_fnc, "Description :\nCheck for any stars (vertex with 6 connections or more) in the objects that are marked for export."]},
-            {"Intermediate Shape": [intermediate_shape_fnc, "Description :\nCheck existence of intermediate shape."]},
-            {"Ghost Shapes": [ghost_shapes_fnc, "Description :\nCheck for shape nodes in the output set that doesn't have any connections."]}
+            {"Triangle": [triangle_fnc, "Check for any triangles in the objects that are marked for export."]},
+            {"Ngon": [ngon_fnc, "Check for any Ngons in the objects that are marked for export."]},
+            {"Stars": [stars_fnc, "Check for any stars (vertex with 6 connections or more) in the objects that are marked for export."]},
+            {"Intermediate Shape": [intermediate_shape_fnc, "Check existence of intermediate shape."]},
+            {"Ghost Shapes": [ghost_shapes_fnc, "Check for shape nodes in the output set that doesn't have any connections."]}
         ],
         "Rig": [
-            {"Controller": [all_controller_in_at_least_one_set_fnc, "Description :\nCheck if all controllers are present in at least one set."]},
-            {"Rotate order": [check_rotate_order_fnc, "Description :\nCheck for all controllers if there are not keyable or locked but visible in the channel box."]}
+            {"Controller": [all_controller_in_at_least_one_set_fnc, "Check if all controllers are present in at least one set."]},
+            {"Rotate order": [check_rotate_order_fnc, "Check for all controllers if there are not keyable or locked but visible in the channel box."]}
         ]
     }
     for check_type in to_check:
