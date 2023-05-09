@@ -267,6 +267,9 @@ class MayaActorGPUBaked(MayaAnimBaked):
 
         self.link_assets()
         namespaces = [alembic.namespace.get() for alembic in self.assets.mapped_items()]
+        if not namespaces:
+            self.logger.warning("Cannot export GPU, there is not asset in GPU")
+            return
         gpus = list()
         for namespace in namespaces:
             gpu_nodes = maya_utils.cmds.ls("{}:*".format(namespace), type="gpuCache")
@@ -276,10 +279,15 @@ class MayaActorGPUBaked(MayaAnimBaked):
                 if gpu_transform:
                     gpus.extend(gpu_transform)
 
+        if not gpus:
+            self.logger.warning("Cannot export GPU Bake, cannot find any GPU of {}".format(", ".join(namespaces)))
+            return
+
         parent = find_closest_parent_of_type(self, (Shot, Set))
         export_range = parent.get_range_with_preroll()
 
         maya_utils.bake_visibility(gpus, export_range[0], export_range[1])
+        print("Exporting {} GPU transforms for {}".format(len(gpus), namespaces))
         abc.export_alembic(self.file_path(), objects_list=gpus, start=export_range[0], end=export_range[1])
 
     def link_assets(self):

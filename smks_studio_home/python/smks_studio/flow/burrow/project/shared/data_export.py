@@ -163,15 +163,14 @@ class BakeJob(MayaLocalJob):
 
         for i, product in enumerate(products):
             # EXPORT ABC
-            namespace = product.namespace.get()
             worker.set_progress(
                 2 + i, max,
-                "Exporting alembic {} from {} to {}.".format(namespace, shot_range[0], shot_range[1])
+                "Exporting alembic {} from {} to {}.".format(product.name(), shot_range[0], shot_range[1])
             )
             try:
                 product.export()
             except Exception as e:
-                errors.append("Cannot bake {}: {}".format(namespace, e))
+                errors.append("Cannot bake {}: {}".format(product.name(), e))
             if not isinstance(product, MayaActorSetBaked):
                 product.do_publish("Product Generation", True)
 
