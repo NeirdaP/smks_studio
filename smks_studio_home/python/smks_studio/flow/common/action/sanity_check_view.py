@@ -166,7 +166,7 @@ class SanityUI(QtWidgets.QDialog):
 
     def reset(self):
         for check_item in self.checkbox_actor.keys():
-            check_item.return_log = check_item.description_log
+            check_item.return_log = None
             check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_gray)))
 
     def check_all_lines(self):
