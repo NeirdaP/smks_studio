@@ -644,7 +644,7 @@ class UseThisVersionAsWorkAction(smks_flow.SmksAction):
                 message = "Reset to %s" % time.strftime("%d %b %H:%M", time.localtime(timestamp))
             file.do_publish(message, False)
         file.touch()
-        return self.get_result(goto=file.oid())
+        return self.get_result(goto=file.oid(), goto_target="Versa")
 
 
 class AddVersionAction(smks_flow.SmksAction):

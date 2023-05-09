@@ -10,7 +10,8 @@ from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow import indexed_relation
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.blender import BlenderProduct
-from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderLightingRenderProduct
+from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderLightingRenderProduct, \
+    MayaLightingRenderProduct
 from smks_studio.flow.burrow.products.maya.baked import CameraBaked
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI, \
     BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor, BlenderActorRenderMDLO, BlenderActorRenderMDHI
@@ -96,6 +97,12 @@ class BaseLightingTask(ShotDispatcherTask):
 
     def allow_bab(self):
         return True
+
+    def available_product_types(self):
+        return [MayaLightingRenderProduct]
+
+    def default_images_product(self):
+        return self.get_product_of_type(MayaLightingRenderProduct, create=True)
 
     def get_prod_tracker_render_task_name(self):
         return self.root().project().admin.production_tracker.lighting_render_task_name.get()
@@ -275,9 +282,6 @@ class MayaLightingTask(BaseLightingTask):
         output_file = job.attributeGetString("BLENDEROUTPUTFILE")
         basename = os.path.splitext(output_file)[0]
         return basename
-
-    def default_images_product(self):
-        return self.get_product_of_type(BlenderLightingRenderProduct, create=True)
 
 
 class BlenderLightingTask(BaseLightingTask):
