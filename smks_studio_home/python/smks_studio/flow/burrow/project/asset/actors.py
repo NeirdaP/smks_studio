@@ -328,10 +328,6 @@ class BlenderActorRenderProxy(BlenderActor):
 
 class MayaActor(MayaProduct):
 
-    def pre_make_product(self):
-        work = self.get_task().get_default_work()
-        self.main_source.set(work)
-
     def get_environment_namespace(self):
         return "Anim"
 
