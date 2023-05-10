@@ -2,6 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import tempfile
 
 from kabaret import flow
 
@@ -262,4 +263,43 @@ class MayaBifrostActor(MayaActor):
 
     def export_all_when_no_content(self):
         return False
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.burrow.products.maya import MayaProduct
+
+        super(MayaProduct, self).build(job, worker)
+        main_source = self.main_source.get()
+        self.file.trash_local()
+
+        job.set_progress(0, 100, "Initialize")
+        utils.open_scene(main_source.get_direct_read_path(), self.get_maya_settings(), messager=worker.message)
+
+        export_content = self.get_export_content()
+        basename = self.file.path_basename()
+        tmp_file = os.path.join(tempfile.gettempdir(), basename)
+        utils.export_scene(
+            tmp_file,
+            export_content
+        )
+
+        utils.open_scene(tmp_file)
+
+        self.pre_configure_scene(job, worker)
+        self.post_configure_scene(job, worker)
+
+        utils.save_scene(self.file_path())
+        os.remove(tmp_file)
+
+        if job.do_publish.get():
+            try:
+                message = job.publish_message.get()
+            except AttributeError:
+                message = ""
+            if not message:
+                message = "Initialize Product From {}:{}".format(main_source, main_source.get_valid_versions())
+            self.file.do_publish(message, job.do_validate.get())
+            self.file.touch()
+
+        self.send_to_actorize_task()
 
