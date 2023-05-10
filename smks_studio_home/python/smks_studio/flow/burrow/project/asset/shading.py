@@ -291,8 +291,6 @@ class MayaBifrostActor(MayaActor):
 
         utils.save_scene(self.file_path())
 
-        shutil.copy()
-
         try:
             os.remove(tmp_file)
         except FileNotFoundError:
