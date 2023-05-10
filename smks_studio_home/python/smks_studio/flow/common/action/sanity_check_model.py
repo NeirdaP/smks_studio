@@ -15,19 +15,24 @@ def filtered_check_list(sanity_checks_for_section):
         "Nomenclature": [
             {"Homonyms": [homonyms_fnc, "Check for similar named object in the scene."]},
             {"Shapes Names": [shapes_names_fnc, "Ensure that the shape names correspond to their parent transforms."]},
-            {"Root group": [root_group_fnc, "Check existence a unique root group, if it isn't empty and is correctly named."]},
+            {"Root group": [root_group_fnc,
+                            "Check existence a unique root group, if it isn't empty and is correctly named."]},
             {"Hierarchy": [rig_hierarchy_fnc, "Check existence of groups and if there is the require hierarchy."]}
         ],
         "Topology": [
             {"Triangle": [triangle_fnc, "Check for any triangles in the objects that are marked for export."]},
             {"Ngon": [ngon_fnc, "Check for any Ngons in the objects that are marked for export."]},
-            {"Stars": [stars_fnc, "Check for any stars (vertex with 6 connections or more) in the objects that are marked for export."]},
+            {"Stars": [stars_fnc,
+                       "Check for any stars (vertex with 6 connections or more) in the objects that are marked for export."]},
             {"Intermediate Shape": [intermediate_shape_fnc, "Check existence of intermediate shape."]},
-            {"Ghost Shapes": [ghost_shapes_fnc, "Check for shape nodes in the output set that doesn't have any connections."]}
+            {"Ghost Shapes": [ghost_shapes_fnc,
+                              "Check for shape nodes in the output set that doesn't have any connections."]}
         ],
         "Rig": [
-            {"Controller": [all_controller_in_at_least_one_set_fnc, "Check if all controllers are present in at least one set."]},
-            {"Rotate order": [check_rotate_order_fnc, "Check for all controllers if there are not keyable or locked but visible in the channel box."]}
+            {"Controller": [all_controller_in_at_least_one_set_fnc,
+                            "Check if all controllers are present in at least one set."]},
+            {"Rotate order": [check_rotate_order_fnc,
+                              "Check for all controllers if there are not keyable or locked but visible in the channel box."]}
         ]
     }
     for check_type in to_check:
@@ -61,6 +66,22 @@ def transform_list_to_set(set_name, list):
         return True
     else:
         return False
+
+
+def display_dict(dictionary):
+    result = ""
+    for key in dictionary:
+        paragraph = "* " + str(key) + " :\n"
+        paragraph = paragraph + display_list(dictionary[key])
+        result = result + paragraph
+    return result
+
+
+def display_list(list_of_items):
+    result = ""
+    for item in list_of_items:
+        result = result + "- " + str(item) + "\n"
+    return result
 
 
 def check_set_output(name_set):
@@ -134,7 +155,7 @@ def homonyms_fnc():
     if len(duplicated) == 0:
         return "Valid !"
     else:
-        return "Blocking :\nList of similar object name :\n{}\nCheck the selection set.".format(duplicated)
+        return "Blocking :\nList of similar object name :\n{}\nCheck the selection set.".format(display_dict(duplicated))
 
 
 def shapes_names_fnc():
@@ -162,7 +183,8 @@ def shapes_names_fnc():
     if len(different) == 0:
         return "Valid !"
     else:
-        return "Blocking :\nList of shapes doesn't match the direct parent's name :\n{}\nCheck the selection set.".format(different)
+        return "Blocking :\nList of shapes doesn't match the direct parent's name :\n{}\nCheck the selection set.".format(
+            display_list(different))
 
 
 def triangle_fnc():
@@ -272,7 +294,7 @@ def ghost_shapes_fnc():
             ghost_set.add(shape)
         return "Blocking :\nList of ghost shape{s} :\n{shapes}\nCheck the selection set.".format(
             s="s" if len(ghost_shapes_list) > 1 else "",
-            shapes=ghost_shapes_list
+            shapes=display_list(ghost_shapes_list)
         )
     else:
         pm.delete(ghost_set)
@@ -323,7 +345,7 @@ def all_controller_in_at_least_one_set_fnc():
             controller=nb_controller,
             s="s" if nb_controller > 1 else ""
         )
-        return log+str(controller_selection)
+        return log + str(controller_selection)
 
 
 def check_rotate_order_fnc():
@@ -348,7 +370,7 @@ def check_rotate_order_fnc():
             controller=nb_controller,
             s="s" if nb_controller > 1 else ""
         )
-        return log+str(controller_selection)
+        return log + "\n" + display_list(controller_selection)
     else:
         return "Valid !"
 
@@ -410,7 +432,7 @@ def intermediate_shape_fnc():
 
     result = []
     result_logger = "Valid !"
-    selection = cmds.ls( shapes=True )
+    selection = cmds.ls(shapes=True)
     for item in selection:
         attr = item + ".intermediateObject"
         if pm.getAttr(attr):
@@ -427,7 +449,7 @@ def intermediate_shape_fnc():
             shape=nb_result,
             s="s" if nb_result > 1 else ""
         )
-        result_logger = result_logger+str(result)+"\nCheck the selection set."
+        result_logger = result_logger + "\n" + display_list(result) + "\nCheck the selection set."
     else:
         pm.delete(intermediate_set)
 
