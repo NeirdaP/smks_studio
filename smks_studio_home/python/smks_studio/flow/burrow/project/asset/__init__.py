@@ -361,6 +361,10 @@ class Asset(Entity):
         from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
         return "{}{}".format(self.name(), MayaModAlembic.SET_SUFFIX)
 
+    def get_smoothed_mod_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.mod import MayaSmoothedModAlembic
+        return "{}{}".format(self.name(), MayaSmoothedModAlembic.SET_SUFFIX)
+
     def get_posing_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.rig import MayaPosingOutputAlembic
         return "{}{}".format(self.name(), MayaPosingOutputAlembic.SET_SUFFIX)
