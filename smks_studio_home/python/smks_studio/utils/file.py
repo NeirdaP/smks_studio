@@ -194,14 +194,18 @@ def copy_file(source, destination, destination_name='',
         destination = os.path.join(destination, destination_name)
     else:
         destination_folder = os.path.dirname(destination)
+    tmp_file = ""
 
     do_it = False
     if os.path.exists(destination):
         if if_exists_behavior == REPLACE_IF_EXISTS:
             do_it = True
+            os.remove(destination)
         elif if_exists_behavior == UPDATE_IF_EXISTS:
             if file_modification_date(source) - file_modification_date(destination) > 50:
                 do_it = True
+                tmp_file = destination + ".old"
+                shutil.move(destination, tmp_file)
         elif if_exists_behavior == RENAME_IF_EXISTS:
             destination_name = "%d_" + destination_name
             i = 2
@@ -225,6 +229,8 @@ def copy_file(source, destination, destination_name='',
             shutil.copy2(source, destination)
             if update_date:
                 touch(destination)
+        if tmp_file and os.path.isfile(tmp_file):
+            os.remove(tmp_file)
     else:
         logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
     return destination
