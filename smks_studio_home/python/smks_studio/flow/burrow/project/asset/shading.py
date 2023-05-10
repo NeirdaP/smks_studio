@@ -2,6 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import shutil
 import tempfile
 
 from kabaret import flow
@@ -289,7 +290,13 @@ class MayaBifrostActor(MayaActor):
         self.post_configure_scene(job, worker)
 
         utils.save_scene(self.file_path())
-        os.remove(tmp_file)
+
+        shutil.copy()
+
+        try:
+            os.remove(tmp_file)
+        except FileNotFoundError:
+            pass
 
         if job.do_publish.get():
             try:
