@@ -633,7 +633,11 @@ class UseThisVersionAsWorkAction(smks_flow.SmksAction):
         if os.path.isdir(source):
             copy_folder(source, file.path())
         else:
-            copy_file(source, file.path())
+            try:
+                path = file.file_path()
+            except AttributeError:  # Compatibility for Work and Product
+                path = file.path()
+            copy_file(source, path)
 
         if self.publish.get():
             versions = self._entry.versions.get()
