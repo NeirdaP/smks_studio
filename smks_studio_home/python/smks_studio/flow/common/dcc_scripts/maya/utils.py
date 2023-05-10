@@ -556,6 +556,13 @@ def export_scene(file_path, objects=None, keep_reference=True, messager=None):
     if ext not in ('ma', 'mb'):
         file_path = file_path + ".ma"
 
+    if file_path.endswith('.ma'):
+        file_type = "mayaAscii"
+    elif file_path.endswith(".mb"):
+        file_type = "mayaBinary"
+    else:
+        raise ValueError("Cannot export file with extension {}".format(file_path.rsplit('.', 1)[-1]))
+
     if not objects:
         objects = cmds.ls(transforms=True)
 
@@ -566,16 +573,13 @@ def export_scene(file_path, objects=None, keep_reference=True, messager=None):
         cmds.select(objects, r=True, ne=True)
         messager("Exporting {}".format(cmds.ls(sl=True)))
         try:
-            if file_path.endswith('.ma'):
-                messager('Export ascii scene {}'.format(file_path))
-                cmds.file(file_path, force=True, exportSelected=True, type="mayaAscii",
-                          preserveReferences=keep_reference)
-            else:
-                messager('Export binary scene {}'.format(file_path))
-                cmds.file(file_path, force=True, exportSelected=True, type="mayaBinary",
-                          preserveReferences=keep_reference)
+            messager('Export {} scene {}'.format(file_type, file_path))
+            cmds.file(
+                file_path, force=True, exportSelected=True, type=file_type,
+                preserveReferences=keep_reference
+            )
         except Exception as e:
-            messager("Error when exporting {}".format(e))
+            messager("Error when exporting {}: {}".format(file_path, e))
             for node in cmds.ls(type="unknown"):
                 if cmds.objExists(node):
                     cmds.lockNode(node, l=False)
@@ -584,8 +588,7 @@ def export_scene(file_path, objects=None, keep_reference=True, messager=None):
             break
         attempt = attempt + 1
     if attempt >= 3:
-        cmds.file(file_path, force=True, exportSelected=True,
-                  preserveReferences=keep_reference)
+        raise RuntimeError("Export {} to {} failed !".format(cmds.file(sn=True, q=True), file_path))
 
 
 def set_namespace(objects, namespace):
@@ -3426,7 +3429,7 @@ def check_histories(objects=None):
             continue
         shapes = cmds.listRelatives(transform, shapes=True) or []
         if len(shapes) > 1 and not any(("Orig" in shape or "Deformed" in shape) for shape in shapes):
-            if not all("nurbs" in cmds.nodeType(shape) for shape in shapes):
+            if not all("nurbs" in cmds.nodeType(shape) for shape in cmds.ls(shapes, l=True)):
                 cleaned.append(transform)
     return cleaned
 
