@@ -832,7 +832,7 @@ class SanityChecksAction(SmksAction):
 
         self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
         self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
-        self.sanity_ui.run_checks.clicked.connect(self.sanity_ui.exec)
+        self.sanity_ui.run_checks.clicked.connect(self.sanity_ui.check)
         self.sanity_ui.reset_checks.clicked.connect(self.sanity_ui.reset)
 
         self.sanity_ui.show()

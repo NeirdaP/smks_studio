@@ -1,8 +1,10 @@
+import time
+
+from qtpy.QtWidgets import QProgressDialog
 from qtpy import QtWidgets, QtGui, QtCore
 
 
 class UIColors:
-
     default_color = "#B64BDD"
     dark_gray = "#303233"
     mid_gray = "#474A4C"
@@ -14,7 +16,6 @@ class UIColors:
 
 
 class UIFonts:
-
     category_font = QtGui.QFont()
     category_font.setPointSize(10)
     category_font.setBold(True)
@@ -77,6 +78,18 @@ class SanityResetButton(SanityButton):
         )
 
 
+class LongOperation(QtCore.QThread):
+    info = QtCore.Signal(int)  # update on progress
+    fini = QtCore.Signal(bool, list)  # end of the thread
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.stop = False  # stop flag
+
+    def stop(self):
+        self.stop = True
+
+
 class SanityUI(QtWidgets.QDialog):
 
     def __init__(self, to_check, parent=None):
@@ -87,6 +100,9 @@ class SanityUI(QtWidgets.QDialog):
 
         self.__init_ui()
         self.sanity_tree_list.tree_list.itemSelectionChanged.connect(self._refresh_log)
+
+        self.long_operation = None
+        self.progress_dialog = None
 
     def __init_ui(self):
         self.setWindowTitle("Sanity Checks")
@@ -149,9 +165,39 @@ class SanityUI(QtWidgets.QDialog):
             else:
                 self.sanity_log_list.log_canvas.setText("Run check(s) to display log(s).")
 
-    def exec(self):
+    @QtCore.Slot(bool)
+    def check(self, ok=False):
+        """
+        Launch of sanity checks
+        """
+        if self.long_operation is None or not self.long_operation.isRunning():
+            # Initialize progress dialog
+            number_of_sanity_check = 0
+            for check_item, function_call in self.checkbox_actor.items():
+                if check_item.checkState(0) == QtCore.Qt.Checked:
+                    number_of_sanity_check = number_of_sanity_check + 1
+            self.progress_dialog = QProgressDialog("Sanity Check...", None, 0, number_of_sanity_check, self)
+            self.progress_dialog.setWindowModality(QtCore.Qt.WindowModal)
+            self.progress_dialog.show()
+            self.progress_dialog.setValue(0)
+            # Initialize thread
+            self.long_operation = LongOperation()
+            self.long_operation.info.connect(self.progression)
+            self.execution_functions()
+
+    @QtCore.Slot(int)
+    def progression(self, i):
+        """
+        refresh progression
+        """
+        self.progress_dialog.setValue(i)
+        QtCore.QCoreApplication.processEvents()  # force refresh
+
+    def execution_functions(self):
+        index = 0
         for check_item, function_call in self.checkbox_actor.items():
             if check_item.checkState(0) == QtCore.Qt.Checked:
+                index = index + 1
                 check_item.return_log = function_call()
 
                 self.sanity_log_list.log_canvas.setText(str(check_item.return_log))
@@ -164,7 +210,7 @@ class SanityUI(QtWidgets.QDialog):
                     check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_red)))
                 else:
                     check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.default_color)))
-
+                self.progression(index)
         self._refresh_log()
 
     def reset(self):
