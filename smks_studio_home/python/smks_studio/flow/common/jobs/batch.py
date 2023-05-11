@@ -94,6 +94,7 @@ class BatchJob(PythonLocalJob):
                 item.status.set("ERR")
                 item.message.set(traceback.format_exc())
                 errors.append((item, e))
+                print(traceback.format_exc())
                 worker.message("ERR: %s - %s" % (item.flow_object.get().name(), e))
                 continue
             else:

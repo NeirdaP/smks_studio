@@ -12,7 +12,7 @@ import logging
 LOGGER = logging.getLogger('kabaret.smks_studio.maya')
 
 
-def run_script_with_mayapy(mayapy, script, script_args):
+def run_script_with_mayapy(mayapy, script, script_args, env=None):
     """
     Run mayapy with a light worker which initialize maya context and run the
     given script
@@ -21,28 +21,21 @@ def run_script_with_mayapy(mayapy, script, script_args):
     :param script_args: script arguments
     """
     import subprocess
-    process = subprocess.Popen([mayapy, "-s", __file__, script] + script_args)
-    return process
+    print("Execute {} with {}".format(script, mayapy))
+    command_args = [mayapy, "-s", __file__, script] + script_args
+    env = env or os.environ.copy()
 
-
-def install_maya_python_environment():
-
-    SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
-
-    system_python_dir = os.getenv("PYTHONDIR")
-    if not system_python_dir or '3' in os.path.basename(system_python_dir):
-        system_python_dir = os.getenv("PYTHON2DIR", "__NONE__")
-    virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
-    if not os.path.isdir(virtual_env_path):
-        print("=" * 20 + "\n\n\tWARNING: Cannot find any python environment\n\n" + "=" * 20)
-        return
-    activate_this = os.path.join(virtual_env_path, "activate_this.py")
-    print("=" * 20 + "\n\n\tINFO: Installation of Python environment: %r\n\n" % activate_this + "=" * 20)
-    exec(open(activate_this).read(), {'__file__': activate_this})
     try:
-        import smks_studio
-    except ImportError:
-        sys.path.append(SMKS_PYTHON_PATH)
+        si = subprocess.STARTUPINFO()
+        si.dwFlags = subprocess.CREATE_NEW_PROCESS_GROUP
+    except (AttributeError, NameError):
+        popen = subprocess.Popen(command_args, env=env)  # Not windows
+    else:
+        try:
+            popen = subprocess.Popen(command_args, env=env, startupinfo=si)
+        except OSError as e:
+            popen = subprocess.Popen(command_args, env=env)
+    return popen
 
 
 if __name__ == '__main__':
@@ -55,6 +48,7 @@ if __name__ == '__main__':
     # NOTE: if you need pymel in your script, you have to import it as soon as
     # possible because it reset the current scene
 
+    from smks_studio.utils.python.install_env import install_maya_python_environment
     # install python env to get packages to have for running smks_studio
     install_maya_python_environment()
     import six
@@ -67,15 +61,23 @@ if __name__ == '__main__':
     exception = None
     return_code = 0
     sys.argv = sys.argv[1:]
-    with open(script_path) as fp:
-        script_code = fp.read()
+
+    if os.path.isfile(script_path):
+        with open(script_path) as fp:
+            script_code = fp.read()
+    else:
+        script_code = script_path
+
+    print("SCRIPT CODE: ", script_code)
 
     try:
         six.exec_(
             script_code,
             dict(  # globals
                 __name__="__main__",
-                __file__=script_path
+                __file__=script_path,
+                args=sys.argv[1:],
+                sys=sys
             ),
             dict()  # locals
         )

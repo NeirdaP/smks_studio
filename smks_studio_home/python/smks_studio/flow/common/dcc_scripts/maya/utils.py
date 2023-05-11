@@ -453,7 +453,7 @@ def save_scene(scene_filename='', messager=None):
 
     messager = messager or print_message
 
-    file_path = scene_filename or cmds.file(q=True, sn=True)
+    file_path = scene_filename or cmds.file(q=True, sn=True) or "untitled.ma"
     tmp_local_file = os.path.join(tempfile.gettempdir(), os.path.basename(file_path))
 
     try:
