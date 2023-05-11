@@ -80,14 +80,9 @@ class SanityResetButton(SanityButton):
 
 class LongOperation(QtCore.QThread):
     info = QtCore.Signal(int)  # update on progress
-    fini = QtCore.Signal(bool, list)  # end of the thread
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.stop = False  # stop flag
-
-    def stop(self):
-        self.stop = True
 
 
 class SanityUI(QtWidgets.QDialog):
