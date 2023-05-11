@@ -26,7 +26,8 @@ def filtered_check_list(sanity_checks_for_section):
                        "Check for any stars (vertex with 6 connections or more) in the objects that are marked for export."]},
             {"Intermediate Shape": [intermediate_shape_fnc, "Check existence of intermediate shape."]},
             {"Ghost Shapes": [ghost_shapes_fnc,
-                              "Check for shape nodes in the output set that doesn't have any connections."]}
+                              "Check for shape nodes in the output set that doesn't have any connections."]},
+            {"UVs exist": [mesh_without_uv_fnc, "Check all mesh and return whose has not UV"]}
         ],
         "Rig": [
             {"Controller": [all_controller_in_at_least_one_set_fnc,
@@ -155,7 +156,8 @@ def homonyms_fnc():
     if len(duplicated) == 0:
         return "Valid !"
     else:
-        return "Blocking :\nList of similar object name :\n{}\nCheck the selection set.".format(display_dict(duplicated))
+        return "Blocking :\nList of similar object name :\n{}\nCheck the selection set.".format(
+            display_dict(duplicated))
 
 
 def shapes_names_fnc():
@@ -428,8 +430,6 @@ def intermediate_shape_fnc():
     """
     Check existence of intermediate shape
     """
-    intermediate_set = new_set("check_intermediate_shape")
-
     result = []
     result_logger = "Valid !"
     selection = cmds.ls(shapes=True)
@@ -441,6 +441,7 @@ def intermediate_shape_fnc():
     nb_result = len(result)
 
     if nb_result > 0:
+        intermediate_set = new_set("check_intermediate_shape")
         for shape in result:
             intermediate_set.add(shape)
 
@@ -450,7 +451,34 @@ def intermediate_shape_fnc():
             s="s" if nb_result > 1 else ""
         )
         result_logger = result_logger + "\n" + display_list(result) + "\nCheck the selection set."
-    else:
-        pm.delete(intermediate_set)
+
+    return result_logger
+
+
+def mesh_without_uv_fnc():
+    """
+    Check all mesh and return whose has not UV
+    """
+    result = []
+    result_logger = "Valid !"
+    all_mesh = cmds.ls(type="mesh", visible=True)
+    for mesh in all_mesh:
+        has_an_UV = cmds.polyEvaluate(mesh, uvShell=True)
+        if has_an_UV == 0:
+            result.append(mesh)
+
+    nb_result = len(result)
+
+    if nb_result > 0:
+        no_uv_set = new_set("mesh_has_no_UV")
+        for mesh in result:
+            no_uv_set.add(mesh)
+
+        result_logger = "Warning :\nThere {is_are} {mesh} mesh{s} without UV :".format(
+            is_are="are" if nb_result > 1 else "is",
+            mesh=nb_result,
+            s="es" if nb_result > 1 else ""
+        )
+        result_logger = result_logger + "\n" + display_list(result) + "\nCheck the selection set."
 
     return result_logger

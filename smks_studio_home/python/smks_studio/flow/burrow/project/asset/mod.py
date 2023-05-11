@@ -346,7 +346,8 @@ class MayaModWork(MayaWork):
                 "Ngon",
                 "Stars",
                 "Intermediate Shape",
-                "Ghost Shapes"]
+                "Ghost Shapes",
+                "UVs exist"]
 
 
 class ModTaskTracker(TaskTracker):

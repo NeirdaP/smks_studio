@@ -568,6 +568,7 @@ class MayaWork(Work):
                 "Shapes Names",
                 "Hierarchy",
                 "Root group",
+                "UVs exist"
                 "Triangle",
                 "Ngon",
                 "Stars",
