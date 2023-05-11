@@ -955,6 +955,20 @@ class AddToModOutputAction(AddToSelectionSetAction):
         return self._scene.asset.get_mod_output_set_name()
 
 
+class AddToSmoothedModOutputAction(AddToSelectionSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_smoothed_mod_output_set_name()
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().run(button)
+        try:
+            utils.cmds.addAttr(self.get_selection_set_name(), ln="smooth", at="long", min=1, max=4, dv=1)
+        except RuntimeError:
+            # Attribute already exists
+            pass
+
+
 class AddToBakeOutputAction(AddToSelectionSetAction):
     def get_selection_set_name(self):
         return self._scene.asset.get_bake_output_set_name()
@@ -1036,6 +1050,11 @@ class RemoveFromBKSNAction(RemoveFromSetAction):
 class RemoveFromModOutputAction(RemoveFromSetAction):
     def get_selection_set_name(self):
         return self._scene.asset.get_mod_output_set_name()
+
+
+class RemoveFromSmoothedModOutput(RemoveFromSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_smoothed_mod_output_set_name()
 
 
 class RemoveFromAdditionalOutput(RemoveFromSetAction):

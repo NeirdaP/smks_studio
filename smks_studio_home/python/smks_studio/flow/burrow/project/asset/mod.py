@@ -13,7 +13,7 @@ from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import AddToModOutputAction, RemoveFromModOutputAction, \
-    SanityChecksModAction
+    SanityChecksModAction, AddToSmoothedModOutputAction, RemoveFromSmoothedModOutput
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
@@ -287,21 +287,54 @@ class MayaModAlembic(MayaAlembicBaked):
 
 class MayaSmoothedModAlembic(MayaModAlembic):
     TYPENAME = "SmoothedModOutput"
+    SET_SUFFIX = "_smoothed_mod_output"
 
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         super().pre_configure_scene(job, worker)
+        smooth_plug = "{}.smooth".format(self.get_export_set_name())
+        try:
+            smooth = maya_utils.cmds.getAttr(smooth_plug)
+        except ValueError:
+            smooth = 1
 
         for obj in maya_utils.filter_objects(self.get_objects_to_export(), object_types=["mesh"]):
             maya_utils.cmds.polySmooth(
-                obj, mth=0, sdt=2, ovb=1, ofb=3, ofc=0, ost=0, ocr=0, dv=1, bnr=1,
+                obj, mth=0, sdt=2, ovb=1, ofb=3, ofc=0, ost=0, ocr=0, dv=smooth, bnr=1,
                 c=1, kb=1, ksb=1, khe=1, kt=1, kmb=1, suv=1, peh=0, sl=1, dpe=1,
                 ps=0.1, ro=1, ch=1)
+
+    def get_export_set_name(self):
+        return self.get_asset().get_smoothed_mod_output_set_name()
+
+
+class UpdateInputsAction(SmksAction):
+    ICON = "update"
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+    DEFAULT_MESSAGE = "Import asset that are not in the scene and update all assets"
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        logger = logging.getLogger("kabaret.smks_studio.maya")
+
+        self._work.update(only_missing=True)
+
+        logger.info("Update Ended")
 
 
 class MayaModContext(MayaContext):
     add_to_mod_output = flow.Child(AddToModOutputAction)
     remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
+    add_to_smoothed_mod_output = flow.Child(AddToSmoothedModOutputAction)
+    remove_from_smoothed_mod_output = flow.Child(RemoveFromSmoothedModOutput)
+    update_inputs = flow.Child(UpdateInputsAction)
     sanity_checks_mod = flow.Child(SanityChecksModAction)
 
 
@@ -385,4 +418,5 @@ class ModTask(AssetProductTask):
 
         if isinstance(product, MayaWork) or isinstance(product, BlenderWork):
             self.ensure_product_from_work(product, MayaModAlembic)
+            self.ensure_product_from_work(product, MayaSmoothedModAlembic)
 
