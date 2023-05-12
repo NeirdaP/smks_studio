@@ -1205,6 +1205,7 @@ def filter_objects(content, all_descendants=True, object_types=None):
     :return:
     """
 
+    content = cmds.ls(content, l=True)
     if all_descendants:
         content = content + (cmds.listRelatives(content, allDescendents=True, fullPath=True) or [])
     if object_types:
@@ -1567,7 +1568,7 @@ def merge_alembic(alembic_path, merge_list, worker=None):
 
     for obj in merge_list_with_shapes:
         if obj not in relation_dict or "source" not in relation_dict[obj]:
-            failures.append("{} not found in alembic, skipping".format(obj))
+            failures.append("{} not found in alembic, skipping".format(obj.rsplit("|", 1)[-1]))
             continue
 
         found = False
