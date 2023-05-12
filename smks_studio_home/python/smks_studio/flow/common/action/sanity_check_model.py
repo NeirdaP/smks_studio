@@ -1,5 +1,6 @@
 import maya.cmds as cmds
 import pymel.core as pm
+import maya.OpenMaya as om
 
 
 def filtered_check_list(sanity_checks_for_section):
@@ -27,7 +28,8 @@ def filtered_check_list(sanity_checks_for_section):
             {"Intermediate Shape": [intermediate_shape_fnc, "Check existence of intermediate shape."]},
             {"Ghost Shapes": [ghost_shapes_fnc,
                               "Check for shape nodes in the output set that doesn't have any connections."]},
-            {"UVs exist": [mesh_without_uv_fnc, "Check all mesh and return whose has not UV"]}
+            {"UVs exist": [mesh_without_uv_fnc, "Check all mesh and return whose has not UV"]},
+            {"UVs cross UDIM": [check_uv_bounds_fnc, "Check if each UV are in UDIM bounds"]}
         ],
         "Rig": [
             {"Controller": [all_controller_in_at_least_one_set_fnc,
@@ -276,7 +278,7 @@ def ghost_shapes_fnc():
     """
     ghost_set = new_set("check_ghost_shape")
 
-    selection = cmds.ls(transforms=True)
+    selection = cmds.ls(transforms=True, type="objectSet")
     obj_in_set = list()
     ghost_shapes_list = list()
 
@@ -475,6 +477,60 @@ def mesh_without_uv_fnc():
             no_uv_set.add(mesh)
 
         result_logger = "Warning :\nThere {is_are} {mesh} mesh{s} without UV :".format(
+            is_are="are" if nb_result > 1 else "is",
+            mesh=nb_result,
+            s="es" if nb_result > 1 else ""
+        )
+        result_logger = result_logger + "\n" + display_list(result) + "\nCheck the selection set."
+
+    return result_logger
+
+
+def check_uv_bounds_fnc():
+    """
+    Check if each UV are in UDIM bounds
+    """
+    result = []
+    result_logger = "Valid !"
+    all_mesh = cmds.ls(type="mesh", visible=True)
+    for mesh in all_mesh:
+        sel_list = om.MSelectionList()
+        sel_list.add(mesh)
+        sel_list_iter = om.MItSelectionList(sel_list, om.MFn.kMesh)
+        uv_sets = cmds.polyUVSet(mesh, query=True, allUVSets=True)
+        path_to_shape = om.MDagPath()
+        sel_list_iter.getDagPath(path_to_shape)
+        mesh_node = path_to_shape.fullPathName()
+        for uvset in uv_sets:
+            shape = om.MFnMesh(path_to_shape)
+            shells = om.MScriptUtil()
+            shells.createFromInt(0)
+            # variables
+            nb_uv_shells = shells.asUintPtr()
+            u_array = om.MFloatArray()
+            v_array = om.MFloatArray()
+            uv_shell_ids = om.MIntArray()
+            # instantiation
+            shape.getUVs(u_array, v_array)
+            shape.getUvShellsIds(uv_shell_ids, nb_uv_shells, uvset)
+            # browse data
+            for index, n in enumerate(uv_shell_ids):
+                if u_array[index] < 0. or u_array[index] > 10. or v_array[index] < 0.:
+                    result_logger = "Warning :"
+                    print("UV of" + mesh + " are out of bounds.")
+                    result.append(mesh)
+                    break
+                else:
+                    if int(u_array[index]) is not int(u_array[0]) or int(v_array[index]) is not int(v_array[0]):
+                        print("UV of" + mesh + " are out of UDIM bounds")
+                        result.append(mesh)
+                        break
+    nb_result = len(result)
+    if nb_result is not 0:
+        no_uv_set = new_set("bad_UV")
+        for mesh in result:
+            no_uv_set.add(mesh)
+        result_logger = "Warning :\nThere {is_are} {mesh} mesh{s} with bad UV :".format(
             is_are="are" if nb_result > 1 else "is",
             mesh=nb_result,
             s="es" if nb_result > 1 else ""

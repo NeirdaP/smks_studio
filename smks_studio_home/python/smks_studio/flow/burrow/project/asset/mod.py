@@ -347,7 +347,8 @@ class MayaModWork(MayaWork):
                 "Stars",
                 "Intermediate Shape",
                 "Ghost Shapes",
-                "UVs exist"]
+                "UVs exist",
+                "UVs cross UDIM"]
 
 
 class ModTaskTracker(TaskTracker):
