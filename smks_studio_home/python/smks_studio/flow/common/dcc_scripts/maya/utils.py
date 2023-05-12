@@ -1532,7 +1532,6 @@ def merge_alembic(alembic_path, merge_list, worker=None):
             if source_points_array.length() != destination_points_array.length():
                 worker.warning("WARNING: Vertex count of alembic is not matching render actor for '{}'"
                                "You may find unexpected results for this mesh".format(obj))
-                continue
             try:
                 destination_mesh_fn.setPoints(source_points_array, om.MSpace.kObject)
             except RuntimeError as e:
@@ -1567,9 +1566,13 @@ def merge_alembic(alembic_path, merge_list, worker=None):
     cmds.delete(temp_group_name)
 
     for obj in merge_list_with_shapes:
-        if obj not in relation_dict or "source" not in relation_dict[obj]:
-            failures.append("{} not found in alembic, skipping".format(obj.rsplit("|", 1)[-1]))
-            continue
+        obj_short = obj.rsplit("|", 1)[-1]
+        if (obj_short not in relation_dict or "source" not in relation_dict[obj_short]) and obj_short not in data_dict["transforms"]:
+            if (obj not in relation_dict or "source" not in relation_dict[obj]) and obj not in data_dict["transforms"]:
+                failures.append("{} not found in alembic, skipping".format(obj_short))
+                continue
+        else:
+            obj = obj_short
 
         found = False
         # Apply transforms
