@@ -1532,19 +1532,22 @@ def merge_alembic(alembic_path, merge_list, worker=None):
             if source_points_array.length() != destination_points_array.length():
                 worker.warning("WARNING: Vertex count of alembic is not matching render actor for '{}'"
                                "You may find unexpected results for this mesh".format(obj))
+                continue
+            before = len(destination_mesh_fn.getPoints())
             try:
                 destination_mesh_fn.setPoints(source_points_array, om.MSpace.kObject)
             except RuntimeError as e:
                 worker.log_error("Error occurred with {} when copying vertices: {}".format(obj, e))
             else:
-                print("Successfully copied normals of '{}'".format(obj))
-            try:
-                destination_mesh_fn.setNormals(source_normal_array, om.MSpace.kObject)
-            except RuntimeError as e:
-                worker.log_error("Error occurred with {} when copying normals: {}".format(obj, e))
-
-            else:
-                print("Successfully copied vertices of '{}'".format(obj))
+                after = len(destination_mesh_fn.getPoints())
+                print("Successfully copied vertices of '{}' (before: {}, after: {})".format(obj))
+            # try:
+            #     destination_mesh_fn.setNormals(source_normal_array, om.MSpace.kObject)
+            # except RuntimeError as e:
+            #     worker.log_error("Error occurred with {} when copying normals: {}".format(obj, e))
+            #
+            # else:
+            #     print("Successfully copied normals of '{}'".format(obj))
 
     # Get all transforms data
     for transform in transforms:
