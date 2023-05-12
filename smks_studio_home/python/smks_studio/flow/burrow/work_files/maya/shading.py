@@ -58,7 +58,7 @@ class MayaShadingWork(MayaWork):
     def post_configure_scene(self, worker, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
-        project = self.root().project()
+        project = self.root().project()  # type: BurrowProject
         aov_map = project.common_resources.aov_library
         render = project.common_resources.render_settings
 
@@ -68,7 +68,7 @@ class MayaShadingWork(MayaWork):
 
         render_settings = render.get_default()
         if render_settings:
-            maya_utils.import_render_settings(render_settings)
+            maya_utils.import_render_settings(render_settings.get_direct_read_path())
 
     def add_inputs_from_asset(self, asset, namespace=""):
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic

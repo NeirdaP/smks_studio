@@ -249,9 +249,15 @@ class MayaPreLightingWork(MayaWork):
                 namespace=namespace,
                 parent=parent
             )
+
             # Reset all transforms  of render actor before merging alembic,
             # as all the transforms (including hierarchy) will be applied by the alembic
             to_reset = maya_utils.cmds.ls(new_nodes, type="transform")
+
+            if not to_reset:
+                worker.warning("Cannot find any transforms in {}".format(render_actor.path_basename()))
+                return
+
             maya_utils.cmds.makeIdentity(to_reset, t=True, r=True, s=True)
 
             # Get all objects from the namespace recursively (also gets children namespaces)
