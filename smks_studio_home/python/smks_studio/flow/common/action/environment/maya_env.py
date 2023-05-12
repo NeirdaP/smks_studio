@@ -285,6 +285,10 @@ class MayaEnvironment(Environment):
         maya_version = str(maya.cmds.about(version=True).split(' ', 1)[0])
 
         logger.info("Installing plugins from Maya Environment...")
+        for plugin in ['AbcImport', ]:
+            if not maya.cmds.pluginInfo(plugin, loaded=True, q=True):
+                logger.info("Loading Maya plugin: {}".format(plugin))
+                maya.cmds.loadPlugin(plugin)
         for plugin in self.plugins.mapped_items():
             logger.info("Loading Maya plugin: {}".format(plugin.name()))
             plugin.install(maya_version)  # We get the maya version
