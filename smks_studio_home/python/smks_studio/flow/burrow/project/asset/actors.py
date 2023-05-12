@@ -336,10 +336,10 @@ class MayaActor(MayaProduct):
         from third_party.smks_core.utils.maya.animation import remove_all_anim_curves
 
         utils.remove_smooth_preview()
+        asset = self.get_asset()
         if self.should_reap_references():
             self.reap_references(worker)
-            asset = self.get_asset()
-
+            # Clean shapes names in rig
             if "rig" in self.get_task().name().lower():
                 utils.search_and_replace("_mshShape", "_msh")
                 meshes_group = utils.cmds.ls("msh_grp", l=True)
@@ -347,17 +347,39 @@ class MayaActor(MayaProduct):
                 if meshes_group and meshes_group[0] not in utils.list_set_content(bake_output):
                     utils.add_objects_to_set(meshes_group, bake_output)
                     worker.warning("msh_grp is not in in {}".format(bake_output))
-
+        utils.clean_shape_names()
         remove_all_anim_curves()
 
     def reap_references(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+
         if not self.get_task().inputs.mapped_items():
             # In case work was injected
             utils.reap_references(rmv_namespace=True, messager=worker.message)
         else:
             utils.reap_references(rmv_namespace=False, messager=worker.message)
+            # Make sure all shapes have namespace of there transform
+            for mesh in utils.ls(type="mesh"):
+                mesh_real_name = mesh.split("|")[-1]
+                transform = utils.cmds.listRelatives(mesh, p=True)
+                if not transform:
+                    continue
+                transform = transform[0]
+                transform_real_name = transform.split("|")[-1]
+                if ":" not in transform_real_name:
+                    continue
+
+                transform_namespace = ":".join(transform_real_name.split(":")[:-1])
+                if ":" not in mesh:
+                    mesh_namespace = ""
+                    mesh_relative_name = mesh_real_name
+                else:
+                    mesh_namespace = ":".join(mesh_real_name.split(":")[:-1])
+                    mesh_relative_name = mesh_real_name.split(":")[-1]
+                if not mesh_namespace == transform_namespace:
+                    utils.cmds.rename(mesh, "{}:{}".format(transform_namespace, mesh_relative_name))
+
             # Remove namespaces coming from this asset
 
             for ipt in self.get_task().inputs.mapped_items():
@@ -534,10 +556,8 @@ class MayaActor(MayaProduct):
         except AttributeError:
             homonyms = utils.find_homonyms()
         else:
-            print(export_set)
             homonyms = utils.find_homonyms(utils.list_set_content(export_set, all_descendants=True))
         if homonyms:
-            print(homonyms)
             worker.warning("Some homonyms has been found:\n\t* {}".format("\n\t* ".join(homonyms)))
 
 

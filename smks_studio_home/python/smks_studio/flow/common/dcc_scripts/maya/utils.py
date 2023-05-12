@@ -1369,7 +1369,7 @@ def clean_shape_names():
     Rename ShapeDeformed to Shape
     """
 
-    for shape_deformed in cmds.ls("*Deformed", type="mesh"):
+    for shape_deformed in cmds.ls("*Deformed", type="mesh", recursive=True):
         original_name = shape_deformed[:-len("Deformed")]
         if cmds.objExists(original_name) and cmds.objectType(original_name) == "mesh":
             # If there is another shape with the original name, rename it
