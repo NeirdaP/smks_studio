@@ -430,19 +430,19 @@ def root_group_fnc():
     selection = cmds.ls(root_group_name)
     roots = list_root()
     if selection is not None and not selection:
-        result = "Blocking :\n{} doesn't exist".format(selection)
+        result = "Blocking :\n{} doesn't exist.".format(root_group_name)
     else:
         node = cmds.listRelatives(selection[0], children=True)
         if not node:
-            result = "Warning :\n{} is empty".format(selection)
+            result = "Warning :\n{} is empty.".format(root_group_name)
         else:
             if root_group_name in roots:
                 if len(roots) != 1:
-                    result = "Warning :\n{} isn't the only root group".format(selection)
+                    result = "Warning :\n{} isn't the only root group.".format(root_group_name)
                 else:
-                    result = "Valid :\n{} is the only root group".format(selection)
+                    result = "Valid :\n{} is the only root group.".format(root_group_name)
             else:
-                result = "Blocking :\n{} isn't a root group".format(selection)
+                result = "Blocking :\n{} isn't a root group.".format(root_group_name)
     return result
 
 
