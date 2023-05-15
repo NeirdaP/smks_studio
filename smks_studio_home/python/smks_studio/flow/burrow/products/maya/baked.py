@@ -84,7 +84,6 @@ class MayaAlembicBaked(MayaProduct):
         utils.match_shapes_namespaces_with_transforms()
     
     def build(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         self.file.add_to_versioning()
@@ -92,7 +91,6 @@ class MayaAlembicBaked(MayaProduct):
             pass
 
         source = self.main_source.get()
-        product_file = self.file.path()
 
         worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
@@ -101,13 +99,21 @@ class MayaAlembicBaked(MayaProduct):
         self.pre_configure_scene(job, worker)
         worker.set_progress(1, 2, 'Baking Scene.')
 
+        self.export()
+        worker.set_progress(2, 2, 'Publishing Bake.')
+        self._publish_from_job(worker, job)
+
+    def export(self):
+        """
+        Function to call when inside maya to export alembics
+        """
+        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
+
         objects = self.get_objects_to_export()
+        product_file = self.file.path()
 
         if objects:
             generate_alembic.export_alembic(product_file, objects_list=objects, root=self.get_export_objects_as_root())
-
-        worker.set_progress(2, 2, 'Publishing Bake.')
-        self._publish_from_job(worker, job)
 
     def get_export_objects_as_root(self):
         """
