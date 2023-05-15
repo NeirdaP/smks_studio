@@ -94,7 +94,7 @@ class SanityUI(QtWidgets.QDialog):
         self.checkbox_actor = dict()
 
         self.__init_ui()
-        self.sanity_tree_list.tree_list.itemSelectionChanged.connect(self._refresh_log)
+        self.sanity_tree_list.tree_list.itemSelectionChanged.connect(self.refresh_log)
 
         self.long_operation = None
         self.progress_dialog = None
@@ -150,15 +150,38 @@ class SanityUI(QtWidgets.QDialog):
         for widget in self.sanity_tree_list.tree_list.selectedItems():
             return widget
 
-    def _refresh_log(self):
+    def refresh_log(self):
+        description_title = "///// DESCRIPTION /////"
+        description_text = "Select any check to see it's description."
+        logs_title = "///// LOGS /////"
+        logs_text = 'Press the "Run Check(s)" button to display the logs.'
         selected_widget = self.get_selected()
+
         if selected_widget:
-            self.sanity_description_list.log_canvas.setText("///// DESCRIPTION /////\n" + selected_widget.description_log)
+            self.sanity_description_list.log_canvas.setText("{title}\n{widget}".format(
+                title=description_title,
+                widget=selected_widget.description_log
+            ))
 
             if selected_widget.return_log is not None:
-                self.sanity_log_list.log_canvas.setText("///// LOGS /////\n" + str(selected_widget.return_log))
+                self.sanity_log_list.log_canvas.setText("{title}\n{widget}".format(
+                    title=logs_title,
+                    widget=selected_widget.return_log
+                ))
             else:
-                self.sanity_log_list.log_canvas.setText('///// LOGS /////\nPress the "Run Check(s)" button to display the logs.')
+                self.sanity_log_list.log_canvas.setText('{title}\n{text}'.format(
+                    title=logs_title,
+                    text=logs_text
+                ))
+        else:
+            self.sanity_description_list.log_canvas.setText("{title}\n{text}".format(
+                title=description_title,
+                text=description_text
+            ))
+            self.sanity_log_list.log_canvas.setText("{title}\n{text}".format(
+                title=logs_title,
+                text=logs_text
+            ))
 
     @QtCore.Slot(bool)
     def check(self, ok=False):
@@ -206,14 +229,14 @@ class SanityUI(QtWidgets.QDialog):
                 else:
                     check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.default_color)))
                 self.progression(index)
-        self._refresh_log()
+        self.refresh_log()
 
     def reset(self):
         for check_item in self.checkbox_actor.keys():
             check_item.return_log = None
             check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_gray)))
 
-        self._refresh_log()
+        self.refresh_log()
 
     def check_all_lines(self):
         for check_item in self.checkbox_actor.keys():

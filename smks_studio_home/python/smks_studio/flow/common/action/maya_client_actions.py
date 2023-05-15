@@ -835,6 +835,8 @@ class SanityChecksAction(SmksAction):
         self.sanity_ui.run_checks.clicked.connect(self.sanity_ui.check)
         self.sanity_ui.reset_checks.clicked.connect(self.sanity_ui.reset)
 
+        self.sanity_ui.refresh_log()
+
         self.sanity_ui.show()
 
 

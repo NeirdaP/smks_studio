@@ -36,7 +36,8 @@ def filtered_check_list(sanity_checks_for_section):
                                      "Check existence of intermediate shape."]},
             {"Ghost Shapes": [ghost_shapes_fnc,
                               "Check for shape nodes in the output set that doesn't have any connections."]},
-            {"UVs Exists": [mesh_without_uv_fnc, "Check all mesh and return whose has not UV."]},
+            {"UVs Exists": [mesh_without_uv_fnc,
+                            "Check all mesh and return whose has not UV."]},
             {"UVs Cross UDIM": [check_uv_bounds_fnc,
                                 "Check if each UV are in UDIM bounds."]}
         ],
