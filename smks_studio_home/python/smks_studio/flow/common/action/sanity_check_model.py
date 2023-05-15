@@ -527,7 +527,7 @@ def check_uv_bounds_fnc():
                         break
     nb_result = len(result)
     if nb_result is not 0:
-        no_uv_set = new_set("bad_UV")
+        no_uv_set = new_set("check_bad_UV")
         for mesh in result:
             no_uv_set.add(mesh)
         result_logger = "Warning :\nThere {is_are} {mesh} mesh{s} with bad UV :".format(
