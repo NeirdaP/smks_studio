@@ -153,12 +153,12 @@ class SanityUI(QtWidgets.QDialog):
     def _refresh_log(self):
         selected_widget = self.get_selected()
         if selected_widget:
-            self.sanity_description_list.log_canvas.setText("Description :\n" + selected_widget.description_log)
+            self.sanity_description_list.log_canvas.setText("///// DESCRIPTION /////\n" + selected_widget.description_log)
 
             if selected_widget.return_log is not None:
-                self.sanity_log_list.log_canvas.setText(str(selected_widget.return_log))
+                self.sanity_log_list.log_canvas.setText("///// LOGS /////\n" + str(selected_widget.return_log))
             else:
-                self.sanity_log_list.log_canvas.setText("Run check(s) to display log(s).")
+                self.sanity_log_list.log_canvas.setText('///// LOGS /////\nPress the "Run Check(s)" button to display the logs.')
 
     @QtCore.Slot(bool)
     def check(self, ok=False):

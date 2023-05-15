@@ -342,13 +342,13 @@ class MayaModWork(MayaWork):
         return ["Sets Output",
                 "Homonyms",
                 "Shapes Names",
-                "Triangle",
-                "Ngon",
+                "Triangles",
+                "Ngons",
                 "Stars",
-                "Intermediate Shape",
+                "Intermediate Shapes",
                 "Ghost Shapes",
-                "UVs exist",
-                "UVs cross UDIM"]
+                "UVs Exists",
+                "UVs Cross UDIM"]
 
 
 class ModTaskTracker(TaskTracker):

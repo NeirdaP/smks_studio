@@ -63,9 +63,9 @@ class MayaRigWork(MayaWork):
         """
         return ["Sets Output",
                 "Sets Output Content",
-                "Root group",
+                "Root Group",
                 "Homonyms",
                 "Hierarchy",
-                "Controller",
-                "Rotate order"]
+                "Controllers",
+                "Rotate Order"]
 

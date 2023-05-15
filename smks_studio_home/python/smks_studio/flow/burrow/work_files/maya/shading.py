@@ -107,5 +107,5 @@ class MayaShadingWork(MayaWork):
         """
         return ["Sets Output",
                 "Homonyms",
-                "Root group"
+                "Root Group"
                 ]

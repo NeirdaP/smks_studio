@@ -567,15 +567,15 @@ class MayaWork(Work):
                 "Homonyms",
                 "Shapes Names",
                 "Hierarchy",
-                "Root group",
-                "UVs exist",
-                "UVs cross UDIM",
-                "Triangle",
-                "Ngon",
+                "Root Group",
+                "UVs Exists",
+                "UVs Cross UDIM",
+                "Triangles",
+                "Ngons",
                 "Stars",
-                "Intermediate Shape",
-                "Controller",
-                "Rotate order"]
+                "Intermediate Shapes",
+                "Controllers",
+                "Rotate Order"]
 
 
 class MayaBinaryWork(MayaWork):
