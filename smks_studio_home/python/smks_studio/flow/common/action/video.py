@@ -257,6 +257,7 @@ class ConversionParameters(flow.Object):
     audio_sampling_frequency = flow.Param("").ui(label="Audio Sampling (in Hz)")
     audio_bits_rate = flow.Param(0).ui(label="Audio bits rate (in Kbits/s)")
     double_audio = flow.BoolParam(False).ui(tooltip="Duplicate audio track")
+    exr_default_layer = flow.Param("").ui(placeholder="Ex: Diffuse")
 
     remove = flow.Child(RemoveConversionParameters)
 
@@ -274,7 +275,8 @@ class ConversionParameters(flow.Object):
             audio_sampling_frequency=self.audio_sampling_frequency.get(),
             output_audio_samples=self.output_audio_samples.get_samples(),
             audio_bits_rate=self.audio_bits_rate.get(),
-            double_audio=self.double_audio.get()
+            double_audio=self.double_audio.get(),
+            layer=self.exr_default_layer.get()
         )
 
 
@@ -625,7 +627,7 @@ class ConvertVideo(object):
                            output_pixel_format="",
                            output_encode_mode="", video_bits_rate=0, output_audio_codec="", output_audio_samples="",
                            audio_sampling_frequency=0, audio_bits_rate=0, double_audio=False,
-                           crop_width=0, crop_height=0, verbose=False):
+                           crop_width=0, crop_height=0, layer="", verbose=False):
         """
         Build a list of command arguments (including the executable) to execute ffmpeg for
         converting a video or an images sequence with the given parameters
@@ -692,6 +694,13 @@ class ConvertVideo(object):
                 sound_file = cls.find_audio_file(source_path)
             source_path = os.path.join(source_path, pattern)
             args += ['-start_number', str(start_frame)]
+
+        if source_path.endswith('.exr'):
+            layer = layer or ''
+            args += ["-color_trc", "linear"]
+            args += ["-color_range", "pc", "-color_primaries", "bt709"]
+            args += ["-colorspace", "rgb"]
+            args += ['-layer', layer]
 
         args += ['-i', source_path]
         if range:
@@ -834,7 +843,11 @@ class ConvertVideo(object):
         if gamma:
             args += ['-gamma', str(gamma)]
 
-        if layer:
+        if pattern.endswith('.exr'):
+            layer = layer or ''
+            args += ["-color_trc", "linear"]
+            args += ["-color_range", "pc", "-color_primaries", "bt709"]
+            args += ["-colorspace", "rgb"]
             args += ['-layer', layer]
         input_id = 1
 
@@ -973,6 +986,7 @@ class ConvertVideo(object):
             os.makedirs(os.path.dirname(destination_path))
         except OSError:
             pass
+        print(args)
         return args
 
     @classmethod
@@ -1057,7 +1071,11 @@ class ConvertVideo(object):
             if gamma:
                 args += ['-gamma', str(gamma)]
 
-            if layer:
+            if path.endswith('.exr'):
+                layer = layer or ''
+                args += ["-color_trc", "linear"]
+                args += ["-color_range", "pc", "-color_primaries", "bt709"]
+                args += ["-colorspace", "rgb"]
                 args += ['-layer', layer]
 
             if working_directory:
@@ -1638,7 +1656,7 @@ class ConvertVideoAction(EditAction):
 
         args = ConvertVideo.build_command_args(source, export_path, verbose=self.verbose.get(),
                                                **parameters)
-        logging.getLogger('kabaret.organ.file').debug(repr(args))
+        logging.getLogger('kabaret.smks_studio.video').debug(repr(args))
         return args
 
     def _on_conversion_end(self, process, result):
