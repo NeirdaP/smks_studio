@@ -133,3 +133,12 @@ class MayaShadingWork(MayaWork):
             group.append(asset.name())
 
         return maya_utils.make_transforms("|".join(group))
+
+    def get_sanity_check(self):
+        """
+        List of all sanity check for Shadding
+        """
+        return ["Sets Output",
+                "Homonyms",
+                "Root Group"
+                ]

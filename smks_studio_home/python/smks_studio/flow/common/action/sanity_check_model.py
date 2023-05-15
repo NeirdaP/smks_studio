@@ -1,0 +1,549 @@
+import maya.cmds as cmds
+import pymel.core as pm
+import maya.OpenMaya as om
+
+
+def filtered_check_list(sanity_checks_for_section):
+    """
+    Return the list of sanity check according to work
+    """
+    result = {}
+    to_check = {
+        "Output": [
+            {"Sets Output": [sets_output_fnc,
+                             "Check for any existing set output in the scene."]},
+            {"Sets Output Content": [sets_output_content_fnc,
+                                     "Check that the existing sets output have content."]}
+        ],
+        "Nomenclature": [
+            {"Homonyms": [homonyms_fnc,
+                          "Check for similar named object in the scene."]},
+            {"Shapes Names": [shapes_names_fnc,
+                              "Ensure that the shape names correspond to their parent transforms."]},
+            {"Root Group": [root_group_fnc,
+                            "Check existence a unique root group, if it isn't empty and is correctly named."]},
+            {"Hierarchy": [rig_hierarchy_fnc,
+                           "Check existence of groups and if there is the require hierarchy."]}
+        ],
+        "Topology": [
+            {"Triangles": [triangle_fnc,
+                           "Check for any triangles in the objects that are marked for export."]},
+            {"Ngons": [ngon_fnc,
+                       "Check for any Ngons in the objects that are marked for export."]},
+            {"Stars": [stars_fnc,
+                       "Check for any stars (vertex with 6 connections or more) in the objects that are marked for export."]},
+            {"Intermediate Shapes": [intermediate_shape_fnc,
+                                     "Check existence of intermediate shape."]},
+            {"Ghost Shapes": [ghost_shapes_fnc,
+                              "Check for shape nodes in the output set that doesn't have any connections."]},
+            {"UVs Exists": [mesh_without_uv_fnc, "Check all mesh and return whose has not UV."]},
+            {"UVs Cross UDIM": [check_uv_bounds_fnc,
+                                "Check if each UV are in UDIM bounds."]}
+        ],
+        "Rig": [
+            {"Controllers": [all_controller_in_at_least_one_set_fnc,
+                             "Check if all controllers are present in at least one set."]},
+            {"Rotate Order": [check_rotate_order_fnc,
+                              "Check for all controllers if there are not keyable or locked but visible in the channel box."]}
+        ]
+    }
+    for check_type in to_check:
+        list_sanity = []
+        for index in range(len(to_check[check_type])):
+            sanity_check = {k: v for k, v in to_check[check_type][index].items() if k in sanity_checks_for_section}
+            if len(sanity_check) > 0:
+                list_sanity.append(sanity_check)
+                if len(list_sanity) > 0:
+                    result[check_type] = list_sanity
+    return result
+
+
+def new_set(set_name):
+    """
+    Remove existing set and create an empty set
+    """
+    if pm.objExists(set_name):
+        pm.delete(set_name)
+    return pm.sets(name=set_name, empty=True)
+
+
+def transform_list_to_set(set_name, list):
+    """
+    Transform a list to a set and return if this list is not empty
+    """
+    set = new_set(set_name)
+    if len(list) > 0:
+        for elem in list:
+            set.add(elem)
+        return True
+    else:
+        return False
+
+
+def display_dict(dictionary):
+    result = ""
+    for key in dictionary:
+        paragraph = "* " + str(key) + " :\n"
+        paragraph = paragraph + display_list(dictionary[key])
+        result = result + paragraph
+    return result
+
+
+def display_list(list_of_items):
+    result = ""
+    for item in list_of_items:
+        result = result + "- " + str(item) + "\n"
+    return result
+
+
+def check_set_output(name_set):
+    """
+    Check for existing and valid sets output named name_set.
+    """
+    output_set = cmds.ls(name_set, type="objectSet")
+    if output_set is not None and not output_set:
+        return -1
+    else:
+        node = cmds.listRelatives(output_set[0], children=True)
+        if node:
+            return 1
+        else:
+            return 0
+
+
+def sets_output_fnc():
+    """
+    Check for existing sets output.
+    """
+    set_output_name = "*_output"
+    set_output = cmds.ls(set_output_name)
+
+    if set_output:
+        return "Valid !"
+    else:
+        return "Blocking :\nSet output doesn't exist"
+
+
+def sets_output_content_fnc():
+    """
+    Check that the existing set output have content.
+    """
+    set_output_name = "*_output"
+    set_output = cmds.ls(set_output_name)
+
+    if set_output:
+        for sets in set_output:
+            set_size = cmds.sets(sets, query=True, size=True)
+            if set_size >= 1:
+                return "Valid !"
+            else:
+                return "Warning :\n{} set output is empty".format(sets)
+
+
+def homonyms_fnc():
+    """
+    Check for similar object name in the scene.
+    """
+    object_select = cmds.ls(long=True, geometry=True)
+    short_name_nodes = [node.split("|")[-2] for node in object_select]
+    duplicated = dict()
+
+    homonyms_set = new_set("check_homonyms")
+
+    for transforms in range(len(object_select)):
+        index = short_name_nodes[transforms]
+        if short_name_nodes.count(index) > 1:
+            if not duplicated.get(index, None):
+                duplicated[index] = list()
+            duplicated[index].append(object_select[transforms])
+
+    if not duplicated:
+        pm.delete(homonyms_set)
+    else:
+        for object_list in duplicated.values():
+            for item in object_list:
+                homonyms_set.add(item)
+
+    if len(duplicated) == 0:
+        return "Valid !"
+    else:
+        return "Blocking :\nList of similar object name :\n{}\nCheck the selection set.".format(
+            display_dict(duplicated))
+
+
+def shapes_names_fnc():
+    """
+    Checks for shapes that doesn't match the direct parent's name.
+    """
+    shapes_select = cmds.ls(long=True, geometry=True)
+    short_name_transforms = [node.split("|")[-2] for node in shapes_select]
+    short_name_shapes = [node.split("|")[-1] for node in shapes_select]
+    different = list()
+
+    shapes_names_set = new_set("check_shapes_names")
+
+    for transform in short_name_transforms:
+        transform_to_shape = "{}Shape".format(transform)
+        if short_name_shapes[short_name_transforms.index(transform)] != transform_to_shape:
+            different.append(shapes_select[short_name_transforms.index(transform)])
+
+    if not different:
+        pm.delete(shapes_names_set)
+    else:
+        for item in different:
+            shapes_names_set.add(item)
+
+    if len(different) == 0:
+        return "Valid !"
+    else:
+        return "Blocking :\nList of shapes doesn't match the direct parent's name :\n{}\nCheck the selection set.".format(
+            display_list(different))
+
+
+def triangle_fnc():
+    """
+    Check all faces of a mesh and add in set which are triangles.
+    """
+    all_mesh = cmds.ls(type="mesh", visible=True)
+    triangle_set = []
+
+    for mesh in all_mesh:
+        cmds.select(mesh)
+        for i in range(cmds.polyEvaluate(f=True)):
+            face = "{}.f[{}]".format(mesh, i)
+            cmds.select(face)
+            if (len(pm.polyInfo(fe=True)[0].split()) - 2) == 3:
+                triangle_set.append(face)
+
+    triangle_number = len(triangle_set)
+    if triangle_number == 0:
+        return "Valid !"
+    else:
+        there_are_triangles = transform_list_to_set("check_triangle", triangle_set)
+        return "Warning :\nThere {is_are} {tris} triangle{s} in the scene.\nCheck the selection set.".format(
+            is_are="are" if triangle_number > 1 else "is",
+            tris=triangle_number,
+            s="s" if triangle_number > 1 else ""
+        )
+
+
+def ngon_fnc():
+    """
+    Check all faces of a mesh and add in set which are ngons (more than 4 edges).
+    """
+    all_mesh = cmds.ls(type="mesh", visible=True)
+    ngon_set = []
+
+    for mesh in all_mesh:
+        cmds.select(mesh)
+        for i in range(cmds.polyEvaluate(f=True)):
+            face = "{}.f[{}]".format(mesh, i)
+            cmds.select(face)
+            if (len(pm.polyInfo(fe=True)[0].split()) - 2) > 4:
+                ngon_set.append(face)
+
+    ngon_number = len(ngon_set)
+    if ngon_number == 0:
+        return "Valid !"
+    else:
+        there_are_ngones = transform_list_to_set("check_ngon", ngon_set)
+        return "Warning :\nThere {is_are} {ngon} Ngon{s} in the scene.\nCheck the selection set.".format(
+            is_are="are" if ngon_number > 1 else "is",
+            ngon=ngon_number,
+            s="s" if ngon_number > 1 else ""
+        )
+
+
+def stars_fnc():
+    """
+    List of all vertices bind to 6 or more edges.
+    """
+    all_mesh = cmds.ls(type="mesh", visible=True)
+    stars_set = []
+
+    for mesh in all_mesh:
+        cmds.select(mesh)
+        for i in range(cmds.polyEvaluate(f=True)):
+            vertex = "{}.vtx[{}]".format(mesh, i)
+            cmds.select(vertex)
+            if (len(pm.polyInfo(ve=True)[0].split()) - 2) > 5:
+                stars_set.append(vertex)
+
+    star_number = len(stars_set)
+    if star_number == 0:
+        return "Valid !"
+    else:
+        there_are_stars = transform_list_to_set("check_star", stars_set)
+        return "Warning :\nThere {is_are} {star} star{s} in the scene.\nCheck the selection set.".format(
+            is_are="are" if star_number > 1 else "is",
+            star=star_number,
+            s="s" if star_number > 1 else ""
+        )
+
+
+def ghost_shapes_fnc():
+    """
+    Check for shape nodes that doesn't have any connections.
+    """
+    ghost_set = new_set("check_ghost_shape")
+
+    selection = cmds.ls(transforms=True, type="objectSet")
+    obj_in_set = list()
+    ghost_shapes_list = list()
+
+    for obj in selection:
+        if cmds.sets(obj, anyMember="*_output"):
+            obj_in_set.append(obj)
+
+    for obj in obj_in_set:
+        shapes = cmds.listRelatives(obj, shapes=True)
+        if shapes is not None and not shapes:
+            for shape in shapes:
+                if cmds.listConnections(shape, connections=True) is None:
+                    ghost_shapes_list.append(shape)
+
+    if ghost_shapes_list:
+        for shape in ghost_shapes_list:
+            ghost_set.add(shape)
+        return "Blocking :\nList of ghost shape{s} :\n{shapes}\nCheck the selection set.".format(
+            s="s" if len(ghost_shapes_list) > 1 else "",
+            shapes=display_list(ghost_shapes_list)
+        )
+    else:
+        pm.delete(ghost_set)
+        return "Valid !"
+
+
+def rig_hierarchy_fnc():
+    """
+    Check existence of some group and if there is the good hierarchy
+    """
+    result = "Valid !"
+    folder_list = ["rig_root_grp",
+                   "rig_root_grp|msh_grp",
+                   "rig_root_grp|anim_grp",
+                   "rig_root_grp|anim_grp|position_null",
+                   "rig_root_grp|anim_grp|position_null|position_anim",
+                   "rig_root_grp|anim_grp|position_null|position_anim|traj_null",
+                   "rig_root_grp|anim_grp|position_null|position_anim|traj_null|traj_anim",
+                   "rig_root_grp|anim_grp|position_null|position_anim|traj_null|traj_anim|fly_null",
+                   "rig_root_grp|anim_grp|position_null|position_anim|traj_null|traj_anim|fly_null|fly_anim",
+                   "*_bake_output"]
+    for elem in folder_list:
+        selection = cmds.ls(elem)
+        if selection is not None and not selection:
+            result = "Warning :\n{} doesn't exist".format(elem)
+    return result
+
+
+def all_controller_in_at_least_one_set_fnc():
+    """
+    Check if all controllers are in at least one set
+    """
+    controller_selection = cmds.ls("*_anim*", type="nurbsCurve")
+    set_selection = cmds.ls(type="objectSet")
+    for current_set in set_selection:
+        set_children = cmds.listRelatives(current_set)
+        if set_children is not None:
+            for ctrl in controller_selection:
+                if ctrl in set_children:
+                    controller_selection.remove(ctrl)
+
+    nb_controller = len(controller_selection)
+    if nb_controller == 0:
+        return "Valid !"
+    else:
+        log = "Blocking :\nThere {is_are} {controller} controller{s} without set :\nCheck the selection set.".format(
+            is_are="are" if nb_controller > 1 else "is",
+            controller=nb_controller,
+            s="s" if nb_controller > 1 else ""
+        )
+        return log + str(controller_selection)
+
+
+def check_rotate_order_fnc():
+    """
+    Check for all controllers if it's not keyable or locked but visible in channel box
+    Controllers are curves with name contains "_anim"
+    """
+    controller_selection = cmds.ls("*_anim*", sl=True)
+    for ctrl in controller_selection:
+        # filter only transform (ctrl with a shape child)
+        if cmds.listRelatives(ctrl, shapes=True, type="nurbsCurve"):
+            attr = ctrl + ".rotateOrder"
+            if pm.getAttr(attr, keyable=False, lock=False, channelBox=True):
+                controller_selection.remove(ctrl)
+        else:
+            controller_selection.remove(ctrl)
+
+    nb_controller = len(controller_selection)
+    if nb_controller > 0:
+        log = "Blocking :\nThere {is_are} {controller} controller{s} without set :\nCheck the selection set.".format(
+            is_are="are" if nb_controller > 1 else "is",
+            controller=nb_controller,
+            s="s" if nb_controller > 1 else ""
+        )
+        return log + "\n" + display_list(controller_selection)
+    else:
+        return "Valid !"
+
+
+def list_camera():
+    """
+    List all camera
+    """
+    result = []
+    cameras = cmds.ls(type=('camera'))
+    for cam in cameras:
+        result.append(cam[:-5])
+    return result
+
+
+def list_root():
+    """
+    List all root group (group without parent) except camera
+    """
+    result = []
+    cameras = list_camera()
+    list = cmds.ls(type='transform')
+    for items in list:
+        if cmds.listRelatives(items, parent=True) is None and items not in cameras:
+            result.append(items)
+
+    return result
+
+
+def root_group_fnc():
+    """
+    Check existence of an only root group, if it isn't empty and correctly named
+    """
+    root_group_name = "*_root_grp"
+    selection = cmds.ls(root_group_name)
+    roots = list_root()
+    if selection is not None and not selection:
+        result = "Blocking :\n*{} doesn't exist".format(root_group_name)
+    else:
+        node = cmds.listRelatives(selection[0], children=True)
+        if not node:
+            result = "Warning :\n*{} is empty".format(root_group_name)
+        else:
+            if root_group_name in roots:
+                if len(roots) != 1:
+                    result = "Warning :\n*{} isn't the only root group".format(root_group_name)
+                else:
+                    result = "Valid :\n*{} is the only root group".format(root_group_name)
+            else:
+                result = "Blocking :\n*{} isn't a root group".format(root_group_name)
+    return result
+
+
+def intermediate_shape_fnc():
+    """
+    Check existence of intermediate shape
+    """
+    result = []
+    result_logger = "Valid !"
+    selection = cmds.ls(shapes=True)
+    for item in selection:
+        attr = item + ".intermediateObject"
+        if pm.getAttr(attr):
+            result.append(item)
+
+    nb_result = len(result)
+
+    if nb_result > 0:
+        intermediate_set = new_set("check_intermediate_shape")
+        for shape in result:
+            intermediate_set.add(shape)
+
+        result_logger = "Warning :\nThere {is_are} {shape} intermediate shape{s} :".format(
+            is_are="are" if nb_result > 1 else "is",
+            shape=nb_result,
+            s="s" if nb_result > 1 else ""
+        )
+        result_logger = result_logger + "\n" + display_list(result) + "\nCheck the selection set."
+
+    return result_logger
+
+
+def mesh_without_uv_fnc():
+    """
+    Check all mesh and return whose has not UV
+    """
+    result = []
+    result_logger = "Valid !"
+    all_mesh = cmds.ls(type="mesh", visible=True)
+    for mesh in all_mesh:
+        has_an_UV = cmds.polyEvaluate(mesh, uvShell=True)
+        if has_an_UV == 0:
+            result.append(mesh)
+
+    nb_result = len(result)
+
+    if nb_result > 0:
+        no_uv_set = new_set("mesh_has_no_UV")
+        for mesh in result:
+            no_uv_set.add(mesh)
+
+        result_logger = "Warning :\nThere {is_are} {mesh} mesh{s} without UV :".format(
+            is_are="are" if nb_result > 1 else "is",
+            mesh=nb_result,
+            s="es" if nb_result > 1 else ""
+        )
+        result_logger = result_logger + "\n" + display_list(result) + "\nCheck the selection set."
+
+    return result_logger
+
+
+def check_uv_bounds_fnc():
+    """
+    Check if each UV are in UDIM bounds
+    """
+    result = []
+    result_logger = "Valid !"
+    all_mesh = cmds.ls(type="mesh", visible=True)
+    for mesh in all_mesh:
+        sel_list = om.MSelectionList()
+        sel_list.add(mesh)
+        sel_list_iter = om.MItSelectionList(sel_list, om.MFn.kMesh)
+        uv_sets = cmds.polyUVSet(mesh, query=True, allUVSets=True)
+        path_to_shape = om.MDagPath()
+        sel_list_iter.getDagPath(path_to_shape)
+        mesh_node = path_to_shape.fullPathName()
+        for uvset in uv_sets:
+            shape = om.MFnMesh(path_to_shape)
+            shells = om.MScriptUtil()
+            shells.createFromInt(0)
+            # variables
+            nb_uv_shells = shells.asUintPtr()
+            u_array = om.MFloatArray()
+            v_array = om.MFloatArray()
+            uv_shell_ids = om.MIntArray()
+            # instantiation
+            shape.getUVs(u_array, v_array)
+            shape.getUvShellsIds(uv_shell_ids, nb_uv_shells, uvset)
+            # browse data
+            for index, n in enumerate(uv_shell_ids):
+                if u_array[index] < 0. or u_array[index] > 10. or v_array[index] < 0.:
+                    result_logger = "Warning :"
+                    print("UV of" + mesh + " are out of bounds.")
+                    result.append(mesh)
+                    break
+                else:
+                    if int(u_array[index]) is not int(u_array[0]) or int(v_array[index]) is not int(v_array[0]):
+                        print("UV of" + mesh + " are out of UDIM bounds")
+                        result.append(mesh)
+                        break
+    nb_result = len(result)
+    if nb_result is not 0:
+        no_uv_set = new_set("check_bad_UV")
+        for mesh in result:
+            no_uv_set.add(mesh)
+        result_logger = "Warning :\nThere {is_are} {mesh} mesh{s} with bad UV :".format(
+            is_are="are" if nb_result > 1 else "is",
+            mesh=nb_result,
+            s="es" if nb_result > 1 else ""
+        )
+        result_logger = result_logger + "\n" + display_list(result) + "\nCheck the selection set."
+
+    return result_logger

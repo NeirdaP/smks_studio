@@ -58,5 +58,15 @@ class MayaRigWork(MayaWork):
         group = ("rig_root_grp", "msh_grp")
         return maya_utils.make_transforms("|".join(group))
 
-
+    def get_sanity_check(self):
+        """
+        List of all sanity check for Rig
+        """
+        return ["Sets Output",
+                "Sets Output Content",
+                "Root Group",
+                "Homonyms",
+                "Hierarchy",
+                "Controllers",
+                "Rotate Order"]
 

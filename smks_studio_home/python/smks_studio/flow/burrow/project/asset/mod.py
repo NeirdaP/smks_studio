@@ -278,7 +278,7 @@ class MayaModAlembic(MayaAlembicBaked):
         bksn_set_name = self._asset.get_bksn_set_name()
         mod_output_set_name = self.get_export_set_name()
         objects = maya_utils.list_set_content(bksn_set_name) + \
-            maya_utils.list_set_content(mod_output_set_name)
+                  maya_utils.list_set_content(mod_output_set_name)
         return objects
 
     def get_export_set_name(self):
@@ -369,6 +369,21 @@ class MayaModWork(MayaWork):
 
     def get_valid_versions(self):
         return self.file.get_valid_versions()
+
+    def get_sanity_check(self):
+        """
+        List of all sanity check for Mod
+        """
+        return ["Sets Output",
+                "Homonyms",
+                "Shapes Names",
+                "Triangles",
+                "Ngons",
+                "Stars",
+                "Intermediate Shapes",
+                "Ghost Shapes",
+                "UVs Exists",
+                "UVs Cross UDIM"]
 
 
 class ModTaskTracker(TaskTracker):

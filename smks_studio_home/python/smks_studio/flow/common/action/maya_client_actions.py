@@ -3,6 +3,7 @@ from __future__ import absolute_import
 import os
 
 import kabaret.flow as flow
+from qtpy import QtCore
 
 import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
 from smks_kabaret.flow import SmksAction, SmksObject
@@ -839,8 +840,34 @@ class SanityChecksModAction(SmksAction):
 
         SCM.sanity_checks_modeling_V03()
 
+class SanityChecksAction(SmksAction):
+    ICON = "check"
+    _context = flow.Parent()
+    _work = flow.Parent(2)
 
-class MayaContext(SmksObject):
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+        from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
+        from smks_studio.flow.common.action import sanity_check_model as SCModel
+        from smks_studio.flow.common.action import sanity_check_view as SCView
+
+        self.maya_window = find_main_window()
+        self.SCView = SCView
+        self.to_check = SCModel.filtered_check_list(self._work.get_sanity_check())
+        self.sanity_ui = None
+
+    def run(self, button):
+        self.sanity_ui = self.SCView.SanityUI(self.to_check, self.maya_window)
+
+        self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
+        self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
+        self.sanity_ui.run_checks.clicked.connect(self.sanity_ui.check)
+        self.sanity_ui.reset_checks.clicked.connect(self.sanity_ui.reset)
+
+        self.sanity_ui.show()
+
+
+class MayaContext(flow.Object):
     _work = flow.Parent()
 
     ICON = 'maya_tools'
@@ -852,6 +879,7 @@ class MayaContext(SmksObject):
     library = flow.Child(MayaLibraryView).ui(hidden=True)
     # open_library = flow.Child(OpenLibraryBrowserAction)
     supa_save = flow.Child(MayaSupaSaveClientAction)
+    sanity_checks = flow.Child(SanityChecksAction)
 
     def get_child_relative_oid(self, relation):
         if relation is MayaContext.status:
