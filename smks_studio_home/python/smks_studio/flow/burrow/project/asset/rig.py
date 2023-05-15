@@ -11,14 +11,14 @@ from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.action.maya_client_actions import MayaContext, SanityChecksFacialAction
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from .actors import MayaGeoActor, MayaActor
 from .asset_task import AssetInputs, AssetProductTask
-from ...work_files.maya.rig import MayaRigWork
+from ...work_files.maya.rig import MayaRigWork, MayaRigContext
 from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
 
 
@@ -380,9 +380,13 @@ class RigTask(AssetProductTask):
         self.works.touch()
 
 
+class MayaFacialContext(MayaRigContext):
+    sanity_checks_facial = flow.Child(SanityChecksFacialAction)
+
+
 class MayaFacialWork(MayaRigWork):
     TYPENAME = 'Facial'
-    pass
+    _maya_context = flow.Child(MayaFacialContext)
 
 
 class FacialTask(AssetProductTask):
