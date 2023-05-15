@@ -964,11 +964,6 @@ class AddToModOutputAction(AddToSelectionSetAction):
     def get_selection_set_name(self):
         return self._scene.asset.get_mod_output_set_name()
 
-
-class AddToSmoothedModOutputAction(AddToSelectionSetAction):
-    def get_selection_set_name(self):
-        return self._scene.asset.get_smoothed_mod_output_set_name()
-
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         super().run(button)
@@ -977,6 +972,35 @@ class AddToSmoothedModOutputAction(AddToSelectionSetAction):
         except RuntimeError:
             # Attribute already exists
             pass
+
+
+class AddSubstanceOutputAction(AddToSelectionSetAction):
+    ICON = "substance"
+    _set_name = None
+
+    def get_selection_set_name(self):
+        return self._set_name
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        self._set_name = self.find_available_set_name("output_", 1)
+        super().run(button)
+        try:
+            utils.cmds.addAttr(self.get_selection_set_name(), ln="smooth", at="long", min=1, max=4, dv=1)
+        except RuntimeError:
+            # Attribute already exists
+            pass
+
+    def find_available_set_name(self, prefix, start_index):
+        from smks_studio.flow.burrow.project.asset.mod import MayaSubstanceAlembic
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        index = start_index
+        set_name = "{}{}{}".format(prefix, start_index, MayaSubstanceAlembic.SET_SUFFIX)
+        if utils.cmds.objExists(set_name):
+            index += 1
+            return self.find_available_set_name(prefix, index)
+        else:
+            return set_name
 
 
 class AddToBakeOutputAction(AddToSelectionSetAction):
@@ -1064,7 +1088,7 @@ class RemoveFromModOutputAction(RemoveFromSetAction):
 
 class RemoveFromSmoothedModOutput(RemoveFromSetAction):
     def get_selection_set_name(self):
-        return self._scene.asset.get_smoothed_mod_output_set_name()
+        return self._scene.asset.get_substance_output_set_name()
 
 
 class RemoveFromAdditionalOutput(RemoveFromSetAction):

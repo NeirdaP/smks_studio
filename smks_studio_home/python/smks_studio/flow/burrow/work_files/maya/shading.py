@@ -92,7 +92,7 @@ class MayaShadingWork(MayaWork):
 
         # Add Mod Alembic from Mod Task (mandatory)
         mod_task = asset.get_task_of_type(ModTask, create=True)
-        mod_product = mod_task.outputs.get_product_of_type(MayaModAlembic, create=True)
+        mod_product = mod_task.outputs.get_product_of_type(MayaModAlembic, create=True, strict=True)
         mod_input = self.get_task().inputs.add_input_from_product(mod_product)
         mod_input.namespace.set(mod_product.TYPENAME)
 

@@ -69,7 +69,7 @@ class SplitJob(MayaLocalJob):
             ConvertVideo.convert(sequence_blast.movie.get_direct_read_path(), shot_blast.movie.path(), "mp4",
                                  range=(first, last), frame_rate=fps)
 
-        first, last = first + original_first, last + original_first
+        first, last = first + original_first - 1, last + original_first - 1
         blast_folder = shot_blast.folder
 
         blast_folder.add_to_versioning()

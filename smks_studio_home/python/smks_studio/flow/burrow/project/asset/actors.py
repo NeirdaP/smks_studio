@@ -328,6 +328,10 @@ class BlenderActorRenderProxy(BlenderActor):
 
 class MayaActor(MayaProduct):
 
+    def pre_make_product(self):
+        work = self.get_task().get_default_work()
+        self.main_source.set(work)
+
     def get_environment_namespace(self):
         return "Anim"
 
@@ -336,50 +340,18 @@ class MayaActor(MayaProduct):
         from third_party.smks_core.utils.maya.animation import remove_all_anim_curves
 
         utils.remove_smooth_preview()
-        asset = self.get_asset()
         if self.should_reap_references():
             self.reap_references(worker)
-            # Clean shapes names in rig
-            if "rig" in self.get_task().name().lower():
-                utils.search_and_replace("_mshShape", "_msh")
-                meshes_group = utils.cmds.ls("msh_grp", l=True)
-                bake_output = asset.get_bake_output_set_name()
-                if meshes_group and meshes_group[0] not in utils.list_set_content(bake_output):
-                    utils.add_objects_to_set(meshes_group, bake_output)
-                    worker.warning("msh_grp is not in in {}".format(bake_output))
-        utils.clean_shape_names()
         remove_all_anim_curves()
 
     def reap_references(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-
         if not self.get_task().inputs.mapped_items():
             # In case work was injected
             utils.reap_references(rmv_namespace=True, messager=worker.message)
         else:
             utils.reap_references(rmv_namespace=False, messager=worker.message)
-            # Make sure all shapes have namespace of there transform
-            for mesh in utils.ls(type="mesh"):
-                mesh_real_name = mesh.split("|")[-1]
-                transform = utils.cmds.listRelatives(mesh, p=True)
-                if not transform:
-                    continue
-                transform = transform[0]
-                transform_real_name = transform.split("|")[-1]
-                if ":" not in transform_real_name:
-                    continue
-
-                transform_namespace = ":".join(transform_real_name.split(":")[:-1])
-                if ":" not in mesh:
-                    mesh_namespace = ""
-                    mesh_relative_name = mesh_real_name
-                else:
-                    mesh_namespace = ":".join(mesh_real_name.split(":")[:-1])
-                    mesh_relative_name = mesh_real_name.split(":")[-1]
-                if not mesh_namespace == transform_namespace:
-                    utils.cmds.rename(mesh, "{}:{}".format(transform_namespace, mesh_relative_name))
-
             # Remove namespaces coming from this asset
 
             for ipt in self.get_task().inputs.mapped_items():
@@ -541,7 +513,7 @@ class MayaActor(MayaProduct):
     def post_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.burrow.project.asset import Asset
-        
+
         super().post_configure_scene(job, worker)
         self.fix_broken_textures()
         utils.fix_broken_shader()
@@ -549,35 +521,6 @@ class MayaActor(MayaProduct):
         self.clean_eyes()
         self.repath_textures_to_low(worker)
         utils.clean_shape_names()
-        asset = self.get_asset()
-
-        try:
-            export_set = self.export_set_name()
-        except AttributeError:
-            homonyms = utils.find_homonyms()
-        else:
-            homonyms = utils.find_homonyms(utils.list_set_content(export_set, all_descendants=True))
-        if homonyms:
-            worker.warning("Some homonyms has been found:\n\t* {}".format("\n\t* ".join(homonyms)))
-
-
-        try:
-            bake_output = asset.get_bake_output_set_name()
-        except AttributeError:
-            pass
-        else:
-            cleaned = utils.check_histories(utils.list_set_content(bake_output, all_descendants=True))
-            if "rig" not in self.get_task().name().lower():
-                cleaned = utils.clean_histories(cleaned)
-                for object in cleaned:
-                    worker.warning("{} has multiple shapes and has been cleaned !".format(object))
-            else:
-                for object in cleaned:
-                    worker.warning("{} has multiple shapes !".format(object))
-
-        cleaned = utils.clean_weird_transforms()
-        for object in cleaned:
-            worker.warning("{}'s name is weird and has been deleted !".format(object))
 
         if isinstance(self._asset, Asset):
             # Remove Pose Output content
@@ -605,7 +548,7 @@ class MayaActor(MayaProduct):
         self.file.trash_local()
 
         job.set_progress(0, 100, "Initialize")
-        utils.open_new_scene("untitled.ma", self.get_maya_settings(), messager=worker.message)
+        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
 
