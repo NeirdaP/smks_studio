@@ -1,6 +1,7 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import logging
 import os
 
 from . import utils
@@ -336,6 +337,9 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
             except RuntimeError as e:  # attribute have no data values
                 print(e)
                 continue
+            if value is None:  # unknown behavior
+                logging.getLogger("kabaret.smks_studio.maya").warning("value of {} is None".format(attribute))
+                continue
             object, attribute = attribute.split(".", 1)
             cmds.setKeyframe(object, attribute=attribute, time=first - preroll, value=value)
 
@@ -346,6 +350,9 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                 value = cmds.getAttr(attribute)
             except RuntimeError as e:  # attribute have no data values
                 print(e)
+                continue
+            if value is None:  # unknown behavior
+                logging.getLogger("kabaret.smks_studio.maya").warning("value of {} is None".format(attribute))
                 continue
             object, attribute = attribute.split(".", 1)
             cmds.setKeyframe(object, attribute=attribute, time=last + preroll, value=value)
