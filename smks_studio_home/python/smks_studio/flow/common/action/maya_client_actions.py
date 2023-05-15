@@ -830,6 +830,16 @@ class SanityChecksRigAction(SmksAction):
         SCR.sanity_checks_rig()
 
 
+class SanityChecksFacialAction(SmksAction):
+    ICON = "safety_helmet"
+    _context = flow.Parent()
+
+    def run(self, button):
+        from smks_studio.flow.common.action import sanity_checks_facial as SCF
+
+        SCF.sanity_checks_facial()
+
+
 class SanityChecksModAction(SmksAction):
     ICON = "safety_helmet"
     _context = flow.Parent()
