@@ -152,7 +152,7 @@ class SanityUI(QtWidgets.QDialog):
 
     def refresh_log(self):
         description_title = "///// DESCRIPTION /////"
-        description_text = "Select any check to see it's description."
+        description_text = "Select a check to see it's description."
         logs_title = "///// LOGS /////"
         logs_text = 'Press the "Run Check(s)" button to display the logs.'
         selected_widget = self.get_selected()
