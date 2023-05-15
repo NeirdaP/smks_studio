@@ -463,6 +463,6 @@ class ModTask(AssetProductTask):
         super(ModTask, self).on_validate(product)
 
         if isinstance(product, MayaWork) or isinstance(product, BlenderWork):
-            self.ensure_product_from_work(product, MayaModAlembic)
-            self.ensure_product_from_work(product, MayaSmoothedModAlembic)
+            self.ensure_product_from_work(product, MayaModAlembic, strict=True)
+            self.ensure_product_from_work(product, MayaSmoothedModAlembic, strict=True)
 
