@@ -155,30 +155,32 @@ class SanityUI(QtWidgets.QDialog):
         description_text = "Select a check to see it's description."
         logs_title = "///// LOGS /////"
         logs_text = 'Press the "Run Check(s)" button to display the logs.'
+        logs_text_alt = "Select a check to display it's result logs."
         selected_widget = self.get_selected()
 
         if selected_widget:
-            self.sanity_description_list.log_canvas.setText("{title}\n{widget}".format(
+            self.sanity_description_list.log_canvas.setText("{title}\n\n{widget}".format(
                 title=description_title,
                 widget=selected_widget.description_log
             ))
 
             if selected_widget.return_log is not None:
-                self.sanity_log_list.log_canvas.setText("{title}\n{widget}".format(
+                self.sanity_log_list.log_canvas.setText("{title}\n\n{widget}".format(
                     title=logs_title,
                     widget=selected_widget.return_log
                 ))
             else:
-                self.sanity_log_list.log_canvas.setText('{title}\n{text}'.format(
+                self.sanity_log_list.log_canvas.setText('{title}\n\n{text}'.format(
                     title=logs_title,
                     text=logs_text
                 ))
+
         else:
-            self.sanity_description_list.log_canvas.setText("{title}\n{text}".format(
+            self.sanity_description_list.log_canvas.setText("{title}\n\n{text}".format(
                 title=description_title,
                 text=description_text
             ))
-            self.sanity_log_list.log_canvas.setText("{title}\n{text}".format(
+            self.sanity_log_list.log_canvas.setText("{title}\n\n{text}".format(
                 title=logs_title,
                 text=logs_text
             ))
