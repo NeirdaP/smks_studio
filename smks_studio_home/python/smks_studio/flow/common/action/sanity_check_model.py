@@ -295,12 +295,13 @@ def ghost_shapes_fnc():
     """
     ghost_set = new_set("check_ghost_shape")
 
-    selection = cmds.ls(transforms=True, type="objectSet")
+    set_name = cmds.ls("*_output", sets=True)
+    selection = cmds.ls(transforms=True)
     obj_in_set = list()
     ghost_shapes_list = list()
 
     for obj in selection:
-        if cmds.sets(obj, anyMember="*_output"):
+        if cmds.sets(obj, anyMember=set_name[0]):
             obj_in_set.append(obj)
 
     for obj in obj_in_set:
