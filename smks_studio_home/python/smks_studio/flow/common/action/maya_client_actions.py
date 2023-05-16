@@ -968,7 +968,7 @@ class AddToModOutputAction(AddToSelectionSetAction):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         super().run(button)
         try:
-            utils.cmds.addAttr(self.get_selection_set_name(), ln="smooth", at="long", min=1, max=4, dv=1)
+            utils.cmds.addAttr(self.get_selection_set_name(), ln="smooth", at="long", min=1, max=4, dv=1, k=1)
         except RuntimeError:
             # Attribute already exists
             pass
@@ -986,7 +986,7 @@ class AddSubstanceOutputAction(AddToSelectionSetAction):
         self._set_name = self.find_available_set_name("output_", 1)
         super().run(button)
         try:
-            utils.cmds.addAttr(self.get_selection_set_name(), ln="smooth", at="long", min=1, max=4, dv=1)
+            utils.cmds.addAttr(self.get_selection_set_name(), ln="smooth", at="long", min=1, max=4, dv=1, k=1)
         except RuntimeError:
             # Attribute already exists
             pass
