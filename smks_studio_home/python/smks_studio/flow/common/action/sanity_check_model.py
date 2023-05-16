@@ -349,6 +349,7 @@ def controllers_in_set_fnc():
     """
     Check if all controllers are contained in a selection set.
     """
+    controllers_set = new_set("check_controllers")
     controller_selection = cmds.ls("*_anim*", type="nurbsCurve")
     set_selection = cmds.ls(type="objectSet")
     for current_set in set_selection:
@@ -360,14 +361,18 @@ def controllers_in_set_fnc():
 
     nb_controller = len(controller_selection)
     if nb_controller == 0:
-        return "Valid :\nAll the controllers are present in a selection set."
+        pm.delete(controllers_set)
+        return "Valid !\n\nAll the controllers are present in at least one selection set."
     else:
-        log = "Blocking :\nThere {is_are} {controller} controller{s} without set :\nCheck the selection set.".format(
+        for ctrl in controller_selection:
+            controllers_set.add(ctrl)
+        return "Blocking !\n\nThere {is_are} {controller} controller{s} without set :\n{list}\nCheck the '{set}' selection set.".format(
             is_are="are" if nb_controller > 1 else "is",
             controller=nb_controller,
-            s="s" if nb_controller > 1 else ""
+            s="s" if nb_controller > 1 else "",
+            list=display_list(controller_selection),
+            set=controllers_set.name()
         )
-        return log + str(controller_selection)
 
 
 def rotate_order_fnc():
