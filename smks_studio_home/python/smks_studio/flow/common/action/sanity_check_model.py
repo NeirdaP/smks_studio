@@ -84,9 +84,9 @@ def transform_list_to_set(set_name, list):
 def display_dict(dictionary):
     result = ""
     for key in dictionary:
-        paragraph = ">> " + str(key) + " <<" + " :\n"
+        paragraph = ">> " + str(key) + " :\n"
         paragraph = paragraph + display_list(dictionary[key])
-        result = result + paragraph
+        result = result + paragraph + "\n"
     return result
 
 
