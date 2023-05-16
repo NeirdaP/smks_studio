@@ -386,6 +386,8 @@ def rotate_order_fnc():
     Check for all controllers if it's not keyable or locked but visible in channel box.
     Controllers are curves with name contains "_anim".
     """
+    rotate_order_set = new_set("check_rotate_order")
+
     controller_selection = cmds.ls("*_anim*", sl=True)
     for ctrl in controller_selection:
         # filter only transform (ctrl with a shape child)
@@ -398,13 +400,17 @@ def rotate_order_fnc():
 
     nb_controller = len(controller_selection)
     if nb_controller > 0:
-        log = "Blocking !\n\nThere {is_are} {controller} controller{s} without set :\nCheck the selection set.".format(
+        for ctrl in controller_selection:
+            rotate_order_set.add(ctrl)
+        return "Blocking !\n\nThere {is_are} {controller} controller{s} without set :\n{list}\nCheck the '{set}' selection set.".format(
             is_are="are" if nb_controller > 1 else "is",
             controller=nb_controller,
-            s="s" if nb_controller > 1 else ""
+            s="s" if nb_controller > 1 else "",
+            list=display_list(controller_selection),
+            set=rotate_order_set.name()
         )
-        return log + "\n" + display_list(controller_selection)
     else:
+        pm.delete(rotate_order_set)
         return "Valid !\n\nAll the controllers meets the requirements."
 
 
