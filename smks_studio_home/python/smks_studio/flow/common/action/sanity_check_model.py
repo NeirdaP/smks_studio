@@ -301,7 +301,7 @@ def ghost_shapes_fnc():
     ghost_shapes_list = list()
 
     for obj in selection:
-        if cmds.sets(obj, anyMember=set_name[0]):
+        if cmds.sets(obj, isMember=set_name[0]):
             obj_in_set.append(obj)
 
     for obj in obj_in_set:
