@@ -52,9 +52,10 @@ def tempory_context():
     --> It stores these instructions in an undo context and undo it at the end
     """
     cmds.undoInfo(openChunk=True)
+    e = None
     try:
         yield
-    except Exception:
+    except Exception as e:
         import traceback
         traceback.print_exc()
     finally:
@@ -63,6 +64,8 @@ def tempory_context():
             cmds.undo()
         except RuntimeError:  # There are no more commands to undo.
             pass
+        if e:
+            raise e
 
 
 def remove_transforms(objects):
@@ -2036,8 +2039,7 @@ def import_alembic(file_path, parent=None):
     if parent:
         ensure_group_exists(parent)
 
-    cmds.AbcImport(file_path, fitTimeRange=True, setToStartFrame=True, mode="import",
-                   reparent=parent)
+    return cmds.AbcImport(file_path, fitTimeRange=True, setToStartFrame=True, mode="import", reparent=parent)
 
 
 def import_file(file_path, namespace='', preserve_references=True, parent=None, messager=None):

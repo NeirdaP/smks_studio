@@ -82,15 +82,29 @@ class AddWorkAction(SmksAction):
 class InitializeAction(SmksAction):
     ICON = 'build'
 
-    _work = flow.Parent()
+    _work = flow.Parent()  # type: Work
 
     publish = flow.BoolParam(True)
     validate = flow.BoolParam(False)
 
     DEFAULT_MESSAGE = 'Initialize:'
     OK, FORCE = 'Initialize', 'Override'
+    STOP_N_RERUN = 'Stop & Rerun'
+
+    def __init__(self, parent, name):
+        super(InitializeAction, self).__init__(parent, name)
+        self._rerun_warn = False
+
+    def allow_context(self, context):
+        self._rerun_warn = False
+        return super(InitializeAction, self).allow_context(context)
 
     def get_buttons(self):
+        if self._rerun_warn:
+            self.set_warning_message("A another job is running !")
+            return [
+                self.CANCEL, self.make_warning_button(button_text=self.STOP_N_RERUN)
+            ]
         path = self._work.file.path()
         filename = os.path.basename(path)
         if os.path.isfile(path):
@@ -104,7 +118,12 @@ class InitializeAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._work.initialize(do_publish=self.publish.get(), do_validate=self.validate.get())
+        if button != self.STOP_N_RERUN and self._work.build_is_running():
+            self._rerun_warn = True
+            return self.get_result(close=False, refresh=True)
+        self._work.initialize(
+            force=True, do_publish=self.publish.get(), do_validate=self.validate.get()
+        )
 
 
 class EditFile(ActionMirror):
@@ -308,7 +327,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         remove = flow.Child(RemoveWorkAction)
 
     with flow.group("Pipe Stuff"):
-        build_work_jobs = flow.Child(InitWorkJobs)
+        build_work_jobs = flow.Child(InitWorkJobs)  # type: InitWorkJobs
 
     def __init__(self, parent, name):
         from smks_studio.flow.common.file.file import File, Folder
@@ -347,8 +366,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         elif relation is BaseWork.inject_file:
             return self.file.inject_file.oid()
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False):
-        return self.file.get_direct_read_path(revision_path, in_repo)
+    def get_direct_read_path(self, revision_path=False, in_repo=False, version=""):
+        return self.file.get_direct_read_path(revision_path, in_repo, version=version)
 
     def get_environment_namespace(self):
         return self._task.get_environment_namespace()
@@ -448,6 +467,9 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
             self.get_task().inputs.clear()
         self.pre_build_work()
         return self.run_build_work_job(force=force, **kwargs)
+
+    def build_is_running(self):
+        return self.build_work_jobs.locked()
 
     @staticmethod
     def should_clear_inputs():
