@@ -11,7 +11,7 @@ from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
-from smks_studio.flow.common.action.maya_client_actions import MayaContext, SanityChecksFacialAction
+from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, SanityChecksFacialAction
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
@@ -171,7 +171,7 @@ class ForRigInput(VersionableInput):
 
     source = flow.Connection(Product)
 
-    _maya_context = flow.Child(MayaContext)
+    _maya_context = flow.Child(MayaWorkContext)
 
     def get_context_node(self):
         return self._maya_context

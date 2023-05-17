@@ -14,7 +14,7 @@ from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import AddToModOutputAction, RemoveFromModOutputAction, \
     SanityChecksModAction, AddSubstanceOutputAction, RemoveFromSmoothedModOutput
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
@@ -375,12 +375,11 @@ class ExportSubstanceOutputsAction(SmksAction):
         maya_utils.cmds.undo()
 
 
-class MayaModContext(MayaContext):
+class MayaModContext(MayaWorkContext):
     add_to_mod_output = flow.Child(AddToModOutputAction)
     remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
     add_substance_output = flow.Child(AddSubstanceOutputAction)
     export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
-    update_inputs = flow.Child(UpdateInputsAction)
     sanity_checks_mod = flow.Child(SanityChecksModAction)
 
 

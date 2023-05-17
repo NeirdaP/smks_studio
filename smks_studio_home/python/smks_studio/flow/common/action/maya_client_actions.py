@@ -850,6 +850,30 @@ class SanityChecksModAction(SmksAction):
         SCM.sanity_checks_modeling_V03()
 
 
+class UpdateInputsAction(SmksAction):
+    ICON = "update"
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+    OK = "Update"
+    DEFAULT_MESSAGE = "Import assets that are not in the scene"
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        import logging
+
+        if button == self.CANCEL:
+            return
+
+        logger = logging.getLogger("kabaret.smks_studio.maya")
+
+        self._work.update(only_missing=True)
+
+        logger.info("Update Ended")
+
+
 class MayaContext(SmksObject):
     _work = flow.Parent()
 
@@ -927,6 +951,10 @@ class MayaContext(SmksObject):
 
     def get_work(self):
         return self._work
+
+
+class MayaWorkContext(MayaContext):
+    update_inputs = flow.Child(UpdateInputsAction)
 
 
 class AddToSelectionSetAction(SmksAction):

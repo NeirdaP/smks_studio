@@ -1,32 +1,9 @@
-import logging
 from kabaret import flow
-from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import AddToRenderActorAction, RemoveFromRenderActorAction, \
-    SanityChecksShadingAction, AddToBifrostOutputAction, RemoveFromBifrostOutputAction
+    SanityChecksShadingAction, AddToBifrostOutputAction, RemoveFromBifrostOutputAction, UpdateInputsAction
 from .render import MayaRenderContext
-
-
-class UpdateInputsAction(SmksAction):
-    ICON = "update"
-    _task = flow.Parent(4)
-    _work = flow.Parent(2)
-
-    DEFAULT_MESSAGE = "Import asset that are not in the scene and update all assets"
-
-    def needs_dialog(self):
-        return True
-
-    def run(self, button):
-        if button == self.CANCEL:
-            return
-
-        logger = logging.getLogger("kabaret.smks_studio.maya")
-
-        self._work.update(only_missing=True)
-
-        logger.info("Update Ended")
 
 
 class MayaShadingContext(MayaRenderContext):

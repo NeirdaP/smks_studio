@@ -11,7 +11,7 @@ from smks_studio.flow.burrow.project.asset import MayaAnimActor, MayaGPUActor, M
 from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.work_files.maya import MayaWork
-from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClientAction, MayaContext, \
+from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClientAction, MayaWorkContext, \
     AddToAdditionalAnimOutputAction, RemoveFromAdditionalAnimOutputAction, ShowPlayBlastManager
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.file.versioning import PublishAll
@@ -48,6 +48,9 @@ class ShowAnimPlayBlastManager(ShowPlayBlastManager):
 
 
 class UpdateInputsAction(SmksAction):
+    """
+    Deprecated (apply_set_dress not relevent anymore), use UpdateInputAction in maya_client_action
+    """
     ICON = 'update_maya'
 
     _task = flow.Parent(4)
@@ -318,13 +321,12 @@ class AnimAssemblyController(controller.KabaretAssemblyController):
     }
 
 
-class BaseMayaContextTools(MayaContext):
+class BaseMayaContextTools(MayaWorkContext):
     ICON = 'maya_tools'
 
     update_maya_range = flow.Child(UpdateRangeClientAction)
     save_pipe_range = flow.Child(SaveRangeClientAction)
     playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label="Supa Blast Manager")
-    update_inputs = flow.Child(UpdateInputsAction)
     save_casting = flow.Child(SynchronizeCasting)
     actors_manager = flow.Child(ShowActorsManager)
     # update_cameras = flow.Child(UpdateCamerasAction)
