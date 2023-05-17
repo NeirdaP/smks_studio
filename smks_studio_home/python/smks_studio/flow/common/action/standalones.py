@@ -12,7 +12,7 @@ from smks_kabaret.utils import copy_param, copy_child
 from smks_studio.flow.common.action.edit_action import EditAction
 from smks_studio.flow.common.action.maya import MayaEdit
 from smks_studio.flow.common.action.houdini import HoudiniEdit
-from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.common.action.max import MaxEdit
 from smks_studio.flow.common.action.rumba import RumbaEdit
 from smks_studio.flow.common.action.krita import KritaEdit
@@ -27,7 +27,7 @@ from smks_studio.flow.common.action.video import ConvertVideoAction
 from smks_studio.flow.common.file.image import ColorSpaceConvertAction, MakeTXAction, MakeTXUIAction, ConvertImageAction
 
 
-class EmptyMayaContext(MayaWorkContext):
+class EmptyMayaContext(MayaContext):
 
     def get_edited_object(self):
         return None
