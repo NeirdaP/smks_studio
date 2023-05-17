@@ -13,7 +13,8 @@ from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
-from smks_studio.flow.common.file.versioning import Versionable, PublishWorkAction, ValidateLastVersionAction
+from smks_studio.flow.common.file.versioning import Versionable, PublishWorkAction, ValidateLastVersionAction, \
+    VersionChoice
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
 from smks_studio.utils.file import ffmpeg_sequence_pattern_to_regex
@@ -348,7 +349,7 @@ class TexturesFolderProduct(FolderProduct):
 
     def get_direct_read_path(
             self, revision_path=False, in_repo=False, ensure_valid=False,
-            folder=TexturesFolder.HIGH_DIR
+            folder=TexturesFolder.HIGH_DIR, version=""
     ):
         """
         return path to use when using the product for reading (usage only and no writing).
@@ -368,8 +369,10 @@ class TexturesFolderProduct(FolderProduct):
         :rtype: str
         """
         if not folder:
-            return super(TexturesFolderProduct, self).get_direct_read_path(revision_path, in_repo)
-        return os.path.join(super(TexturesFolderProduct, self).get_direct_read_path(revision_path, in_repo), folder)
+            return super(TexturesFolderProduct, self).get_direct_read_path(revision_path, in_repo, version=version)
+        return os.path.join(
+            super(TexturesFolderProduct, self).get_direct_read_path(revision_path, in_repo, version=version), folder
+        )
 
     def get_direct_write_path(self, folder=TexturesFolder.HIGH_DIR):
         if not folder:
@@ -451,6 +454,15 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
             ui["hidden"] = True
 
 
+class RenderVersionChoice(VersionChoice):
+    ALLOW_NEW_VERSION = False
+
+    _product = flow.Parent(2)
+
+    def get_versionable(self):
+        return self._product.file
+
+
 class SendToProdTracker(ProdTrackerAction):
     """Set this to False if you don't want to fill missing frames with placeholders"""
     FILL_MISSING_FRAMES = True
@@ -461,6 +473,7 @@ class SendToProdTracker(ProdTrackerAction):
     _tasks = flow.Parent(4)
 
     publish_message = SmksRelative().ui(icon="message")
+    version = flow.Param("", RenderVersionChoice)  # type: RenderVersionChoice
     conversion_preset = flow.Param(ConversionPreset.DEFAULT, ConversionPreset)
     task_status = SmksRelative()
 
@@ -479,6 +492,22 @@ class SendToProdTracker(ProdTrackerAction):
     def allow_context(self, context):
         return self._task.get_prod_tracker_id() != 0
 
+    def get_duration(self):
+        task = self._product.get_task()
+        try:
+            return task.get_montage().nb_frames.get()
+        except (AttributeError, NotImplementedError) as e:
+            self.logger.debug(str(e))
+            return None
+
+    def get_resolution(self):
+        task = self._product.get_task()
+        try:
+            return task.get_settings().image.get_resolution()
+        except (AttributeError, NotImplementedError) as e:
+            self.logger.debug(str(e))
+            return 0, 0
+
     def send_to_prod_tracker(
             self, prod_tracker_task_id, preset=None,
             status=None, comment="", render_version="VALID"
@@ -495,8 +524,9 @@ class SendToProdTracker(ProdTrackerAction):
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         fps = project.get_settings().image.frame_rate.get()
+        duration = self.get_duration()
         movie_path = self.create_preview_movie(
-            preset, fps, supa_burnin=True, render_version=render_version
+            preset, fps, supa_burnin=True, render_version=render_version, duration=duration
         )
 
         if status:
@@ -515,7 +545,7 @@ class SendToProdTracker(ProdTrackerAction):
         raise NotImplementedError()
 
     def create_preview_movie(
-            self, preset, fps, supa_burnin=False, render_version="VALID"
+            self, preset, fps, supa_burnin=False, render_version="VALID", duration=None
     ):
         """
         Creates a preview movie with the images contained in the product folder
@@ -523,6 +553,7 @@ class SendToProdTracker(ProdTrackerAction):
         :param preset: preset to convert the movie to
         :param int fps: fps of the created movie
         :param render_version: version from which we create the movie
+        :param duration: if not None, make a video with this duration in frames count
         :return: path of the created movie
         :rtype: str
         """
@@ -538,8 +569,11 @@ class SendToProdTracker(ProdTrackerAction):
             self._product.file_path(), render_version
         ))
 
-        source_path, start, duration = self.get_product_images_info(render_version)
-        directory = os.path.dirname(source_path)
+        source_pattern, start, images_count = self.get_product_images_info(render_version)
+        if not duration:
+            duration = images_count
+        directory = os.path.dirname(source_pattern)
+        sources_info = self.get_image_sequences_from_source_info(source_pattern, fps, start, duration)
 
         logger.info("Analyse images\nprogress:10")
         meta_files = glob.glob1(directory, "*.meta")
@@ -569,7 +603,7 @@ class SendToProdTracker(ProdTrackerAction):
             parameters["output_video_codec"] = "prores"
             parameters["output_encode_mode"] = "veryslow"
 
-        ext = os.path.splitext(source_path)[-1]
+        ext = os.path.splitext(source_pattern)[-1]
         if ext == ".exr":
             parameters["layer"] = self._product.get_main_exr_layer()
             parameters["gamma"] = 2.2
@@ -597,12 +631,20 @@ class SendToProdTracker(ProdTrackerAction):
             )
 
         parameters["verbose"] = True
+        if not parameters.get("resolution", (0, 0))[0]:
+            parameters["resolution"] = self.get_resolution()
+
+        parameters["duration"] = duration
 
         logger.info("Converting Video\nprogress:20")
         try:
-            ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, movie_format,
-                                          sounds=sounds, **parameters)
+            ConvertVideo.convert_multi_sequences(
+                sources_info, movie_path, movie_format,
+                sounds=sounds, **parameters
+            )
         except Exception as e:
+            import traceback
+            traceback.print_exc()
             logger.info("Converting Video failed !\nprogress:100")
             raise e
 
@@ -673,6 +715,62 @@ class SendToProdTracker(ProdTrackerAction):
             current_frame = frame
 
     @staticmethod
+    def get_image_sequences_from_source_info(source_pattern, fps, start, duration):
+        """
+        Fill missing frames in a sequence with Supamonks placeholder
+        """
+
+        import re
+        from smks_studio.utils.file import (
+            get_frame_id_and_padding
+        )
+        results = []
+
+        supa_logo_original = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
+        # there is many extension of this logo, let's take png
+        supa_logo_original = supa_logo_original.rsplit(".", 1)[0] + ".png"
+        directory = os.path.dirname(source_pattern)
+        frame_pattern_regex = ffmpeg_sequence_pattern_to_regex(os.path.basename(source_pattern))
+
+        current_start = start
+        current_frame = start
+        for file in sorted(os.listdir(directory)):
+            # Test if the file is a frame like filename.0001.ext
+            if not re.match(frame_pattern_regex, file):
+                continue
+
+            try:
+                frame, padding = get_frame_id_and_padding(file)
+            except ValueError:
+                continue
+
+            if frame > current_frame + 1:
+                current_end = current_frame
+                current_sequence = dict(
+                    path=source_pattern,
+                    frame_rate=fps,
+                    edit_start=current_start-start,
+                    sequence_start=current_start,
+                    duration=current_end-current_start+1
+                )
+                results.append(current_sequence)
+                current_start = frame
+
+            current_frame = frame
+
+        current_end = start + duration
+        if current_frame < current_end:
+            current_sequence = dict(
+                path=source_pattern,
+                frame_rate=fps,
+                edit_start=current_start - start,
+                sequence_start=current_start,
+                duration=current_end - current_start
+            )
+            results.append(current_sequence)
+        return results
+
+    @staticmethod
     def rename_file_sequence(source_path_template):
         """
         Rename a file sequence to get consecutive frames
@@ -725,19 +823,19 @@ class SendToProdTracker(ProdTrackerAction):
 
         product_basename = os.path.basename(product[1])
         tmp_product_path = os.path.join(tmp_folder_path, product_basename)
-        source_path = get_ffmpeg_sequence_pattern(tmp_product_path)
+        source_pattern = get_ffmpeg_sequence_pattern(tmp_product_path)
 
         start = product[2]
         duration = product[3] - product[2] + 1
 
         if self.FILL_MISSING_FRAMES:
             # Fill missing frames if holes in the sequence
-            SendToProdTracker.fill_missing_frames(start, source_path)
+            pass  # make something in conversion
         else:
             # Renumber the file sequence so file numbers which are not consecutive become
-            SendToProdTracker.rename_file_sequence(source_path)
+            SendToProdTracker.rename_file_sequence(source_pattern)
 
-        return source_path, start, duration
+        return source_pattern, start, duration
 
     def get_sounds(self):
         import glob
@@ -780,14 +878,17 @@ class SendToProdTracker(ProdTrackerAction):
 
         try:
             self.send_to_prod_tracker(
-                prod_tracker_id, preset=preset, comment=self.publish_message.get()
+                prod_tracker_id, preset=preset, comment=self.publish_message.get(),
+                render_version=self.version.get()
             )
         except Exception as e:
-            logging.getLogger("kabaret.smks_studio.image").exception(
+            import traceback
+            traceback.print_exc()
+            logging.getLogger("kabaret.smks_studio.image").error(
                 "Error happened when sending to Kitsu: {}".format(e)
             )
         else:
-            source_path = self._product.get_direct_read_path()
+            source_path = self._product.get_direct_read_path(version=self.version.get_version())
             directory = os.path.dirname(source_path)
             logging.getLogger("kabaret.smks_studio.image").info("{}:{} has been sent to prod tracker !".format
                                                                 (self._task.name(),

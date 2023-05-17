@@ -286,7 +286,7 @@ def list_files_for_copy(
 
 def copy_folder(source, destination_folder, destination_name=None,
                 if_exists_behavior=REPLACE_IF_EXISTS,
-                logger=None, skip_pattern=None, update_date=True):
+                logger=None, include_pattern=None, skip_pattern=None, update_date=True):
     """
     Copy a source folder with all its files to a destination folder
 
@@ -309,17 +309,25 @@ def copy_folder(source, destination_folder, destination_name=None,
 
     to_copy = list_files_for_copy(source, destination_folder, if_exists_behavior=if_exists_behavior)
     errors = []
+    include_matcher = None
+
+    if include_pattern:
+        include_pattern = re.sub(r"%0\d+d", r"(\\d+)", re.escape(include_pattern))
+        include_pattern = re.sub(r"#+", r"(\\d+)", include_pattern)
+        include_pattern = include_pattern.replace(r"\*", r"\w*")
+        include_matcher = re.compile(include_pattern)
 
     for j, copy_files in enumerate(to_copy):
         src_file, dest_file = copy_files
         logger("Copy %s \nprogress:%s" % (src_file, str(100*(j+1)/len(to_copy))))
-        try:
-            copy_file(
-                src_file, dest_file, if_exists_behavior=if_exists_behavior,
-                update_date=update_date
-            )
-        except Exception as e:
-            errors.append((src_file, e))
+        if not include_matcher or include_matcher.match(os.path.basename(src_file)):
+            try:
+                copy_file(
+                    src_file, dest_file, if_exists_behavior=if_exists_behavior,
+                    update_date=update_date
+                )
+            except Exception as e:
+                errors.append((src_file, e))
     shutil.copystat(source, destination_folder)
 
     if errors:
