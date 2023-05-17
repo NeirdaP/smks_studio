@@ -444,7 +444,7 @@ class VersioningSystem(smks_flow.SmksObject):
         return '%s%03d' % (prefix, last + 1)
 
     def get_direct_read_path(
-            self, file, revision_path=False, in_repo=True, ensure_valid=False
+            self, file, revision_path=False, in_repo=True, ensure_valid=False, version=""
     ):
         """
         return the read path of the file
@@ -455,8 +455,10 @@ class VersioningSystem(smks_flow.SmksObject):
         :param ensure_valid: In current supa systems, read version is named "VALID", if ensure_valid
         is True, ensure to get "VALID" version and if not exists it raise an error, otherwise it
         returns the last available version
+        :param str version: get the path for the specified version, if empty or None,
+        will get the valid version by default
         """
-        version = self.get_valid_version()
+        version = version or self.get_valid_version()
         if revision_path:
             path = self.get_path(file, revision=self.get_version_revision(file, version), in_repo=in_repo)
         else:
@@ -1387,6 +1389,7 @@ class VersionChoice(flow.values.ChoiceValue):
 
     STRICT_CHOICES = False
     ALLOW_NEW_VERSION = True
+    _DEFAULT_VALUE = "VALID"
 
     _parent = flow.Parent()
 
@@ -1399,11 +1402,16 @@ class VersionChoice(flow.values.ChoiceValue):
 
     @classmethod
     def get_default_value(cls):
-        return "<New Version>" if cls.ALLOW_NEW_VERSION else "<Last Version>"
+        if cls.ALLOW_NEW_VERSION:
+            return "<New Version>"
+        if cls._DEFAULT_VALUE == "VALID":
+            return "<Valid Version>"
+        return "<Last Version>"
 
     def get_versionable(self):
         """
         Get the versionable object from which we get the versions
+        :rtype: Versionable
         """
         raise NotImplementedError()
 
@@ -1452,10 +1460,17 @@ class VersionChoice(flow.values.ChoiceValue):
         value = self.get()
 
         if value not in self._versions:
-            if self.ALLOW_NEW_VERSION:
-                value = ""
-            else:
-                value = self._versions[0]
+            value = ""
+
+            if not self.ALLOW_NEW_VERSION:
+                if self._DEFAULT_VALUE == "VALID":
+                    versions = self.get_versionable().get_valid_versions()[0]
+                else:
+                    versions = self._versions
+                try:
+                    value = versions[0]
+                except IndexError:
+                    pass
 
         if '(' in value:
             return value.split('(', 1)[0].strip()
@@ -1684,9 +1699,9 @@ class Versionable(smks_flow.SmksObject):
                                                                                revision_path=revision_path,
                                                                                in_repo=in_repo)
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_valid=False):
+    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_valid=False, version=""):
         vs_system = self.root().project().versioning_system()
-        return vs_system.get_direct_read_path(self, revision_path, in_repo, ensure_valid)
+        return vs_system.get_direct_read_path(self, revision_path, in_repo, ensure_valid, version=version)
 
     def get_valid_versions(self):
         """
