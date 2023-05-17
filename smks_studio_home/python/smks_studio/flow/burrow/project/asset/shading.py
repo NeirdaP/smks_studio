@@ -14,6 +14,7 @@ from smks_studio.flow.burrow.products.blender.attributes_json import BlenderAttr
 from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 from smks_studio.flow.burrow.products.blender.texturing import BlenderFBXforSubstance
 from smks_studio.flow.burrow.products.images.render import BlenderShadingRenderProduct
+from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.scene_description.blender import (
     BlenderSceneDescription,
 )
@@ -103,13 +104,14 @@ class MayaShadingTask(AssetDispatcherTask):
         return MayaShadingWork
 
     def available_product_types(self):
-        return [MayaRenderActor, MayaBifrostActor]
+        return [MayaRenderActor, MayaBifrostActor, MayaDisplayShader]
 
     def on_validate(self, validated):
         super(MayaShadingTask, self).on_validate(validated)
         if isinstance(validated, MayaShadingWork):
             self.ensure_product_from_work(validated, MayaRenderActor)
             self.ensure_product_from_work(validated, MayaBifrostActor)
+            self.ensure_product_from_work(validated, MayaDisplayShader)
 
 
 class BlenderShadingTask(AssetDispatcherTask):
@@ -250,6 +252,68 @@ class MayaRenderActor(MayaActor):
             if extension != ".tx":
                 new_path = "{}.tx".format(file_name)
                 utils.cmds.setAttr(file_path_plug, new_path, type="string")
+
+class MayaDisplayShader(MayaProduct):
+    SET_SUFFIX = "_display_shader"
+    TYPENAME = "DisplayShader"
+
+    def get_environment_namespace(self):
+        return "Lighting"
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_core.utils.maya.surfacing import shading
+        import maya.cmds as cmds
+
+        super(MayaProduct, self).build(job, worker)
+        main_source = self.main_source.get()
+        self.file.trash_local()
+
+        job.set_progress(0, 100, "Initialize")
+
+        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager = worker.message)
+
+        if main_source:
+            utils.import_file(main_source.get_direct_read_path())
+
+        maya_objects = cmds.ls(type = 'mesh')
+        shader = []
+
+        casting = list(self._asset.casting.get_casting_info().keys())
+
+        for obj in maya_objects:
+            if obj.split(":")[0] not in casting:
+                shader.append([obj, shading.get_shaders_from_objects([obj])[0]])
+        cmds.fileInfo('shaderAssignation', str(shader))
+        import maya.mel as mel
+
+        ### REMOVE UNUSED NODES & TRANSFORMS ###
+        for shadingGroupe in cmds.ls(type = 'shadingEngine'):
+            connection = cmds.listConnections(shadingGroupe + ".aiSurfaceShader", source = True, plugs = True)
+            if connection:
+                cmds.disconnectAttr(connection[0], shadingGroupe + ".aiSurfaceShader")
+        mel.eval('MLdeleteUnused;')
+
+        ### REMOVE REFERENCES ###
+        for ref in cmds.ls(references = True):
+            path = cmds.referenceQuery(ref, filename = True)
+            try:
+                cmds.file(path, rr = True)
+            except:
+                pass
+        cmds.delete(cmds.ls(type = 'transform'))
+
+        utils.save_scene(self.file.path())
+
+        if job.do_publish.get():
+            try:
+                message = job.publish_message.get()
+            except AttributeError:
+                message = ""
+            if not message:
+                message = "Initialize Product From {}:{}".format(main_source, main_source.get_valid_versions())
+            self.file.do_publish(message, job.do_validate.get())
+            self.file.touch()
 
 
 class MayaBifrostActor(MayaActor):

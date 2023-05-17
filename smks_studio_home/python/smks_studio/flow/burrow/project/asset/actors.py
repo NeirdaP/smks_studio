@@ -596,6 +596,48 @@ class MayaActor(MayaProduct):
         """
         return None
 
+    def retrieve_shader(self):
+        """
+        Search for shading task in the current asset and check if MayaRenderShader output is available.
+        If MayaRenderShader output is found, shader assignations is retrieved from shader file
+        and shaders are reassigned in the current scene.
+        """
+        from .shading import MayaShadingTask
+        from .shading import MayaDisplayShader
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        shading = self._asset.get_task_of_type(MayaShadingTask, create = False)
+
+        if shading:
+            for output in shading.outputs.mapped_items():
+                if type(output) == MayaDisplayShader:
+                    file_path = output.file_path()
+                    print("Importing", file_path)
+                    utils.import_file(file_path)
+
+                    # search for shader assignation in RenderShader fileInfo
+                    import mmap
+                    import re
+                    with open(file_path, 'rb', 0) as file, \
+                            mmap.mmap(file.fileno(), 0, access = mmap.ACCESS_READ) as s:
+                        if re.search(br'fileInfo "shaderAssignation".*', s):
+                            res = re.findall(br'fileInfo "shaderAssignation".*', s)
+                            res = re.findall(br'\[\[.*\]\]', res[0])
+                            _locals = {'shader': []}
+                            exec("shader=" + res[0].decode("utf-8"), globals(), _locals)
+                            shader = _locals.get("shader")
+
+                            # assign shaders to scene meshes
+                            for obj in shader:
+                                shapes = cmds.ls("*" + "".join(obj[0].split(":")[-1]), r = 1)
+                                for shape in shapes:
+                                    casting = list(self._asset.casting.get_casting_info().keys())
+                                    if shape.split(":")[0] not in casting:
+                                        relative = cmds.listRelatives(shape, parent = True, fullPath = True)
+                                        shadingEngine = cmds.listConnections(obj[1], destination = True,
+                                                                             type = 'shadingEngine')
+                                        cmds.sets(relative, e = True, forceElement = shadingEngine[0])
+
     def send_to_actorize_task(self):
         actorize_task = self.get_asset().get_task_of_type(ActorizationTask, create=True)
         actorize_task.reference_actor(self)
