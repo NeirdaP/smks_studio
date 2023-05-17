@@ -357,7 +357,7 @@ def controllers_in_set_fnc():
     """
     Check if all controllers are contained in a selection set.
     """
-    controllers_set = new_set("check_controllers")
+    result_logger = "Valid !\n\nAll the controllers are present in at least one selection set."
 
     controller_selection = cmds.ls("*_anim*", type="nurbsCurve")
     set_selection = cmds.ls(type="objectSet")
@@ -369,13 +369,11 @@ def controllers_in_set_fnc():
                     controller_selection.remove(ctrl)
 
     nb_controller = len(controller_selection)
-    if nb_controller == 0:
-        pm.delete(controllers_set)
-        return "Valid !\n\nAll the controllers are present in at least one selection set."
-    else:
+    if nb_controller is not 0:
+        controllers_set = new_set("check_controllers")
         for ctrl in controller_selection:
             controllers_set.add(ctrl)
-        return "Blocking !\n\nCheck the '{set}' selection set.\n\nThere {is_are} {controller} controller{s} without set :\n{list}".format(
+        result_logger = "Blocking !\n\nCheck the '{set}' selection set.\n\nThere {is_are} {controller} controller{s} without set :\n{list}".format(
             set=controllers_set.name(),
             is_are="are" if nb_controller > 1 else "is",
             controller=nb_controller,
@@ -383,13 +381,15 @@ def controllers_in_set_fnc():
             list=display_list(controller_selection)
         )
 
+    return result_logger
+
 
 def rotate_order_fnc():
     """
     Check for all controllers if it's not keyable or locked but visible in channel box.
     Controllers are curves with name contains "_anim".
     """
-    rotate_order_set = new_set("check_rotate_order")
+    result_logger = "Valid !\n\nAll the controllers meets the requirements."
 
     controller_selection = cmds.ls("*_anim*", sl=True)
     for ctrl in controller_selection:
@@ -403,18 +403,18 @@ def rotate_order_fnc():
 
     nb_controller = len(controller_selection)
     if nb_controller > 0:
+        rotate_order_set = new_set("check_rotate_order")
         for ctrl in controller_selection:
             rotate_order_set.add(ctrl)
-        return "Blocking !\n\nCheck the '{set}' selection set.\n\nThere {is_are} {controller} controller{s} without set :\n{list}".format(
+        result_logger = "Blocking !\n\nCheck the '{set}' selection set.\n\nThere {is_are} {controller} controller{s} without set :\n{list}".format(
             set=rotate_order_set.name(),
             is_are="are" if nb_controller > 1 else "is",
             controller=nb_controller,
             s="s" if nb_controller > 1 else "",
             list=display_list(controller_selection)
         )
-    else:
-        pm.delete(rotate_order_set)
-        return "Valid !\n\nAll the controllers meets the requirements."
+
+    return result_logger
 
 
 def list_camera():
