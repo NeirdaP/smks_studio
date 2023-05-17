@@ -348,7 +348,8 @@ class MayaModWork(MayaWork):
                 "Intermediate Shapes",
                 "Ghost Shapes",
                 "UVs Exists",
-                "UVs Cross UDIM"]
+                "UVs Cross UDIM",
+                "Overlapping UV"]
 
 
 class ModTaskTracker(TaskTracker):

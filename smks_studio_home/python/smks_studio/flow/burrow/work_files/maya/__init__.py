@@ -570,6 +570,7 @@ class MayaWork(Work):
                 "Root Group",
                 "UVs Exists",
                 "UVs Cross UDIM",
+                "Overlapping UV",
                 "Triangles",
                 "Ngons",
                 "Stars",

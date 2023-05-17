@@ -1,6 +1,7 @@
 import maya.cmds as cmds
 import pymel.core as pm
 import maya.OpenMaya as om
+import maya.mel as mel
 
 
 def filtered_check_list(sanity_checks_for_section):
@@ -39,7 +40,9 @@ def filtered_check_list(sanity_checks_for_section):
             {"UVs Exists": [mesh_without_uv_fnc,
                             "Check for meshes that doesn't have any UVs."]},
             {"UVs Cross UDIM": [check_uv_bounds_fnc,
-                                "Check if each UVs are in UDIM bounds."]}
+                                "Check if each UVs are in UDIM bounds."]},
+            {"Overlapping UV": [overlapping_uv_fnc,
+                                "Check all mesh and return whose has overlapping uv."]}
         ],
         "Rig": [
             {"Controllers": [controllers_in_set_fnc,
@@ -556,3 +559,36 @@ def check_uv_bounds_fnc():
         result_logger = result_logger + "\n" + display_list(result) + "\nCheck the selection set."
 
     return result_logger
+
+
+def overlapping_uv_fnc():
+    """
+    Check all mesh and return whose has overlapping uv.
+    """
+    result = []
+    result_logger = "Valid :\nAll the UVs are correct."
+    all_mesh = cmds.ls(type="mesh", visible=True)
+    for mesh in all_mesh:
+        cmds.select(mesh)
+        mel.eval("SelectFacetMask;")
+        mel.eval("SelectUVOverlappingComponents 1 0;")
+        nb_overlapping_uv = len(cmds.ls(selection=True))
+        if nb_overlapping_uv > 0:
+            result.append(mesh)
+
+    nb_result = len(result)
+
+    if nb_result > 0:
+        overlapping_uv_set = new_set("mesh_with_overlapping_UV")
+        for mesh in result:
+            overlapping_uv_set.add(mesh)
+
+        result_logger = "Warning :\nThere {is_are} {mesh} mesh{s} with overlapping UV :".format(
+            is_are="are" if nb_result > 1 else "is",
+            mesh=nb_result,
+            s="es" if nb_result > 1 else ""
+        )
+        result_logger = result_logger + "\n" + display_list(result) + "\nCheck the selection set."
+
+    return result_logger
+
