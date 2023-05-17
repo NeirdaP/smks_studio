@@ -2,7 +2,7 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.values.choices import SmksChoiceValue
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext
 
 
 class AvailableCommonResources(SmksChoiceValue):
@@ -153,7 +153,7 @@ class ExportRenderSettings(ExportJson):
         maya_utils.export_render_settings(json_path)
 
 
-class MayaRenderContext(MayaContext):
+class MayaRenderContext(MayaWorkContext):
     PARTIAL_LOAD = False
 
     import_aovs = flow.Child(ImportAovs)

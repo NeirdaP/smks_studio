@@ -546,7 +546,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     def _buttons_wrapper(self, buttons):
         new_buttons = []
         green_words = [
-            "add", "valid", "run", "init", "build", "submit"
+            "add", "valid", "run", "init", "build", "submit", "update"
         ]
         red_words = [
             "remove", "delete", "clear"
