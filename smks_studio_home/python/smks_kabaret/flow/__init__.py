@@ -505,7 +505,8 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         """
         :param str run_oid:
         :param str button_text:
-        :param str button_color:
+        :param str button_background:
+        :param str button_foreground:
         :param str|[str,str] button_icon:
         :return: dict of these keys
         """
@@ -516,6 +517,24 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
             foreground=button_foreground,
             icon=button_icon
         )
+
+    @classmethod
+    def make_warning_button(cls, run_oid="run", button_text="Run", button_icon=""):
+        """
+        :param str run_oid:
+        :param str button_text:
+        :param str|[str,str] button_icon:
+        :return: dict of these keys
+        """
+        from smks_studio.utils.color import ORANGE_BUTTON_COLOR
+        return dict(
+            run_oid=run_oid,
+            text=button_text,
+            background=ORANGE_BUTTON_COLOR,
+            foreground="white",
+            icon=button_icon
+        )
+
 
     def __init__(self, parent, name):
         super(SmksAction, self).__init__(parent, name)
