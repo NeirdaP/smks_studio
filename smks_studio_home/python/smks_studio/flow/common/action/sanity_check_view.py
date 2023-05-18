@@ -287,6 +287,7 @@ class SanityTreeList(QtWidgets.QWidget):
     def _populate_tree(self):
         for category, check_list in self.to_check.items():
             category_item = QtWidgets.QTreeWidgetItem(self.tree_list, [category])
+            category_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.mid_gray)))
             category_item.setFont(0, UIFonts.category_font)
             category_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
             category_item.setExpanded(True)
