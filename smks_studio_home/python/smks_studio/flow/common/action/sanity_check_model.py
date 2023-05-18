@@ -600,7 +600,7 @@ def overlapping_uv_fnc():
     nb_result = len(result)
 
     if nb_result > 0:
-        overlapping_uv_set = new_set("mesh_with_overlapping_UV")
+        overlapping_uv_set = new_set("check_overlapping_UVs")
         for mesh in result:
             overlapping_uv_set.add(mesh)
 
@@ -610,6 +610,6 @@ def overlapping_uv_fnc():
             mesh=nb_result,
             s="es" if nb_result > 1 else ""
         )
-        result_logger = result_logger + "\n" + display_list(result) + "\nCheck the selection set."
+        result_logger = result_logger + "\n" + display_list(result)
 
     return result_logger
