@@ -197,8 +197,8 @@ class SanityUI(QtWidgets.QDialog):
             number_of_sanity_check = 0
             for check_item, function_call in self.checkbox_actor.items():
                 if check_item.checkState(0) == QtCore.Qt.Checked:
-                    number_of_sanity_check = number_of_sanity_check + 1
-            self.progress_dialog = QProgressDialog("Sanity Check...", None, 0, number_of_sanity_check, self)
+                    number_of_sanity_check += 1
+            self.progress_dialog = QProgressDialog("Checks in progress...", None, 0, number_of_sanity_check, self)
             self.progress_dialog.setWindowModality(QtCore.Qt.WindowModal)
             self.progress_dialog.show()
             self.progress_dialog.setValue(0)
