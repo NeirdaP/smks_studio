@@ -587,7 +587,7 @@ def overlapping_uv_fnc():
     Check all mesh and return whose has overlapping uv.
     """
     result = []
-    result_logger = "Valid :\nAll the UVs are correct."
+    result_logger = "Valid !\n\nAll UVs are correct."
     all_mesh = cmds.ls(type="mesh", visible=True)
     for mesh in all_mesh:
         cmds.select(mesh)
@@ -604,7 +604,8 @@ def overlapping_uv_fnc():
         for mesh in result:
             overlapping_uv_set.add(mesh)
 
-        result_logger = "Warning :\nThere {is_are} {mesh} mesh{s} with overlapping UV :".format(
+        result_logger = "Warning !\n\nCheck the '{set}' selection set.\n\nThere {is_are} {mesh} mesh{s} with overlapping UV :".format(
+            set=overlapping_uv_set.name(),
             is_are="are" if nb_result > 1 else "is",
             mesh=nb_result,
             s="es" if nb_result > 1 else ""
@@ -612,4 +613,3 @@ def overlapping_uv_fnc():
         result_logger = result_logger + "\n" + display_list(result) + "\nCheck the selection set."
 
     return result_logger
-
