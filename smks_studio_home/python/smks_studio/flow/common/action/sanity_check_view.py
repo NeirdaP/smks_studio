@@ -99,6 +99,7 @@ class SanityUI(QtWidgets.QDialog):
         self.__init_ui()
         self.sanity_tree_list.tree_list.itemSelectionChanged.connect(self.refresh_log)
         self.sanity_tree_list.tree_list.itemChanged.connect(self.set_run_button_state)
+        self.set_reset_button_state()
 
 
     def __init_ui(self):
@@ -159,6 +160,12 @@ class SanityUI(QtWidgets.QDialog):
             self.run_checks.setEnabled(True)
         else:
             self.run_checks.setEnabled(False)
+
+    def set_reset_button_state(self):
+        if self.is_run_checks_clicked:
+            self.reset_checks.setEnabled(True)
+        else:
+            self.reset_checks.setEnabled(False)
 
     def refresh_log(self):
         description_title = "///// DESCRIPTION /////"
@@ -235,6 +242,7 @@ class SanityUI(QtWidgets.QDialog):
                     check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.default_color)))
                 self.progression(index)
         self.refresh_log()
+        self.set_reset_button_state()
 
     def reset(self):
         for check_item in self.checkbox_actor.keys():
@@ -243,6 +251,7 @@ class SanityUI(QtWidgets.QDialog):
 
         self.is_run_checks_clicked = False
         self.refresh_log()
+        self.set_reset_button_state()
 
     def check_all_lines(self):
         for check_item in self.checkbox_actor.keys():
