@@ -1,5 +1,3 @@
-import time
-
 from qtpy.QtWidgets import QProgressDialog
 from qtpy import QtWidgets, QtGui, QtCore
 
@@ -93,13 +91,15 @@ class SanityUI(QtWidgets.QDialog):
         self.to_check = to_check
         self.checkbox_actor = dict()
 
-        self.__init_ui()
-        self.sanity_tree_list.tree_list.itemSelectionChanged.connect(self.refresh_log)
-
         self.long_operation = None
         self.progress_dialog = None
 
         self.is_run_checks_clicked = False
+
+        self.__init_ui()
+        self.sanity_tree_list.tree_list.itemSelectionChanged.connect(self.refresh_log)
+        self.sanity_tree_list.tree_list.itemChanged.connect(self.set_run_button_state)
+
 
     def __init_ui(self):
         self.setWindowTitle("Sanity Checks")
@@ -151,6 +151,14 @@ class SanityUI(QtWidgets.QDialog):
     def get_selected(self):
         for widget in self.sanity_tree_list.tree_list.selectedItems():
             return widget
+
+    def set_run_button_state(self):
+        checked_number = sum([1 for check_item in self.checkbox_actor.keys() if check_item.checkState(0) == QtCore.Qt.Checked])
+
+        if checked_number > 0:
+            self.run_checks.setEnabled(True)
+        else:
+            self.run_checks.setEnabled(False)
 
     def refresh_log(self):
         description_title = "///// DESCRIPTION /////"
