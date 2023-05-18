@@ -179,10 +179,10 @@ class SanityUI(QtWidgets.QDialog):
             if selected_widget.return_log is not None:
                 logs_text = selected_widget.return_log
             else:
-                logs_text = 'Press the "Run Check(s)" button to display the selected check\'s logs.'
+                logs_text = 'Nothing to show yet.\nPress the "Run Check(s)" button to see the selected check\'s logs.'
         else:
             if self.is_run_checks_clicked:
-                logs_text = "Select any finished check to display it's result logs."
+                logs_text = "Select a finished check to see it's result logs."
 
         self.sanity_description_list.log_canvas.setText("{title}\n\n{text}".format(
             title=description_title,
