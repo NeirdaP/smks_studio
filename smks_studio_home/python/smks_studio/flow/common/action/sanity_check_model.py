@@ -199,28 +199,31 @@ def shapes_names_fnc():
     """
     Checks for shapes that doesn't match the direct parent's name.
     """
-    shapes_select = cmds.ls(long=True, geometry=True)
-    short_name_transforms = [node.split("|")[-2] for node in shapes_select]
-    short_name_shapes = [node.split("|")[-1] for node in shapes_select]
+    obj_in_set = get_set_output_content()
     different = list()
+    short_name_transforms = [node.split("|")[-1] for node in obj_in_set if cmds.listRelatives(node, allDescendents=True) is not None]
+    short_name_shapes = list()
 
     shapes_names_set = new_set("check_shapes_names")
+
+    for node in obj_in_set:
+        if cmds.listRelatives(node, allDescendents=True) is not None and cmds.listConnections(node, connections=True) is not None:
+            shapes = cmds.listRelatives(node, children=True)
+            for shape in shapes:
+                short_name_shapes.append(shape)
 
     for transform in short_name_transforms:
         transform_to_shape = "{}Shape".format(transform)
         if short_name_shapes[short_name_transforms.index(transform)] != transform_to_shape:
-            different.append(shapes_select[short_name_transforms.index(transform)])
+            different.append(obj_in_set[short_name_transforms.index(transform)])
 
     if not different:
         pm.delete(shapes_names_set)
+        return "Valid !\n\nAll shape's names correspond to their parent transform in the set output."
     else:
         for item in different:
             shapes_names_set.add(item)
-
-    if len(different) == 0:
-        return "Valid !\n\nAll shape's names correspond to their parent transform in the set output."
-    else:
-        return "Blocking !\n\nCheck the '{set}' selection set.\n\nList of shapes doesn't match the direct parent's name :\n{list}".format(
+        return "Blocking !\n\nCheck the '{set}' selection set.\n\nList of objects whose shape names doesn't match :\n{list}".format(
             set=shapes_names_set.name(),
             list=display_list(different)
         )
