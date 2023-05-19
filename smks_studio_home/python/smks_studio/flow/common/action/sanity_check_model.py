@@ -100,6 +100,12 @@ def display_list(list_of_items):
     return result
 
 
+def get_output_set_content():
+    selection_set = cmds.ls("*_output", sets=True)
+    obj_in_scene = cmds.ls(transforms=True)
+    return [obj for obj in obj_in_scene if cmds.sets(obj, isMember=selection_set[0])]
+
+
 def check_set_output(name_set):
     """
     Check for existing and valid sets output named name_set.
@@ -155,29 +161,34 @@ def homonyms_fnc():
     """
     Check for similar object name in the scene.
     """
-    object_select = cmds.ls(long=True, geometry=True)
-    short_name_nodes = [node.split("|")[-2] for node in object_select]
+    obj_in_set = get_output_set_content()
+    short_name_nodes = list()
     duplicated = dict()
 
     homonyms_set = new_set("check_homonyms")
 
-    for transforms in range(len(object_select)):
+    for node in obj_in_set:
+        if cmds.listRelatives(node, allDescendents=True) is not None:
+            if node.find("|") != -1:
+                node_split = node.split("|")
+                short_name_nodes.append(node_split[-1])
+            else:
+                short_name_nodes.append(node)
+
+    for transforms in range(len(obj_in_set)):
         index = short_name_nodes[transforms]
         if short_name_nodes.count(index) > 1:
             if not duplicated.get(index, None):
                 duplicated[index] = list()
-            duplicated[index].append(object_select[transforms])
+            duplicated[index].append(obj_in_set[transforms])
 
     if not duplicated:
         pm.delete(homonyms_set)
+        return "Valid !\n\nThere is no homonym in the set output."
     else:
         for object_list in duplicated.values():
             for item in object_list:
                 homonyms_set.add(item)
-
-    if len(duplicated) == 0:
-        return "Valid !\n\nThere is no homonym in the set output."
-    else:
         return "Blocking !\n\nCheck the '{set}' selection set.\n\nList of similar object name :\n{list}".format(
             set=homonyms_set.name(),
             list=display_dict(duplicated)
