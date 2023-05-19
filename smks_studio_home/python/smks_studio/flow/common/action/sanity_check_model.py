@@ -102,7 +102,7 @@ def display_list(list_of_items):
 
 def get_set_output_content():
     selection_set = cmds.ls("*_output", sets=True)
-    obj_in_scene = cmds.ls(transforms=True)
+    obj_in_scene = cmds.ls(transforms=True, visible=True)
     return [obj for obj in obj_in_scene if cmds.sets(obj, isMember=selection_set[0])]
 
 
@@ -233,10 +233,10 @@ def triangle_fnc():
     """
     Check all faces of a mesh and add in set which are triangles.
     """
-    all_mesh = cmds.ls(type="mesh", visible=True)
+    obj_in_set = get_set_output_content()
     triangle_set = []
 
-    for mesh in all_mesh:
+    for mesh in obj_in_set:
         cmds.select(mesh)
         for i in range(cmds.polyEvaluate(f=True)):
             face = "{}.f[{}]".format(mesh, i)
@@ -260,7 +260,7 @@ def ngon_fnc():
     """
     Check all faces of a mesh and add in set which are ngons (more than 4 edges).
     """
-    all_mesh = cmds.ls(type="mesh", visible=True)
+    all_mesh = get_set_output_content()
     ngon_set = []
 
     for mesh in all_mesh:
@@ -287,7 +287,7 @@ def stars_fnc():
     """
     List of all vertices bind to at least 5 edges.
     """
-    all_mesh = cmds.ls(type="mesh", visible=True)
+    all_mesh = get_set_output_content()
     stars_set = []
 
     for mesh in all_mesh:
