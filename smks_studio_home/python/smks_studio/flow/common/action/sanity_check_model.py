@@ -260,10 +260,10 @@ def ngon_fnc():
     """
     Check all faces of a mesh and add in set which are ngons (more than 4 edges).
     """
-    all_mesh = get_set_output_content()
+    obj_in_set = get_set_output_content()
     ngon_set = []
 
-    for mesh in all_mesh:
+    for mesh in obj_in_set:
         cmds.select(mesh)
         for i in range(cmds.polyEvaluate(f=True)):
             face = "{}.f[{}]".format(mesh, i)
@@ -287,10 +287,10 @@ def stars_fnc():
     """
     List of all vertices bind to at least 5 edges.
     """
-    all_mesh = get_set_output_content()
+    obj_in_set = get_set_output_content()
     stars_set = []
 
-    for mesh in all_mesh:
+    for mesh in obj_in_set:
         cmds.select(mesh)
         for i in range(cmds.polyEvaluate(f=True)):
             vertex = "{}.vtx[{}]".format(mesh, i)
