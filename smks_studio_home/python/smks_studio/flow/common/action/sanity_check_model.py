@@ -100,7 +100,7 @@ def display_list(list_of_items):
     return result
 
 
-def get_output_set_content():
+def get_set_output_content():
     selection_set = cmds.ls("*_output", sets=True)
     obj_in_scene = cmds.ls(transforms=True)
     return [obj for obj in obj_in_scene if cmds.sets(obj, isMember=selection_set[0])]
@@ -161,7 +161,7 @@ def homonyms_fnc():
     """
     Check for similar object name in the scene.
     """
-    obj_in_set = get_output_set_content()
+    obj_in_set = get_set_output_content()
     short_name_nodes = list()
     duplicated = dict()
 
