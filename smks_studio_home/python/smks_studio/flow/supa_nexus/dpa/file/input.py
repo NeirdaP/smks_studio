@@ -82,7 +82,7 @@ class BaseInput(SmksObject):
     def get_file(self):
         return None
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False):
+    def get_direct_read_path(self, revision_path=False, in_repo=False, version=""):
         return self.path()
 
     def is_ref_valid(self):
@@ -301,8 +301,8 @@ class VersionableInput(BaseInput, flow.InjectionProvider, FolderMixin):
     def get_file(self):
         return self.file
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False):
-        path = self.file.get_direct_read_path(revision_path, in_repo)
+    def get_direct_read_path(self, revision_path=False, in_repo=False, version=""):
+        path = self.file.get_direct_read_path(revision_path, in_repo, version=version)
         if os.path.exists(path):
             return path
         return self.file.path()
