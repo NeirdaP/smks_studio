@@ -20,7 +20,7 @@ def filtered_check_list(sanity_checks_for_section):
             {"Homonyms": [homonyms_fnc,
                           "Check for similar named object in the scene."]},
             {"Shapes Names": [shapes_names_fnc,
-                              "Ensure that the shape names correspond to their parent transforms."]},
+                              "Check that the shape names correspond to their parent transforms."]},
             {"Root Group": [root_group_fnc,
                             "Check existence a unique root group, if it isn't empty and is correctly named."]},
             {"Hierarchy": [rig_hierarchy_fnc,
