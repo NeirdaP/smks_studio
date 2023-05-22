@@ -102,7 +102,7 @@ def display_list(list_of_items):
 
 def get_set_output_content():
     selection_set = cmds.ls("*_output", sets=True)
-    obj_in_scene = cmds.ls(transforms=True, visible=True)
+    obj_in_scene = cmds.ls(transforms=True)
     return [obj for obj in obj_in_scene if cmds.sets(obj, isMember=selection_set[0])]
 
 
