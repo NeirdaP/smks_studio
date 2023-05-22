@@ -469,17 +469,24 @@ def intermediate_shape_fnc():
     """
     Check existence of intermediate shape.
     """
-    result = []
+    result = list()
+    shapes_list = list()
     result_logger = "Valid !\n\nThere is no intermediate shape present in the set output."
-    selection = cmds.ls(shapes=True)
-    for item in selection:
+    obj_in_set = get_set_output_content()
+
+    for transform in obj_in_set:
+        if cmds.listRelatives(transform, allDescendents=True) is not None:
+            shape = cmds.listRelatives(transform, shapes=True, path=True)[0]
+            shapes_list.append(shape)
+
+    for item in shapes_list:
         attr = item + ".intermediateObject"
         if pm.getAttr(attr):
             result.append(item)
 
     nb_result = len(result)
 
-    if nb_result > 0:
+    if result:
         intermediate_set = new_set("check_intermediate_shape")
         for shape in result:
             intermediate_set.add(shape)
