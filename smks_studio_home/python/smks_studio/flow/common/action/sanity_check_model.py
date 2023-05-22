@@ -191,11 +191,11 @@ def shapes_names_fnc():
 
     shapes_names_set = new_set("check_shapes_names")
 
-    for node in obj_in_set:
-        if cmds.listRelatives(node, allDescendents=True) is not None and cmds.listConnections(node, connections=True) is not None:
-            shapes = cmds.listRelatives(node, children=True)
-            for shape in shapes:
-                short_name_shapes.append(shape)
+    for transform in obj_in_set:
+        if cmds.listRelatives(transform, allDescendents=True) is not None and \
+                cmds.listConnections(transform, connections=True) is not None:
+            shapes = cmds.listRelatives(transform, shapes=True)[0]
+            short_name_shapes.append(shapes)
 
     for transform in short_name_transforms:
         transform_to_shape = "{}Shape".format(transform)
