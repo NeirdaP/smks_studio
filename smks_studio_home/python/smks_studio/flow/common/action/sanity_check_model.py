@@ -102,7 +102,7 @@ def display_list(list_of_items):
 
 def get_set_output_content():
     selection_set = cmds.ls("*_output", sets=True)
-    obj_in_scene = cmds.ls(transforms=True)
+    obj_in_scene = cmds.ls(transforms=True, long=True)
     return [obj for obj in obj_in_scene if cmds.sets(obj, isMember=selection_set[0])]
 
 
@@ -506,20 +506,27 @@ def mesh_without_uv_fnc():
     """
     Check all mesh and return whose has not UV.
     """
-    result = []
+    result = list()
+    shapes_list = list()
     result_logger = "Valid !\n\nAll the meshes present in the set output have UVs."
-    all_mesh = cmds.ls(type="mesh", visible=True)
-    for mesh in all_mesh:
-        has_an_UV = cmds.polyEvaluate(mesh, uvShell=True)
-        if has_an_UV == 0:
-            result.append(mesh)
+    obj_in_set = get_set_output_content()
+
+    for transform in obj_in_set:
+        if cmds.listRelatives(transform, allDescendents=True) is not None:
+            shape = cmds.listRelatives(transform, shapes=True, path=True)[0]
+            shapes_list.append(shape)
+
+    for shape in shapes_list:
+        has_uv = cmds.polyEvaluate(shape, uvShell=True)
+        if has_uv == 0:
+            result.append(shape)
 
     nb_result = len(result)
 
-    if nb_result > 0:
+    if result:
         no_uv_set = new_set("check_no_UVs")
-        for mesh in result:
-            no_uv_set.add(mesh)
+        for shape in result:
+            no_uv_set.add(shape)
 
         result_logger = "Warning !\n\nCheck the '{set}' selection set.\n\nThere {is_are} {mesh} mesh{s} without UV :\n{list}".format(
             set=no_uv_set.name(),
