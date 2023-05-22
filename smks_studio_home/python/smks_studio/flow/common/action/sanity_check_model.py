@@ -106,21 +106,6 @@ def get_set_output_content():
     return [obj for obj in obj_in_scene if cmds.sets(obj, isMember=selection_set[0])]
 
 
-def check_set_output(name_set):
-    """
-    Check for existing and valid sets output named name_set.
-    """
-    output_set = cmds.ls(name_set, type="objectSet")
-    if output_set is not None and not output_set:
-        return -1
-    else:
-        node = cmds.listRelatives(output_set[0], children=True)
-        if node:
-            return 1
-        else:
-            return 0
-
-
 def sets_output_fnc():
     """
     Check for existing sets output.
