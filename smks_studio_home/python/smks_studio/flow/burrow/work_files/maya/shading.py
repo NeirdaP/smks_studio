@@ -106,6 +106,6 @@ class MayaShadingWork(MayaWork):
         List of all sanity check for Shadding
         """
         return ["Sets Output",
+                "Sets Output Content",
                 "Homonyms",
-                "Root Group"
-                ]
+                "Root Group"]

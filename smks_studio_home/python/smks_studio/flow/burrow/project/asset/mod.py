@@ -340,6 +340,7 @@ class MayaModWork(MayaWork):
         List of all sanity check for Mod
         """
         return ["Sets Output",
+                "Sets Output Content",
                 "Homonyms",
                 "Shapes Names",
                 "Triangles",
