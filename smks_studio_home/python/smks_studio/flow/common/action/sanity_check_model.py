@@ -605,10 +605,17 @@ def overlapping_uv_fnc():
     """
     Check all mesh and return whose has overlapping uv.
     """
-    result = []
+    result = list()
+    shapes_list = list()
     result_logger = "Valid !\n\nAll UVs are correct."
-    all_mesh = cmds.ls(type="mesh", visible=True)
-    for mesh in all_mesh:
+    obj_in_set = get_set_output_content()
+
+    for transform in obj_in_set:
+        if cmds.listRelatives(transform, allDescendents=True) is not None:
+            shape = cmds.listRelatives(transform, shapes=True, path=True)[0]
+            shapes_list.append(shape)
+
+    for mesh in shapes_list:
         cmds.select(mesh)
         mel.eval("SelectFacetMask;")
         mel.eval("SelectUVOverlappingComponents 1 0;")
