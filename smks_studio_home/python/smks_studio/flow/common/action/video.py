@@ -1341,7 +1341,7 @@ class ConvertVideo(object):
         :param str working_directory: if defined, it will return command line with paths relative to
         """
         from smks_studio.utils import file as file_utils
-        from smks_studio.flow.common.file.image import ColorConverter
+        from smks_studio.flow.common.file.image import ImageConverter
 
         logger = logging.getLogger('kabaret.smks_studio.file')
 
@@ -1353,19 +1353,38 @@ class ConvertVideo(object):
         except OSError:
             pass
         count = len(sequences)
+        one_step = 80/count
         for i, sequence in enumerate(sequences):
-            logger.info("Downloading images %s...\nprogress:%s" % (sequence['path'], 80 * i / count))
+            current_step = i*one_step
+            logger.info("Downloading images {}...\nprogress:{}".format(sequence['path'], current_step))
             seq_dir, pattern = os.path.split(sequence['path'])
+
+            def copy_visitor(value, src_file, *args):
+                logger.info("Downloading images {}...\nprogress:{}".format(
+                    os.path.basename(src_file), current_step + value*one_step/2
+                ))
+
             file_utils.copy_folder(
                 seq_dir, cwd, include_pattern=pattern, if_exists_behavior=file_utils.UPDATE_IF_EXISTS,
-                logger=logger.debug
+                logger=logger.debug,
+                copy_visitor=copy_visitor
             )
             pattern = pattern.split(".", 1)[0]
-            for file in os.listdir(cwd):
+            current_step = current_step + one_step/2
+            logger.info("Converting color {}...\nprogress:{}".format(sequence['path'], current_step))
+            files = os.listdir(cwd)
+            file_counts = len(files)
+            to_exr = False
+            for j, file in enumerate(files):
                 if file.endswith(".exr") and file.startswith(pattern):
+                    logger.info("Converting color {}...\nprogress:{}".format(
+                        os.path.basename(file), current_step + (1+j/file_counts) * one_step / 2
+                    ))
                     file = os.path.join(cwd, file)
-                    ColorConverter.convert_color(file, file + '.png', "", "Output - sRGB")
-            sequence['path'] = os.path.basename(sequence['path']) + '.png'
+                    ImageConverter.convert_color(file, file + '.png', "", "Output - sRGB")
+                    to_exr = True
+            if to_exr:
+                sequence['path'] = os.path.basename(sequence['path']) + '.png'
 
         count = len(sounds)
         for i, sound in enumerate(sounds):

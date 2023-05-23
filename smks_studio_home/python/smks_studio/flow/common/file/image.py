@@ -1,3 +1,4 @@
+import json
 import os
 import logging
 import shutil
@@ -85,11 +86,12 @@ class DeliverySpaceChoice(flow.values.ChoiceValue):
         ]
 
 
-class ColorConverter(object):
+class ImageConverter(object):
 
     EXE = r"I:\bin\OpenColorIO\bin\ocioconvert.exe"
     IINFO_EXE = r"I:\bin\OpenImageIO\bin\iinfo.exe"
     OIIO_EXE = r"I:\bin\OpenImageIO\bin\oiiotool.exe"
+    EXIF_EXE = r"I:\bin\ExifTool\current\exiftool.exe"
     DEFAULT_CONFIG = r"P:\SYSTEM\OpenColorIO-Configs\aces_1.2\config.ocio"
 
     @classmethod
@@ -139,7 +141,47 @@ class ColorConverter(object):
         return os.path.join(local_oiio, os.path.basename(cls.OIIO_EXE))
 
     @classmethod
-    def convert_color(cls, source_file, destination_file, input_space, output_space, environ=None):
+    def get_exif(cls):
+        local_exif = "C:/software/ExifTool/"
+        if not os.path.isfile(os.path.join(local_exif, os.path.basename(cls.EXIF_EXE))):
+            if os.path.isdir(local_exif):
+                shutil.rmtree(os.path.dirname(local_exif))
+            try:
+                shutil.rmtree(os.path.dirname(local_exif))
+                os.makedirs(os.path.dirname(local_exif))
+                shutil.copytree(os.path.dirname(cls.EXIF_EXE), local_exif)
+            except Exception as e:
+                logging.getLogger("kabaret.smks_studio.image").warning(str(e))
+                return cls.EXIF_EXE
+        return os.path.join(local_exif, os.path.basename(cls.EXIF_EXE))
+
+    @classmethod
+    def get_metadata(cls, source_file, *tag_patterns):
+        patterns = []
+        for pattern in tag_patterns:
+            patterns.append("-{}".format(pattern))
+        result = subprocess.run(
+            [cls.get_exif()] + patterns
+            + ["-a", "-json", source_file]
+        )
+        return json.loads(result.stdout.decode("latin-1"))
+
+    @classmethod
+    def get_exr_channels(cls, source_file):
+        channels = []
+        result = subprocess.run(
+            [cls.get_exif(), "-*channels*", "-a", "-json", source_file]
+        )
+        result = json.loads(result.stdout.decode("latin-1"))
+        for key, value in result.items():
+            if "color" in key.lower():
+                channels = value
+        return dict(
+            ch.split(" ", 1) for ch in channels
+        )
+
+    @classmethod
+    def convert_color(cls, source_file, destination_file, input_space, output_space, environ=None, layer=None):
         """
         Call ocioconvert to change the colorspace of given file
         This method assumes that destination folder exists
