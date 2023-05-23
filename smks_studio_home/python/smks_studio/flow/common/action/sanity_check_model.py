@@ -316,21 +316,12 @@ def ghost_shapes_fnc():
     """
     ghost_set = new_set("check_ghost_shape")
 
-    set_name = cmds.ls("*_output", sets=True)
-    selection = cmds.ls(transforms=True)
-    obj_in_set = list()
     ghost_shapes_list = list()
+    obj_in_set = get_set_output_content()
 
-    for obj in selection:
-        if cmds.sets(obj, isMember=set_name[0]):
-            obj_in_set.append(obj)
-
-    for obj in obj_in_set:
-        shapes = cmds.listRelatives(obj, shapes=True)
-        if shapes is not None and not shapes:
-            for shape in shapes:
-                if cmds.listConnections(shape, connections=True) is None:
-                    ghost_shapes_list.append(shape)
+    for shape in obj_in_set:
+        if cmds.listConnections(shape, connections=True) is None:
+            ghost_shapes_list.append(shape)
 
     if ghost_shapes_list:
         for shape in ghost_shapes_list:
