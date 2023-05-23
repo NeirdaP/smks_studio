@@ -1465,12 +1465,13 @@ class VersionChoice(flow.values.ChoiceValue):
             if not self.ALLOW_NEW_VERSION:
                 if self._DEFAULT_VALUE == "VALID":
                     versions = self.get_versionable().get_valid_versions()
+                    value = versions[-1]
                 else:
                     versions = self._versions
-                try:
-                    value = versions[0]
-                except IndexError:
-                    pass
+                    try:
+                        value = versions[0]
+                    except IndexError:
+                        pass
 
         if '(' in value:
             return value.split('(', 1)[0].strip()

@@ -616,10 +616,12 @@ class SendToProdTracker(ProdTrackerAction):
             user_name = self.root().session().cmds.Flow.current_user()['full_name']
 
             try:
-                version = self._product.get_version_path(version=render_version)[0]
+                self._product.get_version_path(version=render_version)[0]
             except IndexError:
                 versions = self._product.get_valid_versions()
                 version = versions[0] if versions else "?"
+            else:
+                version = render_version
 
             parameters["supa_burnin"] = self.generate_supa_burnin_command(
                 date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
