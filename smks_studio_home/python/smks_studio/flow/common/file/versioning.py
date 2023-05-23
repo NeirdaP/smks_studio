@@ -1464,7 +1464,7 @@ class VersionChoice(flow.values.ChoiceValue):
 
             if not self.ALLOW_NEW_VERSION:
                 if self._DEFAULT_VALUE == "VALID":
-                    versions = self.get_versionable().get_valid_versions()[0]
+                    versions = self.get_versionable().get_valid_versions()
                 else:
                     versions = self._versions
                 try:

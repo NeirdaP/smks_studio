@@ -74,7 +74,7 @@ def is_audio(file):
     return any(file[-6:].lower().endswith(ext) for ext in AUD_EXTS)
 
 
-def _void_progress_visitor(progress, message):
+def _void_progress_visitor(progress, message, *args):
     pass
 
 
@@ -284,9 +284,12 @@ def list_files_for_copy(
     return to_copy
 
 
-def copy_folder(source, destination_folder, destination_name=None,
-                if_exists_behavior=REPLACE_IF_EXISTS,
-                logger=None, include_pattern=None, skip_pattern=None, update_date=True):
+def copy_folder(
+        source, destination_folder, destination_name=None,
+        if_exists_behavior=REPLACE_IF_EXISTS,
+        logger=None, include_pattern=None, skip_pattern=None, update_date=True,
+        copy_visitor=None
+    ):
     """
     Copy a source folder with all its files to a destination folder
 
@@ -296,13 +299,17 @@ def copy_folder(source, destination_folder, destination_name=None,
     :param (int) if_exists_behavior: Behavior if the folder already exists
     :param update_date: if True the current date is set to the new files
     :param logger: Logger
-    :param skip_pattern: fnmatch pattern which will skip file copy
+    :param skip_pattern: (NOT IMPLEMENTED) fnmatch pattern which will skip file copy
+    :param (None|(float, str, str)->None) copy_visitor:
     :return: Destination folder
     """
     import os
 
     if logger is None:
         logger = _void_logger
+
+    if copy_visitor is None:
+        copy_visitor = _void_progress_visitor
 
     if destination_name is not None:
         destination_folder = os.path.join(destination_folder, destination_name)
@@ -319,8 +326,9 @@ def copy_folder(source, destination_folder, destination_name=None,
 
     for j, copy_files in enumerate(to_copy):
         src_file, dest_file = copy_files
-        logger("Copy %s \nprogress:%s" % (src_file, str(100*(j+1)/len(to_copy))))
         if not include_matcher or include_matcher.match(os.path.basename(src_file)):
+            logger("Copy %s \nprogress:%s" % (src_file, str(100 * (j + 1) / len(to_copy))))
+            copy_visitor((j + 1) / len(to_copy), src_file, dest_file)
             try:
                 copy_file(
                     src_file, dest_file, if_exists_behavior=if_exists_behavior,
@@ -720,7 +728,7 @@ def path_matcher():
     global PATH_MATCHER
 
     if not PATH_MATCHER:
-        PATH_MATCHER = re.compile(r"([a-zA-Z]:([\\/]+)|\$)"  # disk or env variable C:/$(machin)
+        PATH_MATCHER = re.compile(r"((http)?[a-zA-Z]:([\\/]+)|\$)"  # disk or env variable C:/$(machin) or http
                                   r"(\w[\w&=\-. \[\]]*[\\/]+)+"  # path parts loul/coucou
                                   r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")  # filename VALID=coucou.txt
     return PATH_MATCHER

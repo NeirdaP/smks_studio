@@ -808,9 +808,15 @@ class SendToProdTracker(ProdTrackerAction):
         product = folder.default_product(force_update=True, version=render_version)
         if not product:
             product = folder.products(True, True)
-            if not product:
+            try:
+                product = product.values()
+            except AttributeError:  # is a list
+                pass
+
+            try:
+                product = next(iter(product))
+            except StopIteration:
                 raise RuntimeError("Cannot find images !")
-            product = product[0]
 
         # Copy images to a temp folder to not create placeholders in the render folder
         # in case there are missing frames
@@ -871,7 +877,7 @@ class SendToProdTracker(ProdTrackerAction):
         return prod_tracker_id
 
     def _process(self):
-
+        prod_tracker = self.root().project().production_tracker_client()
         preset = self.conversion_preset.get_preset()
 
         prod_tracker_id = self.get_prod_tracker_task_id()
@@ -879,7 +885,7 @@ class SendToProdTracker(ProdTrackerAction):
         try:
             self.send_to_prod_tracker(
                 prod_tracker_id, preset=preset, comment=self.publish_message.get(),
-                render_version=self.version.get()
+                render_version=self.version.get_version()
             )
         except Exception as e:
             import traceback
@@ -889,10 +895,11 @@ class SendToProdTracker(ProdTrackerAction):
             )
         else:
             source_path = self._product.get_direct_read_path(version=self.version.get_version())
-            directory = os.path.dirname(source_path)
-            logging.getLogger("kabaret.smks_studio.image").info("{}:{} has been sent to prod tracker !".format
-                                                                (self._task.name(),
-                                                                 directory))
+            logging.getLogger("kabaret.smks_studio.image").info(
+                "{}:{}\nhas been sent to prod tracker into !\nlink: {}".format(
+                    self._task.name(), source_path, prod_tracker.get_task_link(prod_tracker_id)
+                )
+            )
 
     def run(self, button):
         if button is self.CANCEL:
