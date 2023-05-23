@@ -100,10 +100,32 @@ def display_list(list_of_items):
     return result
 
 
-def get_set_output_content():
+def get_set_output_content(mode: str = "shapes") -> list:
+    """
+    Return all the objects or shapes that are present in the set output.
+
+    Args:
+        mode: (str) Can be either "transforms" or "shapes". Default to "shapes".
+    Return:
+        list
+    """
+    result = None
     selection_set = cmds.ls("*_output", sets=True)
     obj_in_scene = cmds.ls(transforms=True, long=True)
-    return [obj for obj in obj_in_scene if cmds.sets(obj, isMember=selection_set[0])]
+    shapes_in_scene = list()
+
+    for obj in obj_in_scene:
+        if cmds.listRelatives(obj, shapes=True) is not None and \
+                cmds.sets(obj, isMember=selection_set[0]):
+            shape = cmds.listRelatives(obj, shapes=True, path=True)
+            shapes_in_scene.extend(shape)
+
+    if mode == "transforms":
+        result = [obj for obj in obj_in_scene if cmds.sets(obj, isMember=selection_set[0])]
+    elif mode == "shapes":
+        result = shapes_in_scene
+
+    return result
 
 
 def sets_output_fnc():
@@ -146,19 +168,18 @@ def homonyms_fnc():
     """
     Check for similar object name in the scene.
     """
-    obj_in_set = get_set_output_content()
+    obj_in_set = get_set_output_content("transforms")
     short_name_nodes = list()
     duplicated = dict()
 
     homonyms_set = new_set("check_homonyms")
 
     for node in obj_in_set:
-        if cmds.listRelatives(node, allDescendents=True) is not None:
-            if node.find("|") != -1:
-                node_split = node.split("|")
-                short_name_nodes.append(node_split[-1])
-            else:
-                short_name_nodes.append(node)
+        if node.find("|") != -1:
+            node_split = node.split("|")
+            short_name_nodes.append(node_split[-1])
+        else:
+            short_name_nodes.append(node)
 
     for transforms in range(len(obj_in_set)):
         index = short_name_nodes[transforms]
@@ -186,15 +207,10 @@ def shapes_names_fnc():
     """
     obj_in_set = get_set_output_content()
     different = list()
-    short_name_transforms = [node.split("|")[-1] for node in obj_in_set if cmds.listRelatives(node, allDescendents=True) is not None]
-    short_name_shapes = list()
+    short_name_transforms = [node.split("|")[-2] for node in obj_in_set]
+    short_name_shapes = [node.split("|")[-1] for node in obj_in_set]
 
     shapes_names_set = new_set("check_shapes_names")
-
-    for transform in obj_in_set:
-        if cmds.listRelatives(transform, allDescendents=True) is not None:
-            shapes = cmds.listRelatives(transform, shapes=True)[0]
-            short_name_shapes.append(shapes)
 
     for transform in short_name_transforms:
         transform_to_shape = "{}Shape".format(transform)
@@ -470,16 +486,10 @@ def intermediate_shape_fnc():
     Check existence of intermediate shape.
     """
     result = list()
-    shapes_list = list()
-    result_logger = "Valid !\n\nThere is no intermediate shape present in the set output."
     obj_in_set = get_set_output_content()
+    result_logger = "Valid !\n\nThere is no intermediate shape present in the set output."
 
-    for transform in obj_in_set:
-        if cmds.listRelatives(transform, allDescendents=True) is not None:
-            shape = cmds.listRelatives(transform, shapes=True, path=True)[0]
-            shapes_list.append(shape)
-
-    for item in shapes_list:
+    for item in obj_in_set:
         attr = item + ".intermediateObject"
         if pm.getAttr(attr):
             result.append(item)
@@ -507,16 +517,10 @@ def mesh_without_uv_fnc():
     Check all mesh and return whose has not UV.
     """
     result = list()
-    shapes_list = list()
     result_logger = "Valid !\n\nAll the meshes present in the set output have UVs."
     obj_in_set = get_set_output_content()
 
-    for transform in obj_in_set:
-        if cmds.listRelatives(transform, allDescendents=True) is not None:
-            shape = cmds.listRelatives(transform, shapes=True, path=True)[0]
-            shapes_list.append(shape)
-
-    for shape in shapes_list:
+    for shape in obj_in_set:
         has_uv = cmds.polyEvaluate(shape, uvShell=True)
         if has_uv == 0:
             result.append(shape)
@@ -544,16 +548,10 @@ def check_uv_bounds_fnc():
     Check if each UV are in UDIM bounds.
     """
     result = list()
-    shapes_list = list()
     result_logger = "Valid !\n\nAll UVs present in the set output are in UDIM bounds."
     obj_in_set = get_set_output_content()
 
-    for transform in obj_in_set:
-        if cmds.listRelatives(transform, allDescendents=True) is not None:
-            shape = cmds.listRelatives(transform, shapes=True, path=True)[0]
-            shapes_list.append(shape)
-
-    for mesh in shapes_list:
+    for mesh in obj_in_set:
         sel_list = om.MSelectionList()
         sel_list.add(mesh)
         sel_list_iter = om.MItSelectionList(sel_list, om.MFn.kMesh)
@@ -606,16 +604,10 @@ def overlapping_uv_fnc():
     Check all mesh and return whose has overlapping uv.
     """
     result = list()
-    shapes_list = list()
     result_logger = "Valid !\n\nAll UVs are correct."
     obj_in_set = get_set_output_content()
 
-    for transform in obj_in_set:
-        if cmds.listRelatives(transform, allDescendents=True) is not None:
-            shape = cmds.listRelatives(transform, shapes=True, path=True)[0]
-            shapes_list.append(shape)
-
-    for mesh in shapes_list:
+    for mesh in obj_in_set:
         cmds.select(mesh)
         mel.eval("SelectFacetMask;")
         mel.eval("SelectUVOverlappingComponents 1 0;")
