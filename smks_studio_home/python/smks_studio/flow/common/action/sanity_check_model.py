@@ -543,10 +543,17 @@ def check_uv_bounds_fnc():
     """
     Check if each UV are in UDIM bounds.
     """
-    result = []
+    result = list()
+    shapes_list = list()
     result_logger = "Valid !\n\nAll UVs present in the set output are in UDIM bounds."
-    all_mesh = cmds.ls(type="mesh", visible=True)
-    for mesh in all_mesh:
+    obj_in_set = get_set_output_content()
+
+    for transform in obj_in_set:
+        if cmds.listRelatives(transform, allDescendents=True) is not None:
+            shape = cmds.listRelatives(transform, shapes=True, path=True)[0]
+            shapes_list.append(shape)
+
+    for mesh in shapes_list:
         sel_list = om.MSelectionList()
         sel_list.add(mesh)
         sel_list_iter = om.MItSelectionList(sel_list, om.MFn.kMesh)
