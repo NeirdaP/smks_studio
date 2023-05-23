@@ -417,6 +417,28 @@ class NukeWork(Work):
     def get_nuke_context(self):
         return self.tools
 
+    def set_ocio_config(self, worker, nuke, image_settings):
+        color_config = image_settings.get("ocio_config_file")
+        print(image_settings)
+        print("CONFIG", color_config)
+        if not color_config or not os.path.exists(color_config):
+            return
+
+        nuke.root()["colorManagement"].setValue("OCIO")
+        if not os.getenv("OCIO"):
+            nuke.root()["OCIO_config"].setValue("custom")
+            nuke.root()["customOCIOConfigPath"].setValue(color_config.replace('\\', '/'))
+
+        worker.message("OCIO Config: %r %r" %
+                       (image_settings.get("rendering_color_space"),
+                        image_settings.get("monitor_color_space")))
+        nuke.root()["workingSpaceLUT"].setValue(
+            "ACES/" + image_settings.get("rendering_color_space"))
+        nuke.root()["monitorLut"].setValue("ACES/" + image_settings.get("monitor_color_space"))
+        nuke.root()["int8Lut"].setValue("Utility - sRGB - Texture")
+        nuke.root()["int16Lut"].setValue("ACES/" + image_settings.get("rendering_color_space"))
+        nuke.root()["floatLut"].setValue("ACES/" + image_settings.get("rendering_color_space"))
+
     def get_child_relative_oid(self, relation):
         if relation is NukeWork.dispatcher_submit:
             return self.dispatcher.submit.oid()
@@ -491,10 +513,10 @@ class NukeWork(Work):
         pass
 
     def get_image_settings(self):
+        print(self._asset, self._asset.get_settings(), self._asset.get_settings().image)
         return self._asset.get_settings().image.as_dict()
 
     def configure_nuke_script(self, worker):
-        from smks_studio.flow.common.dcc_scripts.nuke.utils import set_enum_value
         import nuke
         first, last = self._asset.montage.get_scene_range()
         image_settings = self.get_image_settings()
@@ -507,20 +529,7 @@ class NukeWork(Work):
         root["first_frame"].setValue(first)
         root["last_frame"].setValue(last)
         root["lock_range"].setValue(True)
-        root["colorManagement"].setValue('OCIO')
-        root["OCIO_config"].setValue('custom')
-        root["customOCIOConfigPath"].setValue(
-            'L:/OCIO/filmic-blender-dev-extra/config_02.ocio')
-
-        set_enum_value(root["workingSpaceLUT"], "Linear")
-        try:
-            set_enum_value(root["monitorLut"], "sRGB EOTF")
-            set_enum_value(root["int8Lut"], "sRGB EOTF")
-            set_enum_value(root["int16Lut"], "sRGB EOTF")
-            set_enum_value(root["logLut"], "Filmic Log")
-        except ValueError:
-            pass
-        set_enum_value(root["floatLut"], "Linear")
+        self.set_ocio_config(worker, nuke, image_settings)
 
         return first, last
 
