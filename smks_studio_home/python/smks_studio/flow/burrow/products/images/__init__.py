@@ -542,6 +542,9 @@ class SendToProdTracker(ProdTrackerAction):
     def generate_supa_burnin_command(self, date, version, user, fps,
                                      start_frame, end_frame, camera_name=None,
                                      camera_lens=None, timecode=False):
+        """
+        :return: burnin options, extra width, extra height
+        """
         raise NotImplementedError()
 
     def create_preview_movie(
@@ -611,6 +614,10 @@ class SendToProdTracker(ProdTrackerAction):
         movie_path = tempfile.NamedTemporaryFile(suffix=".{}".format(movie_format, delete=False)).name
         sounds = self.get_sounds()
 
+        parameters["verbose"] = True
+        if not parameters.get("resolution", (0, 0))[0]:
+            parameters["resolution"] = self.get_resolution()
+
         if supa_burnin:
             logger.info("Generating Burn'in\nprogress:15")
             user_name = self.root().session().cmds.Flow.current_user()['full_name']
@@ -623,7 +630,7 @@ class SendToProdTracker(ProdTrackerAction):
             else:
                 version = render_version
 
-            parameters["supa_burnin"] = self.generate_supa_burnin_command(
+            burnin, extra_w, extra_h = self.generate_supa_burnin_command(
                 date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
                 version=version,
                 user=user_name,
@@ -631,10 +638,9 @@ class SendToProdTracker(ProdTrackerAction):
                 start_frame=start,
                 end_frame=start + duration - 1
             )
-
-        parameters["verbose"] = True
-        if not parameters.get("resolution", (0, 0))[0]:
-            parameters["resolution"] = self.get_resolution()
+            parameters["supa_burnin"] = burnin
+            resolution = parameters["resolution"]
+            parameters["resolution"] = (resolution[0]+extra_w, resolution[1]+extra_h)
 
         parameters["duration"] = duration
 
@@ -936,7 +942,7 @@ class SendAssetToProdTracker(SendToProdTracker):
         :param fps:
         :param start_frame:
         :param end_frame:
-        :return:
+        :return: burnin options, extra width, extra height
         """
         from kabaret.app import resources
         asset_name = self._asset.name()
@@ -947,22 +953,28 @@ class SendAssetToProdTracker(SendToProdTracker):
         font_bold = resources.get("font", "Montserrat-Bold.ttf").replace("\\", "/")
         font_extrabold = resources.get("font", "Montserrat-ExtraBold.ttf").replace("\\", "/")
 
+        burnin_height = 140
+        half_burnin_height = burnin_height/2
+
         # Padding
         # So there are y padding at the top and h-ih-y a the bottom
-        filter = "[0:v]pad=w=iw:h=140+ih:x=0:y=70:color=black[vid]"
+        filter = "[0:v]pad=w={H}*iw/ih+iw:h={H}+ih:x={halfH}*iw/ih:y={halfH}:color=black[vid]".format(
+            H=burnin_height, halfH=half_burnin_height
+        )
+
         # Date
         filter += "," + ConvertVideo.generate_drawtext_filter(
             text=date,
             font=font_bold,
             font_size=15,
-            x=40,
+            x="40+{}*w/h".format(half_burnin_height),
             y=11
         )
         # Version
         filter += "," + ConvertVideo.generate_drawtext_filter(
             text="Version\\: {}".format(version),
             font=font_bold,
-            x=40,
+            x="40+{}*w/h".format(half_burnin_height),
             y=28,
             font_size=15,
             font_color="white"
@@ -971,7 +983,7 @@ class SendAssetToProdTracker(SendToProdTracker):
         filter += "," + ConvertVideo.generate_drawtext_filter(
             text="User\\: {}".format(user),
             font=font_bold,
-            x=40,
+            x="40+{}*w/h".format(half_burnin_height),
             y=47,
             font_size=15,
             font_color="white"
@@ -1007,7 +1019,7 @@ class SendAssetToProdTracker(SendToProdTracker):
             # Timecode
             filter += "," + ConvertVideo.generate_timecode_drawtext_filter(
                 font=font_bold,
-                x="w-300",
+                x="w-300-{}*w/h".format(half_burnin_height),
                 y="h-35",
                 font_size=18,
                 font_color="white",
@@ -1033,7 +1045,7 @@ class SendAssetToProdTracker(SendToProdTracker):
         # Asset Name
         filter += "," + ConvertVideo.generate_drawtext_filter(
             font=font_bold,
-            x="40",
+            x="40+{}*w/h".format(half_burnin_height),
             y="h-45",
             font_size=30,
             font_color="white",
@@ -1043,7 +1055,7 @@ class SendAssetToProdTracker(SendToProdTracker):
             # Camera lens
             filter += "," + ConvertVideo.generate_drawtext_filter(
                 font=font_bold,
-                x="w-300",
+                x="w-300-{}*w/h".format(half_burnin_height),
                 y="40",
                 font_size=18,
                 font_color="white",
@@ -1054,7 +1066,7 @@ class SendAssetToProdTracker(SendToProdTracker):
             filter += "," + ConvertVideo.generate_drawtext_filter(
                 text="Camera\\: {}".format(camera_name),
                 font=font_bold,
-                x="w-300",
+                x="w-300-{}*w/h".format(half_burnin_height),
                 y="15",
                 font_size=18,
                 font_color="white"
@@ -1062,7 +1074,7 @@ class SendAssetToProdTracker(SendToProdTracker):
         # Scale and overlay of the logo : it must been set as the 2nd input
         # Here we intentionaly remove the ouput to permit to choose the name after
         filter += ",[1:v]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
-        return filter
+        return filter, 0, 0
 
 
 class SendShotToProdTracker(SendToProdTracker):
@@ -1092,7 +1104,7 @@ class SendShotToProdTracker(SendToProdTracker):
         :param fps:
         :param start_frame:
         :param end_frame:
-        :return:
+        :return: burnin options, extra width, extra height
         """
         from kabaret.app import resources
         sequence_name = self._sequence.name()
@@ -1104,22 +1116,27 @@ class SendShotToProdTracker(SendToProdTracker):
         font_bold = resources.get("font", "Montserrat-Bold.ttf").replace("\\", "/")
         font_extrabold = resources.get("font", "Montserrat-ExtraBold.ttf").replace("\\", "/")
 
+        burnin_height = 140
+        half_burnin_height = burnin_height/2
+
         # Padding
         # So there are y padding at the top and h-ih-y a the bottom
-        filter = "[0:v]pad=w=iw:h=140+ih:x=0:y=70:color=black[vid]"
+        filter = "[0:v]pad=w={H}*iw/ih+iw:h={H}+ih:x={halfH}*iw/ih:y={halfH}:color=black[vid]".format(
+            H=burnin_height, halfH=half_burnin_height
+        )
         # Date
         filter += "," + ConvertVideo.generate_drawtext_filter(
             text=date,
             font=font_bold,
             font_size=15,
-            x=40,
+            x="40+{}*w/h".format(half_burnin_height),
             y=11
         )
         # Version
         filter += "," + ConvertVideo.generate_drawtext_filter(
             text="Version\\: {}".format(version),
             font=font_bold,
-            x=40,
+            x="40+{}*w/h".format(half_burnin_height),
             y=28,
             font_size=15,
             font_color="white"
@@ -1128,7 +1145,7 @@ class SendShotToProdTracker(SendToProdTracker):
         filter += "," + ConvertVideo.generate_drawtext_filter(
             text="User\\: {}".format(user),
             font=font_bold,
-            x=40,
+            x="40+{}*w/h".format(half_burnin_height),
             y=47,
             font_size=15,
             font_color="white"
@@ -1164,7 +1181,7 @@ class SendShotToProdTracker(SendToProdTracker):
             # Timecode
             filter += "," + ConvertVideo.generate_timecode_drawtext_filter(
                 font=font_bold,
-                x="w-300",
+                x="w-300-{}*w/h".format(half_burnin_height),
                 y="h-35",
                 font_size=18,
                 font_color="white",
@@ -1172,7 +1189,7 @@ class SendShotToProdTracker(SendToProdTracker):
         # Current frame number
         filter += "," + ConvertVideo.generate_frame_drawtext_filter(
             font=font_bold,
-            x="w-tw-40",
+            x="w-tw-40-{}*w/h".format(half_burnin_height),
             y="h-56",
             font_size=24,
             font_color="white",
@@ -1181,7 +1198,7 @@ class SendShotToProdTracker(SendToProdTracker):
         # Start-End frame
         filter += "," + ConvertVideo.generate_drawtext_filter(
             font=font_bold,
-            x="w-tw-40",
+            x="w-tw-40-{}*w/h".format(half_burnin_height),
             y="h-35",
             font_size=18,
             font_color="white",
@@ -1190,7 +1207,7 @@ class SendShotToProdTracker(SendToProdTracker):
         # Sequence name, shot name
         filter += "," + ConvertVideo.generate_drawtext_filter(
             font=font_bold,
-            x="40",
+            x="40+{}*w/h".format(half_burnin_height),
             y="h-45",
             font_size=30,
             font_color="white",
@@ -1200,7 +1217,7 @@ class SendShotToProdTracker(SendToProdTracker):
             # Camera lens
             filter += "," + ConvertVideo.generate_drawtext_filter(
                 font=font_bold,
-                x="w-300",
+                x="w-300-{}*w/h".format(half_burnin_height),
                 y="40",
                 font_size=18,
                 font_color="white",
@@ -1211,12 +1228,12 @@ class SendShotToProdTracker(SendToProdTracker):
             filter += "," + ConvertVideo.generate_drawtext_filter(
                 text="Camera\\: {}".format(camera_name),
                 font=font_bold,
-                x="w-300",
+                x="w-300-{}*w/h".format(half_burnin_height),
                 y="15",
                 font_size=18,
                 font_color="white"
             )
-        # Scale and overlay of the logo : it must been set as the 2nd input
+        # Scale and overlay of the logo : it must be set as the 2nd input
         # Here we intentionaly remove the ouput to permit to choose the name after
         filter += ",[1:v]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
-        return filter
+        return filter, 0, 0
