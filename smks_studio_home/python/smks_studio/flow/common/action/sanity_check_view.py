@@ -243,6 +243,7 @@ class SanityUI(QtWidgets.QDialog):
         QtCore.QCoreApplication.processEvents()  # force refresh
 
     def execution_functions(self):
+        self.sanity_tree_list.tree_list.setCurrentItem(None)
         index = 0
         self.is_run_checks_clicked = True
         for check_item, function_call in self.checkbox_actor.items():
@@ -262,9 +263,9 @@ class SanityUI(QtWidgets.QDialog):
                 else:
                     check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.default_color)))
                 self.progression(index)
-                check_item.setCheckState(0, QtCore.Qt.CheckState.Unchecked)
             self.refresh_log()
         self.set_reset_button_state()
+
 
     def reset(self):
         for check_item in self.checkbox_actor.keys():
