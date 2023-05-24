@@ -385,7 +385,7 @@ class MayaFacialWork(MayaRigWork):
 
     def get_sanity_check(self):
         """
-        List of all sanity check for Rig
+        List of all sanity check for Facial
         """
         return ["Homonyms"]
 
