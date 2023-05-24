@@ -117,8 +117,12 @@ def get_set_output_content(mode: str = "shapes") -> list:
     for obj in obj_in_scene:
         if cmds.listRelatives(obj, shapes=True) is not None and \
                 cmds.sets(obj, isMember=selection_set[0]):
-            shape = cmds.listRelatives(obj, shapes=True, path=True)
-            shapes_in_scene.extend(shape)
+            shape_path = "{obj}|{shape}".format(
+                obj=obj,
+                shape=cmds.listRelatives(obj, shapes=True)[0]
+            )
+            if cmds.listConnections(shape_path, connections=True) is not None:
+                shapes_in_scene.append(shape_path)
 
     if mode == "transforms":
         result = [obj for obj in obj_in_scene if cmds.sets(obj, isMember=selection_set[0])]
@@ -333,11 +337,13 @@ def ghost_shapes_fnc():
     ghost_set = new_set("check_ghost_shape")
 
     ghost_shapes_list = list()
-    obj_in_set = get_set_output_content()
+    obj_in_set = get_set_output_content("transforms")
 
-    for shape in obj_in_set:
-        if cmds.listConnections(shape, connections=True) is None:
-            ghost_shapes_list.append(shape)
+    for obj in obj_in_set:
+        shapes = cmds.listRelatives(obj, shapes=True, path=True)
+        for shape in shapes:
+            if cmds.listConnections(shape, connections=True) is None:
+                ghost_shapes_list.append(shape)
 
     if ghost_shapes_list:
         for shape in ghost_shapes_list:
