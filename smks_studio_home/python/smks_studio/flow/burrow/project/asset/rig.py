@@ -382,7 +382,12 @@ class RigTask(AssetProductTask):
 
 class MayaFacialWork(MayaRigWork):
     TYPENAME = 'Facial'
-    pass
+
+    def get_sanity_check(self):
+        """
+        List of all sanity check for Rig
+        """
+        return ["Homonyms"]
 
 
 class FacialTask(AssetProductTask):
