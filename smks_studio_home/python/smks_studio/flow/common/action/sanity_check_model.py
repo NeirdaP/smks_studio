@@ -523,7 +523,7 @@ def mesh_without_uv_fnc():
         for shape in result:
             no_uv_set.add(shape)
 
-        result_logger = "Warning !\n\nCheck the '{set}' selection set.\n\nThere {is_are} {mesh} mesh{s} without UV :\n{list}".format(
+        result_logger = "Blocking !\n\nCheck the '{set}' selection set.\n\nThere {is_are} {mesh} mesh{s} without UV :\n{list}".format(
             set=no_uv_set.name(),
             is_are="are" if nb_result > 1 else "is",
             mesh=nb_result,
