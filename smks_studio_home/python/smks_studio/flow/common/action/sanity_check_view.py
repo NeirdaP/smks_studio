@@ -250,8 +250,8 @@ class SanityUI(QtWidgets.QDialog):
                 else:
                     check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.default_color)))
                 self.progression(index)
-
-        self.refresh_log()
+                check_item.setCheckState(0, QtCore.Qt.CheckState.Unchecked)
+            self.refresh_log()
         self.set_reset_button_state()
 
     def reset(self):
