@@ -222,11 +222,20 @@ class SanityUI(QtWidgets.QDialog):
         self.progress_dialog.setValue(i)
         QtCore.QCoreApplication.processEvents()  # force refresh
 
+    @QtCore.Slot(str)
+    def refresh_name(self, name):
+        """
+        refresh check name
+        """
+        self.progress_dialog.setLabelText(str(name) + " processing ...")
+        QtCore.QCoreApplication.processEvents()  # force refresh
+
     def execution_functions(self):
         index = 0
         self.is_run_checks_clicked = True
         for check_item, function_call in self.checkbox_actor.items():
             if check_item.checkState(0) == QtCore.Qt.Checked:
+                self.refresh_name(check_item.text(0))
                 index = index + 1
                 check_item.return_log = function_call()
 
@@ -241,6 +250,7 @@ class SanityUI(QtWidgets.QDialog):
                 else:
                     check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.default_color)))
                 self.progression(index)
+
         self.refresh_log()
         self.set_reset_button_state()
 
