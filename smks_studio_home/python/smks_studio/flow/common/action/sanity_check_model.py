@@ -18,7 +18,7 @@ def filtered_check_list(sanity_checks_for_section):
         ],
         "Nomenclature": [
             {"Homonyms": [homonyms_fnc,
-                          "Check for similar named object in the scene."]},
+                          "Check for similar named object in the set output."]},
             {"Shapes Names": [shapes_names_fnc,
                               "Check that the shape names correspond to their parent transforms."]},
             {"Root Group": [root_group_fnc,
@@ -28,21 +28,21 @@ def filtered_check_list(sanity_checks_for_section):
         ],
         "Topology": [
             {"Triangles": [triangle_fnc,
-                           "Check for any triangles in the objects that are marked for export."]},
-            {"Ngons": [ngon_fnc,
-                       "Check for any Ngons in the objects that are marked for export."]},
+                           "Check for any triangles in the objects in the set output."]},
+            {"N-Gons": [ngon_fnc,
+                        "Check for any N-Gons in the set output."]},
             {"Stars": [stars_fnc,
-                       "Check for any stars (vertex with 6 connections or more) in the objects that are marked for export."]},
+                       "Check for any stars (vertex with 5 connections or more) in the set output."]},
             {"Intermediate Shapes": [intermediate_shape_fnc,
-                                     "Check existence of intermediate shape."]},
+                                     "Check existence of intermediate shapes in the set output."]},
             {"Ghost Shapes": [ghost_shapes_fnc,
-                              "Check for shape nodes in the output set that doesn't have any connections."]},
+                              "Check for shape nodes that doesn't have any connections in the set output."]},
             {"UVs Exists": [mesh_without_uv_fnc,
-                            "Check for meshes that doesn't have any UVs."]},
+                            "Check for meshes that doesn't have any UVs in the set output."]},
             {"UVs Cross UDIM": [check_uv_bounds_fnc,
-                                "Check if each UVs are in UDIM bounds."]},
+                                "Check for objects that have UVs not in UDIM bounds in the set output."]},
             {"Overlapping UV": [overlapping_uv_fnc,
-                                "Check all mesh and return whose has overlapping uv."]}
+                                "Check for objects that have overlapping UVs in the set output."]}
         ],
         "Rig": [
             {"Controllers": [controllers_in_set_fnc,
@@ -295,7 +295,7 @@ def stars_fnc():
         for i in range(cmds.polyEvaluate(f=True)):
             vertex = "{}.vtx[{}]".format(mesh, i)
             cmds.select(vertex)
-            if (len(pm.polyInfo(ve=True)[0].split()) - 2) > 5:
+            if (len(pm.polyInfo(ve=True)[0].split()) - 2) >= 5:
                 stars_set.append(vertex)
 
     star_number = len(stars_set)
@@ -508,7 +508,7 @@ def mesh_without_uv_fnc():
     Check all mesh and return whose has not UV.
     """
     result = list()
-    result_logger = "Valid !\n\nAll the meshes present in the set output have UVs."
+    result_logger = "Valid !\n\nAll the meshes in the set output have UVs."
     obj_in_set = get_set_output_content()
 
     for shape in obj_in_set:
@@ -579,7 +579,7 @@ def check_uv_bounds_fnc():
         bad_uv_set = new_set("check_bad_UVs")
         for mesh in result:
             bad_uv_set.add(mesh)
-        result_logger = "Warning !\n\nCheck the '{set}' selection set.\n\nThere {is_are} {mesh} mesh{s} with bad UV :\n{list}".format(
+        result_logger = "Warning !\n\nCheck the '{set}' selection set.\n\nThere {is_are} {mesh} mesh{s} with UVs not in UDIM bounds :\n{list}".format(
             set=bad_uv_set.name(),
             is_are="are" if nb_result > 1 else "is",
             mesh=nb_result,
@@ -595,7 +595,7 @@ def overlapping_uv_fnc():
     Check all mesh and return whose has overlapping uv.
     """
     result = list()
-    result_logger = "Valid !\n\nAll UVs are correct."
+    result_logger = "Valid !\n\nThere is no overlapping UVs in the set output."
     obj_in_set = get_set_output_content()
 
     for mesh in obj_in_set:
@@ -613,7 +613,7 @@ def overlapping_uv_fnc():
         for mesh in result:
             overlapping_uv_set.add(mesh)
 
-        result_logger = "Warning !\n\nCheck the '{set}' selection set.\n\nThere {is_are} {mesh} mesh{s} with overlapping UV :".format(
+        result_logger = "Warning !\n\nCheck the '{set}' selection set.\n\nThere {is_are} {mesh} mesh{s} with overlapping UVs :".format(
             set=overlapping_uv_set.name(),
             is_are="are" if nb_result > 1 else "is",
             mesh=nb_result,
