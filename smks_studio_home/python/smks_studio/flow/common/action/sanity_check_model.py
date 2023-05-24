@@ -153,21 +153,20 @@ def sets_output_content_fnc():
     """
     set_output_name = "*_output"
     set_output = cmds.ls(set_output_name)
-    output_objects = None
+    obj_in_set = None
     sets_obj = None
 
     if set_output:
         for selection_set in set_output:
             sets_obj = selection_set
             obj_in_set = cmds.listRelatives(selection_set, children=True, path=True)
-            output_objects = [node.split("|")[-2] for node in obj_in_set]
 
         set_size = cmds.sets(sets_obj, query=True, size=True)
 
         if set_size >= 1:
             return "Valid !\n\n" \
                    "The following objects are present in the set output :\n" \
-                   "{}".format(display_list(output_objects))
+                   "{}".format(display_list(obj_in_set))
         else:
             return "Warning !\n\n{} set output is empty.".format(sets_obj)
 
