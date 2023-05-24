@@ -312,7 +312,7 @@ def stars_fnc():
         for i in range(cmds.polyEvaluate(f=True)):
             vertex = "{}.vtx[{}]".format(mesh, i)
             cmds.select(vertex)
-            if (len(pm.polyInfo(ve=True)[0].split()) - 2) >= 5:
+            if (len(pm.polyInfo(ve=True)[0].split()) - 2) > 5:
                 stars_set.append(vertex)
 
     star_number = len(stars_set)
