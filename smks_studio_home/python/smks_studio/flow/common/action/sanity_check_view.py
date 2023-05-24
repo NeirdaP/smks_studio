@@ -94,6 +94,9 @@ class SanityUI(QtWidgets.QDialog):
         self.long_operation = None
         self.progress_dialog = None
 
+        self.check_item_original_background = None
+        self.check_item_original_foreground = None
+
         self.is_run_checks_clicked = False
 
         self.__init_ui()
@@ -234,6 +237,8 @@ class SanityUI(QtWidgets.QDialog):
         index = 0
         self.is_run_checks_clicked = True
         for check_item, function_call in self.checkbox_actor.items():
+            self.check_item_original_background = check_item.background(0)
+            self.check_item_original_foreground = check_item.foreground(0)
             if check_item.checkState(0) == QtCore.Qt.Checked:
                 self.refresh_name(check_item.text(0))
                 index = index + 1
@@ -243,12 +248,16 @@ class SanityUI(QtWidgets.QDialog):
 
                 if check_item.return_log.startswith("Valid"):
                     check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.green)))
+                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
                 elif check_item.return_log.startswith("Warning"):
                     check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.orange)))
+                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
                 elif check_item.return_log.startswith("Blocking"):
                     check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_red)))
+                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
                 else:
                     check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.default_color)))
+                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
                 self.progression(index)
                 check_item.setCheckState(0, QtCore.Qt.CheckState.Unchecked)
             self.refresh_log()
@@ -257,7 +266,8 @@ class SanityUI(QtWidgets.QDialog):
     def reset(self):
         for check_item in self.checkbox_actor.keys():
             check_item.return_log = None
-            check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_gray)))
+            check_item.setBackground(0, self.check_item_original_background)
+            check_item.setForeground(0, self.check_item_original_foreground)
 
         self.is_run_checks_clicked = False
         self.refresh_log()
