@@ -149,21 +149,23 @@ def sets_output_content_fnc():
     """
     set_output_name = "*_output"
     set_output = cmds.ls(set_output_name)
-    output_objects = list()
+    output_objects = None
+    sets_obj = None
 
     if set_output:
-        for set in set_output:
-            obj_in_set = cmds.listRelatives(set, children=True)
-            for obj in obj_in_set:
-                output_objects.append(cmds.listRelatives(obj, parent=True))
-            set_size = cmds.sets(set, query=True, size=True)
+        for selection_set in set_output:
+            sets_obj = selection_set
+            obj_in_set = cmds.listRelatives(selection_set, children=True, path=True)
+            output_objects = [node.split("|")[-2] for node in obj_in_set]
 
-            if set_size >= 1:
-                return "Valid !\n\n" \
-                       "The following objects are present in the set output :\n" \
-                       "{}".format(display_list(output_objects))
-            else:
-                return "Warning !\n\n{} set output is empty.".format(set)
+        set_size = cmds.sets(sets_obj, query=True, size=True)
+
+        if set_size >= 1:
+            return "Valid !\n\n" \
+                   "The following objects are present in the set output :\n" \
+                   "{}".format(display_list(output_objects))
+        else:
+            return "Warning !\n\n{} set output is empty.".format(sets_obj)
 
 
 def homonyms_fnc():
