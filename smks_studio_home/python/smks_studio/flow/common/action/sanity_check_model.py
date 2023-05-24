@@ -159,7 +159,9 @@ def sets_output_content_fnc():
             set_size = cmds.sets(set, query=True, size=True)
 
             if set_size >= 1:
-                return "Valid !\n\nThe following objects are present in the set output :\n{}".format(display_list(output_objects))
+                return "Valid !\n\n" \
+                       "The following objects are present in the set output :\n" \
+                       "{}".format(display_list(output_objects))
             else:
                 return "Warning !\n\n{} set output is empty.".format(set)
 
@@ -195,7 +197,10 @@ def homonyms_fnc():
         for object_list in duplicated.values():
             for item in object_list:
                 homonyms_set.add(item)
-        return "Blocking !\n\nCheck the '{set}' selection set.\n\nList of similar object name :\n{list}".format(
+        return "Blocking !\n\n" \
+               "Check the '{set}' selection set.\n\n" \
+               "List of similar object name :\n" \
+               "{list}".format(
             set=homonyms_set.name(),
             list=display_dict(duplicated)
         )
@@ -223,7 +228,10 @@ def shapes_names_fnc():
     else:
         for item in different:
             shapes_names_set.add(item)
-        return "Blocking !\n\nCheck the '{set}' selection set.\n\nList of objects whose shape names doesn't match :\n{list}".format(
+        return "Blocking !\n\n" \
+               "Check the '{set}' selection set.\n\n" \
+               "List of objects whose shape names doesn't match :\n" \
+               "{list}".format(
             set=shapes_names_set.name(),
             list=display_list(different)
         )
@@ -249,7 +257,9 @@ def triangle_fnc():
         return "Valid !\n\nThere is no triangles present in the set output."
     else:
         there_are_triangles = transform_list_to_set("check_triangle", triangle_set)
-        return "Warning !\n\nCheck the 'check_triangle' selection set.\n\nThere {is_are} {tris} triangle{s} in the scene.".format(
+        return "Warning !\n\n" \
+               "Check the 'check_triangle' selection set.\n\n" \
+               "There {is_are} {tris} triangle{s} in the set output.".format(
             is_are="are" if triangle_number > 1 else "is",
             tris=triangle_number,
             s="s" if triangle_number > 1 else ""
@@ -276,7 +286,9 @@ def ngon_fnc():
         return "Valid !\n\nThere is no nGon present in the set output."
     else:
         there_are_ngones = transform_list_to_set("check_ngon", ngon_set)
-        return "Warning !\n\nCheck the 'check_ngon' selection set.\n\nThere {is_are} {ngon} Ngon{s} in the scene.".format(
+        return "Warning !\n\n" \
+               "Check the 'check_ngon' selection set.\n\n" \
+               "There {is_are} {ngon} Ngon{s} in the set output.".format(
             is_are="are" if ngon_number > 1 else "is",
             ngon=ngon_number,
             s="s" if ngon_number > 1 else ""
@@ -303,7 +315,9 @@ def stars_fnc():
         return "Valid !\n\nThere is no stars present in the set output."
     else:
         there_are_stars = transform_list_to_set("check_star", stars_set)
-        return "Warning !\n\nCheck the 'check_star' selection set.\n\nThere {is_are} {star} star{s} in the scene.".format(
+        return "Warning !\n\n" \
+               "Check the 'check_star' selection set.\n\n" \
+               "There {is_are} {star} star{s} in the set output.".format(
             is_are="are" if star_number > 1 else "is",
             star=star_number,
             s="s" if star_number > 1 else ""
@@ -326,7 +340,10 @@ def ghost_shapes_fnc():
     if ghost_shapes_list:
         for shape in ghost_shapes_list:
             ghost_set.add(shape)
-        return "Blocking !\n\nCheck the '{set}' selection set.\n\nList of ghost shape{s} :\n{shapes}".format(
+        return "Blocking !\n\n" \
+               "Check the '{set}' selection set.\n\n" \
+               "List of ghost shape{s} :\n" \
+               "{shapes}".format(
             set=ghost_set.name(),
             s="s" if len(ghost_shapes_list) > 1 else "",
             shapes=display_list(ghost_shapes_list)
@@ -378,7 +395,10 @@ def controllers_in_set_fnc():
         controllers_set = new_set("check_controllers")
         for ctrl in controller_selection:
             controllers_set.add(ctrl)
-        result_logger = "Blocking !\n\nCheck the '{set}' selection set.\n\nThere {is_are} {controller} controller{s} without set :\n{list}".format(
+        result_logger = "Blocking !\n\n" \
+                        "Check the '{set}' selection set.\n\n" \
+                        "There {is_are} {controller} controller{s} without set :\n" \
+                        "{list}".format(
             set=controllers_set.name(),
             is_are="are" if nb_controller > 1 else "is",
             controller=nb_controller,
@@ -411,7 +431,10 @@ def rotate_order_fnc():
         rotate_order_set = new_set("check_rotate_order")
         for ctrl in controller_selection:
             rotate_order_set.add(ctrl)
-        result_logger = "Blocking !\n\nCheck the '{set}' selection set.\n\nThere {is_are} {controller} controller{s} without set :\n{list}".format(
+        result_logger = "Blocking !\n\n" \
+                        "Check the '{set}' selection set.\n\n" \
+                        "There {is_are} {controller} controller{s} without set :\n" \
+                        "{list}".format(
             set=rotate_order_set.name(),
             is_are="are" if nb_controller > 1 else "is",
             controller=nb_controller,
@@ -492,7 +515,10 @@ def intermediate_shape_fnc():
         for shape in result:
             intermediate_set.add(shape)
 
-        result_logger = "Warning !\n\nCheck the '{set}' selection set.\n\nThere {is_are} {shape} intermediate shape{s} :\n{list}".format(
+        result_logger = "Warning !\n\n" \
+                        "Check the '{set}' selection set.\n\n" \
+                        "There {is_are} {shape} intermediate shape{s} :\n" \
+                        "{list}".format(
             set=intermediate_set.name(),
             is_are="are" if nb_result > 1 else "is",
             shape=nb_result,
@@ -523,7 +549,10 @@ def mesh_without_uv_fnc():
         for shape in result:
             no_uv_set.add(shape)
 
-        result_logger = "Blocking !\n\nCheck the '{set}' selection set.\n\nThere {is_are} {mesh} mesh{s} without UV :\n{list}".format(
+        result_logger = "Blocking !\n\n" \
+                        "Check the '{set}' selection set.\n\n" \
+                        "There {is_are} {mesh} mesh{s} without UV in the set output :\n" \
+                        "{list}".format(
             set=no_uv_set.name(),
             is_are="are" if nb_result > 1 else "is",
             mesh=nb_result,
@@ -579,7 +608,10 @@ def check_uv_bounds_fnc():
         bad_uv_set = new_set("check_bad_UVs")
         for mesh in result:
             bad_uv_set.add(mesh)
-        result_logger = "Warning !\n\nCheck the '{set}' selection set.\n\nThere {is_are} {mesh} mesh{s} with UVs not in UDIM bounds :\n{list}".format(
+        result_logger = "Warning !\n\n" \
+                        "Check the '{set}' selection set.\n\n" \
+                        "There {is_are} {mesh} mesh{s} with UVs not in UDIM bounds in the set output :\n" \
+                        "{list}".format(
             set=bad_uv_set.name(),
             is_are="are" if nb_result > 1 else "is",
             mesh=nb_result,
@@ -613,7 +645,9 @@ def overlapping_uv_fnc():
         for mesh in result:
             overlapping_uv_set.add(mesh)
 
-        result_logger = "Warning !\n\nCheck the '{set}' selection set.\n\nThere {is_are} {mesh} mesh{s} with overlapping UVs :".format(
+        result_logger = "Warning !\n\n" \
+                        "Check the '{set}' selection set.\n\n" \
+                        "There {is_are} {mesh} mesh{s} with overlapping UVs :".format(
             set=overlapping_uv_set.name(),
             is_are="are" if nb_result > 1 else "is",
             mesh=nb_result,
