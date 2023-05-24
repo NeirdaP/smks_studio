@@ -83,6 +83,18 @@ class LongOperation(QtCore.QThread):
         super().__init__(parent)
 
 
+def singleton_dec(class_):
+    instances = {}
+
+    def getinstance(*args, **kwargs):
+        if class_ not in instances:
+            instances[class_] = class_(*args, **kwargs)
+        return instances[class_]
+
+    return getinstance
+
+
+@singleton_dec
 class SanityUI(QtWidgets.QDialog):
 
     def __init__(self, to_check, parent=None):
@@ -103,7 +115,6 @@ class SanityUI(QtWidgets.QDialog):
         self.sanity_tree_list.tree_list.itemSelectionChanged.connect(self.refresh_log)
         self.sanity_tree_list.tree_list.itemChanged.connect(self.set_run_button_state)
         self.set_reset_button_state()
-
 
     def __init_ui(self):
         self.setWindowTitle("Sanity Checks")
@@ -157,7 +168,8 @@ class SanityUI(QtWidgets.QDialog):
             return widget
 
     def set_run_button_state(self):
-        checked_number = sum([1 for check_item in self.checkbox_actor.keys() if check_item.checkState(0) == QtCore.Qt.Checked])
+        checked_number = sum(
+            [1 for check_item in self.checkbox_actor.keys() if check_item.checkState(0) == QtCore.Qt.Checked])
 
         if checked_number > 0:
             self.run_checks.setEnabled(True)
@@ -234,6 +246,7 @@ class SanityUI(QtWidgets.QDialog):
         QtCore.QCoreApplication.processEvents()  # force refresh
 
     def execution_functions(self):
+        self.sanity_tree_list.tree_list.setCurrentItem(None)
         index = 0
         self.is_run_checks_clicked = True
         for check_item, function_call in self.checkbox_actor.items():
@@ -259,9 +272,9 @@ class SanityUI(QtWidgets.QDialog):
                     check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.default_color)))
                     check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
                 self.progression(index)
-                check_item.setCheckState(0, QtCore.Qt.CheckState.Unchecked)
             self.refresh_log()
         self.set_reset_button_state()
+
 
     def reset(self):
         for check_item in self.checkbox_actor.keys():
