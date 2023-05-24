@@ -169,7 +169,8 @@ class SanityUI(QtWidgets.QDialog):
 
     def set_run_button_state(self):
         checked_number = sum(
-            [1 for check_item in self.checkbox_actor.keys() if check_item.checkState(0) == QtCore.Qt.Checked])
+            [1 for check_item in self.checkbox_actor.keys() if check_item.checkState(0) == QtCore.Qt.Checked]
+        )
 
         if checked_number > 0:
             self.run_checks.setEnabled(True)
@@ -274,7 +275,6 @@ class SanityUI(QtWidgets.QDialog):
                 self.progression(index)
             self.refresh_log()
         self.set_reset_button_state()
-
 
     def reset(self):
         for check_item in self.checkbox_actor.keys():
