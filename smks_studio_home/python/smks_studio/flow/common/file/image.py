@@ -116,7 +116,6 @@ class ImageConverter(object):
             if os.path.isdir(local_oiio):
                 shutil.rmtree(os.path.dirname(local_oiio))
             try:
-                shutil.rmtree(os.path.dirname(local_oiio))
                 os.makedirs(os.path.dirname(local_oiio))
                 shutil.copytree(os.path.dirname(cls.OIIO_EXE), local_oiio)
             except Exception as e:
@@ -132,7 +131,6 @@ class ImageConverter(object):
             if os.path.isdir(local_oiio):
                 shutil.rmtree(os.path.dirname(local_oiio))
             try:
-                shutil.rmtree(os.path.dirname(local_oiio))
                 os.makedirs(os.path.dirname(local_oiio))
                 shutil.copytree(os.path.dirname(cls.OIIO_EXE), local_oiio)
             except Exception as e:
@@ -143,17 +141,17 @@ class ImageConverter(object):
     @classmethod
     def get_exif(cls):
         local_exif = "C:/software/ExifTool/"
-        if not os.path.isfile(os.path.join(local_exif, os.path.basename(cls.EXIF_EXE))):
+        local_exif_file = os.path.join(local_exif, os.path.basename(cls.EXIF_EXE))
+        if not os.path.isfile(local_exif_file):
             if os.path.isdir(local_exif):
-                shutil.rmtree(os.path.dirname(local_exif))
+                shutil.rmtree(local_exif)
             try:
-                shutil.rmtree(os.path.dirname(local_exif))
-                os.makedirs(os.path.dirname(local_exif))
-                shutil.copytree(os.path.dirname(cls.EXIF_EXE), local_exif)
+                os.makedirs(local_exif)
+                shutil.copyfile(cls.EXIF_EXE, local_exif_file)
             except Exception as e:
                 logging.getLogger("kabaret.smks_studio.image").warning(str(e))
                 return cls.EXIF_EXE
-        return os.path.join(local_exif, os.path.basename(cls.EXIF_EXE))
+        return local_exif_file
 
     @classmethod
     def get_metadata(cls, source_file, *tag_patterns):
@@ -161,18 +159,19 @@ class ImageConverter(object):
         for pattern in tag_patterns:
             patterns.append("-{}".format(pattern))
         result = subprocess.run(
-            [cls.get_exif()] + patterns
-            + ["-a", "-json", source_file]
+            [cls.get_exif()] + patterns + ["-a", "-json", source_file],
+            stderr=subprocess.PIPE, stdout=subprocess.PIPE
         )
-        return json.loads(result.stdout.decode("latin-1"))
+        return json.loads(result.stdout.decode("latin-1"))[0]
 
     @classmethod
     def get_exr_channels(cls, source_file):
         channels = []
         result = subprocess.run(
-            [cls.get_exif(), "-*channels*", "-a", "-json", source_file]
+            [cls.get_exif(), "-*channels*", "-a", "-json", source_file],
+            stderr=subprocess.PIPE, stdout=subprocess.PIPE
         )
-        result = json.loads(result.stdout.decode("latin-1"))
+        result = json.loads(result.stdout.decode("latin-1"))[0]
         for key, value in result.items():
             if "color" in key.lower():
                 channels = value
@@ -197,23 +196,39 @@ class ImageConverter(object):
             environ["OCIO"] = cls.DEFAULT_CONFIG.replace('\\', '/')
 
         if not input_space and source_file.endswith('.exr'):
-            # args = [cls.get_iinfo(), "-v", source_file]
-            # print(args)
-            # process = subprocess.Popen(args,
-            #                            env=environ, stdout=subprocess.PIPE,
-            #                            stderr=subprocess.PIPE)
-            # return_code = process.wait()
-            # out, err = process.stdout.read().decode(), process.stderr.read().decode()
-            # TODO: make something dynamic
-            input_space = "ACES - ACEScg"
+            meta_data = cls.get_metadata(source_file, "*color_space*", "*colorspace*")
+            input_space = "sRGB"
+            for key, value in meta_data.items():
+                if "color" in key.lower():
+                    input_space = value
 
-        args = [cls.get_oiio(), source_file, "--colorconvert", input_space, output_space, "-o", destination_file]
+        if source_file.endswith("exr"):
+            source_args = ["-i:ch=R,G,B", source_file]
+        else:
+            source_args = [source_file]
+
+        args = [cls.get_oiio()] + source_args \
+               + ["--colorconvert", input_space, output_space, "-o", destination_file]
         print(args)
-        process = subprocess.Popen(args, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        result = subprocess.run(args, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        out, err = result.stdout.decode(), result.stderr.decode()
+        if result.returncode != 0 and err:
+            raise RuntimeError("Cannot convert colorspace of %s:\n%s" % (source_file, err))
+        else:
+            print(out)
+
+    @classmethod
+    def extract_channels(cls, source_file, destination_file, *channels):
+        args = [
+            cls.get_oiio(), "-i:ch={}".format(",".join(channels)), source_file,
+            "-o", destination_file
+        ]
+        print(args)
+        process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         return_code = process.wait()
         out, err = process.stdout.read().decode(), process.stderr.read().decode()
         if return_code != 0 and err:
-            raise RuntimeError("Cannot convert colorspace of %s:\n%s" % (source_file, err))
+            raise RuntimeError("Cannot extract channels of %s:\n%s" % (source_file, err))
         else:
             print(out)
 

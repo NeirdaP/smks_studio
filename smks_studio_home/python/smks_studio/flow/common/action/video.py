@@ -831,6 +831,10 @@ class ConvertVideo(object):
 
         directory = os.path.dirname(pattern)
 
+        video_output_name = ""
+        filter_complex = ""
+        audio_output_name = ""
+
         if not sounds:
             sounds = []
 
@@ -872,6 +876,7 @@ class ConvertVideo(object):
             burnin_logo = resources.get("icons.flow",
                                         "SUPAMONKS-LOGO_small.png")
             args += ['-i', burnin_logo]
+            filter_complex += "[{}]hue=s=1[logo]".format(input_id)  # just for naming
             input_id += 1
 
         if input_decode_mode:
@@ -891,61 +896,12 @@ class ConvertVideo(object):
             audios_ids.append(input_id)
             input_id += 1
 
-        video_output_name = ""
-        filter_complex = ""
-        audio_output_name = ""
-
-        if sounds:
-            nb_sounds = len(sounds)
-
-            audio_output_name = '[audio]'
-
-            for sound in sounds:
-                if "offset" in sound:
-                    offset = int(1000 * sound["offset"] / frame_rate)
-                else:
-                    offset = 0
-
-                source_start = 0
-                source_end = 0
-                if offset < 0:
-                    source_start = -sound["offset"]
-                    source_end = -sound["offset"]
-                    offset = 0
-
-                source_start = source_start + sound.get("source_start", 0)
-                start_timecode = frames_to_timecode(source_start, frame_rate)
-                if sum(start_timecode) > 1:
-                    args += ["-ss", str(source_start / frame_rate)]  # Start frame needs to be set before -i
-
-                args += ['-i', sound["path"]]
-
-                source_end = source_end + sound.get("source_end", 0)
-                end_timecode = frames_to_timecode(min(source_end - source_start, duration), frame_rate)
-                if sum(end_timecode) > 1:
-                    args += ["-t", str_timecode(end_timecode)]
-
-                filter_complex += "[{}:a]adelay={}|{}[a{}],".format(input_id, offset, offset, input_id)
-                audios_ids.append(input_id)
-                input_id += 1
-
-            audio_input_names = ''.join('[a{}]'.format(audio_id) for audio_id in audios_ids)
-            mixout = "{input}amix=inputs={nb_sounds}:duration=longest{output}," \
-                     "{output}volume={volume}{output}".format(input=audio_input_names,
-                                                              output=audio_output_name,
-                                                              nb_sounds=nb_sounds,
-                                                              volume=nb_sounds + 1)
-
-            filter_complex += mixout
-            maps += ['-metadata:s:a', 'language=fra']
-
         if supa_burnin:
             # We need to add the output name at the end of the Supa_burnin
             video_output_name = "[vid]"
             if filter_complex:
-                filter_complex += "," + supa_burnin + video_output_name
-            else:
-                filter_complex = supa_burnin + video_output_name
+                filter_complex += ";"
+            filter_complex = supa_burnin + video_output_name
 
         if filter_complex:
             maps += ['-filter_complex', filter_complex]
@@ -1059,9 +1015,11 @@ class ConvertVideo(object):
         if not sounds:
             sounds = []
         input_id = 0
+        videos_ids = []
 
         end = next(iter(sequences)).get("edit_start", 0) - 1
         for sequence in sequences:
+            videos_ids.append(input_id)
             still_frame = sequence.get("still_frame", False)
             path = sequence['path']
             frame_rate = sequence.get('frame_rate', frame_rate)
@@ -1074,6 +1032,7 @@ class ConvertVideo(object):
                     '-t', str(offset), '-i', cls.get_placeholder_image(resolution, input_id)
                 ]
                 input_id += 1
+                videos_ids.append(input_id)
 
             sequence_duration = sequence.get("duration", 1)
             end = start + sequence_duration
@@ -1098,93 +1057,100 @@ class ConvertVideo(object):
             args += ['-i', path]
             input_id += 1
 
-        videos_params = []
-        videos_ids = []
+        if input_decode_mode:
+            args += ['-crf', '28']
+            args += ['-tune', input_decode_mode]
 
-        for i in range(input_id):
+        audios_ids = []
+        audio_output_name = ""
+        filter_complex = ""
+
+        if sounds:
+            nb_sounds = len(sounds)
+
+            audio_output_name = '[audio]'
+            audio_filters = []
+
+            for sound in sounds:
+                if "offset" in sound:
+                    offset = int(1000 * sound["offset"] / frame_rate)
+                else:
+                    offset = 0
+
+                source_start = 0
+                source_end = 0
+                if offset < 0:
+                    source_start = -sound["offset"]
+                    source_end = -sound["offset"]
+                    offset = 0
+
+                source_start = source_start + sound.get("source_start", 0)
+                start_timecode = frames_to_timecode(source_start, frame_rate)
+                if sum(start_timecode) > 1:
+                    args += ["-ss", str(source_start / frame_rate)]  # Start frame needs to be set before -i
+
+                args += ['-i', sound["path"]]
+
+                source_end = source_end + sound.get("source_end", 0)
+                end_timecode = frames_to_timecode(min(source_end - source_start, duration), frame_rate)
+                if sum(end_timecode) > 1:
+                    args += ["-t", str_timecode(end_timecode)]
+
+                audio_filters.append("[{}:a]adelay={}|{}[a{}]".format(input_id, offset, offset, input_id))
+                audios_ids.append(input_id)
+                input_id += 1
+
+            audio_filters = ','.join(audio_filters)
+            audio_input_names = ''.join('[a{}]'.format(audio_id) for audio_id in audios_ids)
+            mixout = "{audio_filters},{input}amix=inputs={nb_sounds}:duration=longest{output}," \
+                     "{output}volume={volume}{output}".format(
+                audio_filters=audio_filters,
+                input=audio_input_names,
+                output=audio_output_name,
+                nb_sounds=nb_sounds,
+                volume=nb_sounds + 1
+            )
+
+            if filter_complex:
+                filter_complex += ";"
+            filter_complex += mixout
+            maps += ['-metadata:s:a', 'language=fra']
+
+        videos_params = []
+
+        for i in videos_ids:
             if resolution[0] + resolution[1] > 0:
-                videos_params.append("[%(id)s:0]"
+                videos_params.append("[%(id)s:v]"
                                      "scale=w=min(iw*%(h)s/ih\,%(w)s):h=min(%(h)s\,ih*%(w)s/iw), "
                                      "pad=w=%(w)s:h=%(h)s:x=(%(w)s-iw)/2:y=(%(h)s-ih)/2"
                                      "[v%(id)s]" %
                                      dict(id=i, w=resolution[0], h=resolution[1]))
             else:
                 videos_params.append("[%s]setfield=auto[v%s]" % (i, i))
-            videos_ids.append('[v%s]' % i)
+        videos_ids = ['[v{}]'.format(i) for i in videos_ids]
 
         video_output_name = "[v]"
-        filter_complex = "%s;%sconcat=n=%s:v=1%s" % (
-            ';'.join(videos_params), ''.join(videos_ids), input_id, video_output_name
+        if filter_complex:
+            filter_complex += ";"
+        filter_complex += "%s;%sconcat=n=%s:v=1%s" % (
+            ';'.join(videos_params), ''.join(videos_ids), len(videos_ids), video_output_name
         )
 
         if supa_burnin:
             burnin_logo = resources.get("icons.flow",
                                         "SUPAMONKS-LOGO_small.png")
             args += ['-i', burnin_logo]
+            if filter_complex:
+                filter_complex += ";"
+            filter_complex += "[{}]hue=s=1[logo]".format(input_id)  # just for naming
             input_id += 1
-
-        if input_decode_mode:
-            args += ['-crf', '28']
-            args += ['-tune', input_decode_mode]
-
-        audios_ids = []
-        if sound_file:
-            if working_directory:
-                sound_file = os.path.relpath(sound_file, working_directory)
-            args += ['-i', sound_file]
-            if double_audio:
-                args += ["-map", "%s:a:0" % input_id, "-map", "%s:a:0" % input_id]
-            else:
-                args += ["-map", "%s:a" % input_id]
-            args += ['-metadata:s:a', 'language=fra']
-            audios_ids.append(input_id)
-            input_id += 1
-
-        audio_output_name = ""
-
-        if sounds:
-            filter = ''
-            nb_sounds = len(sounds)
-            audio_output_names = ''.join('[a{}]'.format(input_id + id) for id in range(nb_sounds))
-            mixout = audio_output_names + \
-                     "amix=inputs={}:duration=longest".format(nb_sounds) + \
-                     audio_output_names + ";" + \
-                     audio_output_names + "volume={}[]".format(nb_sounds + 1, nb_sounds + 1)
-            for sound in sounds:
-                sound_path = sound["path"]
-                if working_directory:
-                    sound_path = os.path.relpath(sound_path, working_directory)
-                if "source_start" in sound:
-                    source_start = frames_to_timecode(sound["source_start"], frame_rate)
-                    if sum(source_start) > 1:
-                        args += ["-ss", str_timecode(source_start)]
-                if "source_end" in sound:
-                    source_end = frames_to_timecode(min(sound["source_end"] - sound["source_start"], duration),
-                                                    frame_rate)
-                    if sum(source_end) > 1:
-                        args += ["-t", str_timecode(source_end)]
-                args += ['-i', sound_path]
-                if "offset" in sound:
-                    offset = int(1000 * sound["offset"] / frame_rate)
-                else:
-                    offset = 0
-
-                filter += "[%d]adelay=%d|%d[a%d];" % \
-                          (input_id, offset, offset, input_id)
-                input_id += 1
-
-            filter += mixout
-            maps += ['-metadata:s:a', 'language=fra']
-
-        if supa_burnin:
             # We need to add the output name at the end of the supa_burnin
             supa_burnin = supa_burnin.replace("[0:v]", "[%s]" % video_output_name.strip("[]"))
             video_output_name = "[vid]"
 
             if filter_complex:
-                filter_complex += ";" + supa_burnin + video_output_name
-            else:
-                filter_complex = supa_burnin + video_output_name
+                filter_complex += ";"
+            filter_complex += supa_burnin + video_output_name
 
         if filter_complex:
             maps += ['-filter_complex', filter_complex]
@@ -1359,28 +1325,31 @@ class ConvertVideo(object):
             logger.info("Downloading images {}...\nprogress:{}".format(sequence['path'], current_step))
             seq_dir, pattern = os.path.split(sequence['path'])
 
-            def copy_visitor(value, src_file, *args):
+            def copy_visitor(value, src_file, dst_file, *args):
+                frame = file_utils.get_frame_id(src_file)
+                if frame < sequence["sequence_start"] or frame > sequence["sequence_start"] + sequence["duration"]:
+                    return False
                 logger.info("Downloading images {}...\nprogress:{}".format(
                     os.path.basename(src_file), current_step + value*one_step/2
                 ))
+                return True
 
+            copied = []
             file_utils.copy_folder(
                 seq_dir, cwd, include_pattern=pattern, if_exists_behavior=file_utils.UPDATE_IF_EXISTS,
                 logger=logger.debug,
-                copy_visitor=copy_visitor
+                copy_visitor=copy_visitor, copied_result=copied
             )
             pattern = pattern.split(".", 1)[0]
             current_step = current_step + one_step/2
             logger.info("Converting color {}...\nprogress:{}".format(sequence['path'], current_step))
-            files = os.listdir(cwd)
-            file_counts = len(files)
+            file_counts = len(copied)
             to_exr = False
-            for j, file in enumerate(files):
-                if file.endswith(".exr") and file.startswith(pattern):
+            for j, file in enumerate(copied):
+                if file.endswith(".exr") and os.path.basename(file).startswith(pattern):
                     logger.info("Converting color {}...\nprogress:{}".format(
                         os.path.basename(file), current_step + (1+j/file_counts) * one_step / 2
                     ))
-                    file = os.path.join(cwd, file)
                     ImageConverter.convert_color(file, file + '.png', "", "Output - sRGB")
                     to_exr = True
             if to_exr:
@@ -1392,8 +1361,10 @@ class ConvertVideo(object):
             seq_dir = os.path.dirname(sound['path'])
             for file in os.listdir(seq_dir):
                 if file_utils.is_audio(file):
-                    file_utils.copy_file(os.path.join(seq_dir, file), cwd,
-                                         if_exists_behavior=file_utils.UPDATE_IF_EXISTS, logger=logger.debug)
+                    file_utils.copy_file(
+                        os.path.join(seq_dir, file), cwd,
+                        if_exists_behavior=file_utils.UPDATE_IF_EXISTS, logger=logger.debug
+                    )
             sound['path'] = os.path.basename(sound['path'])
         logger.info("Downloading ended\nprogress:100")
 

@@ -304,7 +304,7 @@ class SendToProdTrackerAction(SmksAction):
             )
         # Scale and overlay of the logo : it must been set as the 2nd input
         # Here we intentionaly remove the ouput to permit to choose the name after
-        filter += ",[1:v]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
+        filter += ",[logo]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
         return filter
 
     def send_to_prod_tracker(self, project, prod_tracker_id, force=False, preset=None):
