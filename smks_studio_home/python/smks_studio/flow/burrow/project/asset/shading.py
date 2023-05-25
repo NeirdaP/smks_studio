@@ -250,6 +250,24 @@ class MayaRenderActor(MayaActor):
             if extension != ".tx":
                 new_path = "{}.tx".format(file_name)
                 utils.cmds.setAttr(file_path_plug, new_path, type="string")
+    
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().build(job, worker)
+
+        self.get_asset().get_bifrost_actor_set_name()
+        bifrost_export_content = utils.list_set_content(self.get_asset().get_bifrost_actor_set_name())
+        if not bifrost_export_content:
+            return
+        maya_bifrost_actor = self.get_task().get_product_of_type(MayaBifrostActor)
+        if not maya_bifrost_actor:
+            maya_bifrost_actor = self.get_task().outputs.add_product(MayaBifrostActor)
+
+        utils.export_scene(
+            maya_bifrost_actor.file.path(),
+            bifrost_export_content
+        )
+        maya_bifrost_actor.do_publish("", True)
 
 
 class MayaBifrostActor(MayaActor):
@@ -265,46 +283,11 @@ class MayaBifrostActor(MayaActor):
     def export_all_when_no_content(self):
         return False
 
-    def build(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.flow.burrow.products.maya import MayaProduct
+    def pre_configure_scene(self, job, worker):
+        return
 
-        super(MayaProduct, self).build(job, worker)
-        main_source = self.main_source.get()
-        self.file.trash_local()
+    def post_configure_scene(self, job, worker):
+        return
 
-        job.set_progress(0, 100, "Initialize")
-        utils.open_scene(main_source.get_direct_read_path(), self.get_maya_settings(), messager=worker.message)
-
-        export_content = self.get_export_content()
-        basename = self.file.path_basename()
-        tmp_file = os.path.join(tempfile.gettempdir(), basename)
-        utils.export_scene(
-            tmp_file,
-            export_content
-        )
-
-        utils.open_scene(tmp_file)
-
-        self.pre_configure_scene(job, worker)
-        self.post_configure_scene(job, worker)
-
-        utils.save_scene(self.file_path())
-
-        try:
-            os.remove(tmp_file)
-        except FileNotFoundError:
-            pass
-
-        if job.do_publish.get():
-            try:
-                message = job.publish_message.get()
-            except AttributeError:
-                message = ""
-            if not message:
-                message = "Initialize Product From {}:{}".format(main_source, main_source.get_valid_versions())
-            self.file.do_publish(message, job.do_validate.get())
-            self.file.touch()
-
-        self.send_to_actorize_task()
-
+    def update_from_source(self, source, wait_timeout=0):
+        return
