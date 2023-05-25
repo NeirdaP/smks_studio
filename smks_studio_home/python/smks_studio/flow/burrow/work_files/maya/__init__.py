@@ -332,7 +332,10 @@ class MayaWork(Work):
         from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
         references = utils.ls(rf=True)
         for ref in references:
-            path = utils.reference_path(ref)
+            try:
+                path = utils.reference_path(ref)
+            except RuntimeError:
+                continue
             try:
                 namespace = utils.cmds.referenceQuery(ref, namespace=True)
             except RuntimeError:
@@ -341,7 +344,6 @@ class MayaWork(Work):
                 namespace = namespace[1:]
             inputs = self.get_task().inputs
             if ":" in namespace:
-
                 set_namespace, asset_namespace = namespace.split(":")
                 if not inputs.has_mapped_name(set_namespace):
                     continue
