@@ -540,7 +540,7 @@ class SubmitAction(Dispatcher_MIXIN, SmksAction):
 
     def get_buttons(self):
         self.message.set('Submit a render job to {}:'.format(self.get_dispatcher().name()))
-        return [self.CANCEL, self.DRAFT, self.OK]
+        return [self.CANCEL, self.OK]
 
     def reset(self):
         """
@@ -782,6 +782,13 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
             self.root().project().name()
         )
 
+    def get_job_path(self):
+        """
+        :return: list of string representing the job path in the dispatcher
+        for deadline, there is no hierarchy for know, so the path is concatenated
+        """
+        return []
+
     def do_submit(self):
         dispatcher = self.get_dispatcher()
         project_name = self.get_project_name()
@@ -789,6 +796,7 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         dept = self.get_dept()
         scene_object = self.get_render_file_object()
         render_folders = self.get_render_folders()
+        job_folder_path = self.get_job_path()
         settings = self.get_settings().as_dict()
         environment = self.get_environment(scene_object)
 
@@ -798,7 +806,8 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         job_ids = self._submit_job(
             dispatcher, project_name, project_tools_path, dept,
             scene_object, render_folders, settings, environment,
-            job_start_callback_oid, job_end_callback_oid
+            job_start_callback_oid, job_end_callback_oid,
+            job_folder_path=job_folder_path
         )
 
         project = self.root().project()
@@ -819,7 +828,7 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
     def _submit_job(
             self, dispatcher, project_name, project_tools_path, dept,
             scene_object, render_folders, settings_dict, environment,
-            job_start_callback_oid, job_end_callback_oid
+            job_start_callback_oid, job_end_callback_oid, job_folder_path=None
     ):
         """
         main method called by SubmitAction to ask the dispatcher to create
@@ -839,7 +848,6 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         :param dict settings_dict:
         :param smks_studio.flow.common.action.environment.Environment environment:
         environment which will be used to configure the render environment
-        :param inherit_previous_render: if True, it will fill the render folder with
         previous version before rendering, useful to render only specific frames
         :param job_start_callback_oid: oid of the method which will be called when the
         job starts

@@ -75,7 +75,7 @@ def is_audio(file):
 
 
 def _void_progress_visitor(progress, message, *args):
-    pass
+    return True
 
 
 def _void_logger(message):
@@ -288,7 +288,7 @@ def copy_folder(
         source, destination_folder, destination_name=None,
         if_exists_behavior=REPLACE_IF_EXISTS,
         logger=None, include_pattern=None, skip_pattern=None, update_date=True,
-        copy_visitor=None
+        copy_visitor=None, copied_result=None
     ):
     """
     Copy a source folder with all its files to a destination folder
@@ -300,7 +300,11 @@ def copy_folder(
     :param update_date: if True the current date is set to the new files
     :param logger: Logger
     :param skip_pattern: (NOT IMPLEMENTED) fnmatch pattern which will skip file copy
-    :param (None|(float, str, str)->None) copy_visitor:
+    :param (None|(float, str, str)->bool) copy_visitor: if not None, this function is called for each file to copy.
+    The function should take as parameter, a progression (between 0 and 1), the source file and the destination file.
+    this function should return a boolean, if it returns False, the given file will be skipped, you can use it to skip
+    files or to override copy behavior
+    :param (None|list) copied_result: if not None, this list is filled with copied files
     :return: Destination folder
     """
     import os
@@ -324,18 +328,23 @@ def copy_folder(
         include_pattern = include_pattern.replace(r"\*", r"\w*")
         include_matcher = re.compile(include_pattern)
 
+    if copied_result is None:
+        copied_result = []
+
     for j, copy_files in enumerate(to_copy):
         src_file, dest_file = copy_files
         if not include_matcher or include_matcher.match(os.path.basename(src_file)):
             logger("Copy %s \nprogress:%s" % (src_file, str(100 * (j + 1) / len(to_copy))))
-            copy_visitor((j + 1) / len(to_copy), src_file, dest_file)
-            try:
-                copy_file(
-                    src_file, dest_file, if_exists_behavior=if_exists_behavior,
-                    update_date=update_date
-                )
-            except Exception as e:
-                errors.append((src_file, e))
+            if copy_visitor((j + 1) / len(to_copy), src_file, dest_file):
+                try:
+                    copy_file(
+                        src_file, dest_file, if_exists_behavior=if_exists_behavior,
+                        update_date=update_date
+                    )
+                except Exception as e:
+                    errors.append((src_file, e))
+                else:
+                    copied_result.append(dest_file)
     shutil.copystat(source, destination_folder)
 
     if errors:

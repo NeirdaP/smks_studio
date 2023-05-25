@@ -399,10 +399,16 @@ class MayaLightingRenderSubmitGroup(MayaRenderSubmitGroup):
         return "{}/on_render_end".format(self._task.oid())
 
     def get_job_prefix(self):
+        return ""
+
+    def get_job_path(self):
         shot = self.get_shot()
-        return "{}_{}/".format(
-            shot.get_film().name(), shot.name()
-        )
+        return [
+            shot.get_film().name(),
+            shot.get_sequence().name(),
+            shot.name(),
+            self.get_dept()
+        ]
 
 
 class MayaLightingWork(MayaPreLightingWork):

@@ -68,7 +68,9 @@ class MayaAlembicBaked(MayaProduct):
         # Reap references to allow renaming of object
         utils.reap_references(rmv_namespace=False)
         asset = self.get_asset()
-        utils.search_and_replace("_mshShape", "_msh")
+        renamed = utils.search_and_replace("_mshShape", "_msh")
+        if renamed:
+            worker.warning("These transforms has been renamed: {}".format(', '.join(renamed)))
 
         try:
             bake_output = asset.get_bake_output_set_name()

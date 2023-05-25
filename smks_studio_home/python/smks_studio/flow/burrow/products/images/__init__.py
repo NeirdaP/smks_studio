@@ -808,9 +808,7 @@ class SendToProdTracker(ProdTrackerAction):
         """
         :return: tuple (sequence directory, start frame, duration)
         """
-        import tempfile
         from smks_studio.utils.file import get_ffmpeg_sequence_pattern
-        from smks_studio.utils.file import copy_folder
 
         folder = self._product.folder
         product = folder.default_product(force_update=True, version=render_version)
@@ -828,26 +826,19 @@ class SendToProdTracker(ProdTrackerAction):
 
         # Copy images to a temp folder to not create placeholders in the render folder
         # in case there are missing frames
-        tmp_folder_path = tempfile.mkdtemp()
 
         vs_system = self.root().project().versioning_system()
         source = vs_system.get_path(folder, version=render_version, in_repo=True)
 
-        tmp_folder_path = copy_folder(source, tmp_folder_path)
-
         product_basename = os.path.basename(product[1])
-        tmp_product_path = os.path.join(tmp_folder_path, product_basename)
-        source_pattern = get_ffmpeg_sequence_pattern(tmp_product_path)
+        source = os.path.join(source, product_basename)
+        source_pattern = get_ffmpeg_sequence_pattern(source)
 
         start = product[2]
         duration = product[3] - product[2] + 1
 
-        if self.FILL_MISSING_FRAMES:
-            # Fill missing frames if holes in the sequence
-            pass  # make something in conversion
-        else:
-            # Renumber the file sequence so file numbers which are not consecutive become
-            SendToProdTracker.rename_file_sequence(source_pattern)
+        if not self.FILL_MISSING_FRAMES:
+            raise NotImplementedError()
 
         return source_pattern, start, duration
 
@@ -1073,7 +1064,7 @@ class SendAssetToProdTracker(SendToProdTracker):
             )
         # Scale and overlay of the logo : it must been set as the 2nd input
         # Here we intentionaly remove the ouput to permit to choose the name after
-        filter += ",[1:v]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
+        filter += ",[logo]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
         return filter, 0, 0
 
 
@@ -1235,5 +1226,5 @@ class SendShotToProdTracker(SendToProdTracker):
             )
         # Scale and overlay of the logo : it must be set as the 2nd input
         # Here we intentionaly remove the ouput to permit to choose the name after
-        filter += ",[1:v]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
+        filter += ",[logo]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
         return filter, 0, 0

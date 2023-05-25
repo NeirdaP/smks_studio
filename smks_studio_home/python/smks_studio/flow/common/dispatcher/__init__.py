@@ -242,13 +242,11 @@ class Dispatcher(SmksObject):
     def submit_nuke_job(
             self, template_id,
             dept, project_tools_path,
-            script_object, render_folders, version,
-            render_node_names,
+            script_object, render_folders, version, render_node_names,
             first, last, step, image_extension,
             environment, width, height, color_space="",
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True, all_in_one=False,
-            job_path_method=JOB_PATH_METHOD.DEPARTMENT_BY_TASK,
-            job_name_prefix="", job_name_suffix="",
+            job_folder_path=None, job_name_prefix="", job_name_suffix="",
             job_start_callback_oid="", job_end_callback_oid=""
     ):
         """

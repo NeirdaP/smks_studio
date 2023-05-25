@@ -109,9 +109,11 @@ class MayaRenderSubmitGroup(DispatcherSubmitGroup):
     def get_shot(self):
         return self.get_task().get_shot()
 
-    def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
-                    render_folders, settings_dict, environment,
-                    job_start_callback_oid, job_end_callback_oid):
+    def _submit_job(
+            self, dispatcher, project_name, project_tools_path, dept, scene_object,
+            render_folders, settings_dict, environment,
+            job_start_callback_oid, job_end_callback_oid, job_folder_path=None
+    ):
         version = settings_dict['version']
         first = settings_dict['sequence.first']
         last = settings_dict['sequence.last']
@@ -155,6 +157,7 @@ class MayaRenderSubmitGroup(DispatcherSubmitGroup):
             camera, layers, frames, frame_rate, image_width, image_height,
             file_format, environment, pool,
             priority, packet_size, paused,
+            job_folder_path=job_folder_path,
             job_name_prefix=job_prefix,
             inherit_previous_render=inherit_previous_render,
             job_start_callback_oid=job_start_callback_oid,
@@ -164,8 +167,6 @@ class MayaRenderSubmitGroup(DispatcherSubmitGroup):
         if submit_check_frame:
             first -= 1
             last += 1
-            project_name = str(self.root().project().name())
-            job_folder_path = ['CHECK FRAMES', project_name]
 
             frames = dispatcher.format_frames_value_from_list(
                 (int(first), int((int(last) + int(first)) / 2), int(last)))
@@ -175,7 +176,7 @@ class MayaRenderSubmitGroup(DispatcherSubmitGroup):
                 render_folders, render_basename,
                 "HEAD", camera, layers, frames, frame_rate,
                 image_width, image_height, file_format,
-                environment, pools=pool, priority=15,
+                environment, pools=pool, priority=priority*3,
                 packet_size=1, paused=False,
                 job_folder_path=job_folder_path,
                 job_name_prefix=job_prefix,
