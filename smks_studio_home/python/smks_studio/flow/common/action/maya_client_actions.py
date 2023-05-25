@@ -825,18 +825,14 @@ class SanityChecksAction(SmksAction):
         self.maya_window = find_main_window()
         self.SCView = SCView
         self.to_check = SCModel.filtered_check_list(self._work.get_sanity_check())
-        self.sanity_ui = None
-
-    def run(self, button):
         self.sanity_ui = self.SCView.SanityUI(self.to_check, self.maya_window)
-
         self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
         self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
         self.sanity_ui.run_checks.clicked.connect(self.sanity_ui.check)
         self.sanity_ui.reset_checks.clicked.connect(self.sanity_ui.reset)
 
+    def run(self, button):
         self.sanity_ui.refresh_log()
-
         self.sanity_ui.show()
 
 
