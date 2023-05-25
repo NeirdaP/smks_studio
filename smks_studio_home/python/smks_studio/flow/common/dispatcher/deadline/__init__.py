@@ -137,19 +137,21 @@ class Deadline(Dispatcher):
             "Name={}\n".format(job_name),
             "SceneFile={}\n".format(source_file),
             "OutputDirectory0={}\n".format(destination_path),
-            "BatchName={}\n".format(job_path[0]),
+            "BatchName={}\n".format(' '.join(job_path)),
             "Frames={}\n".format(frames),
             "Pool={}\n".format(pool),
             "Department={}\n".format(department),
             "Group={}\n".format(group.lower()),
             "Priority={}\n".format(priority),
             "ChunkSize={}\n".format(packet_size),
-            "ExtraInfo0={}\n".format('/'.join(job_path)),
             "ExtraInfoKeyValue0=smks_folder_oid={}\n".format(destination_oid),
             "ExtraInfoKeyValue1=output_folder={}\n".format(destination_path),
             "OverrideJobFailureDetection=true\n",
             "FailureDetectionJobErrors=2\n"
         ]
+
+        for i, folder in enumerate(job_path):
+            content.append("ExtraInfo{}={}\n".format(i, folder))
 
         if job_start_callback_oid:
             content += [
@@ -396,13 +398,16 @@ class Deadline(Dispatcher):
         messager("Submitted\nprogress:100")
         return jobs_id
 
-    def submit_nuke_job(self, template_id, dept, project_tools_path, script_object, render_folders,
-                        version, render_node_names, first, last, step, image_extension, environment,
-                        width, height, color_space="", pools='SUPA_ALL', priority=1, packet_size=5,
-                        paused=True, all_in_one=False,
-                        job_path_method=Dispatcher.JOB_PATH_METHOD.DEPARTMENT_BY_TASK,
-                        job_name_prefix="", job_name_suffix="",
-                        job_start_callback_oid="", job_end_callback_oid=""):
+    def submit_nuke_job(
+            self, template_id,
+            dept, project_tools_path,
+            script_object, render_folders, version, render_node_names,
+            first, last, step, image_extension,
+            environment, width, height, color_space="",
+            pools='SUPA_ALL', priority=1, packet_size=5, paused=True, all_in_one=False,
+            job_folder_path=None, job_name_prefix="", job_name_suffix="",
+            job_start_callback_oid="", job_end_callback_oid=""
+    ):
         from .deadline_command import submit_jobs
         import smks_studio.flow.common.dcc_scripts.nuke.py_render.out_config as out_config
 
@@ -441,8 +446,10 @@ class Deadline(Dispatcher):
 
         frames = self.format_frames_value_from_range(first, last, step)
 
-        job_group = ""
-        job_path = ["{} {}".format(self.root().project().name(), dept)]
+        if job_folder_path:
+            job_path = job_folder_path
+        else:
+            job_path = ["{} {}".format(self.root().project().name(), dept)]
         kabaret_args = json.dumps(self.root().session().cmds.Cluster.get_connection_info())
 
         i = 0
@@ -637,8 +644,6 @@ class Deadline(Dispatcher):
 
         messager("Getting scene\nprogress:10")
 
-
-        messager("Getting scene\nprogress:10")
         valid_versions = [
             v for v in scene_object.get_valid_versions() if v != "HEAD"
         ]
@@ -660,7 +665,7 @@ class Deadline(Dispatcher):
         if job_folder_path:
             job_path = job_folder_path
         else:
-            job_path = ["{} {}".format(project_name, dept)]
+            job_path = [project_name, dept]
 
         kabaret_args = json.dumps(self.root().session().cmds.Cluster.get_connection_info())
 

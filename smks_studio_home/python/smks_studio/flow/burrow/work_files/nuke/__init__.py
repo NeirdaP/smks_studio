@@ -267,9 +267,16 @@ class CompDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         return self.submit
 
     def get_job_prefix(self):
-        return "{}/".format(
-            self._shot._film.name()
-        )
+        return ""
+
+    def get_job_path(self):
+        shot = self.get_shot()
+        return [
+            shot.get_film().name(),
+            shot.get_sequence().name(),
+            shot.name(),
+            self.get_dept()
+        ]
 
     def get_image_settings(self):
         return self._task.get_settings().image
@@ -311,10 +318,11 @@ class CompDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
     def get_on_render_end_callback_oid(self):
         return "{}/on_render_end".format(self._task.oid())
 
-    def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
-                    render_folders, settings_dict, environment,
-                    job_start_callback_oid, job_end_callback_oid):
-        from smks_studio.flow.common.dispatcher import Dispatcher
+    def _submit_job(
+            self, dispatcher, project_name, project_tools_path, dept,
+            scene_object, render_folders, settings_dict, environment,
+            job_start_callback_oid, job_end_callback_oid, job_folder_path=None
+    ):
         render_node_names = settings_dict['render.render_node_names']
         all_in_one = settings_dict['render.all_in_one']
         first = settings_dict['sequence.first']
@@ -340,7 +348,7 @@ class CompDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
             color_space=color_space, pools=pools,
             priority=priority, packet_size=packet_size,
             paused=paused, all_in_one=all_in_one,
-            job_path_method=Dispatcher.JOB_PATH_METHOD.TASK_BY_DEPARTMENT,
+            job_folder_path=job_folder_path,
             job_name_prefix=job_prefix, job_name_suffix="",
             job_start_callback_oid=job_start_callback_oid,
             job_end_callback_oid=job_end_callback_oid

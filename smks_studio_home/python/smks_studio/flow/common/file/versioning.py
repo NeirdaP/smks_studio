@@ -1465,7 +1465,10 @@ class VersionChoice(flow.values.ChoiceValue):
             if not self.ALLOW_NEW_VERSION:
                 if self._DEFAULT_VALUE == "VALID":
                     versions = self.get_versionable().get_valid_versions()
-                    value = versions[-1]
+                    try:
+                        value = versions[-1]
+                    except IndexError:
+                        raise RuntimeError("There is no VALID version")
                 else:
                     versions = self._versions
                     try:

@@ -401,7 +401,7 @@ class BlenderDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
                     render_folders, settings_dict, environment,
-                   job_start_callback_oid, job_end_callback_oid):
+                   job_start_callback_oid, job_end_callback_oid, job_folder_path=None):
         version = settings_dict['version']
         use_scene_settings = settings_dict['use_scene_settings']
         first = settings_dict['sequence.first']
