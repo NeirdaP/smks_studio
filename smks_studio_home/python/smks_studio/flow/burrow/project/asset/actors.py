@@ -522,6 +522,10 @@ class MayaActor(MayaProduct):
         self.repath_textures_to_low(worker)
         utils.clean_shape_names()
 
+        renamed = utils.search_and_replace("_mshShape", "_msh")
+        if renamed:
+            worker.warning("These transforms has been renamed: {}".format(', '.join(renamed)))
+
         if isinstance(self._asset, Asset):
             # Remove Pose Output content
             utils.cmds.delete(utils.list_set_content(

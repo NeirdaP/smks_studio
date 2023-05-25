@@ -244,7 +244,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     def path(self):
         return self._products.path()
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_valid=False):
+    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_valid=False, version=""):
         """
         return path to use when using the product for reading (usage only and no writing).
         It returns the "VALID" version
@@ -258,7 +258,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         returns the last available version
         :rtype: str
         """
-        return self.file.get_direct_read_path(revision_path, in_repo)
+        return self.file.get_direct_read_path(revision_path, in_repo, version=version)
 
     def do_publish(self, message, also_validate=False):
         self.file.do_publish(message, also_validate)

@@ -293,9 +293,13 @@ def get_maya_time_unit(frame_rate):
 
 
 def search_and_replace(pattern, replace_word, type="transform"):
-    for object in cmds.ls("*{}*".format(pattern), type=type, sn=True):
+    renamed = []
+    for object in cmds.ls("::*{}*".format(pattern), type=type, sn=True):
         short_object = object.rsplit("|", 1)[-1]
-        cmds.rename(object, short_object.replace(pattern, replace_word))
+        new = cmds.rename(object, short_object.replace(pattern, replace_word))
+        if new != object:
+            renamed.append(new)
+    return renamed
 
 
 def apply_maya_settings(settings, messager):
@@ -1581,11 +1585,12 @@ def merge_alembic(alembic_path, merge_list, worker=None):
         found = False
         # Apply transforms
         if data_dict["transforms"].get(obj):
+            print(data_dict["transforms"].get(obj))
             for attr, value in data_dict["transforms"][obj].items():
                 try:
                     cmds.setAttr(attr, value)
                 except RuntimeError as e:
-                    failures.append("Cannot connect {}, skipping ({})".format(attr, e))
+                    failures.append("{}: Cannot set attr {}={}, skipping ({})".format(obj, attr, value, e))
                 else:
                     if attr.endswith(".v") and value:
                         ensure_object_visible(obj)

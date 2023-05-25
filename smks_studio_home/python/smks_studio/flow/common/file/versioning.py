@@ -444,7 +444,7 @@ class VersioningSystem(smks_flow.SmksObject):
         return '%s%03d' % (prefix, last + 1)
 
     def get_direct_read_path(
-            self, file, revision_path=False, in_repo=True, ensure_valid=False, version=""
+        self, file, revision_path=False, in_repo=True, ensure_valid=False, version=""
     ):
         """
         return the read path of the file
@@ -1464,13 +1464,14 @@ class VersionChoice(flow.values.ChoiceValue):
 
             if not self.ALLOW_NEW_VERSION:
                 if self._DEFAULT_VALUE == "VALID":
-                    versions = self.get_versionable().get_valid_versions()[0]
+                    versions = self.get_versionable().get_valid_versions()
+                    value = versions[-1]
                 else:
                     versions = self._versions
-                try:
-                    value = versions[0]
-                except IndexError:
-                    pass
+                    try:
+                        value = versions[0]
+                    except IndexError:
+                        pass
 
         if '(' in value:
             return value.split('(', 1)[0].strip()

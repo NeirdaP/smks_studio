@@ -45,11 +45,10 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
     Sends layout blast to prod tracker
     """
 
-    def send_to_prod_tracker(self,
-                             prod_tracker_task_id,
-                             preset=None,
-                             status=None,
-                             comment=""):
+    def send_to_prod_tracker(
+            self, prod_tracker_task_id, preset=None,
+            status=None, comment="", render_version="VALID"
+    ):
 
         super(SendLayoutBlastToProdTracker, self).send_to_prod_tracker(prod_tracker_task_id,
                                                                        preset,

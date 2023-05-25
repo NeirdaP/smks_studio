@@ -158,11 +158,11 @@ class AssetActorInput(BaseInput):
             return actor.file
         return None
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False):
+    def get_direct_read_path(self, revision_path=False, in_repo=False, version=""):
         if not self.asset.get():
             return ""
         actor = self.actor.get_actor()
-        version = self.version.get()
+        version = version or self.version.get()
 
         if actor:
             if not version or version == "VALID":
