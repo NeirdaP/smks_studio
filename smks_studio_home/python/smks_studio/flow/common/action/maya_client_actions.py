@@ -869,6 +869,7 @@ class UpdateInputsAction(SmksAction):
 
         logger = logging.getLogger("kabaret.smks_studio.maya")
 
+        self._task.inputs.update_from_casting()
         self._work.update(only_missing=True)
 
         logger.info("Update Ended")
