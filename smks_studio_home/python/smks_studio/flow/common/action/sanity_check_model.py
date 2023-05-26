@@ -147,6 +147,14 @@ def sets_output_fnc():
         return "Blocking !\n\nSet output doesn't exists."
 
 
+def is_a_mesh(name):
+    all_mesh = cmds.ls(type="mesh")
+    for mesh in all_mesh:
+        if name + "Shape" == mesh:
+            return True
+    return False
+
+
 def sets_output_content_fnc():
     """
     Check that the existing set output have content.
@@ -155,18 +163,30 @@ def sets_output_content_fnc():
     set_output = cmds.ls(set_output_name)
     obj_in_set = None
     sets_obj = None
+    at_least_one_mesh = False
 
     if set_output:
         for selection_set in set_output:
             sets_obj = selection_set
             obj_in_set = cmds.listRelatives(selection_set, children=True, path=True)
+            for obj in obj_in_set:
+                if is_a_mesh(obj):
+                    at_least_one_mesh = True
+                    break
 
         set_size = cmds.sets(sets_obj, query=True, size=True)
 
         if set_size >= 1:
-            return "Valid !\n\n" \
-                   "The following objects are present in the set output :\n" \
-                   "{}".format(display_list(obj_in_set))
+            if at_least_one_mesh:
+                return "Valid !\n\n" \
+                        "There is at least one mesh\n" \
+                        "The following objects are present in the set output :\n" \
+                        "{}".format(display_list(obj_in_set))
+            else:
+                return "Warning !\n\n" \
+                       "There is not at least one mesh\n" \
+                       "The following objects are present in the set output :\n" \
+                       "{}".format(display_list(obj_in_set))
         else:
             return "Warning !\n\n{} set output is empty.".format(sets_obj)
 
