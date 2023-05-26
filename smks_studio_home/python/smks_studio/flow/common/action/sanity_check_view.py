@@ -83,7 +83,7 @@ class LongOperation(QtCore.QThread):
         super().__init__(parent)
 
 
-def singleton_dec(class_):
+def singleton(class_):
     instances = {}
 
     def getinstance(*args, **kwargs):
@@ -94,7 +94,7 @@ def singleton_dec(class_):
     return getinstance
 
 
-@singleton_dec
+@singleton
 class SanityUI(QtWidgets.QDialog):
 
     def __init__(self, to_check, parent=None):
