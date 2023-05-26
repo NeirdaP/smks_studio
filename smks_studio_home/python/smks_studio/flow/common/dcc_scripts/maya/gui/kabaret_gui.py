@@ -179,6 +179,9 @@ class MayaFlowPage(QtWidgets.QWidget):
 
         self._source_view_id = None
 
+    def minimumSizeHint(self):
+        return super().minimumSizeHint() * 1.2
+
     def root_oid(self):
         return self._root_oid
 

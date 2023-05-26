@@ -655,6 +655,35 @@ def make_smart_path(path, environ=None, path_key_suffix="_PATH"):
     return path
 
 
+def resolve_smart_path(path, environ=None, path_key_suffix="_PATH"):
+    """
+    Resolve variables of the path using matching environment variable
+
+    Example:
+    path = "$PROJECTS_ROOT_PATH/$PROJECT_BASENAME_PATH/my_asset.ma"
+    env = {"PROJECTS_ROOT_PATH": "P:/all_projects", "PROJECT_BASENAME_PATH": "YoloProject"}
+    real_path = resolve_smart_path(path, env)
+    print(smart_path)  >>> "P:/all_projects/YoloProject/my_asset.ma"
+
+    :param path:
+    :param environ: Environment dict if None it will use current system environment (os.environ)
+    :param path_key_suffix: Suffix of the environment variables to use for the reformatted path.
+    :return: Reformatted path
+    :rtype: str
+    """
+    if environ is None:
+        environ = os.environ
+    path = path.replace('\\', '/')
+    env_paths = []
+    for key, value in environ.items():
+        if key.endswith(path_key_suffix) and os.path.isdir(value):
+            env_paths.append((key, value.replace('\\', '/')))
+
+    for key, value in sorted(env_paths, key=lambda x: -len(x[1])):
+        path = path.replace("$%s/" % key, value + '/')
+    return path
+
+
 def compute_smart_path(path, environ=None):
     import re
     global ENV_VAR_MATCHER

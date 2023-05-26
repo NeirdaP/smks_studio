@@ -257,8 +257,8 @@ class ProductTask(Task):
     Base class describing a task producing Products using Works initialized from Inputs
     """
 
-    AVAILABLE_FILE_TYPES = set()
-    AVAILABLE_PRODUCT_TYPES = set()
+    AVAILABLE_FILE_TYPES = []
+    AVAILABLE_PRODUCT_TYPES = []
 
     TYPENAME = "Product Creation"
 
@@ -292,11 +292,11 @@ class ProductTask(Task):
 
     @classmethod
     def register_work_file_class(cls, work_file_class):
-        cls.AVAILABLE_FILE_TYPES.add(work_file_class)
+        cls.AVAILABLE_FILE_TYPES.append(work_file_class)
 
     @classmethod
     def register_product_file_class(cls, product_file_class):
-        cls.AVAILABLE_PRODUCT_TYPES.add(product_file_class)
+        cls.AVAILABLE_PRODUCT_TYPES.append(product_file_class)
 
     def get_environment_namespace(self):
         return self.TYPENAME
@@ -318,10 +318,7 @@ class ProductTask(Task):
     def default_product(self):
         default_product_type = self.get_default_product_type()
         if not default_product_type:
-            try:
-                return self.outputs.mapped_items(1, 0)[0]
-            except IndexError:
-                return None
+            return None
         for name in self.outputs.mapped_names():
             product = self.outputs.get_mapped(name)
             if isinstance(product, default_product_type):
@@ -374,7 +371,10 @@ class ProductTask(Task):
         return self.AVAILABLE_PRODUCT_TYPES
 
     def get_default_product_type(self):
-        return None
+        try:
+            return self.available_product_types()[0]
+        except IndexError:
+            return None
 
     def available_work_types(self):
         """
@@ -487,7 +487,6 @@ class ProductTask(Task):
         raise NotImplementedError()
 
     def connect_to_prod_tracker(self):
-
         self.task_tracker.connect_to_prod_tracker()
 
     def get_prod_tracker_id(self):

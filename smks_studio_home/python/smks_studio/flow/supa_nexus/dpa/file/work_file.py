@@ -298,7 +298,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     with flow.group("File"):
         explore = smks_flow.SmksRelative(default_type=flow.Action)
         inject_file = smks_flow.SmksRelative(default_type=flow.Action)
-        copy_write_path = flow.Child(CopyWritePath)
+        copy_save_path = flow.Child(CopyWritePath)
 
     with flow.group("More Actions"):
         update_action = flow.Child(UpdateWorkAction).ui(label="Update...")

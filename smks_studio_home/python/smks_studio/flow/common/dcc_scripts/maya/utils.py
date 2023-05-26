@@ -544,23 +544,22 @@ def export_scene(file_path, objects=None, keep_reference=True, messager=None):
         objects = cmds.ls(transforms=True)
 
     objects = cmds.ls(objects)
-    objects += get_relatives(objects)
 
     attempt = 0
     while attempt < 3:
-
         cmds.select(objects, r=True, ne=True)
+        messager("Exporting {}".format(cmds.ls(sl=True)))
         try:
             if file_path.endswith('.ma'):
-                messager('Export ascii scene %r' % file_path)
+                messager('Export ascii scene {}'.format(file_path))
                 cmds.file(file_path, force=True, exportSelected=True, type="mayaAscii",
                           preserveReferences=keep_reference)
             else:
-                messager('Export binary scene %r' % file_path)
+                messager('Export binary scene {}'.format(file_path))
                 cmds.file(file_path, force=True, exportSelected=True, type="mayaBinary",
                           preserveReferences=keep_reference)
         except Exception as e:
-            messager("Error when exporting %r" % e)
+            messager("Error when exporting {}".format(e))
             for node in cmds.ls(type="unknown"):
                 if cmds.objExists(node):
                     cmds.lockNode(node, l=False)
@@ -571,6 +570,13 @@ def export_scene(file_path, objects=None, keep_reference=True, messager=None):
     if attempt >= 3:
         cmds.file(file_path, force=True, exportSelected=True,
                   preserveReferences=keep_reference)
+
+
+def set_namespace(objects, namespace):
+    if not cmds.namespace(exists=namespace):
+        cmds.namespace(add=namespace)
+    for o in objects:
+        cmds.rename(o, "{}:{}".format(namespace, o.rsplit(':', 1)[-1]))
 
 
 def reap_reference(namespace, rmv_namespace=True):
@@ -816,7 +822,7 @@ def clean_unsed_transforms(transforms=None, to_keep=None):
         transforms = cmds.ls(transforms, transforms=True) or []
 
     # Cannot remove referenced transforms
-    transforms = [transform for transform in transforms if not get_reference_of(transform)]
+    transforms = [transform for transform in transforms if not get_reference_of([transform])]
 
     if to_keep is None:
         to_keep = []
@@ -894,9 +900,12 @@ def add_objects_to_set(objects, set_name, messager=None):
     add_selection_to_set(set_name, messager)
 
 
-def remove_objects_from_set(objects, set_name, messager=None):
-    cmds.select(objects)
-    remove_selection_from_set(set_name, messager)
+def remove_objects_from_set(objects, set_name):
+    try:
+        cmds.sets(objects, remove=set_name)
+    except TypeError as e:
+        if "No object" not in str(e):  # another error
+            raise
 
 
 def assert_selection_set_exists(selection_set_name, messager=None):
@@ -910,7 +919,14 @@ def assert_selection_set_exists(selection_set_name, messager=None):
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
 
-def list_set_content(set_name):
+def list_set_content(set_name, all_descendants=False):
+    """
+    Lists all objects in a given set
+    :param set_name: Name of the set
+    :param all_descendants: Look for objects in the set + all objects below them
+    :return: set content
+    :rtype: list[str]
+    """
     sets = cmds.ls(set_name, sets=True, l=True)
     if not sets:
         return []
@@ -918,8 +934,9 @@ def list_set_content(set_name):
         content = cmds.ls(cmds.sets(sets, q=True), l=True)
     except ValueError:
         return []
-    else:
-        return content
+    if all_descendants:
+        content = content + (cmds.listRelatives(content, allDescendents=True, fullPath=True) or [])
+    return content
 
 
 def filter_set_content(set_name, all_descendants=True, object_types=None):
@@ -928,8 +945,8 @@ def filter_set_content(set_name, all_descendants=True, object_types=None):
     :param set_name: Name of the set
     :param all_descendants: Look for objects in the set + all objects below them
     :param list[str] object_types: List of maya object types to filter the content
-    :return: filtered set content (transforms only)
-    :rtype: list
+    :return: filtered set content
+    :rtype: list[str]
     """
     content = list_set_content(set_name)
     if not content:
@@ -1284,7 +1301,8 @@ def get_range(messager=None):
     return first, last
 
 
-def set_range(first, last, messager):
+def set_range(first, last, messager=None):
+    messager = messager or print_message
     messager('Updating Playback and Animation Range to %s->%s' % (first, last))
     cmds.playbackOptions(min=first, ast=first, max=last, aet=last)
 
@@ -1630,7 +1648,7 @@ def unload_reference(ref, messager=None):
     cmds.file(ref_scene_path, unloadReference=node)
 
 
-def load_reference(ref, messager=None):
+def load_reference(ref, force=False, messager=None):
     messager = messager or print_message
 
     messager('loading Reference %s' % ref)
@@ -1643,12 +1661,13 @@ def load_reference(ref, messager=None):
             node += 'RN'
         ref_scene_path = cmds.referenceQuery(node, filename=True, unresolvedName=True)
 
-    try:
-        cmds.file(ref_scene_path, loadReference=node)
-    except RuntimeError as e:
-        raise RuntimeError("Cannot load reference {}:{} : {}".format(
-            node, ref_scene_path, e
-        ))
+    if force or not cmds.referenceQuery(node, isLoaded=True):
+        try:
+            cmds.file(ref_scene_path, loadReference=node)
+        except RuntimeError as e:
+            raise RuntimeError("Cannot load reference {}:{} : {}".format(
+                node, ref_scene_path, e
+            ))
 
 
 def remove_reference(ref, messager=None):
@@ -1747,7 +1766,11 @@ def get_reference_of(objects):
     """
     references = set()
     for object in objects:
-        references.add(cmds.referenceQuery(object, referenceNode=True))
+        try:
+            references.add(cmds.referenceQuery(object, referenceNode=True))
+        except RuntimeError as e:
+            if "referenced" not in str(e):
+                raise
     return list(references)
 
 
@@ -1757,10 +1780,10 @@ def roots_of(objects, reference=True):
     :param reference: if True get the reference roots
     """
     roots = set()
-    objects = cmds.ls(objects, transforms=True)
+    objects = cmds.ls(objects, transforms=True, l=True)
     if not reference:
         for node in objects:
-            roots.add("|" + cmds.ls(node, l=True)[0].split("|", 2)[1])
+            roots.add("|" + node.split("|", 2)[1])
     else:
         for node in objects:
             parent = cmds.listRelatives(node, p=True, fullPath=True)
@@ -1776,10 +1799,19 @@ def reference_roots(ref):
     if not ref_node.endswith('RN'):
         ref_node += 'RN'
     try:
-        return roots_of(cmds.referenceQuery(ref_node, nodes=True, dagPath=True))
+        transforms = cmds.ls(cmds.referenceQuery(ref_node, nodes=True, dagPath=True), l=True, transforms=True)
     except RuntimeError as e:
-        print("ERROR", e)
+        print("ERROR", e, ref)
         return []
+
+    parent = transforms[0]
+    parents = []
+    for t in transforms:
+        if not t.startswith(parent):
+            parents.append(parent)
+            parent = t
+    parents.append(parent)
+    return parents
 
 
 def export_fbx_file(file_path, messager=None):
@@ -1996,15 +2028,13 @@ def add_selection_to_set(name, messager=None):
         cmds.sets(name=name)
 
 
-def remove_selection_from_set(name, messager=None):
-    messager = messager or print_message
-    messager('Ensuring the %s set exists.' % name)
+def remove_selection_from_set(name):
+    selected = cmds.ls(sl=True) or []
     try:
-        selected = cmds.ls(sl=True) or []
-        assert_selection_set_exists(name, messager)
         cmds.sets(selected, remove=name)
-    except:
-        cmds.sets(name=name)
+    except TypeError as e:
+        if "No object" not in str(e):  # another error
+            raise
 
 
 def repath_texture(new_texture_folder_path, messager):
@@ -3049,8 +3079,11 @@ def list_objects_in_camera_frustum(cam):
 
     # Create frustum object with camera.
     draw_traversal = OpenMayaUI.MDrawTraversal()
-    draw_traversal.setFrustum(mdag_path, cmds.getAttr("defaultResolution.width"),
-                              cmds.getAttr("defaultResolution.height"))  # Use render's resolution.
+    draw_traversal.setFrustum(
+        mdag_path,
+        int(cmds.getAttr("defaultResolution.width")*1.2),  # Use render's resolution + margin
+        int(cmds.getAttr("defaultResolution.height")*1.2)
+    )
     draw_traversal.traverse()  # Traverse scene to get all objects in the camera's view.
 
     frustum_objs = []
@@ -3067,6 +3100,8 @@ def list_objects_in_camera_frustum(cam):
         obj = transform_dag_path.fullPathName()
         if cmds.objExists(obj):
             frustum_objs.append(obj)
+        else:
+            print(obj)
 
     return frustum_objs
 

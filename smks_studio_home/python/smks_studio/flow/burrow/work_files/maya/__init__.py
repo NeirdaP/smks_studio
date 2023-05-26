@@ -239,6 +239,12 @@ class MayaWork(Work):
     def _injection_provider(self, slot_name, default_type):
         return _MayaWorkScene
 
+    def on_maya_load(self):
+        """
+        Override this function to add start behavior when opening Maya
+        """
+        print("No custom load for type {}".format(self.__class__.__name__))
+
     def get_context_node(self):
         return self._maya_context
 

@@ -379,6 +379,7 @@ class LocalJob(SmksObject):
         This will be called by the worker if the job has been cancelled
         '''
         self.status.set(self.CANCELLED_STATUS)
+        self.show_warning("Cancelled.")
         self.message.set('Job has been cancelled by %r.' % self._should_stop.get())
 
     def final(self):

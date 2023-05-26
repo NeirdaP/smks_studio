@@ -26,7 +26,7 @@ def _do_add_selection_to_set(name):
 def _do_remove_selection_from_set(name):
     import sys
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
-    maya_assets_module.remove_selection_from_set(name, lambda x: sys.stderr.write('%s\n' % (x,)))
+    maya_assets_module.remove_selection_from_set(name)
 
 
 class MayaToolActionScript(flow.Action):
