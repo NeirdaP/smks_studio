@@ -22,6 +22,7 @@ from kabaret.flow_button_pages import button_home
 from kabaret.flow_button_pages.button_home import HomeSettings
 from six import text_type as unicode
 
+from smks_studio.flow.common.dispatcher.submit import WidthValue, FrameRateValue, HeightValue
 from .user import Users, User
 
 
@@ -562,6 +563,30 @@ class CreateBurrowProjectAction(CreateProjectAction):
     initialize_kitsu = flow.BoolParam(True).ui(
         tooltip="Create the kitsu project and configure it "
                 "from the \"Template3D\" project"
+    )
+
+    maya_version = flow.Param("Version 2022").ui(
+        tooltip="Define the Maya version"
+    )
+
+    nuke_version = flow.Param("13.2").ui(
+        tooltip="Define the Nuke version"
+    )
+
+    width = flow.Param("").ui(
+        tooltip="Film resolution by default"
+    )
+
+    height = flow.Param("").ui(
+        tooltip="Film resolution by default"
+    )
+
+    frame_rate = flow.Param("").ui(
+        tooltip="Film fps by default"
+    )
+
+    thumbnail = flow.Param('', ThumbnailValue).ui(
+        tooltip="Define the thumbnail project path"
     )
 
     CANCEL, OK = "Cancel", "Create !"
