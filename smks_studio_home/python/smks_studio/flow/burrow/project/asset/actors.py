@@ -598,8 +598,8 @@ class MayaActor(MayaProduct):
 
     def retrieve_shader(self):
         """
-        Search for shading task in the current asset and check if MayaRenderShader output is available.
-        If MayaRenderShader output is found, shader assignations is retrieved from shader file
+        Search for shading task in the current asset and check if MayaDisplayShader output is available.
+        If MayaDisplayShader output is found, shader assignations is retrieved from shader file
         and shaders are reassigned in the current scene.
         """
         from .shading import MayaShadingTask
@@ -608,35 +608,35 @@ class MayaActor(MayaProduct):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         shading = self._asset.get_task_of_type(MayaShadingTask, create = False)
 
-        if shading:
-            for output in shading.outputs.mapped_items():
-                if type(output) == MayaDisplayShader:
-                    file_path = output.file_path()
-                    print("Importing", file_path)
-                    utils.import_file(file_path)
+        if not shading:  #shading task
+            return
 
-                    # search for shader assignation in RenderShader fileInfo
-                    import mmap
-                    import re
-                    with open(file_path, 'rb', 0) as file, \
-                            mmap.mmap(file.fileno(), 0, access = mmap.ACCESS_READ) as s:
-                        if re.search(br'fileInfo "shaderAssignation".*', s):
-                            res = re.findall(br'fileInfo "shaderAssignation".*', s)
-                            res = re.findall(br'\[\[.*\]\]', res[0])
-                            _locals = {'shader': []}
-                            exec("shader=" + res[0].decode("utf-8"), globals(), _locals)
-                            shader = _locals.get("shader")
+        display_shader_product = shading.get_product_of_type(MayaDisplayShader, create = True)
+        if not display_shader_product:  #DisplayShader product of shading taks
+            return
 
-                            # assign shaders to scene meshes
-                            for obj in shader:
-                                shapes = cmds.ls("*" + "".join(obj[0].split(":")[-1]), r = 1)
-                                for shape in shapes:
-                                    casting = list(self._asset.casting.get_casting_info().keys())
-                                    if shape.split(":")[0] not in casting:
-                                        relative = cmds.listRelatives(shape, parent = True, fullPath = True)
-                                        shadingEngine = cmds.listConnections(obj[1], destination = True,
-                                                                             type = 'shadingEngine')
-                                        cmds.sets(relative, e = True, forceElement = shadingEngine[0])
+        file_path = display_shader_product.file_path()
+        print("Importing", file_path)
+        utils.import_file(file_path)
+
+        list_shader = cmds.ls(type = "shadingEngine")
+
+        for shading_engine in list_shader:
+            shader = cmds.listConnections(shading_engine+".surfaceShader", source = True)
+
+            if not shader:
+                continue
+            if not cmds.attributeQuery("shader_assignation", node=shader[0], exists=True):
+                continue
+
+            assignation = cmds.getAttr(shader[0]+".shader_assignation")
+            for obj in assignation.split("|"):
+                shapes = cmds.ls("*" + "".join(obj), r = 1)
+                for shape in shapes:
+                    casting = list(self._asset.casting.get_casting_info().keys())
+                    if shape.split(":")[0] not in casting:  # exclude shapes from casting
+                        relative = cmds.listRelatives(shape, parent = True, fullPath = True)
+                        cmds.sets(relative, e = True, forceElement = shading_engine)
 
     def send_to_actorize_task(self):
         actorize_task = self.get_asset().get_task_of_type(ActorizationTask, create=True)

@@ -260,9 +260,61 @@ class MayaDisplayShader(MayaProduct):
     def get_environment_namespace(self):
         return "Lighting"
 
+    def get_shader(self):
+        from smks_core.utils.maya.surfacing import shading
+        import maya.cmds as cmds
+        import logging
+
+        logger = logging.getLogger("kabaret.smks_studio.shading")
+
+        # get Actor Render selection set
+        selection_set = cmds.ls(self._asset.name() + "_render_actor", type = 'objectSet')
+
+        # get meshes associated with items contained in selection set (all hierarchy)
+        try:
+            obj = cmds.sets(selection_set[0], q = True)
+        except IndexError as e:
+            logger.error("Actor Render selection set is not initialised")
+            return []
+        cmds.select(clear = True)
+        cmds.select(obj, hierarchy = True)
+        maya_objects = cmds.ls(selection = True, type = 'mesh')
+
+        shader_list = []
+        casting = list(self._asset.casting.get_casting_info().keys())
+
+        if not obj:
+            logger.error("Actor Render selection set is empty")
+
+        for obj in maya_objects:
+            # exclude casting meshes from processing
+            if obj.split(":")[0] in casting:
+                continue
+
+            try:
+                shader = shading.get_shaders_from_objects([obj])[0]
+            except IndexError:
+                logger.error("No shader detected on {}".format(obj))
+                continue
+
+            # add object to shader "shader_assignation" extra attribute
+            if not cmds.attributeQuery("shader_assignation", node = shader, exists = True):
+                cmds.addAttr(shader, ln = "shader_assignation", dt = "string")
+                cmds.setAttr(shader + ".shader_assignation", obj.split(":")[-1], type = "string")
+            else:
+                last_value = cmds.getAttr(shader + ".shader_assignation")
+                cmds.setAttr(shader + ".shader_assignation", last_value + "|" + obj.split(":")[-1], type = "string")
+
+            # add shader and shadingEngine to export set
+            if shader not in shader_list:
+                shading_engine = cmds.listConnections(shader + ".outColor", d = True)
+                shader_list.append(shader)
+                shader_list.append(shading_engine[0])
+
+        return shader_list
+
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_core.utils.maya.surfacing import shading
         import maya.cmds as cmds
 
         super(MayaProduct, self).build(job, worker)
@@ -276,34 +328,16 @@ class MayaDisplayShader(MayaProduct):
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
 
-        maya_objects = cmds.ls(type = 'mesh')
-        shader = []
-
-        casting = list(self._asset.casting.get_casting_info().keys())
-
-        for obj in maya_objects:
-            if obj.split(":")[0] not in casting:
-                shader.append([obj, shading.get_shaders_from_objects([obj])[0]])
-        cmds.fileInfo('shaderAssignation', str(shader))
-        import maya.mel as mel
-
-        ### REMOVE UNUSED NODES & TRANSFORMS ###
+        ### Remove link between SG and render shader
         for shadingGroupe in cmds.ls(type = 'shadingEngine'):
             connection = cmds.listConnections(shadingGroupe + ".aiSurfaceShader", source = True, plugs = True)
             if connection:
                 cmds.disconnectAttr(connection[0], shadingGroupe + ".aiSurfaceShader")
-        mel.eval('MLdeleteUnused;')
 
-        ### REMOVE REFERENCES ###
-        for ref in cmds.ls(references = True):
-            path = cmds.referenceQuery(ref, filename = True)
-            try:
-                cmds.file(path, rr = True)
-            except:
-                pass
-        cmds.delete(cmds.ls(type = 'transform'))
+        ### get display shader
+        shader_list = self.get_shader()
 
-        utils.save_scene(self.file.path())
+        utils.export_scene(self.file.path(), shader_list)
 
         if job.do_publish.get():
             try:
