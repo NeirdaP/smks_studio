@@ -344,7 +344,7 @@ class MayaModWork(MayaWork):
                 "Homonyms",
                 "Shapes Names",
                 "Triangles",
-                "Ngons",
+                "N-Gons",
                 "Stars",
                 "Intermediate Shapes",
                 "Ghost Shapes",
