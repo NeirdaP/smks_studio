@@ -136,6 +136,9 @@ class EntityWithMontage(Entity):
     def get_montage(self):
         return self.montage
 
+    def get_cameras(self):
+        return []
+
     def set_montage(self, montage):
         self.montage.first.set(montage.first.get())
         self.montage.last.set(montage.last.get())

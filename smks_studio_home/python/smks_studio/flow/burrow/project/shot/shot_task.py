@@ -463,7 +463,7 @@ class ShotProductTask(ProductTask):
         return self.get_shot().set_shots_info(info)
 
     def get_montage(self):
-        return self.get_shot().montage
+        return self.get_shot().get_montage()
 
     def get_casting(self):
         return self.get_shot().get_casting()

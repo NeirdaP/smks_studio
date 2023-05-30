@@ -176,7 +176,7 @@ class MayaRenderSubmitGroup(DispatcherSubmitGroup):
                 render_folders, render_basename,
                 "HEAD", camera, layers, frames, frame_rate,
                 image_width, image_height, file_format,
-                environment, pools=pool, priority=priority*3,
+                environment, pools=pool, priority=85,
                 packet_size=1, paused=False,
                 job_folder_path=job_folder_path,
                 job_name_prefix=job_prefix,

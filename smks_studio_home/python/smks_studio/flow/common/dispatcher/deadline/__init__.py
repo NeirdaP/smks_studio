@@ -142,7 +142,7 @@ class Deadline(Dispatcher):
             "Pool={}\n".format(pool),
             "Department={}\n".format(department),
             "Group={}\n".format(group.lower()),
-            "Priority={}\n".format(priority),
+            "Priority={}\n".format(max(min(priority, 100), 0)),
             "ChunkSize={}\n".format(packet_size),
             "ExtraInfoKeyValue0=smks_folder_oid={}\n".format(destination_oid),
             "ExtraInfoKeyValue1=output_folder={}\n".format(destination_path),

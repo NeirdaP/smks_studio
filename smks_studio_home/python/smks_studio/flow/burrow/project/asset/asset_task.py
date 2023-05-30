@@ -315,6 +315,4 @@ class AssetProductTask(ProductTask):
 
 
 class AssetDispatcherTask(AssetProductTask, DispatcherTaskMixin):
-
-    def on_render_start(self, job_id):
-        return self.status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
+    pass

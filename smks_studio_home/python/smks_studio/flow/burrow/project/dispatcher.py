@@ -21,9 +21,22 @@ class DispatcherTaskMixin(object):
         """
         Function called when render starts on dispatcher
         You can override this to have a different behavior when job starts
+        By default, publish a message to the production tracker using the render task id
         :param int job_id: dispatcher's job id
         """
-        return
+
+        prod_tracker = self.root().project().production_tracker_client()
+
+        render_task_id = self.get_prod_tracker_render_id()
+
+        print(render_task_id)
+        try:
+            prod_tracker.post_task_comment(
+                render_task_id, "",
+                status=self.root().project().admin.task_statuses.rendering.get().upper()
+            )
+        except Exception as e:
+            print(e)
 
     def on_render_end(self, job_id):
 

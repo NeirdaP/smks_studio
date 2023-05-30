@@ -203,25 +203,23 @@ class MontageValue(SettingValue):
 class FirstFrameValue(MontageValue):
 
     def get_montage_value(self, montage):
-        first_frame = self.get_shot_settings().global_settings.shots_start_frame.get()
-        if first_frame:
-            return first_frame
-        try:
-            return montage.first.get()
-        except:
+        if not montage:
             return 1
+        try:
+            return montage.get_render_range()[0]
+        except AttributeError:
+            return montage.first.get()
 
 
 class LastFrameValue(MontageValue):
 
     def get_montage_value(self, montage):
-        first_frame = self.get_shot_settings().global_settings.shots_start_frame.get()
-        if first_frame:
-            return first_frame + montage.last.get() - montage.first.get()
-        try:
-            return montage.last.get()
-        except:
+        if not montage:
             return 100
+        try:
+            return montage.get_render_range()[1]
+        except AttributeError:
+            return montage.last.get()
 
 
 class StepFrameValue(MontageValue):
@@ -720,7 +718,7 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         raise NotImplementedError()
 
     def get_montage(self):
-        return self.get_shot().montage
+        return self.get_shot().get_montage()
 
     def get_shot_settings(self):
         return self.get_shot().get_settings()

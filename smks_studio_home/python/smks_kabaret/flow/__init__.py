@@ -458,6 +458,9 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         import types
         setattr(self, name, types.MethodType(function, self))
 
+    def get_child_relative_oid(self, relation):
+        raise NotImplementedError()
+
     def get_report(self):
         """
         Function used for InGrid formatting

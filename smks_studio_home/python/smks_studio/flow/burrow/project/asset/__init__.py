@@ -13,6 +13,7 @@ from smks_kabaret.utils import copy_child
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue, ConnectToProdTrackerAction
 from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.settings.montage import Montage
 from smks_studio.utils.file import copy_folder
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.settings.project_settings import Settings
@@ -21,7 +22,7 @@ from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_D
 from smks_studio.flow.common.task import UpdateFromProdTracker
 from smks_studio.flow.common.task.tasks import AddTask, TaskName
 from smks_studio.flow.common.task.tasks import Tasks, CopyAssetsAction
-from smks_studio.flow.common.entity import Entity
+from smks_studio.flow.common.entity import Entity, EntityWithMontage
 
 from smks_studio.utils.flow_utils import ActionMirror
 from .actors import ActorizationTask
@@ -29,7 +30,6 @@ from .asset_task import AssetProductTask
 from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .ingest import IngestTask
 from .shading import BlenderShadingTask, MayaShadingTask, MayaRenderActor
-from .shading import ShadingTask
 from .mod import ModTask
 from .role import AssetRoleValue, tooltip as role_tooltip
 from .rig import RigTask, FacialTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
@@ -66,7 +66,7 @@ class AssetTasks(Tasks):
         FacialTask.TYPENAME: (69, 155, 69, 255),
         TexturingTask.TYPENAME: (69, 130, 155, 255),
         GroomAssetTask.TYPENAME: (91, 69, 155, 255),
-        ShadingTask.TYPENAME: (155, 69, 154, 255),
+        MayaShadingTask.TYPENAME: (155, 69, 154, 255),
         ActorizationTask.TYPENAME: (78, 78, 78, 255)
     }
 
@@ -197,7 +197,14 @@ class ChangePack(SmksAction):
             self._asset.root().project().assets.touch()
 
 
-class Asset(Entity):
+class AssetMontage(Montage):
+
+    def get_render_range(self):
+        # TODO: make it dynamics
+        return 1, 250
+
+
+class Asset(EntityWithMontage):
     """
     Asset Object
 
@@ -239,6 +246,7 @@ class Asset(Entity):
     role = flow.Param("", AssetRoleValue).ui(tooltip=role_tooltip)
 
     sources = flow.Child(AssetSourcesFolder)
+    montage = flow.Child(AssetMontage).ui(hidden=True)
     casting = flow.Child(Casting).ui(show_filter=True)
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
 

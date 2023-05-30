@@ -1378,6 +1378,7 @@ class ConvertVideo(object):
             layer=layer, gamma=gamma, supa_burnin=supa_burnin, verbose=verbose
         )
 
+        logger.debug(cwd)
         logger.debug(repr(command_args))
         subprocess.check_call(command_args, cwd=cwd)
 

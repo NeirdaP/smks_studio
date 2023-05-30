@@ -3,6 +3,7 @@ import os
 import logging
 import shutil
 import subprocess
+import tempfile
 
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
@@ -190,6 +191,7 @@ class ImageConverter(object):
         :param str output_space: OCIO config name
         :param dict environ:
         """
+        tmp_img = ""
         if not environ:
             environ = os.environ.copy()
         if not os.path.isfile(environ.get("OCIO", "null.ocio")):
@@ -203,7 +205,10 @@ class ImageConverter(object):
                     input_space = value
 
         if source_file.endswith("exr"):
-            source_args = ["-i:ch=R,G,B", source_file]
+            tmp_img = tempfile.NamedTemporaryFile(suffix=".png", delete=False).name
+            args = [cls.get_oiio(), "-i:ch=R,G,B", source_file, "-o", tmp_img]
+            subprocess.run(args, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            source_args = [tmp_img]
         else:
             source_args = [source_file]
 
@@ -211,9 +216,13 @@ class ImageConverter(object):
                + ["--colorconvert", input_space, output_space, "-o", destination_file]
         print(args)
         result = subprocess.run(args, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+        if tmp_img and os.path.isfile(tmp_img):
+            os.remove(tmp_img)
+
         out, err = result.stdout.decode(), result.stderr.decode()
-        if result.returncode != 0 and err:
-            raise RuntimeError("Cannot convert colorspace of %s:\n%s" % (source_file, err))
+        if not os.path.isfile(destination_file) or (result.returncode != 0 and err):
+            raise RuntimeError("Cannot convert colorspace of %s:\n%s %s" % (source_file, out, err))
         else:
             print(out)
 

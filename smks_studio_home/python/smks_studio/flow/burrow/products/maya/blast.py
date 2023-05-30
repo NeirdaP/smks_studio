@@ -125,8 +125,9 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
         if not preset:
             preset = self.conversion_preset.get_preset()
         fps = project.get_settings().image.frame_rate.get()
-        source_path = self.get_product_images_info()[0]
-        start_sequence = self.get_product_images_info()[1]  # Or get it from shots_start_frame from film settings
+
+        # Or get it from shots_start_frame from film settings
+        source_path, start_sequence, duration_sequence = self.get_product_images_info()
 
         directory = os.path.dirname(source_path)
         meta_files = glob.glob1(directory, "*.meta")
@@ -191,7 +192,7 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                     parameters["gamma"] = 2.2
 
                 movie_path = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
-                sounds = self.get_sounds()
+                sounds = self.get_sounds(source_path, start, duration)
 
                 try:
                     version = self._product.get_valid_versions()[1]

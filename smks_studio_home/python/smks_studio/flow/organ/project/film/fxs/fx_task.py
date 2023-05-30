@@ -44,7 +44,7 @@ class FXTask(Task):
         print("Nothing to do")
 
     def get_duration(self):
-        return int(self.get_shot().montage.last.get() - self.get_shot().montage.first.get())
+        return int(self.get_shot().get_montage().last.get() - self.get_shot().get_montage().first.get())
 
     def get_scene_range(self):
         montage = self.get_montage()
@@ -70,7 +70,7 @@ class FXTask(Task):
         return 'FX'
 
     def get_montage(self):
-        return self.get_shot().montage
+        return self.get_shot().get_montage()
 
     def is_workcase(self):
         return (

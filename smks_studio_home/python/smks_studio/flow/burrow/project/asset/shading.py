@@ -13,7 +13,8 @@ from smks_studio.flow.burrow.products.blender import BlenderProduct
 from smks_studio.flow.burrow.products.blender.attributes_json import BlenderAttributesJsonProduct
 from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 from smks_studio.flow.burrow.products.blender.texturing import BlenderFBXforSubstance
-from smks_studio.flow.burrow.products.images.render import BlenderShadingRenderProduct
+from smks_studio.flow.burrow.products.images import SendShotToProdTracker, SendAssetToProdTracker
+from smks_studio.flow.burrow.products.images.render import BlenderShadingRenderProduct, RenderProduct
 from smks_studio.flow.burrow.products.scene_description.blender import (
     BlenderSceneDescription,
 )
@@ -84,8 +85,15 @@ class ShadingTaskTracker(TaskTracker):
     def tracked_task_names(self):
         prod_tracker = self.root().project().admin.production_tracker
         shading = prod_tracker.shading_task_name.get()
-
         return [shading]
+
+
+class SendShadingToProdTracker(SendAssetToProdTracker):
+    pass
+
+
+class MayaShadingRenderProduct(RenderProduct):
+    send_to_prod_tracker = flow.Child(SendShadingToProdTracker)
 
 
 class MayaShadingTask(AssetDispatcherTask):
@@ -96,14 +104,27 @@ class MayaShadingTask(AssetDispatcherTask):
     _asset = flow.Parent(2)
     task_tracker = indexed_relation(flow.Child(ShadingTaskTracker), 1)
 
+    maya_camera_names = flow.Param([]).ui(editable=False).ui(hidden=True)
+    maya_render_layers = flow.Param(dict()).ui(editable=False).ui(hidden=True)
+
     def available_work_types(self):
         return [MayaShadingWork]
 
     def get_default_work_type(self, for_basename=''):
         return MayaShadingWork
 
+    def default_images_product(self):
+        return self.get_product_of_type(MayaShadingRenderProduct, create=True)
+
+    def get_shot(self):
+        """
+        Compatibility for dispatcher submit
+        TODO: make get_entity()
+        """
+        return self._asset
+
     def available_product_types(self):
-        return [MayaRenderActor, MayaBifrostActor]
+        return [MayaRenderActor, MayaBifrostActor, MayaShadingRenderProduct]
 
     def on_validate(self, validated):
         super(MayaShadingTask, self).on_validate(validated)
@@ -217,10 +238,6 @@ class BlenderShadingTask(AssetDispatcherTask):
         output_file = job.attributeGetString("BLENDEROUTPUTFILE")
         basename = os.path.splitext(output_file)[0]
         return basename
-
-
-class ShadingTask(BlenderShadingTask):
-    pass
 
 
 class MayaRenderActor(MayaActor):

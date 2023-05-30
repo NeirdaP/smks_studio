@@ -53,6 +53,13 @@ class Montage(SmksObject):
             last = first + self.nb_frames.get() - 1
         return int(first), int(last)
 
+    def get_render_range(self):
+        """
+        get the range used for rendering, by default, it is the same than get_scene_range
+        but can be overriden to use a different render range
+        """
+        return self.get_scene_range()
+
     def get_range_in_layout(self):
         """
         get the shot range in layout, if global start is active, start to 1001 for

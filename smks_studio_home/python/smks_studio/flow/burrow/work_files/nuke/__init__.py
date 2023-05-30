@@ -232,7 +232,7 @@ You can change the following Job parameters:
         return self._dispatcher_group.render.shot
 
     def get_montage(self):
-        return self.get_shot().montage
+        return self.get_shot().get_montage()
 
     @contextlib.contextmanager
     def configure_draft(self):
