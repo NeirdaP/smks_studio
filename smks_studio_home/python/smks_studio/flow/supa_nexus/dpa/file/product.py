@@ -660,18 +660,25 @@ class Products(SmksMap, FolderMixin):
         like add method but without name process or other shits
         """
         try:
-            new_entry = super(Products, self).add(
-                basename.replace("-", "_"), object_type
-            )
-        except (ValueError, TypeError) as e:
-            print(e)
             return self.get_mapped(basename.replace("-", "_"))
+        except flow.MappedNameError:
+            pass
+
+        new_entry = super(Products, self).add(
+            basename.replace("-", "_"), object_type
+        )
+
         new_entry.basename.set(basename)
         new_entry.file._basename.set(new_entry.basename.get())
         return new_entry
 
     def _fill_row_style(self, style, item, row):
+        from smks_studio.utils.color import WARNING_DARK_COLOR
+
         item.file._fill_ui(style)
+        if not any(isinstance(object, product_type) for product_type in self._task.available_product_types()):
+            style["background_color"] = WARNING_DARK_COLOR
+            style["icon"] = ('icons.status', "WARN")
 
     def get_product_of_type(self, product_type, create=False, strict=False):
         for item in self.mapped_items():
@@ -685,13 +692,4 @@ class Products(SmksMap, FolderMixin):
             return self.add("", product_type)
         return None
 
-    def mapped_names(self, page_num=0, page_size=None):
-        names = super(Products, self).mapped_names(page_num, page_size)
-        filtered = list()
-        for name in names:
-            object_type = self._get_mapped_item_type(name)
-            if object_type in self._task.available_product_types():
-                filtered.append(name)
-
-        return filtered
 
