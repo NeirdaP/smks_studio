@@ -86,7 +86,7 @@ class MayaShadingWork(MayaWork):
     def get_valid_versions(self):
         return self.file.get_valid_versions()
 
-    def pre_configure_scene(self, job, worker):
+    def pre_build_work(self):
         self.add_inputs_from_asset(self._asset, self._asset.name())
         # Also add inputs from asset's kit
         for asset in self._asset.casting.mapped_items():
