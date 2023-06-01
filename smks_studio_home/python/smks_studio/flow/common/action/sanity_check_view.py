@@ -260,15 +260,19 @@ class SanityUI(QtWidgets.QDialog):
 
                 self.sanity_log_list.log_canvas.setText(str(check_item.return_log))
 
-                if check_item.return_log.startswith("Valid"):
-                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.green)))
-                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
-                elif check_item.return_log.startswith("Warning"):
-                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.orange)))
-                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
-                elif check_item.return_log.startswith("Blocking"):
-                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_red)))
-                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
+                if check_item.return_log :
+                    if check_item.return_log.startswith("Valid"):
+                        check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.green)))
+                        check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
+                    elif check_item.return_log.startswith("Warning"):
+                        check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.orange)))
+                        check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
+                    elif check_item.return_log.startswith("Blocking"):
+                        check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_red)))
+                        check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
+                    else:
+                        check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.default_color)))
+                        check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
                 else:
                     check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.default_color)))
                     check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))

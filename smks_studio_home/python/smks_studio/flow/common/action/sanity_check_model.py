@@ -189,6 +189,8 @@ def sets_output_content_fnc():
                        "{}".format(display_list(obj_in_set))
         else:
             return "Warning !\n\n{} set output is empty.".format(sets_obj)
+    else:
+        return "Error : not set output find"
 
 
 def homonyms_fnc():
