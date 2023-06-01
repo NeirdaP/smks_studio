@@ -502,7 +502,7 @@ def root_group_fnc():
     Check existence of a unique root group.
     Group must be not empty and correctly named.
     """
-    root_group_name = "*_root_grp"
+    root_group_name = "rig_root_grp"
     selection = cmds.ls(root_group_name)
     roots = list_root()
     if selection is not None and not selection:
