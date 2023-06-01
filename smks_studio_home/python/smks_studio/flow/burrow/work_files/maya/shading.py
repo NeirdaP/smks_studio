@@ -1,8 +1,10 @@
 from kabaret import flow
 
+from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import AddToRenderActorAction, RemoveFromRenderActorAction, \
     SanityChecksShadingAction, AddToBifrostOutputAction, RemoveFromBifrostOutputAction, UpdateInputsAction
+from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
 from .render import MayaRenderContext
 
 
@@ -15,12 +17,71 @@ class MayaShadingContext(MayaRenderContext):
     sanity_checks_shading = flow.Child(SanityChecksShadingAction)
 
 
+class MayaShadingRenderSubmitGroup(MayaRenderSubmitGroup):
+    _work = flow.Parent()
+
+    def get_render_file_object(self):
+        try:
+            self._work.file.get_direct_read_path()
+        except:
+            raise RuntimeError("Cannot find valid version of %s" % self._work.file.path_basename())
+        return self._work.file
+
+    def get_task(self):
+        return self._task
+
+    def get_render_folders(self):
+        """
+        :return: task, let's task manage render folders
+        """
+        return self._task
+
+    def get_dept(self):
+        return "Shading"
+
+    def get_default_extension(self):
+        return self.root().project().get_settings().rendering.extension.get()
+
+    def get_environment(self, scene_object):
+        return scene_object.maya_edit.get_environment()
+
+    def get_on_render_start_callback_oid(self):
+        return "{}/on_render_start".format(self._task.oid())
+
+    def get_on_render_end_callback_oid(self):
+        return "{}/on_render_end".format(self._task.oid())
+
+    def get_job_prefix(self):
+        return ""
+
+    def get_job_path(self):
+        shot = self.get_shot()
+        path = []
+        pack = shot.pack.get()
+        if pack:
+            path.append(pack)
+        else:
+            path.append(self.root().project().name())
+        return path + [
+            shot.name(),
+            self.get_dept()
+        ]
+
+
 class MayaShadingWork(MayaWork):
     asset = flow.Parent(4)
     _maya_context = flow.Child(MayaShadingContext).ui(hidden=True)
+    dispatcher = flow.Child(MayaShadingRenderSubmitGroup)
+    submit = SmksRelative(default_type=flow.Action)
 
     def get_environment_namespace(self):
         return "Lighting"
+
+    def get_child_relative_oid(self, relation):
+        """Used for SmksRelative to forward the submit action"""
+        if relation is MayaShadingWork.submit:
+            return self.dispatcher.submit.oid()
+        return super().get_child_relative_oid(relation)
 
     def get_valid_versions(self):
         return self.file.get_valid_versions()
@@ -110,3 +171,7 @@ class MayaShadingWork(MayaWork):
             group.append(asset.name())
 
         return maya_utils.make_transforms("|".join(group))
+
+    def on_validate(self, file):
+        super(MayaShadingWork, self).on_validate(file)
+        return dict(next_action=self.dispatcher.submit.oid())

@@ -278,7 +278,7 @@ class SendLightingToProdTracker(SendShotToProdTracker):
     """
     _shot = flow.Parent(5)
 
-    def get_sounds(self):
+    def get_sounds(self, source_path="", start=1, duration=100):
         return [dict(path=sound) for sound in self._shot.get_sounds()]
 
 
@@ -286,9 +286,6 @@ class SendShadingRenderToProdTracker(SendAssetToProdTracker):
     """
     Override of SendAssetToProdTracker to remove sounds as shading does not have sound
     """
-
-    def get_sounds(self):
-        return
 
 
 class BlenderLightingRenderProduct(RenderProduct):

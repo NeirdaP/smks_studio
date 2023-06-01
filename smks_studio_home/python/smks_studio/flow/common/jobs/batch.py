@@ -16,6 +16,7 @@ import os
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksConnection, SmksAction
+from smks_kabaret.values.choices import SmksChoiceValue
 
 from smks_studio.flow.common.file.file import FolderMixin
 from smks_kabaret.flow.user import UserType
@@ -57,11 +58,19 @@ class BatchJob(PythonLocalJob):
     show_formatted_log = flow.Child(ShowFormattedLog)
     current_item = flow.Connection(flow.Object)
 
-    def get_log_filename(self):
-        batch_path = self.batch.get_folder()
-        log_path = os.path.normpath(
-            batch_path + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
-        return log_path
+    def get_environment_namespace(self):
+        if self.batch.type.get() == BatchType.MAYA:
+            return "Maya"
+        return super(BatchJob, self).get_environment_namespace()
+
+    def submit(self):
+        if self.batch.type.get() == BatchType.MAYA:
+            import smks_studio.flow.common.jobs.worker.maya_worker as maya_worker
+
+            env = self.root().project().get_environment(self.get_environment_namespace())
+            command_args = [env.get_mayapy(), '-m', maya_worker.__name__, self.oid()]
+            return self._create_process(command_args)
+        return super(BatchJob, self).submit()
 
     def run_job(self, worker):
         import shutil
@@ -291,6 +300,11 @@ class RemoveBatchAction(SmksAction):
         batches.touch()
 
 
+class BatchType(SmksChoiceValue):
+    PYTHON, MAYA, NUKE = "Python", "Maya", "Nuke"
+    CHOICES = [PYTHON, MAYA, NUKE]
+
+
 class Batch(SmksObject):
 
     ICON = 'job'
@@ -298,6 +312,7 @@ class Batch(SmksObject):
     _batches = flow.Parent()
 
     destination_folder = flow.Param('').ui(editor="path", mode='d')
+    type = flow.Param(BatchType.PYTHON, BatchType)
 
     script = flow.Param("# item=current Batch Item (item.status.set('DONE'))\n"
                         "# flow_object=current Flow Object (print(flow_object.name()))\n"

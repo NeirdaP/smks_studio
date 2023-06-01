@@ -612,7 +612,7 @@ class SendToProdTracker(ProdTrackerAction):
             parameters["gamma"] = 2.2
 
         movie_path = tempfile.NamedTemporaryFile(suffix=".{}".format(movie_format, delete=False)).name
-        sounds = self.get_sounds()
+        sounds = self.get_sounds(source_pattern, start, images_count)
 
         parameters["verbose"] = True
         if not parameters.get("resolution", (0, 0))[0]:
@@ -664,9 +664,15 @@ class SendToProdTracker(ProdTrackerAction):
             # traceback.print_exc()
             logger.debug("{} has no movie attribute: {}".format(self._product, e))
         else:
+            logger.debug("Removing {}".format(movie_path))
+            try:
+                os.remove(movie_path)
+            except OSError as e:
+                logger.warning(e)
             logger.info("Sending to Prod Tracker\nprogress:90")
             self._product.movie.do_publish("Created preview movie to send to production tracker", also_validate=True)
             movie_path = self._product.movie.path()
+
 
         logger.info("Movie sent !\nprogress:100")
         return movie_path
@@ -842,18 +848,20 @@ class SendToProdTracker(ProdTrackerAction):
 
         return source_pattern, start, duration
 
-    def get_sounds(self):
+    def get_sounds(self, source_path="", start=1, duration=100):
         import glob
         import json
 
+        if not source_path:
+            return []
+
         sounds = []
 
-        source_path, start, duration = self.get_product_images_info()
         directory = os.path.dirname(source_path)
         meta_files = glob.glob1(directory, "*.meta")
         meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
 
-        logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
+        logging.getLogger('kabaret.smks_studio.file').debug("Loading meta: %r" % meta_file)
         if os.path.exists(meta_file):
             with open(meta_file) as fp:
                 data = json.load(fp)

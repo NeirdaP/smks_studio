@@ -16,7 +16,7 @@ class SendCompToProdTracker(SendShotToProdTracker):
     _task = flow.Parent(3)
     _shot = flow.Parent(5)
 
-    def get_sounds(self):
+    def get_sounds(self, source_path="", start=1, duration=100):
         return [dict(path=sound) for sound in self._shot.get_sounds()]
 
 

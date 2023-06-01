@@ -161,3 +161,50 @@ class MayaRenderContext(MayaWorkContext):
     import_render_settings = flow.Child(ImportRenderSettings)
     export_render_settings = flow.Child(ExportRenderSettings)
 
+    def _update_flow_data(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        try:
+            self.get_task().maya_camera_names
+        except AttributeError:
+            self.logger.debug("Cannot find maya_camera_names attr in {}".format(self.get_task()))
+            return
+
+        shot = self.get_task().get_shot()
+        pipe_cameras = shot.get_cameras()
+
+        cameras = maya_utils.get_cameras(pipe_cameras)
+        cameras += maya_utils.get_user_cameras()
+        self.get_task().maya_camera_names.set(
+            list(set(maya_utils.cmds.listRelatives(cameras, parent=True) or []))
+            + ["persp"]
+        )
+
+        layers = dict()
+        for layer in maya_utils.cmds.ls(type="renderLayer"):
+            layers[maya_utils.mel.eval("renderLayerDisplayName " + layer)] = layer
+
+        self.get_task().maya_render_layers.set(layers)
+
+    def on_maya_load(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        super(MayaRenderContext, self).on_maya_load()
+
+        maya_engine = self.root().project().settings.rendering.maya_engine
+        render_engine = maya_engine.get()
+
+        if render_engine == maya_engine.RENDERMAN:
+            from smks_studio.flow.common.dcc_scripts.maya import renderman
+            maya_utils.cmds.loadPlugin("RenderMan_for_Maya")
+            renderman.set_as_current_renderer()
+
+        elif render_engine == maya_engine.ARNOLD:
+            from smks_studio.flow.common.dcc_scripts.maya import arnold
+            maya_utils.cmds.loadPlugin("mtoa")
+            arnold.set_as_current_renderer()
+
+        self._update_flow_data()
+
+    def on_maya_save(self):
+        self._update_flow_data()

@@ -6,7 +6,10 @@ import sys
 
 if __name__ == '__main__':
     import json
+    import smks_studio
     from smks_studio.utils.python.install_env import install_python_environment
+
+    print(smks_studio)
 
     oid = sys.argv[1]
     args = json.loads(sys.argv[2])
