@@ -1,6 +1,7 @@
 import maya.cmds as cmds
 import pymel.core as pm
 import maya.OpenMaya as om
+import maya.mel as mel
 
 
 def filtered_check_list(sanity_checks_for_section):
@@ -17,9 +18,9 @@ def filtered_check_list(sanity_checks_for_section):
         ],
         "Nomenclature": [
             {"Homonyms": [homonyms_fnc,
-                          "Check for similar named object in the scene."]},
+                          "Check for similar named object in the set output."]},
             {"Shapes Names": [shapes_names_fnc,
-                              "Ensure that the shape names correspond to their parent transforms."]},
+                              "Check that the shape names correspond to their parent transforms."]},
             {"Root Group": [root_group_fnc,
                             "Check existence a unique root group, if it isn't empty and is correctly named."]},
             {"Hierarchy": [rig_hierarchy_fnc,
@@ -27,23 +28,26 @@ def filtered_check_list(sanity_checks_for_section):
         ],
         "Topology": [
             {"Triangles": [triangle_fnc,
-                           "Check for any triangles in the objects that are marked for export."]},
-            {"Ngons": [ngon_fnc,
-                       "Check for any Ngons in the objects that are marked for export."]},
+                           "Check for any triangles in the objects in the set output."]},
+            {"N-Gons": [ngon_fnc,
+                        "Check for any N-Gons in the set output."]},
             {"Stars": [stars_fnc,
-                       "Check for any stars (vertex with 6 connections or more) in the objects that are marked for export."]},
+                       "Check for any stars (vertex with 5 connections or more) in the set output."]},
             {"Intermediate Shapes": [intermediate_shape_fnc,
-                                     "Check existence of intermediate shape."]},
+                                     "Check existence of intermediate shapes in the set output."]},
             {"Ghost Shapes": [ghost_shapes_fnc,
-                              "Check for shape nodes in the output set that doesn't have any connections."]},
-            {"UVs Exists": [mesh_without_uv_fnc, "Check all mesh and return whose has not UV."]},
+                              "Check for shape nodes that doesn't have any connections in the set output."]},
+            {"UVs Exists": [mesh_without_uv_fnc,
+                            "Check for meshes that doesn't have any UVs in the set output."]},
             {"UVs Cross UDIM": [check_uv_bounds_fnc,
-                                "Check if each UV are in UDIM bounds."]}
+                                "Check for objects that have UVs not in UDIM bounds in the set output."]},
+            {"Overlapping UV": [overlapping_uv_fnc,
+                                "Check for objects that have overlapping UVs in the set output."]}
         ],
         "Rig": [
-            {"Controllers": [all_controller_in_at_least_one_set_fnc,
+            {"Controllers": [controllers_in_set_fnc,
                              "Check if all controllers are present in at least one set."]},
-            {"Rotate Order": [check_rotate_order_fnc,
+            {"Rotate Order": [rotate_order_fnc,
                               "Check for all controllers if there are not keyable or locked but visible in the channel box."]}
         ]
     }
@@ -83,9 +87,9 @@ def transform_list_to_set(set_name, list):
 def display_dict(dictionary):
     result = ""
     for key in dictionary:
-        paragraph = "* " + str(key) + " :\n"
+        paragraph = ">> " + str(key) + " :\n"
         paragraph = paragraph + display_list(dictionary[key])
-        result = result + paragraph
+        result = result + paragraph + "\n"
     return result
 
 
@@ -96,19 +100,36 @@ def display_list(list_of_items):
     return result
 
 
-def check_set_output(name_set):
+def get_set_output_content(mode: str = "shapes") -> list:
     """
-    Check for existing and valid sets output named name_set.
+    Return all the objects or shapes that are present in the set output.
+
+    Args:
+        mode: (str) Can be either "transforms" or "shapes". Default to "shapes".
+    Return:
+        list
     """
-    output_set = cmds.ls(name_set, type="objectSet")
-    if output_set is not None and not output_set:
-        return -1
-    else:
-        node = cmds.listRelatives(output_set[0], children=True)
-        if node:
-            return 1
-        else:
-            return 0
+    result = None
+    selection_set = cmds.ls("*_output", sets=True)
+    obj_in_scene = cmds.ls(transforms=True, long=True)
+    shapes_in_scene = list()
+
+    for obj in obj_in_scene:
+        if cmds.listRelatives(obj, shapes=True) is not None and \
+                cmds.sets(obj, isMember=selection_set[0]):
+            shape_path = "{obj}|{shape}".format(
+                obj=obj,
+                shape=cmds.listRelatives(obj, shapes=True)[0]
+            )
+            if cmds.listConnections(shape_path, connections=True) is not None:
+                shapes_in_scene.append(shape_path)
+
+    if mode == "transforms":
+        result = [obj for obj in obj_in_scene if cmds.sets(obj, isMember=selection_set[0])]
+    elif mode == "shapes":
+        result = shapes_in_scene
+
+    return result
 
 
 def sets_output_fnc():
@@ -119,9 +140,19 @@ def sets_output_fnc():
     set_output = cmds.ls(set_output_name)
 
     if set_output:
-        return "Valid !"
+        return "Valid !\n\nSet output '{set}' exists.".format(
+            set=str(set_output).strip("[]'")
+        )
     else:
-        return "Blocking :\nSet output doesn't exist"
+        return "Blocking !\n\nSet output doesn't exists."
+
+
+def is_a_mesh(name):
+    all_mesh = cmds.ls(type="mesh")
+    for mesh in all_mesh:
+        if name + "Shape" == mesh:
+            return True
+    return False
 
 
 def sets_output_content_fnc():
@@ -130,84 +161,115 @@ def sets_output_content_fnc():
     """
     set_output_name = "*_output"
     set_output = cmds.ls(set_output_name)
+    obj_in_set = None
+    sets_obj = None
+    at_least_one_mesh = False
 
     if set_output:
-        for sets in set_output:
-            set_size = cmds.sets(sets, query=True, size=True)
-            if set_size >= 1:
-                return "Valid !"
+        for selection_set in set_output:
+            sets_obj = selection_set
+            obj_in_set = cmds.listRelatives(selection_set, children=True, path=True)
+            for obj in obj_in_set:
+                if is_a_mesh(obj):
+                    at_least_one_mesh = True
+                    break
+
+        set_size = cmds.sets(sets_obj, query=True, size=True)
+
+        if set_size >= 1:
+            if at_least_one_mesh:
+                return "Valid !\n\n" \
+                        "There is at least one mesh\n" \
+                        "The following objects are present in the set output :\n" \
+                        "{}".format(display_list(obj_in_set))
             else:
-                return "Warning :\n{} set output is empty".format(sets)
+                return "Warning !\n\n" \
+                       "There is not at least one mesh\n" \
+                       "The following objects are present in the set output :\n" \
+                       "{}".format(display_list(obj_in_set))
+        else:
+            return "Warning !\n\n{} set output is empty.".format(sets_obj)
 
 
 def homonyms_fnc():
     """
     Check for similar object name in the scene.
     """
-    object_select = cmds.ls(long=True, geometry=True)
-    short_name_nodes = [node.split("|")[-2] for node in object_select]
+    obj_in_set = get_set_output_content("transforms")
+    short_name_nodes = list()
     duplicated = dict()
 
     homonyms_set = new_set("check_homonyms")
 
-    for transforms in range(len(object_select)):
+    for node in obj_in_set:
+        if node.find("|") != -1:
+            node_split = node.split("|")
+            short_name_nodes.append(node_split[-1])
+        else:
+            short_name_nodes.append(node)
+
+    for transforms in range(len(obj_in_set)):
         index = short_name_nodes[transforms]
         if short_name_nodes.count(index) > 1:
             if not duplicated.get(index, None):
                 duplicated[index] = list()
-            duplicated[index].append(object_select[transforms])
+            duplicated[index].append(obj_in_set[transforms])
 
     if not duplicated:
         pm.delete(homonyms_set)
+        return "Valid !\n\nThere is no homonym in the set output."
     else:
         for object_list in duplicated.values():
             for item in object_list:
                 homonyms_set.add(item)
-
-    if len(duplicated) == 0:
-        return "Valid !"
-    else:
-        return "Blocking :\nList of similar object name :\n{}\nCheck the selection set.".format(
-            display_dict(duplicated))
+        return "Blocking !\n\n" \
+               "Check the '{set}' selection set.\n\n" \
+               "List of similar object name :\n" \
+               "{list}".format(
+            set=homonyms_set.name(),
+            list=display_dict(duplicated)
+        )
 
 
 def shapes_names_fnc():
     """
     Checks for shapes that doesn't match the direct parent's name.
     """
-    shapes_select = cmds.ls(long=True, geometry=True)
-    short_name_transforms = [node.split("|")[-2] for node in shapes_select]
-    short_name_shapes = [node.split("|")[-1] for node in shapes_select]
+    obj_in_set = get_set_output_content()
     different = list()
+    short_name_transforms = [node.split("|")[-2] for node in obj_in_set]
+    short_name_shapes = [node.split("|")[-1] for node in obj_in_set]
 
     shapes_names_set = new_set("check_shapes_names")
 
     for transform in short_name_transforms:
         transform_to_shape = "{}Shape".format(transform)
         if short_name_shapes[short_name_transforms.index(transform)] != transform_to_shape:
-            different.append(shapes_select[short_name_transforms.index(transform)])
+            different.append(obj_in_set[short_name_transforms.index(transform)])
 
     if not different:
         pm.delete(shapes_names_set)
+        return "Valid !\n\nAll shape's names correspond to their parent transform in the set output."
     else:
         for item in different:
             shapes_names_set.add(item)
-
-    if len(different) == 0:
-        return "Valid !"
-    else:
-        return "Blocking :\nList of shapes doesn't match the direct parent's name :\n{}\nCheck the selection set.".format(
-            display_list(different))
+        return "Blocking !\n\n" \
+               "Check the '{set}' selection set.\n\n" \
+               "List of objects whose shape names doesn't match :\n" \
+               "{list}".format(
+            set=shapes_names_set.name(),
+            list=display_list(different)
+        )
 
 
 def triangle_fnc():
     """
     Check all faces of a mesh and add in set which are triangles.
     """
-    all_mesh = cmds.ls(type="mesh", visible=True)
+    obj_in_set = get_set_output_content()
     triangle_set = []
 
-    for mesh in all_mesh:
+    for mesh in obj_in_set:
         cmds.select(mesh)
         for i in range(cmds.polyEvaluate(f=True)):
             face = "{}.f[{}]".format(mesh, i)
@@ -217,10 +279,12 @@ def triangle_fnc():
 
     triangle_number = len(triangle_set)
     if triangle_number == 0:
-        return "Valid !"
+        return "Valid !\n\nThere is no triangles present in the set output."
     else:
         there_are_triangles = transform_list_to_set("check_triangle", triangle_set)
-        return "Warning :\nThere {is_are} {tris} triangle{s} in the scene.\nCheck the selection set.".format(
+        return "Warning !\n\n" \
+               "Check the 'check_triangle' selection set.\n\n" \
+               "There {is_are} {tris} triangle{s} in the set output.".format(
             is_are="are" if triangle_number > 1 else "is",
             tris=triangle_number,
             s="s" if triangle_number > 1 else ""
@@ -231,10 +295,10 @@ def ngon_fnc():
     """
     Check all faces of a mesh and add in set which are ngons (more than 4 edges).
     """
-    all_mesh = cmds.ls(type="mesh", visible=True)
+    obj_in_set = get_set_output_content()
     ngon_set = []
 
-    for mesh in all_mesh:
+    for mesh in obj_in_set:
         cmds.select(mesh)
         for i in range(cmds.polyEvaluate(f=True)):
             face = "{}.f[{}]".format(mesh, i)
@@ -244,10 +308,12 @@ def ngon_fnc():
 
     ngon_number = len(ngon_set)
     if ngon_number == 0:
-        return "Valid !"
+        return "Valid !\n\nThere is no nGon present in the set output."
     else:
         there_are_ngones = transform_list_to_set("check_ngon", ngon_set)
-        return "Warning :\nThere {is_are} {ngon} Ngon{s} in the scene.\nCheck the selection set.".format(
+        return "Warning !\n\n" \
+               "Check the 'check_ngon' selection set.\n\n" \
+               "There {is_are} {ngon} Ngon{s} in the set output.".format(
             is_are="are" if ngon_number > 1 else "is",
             ngon=ngon_number,
             s="s" if ngon_number > 1 else ""
@@ -256,12 +322,12 @@ def ngon_fnc():
 
 def stars_fnc():
     """
-    List of all vertices bind to 6 or more edges.
+    List of all vertices bind to at least 5 edges.
     """
-    all_mesh = cmds.ls(type="mesh", visible=True)
+    obj_in_set = get_set_output_content()
     stars_set = []
 
-    for mesh in all_mesh:
+    for mesh in obj_in_set:
         cmds.select(mesh)
         for i in range(cmds.polyEvaluate(f=True)):
             vertex = "{}.vtx[{}]".format(mesh, i)
@@ -271,10 +337,12 @@ def stars_fnc():
 
     star_number = len(stars_set)
     if star_number == 0:
-        return "Valid !"
+        return "Valid !\n\nThere is no stars present in the set output."
     else:
         there_are_stars = transform_list_to_set("check_star", stars_set)
-        return "Warning :\nThere {is_are} {star} star{s} in the scene.\nCheck the selection set.".format(
+        return "Warning !\n\n" \
+               "Check the 'check_star' selection set.\n\n" \
+               "There {is_are} {star} star{s} in the set output.".format(
             is_are="are" if star_number > 1 else "is",
             star=star_number,
             s="s" if star_number > 1 else ""
@@ -286,18 +354,12 @@ def ghost_shapes_fnc():
     Check for shape nodes that doesn't have any connections.
     """
     ghost_set = new_set("check_ghost_shape")
-
-    selection = cmds.ls(transforms=True, type="objectSet")
-    obj_in_set = list()
     ghost_shapes_list = list()
-
-    for obj in selection:
-        if cmds.sets(obj, anyMember="*_output"):
-            obj_in_set.append(obj)
+    obj_in_set = get_set_output_content("transforms")
 
     for obj in obj_in_set:
-        shapes = cmds.listRelatives(obj, shapes=True)
-        if shapes is not None and not shapes:
+        shapes = cmds.listRelatives(obj, shapes=True, path=True)
+        if shapes:
             for shape in shapes:
                 if cmds.listConnections(shape, connections=True) is None:
                     ghost_shapes_list.append(shape)
@@ -305,20 +367,24 @@ def ghost_shapes_fnc():
     if ghost_shapes_list:
         for shape in ghost_shapes_list:
             ghost_set.add(shape)
-        return "Blocking :\nList of ghost shape{s} :\n{shapes}\nCheck the selection set.".format(
-            s="s" if len(ghost_shapes_list) > 1 else "",
-            shapes=display_list(ghost_shapes_list)
-        )
+        return "Blocking !\n\n" \
+               "Check the '{set}' selection set.\n\n" \
+               "List of ghost shape{s} :\n" \
+               "{shapes}".format(
+                                    set=ghost_set.name(),
+                                    s="s" if len(ghost_shapes_list) > 1 else "",
+                                    shapes=display_list(ghost_shapes_list)
+                                )
     else:
         pm.delete(ghost_set)
-        return "Valid !"
+        return "Valid !\n\nThere is no ghost shapes present in the set output."
 
 
 def rig_hierarchy_fnc():
     """
-    Check existence of some group and if there is the good hierarchy
+    Check existence of certain groups and if there is the right hierarchy.
     """
-    result = "Valid !"
+    result = "Valid !\n\nAll the required groups are present in the hierarchy."
     folder_list = ["rig_root_grp",
                    "rig_root_grp|msh_grp",
                    "rig_root_grp|anim_grp",
@@ -332,14 +398,16 @@ def rig_hierarchy_fnc():
     for elem in folder_list:
         selection = cmds.ls(elem)
         if selection is not None and not selection:
-            result = "Warning :\n{} doesn't exist".format(elem)
+            result = "Warning !\n\n{} doesn't exist.".format(elem)
     return result
 
 
-def all_controller_in_at_least_one_set_fnc():
+def controllers_in_set_fnc():
     """
-    Check if all controllers are in at least one set
+    Check if all controllers are contained in a selection set.
     """
+    result_logger = "Valid !\n\nAll the controllers are present in at least one selection set."
+
     controller_selection = cmds.ls("*_anim*", type="nurbsCurve")
     set_selection = cmds.ls(type="objectSet")
     for current_set in set_selection:
@@ -350,22 +418,31 @@ def all_controller_in_at_least_one_set_fnc():
                     controller_selection.remove(ctrl)
 
     nb_controller = len(controller_selection)
-    if nb_controller == 0:
-        return "Valid !"
-    else:
-        log = "Blocking :\nThere {is_are} {controller} controller{s} without set :\nCheck the selection set.".format(
+    if nb_controller is not 0:
+        controllers_set = new_set("check_controllers")
+        for ctrl in controller_selection:
+            controllers_set.add(ctrl)
+        result_logger = "Blocking !\n\n" \
+                        "Check the '{set}' selection set.\n\n" \
+                        "There {is_are} {controller} controller{s} without set :\n" \
+                        "{list}".format(
+            set=controllers_set.name(),
             is_are="are" if nb_controller > 1 else "is",
             controller=nb_controller,
-            s="s" if nb_controller > 1 else ""
+            s="s" if nb_controller > 1 else "",
+            list=display_list(controller_selection)
         )
-        return log + str(controller_selection)
+
+    return result_logger
 
 
-def check_rotate_order_fnc():
+def rotate_order_fnc():
     """
-    Check for all controllers if it's not keyable or locked but visible in channel box
-    Controllers are curves with name contains "_anim"
+    Check for all controllers if it's not keyable or locked but visible in channel box.
+    Controllers are curves with name contains "_anim".
     """
+    result_logger = "Valid !\n\nAll the controllers meets the requirements."
+
     controller_selection = cmds.ls("*_anim*", sl=True)
     for ctrl in controller_selection:
         # filter only transform (ctrl with a shape child)
@@ -378,14 +455,21 @@ def check_rotate_order_fnc():
 
     nb_controller = len(controller_selection)
     if nb_controller > 0:
-        log = "Blocking :\nThere {is_are} {controller} controller{s} without set :\nCheck the selection set.".format(
+        rotate_order_set = new_set("check_rotate_order")
+        for ctrl in controller_selection:
+            rotate_order_set.add(ctrl)
+        result_logger = "Blocking !\n\n" \
+                        "Check the '{set}' selection set.\n\n" \
+                        "There {is_are} {controller} controller{s} without set :\n" \
+                        "{list}".format(
+            set=rotate_order_set.name(),
             is_are="are" if nb_controller > 1 else "is",
             controller=nb_controller,
-            s="s" if nb_controller > 1 else ""
+            s="s" if nb_controller > 1 else "",
+            list=display_list(controller_selection)
         )
-        return log + "\n" + display_list(controller_selection)
-    else:
-        return "Valid !"
+
+    return result_logger
 
 
 def list_camera():
@@ -415,94 +499,106 @@ def list_root():
 
 def root_group_fnc():
     """
-    Check existence of an only root group, if it isn't empty and correctly named
+    Check existence of a unique root group.
+    Group must be not empty and correctly named.
     """
     root_group_name = "*_root_grp"
     selection = cmds.ls(root_group_name)
     roots = list_root()
     if selection is not None and not selection:
-        result = "Blocking :\n*{} doesn't exist".format(root_group_name)
+        result = "Blocking !\n\n{} doesn't exist.".format(root_group_name)
     else:
         node = cmds.listRelatives(selection[0], children=True)
         if not node:
-            result = "Warning :\n*{} is empty".format(root_group_name)
+            result = "Warning :\n{} is empty.".format(root_group_name)
         else:
             if root_group_name in roots:
                 if len(roots) != 1:
-                    result = "Warning :\n*{} isn't the only root group".format(root_group_name)
+                    result = "Warning !\n\n{} isn't the only root group.".format(root_group_name)
                 else:
-                    result = "Valid :\n*{} is the only root group".format(root_group_name)
+                    result = "Valid !\n\n{} is the only root group.".format(root_group_name)
             else:
-                result = "Blocking :\n*{} isn't a root group".format(root_group_name)
+                result = "Blocking !\n\n{} isn't a root group.".format(root_group_name)
     return result
 
 
 def intermediate_shape_fnc():
     """
-    Check existence of intermediate shape
+    Check existence of intermediate shape.
     """
-    result = []
-    result_logger = "Valid !"
-    selection = cmds.ls(shapes=True)
-    for item in selection:
+    result = list()
+    obj_in_set = get_set_output_content()
+    result_logger = "Valid !\n\nThere is no intermediate shape present in the set output."
+
+    for item in obj_in_set:
         attr = item + ".intermediateObject"
         if pm.getAttr(attr):
             result.append(item)
 
     nb_result = len(result)
 
-    if nb_result > 0:
+    if result:
         intermediate_set = new_set("check_intermediate_shape")
         for shape in result:
             intermediate_set.add(shape)
 
-        result_logger = "Warning :\nThere {is_are} {shape} intermediate shape{s} :".format(
+        result_logger = "Warning !\n\n" \
+                        "Check the '{set}' selection set.\n\n" \
+                        "There {is_are} {shape} intermediate shape{s} :\n" \
+                        "{list}".format(
+            set=intermediate_set.name(),
             is_are="are" if nb_result > 1 else "is",
             shape=nb_result,
-            s="s" if nb_result > 1 else ""
+            s="s" if nb_result > 1 else "",
+            list=display_list(result)
         )
-        result_logger = result_logger + "\n" + display_list(result) + "\nCheck the selection set."
 
     return result_logger
 
 
 def mesh_without_uv_fnc():
     """
-    Check all mesh and return whose has not UV
+    Check all mesh and return whose has not UV.
     """
-    result = []
-    result_logger = "Valid !"
-    all_mesh = cmds.ls(type="mesh", visible=True)
-    for mesh in all_mesh:
-        has_an_UV = cmds.polyEvaluate(mesh, uvShell=True)
-        if has_an_UV == 0:
-            result.append(mesh)
+    result = list()
+    result_logger = "Valid !\n\nAll the meshes in the set output have UVs."
+    obj_in_set = get_set_output_content()
+
+    for shape in obj_in_set:
+        has_uv = cmds.polyEvaluate(shape, uvShell=True)
+        if has_uv == 0:
+            result.append(shape)
 
     nb_result = len(result)
 
-    if nb_result > 0:
-        no_uv_set = new_set("mesh_has_no_UV")
-        for mesh in result:
-            no_uv_set.add(mesh)
+    if result:
+        no_uv_set = new_set("check_no_UVs")
+        for shape in result:
+            no_uv_set.add(shape)
 
-        result_logger = "Warning :\nThere {is_are} {mesh} mesh{s} without UV :".format(
+        result_logger = "Blocking !\n\n" \
+                        "Check the '{set}' selection set.\n\n" \
+                        "There {is_are} {mesh} mesh{s} without UV in the set output :\n" \
+                        "{list}".format(
+            set=no_uv_set.name(),
             is_are="are" if nb_result > 1 else "is",
             mesh=nb_result,
-            s="es" if nb_result > 1 else ""
+            s="es" if nb_result > 1 else "",
+            list=display_list(result)
         )
-        result_logger = result_logger + "\n" + display_list(result) + "\nCheck the selection set."
 
     return result_logger
 
 
 def check_uv_bounds_fnc():
     """
-    Check if each UV are in UDIM bounds
+    Check if each UV are in UDIM bounds.
     """
-    result = []
-    result_logger = "Valid !"
-    all_mesh = cmds.ls(type="mesh", visible=True)
-    for mesh in all_mesh:
+    result = list()
+    result_logger = "Valid !\n\nAll UVs present in the set output are in UDIM bounds."
+    obj_in_set = get_set_output_content()
+
+    for mesh in obj_in_set:
         sel_list = om.MSelectionList()
         sel_list.add(mesh)
         sel_list_iter = om.MItSelectionList(sel_list, om.MFn.kMesh)
@@ -536,14 +632,54 @@ def check_uv_bounds_fnc():
                         break
     nb_result = len(result)
     if nb_result is not 0:
-        no_uv_set = new_set("check_bad_UV")
+        bad_uv_set = new_set("check_bad_UVs")
         for mesh in result:
-            no_uv_set.add(mesh)
-        result_logger = "Warning :\nThere {is_are} {mesh} mesh{s} with bad UV :".format(
+            bad_uv_set.add(mesh)
+        result_logger = "Warning !\n\n" \
+                        "Check the '{set}' selection set.\n\n" \
+                        "There {is_are} {mesh} mesh{s} with UVs not in UDIM bounds in the set output :\n" \
+                        "{list}".format(
+            set=bad_uv_set.name(),
+            is_are="are" if nb_result > 1 else "is",
+            mesh=nb_result,
+            s="es" if nb_result > 1 else "",
+            list=display_list(result)
+        )
+
+    return result_logger
+
+
+def overlapping_uv_fnc():
+    """
+    Check all mesh and return whose has overlapping uv.
+    """
+    result = list()
+    result_logger = "Valid !\n\nThere is no overlapping UVs in the set output."
+    obj_in_set = get_set_output_content()
+
+    for mesh in obj_in_set:
+        cmds.select(mesh)
+        mel.eval("SelectFacetMask;")
+        mel.eval("SelectUVOverlappingComponents 1 0;")
+        nb_overlapping_uv = len(cmds.ls(selection=True))
+        if nb_overlapping_uv > 0:
+            result.append(mesh)
+
+    nb_result = len(result)
+
+    if nb_result > 0:
+        overlapping_uv_set = new_set("check_overlapping_UVs")
+        for mesh in result:
+            overlapping_uv_set.add(mesh)
+
+        result_logger = "Warning !\n\n" \
+                        "Check the '{set}' selection set.\n\n" \
+                        "There {is_are} {mesh} mesh{s} with overlapping UVs :".format(
+            set=overlapping_uv_set.name(),
             is_are="are" if nb_result > 1 else "is",
             mesh=nb_result,
             s="es" if nb_result > 1 else ""
         )
-        result_logger = result_logger + "\n" + display_list(result) + "\nCheck the selection set."
+        result_logger = result_logger + "\n" + display_list(result)
 
     return result_logger

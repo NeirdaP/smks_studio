@@ -340,15 +340,17 @@ class MayaModWork(MayaWork):
         List of all sanity check for Mod
         """
         return ["Sets Output",
+                "Sets Output Content",
                 "Homonyms",
                 "Shapes Names",
                 "Triangles",
-                "Ngons",
+                "N-Gons",
                 "Stars",
                 "Intermediate Shapes",
                 "Ghost Shapes",
                 "UVs Exists",
-                "UVs Cross UDIM"]
+                "UVs Cross UDIM",
+                "Overlapping UV"]
 
 
 class ModTaskTracker(TaskTracker):

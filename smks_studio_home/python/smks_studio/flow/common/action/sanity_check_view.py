@@ -1,5 +1,3 @@
-import time
-
 from qtpy.QtWidgets import QProgressDialog
 from qtpy import QtWidgets, QtGui, QtCore
 
@@ -85,6 +83,18 @@ class LongOperation(QtCore.QThread):
         super().__init__(parent)
 
 
+def singleton(class_):
+    instances = {}
+
+    def getinstance(*args, **kwargs):
+        if class_ not in instances:
+            instances[class_] = class_(*args, **kwargs)
+        return instances[class_]
+
+    return getinstance
+
+
+@singleton
 class SanityUI(QtWidgets.QDialog):
 
     def __init__(self, to_check, parent=None):
@@ -93,11 +103,18 @@ class SanityUI(QtWidgets.QDialog):
         self.to_check = to_check
         self.checkbox_actor = dict()
 
-        self.__init_ui()
-        self.sanity_tree_list.tree_list.itemSelectionChanged.connect(self._refresh_log)
-
         self.long_operation = None
         self.progress_dialog = None
+
+        self.check_item_original_background = None
+        self.check_item_original_foreground = None
+
+        self.is_run_checks_clicked = False
+
+        self.__init_ui()
+        self.sanity_tree_list.tree_list.itemSelectionChanged.connect(self.refresh_log)
+        self.sanity_tree_list.tree_list.itemChanged.connect(self.set_run_button_state)
+        self.set_reset_button_state()
 
     def __init_ui(self):
         self.setWindowTitle("Sanity Checks")
@@ -150,15 +167,48 @@ class SanityUI(QtWidgets.QDialog):
         for widget in self.sanity_tree_list.tree_list.selectedItems():
             return widget
 
-    def _refresh_log(self):
-        selected_widget = self.get_selected()
-        if selected_widget:
-            self.sanity_description_list.log_canvas.setText("///// DESCRIPTION /////\n" + selected_widget.description_log)
+    def set_run_button_state(self):
+        checked_number = sum(
+            [1 for check_item in self.checkbox_actor.keys() if check_item.checkState(0) == QtCore.Qt.Checked]
+        )
 
+        if checked_number > 0:
+            self.run_checks.setEnabled(True)
+        else:
+            self.run_checks.setEnabled(False)
+
+    def set_reset_button_state(self):
+        if self.is_run_checks_clicked:
+            self.reset_checks.setEnabled(True)
+        else:
+            self.reset_checks.setEnabled(False)
+
+    def refresh_log(self):
+        description_title = "///// DESCRIPTION /////"
+        description_text = "Select a check to see it's description."
+        logs_title = "///// LOGS /////"
+        logs_text = 'Nothing to show yet.\nPress the "Run Check(s)" button.'
+        selected_widget = self.get_selected()
+
+        if selected_widget:
+            description_text = selected_widget.description_log
             if selected_widget.return_log is not None:
-                self.sanity_log_list.log_canvas.setText("///// LOGS /////\n" + str(selected_widget.return_log))
+                logs_text = selected_widget.return_log
             else:
-                self.sanity_log_list.log_canvas.setText('///// LOGS /////\nPress the "Run Check(s)" button to display the logs.')
+                logs_text = 'Nothing to show yet.\nPress the "Run Check(s)" button to see the selected check\'s logs.'
+        else:
+            if self.is_run_checks_clicked:
+                logs_text = "Select a finished check to see it's result logs."
+
+        self.sanity_description_list.log_canvas.setText("{title}\n\n{text}".format(
+            title=description_title,
+            text=description_text
+        ))
+
+        self.sanity_log_list.log_canvas.setText("{title}\n\n{text}".format(
+            title=logs_title,
+            text=logs_text
+        ))
 
     @QtCore.Slot(bool)
     def check(self, ok=False):
@@ -170,8 +220,8 @@ class SanityUI(QtWidgets.QDialog):
             number_of_sanity_check = 0
             for check_item, function_call in self.checkbox_actor.items():
                 if check_item.checkState(0) == QtCore.Qt.Checked:
-                    number_of_sanity_check = number_of_sanity_check + 1
-            self.progress_dialog = QProgressDialog("Sanity Check...", None, 0, number_of_sanity_check, self)
+                    number_of_sanity_check += 1
+            self.progress_dialog = QProgressDialog("Checks in progress...", None, 0, number_of_sanity_check, self)
             self.progress_dialog.setWindowModality(QtCore.Qt.WindowModal)
             self.progress_dialog.show()
             self.progress_dialog.setValue(0)
@@ -188,10 +238,23 @@ class SanityUI(QtWidgets.QDialog):
         self.progress_dialog.setValue(i)
         QtCore.QCoreApplication.processEvents()  # force refresh
 
+    @QtCore.Slot(str)
+    def refresh_name(self, name):
+        """
+        refresh check name
+        """
+        self.progress_dialog.setLabelText(str(name) + " processing ...")
+        QtCore.QCoreApplication.processEvents()  # force refresh
+
     def execution_functions(self):
+        self.sanity_tree_list.tree_list.setCurrentItem(None)
         index = 0
+        self.is_run_checks_clicked = True
         for check_item, function_call in self.checkbox_actor.items():
+            self.check_item_original_background = check_item.background(0)
+            self.check_item_original_foreground = check_item.foreground(0)
             if check_item.checkState(0) == QtCore.Qt.Checked:
+                self.refresh_name(check_item.text(0))
                 index = index + 1
                 check_item.return_log = function_call()
 
@@ -199,21 +262,29 @@ class SanityUI(QtWidgets.QDialog):
 
                 if check_item.return_log.startswith("Valid"):
                     check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.green)))
+                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
                 elif check_item.return_log.startswith("Warning"):
                     check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.orange)))
+                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
                 elif check_item.return_log.startswith("Blocking"):
                     check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_red)))
+                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
                 else:
                     check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.default_color)))
+                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
                 self.progression(index)
-        self._refresh_log()
+            self.refresh_log()
+        self.set_reset_button_state()
 
     def reset(self):
         for check_item in self.checkbox_actor.keys():
             check_item.return_log = None
-            check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_gray)))
+            check_item.setBackground(0, self.check_item_original_background)
+            check_item.setForeground(0, self.check_item_original_foreground)
 
-        self._refresh_log()
+        self.is_run_checks_clicked = False
+        self.refresh_log()
+        self.set_reset_button_state()
 
     def check_all_lines(self):
         for check_item in self.checkbox_actor.keys():
@@ -262,6 +333,7 @@ class SanityTreeList(QtWidgets.QWidget):
     def _populate_tree(self):
         for category, check_list in self.to_check.items():
             category_item = QtWidgets.QTreeWidgetItem(self.tree_list, [category])
+            category_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.mid_gray)))
             category_item.setFont(0, UIFonts.category_font)
             category_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
             category_item.setExpanded(True)
