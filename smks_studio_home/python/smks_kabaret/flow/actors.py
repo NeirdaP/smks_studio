@@ -23,6 +23,8 @@ from kabaret.flow_button_pages.button_home import HomeSettings
 from six import text_type as unicode
 
 from smks_studio.flow.common.dispatcher.submit import WidthValue, FrameRateValue, HeightValue
+from smks_studio.flow.common.settings.image import ImageSettings
+from smks_studio.gui.progress_bar import SmksProgressBar
 from .user import Users, User
 
 
@@ -573,15 +575,15 @@ class CreateBurrowProjectAction(CreateProjectAction):
         tooltip="Define the Nuke version"
     )
 
-    width = flow.Param("").ui(
+    width = flow.Param("1920").ui(
         tooltip="Film resolution by default"
     )
 
-    height = flow.Param("").ui(
+    height = flow.Param("1080").ui(
         tooltip="Film resolution by default"
     )
 
-    frame_rate = flow.Param("").ui(
+    frame_rate = flow.Param("25").ui(
         tooltip="Film fps by default"
     )
 
@@ -603,10 +605,19 @@ class CreateBurrowProjectAction(CreateProjectAction):
         return flow.get_project_root(self.project_name.get()).project()
 
     def _init_process(self, project):
+        project.store.set(self.projects_store.get())
         if self.initialize_project.get():
             project.initialize_project()
         if self.initialize_kitsu.get():
             project.admin.production_tracker.init_default_kitsu_project()
+        for item in project.environments.get_environment("Maya").mapped_items():
+            item.version = self.maya_version
+        for item in project.environments.get_environment("Nuke").mapped_items():
+            item.version = self.maya_version
+        project.settings.image.frame_rate = self.frame_rate
+        project.settings.image.width = self.width
+        project.settings.image.height = self.height
+        project.admin.home_settings.thumbnail = self.thumbnail
 
     def get_buttons(self):
         self.message.set("Create a new Project of type \"Burrow\"")
@@ -624,7 +635,6 @@ class CreateBurrowProjectAction(CreateProjectAction):
         self._projects.touch()
 
         project = self.get_new_project()
-        project.store.set(self.projects_store.get())
         self._thread = threading.Thread(target=self._init_process, args=[project])
         self._thread.start()
 
@@ -770,6 +780,7 @@ class SmksHome(flow.Object):
     switch_display = flow.Child(SwitchDisplayAction)
     create_burrow_project = flow.Child(CreateBurrowProjectAction)\
         .ui(label="Create Project")   # type: CreateBurrowProjectAction
+    # progress_bar = flow.Child(SmksProgressBar())
     go_to_users = flow.Child(GoToUsersAction).ui(label="Users")
     go_to_workspace = flow.Child(GoToCurrentUser)
 
