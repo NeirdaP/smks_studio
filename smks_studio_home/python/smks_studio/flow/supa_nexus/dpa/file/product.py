@@ -20,6 +20,9 @@ from smks_studio.flow.common.jobs.local_job import (
     PythonLocalJob,
     SingleRunningJobs,
 )
+
+from smks_kabaret import flow as smks_flow
+
 from smks_studio.utils.flow_utils import ActionMirror
 
 
@@ -211,6 +214,12 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     generate_action = flow.Child(GenerateProductAction)
     copy_read_path = flow.Child(CopyReadPath)
 
+    with flow.group("Versioning"):
+        validate_last_version = smks_flow.SmksRelative(default_type=flow.Action)
+        steal_work = smks_flow.SmksRelative(default_type=flow.Action)
+        open_history = smks_flow.SmksRelative(default_type=flow.Action)
+        trash_work = smks_flow.SmksRelative(default_type=flow.Action)
+
     with flow.group("More Actions"):
         remove_product = flow.Child(RemoveProductAction)
         change_type = flow.Child(ChangeTypeAction)
@@ -231,6 +240,14 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     def get_child_relative_oid(self, relation):
         if relation is BaseProduct.validate_last_version:
             return self.file.validate_last_version.oid()
+        elif relation is BaseProduct.validate_last_version:
+            return self.file.validate_last_version.oid()
+        elif relation is BaseProduct.steal_work:
+            return self.file.steal_work.oid()
+        elif relation is BaseProduct.open_history:
+            return self.file.open_history.oid()
+        elif relation is BaseProduct.trash_work:
+            return self.file.trash_work.oid()
 
     @classmethod
     def type_name(cls):
@@ -484,8 +501,17 @@ class Product(BaseProduct):
         return super(Product, self)._injection_provider(slot_name, default_type)
 
     def _apply_hooks(self, job, worker):
+        """
+        Apply custom hooks from common resources
+        """
         for hook in self.root().project().common_resources.hook_scripts.get_hooks(self):
-            hook.apply(self)
+            worker.message("Applying Hook {}".format(hook.path()))
+            try:
+                hook.apply(self, task=self.get_task(), asset=self.get_asset())
+            except Exception:
+                import traceback
+                worker.warning("Execution of Hook {} failed !".format(hook.name()))
+                worker.message(traceback.format_exc())
 
 
 class ExploreProductAction(ExploreEditAction):
@@ -504,7 +530,7 @@ class FolderProduct(BaseProduct):
 
     def __init__(self, parent, name):
         super(FolderProduct, self).__init__(parent, name)
-        self.folder = self.file
+        self.folder = self.file  # type: ReviewableFolder
 
     def _injection_provider(self, slot_name, default_type):
         """
@@ -524,7 +550,6 @@ class AvailableWork(flow.values.ChoiceValue):
 
     def choices(self):
         choices = self._task.works.mapped_names()
-        choices.append("")  # Add a null value
         return choices
 
 
@@ -534,7 +559,7 @@ class AddProductAction(SmksAction):
     _group = flow.Parent(4)
 
     main_source = flow.Param("", AvailableWork)
-    type = flow.Param("", AvailableProductType).watched()
+    type = flow.Param("", AvailableProductType)
     filename = flow.Param("")
 
     DEFAULT_MESSAGE = "Add new product:"
@@ -542,20 +567,9 @@ class AddProductAction(SmksAction):
 
     def __init__(self, parent, name):
         super(AddProductAction, self).__init__(parent, name)
-        self.filename.set("")
-
-    def allow_context(self, context):
-        self.type.choices()
-        self.child_value_changed(self.type)
-        return super(AddProductAction, self).allow_context(context)
-
-    def child_value_changed(self, child_value):
-        object_type = self.type.get_type()
-        if object_type:
-            basename = self._task.get_default_product_name()
-            default = "{}-{}".format(basename, object_type.TYPENAME)
-            self.filename.set_default_value(default)
-            self.filename.set(default)
+        basename = self._task.get_default_product_name()
+        self.filename.set_default_value(basename)
+        self.filename.set(basename)
 
     def run(self, button):
         if button == self.CANCEL:
@@ -634,12 +648,9 @@ class Products(SmksMap, FolderMixin):
 
         current_files = [product.file for product in self.mapped_items()]
 
-        # Adding the description (actorAnim, actorGPU...) postfix
-        family_to_camel = object_type.TYPENAME[0].lower() + object_type.TYPENAME[1:]
-
         basename = "{}-{}_{}".format(
             basename,
-            family_to_camel,
+            object_type.TYPENAME,
             self._task.TASK_SHORT_TYPE,
         )
 

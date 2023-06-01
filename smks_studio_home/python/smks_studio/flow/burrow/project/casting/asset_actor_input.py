@@ -25,24 +25,17 @@ class ActorProductChoice(flow.values.ChoiceValue):
         return super(ActorProductChoice, self).get()
 
     def compute_choices(self):
-        from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
-        from smks_studio.flow.common.task.tasks import TasksGroupTask
-
-        from ..asset import SetTask
+        from ..set import Set
+        from ..set.set_dress import SetDressTask
         from ..asset.rig import RigTask
 
         asset = self._input.asset.get()
         if not asset:
             return []
-        if isinstance(asset, TasksGroupTask):
-            task = asset.get_task_of_type(RigTask, create=True)
-
-        elif isinstance(asset, RigTask):
-            task = asset
+        if isinstance(asset, Set):
+            task = asset.get_task_of_type(SetDressTask, create=True)
         else:
-            logger = logging.getLogger("kabaret.smks_studio")
-            logger.warning("The given asset is not of the correct type")
-            return []
+            task = asset.get_task_of_type(RigTask, create=True)
         available = set(output.type_name() for output in task.outputs.mapped_items())
         choices = [(type.type_name(), type) for type in self._task.enabled_casting_actor_types()]
         choices = [type for type in choices if type[0] in available]
@@ -52,10 +45,6 @@ class ActorProductChoice(flow.values.ChoiceValue):
             value = super(ActorProductChoice, self).get()
             if not value or value not in self._choices:
                 default_choice = choices[0][0]
-                if isinstance(asset, SetTask):
-                    default_choice = task.get_product_of_type(SceneDescriptionJson)
-                    if default_choice:
-                        default_choice = default_choice.type_name()
                 if self._default_value != default_choice:
                     self.set_default_value(default_choice)
                     self.set(default_choice)
@@ -67,6 +56,8 @@ class ActorProductChoice(flow.values.ChoiceValue):
 
     def get_actor(self, actor_type=None):
         from ..asset.rig import RigTask
+        from ..set.set_dress import SetDressTask
+        from ..set import Set
         if actor_type and actor_type in self._choices:
             value = actor_type
         else:
@@ -74,7 +65,10 @@ class ActorProductChoice(flow.values.ChoiceValue):
             if not value or value not in self._choices:
                 return None
         asset = self._input.asset.get()
-        task = asset.get_task_of_type(RigTask)
+        if isinstance(asset, Set):
+            task = asset.get_task_of_type(SetDressTask, create=True)
+        else:
+            task = asset.get_task_of_type(RigTask, create=True)
         return task.get_product_of_type(self._choices[value])
 
     def get_actor_type(self):
@@ -89,14 +83,20 @@ class ActorProductChoice(flow.values.ChoiceValue):
         """
         self.compute_choices()
         for name, existing_type in self._choices.items():
+            print(name, existing_type)
             if existing_type is actor_type:
                 self.set(name)
                 return
 
     def set_from_path(self, path):
+        from ..set import Set
         from ..asset.rig import RigTask
+        from ..set.set_dress import SetDressTask
         asset = self._input.asset.get()
-        task = asset.get_task_of_type(RigTask)
+        if isinstance(asset, Set):
+            task = asset.get_task_of_type(SetDressTask, create=True)
+        else:
+            task = asset.get_task_of_type(RigTask, create=True)
         basename = os.path.basename(path)
         if not self._choices:
             self.compute_choices()

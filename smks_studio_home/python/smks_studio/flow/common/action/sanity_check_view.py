@@ -1,67 +1,306 @@
-import shiboken2
-from qtpy import QtWidgets as Qt
-import maya.OpenMayaUI as apiUI
-from builder import sanity_check_model as SCModel
+import time
+
+from qtpy.QtWidgets import QProgressDialog
+from qtpy import QtWidgets, QtGui, QtCore
 
 
-class SanityChecksUI(Qt.QDialog):
-    def __init__(self, sections, parent=None):
+class UIColors:
+    default_color = "#B64BDD"
+    dark_gray = "#303233"
+    mid_gray = "#474A4C"
+    light_gray = "#5F6366"
+    light_red = "#DF5441"
+    dark_red = "#AA3F31"
+    green = "#51AA31"
+    orange = "#AA7631"
+
+
+class UIFonts:
+    category_font = QtGui.QFont()
+    category_font.setPointSize(10)
+    category_font.setBold(True)
+
+    check_font = QtGui.QFont()
+    check_font.setPointSize(10)
+
+    log_font = QtGui.QFont()
+    log_font.setPointSize(8)
+    log_font.setBold(True)
+
+
+class SanityButton(QtWidgets.QPushButton):
+
+    def __init__(self, text, parent=None):
         super().__init__(parent)
 
-        self._construct_ui()
-        self.__init_signal()
+        self.setText(text)
+        self.setStyleSheet(
+            """
+            QPushButton {{
+                background-color: {base_color};
+                border-radius: 5px;
+                font: bold 12px;
+                padding: 5px;
+            }}
+            QPushButton:hover {{
+                background-color: {hover_color};
+            }}
+            QPushButton:pressed {{
+                background-color: {pressed_color};
+            }}
+            """.format(
+                base_color=UIColors.dark_gray,
+                hover_color=UIColors.light_gray,
+                pressed_color=UIColors.mid_gray
+            )
+        )
 
-    def _construct_ui(self):
-        core_layout = Qt.QVBoxLayout()
-        self.checkbox_items = dict()
 
-        for category, check_list in SCModel.to_check_list().items():
-            key_group = Qt.QGroupBox(category)
-            key_group.setSizePolicy(Qt.QSizePolicy.Expanding,
-                                    Qt.QSizePolicy.Maximum)
-            key_group_layout = Qt.QVBoxLayout()
+class SanityResetButton(SanityButton):
 
-            key_group.setLayout(key_group_layout)
-            core_layout.addWidget(key_group)
+    def __init__(self, text, parent=None):
+        super().__init__(text, parent)
+
+        base_style_sheet = self.styleSheet()
+        self.setStyleSheet(
+            base_style_sheet +
+            """
+            QPushButton:hover {{
+                background-color: {warning};
+            }}
+            QPushButton:pressed {{
+                background-color: {pressed_warning};
+            }}
+            """.format(
+                warning=UIColors.light_red,
+                pressed_warning=UIColors.dark_red
+            )
+        )
+
+
+class LongOperation(QtCore.QThread):
+    info = QtCore.Signal(int)  # update on progress
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+
+
+class SanityUI(QtWidgets.QDialog):
+
+    def __init__(self, to_check, parent=None):
+        super().__init__(parent)
+
+        self.to_check = to_check
+        self.checkbox_actor = dict()
+
+        self.__init_ui()
+        self.sanity_tree_list.tree_list.itemSelectionChanged.connect(self._refresh_log)
+
+        self.long_operation = None
+        self.progress_dialog = None
+
+    def __init_ui(self):
+        self.setWindowTitle("Sanity Checks")
+        self.setMinimumSize(500, 500)
+
+        self.sanity_tree_list = SanityTreeList(self.to_check, self)
+        self.sanity_log_list = SanityLogs()
+        self.sanity_description_list = SanityLogs()
+        self.check_all = SanityButton("Check All")
+        self.uncheck_all = SanityButton("Uncheck All")
+        self.run_checks = SanityButton("Run Check(s)")
+        self.reset_checks = SanityResetButton("Reset")
+
+        self.check_buttons_layout = QtWidgets.QHBoxLayout()
+        self.check_buttons_layout.setContentsMargins(0, 10, 0, 0)
+        self.check_buttons_layout.addWidget(self.check_all)
+        self.check_buttons_layout.addWidget(self.uncheck_all)
+
+        self.check_buttons_widget = QtWidgets.QWidget()
+        self.check_buttons_widget.setLayout(self.check_buttons_layout)
+
+        self.tree_layout = QtWidgets.QVBoxLayout()
+        self.tree_layout.setContentsMargins(10, 0, 0, 10)
+        self.tree_layout.setSpacing(7)
+        self.tree_layout.addWidget(self.check_buttons_widget)
+        self.tree_layout.addWidget(self.sanity_tree_list)
+        self.tree_layout.addWidget(self.run_checks)
+        self.tree_layout.addWidget(self.reset_checks)
+
+        self.tree_widget = QtWidgets.QWidget()
+        self.tree_widget.setSizePolicy(QtWidgets.QSizePolicy.Fixed,
+                                       QtWidgets.QSizePolicy.Expanding)
+        self.tree_widget.setLayout(self.tree_layout)
+
+        self.log_splitter = QtWidgets.QSplitter(QtCore.Qt.Vertical)
+        self.log_splitter.setContentsMargins(0, 10, 10, 10)
+        self.log_splitter.addWidget(self.sanity_description_list)
+        self.log_splitter.addWidget(self.sanity_log_list)
+        self.log_splitter.setSizes([self.log_splitter.size().height() * 0.1,
+                                    self.log_splitter.size().height() * 1.0])
+
+        self.main_layout = QtWidgets.QHBoxLayout()
+        self.main_layout.setContentsMargins(0, 0, 0, 0)
+        self.main_layout.addWidget(self.tree_widget)
+        self.main_layout.addWidget(self.log_splitter)
+
+        self.setLayout(self.main_layout)
+
+    def get_selected(self):
+        for widget in self.sanity_tree_list.tree_list.selectedItems():
+            return widget
+
+    def _refresh_log(self):
+        selected_widget = self.get_selected()
+        if selected_widget:
+            self.sanity_description_list.log_canvas.setText("///// DESCRIPTION /////\n" + selected_widget.description_log)
+
+            if selected_widget.return_log is not None:
+                self.sanity_log_list.log_canvas.setText("///// LOGS /////\n" + str(selected_widget.return_log))
+            else:
+                self.sanity_log_list.log_canvas.setText('///// LOGS /////\nPress the "Run Check(s)" button to display the logs.')
+
+    @QtCore.Slot(bool)
+    def check(self, ok=False):
+        """
+        Launch of sanity checks
+        """
+        if self.long_operation is None or not self.long_operation.isRunning():
+            # Initialize progress dialog
+            number_of_sanity_check = 0
+            for check_item, function_call in self.checkbox_actor.items():
+                if check_item.checkState(0) == QtCore.Qt.Checked:
+                    number_of_sanity_check = number_of_sanity_check + 1
+            self.progress_dialog = QProgressDialog("Sanity Check...", None, 0, number_of_sanity_check, self)
+            self.progress_dialog.setWindowModality(QtCore.Qt.WindowModal)
+            self.progress_dialog.show()
+            self.progress_dialog.setValue(0)
+            # Initialize thread
+            self.long_operation = LongOperation()
+            self.long_operation.info.connect(self.progression)
+            self.execution_functions()
+
+    @QtCore.Slot(int)
+    def progression(self, i):
+        """
+        refresh progression
+        """
+        self.progress_dialog.setValue(i)
+        QtCore.QCoreApplication.processEvents()  # force refresh
+
+    def execution_functions(self):
+        index = 0
+        for check_item, function_call in self.checkbox_actor.items():
+            if check_item.checkState(0) == QtCore.Qt.Checked:
+                index = index + 1
+                check_item.return_log = function_call()
+
+                self.sanity_log_list.log_canvas.setText(str(check_item.return_log))
+
+                if check_item.return_log.startswith("Valid"):
+                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.green)))
+                elif check_item.return_log.startswith("Warning"):
+                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.orange)))
+                elif check_item.return_log.startswith("Blocking"):
+                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_red)))
+                else:
+                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.default_color)))
+                self.progression(index)
+        self._refresh_log()
+
+    def reset(self):
+        for check_item in self.checkbox_actor.keys():
+            check_item.return_log = None
+            check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_gray)))
+
+        self._refresh_log()
+
+    def check_all_lines(self):
+        for check_item in self.checkbox_actor.keys():
+            check_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
+
+    def uncheck_all_lines(self):
+        for check_item in self.checkbox_actor.keys():
+            check_item.setCheckState(0, QtCore.Qt.CheckState.Unchecked)
+
+
+class SanityTreeList(QtWidgets.QWidget):
+
+    def __init__(self, to_check, sanity_ui, parent=None):
+        super().__init__(parent)
+
+        self.to_check = to_check
+        self.sanity_ui = sanity_ui
+
+        self.__init_ui()
+        self._populate_tree()
+
+    def __init_ui(self):
+        self.tree_list = QtWidgets.QTreeWidget()
+        self.tree_list.setHeaderHidden(True)
+        self.tree_list.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.tree_list.setStyleSheet(
+            """
+            QTreeView {{
+                background-color: {canvas_color};
+                border-radius: 7px;
+                border: none;
+                padding: 10px;
+            }}
+            QTreeView::item {{
+                padding: 3px;
+            }}
+            """.format(canvas_color=UIColors.dark_gray)
+        )
+
+        self.tree_layout = QtWidgets.QVBoxLayout()
+        self.tree_layout.setContentsMargins(0, 0, 0, 0)
+        self.tree_layout.addWidget(self.tree_list)
+
+        self.setLayout(self.tree_layout)
+
+    def _populate_tree(self):
+        for category, check_list in self.to_check.items():
+            category_item = QtWidgets.QTreeWidgetItem(self.tree_list, [category])
+            category_item.setFont(0, UIFonts.category_font)
+            category_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
+            category_item.setExpanded(True)
+            category_item.setFlags(category_item.flags() & ~ QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsTristate)
 
             for check in check_list:
-                for check_name, function_call in check.items():
-                    check_actor = Qt.QCheckBox(check_name)
-                    check_actor.setChecked(True)
-                    self.checkbox_items[check_actor] = function_call
+                for check_name, check_info in check.items():
+                    check_item = QtWidgets.QTreeWidgetItem(category_item, [check_name])
+                    check_item.setFont(0, UIFonts.check_font)
+                    check_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
 
-                    key_group_layout.addWidget(check_actor)
+                    check_item.description_log = check_info[1]
+                    check_item.return_log = None
 
-        self.run_checks = Qt.QPushButton("Run Checks")
-        core_layout.addWidget(self.run_checks)
-
-        self.setLayout(core_layout)
-        self.setWindowTitle("Sanity Checks")
-
-    def _checks_exec(self):
-        for checkbox, function_call in self.checkbox_items.items():
-            if checkbox.isChecked():
-                function_call()
-
-    def __init_signal(self):
-        self.run_checks.clicked.connect(self._on_button_clicked)
-
-    def _on_button_clicked(self):
-        self._checks_exec()
+                    self.sanity_ui.checkbox_actor[check_item] = check_info[0]
 
 
-def get_maya_window():
-    """
-    Get the main Maya window as a QtWidgets.QMainWindow instance
-    @return: QtWidgets.QMainWindow instance of the top level Maya windows
-    """
-    ptr = apiUI.MQtUtil.mainWindow()
-    if ptr is not None:
-        return shiboken2.wrapInstance(int(ptr), Qt.QWidget)
+class SanityLogs(QtWidgets.QWidget):
 
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.__init_ui()
 
-maya_window = get_maya_window()
-window_show = SanityChecksUI(maya_window)
+    def __init_ui(self):
+        self.log_canvas = QtWidgets.QTextEdit()
+        self.log_canvas.setStyleSheet(
+            """
+            QTextEdit {{
+                background-color: {canvas_color};
+                border-radius: 7px;
+                border: none;
+                padding: 10px;
+            }}
+            """.format(canvas_color=UIColors.dark_gray))
+        self.log_canvas.setReadOnly(True)
+        self.log_canvas.setFont(UIFonts.log_font)
 
-window_show.show()
-window_show.setFixedSize(window_show.size())
+        self.log_layout = QtWidgets.QVBoxLayout()
+        self.log_layout.setContentsMargins(0, 0, 0, 0)
+        self.log_layout.addWidget(self.log_canvas)
+
+        self.setLayout(self.log_layout)

@@ -84,7 +84,7 @@ class SubmitInitializeAction(RunJobAction):
         pass
 
     def do_init_from_setup(self):
-        self._parent.shad_anim.log.add_entry('Initialize', 'Setup was updated and requested an Initialization.')
+        self._parent.shad_anim.log.add_entry('Initialize', 'Rig was updated and requested an Initialization.')
         self.run('any button')
 
 
@@ -312,7 +312,7 @@ def supa_check_shad_anim(message, status, bksn_set_name):
 
     set_step('Checking BKSN set')
     try:
-        maya_module.assert_selection_set_exists('Setup:'+bksn_set_name, log)
+        maya_module.assert_selection_set_exists('Rig:'+bksn_set_name, log)
     except Exception:
         errors.append('Missing or Bad BKSN selection set.')
 
@@ -607,7 +607,7 @@ class ShadAnim(AssetTask):
 
         asset_name = self.asset.name()
 
-        worker.set_progress(1, NB_STEPS, 'Open Setup')
+        worker.set_progress(1, NB_STEPS, 'Open Rig')
 
         self.for_anim_scene.add_to_versioning()
 
@@ -695,4 +695,4 @@ class ShadAnim(AssetTask):
     @classmethod
     def departments(cls):
         from smks_kabaret.flow.user import UserDepartments
-        return [UserDepartments.SETUP]
+        return [UserDepartments.RIG]

@@ -98,7 +98,7 @@ class SplitJob(MayaLocalJob):
         worker.set_progress(0, 1, 'Split Layout.')
 
         # INIT
-        product = self._layout.default_product()
+        product = self._layout.get_default_work()
         layout_scene = product.get_direct_read_path()
         sequence = self._layout.get_shot()
         layout_casting = sequence.casting

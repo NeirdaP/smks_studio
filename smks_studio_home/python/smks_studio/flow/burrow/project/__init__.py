@@ -9,31 +9,31 @@ import getpass
 import logging
 import os
 import shutil
+import traceback
 
 from kabaret import flow
 
 from smks_kabaret.flow import SmksMap, SmksObject, SmksAction
+from smks_studio.flow.burrow.project.set import Sets
 from smks_studio.flow.burrow.project.settings import Settings
 from smks_studio.flow.burrow.project.shot.film import Films
+from smks_studio.flow.burrow.project.shot.film import Films
+from smks_studio.flow.common.action.edit_action import TextEditorsAction
+from smks_studio.flow.common.action.video import ConversionPresets
 from smks_studio.flow.common.file.blender import BlenderCommonResource, BlenderRenderSet
 from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.file.file import Folder, File
-from smks_studio.flow.common.action.video import ConversionPresets
-from smks_studio.flow.common.file.json_file import JsonCommonResource, JsonFile
-from smks_studio.flow.burrow.project.shot.film import Films
-from smks_studio.flow.common.action.edit_action import TextEditorsAction
-from .shot import Shots
-from .asset import Assets
 from smks_studio.flow.common.file.json_file import JsonCommonResource
+from smks_studio.flow.common.file.json_file import JsonFile
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.substance import SubstanceCommonProject
 from smks_studio.flow.common.jobs.batch import Batches
 from smks_studio.flow.common.project import SmksProject
-from .admin import Admin
+from .admin import Admin, ProdTrackerClientChoice
+from .asset import Assets
 from .asset import Assets
 from .launchers import Launchers
-from .shot import Shots
 from smks_studio.flow.burrow.project.shot.edit import Edit
 
 
@@ -54,18 +54,7 @@ def register_products():
     Register default Product Types
     """
     from smks_studio.flow.common.task.product_task import ProductTask
-    from ..products.blender.texturing import BlenderTexturing
-    from ..products.images import TexturesFolderProduct
-    from ..products.maya import MayaProduct
-    from ..products.blender import BlenderProduct
-    from ..products.images.render import RenderProduct
     from .asset.rig import MayaAnimActor
-
-    ProductTask.register_product_file_class(BlenderTexturing)
-    ProductTask.register_product_file_class(TexturesFolderProduct)
-    ProductTask.register_product_file_class(RenderProduct)
-    ProductTask.register_product_file_class(MayaProduct)
-    ProductTask.register_product_file_class(BlenderProduct)
     ProductTask.register_product_file_class(MayaAnimActor)
 
 
@@ -188,7 +177,12 @@ class HookScript(File):
     def get_product_types(self):
         return self.product_types.get()
 
-    def apply(self, flow_object):
+    def apply(self, flow_object, **extra_variables):
+        """
+        Execute valid version of Hook
+        :param flow_object: flow object in which we apply the hook
+        :param extra_variables: extra variables for the script
+        """
         script_filename = self.get_direct_read_path()
         if not os.path.isfile(script_filename):
             return
@@ -198,11 +192,9 @@ class HookScript(File):
             flow_object=flow_object,
             project=self.root().project()
         )
-        try:
-            exec(open(script_filename).read(), namespace, namespace)
-        except:
-            import traceback
-            traceback.print_exc()
+        if extra_variables:
+            namespace.update(extra_variables)
+        exec(open(script_filename).read(), namespace, namespace)
 
 
 class AddHookAction(SmksAction):
@@ -242,6 +234,10 @@ class HookScriptsMap(SmksMap, FolderMixin):
         row['Summary'] = item.summary()
 
     def get_hooks(self, for_product):
+        """
+        get hook according to product type
+        :rtype: list[HookScript]
+        """
         hooks = []
         for hook in self.mapped_items():
             if for_product.type_name() in hook.get_product_types():
@@ -267,11 +263,27 @@ class CommonResourceJsonFile(JsonFile):
 
 
 class MayaAov(CommonResourceJsonFile):
-    ICON = "renderman"
+    ICON = "maya"
+    _aov_list = flow.Parent()  # type: MayaAovsMap
+    is_default = flow.BoolParam().watched()
+
+    def child_value_changed(self, child_value):
+        if child_value.get():
+            for aov in self._aov_list.mapped_items():
+                if aov is not self:
+                    aov.is_default.set(False)
 
 
 class MayaRenderSettings(CommonResourceJsonFile):
     ICON = "maya"
+    _aov_list = flow.Parent()  # type: MayaAovsMap
+    is_default = flow.BoolParam().watched()
+
+    def child_value_changed(self, child_value):
+        if child_value.get():
+            for aov in self._aov_list.mapped_items():
+                if aov is not self:
+                    aov.is_default.set(False)
 
 
 class JsonMap(SmksMap, FolderMixin):
@@ -281,11 +293,16 @@ class JsonMap(SmksMap, FolderMixin):
         return JsonCommonResource
 
     def columns(self):
-        return["Name", "Description"]
+        return["Name", "Description", "Default"]
 
     def _fill_row_cells(self, row, item):
         row["Name"] = item.name()
         row["Description"] = item.get_description() or "No description"
+        row["Default"] = ""
+
+    def _fill_row_style(self, style, item, row):
+        if item.is_default.get():
+            style["Default_icon"] = ("icons.flow", "check")
 
 
 class MayaRenderSettingsMap(JsonMap):
@@ -294,6 +311,12 @@ class MayaRenderSettingsMap(JsonMap):
     @classmethod
     def mapped_type(cls):
         return MayaRenderSettings
+
+    def get_default(self):
+        for i in self.mapped_items():
+            if i.is_default.get():
+                return i
+        return None
 
 
 class DropMayaAov(flow.ConnectAction):
@@ -318,7 +341,7 @@ class DropMayaAov(flow.ConnectAction):
 
 
 class MayaAovsMap(SmksMap, FolderMixin):
-    ICON = "renderman"
+    ICON = "maya"
 
     _drop_aov = flow.Child(DropMayaAov)
 
@@ -327,18 +350,29 @@ class MayaAovsMap(SmksMap, FolderMixin):
         return MayaAov
 
     def columns(self):
-        return["Name", "Description"]
+        return["Name", "Description", "Default"]
 
     def _fill_row_cells(self, row, item):
         row["Name"] = item.name()
         row["Description"] = item.get_description() or "No description"
+        row["Default"] = ""
+
+    def _fill_row_style(self, style, item: MayaAov, row):
+        if item.is_default.get():
+            style['Default_icon'] = ('icons.flow', 'check')
+
+    def get_default(self):
+        for i in self.mapped_items():
+            if i.is_default.get():
+                return i
+        return None
 
 
-class AovLibraryDummy(File):
+class AovLibraryDummy(SmksObject):
     pass
 
 
-class RenderSettingsDummy(File):
+class RenderSettingsDummy(SmksObject):
     pass
 
 
@@ -417,7 +451,9 @@ class BurrowProject(SmksProject):
 
     products = flow.Child(ProductsReferences).ui(hidden=True)
     assets = flow.Child(Assets).ui(expanded=True, show_filter=True, columns_width=(25, 8, 8, 15, 15, 8),
-                                   default_height=250, auto_fit=False)
+                                   default_height=250, auto_fit=False)  # type: Assets
+
+    sets = flow.Child(Sets).ui(expanded=True, show_filter=True, default_height=150)
 
     films = flow.Child(Films).ui(expanded=True, show_filter=True)
     common_resources = flow.Child(CommonResources)  # type: CommonResources
@@ -425,11 +461,12 @@ class BurrowProject(SmksProject):
     with flow.group('Tech'):
         batches = flow.Child(Batches)  # type: Batches
         conversion_presets = flow.Child(ConversionPresets)  # type: ConversionPresets
-        settings = flow.Child(Settings)  # type: Settings
-        admin = flow.Child(Admin)  # type: Admin
+        settings = flow.Child(Settings).ui(label="Movie Settings")  # type: Settings
+        admin = flow.Child(Admin) .ui(label="Project Administration") # type: Admin
 
     def __init__(self, parent, name):
         super(BurrowProject, self).__init__(parent, name)
+
         self._prod_tracker_attempt = 0
         try:
             # The ProjectRoot (self.root()) is the first thing initialized when opening a project
@@ -470,7 +507,11 @@ class BurrowProject(SmksProject):
         :rtype: smks_studio.flow.common.prod_trackers.ProdTrackerClient
         """
         production_tracker = self.admin.production_tracker.system
-        if production_tracker.get() == production_tracker.AQUARIUM:
+
+        if production_tracker.get() == ProdTrackerClientChoice.NONE:
+            return None
+
+        if production_tracker.get() == ProdTrackerClientChoice.AQUARIUM:
             # Aquarium isn't implemented yet
             client = self.admin.production_tracker.aquarium
             if self._prod_tracker_attempt < 2:
@@ -485,6 +526,7 @@ class BurrowProject(SmksProject):
                 client.connect()
             except Exception:
                 self._prod_tracker_attempt += 1
+                traceback.print_exc()
                 logging.getLogger('kabaret.smks_studio').error("Cannot connect Prod Tracker Client")
             else:
                 statuses = self.admin.task_statuses
@@ -507,7 +549,9 @@ class BurrowProject(SmksProject):
             client = self.admin.dispatcher.deadline
         return client
 
-    def init_folders(self, progress_visitor=None):
+    def initialize_project(self, progress_visitor=None):
+        self.admin.versioning_system.system.set("Versa")
+        self.admin.versioning_system.versa_system.initialize()
         super(BurrowProject, self).init_folders()
         self.common_resources.publish_all("Initialize Project", True)
 

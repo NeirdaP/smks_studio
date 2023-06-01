@@ -158,7 +158,7 @@ class CrowdRig(AssetTask):
     @classmethod
     def departments(cls):
         from smks_kabaret.flow.user import UserDepartments
-        return [UserDepartments.SETUP, UserDepartments.SIMU]
+        return [UserDepartments.RIG, UserDepartments.SIMU]
 
     def _fill_ui(self, ui):
         from smks_studio.flow.organ.project.bank.asset import Char

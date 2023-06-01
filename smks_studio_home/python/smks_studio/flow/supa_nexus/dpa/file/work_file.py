@@ -281,7 +281,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     file = indexed_relation(flow.Child(Versionable), 50).injectable(inherit_default=False).ui(
         expanded=True)
 
-    initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
+    initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")  # type: InitializeAction
     edit = flow.Child(EditFile).ui(hidden=True)  # Hidden for non-contextual menu
 
     # Maybe change the name in the futur (e.g: Sanity Check, Sanity Status)
@@ -453,8 +453,19 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         and i put more words for Anys because he like it
         :return: The creating job
         """
+        if self.should_clear_inputs():
+            self.get_task().inputs.clear()
         self.pre_build_work()
         return self.run_build_work_job(force=force, **kwargs)
+
+    @staticmethod
+    def should_clear_inputs():
+        """
+        If True is returned, will clear all inputs from task before building
+        :return: True or False
+        :rtype: bool
+        """
+        return True
 
     def update_is_available(self):
         """
@@ -575,7 +586,7 @@ class Works(SmksMap, FolderMixin):
     _task = flow.Parent()
 
     copy_inputs_into_works = flow.Child(CopyInputsIntoWorks)
-    add_work_file = flow.Child(AddWorkAction)
+    add_work_file = flow.Child(AddWorkAction)  # type: AddWorkAction
 
     @classmethod
     def mapped_type(cls):

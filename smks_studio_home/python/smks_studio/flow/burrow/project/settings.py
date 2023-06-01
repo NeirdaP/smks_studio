@@ -33,31 +33,19 @@ class RenderEngineChoice(SmksChoiceValue):
 class RenderingSettings(SmksObject):
     ICON = 'settings'
     render_software = flow.Param(RenderSoftwareChoice.MAYA, RenderSoftwareChoice)
-    format = flow.Param('exr (multichannel)', ImageExtensionValue)
+    extension = flow.Param('exr (multichannel)', ImageExtensionValue)
     maya_engine = flow.Param(RenderEngineChoice.ARNOLD, RenderEngineChoice)
-    blender_local = flow.Child(BlenderRenderingSettings).ui(expanded=True)
-    blender_farm = flow.Child(BlenderRenderingSettings).ui(expanded=True)
 
-    render_ranch_threshold = flow.IntParam(50)
-
-    def reset(self):
-        self.format.set('png')
+    # render_ranch_threshold = flow.IntParam(50)  # TODO: obsolete ?
 
     def as_dict(self):
-        from smks_studio.flow.common.action.environment import Environment
-        if os.getenv(Environment.SMKS_RENDER_ENV):
-            blender_settings = self.blender_farm
-        else:
-            blender_settings = self.blender_local
         ret = dict(
-            render_engine=blender_settings.engine.get(),
-            render_format=self.format.get(),
-            render_device=blender_settings.device.get(),
+            extension=self.extension.get(),
         )
         return ret
 
     def set_settings(self, lighting_render_settings):
-        self.format.set(lighting_render_settings.extension.get())
+        self.extension.set(lighting_render_settings.extension.get())
 
 
 class CompExtensionValue(flow.values.ChoiceValue):
@@ -65,7 +53,11 @@ class CompExtensionValue(flow.values.ChoiceValue):
 
     def choices(self):
         import smks_studio.flow.common.dcc_scripts.nuke.py_render.out_config as out_config
-        return [''] + out_config.get_config_names()
+        return [""] + out_config.get_config_names()
+
+    def get_extension(self):
+        import smks_studio.flow.common.dcc_scripts.nuke.py_render.out_config as out_config
+        return out_config.get_config_extension(self.get())
 
 
 class CompositingSettings(SmksObject):
@@ -183,7 +175,7 @@ class GlobalSettings(SmksObject):
 
     naming_convention = flow.Param([], NamingConventionChoices)
     main_dcc = flow.Param(DCCChoice.DEFAULT, DCCChoice)
-    shots_start_frame = flow.Param(None)
+    shots_start_frame = flow.Param(1001)
     bake_start_frame = flow.Param(None)
     bake_samples = flow.IntParam(1)
     simulation_preroll = flow.IntParam(101)
@@ -225,25 +217,15 @@ class LightingRenderSettings(SmksObject):
         self.extension.set(lighting_render_settings.extension.get())
 
 
-class CompExtensionValue(flow.values.ChoiceValue):
-    STRICT_CHOICES = False
-
-    def choices(self):
-        import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
-        return out_config.get_config_names()
-
-    def get_extension(self):
-        import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
-        return out_config.get_config_extension(self.get())
-
-
 class CompoRenderSettings(SmksObject):
     ICON = 'settings'
 
-    extension = flow.Param('png', CompExtensionValue)
+    extension = flow.Param("", CompExtensionValue).ui(
+        tooltip="If not set, then this is the Write node which define the extension"
+    )
 
     def reset(self):
-        self.extension.set('png')
+        self.extension.set("")
 
     def as_dict(self):
         ret = dict(
@@ -253,36 +235,6 @@ class CompoRenderSettings(SmksObject):
 
     def set_settings(self, compo_render_settings):
         self.extension.set(compo_render_settings.extension.get())
-
-
-class MayaSettings(SmksObject):
-    ICON = 'settings'
-
-    _main_settings = flow.Parent()
-
-    def __init__(self, parent, name):
-        super(MayaSettings, self).__init__(parent, name)
-        self.project_path = self.get_maya_project_path()
-        self.user_away_path = self.get_user_away_path()
-
-    def as_dict(self):
-        ret = dict(
-            maya_project_path=self.project_path,
-            user_away_path=self.user_away_path,
-            height=self._main_settings.image.height.get(),
-            width=self._main_settings.image.width.get(),
-            frame_rate=self._main_settings.image.frame_rate.get()
-        )
-        return ret
-
-    def get_maya_project_path(self):
-        return os.path.join(self.root().project().get_away_path(), 'MayaProjects').replace('\\', '/')
-
-    def get_user_away_path(self):
-        return os.path.join(self.root().project().get_away_path(), 'Users', os.environ['USERNAME'])
-
-    def set_settings(self, settings):
-        pass
 
 
 class Settings(BaseSettings):

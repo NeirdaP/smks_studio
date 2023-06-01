@@ -5,10 +5,6 @@ from smks_studio.flow.common.action.maya_client_actions import AddToRenderActorA
 from .lighting import MayaLightingContext
 
 
-class InitializeMayaShadingAction(InitializeShadingAction):
-    RENDER_SET_TYPE = "maya"
-
-
 class MayaShadingContext(MayaLightingContext):
     add_to_render_actor = flow.Child(AddToRenderActorAction)
     remove_from_render_actor = flow.Child(RemoveFromRenderActorAction)
@@ -16,7 +12,6 @@ class MayaShadingContext(MayaLightingContext):
 
 class MayaShadingWork(MayaWork):
     asset = flow.Parent(4)
-    initialize_action = flow.Child(InitializeMayaShadingAction).ui(label="Initialize...")
     _maya_context = flow.Child(MayaShadingContext).ui(hidden=True)
 
     def get_environment_namespace(self):
@@ -25,30 +20,92 @@ class MayaShadingWork(MayaWork):
     def get_valid_versions(self):
         return self.file.get_valid_versions()
 
-    def pre_configure_scene(self, worker, is_update):
-        self.add_inputs_from_asset(self._asset)
+    def pre_configure_scene(self, job, worker):
+        self.add_inputs_from_asset(self._asset, self._asset.name())
         # Also add inputs from asset's kit
         for asset in self._asset.casting.mapped_items():
-            asset = asset.casted.get()
-            self.add_inputs_from_asset(asset)
+            casted = asset.casted.get()
+            self.add_inputs_from_asset(casted, asset.namespace.get())
+
+    def post_configure_scene(self, worker, is_update):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        project = self.root().project()
+        aov_map = project.common_resources.aov_library
+        render = project.common_resources.render_settings
+
+        aov_path = aov_map.get_default().path()
+        render_settings_path = render.get_default().path()
+
+        maya_utils.import_aovs(aov_path)
+        maya_utils.import_render_settings(render_settings_path)
 
     def add_inputs_from_asset(self, asset):
         from smks_studio.flow.burrow.project.asset.mod import ModTask
-        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
+        from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
         from smks_studio.flow.burrow.project.asset.rig import RigTask, MayaAdditionalOutputAlembic, \
-            MayaPoseOutputAlembic
+            MayaPosingOutputAlembic
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask, MayaRenderActor
+        if asset is not self.asset:
+            # Add Render Actor if it exists, else add mod and rig outputs
+            shading_task = asset.get_task_of_type(MayaShadingTask)
+            if shading_task:
+                render_actor = shading_task.get_product_of_type(MayaRenderActor)
+                if render_actor:
+                    input_name = "{}_{}".format(namespace, MayaRenderActor.TYPENAME)
+                    render_actor_input = self.get_task().inputs.add_input_from_product(render_actor, input_name)
+                    render_actor_input.namespace.set(namespace)
+                    return
 
         # Add Mod Alembic from Mod Task (mandatory)
         mod_task = asset.get_task_of_type(ModTask, create=True)
-        mod_product = mod_task.outputs.get_product_of_type(ModAlembic, create=True)
-        self.get_task().inputs.add_input_from_product(mod_product)
+        mod_product = mod_task.outputs.get_product_of_type(MayaModAlembic, create=True)
+        mod_input = self.get_task().inputs.add_input_from_product(mod_product)
+        mod_input.namespace.set(mod_product.TYPENAME)
 
         # Add pose output and additional from Rig Task if they exist (optional)
         rig_task = asset.get_task_of_type(RigTask, create=True)
-        pose_output = rig_task.outputs.get_product_of_type(MayaPoseOutputAlembic)
+        posing_output = rig_task.outputs.get_product_of_type(MayaPosingOutputAlembic)
         additional_output = rig_task.outputs.get_product_of_type(MayaAdditionalOutputAlembic)
 
-        for product in (pose_output, additional_output):
+        for product in (posing_output, additional_output):
             if not product:
                 continue
-            self.get_task().inputs.add_input_from_product(product)
+            product_input = self.get_task().inputs.add_input_from_product(product)
+            product_input.namespace.set(product.TYPENAME)
+
+    def make_parent_object_from_actor_input(self, ipt):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        asset = ipt.asset_from.get()
+        group = ["shad_root_grp", "shad_compound_grp", asset.name()]
+
+        return maya_utils.make_transforms("|".join(group))
+
+    def make_parent_object_from_product_input(self, ipt):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
+        from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic, MayaPosingOutputAlembic
+        product = ipt.product.get()
+        group = ["shad_root_grp"]
+
+        if isinstance(product, (MayaModAlembic, MayaAdditionalOutputAlembic)):
+            group.append("msh_grp")
+
+        elif isinstance(product, MayaPosingOutputAlembic):
+            group = ["posing_output"]
+
+        else:
+            asset = product.get_asset()
+            group.append("shad_compound_grp")
+            group.append(asset.name())
+
+        return maya_utils.make_transforms("|".join(group))
+
+    def get_sanity_check(self):
+        """
+        List of all sanity check for Shadding
+        """
+        return ["Sets Output",
+                "Homonyms",
+                "Root Group"
+                ]

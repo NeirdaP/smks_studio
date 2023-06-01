@@ -79,7 +79,7 @@ class OnValidateParams(OnValidateOptions):
 
     ICON = 'rvs_valid'
 
-    initialize_missing_setup = flow.Param(True).ui(editor='bool').ui(label='Init Setup if it does not exists')
+    initialize_missing_setup = flow.Param(True).ui(editor='bool').ui(label='Init Rig if it does not exists')
 
 
 class OpenSceneAction(ActionMirror):
@@ -163,15 +163,15 @@ class Mod(AssetTask):
         
         do_init_setup = self.on_validate_options.initialize_missing_setup.get()
         if not do_init_setup:
-            self.log.add_entry('Validate', 'Configured to not init setup.')
+            self.log.add_entry('Validate', 'Configured to not init rig.')
             return 
         
-        setup = self.asset.rig
-        if os.path.exists(setup.scene.path()):
-            self.log.add_entry('Validate', 'Setup already exists, nothing to do.')
+        rig = self.asset.rig
+        if os.path.exists(rig.scene.path()):
+            self.log.add_entry('Validate', 'Rig already exists, nothing to do.')
         else:
-            self.log.add_entry('Validate', 'Running Setup Initialization.')
-            setup.scene.initialize.run(setup.scene.initialize.OK)
+            self.log.add_entry('Validate', 'Running Rig Initialization.')
+            rig.scene.initialize.run(rig.scene.initialize.OK)
 
     def summary(self):
         return self.scene.summary()

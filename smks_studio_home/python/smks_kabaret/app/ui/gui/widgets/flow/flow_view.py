@@ -1,3 +1,4 @@
+import logging
 import os
 import functools
 
@@ -6,6 +7,7 @@ from six import string_types as basestring
 
 from qtpy import QtWidgets, QtGui, QtCore  # those import are also to ease custom page dev
 
+from kabaret import flow
 from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView, FlowPage, NavigationBar, CustomPageHost, FlowDialogView
 from kabaret.app.ui.gui.widgets.flow.navigator import Navigator
 
@@ -26,15 +28,21 @@ class SmksFlowPage(FlowPage):
         self._navigator = Navigator(
             self.session, root_oid, start_oid
         )
+        self._start_oid = start_oid
         self._navigator.set_create_view_function(view.create_view)
 
         self.nav_bar = NavigationBar(self, self._navigator)
         self.nav_ctrl = self.nav_bar.nav_ctrl
-        self.nav_oid = self.nav_bar.nav_oid
 
+        try:
+            self.nav_oid = self.nav_bar.nav_oid_bar.nav_oid
+        except AttributeError:
+            self.nav_oid = self.nav_bar.nav_oid
+            
         self.custom_page_host = CustomPageHost(self)
         self.custom_page_host.hide()
         self.form = SmksFlowForm(self, self)
+        self.settings = QtCore.QSettings(self)
 
         lo = QtWidgets.QVBoxLayout()
         lo.addWidget(self.nav_bar)
@@ -47,18 +55,33 @@ class SmksFlowPage(FlowPage):
         self._navigator.add_on_current_changed(self.refresh)
 
         self._source_view_id = None
+        self._load_last_page = False
+        self.destroyed.connect(self.store_current_oid)
 
-    def receive_event(self, event, data):
+    def store_current_oid(self):
+        self.settings.setValue("page.oid", self.current_oid())
 
-        if event == "flow_touched":
-            oid = data["oid"]
-            self.custom_page_host.dispatch_touch_event(oid)
-            self.form.dispatch_touch_event(oid)
+    def closeEvent(self, event):
+        self.store_current_oid()
+        super(SmksFlowPage, self).closeEvent(event)
 
     def show_action_dialog(self, action_oid):
         if not self.session.cmds.Flow.action_needs_dialog(action_oid):
             self.run_action(action_oid, None)
             return
+
+        form_config = self.form.config()
+        ui = self.session.cmds.Flow.get_object_ui(action_oid)
+        size = ui.get('dialog_size')
+        min_size = ui.get('dialog_min_size')
+        max_size = ui.get('dialog_max_size')
+
+        if size is not None:
+            form_config['dialog_size'] = size
+        if min_size is not None:
+            form_config['dialog_min_size'] = min_size
+        if max_size is not None:
+            form_config['dialog_max_size'] = max_size
 
         dialog = SmksDialogView(
             self.session,
@@ -67,10 +90,37 @@ class SmksFlowPage(FlowPage):
             parent_widget=self.view,
             start_oid=action_oid,
             root_oid=action_oid,
-            form_config=self.form.config()
+            form_config=form_config
         )
 
         dialog.show()
+
+    def activate_load_last_page(self, active=True):
+        """
+        If active is True, at the opening of the FlowPage, it load automatically
+        the last visited page from the last session.
+        """
+        self._load_last_page = active
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self._load_last_page and (not self._start_oid or self.current_oid() != self._start_oid):
+            oid = self.settings.value("page.oid", "")
+            if oid:
+                try:
+                    self._navigator.goto(oid)
+                except (ImportError, KeyError, TypeError) as e:
+                    logging.getLogger("kabaret.smks_studio.gui").debug(
+                        "GOTO: {}".format(e)
+                    )
+                    self._navigator.goto(self.root_oid())
+            self._load_last_page = False
+
+    def receive_event(self, event, data):
+        if event == "flow_touched":
+            oid = data["oid"]
+            self.custom_page_host.dispatch_touch_event(oid)
+            self.form.dispatch_touch_event(oid)
 
     def sizeHint(self):
         if self.form.isVisible():
@@ -79,6 +129,7 @@ class SmksFlowPage(FlowPage):
             size = self.custom_page_host.sizeHint()
         size.setHeight(size.height()+self.nav_bar.sizeHint().height())
         return size
+
 
 class DialogForm(SmksFlowForm):
 
@@ -100,11 +151,14 @@ class DialogForm(SmksFlowForm):
         )
 
 
-
 class DialogPage(SmksFlowPage):
 
     def __init__(self, parent, view, start_oid, root_oid):
         super(FlowPage, self).__init__(parent)
+
+        self._source_view_id = None
+        self._load_last_page = False
+        self._color_regex = None  # type: None|re.Pattern
 
         self.view = view
         self.session = view.session
@@ -118,11 +172,24 @@ class DialogPage(SmksFlowPage):
         self.custom_page_host.hide()
 
         self.message_label = QtWidgets.QLabel(self)
-        self.message_label.setTextInteractionFlags(
-            QtCore.Qt.TextSelectableByMouse | QtCore.Qt.TextSelectableByKeyboard
-            | QtCore.Qt.LinksAccessibleByMouse
+        self.post_action_label = QtWidgets.QLabel(self)
+
+        for label in (self.message_label, self.post_action_label):
+            label.setTextInteractionFlags(
+                QtCore.Qt.TextSelectableByMouse
+                | QtCore.Qt.TextSelectableByKeyboard
+                | QtCore.Qt.LinksAccessibleByMouse
+            )
+            label.setOpenExternalLinks(True)
+
+        self.post_action_label.setAlignment(QtCore.Qt.AlignCenter)
+        self.post_action_label.setStyleSheet(
+            """
+            border: 2px solid black;
+            """
         )
-        self.message_label.setOpenExternalLinks(True)
+        self.post_action_label.setWordWrap(True)
+        self.post_action_label.hide()
 
         self.buttons = QtWidgets.QWidget()
         self.buttons.setLayout(QtWidgets.QHBoxLayout())
@@ -136,20 +203,72 @@ class DialogPage(SmksFlowPage):
         lo.addWidget(self.form)
         lo.addWidget(self.custom_page_host)
         lo.addSpacerItem(QtWidgets.QSpacerItem(0, 10, hData=QtWidgets.QSizePolicy.MinimumExpanding))
+        lo.addWidget(self.post_action_label)
         lo.addWidget(self.buttons)
 
         self.setLayout(lo)
 
         self._navigator.add_on_current_changed(self.refresh)
-        self._source_view_id = None
 
-    def run_action_method(self, object_oid, method_name, button):
-        self.session.cmds.Flow.call(object_oid, method_name, [button], dict())
-        self.window().close()
+    def handle_action_goto(self, oid, view_target_id, target_type_name):
+        if view_target_id is None:
+            view_target_id = self.view.view_id()
+        view = self.session.find_view(
+            view_type_name=target_type_name,
+            view_id=view_target_id
+        )
+        if view is None:
+            new_view_id = None
+            if view_target_id != '_NEW_':
+                new_view_id = view_target_id
+            view = self.session.add_view(
+                view_type_name=target_type_name,
+                view_id=new_view_id
+            )
+        else:
+            view.ensure_visible()
+        view.goto_request(oid)
+
+    def run_action_method(self, action_oid, method_name, button_text):
+        """
+        Callback for dialog buttons triggering
+        """
+        result = self.session.cmds.Flow.call(action_oid, method_name, [button_text], dict())
+        result = result or {}
+
+        # Default result management
+        if result.get('refresh', False):
+            self.refresh()
+
+        default_view_type = 'Flow'
+        goto_oid = result.get('goto')
+        if goto_oid is not None:
+            target_id = result.get('goto_target', self._source_view_id)
+            target_type = result.get('goto_target_type', default_view_type)
+            self.handle_action_goto(goto_oid, target_id, target_type)
+
+        next_oid = result.get('next_action')
+        if next_oid is not None:
+            self.goto(next_oid)
+            return
+
+        if action_oid == self.current_oid() and result.get('close', True):
+            self.view.on_action_result_close()
+        else:
+            self.refresh()
 
     def _on_custom_button(self, object_oid, method_name, button):
         self.form.apply_all_edits()
         self.run_action_method(object_oid, method_name, button)
+
+    def find_colored_message(self, message):
+        import re
+        if not self._color_regex:
+            self._color_regex = re.compile(r"<font color=([^>\s]+)>([^\n]+)</font>")
+        match = self._color_regex.search(message)
+        if match:
+            return match.group(1), match.group(2)
+        return "", message
 
     def refresh(self):
         from kabaret.app import resources as kabaret_resources
@@ -172,10 +291,6 @@ class DialogPage(SmksFlowPage):
 
         self.form.show()
         self.form.build_roots(oid)
-
-        # refresh message label
-        message = self.session.cmds.Flow.get_value(oid + '/message')
-        self.message_label.setText(message)
 
         # build new buttons
         buttons = self.session.cmds.Flow.get_action_buttons(oid)
@@ -215,6 +330,11 @@ class DialogPage(SmksFlowPage):
                 if icon:
                     if isinstance(icon, tuple):
                         icon = kabaret_resources.get_icon(icon)
+                    elif isinstance(icon, str):
+                        try:
+                            icon = kabaret_resources.get_icon(("icons.gui", icon))
+                        except kabaret_resources.ResourcesError:
+                            icon = kabaret_resources.get_icon(("icons.flow", icon))
                     btn_widget.setIcon(icon)
 
                 stylesheet = ["QAbstractButton {"]
@@ -230,6 +350,35 @@ class DialogPage(SmksFlowPage):
                 btn_widget.setStyleSheet("\n".join(stylesheet))
             self.buttons.layout().addWidget(btn_widget)
 
+        # refresh message label
+        message = self.session.cmds.Flow.get_value(oid + '/message')
+        self.message_label.setText(message)
+
+        try:
+            message = self.session.cmds.Flow.get_value(oid + '/_post_action_message')
+        except (flow.MissingChildError, flow.MissingRelationError):
+            message = ""
+        if message:
+            self.post_action_label.show()
+            color, message = self.find_colored_message(message)
+            if color:
+                color = color.strip("'\"")
+                message.replace(color, "white")
+                self.post_action_label.setStyleSheet(
+                    """
+                    QLabel {{
+                        font-weight: bold;
+                        background: {};
+                        color: white;
+                        border-color: {};
+                        border-width: 2px;
+                        border-style: solid;
+                    }}
+                    """.format(QtGui.QColor(color).darker().name(), color)
+                )
+            self.post_action_label.setText(message)
+        else:
+            self.post_action_label.hide()
         self.adjust_buttons_size()
 
     def _get_icon(self, icon_name, resource_folder='icons.flow'):
@@ -278,11 +427,15 @@ class DialogPage(SmksFlowPage):
     def sizeHint(self):
         from qt_utils.utils import sum_of_margins
         label_size = self.message_label.sizeHint()
+        post_action_size = self.post_action_label.sizeHint()
         if self.form.isVisible():
             form_size = self.form.sizeHint()
         else:
             form_size = self.custom_page_host.sizeHint()
-        form_size.setHeight(form_size.height()+label_size.height())
+        form_size.setHeight(
+            form_size.height()+label_size.height()
+            + (post_action_size.height() if self.post_action_label.isVisible() else 0)
+        )
 
         margin = sum_of_margins(self.contentsMargins(), self.layout().contentsMargins())
 
@@ -323,8 +476,8 @@ class SmksDialogView(FlowDialogView):
         desktop = QtWidgets.QApplication.desktop()
         screen = desktop.screenGeometry(self)
 
-        self.setMinimumWidth(250)
-        self.setMaximumSize(int(screen.width()*0.5), int(screen.height()*0.5))
+        self.setMinimumWidth(int(screen.width()*0.25))
+        self.setMaximumSize(int(screen.width()*0.5), int(screen.height()*0.6))
         self.flow_page.form.form_building_ended.connect(self.fitSize)
 
     def fitSize(self):
@@ -345,9 +498,9 @@ class SmksDialogView(FlowDialogView):
 
         self.resize(size)
         if self._position.isNull():
-            parent = self.parentWidget()
+            parent = self.parentWidget().window()
             parent_width = parent.width()
-            parent_pos = self.parentWidget().mapToGlobal(self.parentWidget().pos())
+            parent_pos = parent.pos()
             x = parent_pos.x() + parent_width/2 - self.width()/2
         else:
             x = self.x()
@@ -393,10 +546,20 @@ class SmksFlowView(FlowView):
     def remove_header_tool(self, tool_id):
         pass
 
+    def delete_view(self):
+        self.about_to_delete()
+        self.flow_page.close()
+        self.close()
+        dock = self.dock_widget()
+        self.session.main_window_manager.main_window.removeDockWidget(dock)
+        dock.deleteLater()
+        self.deleteLater()
+
     def build_page(self, main_parent):
         self.flow_page = SmksFlowPage(
             main_parent, self, self._start_oid, self._root_oid
         )
+        self.flow_page.activate_load_last_page()
 
         lo = QtWidgets.QVBoxLayout()
         lo.setContentsMargins(0, 0, 0, 0)

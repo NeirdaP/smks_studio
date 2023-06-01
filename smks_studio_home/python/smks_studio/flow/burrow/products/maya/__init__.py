@@ -169,6 +169,12 @@ class MayaProduct(Product):
                 if r:
                     worker.warning(r)
 
+    def pre_configure_scene(self, job, worker):
+        """
+        Function called right after opening the work
+        """
+        pass
+
     def build(self, job, worker):
         """
         One of the main methods, it is used in the initialisation process/job to build the file.
@@ -184,7 +190,7 @@ class MayaProduct(Product):
         source = self.main_source.get()
         product_file = self.file.path()
 
-        STEPS = 4
+        STEPS = 5
 
         worker.set_progress(0, STEPS, 'Initializing Scene.')
         if source:
@@ -192,12 +198,14 @@ class MayaProduct(Product):
         else:
             maya_assets_module.open_new_scene(product_file, self.get_maya_settings(), worker.message)
 
+        worker.set_progress(1, STEPS, "Pre configure...")
+        self.pre_configure_scene(job, worker)
         worker.set_progress(2, STEPS, 'Processing Scene.')
         self._process_scene(job, worker)
+        worker.set_progress(3, STEPS, 'Post configure...')
+        self.post_configure_scene(job, worker)
 
-        worker.set_progress(1, STEPS, 'Apply Hooks.')
-        self._apply_hooks(job, worker)
-        worker.set_progress(3, STEPS, 'Publishing Scene.')
+        worker.set_progress(4, STEPS, 'Publishing Scene.')
         maya_assets_module.save_scene(product_file, worker.message)
         if job.do_publish.get():
             try:
@@ -208,6 +216,18 @@ class MayaProduct(Product):
                 message = "Initialize Product"
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
+
+    def pre_configure_scene(self, job, worker):
+        """
+        Called after scene is opened, before processing inputs (before _process_scene)
+        """
+        pass
+
+    def post_configure_scene(self, job, worker):
+        """
+        Called after processing inputs  (after _process_scene)
+        """
+        self._apply_hooks(job, worker)
 
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()

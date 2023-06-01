@@ -17,6 +17,7 @@ try:
     import maya.cmds as cmds
     import maya.mel as mel
     import maya.OpenMaya as OpenMaya
+
 except (ImportError, SyntaxError) as e:
     raise
     logging.getLogger("kabaret.smks_studio.maya").exception(
@@ -452,6 +453,7 @@ def save_scene(scene_filename='', messager=None):
             cmds.file(rename=scene_filename)
 
     file_path = scene_filename or cmds.file(q=True, sn=True)
+    clean_maya_covid()
 
     attempt = 0
     while attempt < 3:
@@ -910,6 +912,18 @@ def assert_selection_set_exists(selection_set_name, messager=None):
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
 
+def list_set_content(set_name):
+    sets = cmds.ls(set_name, sets=True, l=True)
+    if not sets:
+        return []
+    try:
+        content = cmds.ls(cmds.sets(sets, q=True), l=True)
+    except ValueError:
+        return []
+    else:
+        return content
+
+
 def filter_set_content(set_name, all_descendants=True, object_types=None):
     """
     Lists all objects in a given set
@@ -919,13 +933,9 @@ def filter_set_content(set_name, all_descendants=True, object_types=None):
     :return: filtered set content (transforms only)
     :rtype: list
     """
-    sets = cmds.ls(set_name, sets=True, l=True)
-    if not sets:
-        return []
-    try:
-        content = cmds.ls(cmds.sets(sets, q=True), l=True)
-    except ValueError:
-        return []
+    content = list_set_content(set_name)
+    if not content:
+        return content
     if not object_types:
         object_types = ["mesh", "camera"]
     content = filter_objects(content, all_descendants, object_types)
@@ -954,8 +964,10 @@ def bake_visibility(objects, start_frame, end_frame):
                 objects_vis[obj]["not_visible"].append(frame)
 
     for obj, vis_data in objects_vis.items():
-        cmds.setKeyframe(obj, t=vis_data["visible"], at="v", v=True)
-        cmds.setKeyframe(obj, t=vis_data["not_visible"], at="v", v=False)
+        if vis_data["visible"]:
+            cmds.setKeyframe(obj, t=vis_data["visible"], at="v", v=True)
+        if vis_data["not_visible"]:
+            cmds.setKeyframe(obj, t=vis_data["not_visible"], at="v", v=False)
 
 
 def bake_visibility_from_hierarchy(objects, start_frame, end_frame):
@@ -1166,7 +1178,7 @@ def filter_objects(content, all_descendants=True, object_types=None):
     if object_types:
         content = [obj for obj in content if
                    cmds.listRelatives(obj, s=True)
-                   and cmds.objectType(cmds.listRelatives(obj, s=True)[0]) in object_types]
+                   and cmds.objectType(cmds.listRelatives(obj, s=True, fullPath=True)[0]) in object_types]
 
     return content
 
@@ -1290,7 +1302,48 @@ def import_files(files_by_namespace, messager=None):
                 import_file(file, namespace=namespace, messager=messager)
 
 
-def merge_alembic(alembic_path, merge_list):
+def match_shapes_namespaces_with_transforms(force=True):
+    """
+    Add namespace to all shapes depending on namespace of their transform
+    Keep in mind that references cannot be renamed
+    :param bool force: when set to True,
+    if the outcome name is already taken by another object,
+    will try to rename this other object first
+    """
+    for shape in cmds.ls("*", type="mesh"):
+        transform = cmds.listRelatives(shape, p=True)
+        if not transform:
+            continue
+        else:
+            transform = transform[0]
+        namespace = ":".join(transform.split(":")[:-1])
+        new_name = "{}:{}".format(namespace, shape.split("|")[-1])
+        if namespace and new_name != shape:
+            try:
+                if cmds.objExists(new_name) and force:
+                    cmds.rename(new_name, new_name + "1")
+                cmds.rename(shape, new_name)
+            except RuntimeError as e:
+                print(e)
+                #  Cannot rename a read only node (such as references)
+                pass
+
+
+def clean_shape_names():
+    """
+    Rename ShapeDeformed to Shape
+    """
+    for shape_deformed in cmds.ls("*Deformed", type="mesh"):
+        original_name = shape_deformed[:-len("Deformed")]
+        if cmds.objExists(original_name) and cmds.objectType(original_name) == "mesh":
+            # If there is another shape with the original name, rename it
+            orig_name = original_name + "Orig"
+            cmds.rename(original_name, orig_name.split("|")[-1])
+
+        cmds.rename(shape_deformed, original_name.split("|")[-1])
+
+
+def merge_alembic(alembic_path, merge_list, worker=None):
     """
     Merges the given alembic to the given objects
     :param str alembic_path: path of the alembic
@@ -1298,47 +1351,21 @@ def merge_alembic(alembic_path, merge_list):
     :return:
     """
     import maya.mel as mel
-
+    import maya.OpenMaya as om
+    if not worker:
+        worker = worker or print_message
     temp_group_name = "alembic_import_tmp"
     temp_node = "temp_alembic_node"
     cmds.createNode("addDoubleLinear", n=temp_node)
     cmds.group(n=temp_group_name, em=True, w=True)
     cmd = 'AbcImport -mode import -reparent "|{}" "{}";'.format(temp_group_name, alembic_path)
 
-    alembic_node = mel.eval(cmd)
+    data_dict = {"transforms": defaultdict(dict),
+                 "connections": defaultdict(dict)}
+    relation_dict = defaultdict(dict)
 
-    plugs = cmds.listConnections(alembic_node, s=False, sh=True, p=True, scn=True)
-    transforms = cmds.listRelatives(temp_group_name, ad=True, type="transform", f=True)
-    data_dict = {"transforms": defaultdict(dict), "connections": defaultdict(dict)}
-
-    # Get all transforms data
-    for transform in transforms:
-        for attr in ("t", "r", "s"):
-            for axis in ("x", "y", "z"):
-                plug = "{}.{}{}".format(transform, attr, axis)
-                # Skip if they have connections from the alembic node
-                if cmds.listConnections(plug, s=True, d=False):
-                    continue
-                value = cmds.getAttr(plug)
-                transform_real_name = transform.split("|")[-1]
-                plug_real_name = plug.split("|")[-1]
-                data_dict["transforms"][transform_real_name][plug_real_name] = value
-
-    # Get all connections from alembic node
-    for destination_plug in plugs:
-        destination_node = destination_plug.split(".")[0].split("|")[-1]
-        source_plug = cmds.listConnections(destination_plug, s=True, d=False, p=True)[0]
-        destination_plug_real_name = destination_plug.split("|")[-1]
-        data_dict["connections"][destination_node][source_plug] = destination_plug_real_name
-
-    # Remove all nodes imported by the alembic
-    # First connect a temp node to the alembic node,
-    # so it's not deleted automatically by Maya cause he has no connection
-    cmds.connectAttr("{}.speed".format(alembic_node), "{}.input1".format(temp_node))
-    cmds.delete(temp_group_name)
-
-    # Now inject data in the target merge_list
     # First we add shapes of meshes from the merge_list (if not already in there)
+
     merge_list_with_shapes = []
     for obj in merge_list:
         merge_list_with_shapes.append(obj)
@@ -1347,6 +1374,124 @@ def merge_alembic(alembic_path, merge_list):
             for shape in shapes:
                 if shape not in merge_list:
                     merge_list_with_shapes.append(shape)
+
+    # We add the current objects contained in the scene from the merge_list in the relation_dict,
+    # they will be the destination
+    # (We add them before importing the alembic, as the names would clash)
+
+    for obj in merge_list_with_shapes:
+        relation_dict[obj]["destination"] = cmds.ls(obj, l=True)[0]
+
+    # Then we import the alembic
+    alembic_node = mel.eval(cmd)
+    alembic_content = cmds.listRelatives(temp_group_name, ad=True, f=True)
+    transforms = [obj for obj in alembic_content if cmds.objectType(obj) == "transform"]
+
+    # We add the imported stuff as the source in the relation dict
+    for obj in alembic_content:
+        relation_dict[obj.split("|")[-1]]["source"] = obj
+
+    # If the imported content of the alembic has no connection with alembic node,
+    # alembic node is not created
+
+    if alembic_node:
+        # Connect a temp node to the alembic node, so it's not deleted automatically
+        # by Maya if it has no more connection at some point in the process
+        cmds.connectAttr("{}.speed".format(alembic_node), "{}.input1".format(temp_node))
+
+        # Get all connections from alembic node
+        plugs = cmds.listConnections(alembic_node, s=False, sh=True, p=True, scn=True)
+
+        for destination_plug in plugs:
+            destination_node = destination_plug.split(".")[0].split("|")[-1]
+            source_plug = cmds.listConnections(destination_plug, s=True, d=False, p=True, scn=True)[0]
+            destination_plug_real_name = destination_plug.split("|")[-1]
+            data_dict["connections"][destination_node][source_plug] = destination_plug_real_name
+
+    # Check for the alembics shapes, if they have no connections in the .inMesh,
+    # connect there .outMesh directly to the source object
+
+    for obj, relation in relation_dict.items():
+        if not relation.get("source") or not cmds.objectType(relation.get("source")) == "mesh":
+            continue
+
+        if relation.get("source") and not cmds.listConnections("{}.inMesh".format(relation["source"])):
+            if not relation.get("destination"):
+                continue
+
+            source = relation["source"]
+            destination = relation["destination"]
+
+            source_shape_name = source
+            destination_shape_name = destination
+
+            source_sel_list = om.MSelectionList()
+            om.MGlobal.getSelectionListByName(source_shape_name, source_sel_list)
+            source_dag_path = om.MDagPath()
+            source_mobject = om.MObject()
+            source_sel_list.getDagPath(0, source_dag_path, source_mobject)
+            source_mesh_node = source_dag_path.node()
+            source_mesh_fn = om.MFnMesh(source_mesh_node)
+            source_points_array = om.MPointArray()
+            source_normal_array = om.MFloatVectorArray()
+            source_mesh_fn.getPoints(source_points_array, om.MSpace.kObject)
+            source_mesh_fn.getNormals(source_normal_array, om.MSpace.kObject)
+
+            destination_sel_list = om.MSelectionList()
+            om.MGlobal.getSelectionListByName(destination_shape_name, destination_sel_list)
+            destination_dag_path = om.MDagPath()
+            destination_mobject = om.MObject()
+            destination_sel_list.getDagPath(0, destination_dag_path, destination_mobject)
+            destination_mesh_node = destination_dag_path.node()
+            destination_mesh_fn = om.MFnMesh(destination_mesh_node)
+            destination_points_array = om.MPointArray()
+            destination_mesh_fn.getPoints(destination_points_array, om.MSpace.kObject)
+
+            if source_points_array.length() != destination_points_array.length():
+                worker.warning("WARNING: Vertex count of alembic is not matching render actor for '{}'"
+                               "You may find unexpected results for this mesh".format(obj))
+            try:
+                destination_mesh_fn.setPoints(source_points_array, om.MSpace.kObject)
+            except RuntimeError as e:
+                worker.log_error("Error occurred with {} when copying vertices: {}".format(obj, e))
+            else:
+                print("Successfully copied normals of '{}'".format(obj))
+            try:
+                destination_mesh_fn.setNormals(source_normal_array, om.MSpace.kObject)
+            except RuntimeError as e:
+                worker.log_error("Error occurred with {} when copying normals: {}".format(obj, e))
+
+            else:
+                print("Successfully copied vertices of '{}'".format(obj))
+
+    # Get all transforms data
+    for transform in transforms:
+        transform_real_name = transform.split("|")[-1]
+        for attr in ("t", "r", "s"):
+            for axis in ("x", "y", "z"):
+                plug = "{}.{}{}".format(transform, attr, axis)
+                # Skip if they have connections from the alembic node
+                if cmds.listConnections(plug, s=True, d=False):
+                    continue
+                value = cmds.getAttr(plug)
+                plug_real_name = plug.split("|")[-1]
+                data_dict["transforms"][transform_real_name][plug_real_name] = value
+
+        # Get Visibility
+        plug = "{}.v".format(transform)
+        if cmds.listConnections(plug, s=True, d=False):
+            continue
+        value = cmds.getAttr(plug)
+        plug_real_name = plug.split("|")[-1]
+        data_dict["transforms"][transform_real_name][plug_real_name] = value
+
+    # Remove all nodes imported by the alembic
+
+    for t in transforms:
+        basename = t.split("|")[-1]
+        cmds.rename(t, basename + "_old")
+
+    cmds.delete(temp_group_name)
 
     for obj in merge_list_with_shapes:
         found = False
@@ -1361,11 +1506,14 @@ def merge_alembic(alembic_path, merge_list):
             found = True
             for source, destination in data_dict["connections"][obj].items():
                 cmds.connectAttr(source, destination, force=True)
-
+                if ".inMesh" in destination:
+                    in_mesh = True
+                print("connected {} to {}".format(source, destination))
         if not found:
             print("{} not found in alembic, skipping".format(obj))
 
-    cmds.delete(temp_node)
+    if cmds.objExists(temp_node):
+        cmds.delete(temp_node)
 
 
 def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=None, group=None):
@@ -1422,8 +1570,8 @@ def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=N
                 descendents = cmds.listRelatives(new_root, allDescendents=True)
                 if descendents:
                     parented += descendents
-            except RuntimeError:
-                pass  #
+            except RuntimeError as e:
+                print("ERROR", e)
         return parented + ls(new_nodes, transforms=False)
     return new_nodes
 
@@ -1629,10 +1777,10 @@ def reference_roots(ref):
     ref_node = ref
     if not ref_node.endswith('RN'):
         ref_node += 'RN'
-
     try:
         return roots_of(cmds.referenceQuery(ref_node, nodes=True, dagPath=True))
-    except RuntimeError:
+    except RuntimeError as e:
+        print("ERROR", e)
         return []
 
 
@@ -1750,6 +1898,7 @@ def import_alembic(file_path, parent=None):
 
     cmds.AbcImport(file_path, fitTimeRange=True, setToStartFrame=True, mode="import",
                    reparent=parent)
+
 
 def import_file(file_path, namespace='', preserve_references=True, parent=None, messager=None):
     from smks_studio.utils.file import compute_smart_path
@@ -2657,6 +2806,10 @@ def get_camera(name, type="camera"):
     return cmds.ls(name, type=type)[0]
 
 
+def get_cameras(name, type="camera"):
+    return cmds.ls(name, type=type)
+
+
 def get_user_cameras():
     cameras = cmds.ls("::*", type="camera")
     return [camera for camera in cameras
@@ -2800,7 +2953,6 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
 
             max_bb = [0, 0, 0, 0, 0, 0]
 
-            print(namespace)
             if not cmds.objExists("{}RN".format(namespace)):
                 messager('%s : cannot find reference node' % namespace)
                 namespaces_list.remove(namespace)
@@ -3079,3 +3231,49 @@ def unload_useless_plugins():
             print("Successfully unloaded {}".format(plugin))
         except RuntimeError:
             print("Cant unload plugin {} as it is still in use".format(plugin))
+
+
+def clean_maya_covid():
+    """
+    https://forums.autodesk.com/t5/maya-forum/saving-file-creates-a-warning-in-chinese-characters/td-p/9731549
+    We are aware of a script that is attempting to clean out a previous malicious code (virus)
+    that was floating around a few months back
+    """
+    import maya.cmds as cmds
+    import os
+
+    script_nodes = cmds.ls("vaccine_gene", type="script")
+    if script_nodes:
+        print("REMOVE VIRUS %s" % script_nodes)
+        cmds.delete(script_nodes)
+
+    script_nodes = cmds.ls("breed_gene", type="script")
+    if script_nodes:
+        print("REMOVE VIRUS %s" % script_nodes)
+        cmds.delete(script_nodes)
+
+    jobs = cmds.scriptJob(lj=True) or []
+    for job in jobs:
+        if "leukocyte.antivirus()" in job:
+            print("REMOVE VIRUS %s" % job)
+            id = job.split(":")[0]
+            if id.isdigit():
+                cmds.scriptJob(k=int(id), f=True)
+
+    user_scripts = os.path.join(cmds.internalVar(userAppDir=True), "scripts")
+    for script in os.listdir(user_scripts):
+        if 'vaccine' in script:
+            script_path = os.path.join(user_scripts, script)
+            print("REMOVE VIRUS %s" % script_path)
+            os.remove(script_path)
+        if script == 'userSetup.py':
+            user_script = os.path.join(user_scripts, script)
+            user_content = []
+            with open(user_script) as fp:
+                for line in fp.readlines():
+                    if 'vaccine' not in line and 'leukocyte' not in line:
+                        user_content.append(line)
+                    else:
+                        print("REMOVE VIRUS %s:%s" % (script, line))
+            with open(user_script, 'w') as fp:
+                fp.writelines(user_content)

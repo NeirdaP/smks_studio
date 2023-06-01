@@ -23,7 +23,7 @@ from smks_studio.utils.flow_utils import ActionMirror
 
 from .mod import Mod
 from .facial import Facial
-from .rig import Setup
+from .rig import Rig
 from .cfx import CFXRig
 from .crowd_setup import CrowdRig
 from .hair import Hair
@@ -661,7 +661,7 @@ class CrowdAsset(SmksObject, FolderMixin):
     """
     Crowd Object for assets
     Contains:
-    - Crowd Setup (smks_studio.flow.organ.project.bank.crowd_setup.CrowdRig)
+    - Crowd Rig (smks_studio.flow.organ.project.bank.crowd_setup.CrowdRig)
     - Crowd Anims (smks_studio.flow.organ.project.bank.crowd_anim.CrowdAnims)
     - Crowd Simulations (smks_studio.flow.organ.project.bank.crowd_asset_fx_map.CrowdAssetFXMap)
     """
@@ -778,13 +778,13 @@ class Asset(SmksObject, FolderMixin):
     comment = flow.Param('')
 
     mod = flow.Child(Mod)
-    setup = flow.Child(Setup)
+    rig = flow.Child(Rig)
     fx_setup = flow.Child(FXRig)
     crowd = flow.Child(CrowdAsset).ui(label="Crowd")
 
     # Maybe create an "Open scene group" by using with flow.group
     open_mod = flow.Child(OpenModMirrorAction).ui(hidden=True, label="Open Modelisation")
-    open_setup = flow.Child(OpenRigMirrorAction).ui(hidden=True, label="Open Setup")
+    open_setup = flow.Child(OpenRigMirrorAction).ui(hidden=True, label="Open Rig")
 
     with flow.group("Actors"):
         shad_anim = flow.Child(ShadAnim)
@@ -1106,7 +1106,7 @@ class MakeCameraJob(MayaLocalJob):
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(0, 5, "Init Scene")
 
-        setup_scene = self._cam.setup.scene
+        setup_scene = self._cam.rig.scene
         maya_settings = self.get_maya_settings()
         cam_name = "camera"
 

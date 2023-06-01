@@ -62,6 +62,7 @@ class MayaEditor(AbstractEditor):
     
     LABEL = 'Maya'
     EDITOR_NAME = 'Maya'
+    ICON = 'maya'
 
     @classmethod
     def accepts_extension(cls, extension):

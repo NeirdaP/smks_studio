@@ -3,6 +3,7 @@ from __future__ import absolute_import
 import os
 
 import kabaret.flow as flow
+from qtpy import QtCore
 
 import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
 from smks_kabaret.flow import SmksAction
@@ -810,16 +811,44 @@ class SetStatusToWipAction(SmksAction):
         self._context.status.set(self.root().project().admin.task_statuses.work_in_progress.get().upper())
 
 
+class SanityChecksAction(SmksAction):
+    ICON = "check"
+    _context = flow.Parent()
+    _work = flow.Parent(2)
+
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+        from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
+        from smks_studio.flow.common.action import sanity_check_model as SCModel
+        from smks_studio.flow.common.action import sanity_check_view as SCView
+
+        self.maya_window = find_main_window()
+        self.SCView = SCView
+        self.to_check = SCModel.filtered_check_list(self._work.get_sanity_check())
+        self.sanity_ui = None
+
+    def run(self, button):
+        self.sanity_ui = self.SCView.SanityUI(self.to_check, self.maya_window)
+
+        self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
+        self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
+        self.sanity_ui.run_checks.clicked.connect(self.sanity_ui.check)
+        self.sanity_ui.reset_checks.clicked.connect(self.sanity_ui.reset)
+
+        self.sanity_ui.show()
+
+
 class MayaContext(flow.Object):
     _work = flow.Parent()
     ICON = 'maya_tools'
 
     _parent = flow.Parent()  # type: Task|Work
     status = SmksRelative().ui(hidden=True)
-    init_settings = flow.Child(InitMayaSettings)
+    # init_settings = flow.Child(InitMayaSettings)
     library = flow.Child(MayaLibraryView).ui(hidden=True)
-    open_library = flow.Child(OpenLibraryBrowserAction)
+    # open_library = flow.Child(OpenLibraryBrowserAction)
     supa_save = flow.Child(MayaSupaSaveClientAction)
+    sanity_checks = flow.Child(SanityChecksAction)
 
     def get_child_relative_oid(self, relation):
         if relation is MayaContext.status:
@@ -895,22 +924,38 @@ class AddToRenderActorAction(AddToSelectionSetAction):
         return self._scene.asset.get_render_actor_set_name()
 
 
+class AddToModOutputAction(AddToSelectionSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_mod_output_set_name()
+
+
+class AddToBakeOutputAction(AddToSelectionSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_bake_output_set_name()
+
+
 class AddToBKSNAction(AddToSelectionSetAction):
 
     def get_selection_set_name(self):
         return self._scene.asset.get_bksn_set_name()
 
 
-class AddToPoseOutputAction(AddToSelectionSetAction):
+class AddToPosingOutputAction(AddToSelectionSetAction):
 
     def get_selection_set_name(self):
-        return self._scene.asset.get_pose_output_set_name()
+        return self._scene.asset.get_posing_output_set_name()
 
 
 class AddToAdditionalOutputAction(AddToSelectionSetAction):
 
     def get_selection_set_name(self):
         return self._scene.asset.get_additional_output_set_name()
+
+
+class AddToAdditionalAnimOutputAction(AddToSelectionSetAction):
+    def get_selection_set_name(self):
+        from smks_studio.flow.burrow.products.maya.baked import AdditionalAnimOutput
+        return AdditionalAnimOutput.SET_NAME
 
 
 class RemoveFromSetAction(SmksAction):
@@ -933,9 +978,21 @@ class RemoveFromSetAction(SmksAction):
         raise NotImplementedError()
 
 
+class RemoveFromAdditionalAnimOutputAction(RemoveFromSetAction):
+
+    def get_selection_set_name(self):
+        from smks_studio.flow.burrow.products.maya.baked import AdditionalAnimOutput
+        return AdditionalAnimOutput.SET_NAME
+
+
 class RemoveFromRenderActorAction(RemoveFromSetAction):
     def get_selection_set_name(self):
         return self._scene.asset.get_render_actor_set_name()
+
+
+class RemoveFromBakeOutputAction(RemoveFromSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_bake_output_set_name()
 
 
 class RemoveFromBKSNAction(RemoveFromSetAction):
@@ -944,17 +1001,21 @@ class RemoveFromBKSNAction(RemoveFromSetAction):
         return self._scene.asset.get_bksn_set_name()
 
 
+class RemoveFromModOutputAction(RemoveFromSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_mod_output_set_name()
+
+
 class RemoveFromAdditionalOutput(RemoveFromSetAction):
 
     def get_selection_set_name(self):
         return self._scene.asset.get_additional_output_set_name()
 
 
-class RemoveFromPoseOutputAction(RemoveFromSetAction):
+class RemoveFromPosingOutputAction(RemoveFromSetAction):
 
     def get_selection_set_name(self):
-        return self._scene.asset.get_pose_output_set_name()
-
+        return self._scene.asset.get_posing_output_set_name()
 
 
 class AddToStaticBKSNAction(flow.Action):
@@ -1291,6 +1352,8 @@ class ExportVRayAttributesToAsset(flow.Action):
 
 
 class UseCurrentSceneAsWorkAction(flow.Action):
+
+    ICON = "reset"
     CANCEL, OK = "No Don't Do That !", "Yes I Want !"
 
     def needs_dialog(self):
@@ -1327,16 +1390,16 @@ class PlayBlastPlayMovAction(QuickTime):
         return button
 
 
-class CreateAdditionalBksnClientAction(flow.Action):
+class CreateAdditionalAnimOutputAction(flow.Action):
     ICON = 'selection_set'
 
     def get_buttons(self):
-        self.message.set('This will create the ADDITIONAL_BKSN selection set if needed.')
+        self.message.set("This will create the additional_anim_output selection set if needed.")
         return ['Go']
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
-        rigging_anim.create_additional_bksn()
+        rigging_anim.create_additional_anim_output()
 
 
 class ShowPlayBlastManager(flow.Action):

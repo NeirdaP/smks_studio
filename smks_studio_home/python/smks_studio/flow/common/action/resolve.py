@@ -51,16 +51,15 @@ class ResolveEdit(EditAction):
         env_dict = super(ResolveEdit, self).get_environment_dict(button, for_rendering)
 
         resolve_scripts_dir = find_resolve_data_directory(os.path.join("Fusion", "Scripts"), create=True)
-        environ = os.environ.copy()
 
-        PYTHONPATHS = environ.get('PYTHONPATH', '').split(';')
-        PYTHONPATHS = [path for path in PYTHONPATHS if "Python" not in path] \
-                      + [os.path.dirname(smks_studio.__file__)]
-        environ['PYTHONPATH'] = ';'.join(PYTHONPATHS)
+        PYTHONPATHS = env_dict.get('PYTHONPATH', '').split(';')
+        PYTHONPATHS = [path for path in PYTHONPATHS if "python" not in path.lower()] \
+                      + [os.path.abspath("{}/../..".format(smks_studio.__file__))]
+        env_dict['PYTHONPATH'] = ';'.join(PYTHONPATHS)
 
         script_installed = False
         for python36 in (
-            os.path.join(environ["LOCALAPPDATA"], "Programs", "Python", "Python36"),
+            os.path.join(env_dict["LOCALAPPDATA"], "Programs", "Python", "Python36"),
             os.path.join("C:\\", "Python36")
         ):
             try:
@@ -70,7 +69,7 @@ class ResolveEdit(EditAction):
             except (subprocess.CalledProcessError, FileNotFoundError) as e:
                 print("loul", e)
             else:
-                environ['PATH'] += ';' + python36
+                env_dict['PATH'] += ';' + python36
 
                 startup_content = """fu:Execute([[!Py: import %(module)s\n%(module)s.main()\n]])"""\
                                   % {"module": startup.__name__}
