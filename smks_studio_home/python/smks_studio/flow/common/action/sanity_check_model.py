@@ -154,7 +154,7 @@ def sets_output_fnc():
 def is_a_mesh(name):
     all_mesh = cmds.ls(type="mesh")
     for mesh in all_mesh:
-        if name + "Shape" == mesh:
+        if name == mesh:
             return True
     return False
 
