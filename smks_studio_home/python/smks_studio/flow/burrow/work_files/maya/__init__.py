@@ -564,16 +564,19 @@ class MayaWork(Work):
         List of all sanity check
         """
         return ["Sets Output",
+                "Sets Output Content",
                 "Homonyms",
                 "Shapes Names",
-                "Hierarchy",
                 "Root Group",
-                "UVs Exists",
-                "UVs Cross UDIM",
+                "Hierarchy",
                 "Triangles",
                 "Ngons",
                 "Stars",
                 "Intermediate Shapes",
+                "Ghost Shapes",
+                "UVs Exists",
+                "UVs Cross UDIM",
+                "Overlapping UV",
                 "Controllers",
                 "Rotate Order"]
 
