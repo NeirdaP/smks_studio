@@ -115,11 +115,11 @@ def get_set_output_content(mode: str = "shapes") -> list:
     shapes_in_scene = list()
 
     for obj in obj_in_scene:
-        if cmds.listRelatives(obj, shapes=True) is not None and \
+        if cmds.listRelatives(obj, type="mesh") is not None and \
                 cmds.sets(obj, isMember=selection_set[0]):
             shape_path = "{obj}|{shape}".format(
                 obj=obj,
-                shape=cmds.listRelatives(obj, shapes=True)[0]
+                shape=cmds.listRelatives(obj, type="mesh")[0]
             )
             if cmds.listConnections(shape_path, connections=True) is not None:
                 shapes_in_scene.append(shape_path)
