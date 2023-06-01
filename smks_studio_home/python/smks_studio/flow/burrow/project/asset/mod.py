@@ -323,6 +323,8 @@ class MayaSubstanceFBX(MayaSmoothedModAlembic):
 
     def export(self):
         import maya.cmds as cmds
+        import maya.mel as mel
+
         cmds.loadPlugin("fbxmaya.dll", quiet=True)
 
         objects = self.get_objects_to_export()
@@ -330,7 +332,7 @@ class MayaSubstanceFBX(MayaSmoothedModAlembic):
 
         if objects:
             cmds.select(objects, replace=True)
-            cmds.file(product_file, type="FBX export", force=True, exportSelected=True, pr=True)
+            mel.eval('FBXExport -f "{}" -s'.format(product_file))
 
 
 class UpdateInputsAction(SmksAction):
