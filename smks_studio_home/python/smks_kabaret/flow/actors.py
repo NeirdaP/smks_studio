@@ -314,9 +314,9 @@ class Get_Object_UI(Cmd):
         parent = o._mng.parent
         root = o.root()
         if (
-            parent is None                          # means o is a Root
-            or parent is root                       # means o is a Project
-            or isinstance(parent, flow.MAP_TYPES)   # means o is a Mapped Item
+                parent is None  # means o is a Root
+                or parent is root  # means o is a Project
+                or isinstance(parent, flow.MAP_TYPES)  # means o is a Mapped Item
         ):
             # Those object have no parent relation
             # so there is no default ui values:
@@ -610,14 +610,15 @@ class CreateBurrowProjectAction(CreateProjectAction):
             project.initialize_project()
         if self.initialize_kitsu.get():
             project.admin.production_tracker.init_default_kitsu_project()
-        for item in project.environments.get_environment("Maya").mapped_items():
-            item.version = self.maya_version
-        for item in project.environments.get_environment("Nuke").mapped_items():
-            item.version = self.maya_version
-        project.settings.image.frame_rate = self.frame_rate
-        project.settings.image.width = self.width
-        project.settings.image.height = self.height
-        project.admin.home_settings.thumbnail = self.thumbnail
+        for env in project.environments.environments.mapped_items():
+            if env.ICON == "Maya":
+                env.get_environment("Maya").version = self.maya_version
+            if env.ICON == "Nuke":
+                env.get_environment("Maya").version = self.nuke_version
+        project.frame_rate = self.frame_rate
+        project.image_width = self.width
+        project.image_height = self.height
+        project.thumbnail = self.thumbnail
 
     def get_buttons(self):
         self.message.set("Create a new Project of type \"Burrow\"")
@@ -778,8 +779,8 @@ class SmksHome(flow.Object):
 
     back = flow.Child(flow.Action).ui(hidden=True)
     switch_display = flow.Child(SwitchDisplayAction)
-    create_burrow_project = flow.Child(CreateBurrowProjectAction)\
-        .ui(label="Create Project")   # type: CreateBurrowProjectAction
+    create_burrow_project = flow.Child(CreateBurrowProjectAction) \
+        .ui(label="Create Project")  # type: CreateBurrowProjectAction
     # progress_bar = flow.Child(SmksProgressBar())
     go_to_users = flow.Child(GoToUsersAction).ui(label="Users")
     go_to_workspace = flow.Child(GoToCurrentUser)
@@ -977,7 +978,6 @@ class SmksFlow(Flow):
         return self._project_list_value_store.set_hash_key(
             'ProjectSettings', project_name, current_settings
         )
-
 
     def remove_project(self, project_name):
         """
