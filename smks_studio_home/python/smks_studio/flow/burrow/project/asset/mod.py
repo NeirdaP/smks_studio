@@ -286,8 +286,12 @@ class MayaModAlembic(MayaAlembicBaked):
         return self.get_asset().get_mod_output_set_name()
 
 
-class MayaSmoothedModAlembic(MayaModAlembic):
+class MayaSmoothedModFBX(MayaModAlembic):
     TYPENAME = "SmoothedModOutput"
+
+    def _injection_provider(self, slot_name, default_type):
+        from smks_studio.flow.common.file.fbx import FBXScene
+        return FBXScene
 
     def pre_configure_scene(self, job, worker):
         super().pre_configure_scene(job, worker)
@@ -308,15 +312,11 @@ class MayaSmoothedModAlembic(MayaModAlembic):
                 ps=0.1, ro=1, ch=1)
 
 
-class MayaSubstanceFBX(MayaSmoothedModAlembic):
+class MayaSubstanceFBX(MayaSmoothedModFBX):
     TYPENAME = "SubstanceOutput"
     SET_SUFFIX = "_substance_output"
 
     selection_set_name = flow.Param("")
-
-    def _injection_provider(self, slot_name, default_type):
-        from smks_studio.flow.common.file.fbx import FBXScene
-        return FBXScene
 
     def get_export_set_name(self):
         return self.selection_set_name.get()
@@ -470,7 +470,7 @@ class ModTask(AssetProductTask):
         return MayaModWork
 
     def available_product_types(self):
-        return [MayaModAlembic, MayaSmoothedModAlembic, MayaSubstanceFBX]
+        return [MayaModAlembic, MayaSmoothedModFBX, MayaSubstanceFBX]
 
     def get_default_product_type(self):
         return MayaModAlembic
@@ -480,5 +480,5 @@ class ModTask(AssetProductTask):
 
         if isinstance(product, MayaWork) or isinstance(product, BlenderWork):
             self.ensure_product_from_work(product, MayaModAlembic, strict=True)
-            self.ensure_product_from_work(product, MayaSmoothedModAlembic, strict=True)
+            self.ensure_product_from_work(product, MayaSmoothedModFBX, strict=True)
 
