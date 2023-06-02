@@ -11,7 +11,7 @@ from smks_studio.utils.python import get_call_script
 
 from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
     ShadersList, ImagesList, ImportFileAction
-from smks_kabaret.flow import SmksRelative
+from smks_kabaret.flow import SmksRelative, SmksObject
 
 
 def nuke_supa_save(publish_action, publish_message_value, also_validate):
@@ -259,7 +259,7 @@ class NukeLibraryView(LibraryView):
         return [cat for cat in categories if cat['id'] not in (ModelsList.CATEGORY, ShadersList.CATEGORY)]
 
 
-class NukeContextTools(flow.Object):
+class NukeContextTools(SmksObject):
     _work = flow.Parent()
     _task = flow.Parent(4)
 

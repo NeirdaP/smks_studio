@@ -516,6 +516,8 @@ class SmksDialogView(FlowDialogView):
             self.flow_page.form.hide()
         else:
             self.flow_page.form.show()
+            self.flow_page.form.header().setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeToContents)
+            self.flow_page.form.header().setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
 
         size = self.flow_page.sizeHint()  # type: QtCore.QSize
         desktop = QtWidgets.QApplication.desktop()
@@ -525,7 +527,7 @@ class SmksDialogView(FlowDialogView):
 
         margins = self.layout().contentsMargins()
         size.setWidth(min(size.width()+margins.left()+margins.right(), desktop_width*0.5))
-        size.setHeight(min(size.height()+margins.top()+margins.bottom()+20, desktop_height*0.5))
+        size.setHeight(min(size.height()+margins.top()+margins.bottom()+20, desktop_height*0.7))
 
         self.resize(size)
         if self._position.isNull():
@@ -560,6 +562,7 @@ class SmksFlowView(FlowView):
     def __init__(self, session, view_id=None, hidden=False, area=None, oid=None, root_oid=None):
         self._cautioned = False
         super(SmksFlowView, self).__init__(session, view_id, hidden, area, oid, root_oid)
+        self.flow_page.form.form_building_ended.connect(self.fitSize)
 
     def build_top(self, top_parent, top_layout, header_parent, header_layout):
         super(SmksFlowView, self).build_top(top_parent, top_layout, header_parent, header_layout)
@@ -570,6 +573,15 @@ class SmksFlowView(FlowView):
         self.show_menu_action.setCheckable(True)
         self.addAction(self.show_menu_action)
         self.show_menu_action.toggled[bool].connect(self.menubar.setVisible)
+
+    def fitSize(self):
+        if not self.flow_page.form.invisibleRootItem().childCount():
+            self.flow_page.form.hide()
+        else:
+            self.flow_page.form.show()
+
+        self.flow_page.form.resizeColumnToContents(1)
+        self.flow_page.form.resizeColumnToContents(0)
 
     def add_header_tool(self, tool_id, label, tooltip, f):
         pass

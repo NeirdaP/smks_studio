@@ -6,12 +6,6 @@ from kabaret.app.ui.gui.widgets.editors import editor_factory
 from kabaret.app.ui.gui.widgets.main_window import MainWindowManager, MainWindow
 from kabaret.app.ui.gui.styles import StylesManager
 
-from .editors.path_editor import PathEditor
-from .editors.smks_choice_editor import SmksChoiceEditor
-from .editors.smks_bool_editor import SmksBoolEditor
-from .editors.smks_python_value_editor import SmksPythonValueEditor
-from .editors.select_editor import SelectEditor
-
 from .subtitlebar import SmksTitleBar
 
 
@@ -61,6 +55,13 @@ class SmksWindowManager(MainWindowManager):
         return manager
 
     def __init__(self, session, main_window, embed_mode=False):
+        from .editors.path_editor import PathEditor
+        from .editors.smks_choice_editor import SmksChoiceEditor
+        from .editors.smks_multi_choice_editor import SmksMultiChoiceEditor
+        from .editors.smks_bool_editor import SmksBoolEditor
+        from .editors.smks_python_value_editor import SmksPythonValueEditor
+        from .editors.select_editor import SelectEditor
+
         super(SmksWindowManager, self).__init__(session, main_window, embed_mode)
         self._tbs = []
 
@@ -80,6 +81,7 @@ class SmksWindowManager(MainWindowManager):
         editor_factory().register_editor_type(SmksPythonValueEditor)
         editor_factory().register_editor_type(PathEditor)
         editor_factory().register_editor_type(SmksChoiceEditor)
+        editor_factory().register_editor_type(SmksMultiChoiceEditor)
         editor_factory().register_editor_type(SmksBoolEditor)
         editor_factory().register_editor_type(SelectEditor)
 

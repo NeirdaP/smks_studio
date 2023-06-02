@@ -21,6 +21,7 @@ from kabaret.app.ui.view import ViewMixin
 from smks_kabaret.flow.actors import SmksFlow
 from smks_kabaret.app.ui.gui.widgets.main_window import SmksWindowManager
 from smks_kabaret.app.ui.gui.widgets.flow.flow_view import SmksFlowPage
+from smks_studio.utils.python import rreload
 
 _SESSION = None
 _CONTEXT_OID = None
@@ -202,7 +203,24 @@ class SmksNukeSession(KabaretSession):
         if context_oid:
             self.kabaret_context = self.get_actor('Flow').get_object(context_oid)
 
+    def reload_kabaret(self):
+        global _SESSION
+        import smks_studio.flow
+        from kabaret.app.ui.gui.widgets import editors
+        import smks_kabaret.app.ui.gui.widgets.flow as k_widgets
+        import smks_kabaret.app.ui.gui.widgets.editors as smks_editors
+
+        editors._FACTORY = None
+        self.cmds.Flow.flush_projects()
+        rreload(k_widgets)
+        rreload(smks_editors)
+        rreload(smks_studio.flow)
+        self.main_window_manager = NukeWindowManager(self)
+        set_context_oid(os.environ.get('KABARET_CONTEXT_OID'))
+
     def show_kabaret_context(self):
+
+        self.reload_kabaret()
         widget = "__import__('smks_studio.flow.common.dcc_scripts.nuke.config.ui', {}, {}, ['ui']).FlowContextPanel"
         name = 'Kabaret Context Tools'
         id = 'com.supamonks.kabaret.nuke.FlowContextPanel'

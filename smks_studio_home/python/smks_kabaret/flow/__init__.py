@@ -538,7 +538,6 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
             icon=button_icon
         )
 
-
     def __init__(self, parent, name):
         super(SmksAction, self).__init__(parent, name)
         self._logger = None
@@ -605,6 +604,9 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         from smks_kabaret.flow.user import UserType
 
         if context and "sub" in context.rsplit('.', 1)[-1]:
+            return False
+
+        if context and ">" in context:  # disable value actions displayed in parents
             return False
 
         if self.USER_RESTRICTION:

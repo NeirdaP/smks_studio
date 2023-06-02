@@ -4,10 +4,11 @@ Nuke Work classes
 import os
 import contextlib
 import os
+import time
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksRelative
+from smks_kabaret.flow import SmksRelative, SmksAction
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
 from smks_studio.flow.common.dispatcher import submit as dispatcher_submit
@@ -45,11 +46,9 @@ class FakeNukeWorker(FakeWorker):
     pass
 
 
-class UpdateNukeRenderNodeNamesAction(flow.Action):
+class UpdateNukeRenderNodeNamesAction(SmksAction):
+    ICON = "update"
     _node_names_value = flow.Parent()
-
-    def needs_dialog(self):
-        return False
 
     def run(self, button):
         self._node_names_value.update_choices()
@@ -88,13 +87,12 @@ class AddNukeRenderNodeNameAction(flow.Action):
 
 
 class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
+    DEFAULT_EDITOR = "smks_multichoice"
     STRICT_CHOICES = False
 
     _work = flow.Parent(4)
 
-    update_list = flow.Child(UpdateNukeRenderNodeNamesAction)
-    reset_list = flow.Child(ResetNukeRenderNodeNamesAction).ui(label='Use Default')
-    add_node_name = flow.Child(AddNukeRenderNodeNameAction)
+    update_list = flow.Child(UpdateNukeRenderNodeNamesAction).ui(label="", tooltip="Update Write nodes from Nuke file")
 
     @classmethod
     def get_default(cls):
@@ -103,6 +101,7 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
     def __init__(self, *args, **kwargs):
         super(NukeRenderNodeNamesSettingsValue, self).__init__(*args, **kwargs)
         self._choices = None
+        self._last_update = 0
 
     def reset(self):
         self.set([])
@@ -114,12 +113,16 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
         return value
 
     def choices(self):
-        if self._choices is None:
-            self.update_choices()
+        self.update_choices()
         return self._choices
 
     def update_choices(self):
+        from smks_studio.utils.file import file_modification_date
+
         script = self._work.file_path()
+        if file_modification_date(script) < self._last_update:
+            return
+        self._last_update = time.time()
         if os.path.isfile(script):
             with open(script, 'rb') as fh:
                 lines = fh.readlines()
@@ -223,7 +226,7 @@ You can change the following Job parameters:
     """
 
     job_settings = flow.Child(NukeJobSettingsGroup)
-    render_settings = flow.Child(NukeRenderSettingsGroup)
+    render_settings = flow.Child(NukeRenderSettingsGroup).ui(expanded=True)
 
     sequence_settings = flow.Child(CompSequenceSettings)
     image_settings = flow.Child(ImageSettingsGroup)

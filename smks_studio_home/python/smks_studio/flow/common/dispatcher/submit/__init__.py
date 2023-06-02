@@ -33,6 +33,10 @@ class UseDefaultValueAction(SmksAction):
     def __init__(self, *args, **kwargs):
         super(UseDefaultValueAction, self).__init__(*args, **kwargs)
 
+    # def allow_context(self, context):
+    #     allowed = super(UseDefaultValueAction, self).allow_context()
+    #     return allowed and self._value.has_default()
+
     def needs_dialog(self):
         return False
 
@@ -243,7 +247,8 @@ class CustomFramesValue(MontageValue):
         return frames
 
 
-class UpdatePoolsAction(flow.Action):
+class UpdatePoolsAction(SmksAction):
+    ICON = "update"
     _pool_value = flow.Parent()
 
     def needs_dialog(self):
@@ -261,7 +266,7 @@ class PoolValue(flow.values.MultiChoiceValue):
     STRICT_CHOICES = False
     POOL_LIST = None
 
-    update = flow.Child(UpdatePoolsAction)
+    update = flow.Child(UpdatePoolsAction).ui(label="", tooltip="Update pools from dispatcher")
 
     def __init__(self, parent, value):
         from ..deadline import Deadline
@@ -587,6 +592,8 @@ class SubmitAction(Dispatcher_MIXIN, SmksAction):
         self._dispatcher_group.jobs.touch()
         if job_ids:
             job_paths = self._dispatcher_group.get_dispatcher().get_jobs_paths(job_ids)
+
+            self.logger.debug("Jobs submitted: {}".format(job_paths))
             job_paths = [path.rsplit('/', 1)[-1] for path in job_paths]
             if ')' in job_paths[0]:
                 job_paths = [
