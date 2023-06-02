@@ -605,6 +605,7 @@ class CreateBurrowProjectAction(CreateProjectAction):
         return flow.get_project_root(self.project_name.get()).project()
 
     def _init_process(self, project):
+        # Initialize with the values given by the user
         project.store.set(self.projects_store.get())
         if self.initialize_project.get():
             project.initialize_project()
@@ -615,10 +616,15 @@ class CreateBurrowProjectAction(CreateProjectAction):
                 env.get_environment("Maya").version = self.maya_version
             if env.ICON == "Nuke":
                 env.get_environment("Maya").version = self.nuke_version
-        project.frame_rate = self.frame_rate
-        project.image_width = self.width
-        project.image_height = self.height
-        project.thumbnail = self.thumbnail
+        project.get_settings().image.frame_rate.set(self.frame_rate.get())
+        project.get_settings().image.width.set(self.width.get())
+        project.get_settings().image.height.set(self.height.get())
+        project.admin.home_settings.thumbnail.set(self.thumbnail.get())
+        # Define the user as project user
+        current_user = self.root().session().cmds.Flow.current_user()
+        self.root().session().cmds.Flow.assign_user_project(
+            current_user['name'], self._project.name()
+        )
 
     def get_buttons(self):
         self.message.set("Create a new Project of type \"Burrow\"")
