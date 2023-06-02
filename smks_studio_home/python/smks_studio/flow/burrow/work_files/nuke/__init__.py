@@ -106,12 +106,6 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
     def reset(self):
         self.set([])
 
-    def get(self):
-        value = super(NukeRenderNodeNamesSettingsValue, self).get()
-        if not value:
-            return self.choices()
-        return value
-
     def choices(self):
         self.update_choices()
         return self._choices
@@ -157,6 +151,10 @@ class NukeRenderSettingsGroup(dispatcher_submit.DispatcherSettingsGroup):
     def reset(self):
         self.render_node_names.set(NukeRenderNodeNamesSettingsValue.get_default())
         self.all_in_one.set(False)
+
+    def check_parameters(self):
+        if not self.render_node_names.get():
+            raise RuntimeError("Please select at least one Render Node")
 
     def default_namespace(self):
         return "render"

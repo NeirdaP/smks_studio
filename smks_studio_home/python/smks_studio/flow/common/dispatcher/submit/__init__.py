@@ -373,6 +373,12 @@ class DispatcherSettingsGroup(SmksObject):
         """
         return ""
 
+    def check_parameters(self):
+        """
+        raise an error if a parameters is not correctly filled
+        """
+        pass
+
     def as_dict(self, namespace=None):
         if not self._parameters:
             self._parameters = self.parameters()
@@ -667,7 +673,23 @@ class SubmitRenderAction(SubmitAction):
         if render_object and self.publish_n_validate.get():
             render_object.do_publish("Auto Publish Before Rendering", True)
             render_object.touch()
-        return super().run(button)
+        try:
+            self.check_parameters()
+        except Exception as e:
+            self.set_error_message(str(e))
+            return self.get_result(close=False)
+        return super(SubmitRenderAction, self).run(button)
+
+    def check_parameters(self):
+        parameters = dict()
+        errors = []
+        for rel in self._mng.relations():
+            if isinstance(rel, flow.Child) and issubclass(rel.related_type, DispatcherSettingsGroup):
+                try:
+                    rel.get_related(self).check_parameters()
+                except Exception as e:
+                    errors.append(str(e))
+        raise RuntimeError('\n'.join(errors))
 
     def as_dict(self):
         settings_dict = super().as_dict()
