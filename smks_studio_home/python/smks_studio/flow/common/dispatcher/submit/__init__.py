@@ -689,7 +689,8 @@ class SubmitRenderAction(SubmitAction):
                     rel.get_related(self).check_parameters()
                 except Exception as e:
                     errors.append(str(e))
-        raise RuntimeError('\n'.join(errors))
+        if errors:
+            raise RuntimeError('\n'.join(errors))
 
     def as_dict(self):
         settings_dict = super().as_dict()
