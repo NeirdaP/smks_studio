@@ -1543,10 +1543,10 @@ class ConversionPreset(flow.values.ChoiceValue):
         try:
             admin = self.root().project().admin
             return admin.conversion_presets.get_mapped(self.get())
-        except AttributeError:
+        except (AttributeError, flow.MappedNameError):
             try:
                 return self.root().project().conversion_presets.get_mapped(self.get())
-            except AttributeError:
+            except (AttributeError, flow.MappedNameError):
                 pass
         return None
 
