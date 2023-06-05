@@ -119,7 +119,7 @@ class SmksMessageBox(QtWidgets.QDialog):
         height = 25 + detail_size.height() + text_size.height()
         if '<ul>' in message:
             width += 50
-            height += 50
+            height += 75
         size.setWidth(width)
         size.setHeight(height)
 

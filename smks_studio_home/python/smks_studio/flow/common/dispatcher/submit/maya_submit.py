@@ -80,7 +80,7 @@ class SubmitMayaRenderAction(SubmitRenderAction):
     job_settings = flow.Child(RenderJobSettingsGroup)  # type: RenderJobSettingsGroup
     sequence_settings = flow.Child(SequenceSettingsGroup)  # type: SequenceSettingsGroup
     image_settings = flow.Child(ImageSettingsGroup)  # type: ImageSettingsGroup
-    render_settings = flow.Child(RenderSettingsGroup)  # type: RenderSettingsGroup
+    render_settings = flow.Child(RenderSettingsGroup).ui(expanded=True)  # type: RenderSettingsGroup
 
 
 class MayaRenderSubmitGroup(DispatcherSubmitGroup):
