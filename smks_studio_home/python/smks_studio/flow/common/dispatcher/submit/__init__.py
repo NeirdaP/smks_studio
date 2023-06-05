@@ -681,7 +681,6 @@ class SubmitRenderAction(SubmitAction):
         return super(SubmitRenderAction, self).run(button)
 
     def check_parameters(self):
-        parameters = dict()
         errors = []
         for rel in self._mng.relations():
             if isinstance(rel, flow.Child) and issubclass(rel.related_type, DispatcherSettingsGroup):

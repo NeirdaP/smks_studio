@@ -4,7 +4,7 @@
 from qtpy import QtWidgets, QtCore
 
 
-class MessageBox(QtWidgets.QDialog):
+class SmksMessageBox(QtWidgets.QDialog):
 
     def __init__(self, *args, **kwargs):
         parent = None
@@ -22,7 +22,7 @@ class MessageBox(QtWidgets.QDialog):
             buttons = kwargs.get('buttons', QtWidgets.QMessageBox.Ok)
         parent = kwargs.get('parent', parent)
 
-        super(MessageBox, self).__init__(parent)
+        super(SmksMessageBox, self).__init__(parent)
 
         self._original_pos = QtCore.QPoint()
         self._lock_move = True
@@ -114,11 +114,14 @@ class MessageBox(QtWidgets.QDialog):
         text_size = self.message_lbl.sizeHint()
 
         size = QtCore.QSize()
-        size.setHeight(25 + detail_size.height() + text_size.height())
+
         width = 25 + max(detail_size.width(), text_size.width())
+        height = 25 + detail_size.height() + text_size.height()
         if '<ul>' in message:
             width += 50
+            height += 50
         size.setWidth(width)
+        size.setHeight(height)
 
         if self._original_pos.isNull() or self.pos() == self._original_pos:
             self._lock_move = True
@@ -142,13 +145,13 @@ class MessageBox(QtWidgets.QDialog):
         self.resize(size)
 
     def resizeEvent(self, e):
-        super(MessageBox, self).resizeEvent(e)
+        super(SmksMessageBox, self).resizeEvent(e)
         #  30 is an arbitrary number for scrollbar with
         self.message_lbl.setMinimumWidth(self._scroll_area.width()-30)
         self.message_lbl.setMaximumWidth(self._scroll_area.width()*1.1)
 
     def moveEvent(self, event):
-        super(MessageBox, self).moveEvent(event)
+        super(SmksMessageBox, self).moveEvent(event)
 
     def update_text(self):
         message = "<style>" \
@@ -184,14 +187,14 @@ class MessageBox(QtWidgets.QDialog):
         return self.message_lbl.text()
 
     def showEvent(self, event):
-        super(MessageBox, self).showEvent(event)
+        super(SmksMessageBox, self).showEvent(event)
         self.auto_size()
         self._original_pos = self.pos()
         self._lock_move = False
 
     def exec_(self):
         self.setResult(self.Rejected)
-        return super(MessageBox, self).exec_()
+        return super(SmksMessageBox, self).exec_()
 
     def setStandardButtons(self, buttons):
         self._message_box.setStandardButtons(buttons)

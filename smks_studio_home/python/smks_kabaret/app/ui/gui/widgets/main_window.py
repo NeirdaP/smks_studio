@@ -94,9 +94,9 @@ class SmksWindowManager(MainWindowManager):
         return dock
 
     def make_message_box(self):
-        from qt_utils.message_box import MessageBox
+        from qt_utils.message_box import SmksMessageBox
 
-        dialog = MessageBox(self.main_window)
+        dialog = SmksMessageBox(self.main_window)
         dialog.setStandardButtons(QtWidgets.QMessageBox.Ok)
         StylesManager.get().apply_default_style(dialog)
         return dialog
