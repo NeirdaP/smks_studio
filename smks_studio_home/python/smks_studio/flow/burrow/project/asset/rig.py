@@ -11,7 +11,12 @@ from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
-from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, SanityChecksFacialAction
+from smks_studio.flow.common.action.maya_client_actions import SanityChecksFacialAction, \
+                                                               ImportFacialMod, AddToPosingOutputAction,  \
+                                                               AddToAdditionalOutputAction, RemoveFromPosingOutputAction, \
+                                                               RemoveFromAdditionalOutput, AddToBakeOutputAction, \
+                                                               RemoveFromBakeOutputAction, MayaWorkContext, \
+                                                               SanityChecksRigAction
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
@@ -380,13 +385,28 @@ class RigTask(AssetProductTask):
         self.works.touch()
 
 
-class MayaFacialContext(MayaRigContext):
+class MayaFacialContext(MayaWorkContext):
+    #rig context
+    add_to_bake_output = flow.Child(AddToBakeOutputAction)
+    remove_from_bake_output = flow.Child(RemoveFromBakeOutputAction)
+    add_to_posing_output = flow.Child(AddToPosingOutputAction)
+    remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
+    add_to_additional_output = flow.Child(AddToAdditionalOutputAction)
+    remove_from_additional_output = flow.Child(RemoveFromAdditionalOutput)
+    sanity_checks_rig = flow.Child(SanityChecksRigAction)
+
+    #facial context
+    import_facial_mod_output = flow.Child(ImportFacialMod)
     sanity_checks_facial = flow.Child(SanityChecksFacialAction)
 
 
 class MayaFacialWork(MayaRigWork):
     TYPENAME = 'Facial'
     _maya_context = flow.Child(MayaFacialContext)
+
+    def pre_configure_scene(self, job, worker):
+        self.get_task().inputs.update_from_casting()
+
 
 
 class FacialTask(AssetProductTask):

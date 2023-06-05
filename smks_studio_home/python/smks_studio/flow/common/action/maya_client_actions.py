@@ -874,6 +874,38 @@ class UpdateInputsAction(SmksAction):
 
         logger.info("Update Ended")
 
+class ImportFacialMod(SmksAction):
+    _scene = flow.Parent(2)
+    def run(self, button):
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.burrow.project.asset.mod import ModTask
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembicFacial
+        mode = self._scene.asset.get_task_of_type(ModTask, create = False)
+        if not mode:
+            return
+        facial_mod_output_product = mode.get_product_of_type(MayaModAlembicFacial, create = False)
+        if not facial_mod_output_product:
+            cmds.error("Facial Mod Product not generated")
+
+        utils.import_file(facial_mod_output_product.file_path())
+
+class ImportFacial(SmksAction):
+    _scene = flow.Parent(2)
+    def run(self, button):
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.burrow.project.asset.rig import MayaFacialWork
+        from smks_studio.flow.burrow.project.asset.rig import FacialTask
+        facial = self._scene.asset.get_task_of_type(FacialTask, create = False)
+        if not facial:
+            cmds.error("Facial Task not initialised")
+
+        facial_work = facial.get_work_of_type(MayaFacialWork, create = False)
+        if not facial_work:
+            cmds.error("Facial Work not initialised")
+
+        utils.import_file(facial_work.file_path())
 
 class MayaContext(SmksObject):
     _work = flow.Parent()
