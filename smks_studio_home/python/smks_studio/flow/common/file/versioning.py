@@ -1128,6 +1128,8 @@ class PublishWorkAction(VersioningAction):
         if not ok:
             self.set_error_message('Sorry, you cannot publish this.\n%s' % why)
             return [self._CANCEL_BUTTON]
+        else:
+            self.set_error_message("")
 
         return super(PublishWorkAction, self).get_buttons()
 
@@ -1348,6 +1350,8 @@ class PublishAll(smks_flow.SmksAction):
         if not can_publish:
             self.set_error_message('Sorry, you cannot publish this.<br/>%s' % '<br/>'.join(messages))
             return [PublishWorkAction.CANCEL]
+        else:
+            self.set_error_message("")
         self.message.set("Publish:")
         return [PublishWorkAction.CANCEL, PublishWorkAction.OK]
 

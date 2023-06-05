@@ -640,6 +640,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         raise NotImplementedError()
 
     def get_buttons(self):
+        self._post_action_message.set("")
         if self.DEFAULT_MESSAGE:
             self.message.set(self.DEFAULT_MESSAGE)
         return [self.CANCEL, self.OK]
@@ -688,7 +689,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         """
         from smks_studio.utils.html_parse import error_message
         print(message)
-        self._post_action_message.set(error_message(message))
+        self._post_action_message.set(error_message(message) if message else "")
         return self.get_result(close=False)
 
     def set_warning_message(self, message, solution=""):
@@ -698,7 +699,9 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         """
         from smks_studio.utils.html_parse import warning_message
         print(message)
-        self._post_action_message.set("%s<br/><b>%s</b>" % (warning_message(message), solution))
+        if message:
+            message = "%s<br/><b>%s</b>" % (warning_message(message), solution)
+        self._post_action_message.set(message)
 
     def set_success_message(self, message, solution=""):
         """
@@ -707,7 +710,9 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         """
         from smks_studio.utils.html_parse import success_message
         print(message)
-        self._post_action_message.set("%s<br/><b>%s</b>" % (success_message(message), solution))
+        if message:
+            message = "%s<br/><b>%s</b>" % (success_message(message), solution)
+        self._post_action_message.set(message)
 
 
 class AddItemAction(flow.Action):

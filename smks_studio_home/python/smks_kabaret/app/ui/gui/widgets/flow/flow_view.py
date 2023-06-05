@@ -388,12 +388,14 @@ class SmksDialogPage(SmksFlowPage):
         except (flow.MissingChildError, flow.MissingRelationError):
             message = ""
 
-        if message:
+        self.post_action_label.setStyleSheet("")
+
+        if message.strip():
             self.post_action_label.show()
-            color, message = self.find_colored_message(message)
-            if color:
-                color = color.strip("'\"")
-                message.replace(color, "white")
+            color_text, message = self.find_colored_message(message)
+            color = QtGui.QColor(color_text.strip("'\""))
+            if color and color.isValid():
+                message = message.replace(color_text, "white")
                 self.post_action_label.setStyleSheet(
                     """
                     QLabel {{
@@ -404,7 +406,7 @@ class SmksDialogPage(SmksFlowPage):
                         border-width: 2px;
                         border-style: solid;
                     }}
-                    """.format(QtGui.QColor(color).darker().name(), color)
+                    """.format(color.darker().name(), color.name())
                 )
             self.post_action_label.setText(message)
         else:
