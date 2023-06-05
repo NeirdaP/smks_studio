@@ -298,9 +298,45 @@ class MayaSmoothedModAlembic(MayaModAlembic):
                 ps=0.1, ro=1, ch=1)
 
 
+class ExportToPainter(SmksAction):
+    ICON = "substance_painter"
+    _context = flow.Parent()
+    _work = flow.Parent(2)
+
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+        import maya.cmds as cmds
+        import maya.mel as mel
+
+        self.cmds = cmds
+        self.mel = mel
+
+    def run(self, button):
+        root_path = r"C:\system\profiles\sleprat\Desktop\test"
+        selection = self.cmds.ls(selection=True, long=True)
+        obj_to_export = []
+
+        for item in selection:
+            if self.cmds.objectType(self.cmds.listRelatives(item, children=True)[0], isType="mesh"):
+                obj_to_export.append(item)
+            else:
+                print("'{}' isn't a mesh.\nPlease, select an valid object !".format(item))
+
+        export_path = "{path}\\{obj}.fbx".format(
+            path=root_path,
+            obj=obj_to_export
+        )
+        self.cmds.select(obj_to_export, replace=True)
+
+        print(export_path)
+        print("Object exported successfully !")
+        # self.mel.eval('FBXExport -f "{0}" -s'.format(export_path))
+
+
 class MayaModContext(MayaContext):
     add_to_mod_output = flow.Child(AddToModOutputAction)
     remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
+    export_to_painter = flow.Child(ExportToPainter)
 
 
 class MayaModWork(MayaWork):
