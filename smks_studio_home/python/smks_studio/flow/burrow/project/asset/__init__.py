@@ -369,6 +369,10 @@ class Asset(EntityWithMontage):
         from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
         return "{}{}".format(self.name(), MayaModAlembic.SET_SUFFIX)
 
+    def get_mod_facial_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembicFacial
+        return "{}{}".format(self.name(), MayaModAlembicFacial.SET_SUFFIX)
+
     def get_substance_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.mod import MayaSmoothedModFBX
         return "{}{}".format(self.name(), MayaSmoothedModFBX.SET_SUFFIX)

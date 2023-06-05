@@ -13,7 +13,8 @@ from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import AddToModOutputAction, RemoveFromModOutputAction, \
-    SanityChecksModAction, AddSubstanceOutputAction, RemoveFromSmoothedModOutput
+    SanityChecksModAction, AddSubstanceOutputAction, RemoveFromSmoothedModOutput, AddToModFacialOutputAction, \
+    RemoveFromModFacialOutputAction
 from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
@@ -286,6 +287,22 @@ class MayaModAlembic(MayaAlembicBaked):
         return self.get_asset().get_mod_output_set_name()
 
 
+class MayaModAlembicFacial(MayaAlembicBaked):
+    TYPENAME = "ModFacialOutput"
+    SET_SUFFIX = "_mod_facial_output"
+
+    def get_objects_to_export(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        bksn_set_name = self._asset.get_bksn_set_name()
+        mod_output_set_name = self.get_export_set_name()
+        objects = maya_utils.list_set_content(bksn_set_name) + \
+            maya_utils.list_set_content(mod_output_set_name)
+        return objects
+
+    def get_export_set_name(self):
+        return self.get_asset().get_mod_facial_output_set_name()
+
 class MayaSmoothedModFBX(MayaModAlembic):
     TYPENAME = "SmoothedModOutput"
 
@@ -395,6 +412,8 @@ class ExportSubstanceOutputsAction(SmksAction):
 class MayaModContext(MayaWorkContext):
     add_to_mod_output = flow.Child(AddToModOutputAction)
     remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
+    add_to_mod_facial_output = flow.Child(AddToModFacialOutputAction)
+    remove_from_mod_facial_output = flow.Child(RemoveFromModFacialOutputAction)
     add_substance_output = flow.Child(AddSubstanceOutputAction)
     export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
     sanity_checks_mod = flow.Child(SanityChecksModAction)
@@ -470,7 +489,7 @@ class ModTask(AssetProductTask):
         return MayaModWork
 
     def available_product_types(self):
-        return [MayaModAlembic, MayaSmoothedModFBX, MayaSubstanceFBX]
+        return [MayaModAlembic, MayaModAlembicFacial, MayaSmoothedModFBX, MayaSubstanceFBX]
 
     def get_default_product_type(self):
         return MayaModAlembic
