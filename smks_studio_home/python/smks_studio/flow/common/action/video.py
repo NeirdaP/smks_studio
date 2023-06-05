@@ -439,8 +439,12 @@ class ConvertVideo(object):
                     # like %04d
                     pattern_base = pattern.split('%', 1)[0]
                 if file.startswith(pattern_base):
-                    frame = get_frame_id(file)
-                    start = min(start, frame) if start >= 0 else frame
+                    try:
+                        frame = get_frame_id(file)
+                    except ValueError as e:
+                        print(e)
+                    else:
+                        start = min(start, frame) if start >= 0 else frame
         return start, os.path.join(source_path, pattern)
 
     @classmethod
