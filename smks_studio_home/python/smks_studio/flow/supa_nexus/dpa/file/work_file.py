@@ -365,6 +365,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
             return self.file.explore.oid()
         elif relation is BaseWork.inject_file:
             return self.file.inject_file.oid()
+        return super(BaseWork, self).get_child_relative_oid(relation)
 
     def get_direct_read_path(self, revision_path=False, in_repo=False, version=""):
         return self.file.get_direct_read_path(revision_path, in_repo, version=version)
@@ -492,6 +493,13 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         By default, this function call the build job (run_build_work_job) with the "update" parameter to True
         """
         return self.run_build_work_job(update=True, **kwargs)
+
+    def get_version_entry(self, version):
+        """
+        return revision info
+        :return: tuple (id: variant, timestamp: str, author: str, message: str, versions: list, path: str)
+        """
+        return self.file.get_version_entry(version)
 
     def update_from_source(self, source, wait_timeout=0):
         if not os.path.exists(self.file.path()):

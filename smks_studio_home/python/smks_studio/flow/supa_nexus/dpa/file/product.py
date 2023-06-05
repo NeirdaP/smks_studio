@@ -269,6 +269,13 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     def get_version_path(self, version, in_repo=True):
         return self.file.get_version_path(version, in_repo=in_repo)
 
+    def get_version_entry(self, version):
+        """
+        return revision info
+        :return: tuple (id: variant, timestamp: str, author: str, message: str, versions: list, path: str)
+        """
+        return self.file.get_version_entry(version)
+
     def get_valid_versions(self):
         return self.file.get_valid_versions()
 
@@ -676,7 +683,7 @@ class Products(SmksMap, FolderMixin):
         from smks_studio.utils.color import WARNING_DARK_COLOR
 
         item.file._fill_ui(style)
-        if not any(isinstance(object, product_type) for product_type in self._task.available_product_types()):
+        if not any(isinstance(item, product_type) for product_type in self._task.available_product_types()):
             style["background_color"] = WARNING_DARK_COLOR
             style["icon"] = ('icons.status', "WARN")
 

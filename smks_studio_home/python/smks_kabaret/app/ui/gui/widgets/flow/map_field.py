@@ -1,5 +1,6 @@
 import hashlib
 import functools
+import logging
 import os
 
 import six
@@ -43,9 +44,17 @@ class HtmlMapItemDelegate(QtWidgets.QStyledItemDelegate):
         style = item_option.widget.style() if item_option.widget else QtWidgets.QApplication.style()
         pen = index.data(QtCore.Qt.ForegroundRole)
         if not pen:
-            color = option.palette.color(option.palette.Text)
+            color = item_option.palette.color(option.palette.Text)
         else:
             color = pen.color()
+            item_option.palette.setColor(option.palette.Text, color)
+
+        brush = index.data(QtCore.Qt.BackgroundRole)
+        if not brush:
+            background = item_option.palette.color(option.palette.Background)
+        else:
+            background = brush.color()
+            item_option.palette.setColor(option.palette.Background, background)
 
         # init html text
         doc = QtGui.QTextDocument()
@@ -61,6 +70,7 @@ class HtmlMapItemDelegate(QtWidgets.QStyledItemDelegate):
         self._margins[index.row()] = max(margin_x, self._margins.get(index.row(), 0))
 
         # draw cell
+        painter.fillRect(item_option.rect, background)
         style.drawControl(QtWidgets.QStyle.CE_ItemViewItem, item_option, painter, item_option.widget)
 
         # draw text
@@ -81,6 +91,90 @@ class HtmlMapItemDelegate(QtWidgets.QStyledItemDelegate):
         doc_size.setHeight(max(item_option.rect.height(), doc_size.height()))
 
         return doc_size
+
+class SmksMapItem(MapFieldTreeItem):
+
+    def update_row(self, row):
+        tree = self.treeWidget()
+        columns = tree.columns
+        self._row = row
+
+        style = row.get('_style', {})
+
+        for i, col in enumerate(columns):
+            icon = style.get(col + '_icon')
+            if icon:
+                if isinstance(icon, six.string_types):
+                    icon_ref = ('icons.flow', icon)
+                else:
+                    icon_ref = icon
+                try:
+                    icon = resources.get_icon(icon_ref, tree)
+                except resources.NotFoundError as err:
+                    logging.getLogger('kabaret.ui').debug("WARNING: RESOURCE NOT FOUND: %r" % (err,))
+                    # remove any previously set icon
+                    self.setIcon(i, QtGui.QIcon())
+                else:
+                    self.setIcon(i, icon)
+
+            for suffix in ('_background-color', '_background_color'):
+                background = style.get(col + suffix)
+                if background:
+                    if isinstance(background, six.string_types):
+                        brush = QtGui.QBrush(QtGui.QColor(background))
+                    else:
+                        brush = QtGui.QBrush(QtGui.QColor(*background))
+                    self.setBackground(i, brush)
+                    break
+
+            for suffix in ('_foreground-color', '_foreground_color'):
+                foreground = style.get(col + suffix)
+                if foreground:
+                    if isinstance(foreground, six.string_types):
+                        brush = QtGui.QBrush(QtGui.QColor(foreground))
+                    else:
+                        brush = QtGui.QBrush(QtGui.QColor(*foreground))
+                    self.setForeground(i, brush)
+                    break
+
+            self.setText(i, str(row.get(col, '!')))
+
+        icon = style.get('icon')
+        if icon:
+            if isinstance(icon, six.string_types):
+                icon_ref = ('icons.flow', icon)
+            else:
+                icon_ref = icon
+            try:
+                icon = resources.get_icon(icon_ref, tree)
+            except resources.NotFoundError as err:
+                logging.getLogger('kabaret.smks_studio.ui').debug("WARNING: RESOURCE NOT FOUND: %r" % (err,))
+                self.setIcon(0, QtGui.QIcon())
+            else:
+                self.setIcon(0, icon)
+
+        for name in ('background-color', 'background_color'):
+            background = style.get(name)
+            if background:
+                if isinstance(background, six.string_types):
+                    brush = QtGui.QBrush(QtGui.QColor(background))
+                else:
+                    brush = QtGui.QBrush(QtGui.QColor(*background))
+
+                for i in range(self.columnCount()):
+                    self.setBackground(i, brush)
+                break
+
+        for name in ('foreground-color', 'foreground_color'):
+            foreground = style.get(name)
+            if foreground:
+                if isinstance(foreground, six.string_types):
+                    brush = QtGui.QBrush(QtGui.QColor(foreground))
+                else:
+                    brush = QtGui.QBrush(QtGui.QColor(*foreground))
+                for i in range(self.columnCount()):
+                    self.setForeground(i, brush)
+                break
 
 
 class SmksMapFieldTree(MapFieldTree):
@@ -107,7 +201,7 @@ class SmksMapFieldTree(MapFieldTree):
                 yield None
             else:
                 self._items.add(oid)
-                yield MapFieldTreeItem(self, oid, row)
+                yield SmksMapItem(self, oid, row)
 
         self.update_column_width()
 

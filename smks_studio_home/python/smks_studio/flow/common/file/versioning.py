@@ -1730,6 +1730,15 @@ class Versionable(smks_flow.SmksObject):
         valid_revision = vs_system.get_version_revision(self, valid_version)
         return vs_system.get_revision_entry(self, valid_revision)
 
+    def get_version_entry(self, version):
+        """
+        return revision info
+        :return: tuple (id: variant, timestamp: str, author: str, message: str, versions: list, path: str)
+        """
+        vs_system = self.root().project().versioning_system()
+        revision = vs_system.get_version_revision(self, version)
+        return vs_system.get_revision_entry(self, revision)
+
     def get_lock_info(self):
         vs_system = self.root().project().versioning_system()
         return vs_system.get_locker(self)
