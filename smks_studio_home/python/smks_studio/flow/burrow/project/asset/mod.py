@@ -392,12 +392,50 @@ class ExportSubstanceOutputsAction(SmksAction):
         maya_utils.cmds.undo()
 
 
+class ExportToPainter(SmksAction):
+    ICON = "substance_painter"
+    _context = flow.Parent()
+    _work = flow.Parent(2)
+
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+        import maya.cmds as cmds
+        import subprocess as subp
+
+        self.cmds = cmds
+        self.subp = subp
+
+    def run(self, button):
+        root_path = r"C:\system\profiles\sleprat\Desktop\test"
+        selection = self.cmds.ls(selection=True, long=True)
+        obj_to_export = []
+
+        for item in selection:
+            if self.cmds.objectType(self.cmds.listRelatives(item, children=True)[0], isType="mesh"):
+                obj_to_export.append(item)
+            else:
+                print("'{}' isn't a mesh.\nPlease, select an valid object !".format(item))
+
+        export_path = "{path}\\toto.fbx".format(
+            path=root_path,
+            obj=obj_to_export
+        )
+        self.cmds.select(obj_to_export, replace=True)
+
+        self.cmds.file(export_path, force=True, options="v=0;", type="FBX", exportSelected=True)
+        print("Object exported successfully !")
+
+        self.subp.run(["cmd", "Adobe Substance 3D Painter --mesh " + export_path], shell=True)
+        print("Substance Painter project created successfully !")
+
+
 class MayaModContext(MayaWorkContext):
     add_to_mod_output = flow.Child(AddToModOutputAction)
     remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
     add_substance_output = flow.Child(AddSubstanceOutputAction)
     export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
     sanity_checks_mod = flow.Child(SanityChecksModAction)
+    export_to_painter = flow.Child(ExportToPainter)
 
 
 class MayaModWork(MayaWork):
