@@ -286,8 +286,12 @@ class MayaModAlembic(MayaAlembicBaked):
         return self.get_asset().get_mod_output_set_name()
 
 
-class MayaSmoothedModAlembic(MayaModAlembic):
+class MayaSmoothedModFBX(MayaModAlembic):
     TYPENAME = "SmoothedModOutput"
+
+    def _injection_provider(self, slot_name, default_type):
+        from smks_studio.flow.common.file.fbx import FBXScene
+        return FBXScene
 
     def pre_configure_scene(self, job, worker):
         super().pre_configure_scene(job, worker)
@@ -308,7 +312,7 @@ class MayaSmoothedModAlembic(MayaModAlembic):
                 ps=0.1, ro=1, ch=1)
 
 
-class MayaSubstanceAlembic(MayaSmoothedModAlembic):
+class MayaSubstanceFBX(MayaSmoothedModFBX):
     TYPENAME = "SubstanceOutput"
     SET_SUFFIX = "_substance_output"
 
@@ -316,6 +320,19 @@ class MayaSubstanceAlembic(MayaSmoothedModAlembic):
 
     def get_export_set_name(self):
         return self.selection_set_name.get()
+
+    def export(self):
+        import maya.cmds as cmds
+        import maya.mel as mel
+
+        cmds.loadPlugin("fbxmaya.dll", quiet=True)
+
+        objects = self.get_objects_to_export()
+        product_file = self.file.path().replace("\\", "/")
+
+        if objects:
+            cmds.select(objects, replace=True)
+            mel.eval('FBXExport -f "{}" -s'.format(product_file))
 
 
 class UpdateInputsAction(SmksAction):
@@ -342,7 +359,7 @@ class UpdateInputsAction(SmksAction):
 class SubstanceOutputChoices(SmksMultiChoice):
     def unfiltered_choices(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        choices = maya_utils.ls("*{}".format(MayaSubstanceAlembic.SET_SUFFIX), type="objectSet")
+        choices = maya_utils.ls("*{}".format(MayaSubstanceFBX.SET_SUFFIX), type="objectSet")
         return choices
 
 
@@ -361,11 +378,11 @@ class ExportSubstanceOutputsAction(SmksAction):
             return
         maya_utils.cmds.undoInfo(openChunk=True)
         for selection_set_name in self.substance_outputs.get():
-            output_name = selection_set_name[:-len(MayaSubstanceAlembic.SET_SUFFIX)]
+            output_name = selection_set_name[:-len(MayaSubstanceFBX.SET_SUFFIX)]
             if outputs.has_mapped_name(output_name):
                 output = outputs.get_mapped(output_name)
             else:
-                output = outputs.add(output_name, object_type=MayaSubstanceAlembic)
+                output = outputs.add(output_name, object_type=MayaSubstanceFBX)
             output.selection_set_name.set(selection_set_name)
             output.file.add_to_versioning()
             output.apply_smooth()
@@ -453,7 +470,7 @@ class ModTask(AssetProductTask):
         return MayaModWork
 
     def available_product_types(self):
-        return [MayaModAlembic, MayaSmoothedModAlembic, MayaSubstanceAlembic]
+        return [MayaModAlembic, MayaSmoothedModFBX, MayaSubstanceFBX]
 
     def get_default_product_type(self):
         return MayaModAlembic
@@ -463,5 +480,5 @@ class ModTask(AssetProductTask):
 
         if isinstance(product, MayaWork) or isinstance(product, BlenderWork):
             self.ensure_product_from_work(product, MayaModAlembic, strict=True)
-            self.ensure_product_from_work(product, MayaSmoothedModAlembic, strict=True)
+            self.ensure_product_from_work(product, MayaSmoothedModFBX, strict=True)
 
