@@ -397,36 +397,34 @@ class ExportToPainter(SmksAction):
     _context = flow.Parent()
     _work = flow.Parent(2)
 
-    def __init__(self, parent, name):
-        super().__init__(parent, name)
-        import maya.cmds as cmds
-        import subprocess as subp
-
-        self.cmds = cmds
-        self.subp = subp
-
     def run(self, button):
-        root_path = r"C:\system\profiles\sleprat\Desktop\test"
-        selection = self.cmds.ls(selection=True, long=True)
+        import maya.cmds as cmds
+        import maya.mel as mel
+        import subprocess
+        import time
+
+        export_path = r"C:\system\profiles\sleprat\Desktop\test\toto.fbx"
+        selection = cmds.ls(selection=True, long=True)
         obj_to_export = []
+        cmds.loadPlugin('fbxmaya.mll')
 
         for item in selection:
-            if self.cmds.objectType(self.cmds.listRelatives(item, children=True)[0], isType="mesh"):
+            if cmds.objectType(cmds.listRelatives(item, children=True)[0], isType="mesh"):
                 obj_to_export.append(item)
             else:
                 print("'{}' isn't a mesh.\nPlease, select an valid object !".format(item))
 
-        export_path = "{path}\\toto.fbx".format(
-            path=root_path,
-            obj=obj_to_export
-        )
-        self.cmds.select(obj_to_export, replace=True)
+        cmds.select(obj_to_export, replace=True)
 
-        self.cmds.file(export_path, force=True, options="v=0;", type="FBX", exportSelected=True)
+        mel.eval('FBXExport -f "{}" -s'.format(export_path.replace("\\", "/")))
         print("Object exported successfully !")
 
-        self.subp.run(["cmd", "Adobe Substance 3D Painter --mesh " + export_path], shell=True)
+        process = subprocess.Popen(["Adobe Substance 3D Painter", "--mesh", export_path])
         print("Substance Painter project created successfully !")
+
+        time.sleep(2)
+        if process.poll() is not None:
+            print("The program ended with code", process.poll())
 
 
 class MayaModContext(MayaWorkContext):
