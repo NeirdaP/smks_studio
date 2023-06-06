@@ -134,30 +134,9 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
         if show_properties:
             nuke.show(self.node)
 
-    def auto_rename(self):
-        name = self.image_name().rsplit('.', 2)[0]
-        for c in '-[]/=.%#':
-            name = name.replace(c, '_')
-        self.node.setName(name)
-        self.refresh()
-        return self.node.name()
-
     def shorten_name(self, remove_prefix):
         self.node.setName(self.node.name()[len(remove_prefix):])
         self.refresh()
-
-    def duplicate(self):
-        new_node = nuke.createNode(
-            self.node.Class(),
-            self.node.writeKnobs(nuke.WRITE_NON_DEFAULT_ONLY | nuke.TO_SCRIPT),
-            inpanel=False
-        )
-        new_node.setName(self.node.name())
-        new_node.setXpos(self.node.xpos() + self.node.screenWidth()*1.5)
-        new_node.setYpos(self.node.ypos())
-        self.node['selected'].setValue(False)
-        new_node['selected'].setValue(True)
-        return new_node
 
     def fix(self):
         path = self.path()
@@ -215,8 +194,6 @@ class ReadManagerPanel(QtWidgets.QWidget):
             m.addAction('Set Version...', lambda il=items: self._on_change_items_version(il))
             m.addAction('Paste Range %s->%s'%self._range_clipboard, lambda il=items: self._on_past_range(il))
             m.addAction('Set Default Range', lambda il=items: self._on_set_default_range(il))
-            m.addAction('Duplicate', lambda il=items: self._on_duplicate_items(il))
-            m.addAction('Auto Rename', lambda il=items: self._on_auto_rename(il))
             m.addSeparator()
             m.addAction('Check Frames', lambda il=items: self._on_check_items(il))
             m.addAction('Fix Read', lambda il=items: self._on_fix_items(il))
@@ -231,8 +208,6 @@ class ReadManagerPanel(QtWidgets.QWidget):
             m.addSeparator()
             m.addAction('Copy Range', lambda i=items[0]: self._on_copy_range(i))
             m.addAction('Set Default Range', lambda il=items: self._on_set_default_range(il))
-            m.addAction('Duplicate', lambda i=items[0]: self._on_duplicate_item(i))
-            m.addAction('Auto Rename', lambda il=items: self._on_auto_rename(il))
             m.addSeparator()
             m.addAction('Check Frames', lambda il=items: self._on_check_items(il))
             m.addAction('Fix Read', lambda il=items: self._on_fix_items(il))
@@ -319,21 +294,6 @@ class ReadManagerPanel(QtWidgets.QWidget):
         for item in items:
             item.set_version(version)
 
-    def _on_duplicate_item(self, item):
-        new_node = item.duplicate()
-        new_item = self._add_item(new_node)
-        new_item.select_node(clear_selection=False, fit_view=False, show_properties=False)
-
-        item.setSelected(item.node['selected'].value())
-        new_item.setSelected(new_item.node['selected'].value())
-
-    def _on_duplicate_items(self, items):
-        self.tree.selectionModel().clearSelection()
-        [ node['selected'].setValue(False) for node in nuke.selectedNodes() ]
-        for item in items:
-            self._on_duplicate_item(item)
-        nuke.zoom(-1)
-
     def _on_edit_item_path(self, item):
         default_path = item.path()
         clip = nuke.getClipname('Change Sequence', '*', default_path, multiple=False)
@@ -345,15 +305,6 @@ class ReadManagerPanel(QtWidgets.QWidget):
 
     def _set_item_path(self, item, path):
         item.set_path(path)
-
-    def _on_auto_rename(self, items):
-        names = []
-        for item in items:
-            names.append(item.auto_rename())
-        commun = os.path.commonprefix(names)
-        commun = commun.rsplit('_', 1)[0]+'_'
-        for item in items:
-            item.shorten_name(commun)
 
     def _on_seletct_items(self, items):
         [ n['selected'].setValue(False) for n in nuke.selectedNodes() ]
