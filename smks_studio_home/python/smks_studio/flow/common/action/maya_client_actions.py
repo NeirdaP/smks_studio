@@ -877,7 +877,7 @@ class UpdateInputsAction(SmksAction):
 class ImportFacialMod(SmksAction):
     _scene = flow.Parent(2)
     def run(self, button):
-        import maya.cmds as cmds
+        import logging
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.burrow.project.asset.mod import ModTask
         from smks_studio.flow.burrow.project.asset.mod import MayaModAlembicFacial
@@ -886,26 +886,30 @@ class ImportFacialMod(SmksAction):
             return
         facial_mod_output_product = mode.get_product_of_type(MayaModAlembicFacial, create = False)
         if not facial_mod_output_product:
-            cmds.error("Facial Mod Product not generated")
+            logging.getLogger('kabaret.smks_studio.maya').error("Facial Mod Product not generated")
+            return
 
         utils.import_file(facial_mod_output_product.file_path())
 
 class ImportFacial(SmksAction):
     _scene = flow.Parent(2)
     def run(self, button):
-        import maya.cmds as cmds
+        import logging
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.burrow.project.asset.rig import MayaFacialWork
         from smks_studio.flow.burrow.project.asset.rig import FacialTask
         facial = self._scene.asset.get_task_of_type(FacialTask, create = False)
         if not facial:
-            cmds.error("Facial Task not initialised")
+            logging.getLogger('kabaret.smks_studio.maya').error("Facial Task not initialised")
+            return
+
 
         facial_work = facial.get_work_of_type(MayaFacialWork, create = False)
         if not facial_work:
-            cmds.error("Facial Work not initialised")
+            logging.getLogger('kabaret.smks_studio.maya').error("Facial Work not initialised")
+            return
 
-        utils.import_file(facial_work.file_path())
+        utils.import_file(facial_work.get_direct_read_path())
 
 class MayaContext(SmksObject):
     _work = flow.Parent()
