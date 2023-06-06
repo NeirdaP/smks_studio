@@ -81,33 +81,48 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
 
     def version(self):
         path = self.path()
-        if '=' in path:
-            return path.split('=')[0].rsplit('/', 1)[-1]
+
+        folder = os.path.dirname(path).split('/')[-1]
+
+        if re.search(".V[0-9]*.$", folder):
+            return folder.split('.')[-1]
+
         return ''
 
     def list_versions_paths(self):
         path = self.path()
-        if '=' not in path:
+
+        root = os.path.dirname(os.path.dirname(path))
+        folder = os.path.dirname(path).split('/')[-1]
+        leaf = os.path.basename(path)
+
+        if not re.search(".V[0-9]*.$", folder):
+            print('No other version')
             return []
-        a, b = path.split('=')
-        parent, version = a.rsplit('/', 1)
-        base, sub_path = b.split('/', 1)
+        base, version = folder.split('.')
         ret = []
-        for name in os.listdir(parent):
-            if name.endswith('='+base):
-                v = name.split('=',1)[0]
+        for name in sorted(os.listdir(root)):
+            if re.search(base+".V[0-9]*.$", name):
+                v = name.split('.')[-1]
                 if v == version:
                     v = '['+v+']'
-                ret.append((v, parent+'/'+name+(sub_path and '/'+sub_path or '')))
+                ret.append((v, root + '/' + name + '/' + leaf))
+
         return ret
 
     def set_version(self, version):
         path = self.path()
-        if '=' not in path:
-            return
-        a, b = path.split('=')
-        a = a.rsplit('/', 1)[0]
-        new_path = a+'/'+version+'='+b
+
+        root = os.path.dirname(os.path.dirname(path))
+        folder = os.path.dirname(path).split('/')[-1]
+        leaf = os.path.basename(path)
+
+        if not re.search(".V[0-9]*.$", folder):
+            print('not in')
+            return []
+        base = folder.split('.')[0]
+
+        new_path = root + '/' + base + version + '/' + leaf
         self.set_path(new_path)
 
     def select_node(self, clear_selection=True, fit_view=True, show_properties=True):
@@ -212,7 +227,7 @@ class ReadManagerPanel(QtWidgets.QWidget):
             m.addSeparator()
             for (version, path) in items[0].list_versions_paths():
                 a = m.addAction(version)
-                a.triggered.connect(lambda b, i=items[0], p=path: self._set_item_path(i, p))
+                a.triggered.connect(lambda i=items[0], p=path: self._set_item_path(i, p))
             m.addSeparator()
             m.addAction('Copy Range', lambda i=items[0]: self._on_copy_range(i))
             m.addAction('Set Default Range', lambda il=items: self._on_set_default_range(il))
