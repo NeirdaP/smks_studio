@@ -155,10 +155,11 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
 
 class ReadManagerPanel(QtWidgets.QWidget):
 
-    def __init__(self):
-        super(ReadManagerPanel, self).__init__()
+    def __init__(self, parent):
+        super(ReadManagerPanel, self).__init__(parent)
 
         self.setWindowTitle('Supa Read Manager')
+        self.setWindowFlags(QtCore.Qt.Window)
 
         self.tree = QtWidgets.QTreeWidget(self)
         self.tree.setSortingEnabled(True)
@@ -367,7 +368,7 @@ class ReadManagerPanel(QtWidgets.QWidget):
 
 
 def _create_panel(parent):
-    w = ReadManagerPanel()
+    w = ReadManagerPanel(parent)
     return w
 
 
