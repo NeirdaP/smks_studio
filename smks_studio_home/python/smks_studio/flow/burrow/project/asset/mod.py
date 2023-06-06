@@ -403,16 +403,22 @@ class ExportToPainter(SmksAction):
         import subprocess
         import time
 
-        export_path = r"C:\system\profiles\sleprat\Desktop\test\toto.fbx"
-        selection = cmds.ls(selection=True, long=True)
-        obj_to_export = []
         cmds.loadPlugin('fbxmaya.mll')
 
-        for item in selection:
-            if cmds.objectType(cmds.listRelatives(item, children=True)[0], isType="mesh"):
-                obj_to_export.append(item)
-            else:
-                print("'{}' isn't a mesh.\nPlease, select an valid object !".format(item))
+        export_path = r"C:\system\profiles\sleprat\Desktop\test\toto.fbx"
+        obj_to_export = []
+        selection = set(cmds.ls(selection=True, long=True))
+        intermediates = set(cmds.ls(cmds.listRelatives(selection, children=True, path=True), intermediateObjects=True))
+        obj_selected = selection - intermediates
+
+        if selection:
+            for item in obj_selected:
+                if cmds.objectType(cmds.listRelatives(item, children=True, path=True)[0], isType="mesh"):
+                    obj_to_export.append(item)
+                else:
+                    cmds.error("'{}' isn't a mesh.\nPlease, select an valid object !".format(item))
+        else:
+            cmds.error("Nothing selected.\nPlease, select at least one object.")
 
         cmds.select(obj_to_export, replace=True)
 
