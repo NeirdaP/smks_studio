@@ -163,6 +163,9 @@ class ImageConverter(object):
             [cls.get_exif()] + patterns + ["-a", "-json", source_file],
             stderr=subprocess.PIPE, stdout=subprocess.PIPE
         )
+        error = result.stderr.decode("latin-1")
+        if result.returncode != 0 and error:
+            raise RuntimeError(error)
         return json.loads(result.stdout.decode("latin-1"))[0]
 
     @classmethod
@@ -181,13 +184,23 @@ class ImageConverter(object):
         )
 
     @classmethod
+    def get_color_space(cls, source_file):
+        meta_data = cls.get_metadata(source_file, "*color_space*", "*colorspace*")
+        for key, value in meta_data.items():
+            if "color" in key.lower():
+                return value
+        if source_file.endswith('.png'):
+            return "sRGB"  # native colorspace for PNG
+        raise RuntimeError("Cannot find colorspace in metadata of {}".format(source_file))
+
+    @classmethod
     def convert_color(cls, source_file, destination_file, input_space, output_space, environ=None, layer=None):
         """
         Call ocioconvert to change the colorspace of given file
         This method assumes that destination folder exists
         :param source_file:
         :param destination_file:
-        :param str input_space: OCIO config name
+        :param str input_space: OCIO config name, can be empty, then it will be detected and returned
         :param str output_space: OCIO config name
         :param dict environ:
         """
@@ -197,12 +210,8 @@ class ImageConverter(object):
         if not os.path.isfile(environ.get("OCIO", "null.ocio")):
             environ["OCIO"] = cls.DEFAULT_CONFIG.replace('\\', '/')
 
-        if not input_space and source_file.endswith('.exr'):
-            meta_data = cls.get_metadata(source_file, "*color_space*", "*colorspace*")
-            input_space = "sRGB"
-            for key, value in meta_data.items():
-                if "color" in key.lower():
-                    input_space = value
+        if not input_space:
+            input_space = cls.get_color_space(source_file)
 
         if source_file.endswith("exr"):
             tmp_img = tempfile.NamedTemporaryFile(suffix=".png", delete=False).name
@@ -225,6 +234,7 @@ class ImageConverter(object):
             raise RuntimeError("Cannot convert colorspace of %s:\n%s %s" % (source_file, out, err))
         else:
             print(out)
+        return input_space
 
     @classmethod
     def extract_channels(cls, source_file, destination_file, *channels):

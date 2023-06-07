@@ -527,7 +527,7 @@ class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
 
     def get_folder_from_scene_name_and_render_name(self, scene_basename, render_name, create=False):
         """
-        For Dispatcher, get the render folder for the the scene name and render name
+        For Dispatcher, get the render folder for the scene name and render name
         :param scene_basename:
         :param render_name:
         :param create: if True creates the render folder

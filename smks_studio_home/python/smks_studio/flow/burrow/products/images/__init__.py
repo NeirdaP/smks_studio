@@ -21,7 +21,7 @@ from smks_studio.flow.common.file.versioning import Versionable, PublishWorkActi
     VersionChoice
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct, BaseProduct
-from smks_studio.utils.file import ffmpeg_sequence_pattern_to_regex
+from smks_studio.utils.file import ffmpeg_sequence_pattern_to_regex, file_modification_date, compute_frame_path
 
 
 class GenerateMultiResolutions(SmksAction):
@@ -543,16 +543,18 @@ class SendToProdTracker(ProdTrackerAction):
                                  task_status=task_status, comment=comment)
 
     @classmethod
-    def generate_supa_burnin_command(self, date, version, user, fps,
-                                     start_frame, end_frame, camera_name=None,
-                                     camera_lens=None, timecode=False):
+    def generate_supa_burnin_command(
+        self, date, version, user, fps,
+        start_frame, end_frame, camera_name=None,
+        camera_lens=None, timecode=False, input_color="", output_color=""
+    ):
         """
         :return: burnin options, extra width, extra height
         """
         raise NotImplementedError()
 
     def create_preview_movie(
-            self, preset, fps, supa_burnin=False, render_version="VALID", duration=None
+        self, preset, fps, supa_burnin=False, render_version="VALID", duration=None
     ):
         """
         Creates a preview movie with the images contained in the product folder
@@ -617,6 +619,8 @@ class SendToProdTracker(ProdTrackerAction):
 
         movie_path = tempfile.NamedTemporaryFile(suffix=".{}".format(movie_format, delete=False)).name
         sounds = self.get_sounds(source_pattern, start, images_count)
+        folder = os.path.dirname(source_pattern)
+        first_frame = compute_frame_path(source_pattern, start)
 
         parameters["verbose"] = True
         if not parameters.get("resolution", (0, 0))[0]:
@@ -648,18 +652,34 @@ class SendToProdTracker(ProdTrackerAction):
             else:
                 version = version.replace('\n', ' ').split(' ', 1)[0].rsplit('.', 1)[-1]
 
-            render = self._product.name().rsplit("Render_", 1)
+            render = self._product.name().replace("Rendered_", "Render_").rsplit("Render_", 1)
             if len(render) > 1:
                 render = "\tRender: {}".format(render[-1])
             else:
                 render = ""
+
+            try:
+                from smks_studio.flow.common.file.image import ImageConverter
+                input_color = ImageConverter.get_color_space(first_frame)
+            except Exception as e:
+                self.logger.debug(e)
+                input_color = "\tInput Color: sRGB"
+            else:
+                input_color = "\tInput Color: {}".format(input_color)
+            output_color = " Output Color: sRGB"  # for now, it is hardcoded
+
+            date = time.strftime(
+                "%a, %d %b %Y %H:%M:%S", time.localtime(file_modification_date(folder))
+            )
             burnin, extra_w, extra_h = self.generate_supa_burnin_command(
-                date=datetime.now().strftime("%Y-%m-%d %H\\:%M\\:%S"),
+                date=date,
                 version=version + render,
                 user=user_name,
                 fps=fps,
                 start_frame=start,
-                end_frame=start + duration - 1
+                end_frame=start + duration - 1,
+                input_color=input_color,
+                output_color=output_color
             )
             parameters["supa_burnin"] = burnin
             resolution = parameters["resolution"]
@@ -695,7 +715,6 @@ class SendToProdTracker(ProdTrackerAction):
             logger.info("Sending to Prod Tracker\nprogress:90")
             self._product.movie.do_publish("Created preview movie to send to production tracker", also_validate=True)
             movie_path = self._product.movie.path()
-
 
         logger.info("Movie sent !\nprogress:100")
         return movie_path
@@ -948,17 +967,11 @@ class SendAssetToProdTracker(SendToProdTracker):
     _asset = flow.Parent(5)
     _project = flow.Parent(7)
 
-    def generate_supa_burnin_command(self,
-                                     date,
-                                     version,
-                                     user,
-                                     fps,
-                                     start_frame,
-                                     end_frame,
-                                     camera_name=None,
-                                     camera_lens=None,
-                                     timecode=False
-                                     ):
+    def generate_supa_burnin_command(
+        self, date, version, user, fps,
+        start_frame, end_frame, camera_name=None,
+        camera_lens=None, timecode=False, input_color="", output_color=""
+    ):
         """
         WARNING: you need to define the output manually at the end of the command
         :param timecode:
@@ -1099,6 +1112,25 @@ class SendAssetToProdTracker(SendToProdTracker):
                 font_size=18,
                 font_color="white"
             )
+        # Colorspace
+        if input_color:
+            filter += "," + ConvertVideo.generate_drawtext_filter(
+                font=font_bold,
+                x="w-tw-40-{}*w/h".format(half_burnin_height),
+                y="11",
+                font_size=15,
+                font_color="white",
+                text=input_color
+            )
+        if output_color:
+            filter += "," + ConvertVideo.generate_drawtext_filter(
+                font=font_bold,
+                x="w-tw-40-{}*w/h".format(half_burnin_height),
+                y="28",
+                font_size=15,
+                font_color="white",
+                text=output_color
+            )
         # Scale and overlay of the logo : it must been set as the 2nd input
         # Here we intentionaly remove the ouput to permit to choose the name after
         filter += ",[logo]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
@@ -1110,17 +1142,11 @@ class SendShotToProdTracker(SendToProdTracker):
     _sequence = flow.Parent(7)
     _film = flow.Parent(9)
 
-    def generate_supa_burnin_command(self,
-                                     date,
-                                     version,
-                                     user,
-                                     fps,
-                                     start_frame,
-                                     end_frame,
-                                     camera_name=None,
-                                     camera_lens=None,
-                                     timecode=False
-                                     ):
+    def generate_supa_burnin_command(
+        self, date, version, user, fps,
+        start_frame, end_frame, camera_name=None,
+        camera_lens=None, timecode=False, input_color="", output_color=""
+    ):
         """
         WARNING: you need to define the output manually at the end of the command
         :param timecode:
@@ -1132,6 +1158,8 @@ class SendShotToProdTracker(SendToProdTracker):
         :param fps:
         :param start_frame:
         :param end_frame:
+        :param str input_color:
+        :param str output_color:
         :return: burnin options, extra width, extra height
         """
         from kabaret.app import resources
@@ -1260,6 +1288,26 @@ class SendShotToProdTracker(SendToProdTracker):
                 y="15",
                 font_size=18,
                 font_color="white"
+            )
+
+        # Colorspace
+        if input_color:
+            filter += "," + ConvertVideo.generate_drawtext_filter(
+                font=font_bold,
+                x="w-tw-40-{}*w/h".format(half_burnin_height),
+                y="11",
+                font_size=15,
+                font_color="white",
+                text=input_color
+            )
+        if output_color:
+            filter += "," + ConvertVideo.generate_drawtext_filter(
+                font=font_bold,
+                x="w-tw-40-{}*w/h".format(half_burnin_height),
+                y="28",
+                font_size=15,
+                font_color="white",
+                text=output_color
             )
         # Scale and overlay of the logo : it must be set as the 2nd input
         # Here we intentionaly remove the ouput to permit to choose the name after

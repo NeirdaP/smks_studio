@@ -585,6 +585,17 @@ def get_frame_id_and_padding(frame_path):
     raise ValueError("Cannot find frame id")
 
 
+def compute_frame_path(frame_pattern, frame_number):
+    if '%0' in frame_pattern:
+        return frame_pattern % int(frame_number)
+    frame_number = str(frame_number)
+    if '#' in frame_pattern:
+        return re.sub(r'#+', frame_number, frame_pattern)
+    if '*' in frame_pattern:
+        return frame_pattern.replace('*', frame_number)
+    raise ValueError("Cannot compute frame {} in pattern {}".format(frame_number, frame_pattern))
+
+
 def get_app_data_folder(subfolder=''):
     import platform
 

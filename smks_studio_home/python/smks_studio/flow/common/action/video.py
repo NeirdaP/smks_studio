@@ -15,6 +15,7 @@ from datetime import datetime
 from kabaret import flow
 from kabaret.app import resources
 
+from smks_core.utils.file import is_image
 from .edit_action import EditAction
 
 
@@ -1324,6 +1325,8 @@ class ConvertVideo(object):
             pass
         count = len(sequences)
         one_step = 80/count
+        input_color = ""
+
         for i, sequence in enumerate(sequences):
             current_step = i*one_step
             logger.info("Downloading images {}...\nprogress:{}".format(sequence['path'], current_step))
@@ -1345,16 +1348,22 @@ class ConvertVideo(object):
                 copy_visitor=copy_visitor, copied_result=copied
             )
             pattern = pattern.split(".", 1)[0]
-            current_step = current_step + one_step/2
+            current_step = current_step + one_step/4
             logger.info("Converting color {}...\nprogress:{}".format(sequence['path'], current_step))
             file_counts = len(copied)
             to_exr = False
             for j, file in enumerate(copied):
-                if file.endswith(".exr") and os.path.basename(file).startswith(pattern):
+                if os.path.basename(file).startswith(pattern) and is_image(file):
+                    print(current_step, one_step/4, j/file_counts, (j/file_counts) * one_step / 4)
                     logger.info("Converting color {}...\nprogress:{}".format(
-                        os.path.basename(file), current_step + (1+j/file_counts) * one_step / 2
+                        os.path.basename(file), current_step + (j/file_counts) * one_step / 4
                     ))
-                    ImageConverter.convert_color(file, file + '.png', "", "Output - sRGB")
+                    try:
+                        ImageConverter.convert_color(file, file + '.png', "", "Output - sRGB")
+                    except RuntimeError as e:
+                        print(e)
+                        to_exr = False
+                        break
                     to_exr = True
             if to_exr:
                 sequence['path'] = os.path.basename(sequence['path']) + '.png'
