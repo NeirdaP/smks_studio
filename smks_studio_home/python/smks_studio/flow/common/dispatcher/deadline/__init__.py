@@ -470,7 +470,9 @@ class Deadline(Dispatcher):
             )
             img_basename = os.path.basename(output_folder.path())
 
-            comment = "Render of {}\n{}".format(valid_version, scene_version_entry[3])
+            comment = "Render of {}.{}\n{}".format(
+                script_object.path_basename(), valid_version, scene_version_entry[3]
+            )
             destination_folder, layer_version = self.get_versioned_path(
                 output_folder, version,
                 message=comment
@@ -500,6 +502,7 @@ class Deadline(Dispatcher):
 
         messager("Configure Jobs\nprogress:80")
         if all_in_one:
+            messager("Configure Job All in one\nprogress:80")
             job_env = global_job_env.copy()
             job_name = self.compute_job_name(
                 project_name, script_basename, version, '', 'ALL-IN-ONE', scene_version=valid_version
@@ -524,6 +527,7 @@ class Deadline(Dispatcher):
             jobs.append(job)
         else:
             for render_node_name, image_info in render_images.items():
+                messager("Configure Job {}\nprogress:80".format(render_node_name))
                 destination_folder = os.path.dirname(image_info["path"])
 
                 job_env = global_job_env.copy()
@@ -539,6 +543,7 @@ class Deadline(Dispatcher):
                     job_name_prefix, job_name, job_name_suffix
                 )
 
+                messager("Compute Job file {}\nprogress:80".format(render_node_name))
                 job = self.make_job_files(
                     "SmksNuke", job_name, scene_path, destination_folder, image_info["oid"],
                     frames, pool, group, job_path, dept, priority, packet_size, job_env, dict(
@@ -706,7 +711,9 @@ class Deadline(Dispatcher):
             render_basename = os.path.basename(output_folder.path())
             render_basename = render_basename.replace(layer_name, "<RenderLayer>")  # trick to avoid sub_folder
 
-            comment = "Render of {}\n{}".format(valid_version, scene_version_entry[3])
+            comment = "Render of {}.{}\n{}".format(
+                scene_object.path_basename(), valid_version, scene_version_entry[3]
+            )
             destination_folder, layer_version = self.get_versioned_path(
                 output_folder, version,
                 message=comment

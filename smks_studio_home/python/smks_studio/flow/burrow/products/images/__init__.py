@@ -5,9 +5,13 @@ import logging
 import os
 import shutil
 import threading
+import time
+from datetime import datetime
 
 from kabaret import flow
 from kabaret.app import resources
+
+from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow import SmksRelative
@@ -16,7 +20,7 @@ from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.file.versioning import Versionable, PublishWorkAction, ValidateLastVersionAction, \
     VersionChoice
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
-from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
+from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct, BaseProduct
 from smks_studio.utils.file import ffmpeg_sequence_pattern_to_regex
 
 
@@ -468,8 +472,8 @@ class SendToProdTracker(ProdTrackerAction):
     FILL_MISSING_FRAMES = True
     DEFAULT_MESSAGE = "Do you want to send a preview to the production tracker ?"
 
-    _product = flow.Parent()
-    _task = flow.Parent(3)
+    _product = flow.Parent()  # type: BaseProduct
+    _task = flow.Parent(3)  # type: ProductTask
     _tasks = flow.Parent(4)
 
     publish_message = SmksRelative().ui(icon="message")
@@ -620,7 +624,6 @@ class SendToProdTracker(ProdTrackerAction):
 
         if supa_burnin:
             logger.info("Generating Burn'in\nprogress:15")
-            user_name = self.root().session().cmds.Flow.current_user()['full_name']
 
             try:
                 self._product.get_version_path(version=render_version)[0]
@@ -630,9 +633,29 @@ class SendToProdTracker(ProdTrackerAction):
             else:
                 version = render_version
 
+            version_entry = self._product.get_version_entry(version)
+            try:
+                user = self.root().session().cmds.Flow.find_user(login=version_entry[2])
+            except Exception:
+                user_name = version_entry[2]
+            else:
+                user_name = user["full_name"]
+
+            try:
+                version = version_entry[3].lower().split("render of ", 1)[1]
+            except IndexError:
+                pass
+            else:
+                version = version.replace('\n', ' ').split(' ', 1)[0].rsplit('.', 1)[-1]
+
+            render = self._product.name().rsplit("Render_", 1)
+            if len(render) > 1:
+                render = "\tRender: {}".format(render[-1])
+            else:
+                render = ""
             burnin, extra_w, extra_h = self.generate_supa_burnin_command(
-                date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
-                version=version,
+                date=datetime.now().strftime("%Y-%m-%d %H\\:%M\\:%S"),
+                version=version + render,
                 user=user_name,
                 fps=fps,
                 start_frame=start,

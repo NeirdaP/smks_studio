@@ -214,7 +214,7 @@ class ImageConverter(object):
 
         args = [cls.get_oiio()] + source_args \
                + ["--colorconvert", input_space, output_space, "-o", destination_file]
-        print(args)
+
         result = subprocess.run(args, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
         if tmp_img and os.path.isfile(tmp_img):
@@ -232,7 +232,7 @@ class ImageConverter(object):
             cls.get_oiio(), "-i:ch={}".format(",".join(channels)), source_file,
             "-o", destination_file
         ]
-        print(args)
+
         process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         return_code = process.wait()
         out, err = process.stdout.read().decode(), process.stderr.read().decode()

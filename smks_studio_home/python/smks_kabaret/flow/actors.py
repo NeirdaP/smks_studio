@@ -416,6 +416,12 @@ class UsersRoot(Root):
         return self.users.current_user
 
     def find_user(self, login='', email='', full_name=''):
+        """
+        :param login:
+        :param email:
+        :param full_name:
+        :rtype: User
+        """
         if login:
             try:
                 return self.users.get_mapped(login)
@@ -664,6 +670,16 @@ class UsersMap(flow.Map):
 
     def columns(self):
         return ["Name", "id"]
+
+    def mapped_items(self, page_num=0, page_size=None):
+        rows = []
+        users = self.root().flow_actor.get_users_info()
+        for oid, info in sorted(users, key=lambda x: x[1]['name'].lower()):
+            rows.append(oid.rsplit('/', 1)[-1])
+        return [self.root().flow_actor.get_user(r) for r in rows]
+
+    def get_mapped(self, name):
+        return self.root().flow_actor.get_user(name)
 
     def rows(self):
         rows = []
@@ -984,6 +1000,9 @@ class SmksFlow(Flow):
                 )
             ))
         return ret
+
+    def get_user(self, user_name):
+        return self.users_root.user(user_name)
 
     def assign_user_project(self, user_name, project_name):
         user = self.users_root.user(user_name)
