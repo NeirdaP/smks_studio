@@ -73,15 +73,21 @@ def prepare_write_node(write_node):
     # TODO: SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE should be obsolete
     import nuke  # @UnresolvedImport
     from .out_config import OutConfig
+    from ..utils import set_enum_value
 
     out_config_name = os.environ.get("SMKS_RENDER_OUT_CONFIG_NAME") or \
                       os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME')
     print_nuke("Render config name", out_config_name)
     print_nuke('Preparing Write Node', write_node.name())
 
-    out_sequence = os.environ.get("SMKS_RENDER_OUT_PATH_%s" % write_node.name())
-    print_nuke("SMKS_RENDER_OUT_PATH_%s" % write_node.name())
+    out_sequence = os.environ.get("SMKS_RENDER_OUT_PATH_%s" % write_node.name()) or os.environ.get("SMKS_RENDER_OUT_PATH")
+    print_nuke("SMKS_RENDER_OUT_PATH_%s" % write_node.name(), out_sequence)
     extension = write_node['file_type'].value()
+
+    if not extension and out_config_name:
+        config = OutConfig.get_config(out_config_name)
+        config.apply(write_node)
+        extension = write_node['file_type'].value()
 
     if out_sequence:
         out_sequence = out_sequence.replace('__MUSTERENV_EQUAL__', '=')
@@ -97,12 +103,15 @@ def prepare_write_node(write_node):
         if not out_config_name:
             if not out_sequence.endswith(extension):
                 out_sequence += '.' + extension
-        if ".exr" in extension:
+        if "exr" in extension:
             write_node["metadata"].setValue("all metadata")
+        if not out_sequence.endswith(extension):
+            out_sequence += "." + extension
 
         print_nuke('Organ setting output path:', out_sequence)
         write_node['file'].fromUserText(out_sequence)
     else:
+        print("Write Disabled", write_node)
         write_node["disable"].setValue(1)
 
     width = os.environ.get("SMKS_RENDER_OUT_WIDTH") or os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH')
@@ -110,17 +119,17 @@ def prepare_write_node(write_node):
     if width and height:
         set_resolution(write_node, width, height)
 
-    if not extension and out_config_name:
-        config = OutConfig.get_config(out_config_name)
-        config.apply(write_node)
-
     color_space = os.environ.get('SMKS_NUKE_RENDER_OUT_COLOR_SPACE')
     if color_space and nuke.root()["colorManagement"].value() == "OCIO":
-        if "ACES" in color_space:
-            color_space = "ACES/" + color_space
-        else:
-            color_space = "Output/Output - " + color_space
-        write_node['colorspace'].setValue(color_space)
+        pass
+        # disable for know, find a way to configure colorspace according to extensions
+        # if "ACES" in color_space:
+            # set_enum_value(write_node["colorspace"], color_space)
+            # color_space = "ACES/" + color_space
+        # else:
+            # set_enum_value(write_node["colorspace"], color_space)
+            # color_space = "Output/Output - " + color_space
+        # write_node['colorspace'].setValue(color_space)
     write_node["views"].setValue("main")
     print(write_node)
 
