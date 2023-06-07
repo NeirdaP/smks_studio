@@ -214,7 +214,7 @@ class InitializeRenderProductFolderAction(SmksAction):
 
 
 class RenderProduct(FolderProduct):
-    FAMILY = 'Rendered'
+    TYPENAME = 'Rendered'
 
     publish = SmksRelative(default_type=flow.Action)
     open_with = flow.Child(OpenWithAction)
@@ -251,10 +251,19 @@ class RenderProduct(FolderProduct):
     def get_main_exr_layer(self):
         return ""
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False):
+    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_valid=True, version=""):
         if not os.path.isdir(self.folder.path()) and os.path.isfile(self.movie.path()):
-            return self.movie.get_direct_read_path(revision_path, in_repo)
-        return super(RenderProduct, self).get_direct_read_path(revision_path, in_repo)
+            return self.movie.get_direct_read_path(revision_path, in_repo, ensure_valid, version=version)
+        return super(RenderProduct, self).get_direct_read_path(revision_path, in_repo, ensure_valid, version=version)
+
+    def create_new_render_folder(self, also_validate=False):
+        vs_system = self.root().project().versioning_system()
+        new_version = self.folder.compute_new_version()
+
+        self.folder.create_new_version(new_version, also_validate=also_validate)
+        path = vs_system.get_path(self.folder, version=new_version, in_repo=False)
+
+        return new_version, path
 
     def summary(self):
         if not os.path.isdir(self.folder.path()):
@@ -269,17 +278,14 @@ class SendLightingToProdTracker(SendShotToProdTracker):
     """
     _shot = flow.Parent(5)
 
-    def get_sounds(self):
+    def get_sounds(self, source_path="", start=1, duration=100):
         return [dict(path=sound) for sound in self._shot.get_sounds()]
 
 
-class SendLookdevRenderToProdTracker(SendAssetToProdTracker):
+class SendShadingRenderToProdTracker(SendAssetToProdTracker):
     """
-    Override of SendAssetToProdTracker to remove sounds as lookdev does not have sound
+    Override of SendAssetToProdTracker to remove sounds as shading does not have sound
     """
-
-    def get_sounds(self):
-        return
 
 
 class BlenderLightingRenderProduct(RenderProduct):
@@ -292,6 +298,9 @@ class BlenderLightingRenderProduct(RenderProduct):
         return "rgba"
 
 
-class BlenderLookdevRenderProduct(BlenderLightingRenderProduct):
-    send_to_prod_tracker = flow.Child(SendLookdevRenderToProdTracker)
+class MayaLightingRenderProduct(RenderProduct):
+    send_to_prod_tracker = flow.Child(SendLightingToProdTracker)
 
+
+class BlenderShadingRenderProduct(BlenderLightingRenderProduct):
+    send_to_prod_tracker = flow.Child(SendShadingRenderToProdTracker)

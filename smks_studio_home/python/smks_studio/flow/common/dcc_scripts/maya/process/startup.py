@@ -2,69 +2,12 @@
     smks_studio.organ Maya Startup Stuff
 '''
 
-import os
-import logging
 import getpass
+import logging
+import os
 
 _MWW = None
 _SESSION = None
-
-
-def clean_maya_covid():
-    """
-    https://forums.autodesk.com/t5/maya-forum/saving-file-creates-a-warning-in-chinese-characters/td-p/9731549
-    We are aware of a script that is attempting to clean out a previous malicious code
-    that was floating around a few months back
-    """
-    import maya.cmds as cmds
-    import os
-
-    script_nodes = cmds.ls("vaccine_gene", type="script")
-    if script_nodes:
-        print("REMOVE VIRUS %s" % script_nodes)
-        cmds.delete(script_nodes)
-
-    script_nodes = cmds.ls("breed_gene", type="script")
-    if script_nodes:
-        print("REMOVE VIRUS %s" % script_nodes)
-        cmds.delete(script_nodes)
-
-    jobs = cmds.scriptJob(lj=True) or []
-    for job in jobs:
-        if "leukocyte.antivirus()" in job:
-            print("REMOVE VIRUS %s" % job)
-            id = job.split(":")[0]
-            if id.isdigit():
-                cmds.scriptJob(k=int(id), f=True)
-
-    user_scripts = os.path.join(cmds.internalVar(userAppDir=True), "scripts")
-    for script in os.listdir(user_scripts):
-        if 'vaccine' in script:
-            script_path = os.path.join(user_scripts, script)
-            print("REMOVE VIRUS %s" % script_path)
-            os.remove(script_path)
-        if script == 'userSetup.py':
-            user_script = os.path.join(user_scripts, script)
-            user_content = []
-            with open(user_script) as fp:
-                for line in fp.readlines():
-                    if 'vaccine' not in line and 'leukocyte' not in line:
-                        user_content.append(line)
-                    else:
-                        print("REMOVE VIRUS %s:%s" % (script, line))
-            with open(user_script, 'w') as fp:
-                fp.writelines(user_content)
-
-
-def unload_useless_plugins():
-    import maya.cmds
-
-    print("UNLOAD plugins")
-    for plugin in maya.cmds.pluginInfo(listPluginsPath=True, q=True):
-        if any(name in plugin for name in ('Bifrost', 'hairPhysical', 'MASH', 'game', 'Arnold', 'sceneAssembly')):
-            print("UNLOAD {}".format(plugin))
-            maya.cmds.pluginInfo(plugin, e=True, autoload=False)
-            maya.cmds.unloadPlugin(plugin, force=True)
 
 
 def install_kabaret_ui_client():
@@ -153,6 +96,7 @@ def install_kabaret_ui_client():
             "llt",
             "max",
             "rbandet",
+            "firegreen",
             "simonk",
             "acanis",
             "erenault",
@@ -192,6 +136,7 @@ def install_kabaret_ui_client():
             self._message_box_handler = None
             self._session_timer = None
             self._end_callback_id = None
+            self._save_callback_id = None
 
         def save_reminder(self, delay, message, next_reminder):
             import maya.cmds as cmds
@@ -248,6 +193,7 @@ def install_kabaret_ui_client():
 
         def call_save_reminder(self, reminder_number):
             import functools
+            from ..utils import clean_maya_covid
             import maya.cmds as cmds
 
             clean_maya_covid()
@@ -280,7 +226,7 @@ def install_kabaret_ui_client():
                                button=['OK'],
                                defaultButton='OK', cancelButton='OK', dismissString='OK'
                                )
-            link_index = random.randint(0, len(self.REMINDER_GIFS)-1)
+            link_index = random.randint(0, len(self.REMINDER_GIFS) - 1)
             os.startfile(self.REMINDER_GIFS[link_index])
             time.sleep(3)
 
@@ -324,8 +270,10 @@ def install_kabaret_ui_client():
         def start(self):
             from qtpy import QtCore
             from smks_studio.flow.common.dcc_scripts.maya.utils import OpenMaya
-            clean_maya_covid()
-            unload_useless_plugins()
+            from smks_studio.flow.common.dcc_scripts.maya import utils
+
+            utils.clean_maya_covid()
+            utils.unload_useless_plugins()
 
             if not self.main_window_manager:
                 self.main_window_manager = MayaWindowManager(self)
@@ -340,6 +288,14 @@ def install_kabaret_ui_client():
                     self.kabaret_context.on_maya_load()
                 except (AttributeError, NotImplementedError):
                     print(" -- No custom loading")
+                try:
+                    self.kabaret_context.on_maya_save
+                except AttributeError:
+                    print(" -- No custom save")
+                else:
+                    self._save_callback_id = OpenMaya.MEventMessage.addEventCallback(
+                        "SceneSaved", lambda *args: self.kabaret_context.on_maya_save()
+                    )
                 print("-----------------------------------------------")
             self._session_timer = QtCore.QTimer(view)
             self._session_timer.timeout.connect(self.tick)
@@ -349,7 +305,10 @@ def install_kabaret_ui_client():
 
             current_user = getpass.getuser()
             if current_user not in self.REMINDER_BLACK_LIST:
+                print("SAVE REMINDER ACTIVE")
                 self.call_save_reminder(0)
+            else:
+                print("SAVE REMINDER DISABLED")
 
         def maya_quit_callback(self, *args):
             from smks_kabaret.flow.actors import Run_Action
@@ -409,6 +368,7 @@ def install_kabaret_ui_client():
 def install_kabaret_batch_client():
     from kabaret.app.session import KabaretSession
     from smks_kabaret.flow.actors import SmksFlow  # ugly should have its own package
+    from smks_studio.flow.common.dcc_scripts.maya import utils
 
     global _SESSION
 
@@ -429,7 +389,7 @@ def install_kabaret_batch_client():
     logging.getLogger('kabaret.smks_studio.maya').debug('Installing Kabaret Embedded Session')
     _SESSION = SmksMayaSession(session_name="SmksMaya")
     _SESSION.cmds.Cluster.connect_from_env()
-    clean_maya_covid()
+    utils.clean_maya_covid()
 
 
 def install_env():
@@ -449,10 +409,10 @@ def generic_init():
     import sys
     import maya.cmds  # @UnresolvedImport
     from smks_studio.utils.python.install_env import install_maya_python_environment
-
+    from smks_studio.flow.common.dcc_scripts.maya import utils
     install_maya_python_environment()
 
-    unload_useless_plugins()
+    utils.unload_useless_plugins()
 
     if not maya.cmds.about(batch=True):
         for plugin in ['AbcImport', 'AbcExport', 'cgfxShader']:
@@ -466,6 +426,7 @@ def generic_init():
         install_kabaret_ui_client()
     else:
         install_kabaret_batch_client()
+
     install_env()
 
     for path in os.getenv("PYTHONPATH", "").split(';'):
@@ -513,4 +474,3 @@ def restart_and_show_kabaret(*args):
         rreload(smks_studio.flow)
 
     return show_kabaret_context()
-

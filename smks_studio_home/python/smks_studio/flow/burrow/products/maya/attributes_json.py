@@ -11,7 +11,7 @@ from smks_studio.flow.common.file.json_file import JsonFile
 
 class AttributesJsonProduct(MayaProduct):
     INGEST_PRIORITY = 150
-    FAMILY = 'Attributes'
+    TYPENAME = 'Attributes'
 
     def _injection_provider(self, slot_name, default_type):
         return JsonFile
@@ -41,7 +41,7 @@ class AttributesJsonProduct(MayaProduct):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
 
-        meshes = maya_utils.list_set_content(get_bksn_name(self._asset.name()))
+        meshes = maya_utils.filter_set_content(get_bksn_name(self._asset.name()))
         execute_in_maya(meshes, product_file)
 
     def get_value(self, key):
@@ -60,7 +60,7 @@ class ActorsAttributesJsonProduct(AttributesJsonProduct):
     Json product which contains maya objects attributes, especially c_rigAdd attributes
     """
 
-    FAMILY = 'ActorsAttributes'
+    TYPENAME = 'ActorsAttributes'
 
     @classmethod
     def type_name(cls):
@@ -85,7 +85,7 @@ class ActorsAttributesJsonProduct(AttributesJsonProduct):
 
                 worker.message("Checking attributes of {}".format(namespace))
                 to_export.append(exp_attr.get_rig_add_in_scene(namespace=namespace))
-                bksn_content = maya_utils.list_set_content(get_bksn_name("%s:%s" % (namespace, asset)))
+                bksn_content = maya_utils.filter_set_content(get_bksn_name("%s:%s" % (namespace, asset)))
                 to_export += bksn_content + maya_utils.get_shapes(bksn_content)
 
         exp_attr.execute_in_maya(to_export, product_file, start, end, messager=worker.message)
@@ -105,7 +105,7 @@ class CameraAttributesJsonProduct(AttributesJsonProduct):
     Json Product which list attributes of the official camera defined by self._asset.get_camera()
     """
     INGEST_PRIORITY = 160
-    FAMILY = 'CameraAttributes'
+    TYPENAME = 'CameraAttributes'
 
     def export(self, product_file, worker):
         from smks_studio.flow.common.dcc_scripts.maya.export_attributes_from_maya import export_camera_attributes
@@ -135,7 +135,7 @@ class CameraDistanceJsonProduct(AttributesJsonProduct):
     TODO: This product has been started but not yet completed
     """
     INGEST_PRIORITY = 1
-    FAMILY = 'DistanceToCamera'
+    TYPENAME = 'DistanceToCamera'
 
     def update_from_source(self, source, wait_timeout=0):
         pass
@@ -177,10 +177,10 @@ class CameraDistanceJsonProduct(AttributesJsonProduct):
                 BlenderActorRenderLO, BlenderActorRenderProxy
 
             LOD = {
-                (0*focal_converted, 100*focal_converted): BlenderActorRenderHI,
-                (100*focal_converted, 1000*focal_converted): BlenderActorRenderMD,
-                (1000*focal_converted, 10000*focal_converted): BlenderActorRenderLO,
-                (10000*focal_converted, float('inf')): BlenderActorRenderProxy
+                (0 * focal_converted, 100 * focal_converted): BlenderActorRenderHI,
+                (100 * focal_converted, 1000 * focal_converted): BlenderActorRenderMD,
+                (1000 * focal_converted, 10000 * focal_converted): BlenderActorRenderLO,
+                (10000 * focal_converted, float('inf')): BlenderActorRenderProxy
             }
             INVISIBLE = BlenderActorRenderProxy
 

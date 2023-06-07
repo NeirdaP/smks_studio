@@ -99,12 +99,12 @@ def export_alembic_cache(alembic_path, objects=None, set_names=None, progress_vi
         bksn_shapes = set()
         for pattern in set_names:
             messager("Search shapes for set pattern %r" % pattern)
-            bksn_shapes.update(utils.get_shapes(utils.list_set_content(pattern), messager))
+            bksn_shapes.update(utils.get_shapes(utils.filter_set_content(pattern), messager))
         objects += list(bksn_shapes)
 
     cmds.select(objects, replace=True)
 
-    utils.set_export_extra_attributes(objects)
+    # utils.set_export_extra_attributes(objects)
 
     if with_cams:
         cams = [cam for cam in cmds.ls(type='camera')
@@ -171,7 +171,7 @@ def export_gpu_cache(alembic_path, objects=None, set_names=None, start=-1, end=-
         bksn_shapes = set()
         for pattern in set_names:
             messager("Search shapes for set pattern %r" % pattern)
-            bksn_shapes.update(utils.list_set_content(pattern))
+            bksn_shapes.update(utils.filter_set_content(pattern))
         objects = list(bksn_shapes)
 
     if not objects:
@@ -276,14 +276,14 @@ def bake_static_cache(bksn_static_set_name, bksn_set_name, static_cache, message
     This bakes the static part of an asset to lighten up the shot bake.
     /!\ Returns True if there some shapes were found to bake.
     '''
-    from .utils import ensure_alembic_loaded, get_shapes, list_set_content, set_export_extra_attributes
+    from .utils import ensure_alembic_loaded, get_shapes, filter_set_content, set_export_extra_attributes
 
     ensure_alembic_loaded(messager)
 
     start, end, step = 1, 1, 1
 
-    static_shapes = get_shapes(list_set_content(bksn_static_set_name), messager)
-    bake_shapes = get_shapes(list_set_content(bksn_set_name), messager)
+    static_shapes = get_shapes(filter_set_content(bksn_static_set_name), messager)
+    bake_shapes = get_shapes(filter_set_content(bksn_set_name), messager)
 
     shapes = list(static_shapes - bake_shapes)
 
@@ -321,14 +321,14 @@ def bake_all_bksn(bksn_static_set_name, bksn_set_name, cache_path, messager):
     :param messager:
     :return:
     """
-    from .utils import ensure_alembic_loaded, get_shapes, list_set_content, set_export_extra_attributes
+    from .utils import ensure_alembic_loaded, get_shapes, filter_set_content, set_export_extra_attributes
 
     ensure_alembic_loaded(messager)
 
     start, end, step = 1, 1, 1
 
-    static_shapes = set(get_shapes(list_set_content(bksn_static_set_name), messager))
-    bake_shapes = set(get_shapes(list_set_content(bksn_set_name), messager))
+    static_shapes = set(get_shapes(filter_set_content(bksn_static_set_name), messager))
+    bake_shapes = set(get_shapes(filter_set_content(bksn_set_name), messager))
 
     shapes = list(static_shapes | bake_shapes)  # Set union between static and normal bksn shapes
 

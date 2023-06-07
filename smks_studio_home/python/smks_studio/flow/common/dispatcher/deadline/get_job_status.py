@@ -88,8 +88,9 @@ def __main__(*args):
     total_frames = len(job.JobFramesList)
 
     # We need the base name of rendered frames to check for missing frames
+    basename = basename.split(".", 1)[0].lower()
     try:
-        rendered_frame_count = len([i for i in os.listdir(render_path) if i.startswith(basename)])
+        rendered_frame_count = len([i for i in os.listdir(render_path) if i.lower().startswith(basename)])
     except OSError:
         rendered_frame_count = 0
 

@@ -15,11 +15,13 @@ from qtpy import QtCore, QtWidgets
 import nuke  # @UnresolvedImport
 import nukescripts.panels  # @UnresolvedImport
 
-from kabaret.app.ui.gui.widgets.flow.flow_view import FlowPage
 from kabaret.app.ui.gui.embedded import KabaretSession
-from smks_kabaret.flow.actors import SmksFlow
-from kabaret.app.ui.gui.widgets.main_window import MainWindowManager
 from kabaret.app.ui.view import ViewMixin
+
+from smks_kabaret.flow.actors import SmksFlow
+from smks_kabaret.app.ui.gui.widgets.main_window import SmksWindowManager
+from smks_kabaret.app.ui.gui.widgets.flow.flow_view import SmksFlowPage
+from smks_studio.utils.python import rreload
 
 _SESSION = None
 _CONTEXT_OID = None
@@ -52,7 +54,7 @@ class FlowObjectPanel(QtWidgets.QWidget, ViewMixin):
         pass
 
     def build_page(self, main_parent):
-        self.flow_page = FlowPage(
+        self.flow_page = SmksFlowPage(
             main_parent, self, self.context_oid, self.context_oid
         )
 
@@ -63,6 +65,7 @@ class FlowObjectPanel(QtWidgets.QWidget, ViewMixin):
 
         main_parent.setLayout(lo)
         self.flow_page.refresh()
+        self.layout().setContentsMargins(10, 0, 10, 5)
 
     def _build(self, main_parent):
         self.build_page(main_parent)
@@ -105,7 +108,7 @@ def module_import():
     return moduleName
 
 
-class NukeWindowManager(MainWindowManager):
+class NukeWindowManager(SmksWindowManager):
 
     def __init__(self, session):
         super(NukeWindowManager, self).__init__(session, self.find_main_window(), True)
@@ -200,24 +203,41 @@ class SmksNukeSession(KabaretSession):
         if context_oid:
             self.kabaret_context = self.get_actor('Flow').get_object(context_oid)
 
-    def installFlowContextView(self):
+    def reload_kabaret(self):
+        global _SESSION
+        import smks_studio.flow
+        from kabaret.app.ui.gui.widgets import editors
+        import smks_kabaret.app.ui.gui.widgets.flow as k_widgets
+        import smks_kabaret.app.ui.gui.widgets.editors as smks_editors
 
+        editors._FACTORY = None
+        self.cmds.Flow.flush_projects()
+        rreload(k_widgets)
+        rreload(smks_editors)
+        rreload(smks_studio.flow)
+        self.main_window_manager = NukeWindowManager(self)
+        set_context_oid(os.environ.get('KABARET_CONTEXT_OID'))
+
+    def show_kabaret_context(self):
+
+        self.reload_kabaret()
         widget = "__import__('smks_studio.flow.common.dcc_scripts.nuke.config.ui', {}, {}, ['ui']).FlowContextPanel"
         name = 'Kabaret Context Tools'
         id = 'com.supamonks.kabaret.nuke.FlowContextPanel'
         flow_context_panel_type = my_registerWidgetAsPanel(widget, name, id)
 
-        def addFlowContextPanel(widget=widget, name=name, id=id):
-            pane = nuke.getPaneFor('Properties.1')
-            flow_context_panel_type(widget, name, id).addToPane(pane)
+        pane = nuke.getPaneFor('Properties.1')
+        flow_context_panel_type(widget, name, id).addToPane(pane)
 
-        self.k_menu.addCommand(name, addFlowContextPanel)
+    def installFlowContextView(self):
+        self.k_menu.addCommand("Kabaret Context Tools", self.show_kabaret_context)
 
     def start(self):
         self._timer = QtCore.QTimer()
         self._timer.timeout.connect(_SESSION.tick)
         self._timer.start(self.tick_every_ms)
         if self.kabaret_context:
+            self.show_kabaret_context()
             print("CONTEXT LOADING %r" % self.kabaret_context.oid())
             self.kabaret_context.on_nuke_load()
             print("-----------------------------------------------")

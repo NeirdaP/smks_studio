@@ -2,20 +2,17 @@
 This module contains utils for Muster management
 """
 
-# lib imports
-import sys
-import os
-import subprocess
 import getpass
 import logging
+import os
+import subprocess
+# lib imports
+import sys
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject
 from smks_studio.utils import color
-
 from .. import Dispatcher
-
 
 EQ_TOKEN = '__MUSTERENV_EQUAL__'  # Muster interpret '=', so we replace it to keep an actual '='
 
@@ -186,7 +183,6 @@ class OpenMusterConsoleAction(flow.Action):
 
 
 class Muster(Dispatcher):
-
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/muster"
     ICON = 'muster'
 
@@ -309,7 +305,7 @@ class Muster(Dispatcher):
             '--password', session_param['password'],
             '--args', '%s' % json.dumps(args).replace('"', muster_worker.double_quote_token),
             '--kwargs', '%s' % json.dumps(kwargs).replace('"', muster_worker.double_quote_token),
-            '%s' % script_path,
+                      '%s' % script_path,
         ]
         logging.getLogger("kabaret.smks_studio.muster").debug("Running Muster Python: %s" %
                                                               ' '.join(args))
@@ -328,7 +324,7 @@ class Muster(Dispatcher):
             raise
 
     def make_base_muster_params(
-        self, environment, job_start_callback_oid, job_end_callback_oid
+            self, environment, job_start_callback_oid, job_end_callback_oid
     ):
         import json
         kabaret_args = json.dumps(self.root().session().cmds.Cluster.get_connection_info())
@@ -339,7 +335,7 @@ class Muster(Dispatcher):
             "END_CALLBACK_OID": ("string", job_end_callback_oid)
         }
 
-    def submit_vray_job(self, template_id, dept, project_tools_path, scene_object, vrak_object,
+    def submit_vray_job(self, template_id, dept, project_tools_path, scene_object,
                         render_folders, version, maya_project_path, render_eids, cam_names,
                         vrak_render_layer, first, last, step, image_extension, image_width,
                         image_height, environment, pools='SUPA_ALL', priority=1, packet_size=5,
@@ -414,12 +410,12 @@ class Muster(Dispatcher):
         jobs_id = []
         i = 0
 
-        while jobs[i:i+self.MAX_JOBS]:
+        while jobs[i:i + self.MAX_JOBS]:
             messager("Submitting jobs\nprogress:%r" % (70 + i * 30 / len(jobs)))
             jobs_id = jobs_id + self.run_mpython(
                 submit_job.__file__.replace('.pyc', '.py'),
                 template_id=template_id, project_name=project_name,
-                env=environment.get_env(None, for_rendering=True), jobs=jobs[i:i+self.MAX_JOBS],
+                env=environment.get_env(None, for_rendering=True), jobs=jobs[i:i + self.MAX_JOBS],
                 job_folder_path=job_folder_path, project_path=maya_project_path, frames=(first, last, step),
                 priority=priority, packet_size=packet_size, pools=pools,
                 dept=dept, paused=paused,
@@ -493,11 +489,11 @@ class Muster(Dispatcher):
         jobs_id = []
         i = 0
 
-        while jobs[i:i+self.MAX_JOBS]:
+        while jobs[i:i + self.MAX_JOBS]:
             jobs_id = jobs_id + self.run_mpython(
                 submit_job.__file__.replace('.pyc', '.py'),
                 template_id=template_id, project_name=project_name,
-                env=environment.get_env(None, for_rendering=True), jobs=jobs[i:i+self.MAX_JOBS],
+                env=environment.get_env(None, for_rendering=True), jobs=jobs[i:i + self.MAX_JOBS],
                 job_folder_path=job_folder_path, project_path=maya_project_path, frames=(first, last, step),
                 priority=priority, packet_size=packet_size, pools=pools,
                 dept=dept, paused=paused,
@@ -602,11 +598,11 @@ class Muster(Dispatcher):
 
         jobs_id = []
         i = 0
-        while jobs[i:i+self.MAX_JOBS]:
+        while jobs[i:i + self.MAX_JOBS]:
             jobs_id = jobs_id + self.run_mpython(
                 submit_job.__file__.replace('.pyc', '.py'),
                 template_id=template_id, project_name=project_name,
-                env=job_env, jobs=jobs[i:i+self.MAX_JOBS],
+                env=job_env, jobs=jobs[i:i + self.MAX_JOBS],
                 job_folder_path=job_folder_path, project_path='', frames=(first, last, step),
                 priority=priority, packet_size=packet_size, pools=pools,
                 dept=dept, paused=paused,
@@ -665,14 +661,11 @@ class Muster(Dispatcher):
         )
         return jobs_id
 
-    def submit_blender_render_job(
-            self, template_id, dept,
-            scene_object, render_folders, render_basename, version, engine, cam_name,
-            frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
-            environment, layers=None, pools='SUPA_ALL', priority=1,
-            packet_size=5, paused=True, job_folder_path=[], job_name_prefix='', job_name_suffix='',
-            job_start_callback_oid="", job_end_callback_oid=""
-    ):
+    def submit_blender_render_job(self, dept, scene_object, render_folders, render_basename, version, engine, cam_name,
+                                  frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
+                                  environment, layers=None, pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
+                                  job_folder_path=[], job_name_prefix='', job_name_suffix='', job_start_callback_oid="",
+                                  job_end_callback_oid=""):
         from .worker import submit_job
         import json
 
@@ -695,7 +688,8 @@ class Muster(Dispatcher):
         try:
             valid_version = scene_object.get_valid_versions()[1]  # first is HEAD
         except IndexError:
-            logger.error("Cannot send this scene in Muster, there is no VALID versions !")
+            logger.error(
+                "Cannot send this scene in {}, there is no VALID versions !".format(self.name()))
             return
 
         scene_path = str(scene_object.get_version_path(version=valid_version, in_repo=True))
@@ -819,7 +813,6 @@ class Muster(Dispatcher):
     def get_job_status(self, job_id):
         MClientAPI, session = self.install_api()
 
-        import MTemplateAPI
         # Get the job's dispatcher
         job = MClientAPI.MJob()
         # Here the 'job' parameter will be filled by the GetJob function
@@ -866,10 +859,10 @@ class Muster(Dispatcher):
             message += "<ul>"
 
         if completed_count:
-            message += "<li> {} chunks <font style='color:{}'> <b> Successful </b> </font> <br/></li>"\
+            message += "<li> {} chunks <font style='color:{}'> <b> Successful </b> </font> <br/></li>" \
                 .format(completed_count, color.VALID_COLOR)
         if warning_count:
-            message += "<li> {} chunks <font style='color:{}'> <b> Completed with warnings </b> <font/> <br/></li>"\
+            message += "<li> {} chunks <font style='color:{}'> <b> Completed with warnings </b> <font/> <br/></li>" \
                 .format(warning_count, color.WARNING_COLOR)
 
         if error_count:

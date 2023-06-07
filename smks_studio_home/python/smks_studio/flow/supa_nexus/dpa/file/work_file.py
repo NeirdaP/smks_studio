@@ -1,6 +1,5 @@
-import os
-import sys
 import logging
+import os
 
 from kabaret import flow
 
@@ -13,22 +12,17 @@ except ImportError:
     RunQATestsAction = flow.Action
 
 from smks_kabaret.flow import (
-    SmksAction, SmksConnection, indexed_relation, SmksObject, SmksMap, SmksRelative
+    SmksAction, SmksConnection, indexed_relation, SmksObject, SmksMap
 )
 from smks_kabaret import flow as smks_flow
 
 from smks_studio.utils.flow_utils import ActionMirror
-
 from smks_studio.flow.common.file.file import File
-from smks_studio.flow.common.file.path import FolderMixin, FileMixin
+from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.jobs.local_job import PythonLocalJob, LocalJob, SingleRunningJobs
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
-
 from smks_studio.flow.common.file.file import Versionable
-
 from smks_studio.flow.common.file.versioning import PublishAll
-
-from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
 
 class AvailableWorkType(flow.values.ChoiceValue):
@@ -88,26 +82,48 @@ class AddWorkAction(SmksAction):
 class InitializeAction(SmksAction):
     ICON = 'build'
 
-    _work = flow.Parent()
+    _work = flow.Parent()  # type: Work
 
     publish = flow.BoolParam(True)
     validate = flow.BoolParam(False)
 
     DEFAULT_MESSAGE = 'Initialize:'
     OK, FORCE = 'Initialize', 'Override'
+    STOP_N_RERUN = 'Stop & Rerun'
+
+    def __init__(self, parent, name):
+        super(InitializeAction, self).__init__(parent, name)
+        self._rerun_warn = False
+
+    def allow_context(self, context):
+        self._rerun_warn = False
+        return super(InitializeAction, self).allow_context(context)
 
     def get_buttons(self):
+        if self._rerun_warn:
+            self.set_warning_message("A another job is running !")
+            return [
+                self.CANCEL, self.make_warning_button(button_text=self.STOP_N_RERUN)
+            ]
         path = self._work.file.path()
+        filename = os.path.basename(path)
         if os.path.isfile(path):
-            self.set_warning_message("The file %s already exists" % path, "Override it ?")
+            self.set_warning_message(
+                "The file {} already exists".format(filename), "Override it ?"
+            )
             return [self.CANCEL, self.FORCE]
-        self.message.set("Initialize %r" % path)
+        self.message.set("Initialize %r" % filename)
         return [self.CANCEL, self.OK]
 
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._work.initialize(do_publish=self.publish.get(), do_validate=self.validate.get())
+        if button != self.STOP_N_RERUN and self._work.build_is_running():
+            self._rerun_warn = True
+            return self.get_result(close=False, refresh=True)
+        self._work.initialize(
+            force=True, do_publish=self.publish.get(), do_validate=self.validate.get()
+        )
 
 
 class EditFile(ActionMirror):
@@ -285,7 +301,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     file = indexed_relation(flow.Child(Versionable), 50).injectable(inherit_default=False).ui(
         expanded=True)
 
-    initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
+    initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")  # type: InitializeAction
     edit = flow.Child(EditFile).ui(hidden=True)  # Hidden for non-contextual menu
 
     # Maybe change the name in the futur (e.g: Sanity Check, Sanity Status)
@@ -301,7 +317,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     with flow.group("File"):
         explore = smks_flow.SmksRelative(default_type=flow.Action)
         inject_file = smks_flow.SmksRelative(default_type=flow.Action)
-        copy_write_path = flow.Child(CopyWritePath)
+        copy_save_path = flow.Child(CopyWritePath)
 
     with flow.group("More Actions"):
         update_action = flow.Child(UpdateWorkAction).ui(label="Update...")
@@ -311,15 +327,18 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         remove = flow.Child(RemoveWorkAction)
 
     with flow.group("Pipe Stuff"):
-        build_work_jobs = flow.Child(InitWorkJobs)
+        build_work_jobs = flow.Child(InitWorkJobs)  # type: InitWorkJobs
 
     def __init__(self, parent, name):
         from smks_studio.flow.common.file.file import File, Folder
 
         super(BaseWork, self).__init__(parent, name)
+
+        # Override the file basename if given by the user
         if isinstance(self.file, (File, Folder)):
-            if self.file._basename.get() != self.basename.get():
-                self.file._basename.set(self.basename.get())
+            basename_override = self.basename.get()
+            if self.file._basename.get() != basename_override:
+                self.file._basename.set(basename_override)
 
     @classmethod
     def type_name(cls):
@@ -346,9 +365,10 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
             return self.file.explore.oid()
         elif relation is BaseWork.inject_file:
             return self.file.inject_file.oid()
+        return super(BaseWork, self).get_child_relative_oid(relation)
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False):
-        return self.file.get_direct_read_path(revision_path, in_repo)
+    def get_direct_read_path(self, revision_path=False, in_repo=False, version=""):
+        return self.file.get_direct_read_path(revision_path, in_repo, version=version)
 
     def get_environment_namespace(self):
         return self._task.get_environment_namespace()
@@ -444,8 +464,22 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         and i put more words for Anys because he like it
         :return: The creating job
         """
+        if self.should_clear_inputs():
+            self.get_task().inputs.clear()
         self.pre_build_work()
         return self.run_build_work_job(force=force, **kwargs)
+
+    def build_is_running(self):
+        return self.build_work_jobs.locked()
+
+    @staticmethod
+    def should_clear_inputs():
+        """
+        If True is returned, will clear all inputs from task before building
+        :return: True or False
+        :rtype: bool
+        """
+        return True
 
     def update_is_available(self):
         """
@@ -460,6 +494,13 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         """
         return self.run_build_work_job(update=True, **kwargs)
 
+    def get_version_entry(self, version):
+        """
+        return revision info
+        :return: tuple (id: variant, timestamp: str, author: str, message: str, versions: list, path: str)
+        """
+        return self.file.get_version_entry(version)
+
     def update_from_source(self, source, wait_timeout=0):
         if not os.path.exists(self.file.path()):
             job = self.initialize(do_publish=True)
@@ -467,7 +508,6 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
                 job.wait(wait_timeout)
 
     def _update_refs(self, file):
-        import time
 
         try:
             self._mng.cleanup_refs()
@@ -512,9 +552,6 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
     def get_scarf_test_types(self):
         return [NoQATest]
-
-    def get_task(self):
-        return self._task
 
 
 class Work(BaseWork):
@@ -570,7 +607,7 @@ class Works(SmksMap, FolderMixin):
     _task = flow.Parent()
 
     copy_inputs_into_works = flow.Child(CopyInputsIntoWorks)
-    add_work_file = flow.Child(AddWorkAction)
+    add_work_file = flow.Child(AddWorkAction)  # type: AddWorkAction
 
     @classmethod
     def mapped_type(cls):
@@ -622,21 +659,32 @@ class Works(SmksMap, FolderMixin):
         if not object_type:
             object_type = self._task.get_default_work_type(for_basename=basename)
 
-        id = 1
+        # Getting the latest version
+        version_id = 1
         for work in current_works:
             if work.basename.get() == basename:
-                id = id + 1
+                version_id += 1
 
-        mapped_name = basename.replace(' ', '').replace('.', '_').replace('-', '_') + '%02d' % id
+        mapped_name = basename.replace(' ', '').replace('.', '_').replace('-', '_') + '%02d' % version_id
         try:
             new_entry = super(Works, self).add(mapped_name, object_type)
         except (ValueError, TypeError):
             new_entry = super(Works, self).add(self.new_entry_name(), object_type)
 
         root, ext = os.path.splitext(basename)
-        new_entry.basename.set('%s%02d%s' % (root, id, ext) if id > 1 else basename)
+        new_entry.basename.set('%s%02d%s' % (root, version_id, ext) if version_id > 1 else basename)
         new_entry.file._basename.set(new_entry.basename.get())
         return new_entry
+
+    def mapped_names(self, page_num=0, page_size=None):
+        names = super(Works, self).mapped_names(page_num, page_size)
+        filtered = list()
+        for name in names:
+            object_type = self._get_mapped_item_type(name)
+            if object_type in self._task.available_work_types():
+                filtered.append(name)
+
+        return filtered
 
 
 class FolderWork(Work):

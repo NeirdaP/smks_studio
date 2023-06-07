@@ -5,6 +5,7 @@
 import os
 
 from kabaret import flow
+
 from smks_kabaret.flow import SmksAction
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.attributes_json import (
@@ -13,8 +14,9 @@ from smks_studio.flow.burrow.products.maya.attributes_json import (
 from smks_studio.flow.burrow.products.maya.baked import (
     CameraBaked
 )
-from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask, MayaAnimWork
-from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
+from smks_studio.flow.burrow.project.asset import MayaAnimActor
+from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask
+from smks_studio.flow.burrow.work_files.maya.anim import MayaAnimWork
 
 
 class CameraMayaProduct(MayaProduct):
@@ -36,12 +38,10 @@ class CameraMayaProduct(MayaProduct):
 
 
 class CameraAnimMayaProduct(CameraMayaProduct):
-
-    FAMILY = "CameraAnim"
+    TYPENAME = "CameraAnim"
 
 
 class ResetCamAction(SmksAction):
-
     _cam = flow.Parent()
 
     def run(self, button):
@@ -102,12 +102,13 @@ class MayaAnimCamWork(MayaCamWork):
         maya_utils.export_scene(work_file, objects=[camera], messager=worker.message)
 
         maya_utils.open_scene(work_file, self.get_maya_settings(), worker.message)
-        maya_utils.set_range(shot_range[0]-1, shot_range[1]+1, worker.message)
+        maya_utils.set_range(shot_range[0] - 1, shot_range[1] + 1, worker.message)
         maya_utils.save_scene(work_file)
 
 
 class CameraTask(BaseAnimTask):
     TYPENAME = 'Camera'
+    TASK_SHORT_TYPE = "CAM"
 
     scene_cameras = flow.Param([]).ui(editable=False)
     reset_camera_action = flow.Child(ResetCamAction).ui(label="Reset Camera")
@@ -169,7 +170,7 @@ class CameraTask(BaseAnimTask):
         return []
 
     def on_validate(self, product):
-        from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
+        from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, BlenderLightingTask
         from smks_studio.flow.burrow.project.shot.fx import FXTask
 
         if isinstance(product, MayaCamWork):
@@ -181,7 +182,7 @@ class CameraTask(BaseAnimTask):
             new_product.generate(force=True, do_publish=True, do_validate=True)
 
         if isinstance(product, (CameraBaked, CameraAttributesJsonProduct)):
-            for task_type in (ConfoAnimTask, LightingTask, FXTask):
+            for task_type in (ConfoAnimTask, BlenderLightingTask, FXTask):
                 task = self.get_shot().get_task_of_type(task_type, strict=True)
                 if task and not product.name() in task.inputs.mapped_items():
                     task.inputs.add_input_from_product(product)

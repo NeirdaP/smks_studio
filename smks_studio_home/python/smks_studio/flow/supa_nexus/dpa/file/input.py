@@ -3,11 +3,10 @@ import os
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap, SmksObject
-
+from smks_studio.flow.common.action.edit_action import ExploreEditAction
+from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.versioning import Versionable
-from smks_studio.flow.common.file.file import File
-from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.jobs.local_job import PythonLocalJob, LocalJob, SingleRunningJobs
 
 
@@ -34,7 +33,6 @@ class SetPriorityAction(SmksAction):
 
 
 class RemoveInputAction(SmksAction):
-
     _input = flow.Parent()
     _inputs = flow.Parent(2)
     _group = flow.Parent(3)
@@ -51,7 +49,6 @@ class RemoveInputAction(SmksAction):
 
 
 class BaseInput(SmksObject):
-
     EXTENSIONS = dict({
         ".ma": "maya",
         ".mb": "maya",
@@ -85,7 +82,7 @@ class BaseInput(SmksObject):
     def get_file(self):
         return None
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False):
+    def get_direct_read_path(self, revision_path=False, in_repo=False, version=""):
         return self.path()
 
     def is_ref_valid(self):
@@ -115,7 +112,6 @@ class BaseInput(SmksObject):
 
 
 class DiskInput(BaseInput):
-
     file = flow.Param()
     explore_edit = flow.Child(ExploreEditAction).ui(label="Explore")
 
@@ -134,7 +130,6 @@ class DiskInput(BaseInput):
 
 
 class ProductRefInput(BaseInput):
-
     product = SmksConnection(flow.Object)
     version = flow.Param("VALID")
 
@@ -167,7 +162,7 @@ class ProductRefInput(BaseInput):
         if product:
             if not version or version == "VALID":
                 path = product.get_direct_read_path()
-                if os.path.exists(path):
+                if path and os.path.exists(path):
                     return path
                 return product.file_path()
             else:
@@ -207,7 +202,6 @@ class ProductRefInput(BaseInput):
 
 
 class InitInputJob(PythonLocalJob):
-
     _input = flow.Parent(2)
 
     do_publish = flow.Param(False)
@@ -233,7 +227,6 @@ class InitInputJobs(SingleRunningJobs):
 
 
 class InitializeAction(SmksAction):
-
     ICON = 'build'
 
     _input = flow.Parent()
@@ -259,7 +252,6 @@ class InitializeAction(SmksAction):
 
 
 class CopyPathAction(SmksAction):
-
     _input = flow.Parent()
 
     def run(self, button):
@@ -283,8 +275,10 @@ class VersionableInput(BaseInput, flow.InjectionProvider, FolderMixin):
 
     def __init__(self, parent, name):
         super(VersionableInput, self).__init__(parent, name)
+
         if not self.basename.get():
             self.basename.set(self.path_basename())
+
         if self.file._basename.get() != self.basename.get():
             self.file._basename.set(self.basename.get())
 
@@ -307,8 +301,8 @@ class VersionableInput(BaseInput, flow.InjectionProvider, FolderMixin):
     def get_file(self):
         return self.file
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False):
-        path = self.file.get_direct_read_path(revision_path, in_repo)
+    def get_direct_read_path(self, revision_path=False, in_repo=False, version=""):
+        path = self.file.get_direct_read_path(revision_path, in_repo, version=version)
         if os.path.exists(path):
             return path
         return self.file.path()
@@ -353,8 +347,7 @@ class VersionableInput(BaseInput, flow.InjectionProvider, FolderMixin):
 
 
 class VersionableRefInput(BaseInput):
-
-    file = flow.Connection(flow.Object)
+    file = SmksConnection(flow.Object)
 
     def path(self):
         file = self.file.get()
@@ -383,7 +376,6 @@ class ImportProductsAction(SmksAction):
 
 
 class AddExternalFileAsInputsAction(SmksAction):
-
     _inputs = flow.Parent()
 
     path = flow.Param('').ui(editor='path', multi=True, mode='r')
@@ -419,7 +411,6 @@ class AddFileInputAction(SmksAction):
 
 
 class ImportDirectory(SmksAction):
-
     _inputs = flow.Parent()
 
     path = flow.Param('').ui(editor='path', multi=True, mode='d')
@@ -442,7 +433,6 @@ class ImportDirectory(SmksAction):
 
 
 class AddFileConnectAction(flow.ConnectAction):
-
     _inputs = flow.Parent()
 
     def accept_label(self, objects, urls):
@@ -463,7 +453,6 @@ class AddFileConnectAction(flow.ConnectAction):
 
 
 class AddProductConnectAction(flow.ConnectAction):
-
     _inputs = flow.Parent()
 
     def accept_label(self, objects, urls):
@@ -490,7 +479,6 @@ class AddProductConnectAction(flow.ConnectAction):
 
 
 class AddTaskConnectAction(flow.ConnectAction):
-
     _inputs = flow.Parent()
 
     def accept_label(self, objects, urls):
@@ -525,11 +513,11 @@ class AddTaskConnectAction(flow.ConnectAction):
                 logging.getLogger("kabaret.smks_studio").error("Cannot use %s as Input" % task.name())
         self._inputs.touch()
 
-class CleanDirtyInputs(SmksAction):
 
+class CleanDirtyInputs(SmksAction):
     _inputs = flow.Parent()
 
-    DEFAULT_MESSAGE = "You are about to remove none and duplicates inputs"
+    DEFAULT_MESSAGE = "You are about to remove broken and duplicate inputs"
 
     CLEAR_NONE_DUPLICATES = "Do it"
 
@@ -574,15 +562,12 @@ class CleanDirtyInputs(SmksAction):
             self.clear_duplicate_inputs(self._inputs)
             self._inputs.touch()
 
-class ClearInputs(SmksAction):
 
+class ClearInputs(SmksAction):
     _inputs = flow.Parent()
 
     DEFAULT_MESSAGE = "Are you sure to clear all inputs ? You can remove only None and inputs that are duplicates"
     CLEAR_ALL = "Clear all"
-
-    def _fill_ui(self, ui):
-        self.message.set(self.DEFAULT_MESSAGE)
 
     def get_buttons(self):
         return [self.CANCEL, self.CLEAR_ALL]
@@ -596,7 +581,8 @@ class ClearInputs(SmksAction):
 
 
 class Inputs(SmksMap, FolderMixin):
-    _task = flow.Parent()
+    _entity = flow.Parent(3)  # type: Entity
+    _task = flow.Parent()  # type: ProductTask
 
     ICON = "input"
 
@@ -635,13 +621,17 @@ class Inputs(SmksMap, FolderMixin):
             date = file_modification_date(item.path())
 
         if path:
-            path_from_project = os.path.relpath(path, project_path)
-            path_from_asset = os.path.relpath(path, asset_path)
-
-            if len(path_from_asset) > len(path_from_project):
-                row["Path"] = path_from_project
+            try:
+                path_from_project = os.path.relpath(path, project_path)
+            except ValueError:
+                row["Path"] = path
             else:
-                row["Path"] = path_from_asset
+                path_from_asset = os.path.relpath(path, asset_path)
+
+                if len(path_from_asset) > len(path_from_project):
+                    row["Path"] = path_from_project
+                else:
+                    row["Path"] = path_from_asset
         else:
             row["Path"] = "?"
 
@@ -727,15 +717,21 @@ class Inputs(SmksMap, FolderMixin):
                         return existing_input
         return None
 
-    def add_input_from_product(self, product):
+    def add_input_from_work(self, work):
+        input_name = os.path.basename(work.file.path_basename()).replace('-', '_').replace(' ', '_').split('.', 1)[0]
+        return self.add_input_from_product(work, input_name)
+
+    def add_input_from_product(self, product, input_name=None):
         """
         Create a ProductRefInput with the given product and add it to this map
         It create a input with a formatted name. If a similar input exists, it does not create
         a new input and returns directly the existing one
         :param BaseProduct product:
+        :param str input_name: Name of the input
         :return: the created input or the existing input
         """
-        input_name = os.path.basename(product.basename.get()).replace('-', '_').replace(' ', '_').split('.', 1)[0]
+        if not input_name:
+            input_name = os.path.basename(product.basename.get()).replace('-', '_').replace(' ', '_').split('.', 1)[0]
 
         existing_input = self.find_product(input_name, product)
         if existing_input:

@@ -3,23 +3,20 @@
 # """
 import os
 
-import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
 from kabaret import flow
 
-from smks_studio.flow.common.file.reviewable import ReviewableFolder
-
+import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
+from smks_kabaret.flow import SmksRelative
+from smks_studio.flow.burrow.products.images import SendShotToProdTracker
+from smks_studio.flow.common.action.video import ConvertVideo
 from smks_studio.flow.common.file.blast import BlastPlayAction, PublishBlastAction
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.file.versioning import Versionable
 from smks_studio.flow.common.file.video import Video
-
 from . import MakeMayaProductJob, MayaProduct
-from smks_kabaret.flow import SmksRelative
-from smks_studio.flow.common.action.video import ConvertVideo
-from smks_studio.flow.burrow.products.images import SendShotToProdTracker
 
 
 class SendAnimBlastToProdTracker(SendShotToProdTracker):
-
     _task = flow.Parent(3)
     _blast = flow.Parent()
     anim_type = SmksRelative()
@@ -33,15 +30,9 @@ class SendAnimBlastToProdTracker(SendShotToProdTracker):
         return super(SendAnimBlastToProdTracker, self).get_child_relative_oid(relation)
 
     def get_prod_tracker_task_id(self):
-        prod_tracker = self.root().project().production_tracker_client()
-        shot = self._task.get_shot()
-        sequence = shot.get_sequence()
-        film = sequence.get_film()
-
-        task_id = prod_tracker.get_task_by_episode_sequence_shot_name(self.anim_type.get(),
-                                                                      film.name(),
-                                                                      sequence.name(),
-                                                                      shot.name())
+        task_tracker = self._task.task_tracker
+        task_status = task_tracker.get_tracked_task(self.anim_type.get())
+        task_id = task_status.get_prod_tracker_id()
 
         return task_id
 
@@ -52,14 +43,12 @@ class SendAnimBlastToProdTracker(SendShotToProdTracker):
 class SendLayoutBlastToProdTracker(SendShotToProdTracker):
     """
     Sends layout blast to prod tracker
-    TODO: Split sequence's blast to related shots in prod tracker
     """
 
-    def send_to_prod_tracker(self,
-                             prod_tracker_task_id,
-                             preset=None,
-                             status=None,
-                             comment=""):
+    def send_to_prod_tracker(
+            self, prod_tracker_task_id, preset=None,
+            status=None, comment="", render_version="VALID"
+    ):
 
         super(SendLayoutBlastToProdTracker, self).send_to_prod_tracker(prod_tracker_task_id,
                                                                        preset,
@@ -67,9 +56,9 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                                                                        comment)
         sequence = self._task.get_shot()
         film = sequence.get_film()
-        shots = sequence.shots.mapped_items()
+        shots_names = sequence.shots.mapped_names()
         shots_by_status = dict()
-        shots_by_status[status] = shots
+        shots_by_status[status] = shots_names
         self.send_sequence_to_split_to_prod_tracker(self._task.name(),
                                                     film.name(),
                                                     sequence.name(),
@@ -94,6 +83,7 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
 
         sequence = self._task.get_shot()
         film = sequence.get_film()
+        prod_tracker_task_id = self.get_prod_tracker_task_id()
         super(SendLayoutBlastToProdTracker, self).send_to_prod_tracker(prod_tracker_task_id,
                                                                        preset,
                                                                        status,
@@ -104,18 +94,6 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                                                     sequence.name(),
                                                     shots_by_status=shots_by_status,
                                                     preset=preset)
-
-    def get_prod_tracker_task_id(self):
-        project = self.root().project()
-        prod_tracker = project.production_tracker_client()
-        shot_name = self.root().project().admin.production_tracker.sequence_name.get()
-        sequence = self._task.get_shot()
-        film = sequence.get_film()
-
-        return prod_tracker.get_task_by_episode_sequence_shot_name(self._task.name(),
-                                                                   film.name(),
-                                                                   sequence.name(),
-                                                                   shot_name)
 
     def send_sequence_to_split_to_prod_tracker(self,
                                                task_name,
@@ -138,6 +116,7 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
         import tempfile
         import os
         import logging
+        import gazu
         from time import strftime, gmtime
         # Get all relative shots name and start/end frame and loop over it
 
@@ -146,18 +125,18 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
         if not preset:
             preset = self.conversion_preset.get_preset()
         fps = project.get_settings().image.frame_rate.get()
-        source_path = self.get_product_images_info()[0]
-        start_sequence = self.get_product_images_info()[1]  # Or get it from shots_start_frame from film settings
+
+        # Or get it from shots_start_frame from film settings
+        source_path, start_sequence, duration_sequence = self.get_product_images_info()
 
         directory = os.path.dirname(source_path)
         meta_files = glob.glob1(directory, "*.meta")
         meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
         logger = logging.getLogger("kabaret.smks_studio")
-
+        layout_task_name = project.admin.production_tracker.layout_task_name.get()
         shots_map = self._shot.shots
         for status, shots in shots_by_status.items():
             for shot in shots:
-
                 if not shots_map.has_mapped_name(shot):
                     continue
                 shot = shots_map.get_mapped(shot)
@@ -167,11 +146,11 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                 last = shot.montage.last.get() + start_sequence - 1
                 duration = (last - start) + 1  # Take in count the first frame
 
-                prod_tracker_id = self._get_prod_tracker_shot_task_id_by_name(task_name,
-                                                                              film_name,
-                                                                              sequence_name,
-                                                                              shot_name)
-                if not prod_tracker_id:
+                shot_id = shot.get_prod_tracker_id()
+                task_type = gazu.task.get_task_type_by_name(layout_task_name)
+                try:
+                    prod_tracker_id = gazu.task.get_task_by_name(shot_id, task_type)["id"]
+                except Exception as e:
                     logger.warning("'{}' was not found for '{} - {} - {}'".format(task_name,
                                                                                   film_name,
                                                                                   sequence_name,
@@ -213,7 +192,7 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                     parameters["gamma"] = 2.2
 
                 movie_path = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
-                sounds = self.get_sounds()
+                sounds = self.get_sounds(source_path, start, duration)
 
                 try:
                     version = self._product.get_valid_versions()[1]
@@ -237,9 +216,14 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
 
                 prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=task_status)
 
+    def get_prod_tracker_task_id(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        task_tracker = self._task.task_tracker
+        task_status = task_tracker.get_tracked_task(prod_tracker.layout_task_name.get())
+        return task_status.get_prod_tracker_id()
+
 
 class BlastVideo(Video):
-
     _product = flow.Parent()
 
     def path_basename(self):
@@ -250,12 +234,11 @@ class BlastVideo(Video):
 
 
 class MakeBlastProductJob(MakeMayaProductJob):
-
     update_prod_tracker = flow.BoolParam(True)
 
 
 class MayaAnimBlastProduct(MayaProduct):
-    FAMILY = "Blast"
+    TYPENAME = "Blast"
 
     ICON = 'sequence'
 
@@ -308,15 +291,18 @@ class MayaAnimBlastProduct(MayaProduct):
 
     def _blast(self, job, worker, camera, sounds, blast_path, scene_path, start, end, width, height):
         from smks_studio.flow.common.dcc_scripts.playblast import playblast_manager
-        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(None, None, None, None,
-                                                                                                        camera, blast_path, scene_path)
+        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(None, None,
+                                                                                                        None, None,
+                                                                                                        camera,
+                                                                                                        blast_path,
+                                                                                                        scene_path)
 
         display_types = ('NURBSSurfaces', 'PolyMeshes', 'HUD')
         display_options = [('AmbiantOcclusionDisplayOption', True), ('MotionBlurDisplayOption', False),
-                                 ('DepthOfFieldDisplayOption', False), ('AntiAliasingDisplayOption', False)]
+                           ('DepthOfFieldDisplayOption', False), ('AntiAliasingDisplayOption', False)]
         hud_options = {'blockSize': u'small', 'text_color': (0.6, 0.6, 0.6), 'text_background': None,
                              'labelFontSize': u'large'}
-        return manager.blast(type=playblast_manager.SEQ, camera=camera, sounds=sounds, start=start, end=end,
+        return manager.blast(blast_type=playblast_manager.SEQ, camera=camera, sounds=sounds, start=start, end=end,
                              width=width, height=height, scale=1, bg_color=None,
                              display_types=display_types, display_options=display_options, hud_options=hud_options)
 
@@ -394,7 +380,7 @@ class MayaAnimBlastProduct(MayaProduct):
         cmds.setAttr("%s.intensity" % light, 0.1)
 
         # ensure gpu cache loaded
-        sleep_time = 10 + 25*math.log(len(self._task.inputs))
+        sleep_time = 10 + 25 * math.log(len(self._task.inputs))
         worker.message("Sleeping to ensure asset loading %s" % sleep_time)
         time.sleep(sleep_time)
 
@@ -414,8 +400,10 @@ class MayaAnimBlastProduct(MayaProduct):
         worker.message("Blast into %s" % local_path)
         worker.message("\tRange: {} {}".format(first, last))
         worker.message("\tCamera: %s, Sounds: %r" % (camera, sounds))
-        self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first-2, first+5, width*0.5, height*0.5)
-        blast = self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first-5, last, width, height)
+        self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first - 2, first + 5,
+                    width * 0.5, height * 0.5)
+        blast = self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first - 5, last,
+                            width, height)
         blast.start = first
         blast.end = last
 
@@ -503,6 +491,4 @@ class MayaAnimBlastProduct(MayaProduct):
 
 
 class MayaLayoutBlastProduct(MayaAnimBlastProduct):
-
     send_to_prod_tracker = flow.Child(SendLayoutBlastToProdTracker)
-

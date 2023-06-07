@@ -141,12 +141,12 @@ class MakeOutputsJob(MayaLocalJob):
     validate = flow.Param(False).ui(editor='bool')
 
     def get_environment_namespace(self):
-        from .setup import Setup
+        from .rig import Setup
         return "Maya", self.output_task.asset.tasks.get_task_of_type(Setup).scene.get_environment_namespace()
 
     def run_job(self, worker):
         from .anim import Anim
-        from .setup import Setup
+        from .rig import Setup
         setup_scene = self.output_task.asset.tasks.get_task_of_type(Setup).scene.filename.get()
         fbx = self.output_task.fbx.filename.get()
         obj = self.output_task.obj.filename.get()
@@ -166,7 +166,7 @@ class MakeOutputsJob(MayaLocalJob):
         self.output_task.touch()
         
     def get_maya_settings(self):
-        from .setup import Setup
+        from .rig import Setup
         return self.output_task.asset.tasks.get_task_of_type(Setup).get_settings()
 
 

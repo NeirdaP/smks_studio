@@ -12,6 +12,7 @@ import datetime
 from kabaret import flow
 from smks_kabaret.flow import SmksAction, SmksMap
 from smks_kabaret.utils import copy_child
+from smks_studio.flow.common.task.input import CastingInputs
 
 from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, BaseInput
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
@@ -22,182 +23,6 @@ from smks_studio.flow.common.task.product_task import ProductTask
 
 from ..casting.asset_actor_input import AssetActorInput
 from ..dispatcher import DispatcherTaskMixin
-
-
-class AddAssetAsInputConnectAction(flow.ConnectAction):
-
-    _inputs = flow.Parent()
-
-    def accept_label(self, objects, urls):
-        from ..asset import Asset
-        from ..casting import CastingItem
-
-        files = []
-        for o in objects:
-            if isinstance(o, Asset) or isinstance(o, CastingItem):
-                files.append(o)
-        if files:
-            return "Add %i assets" % len(files)
-        return None
-
-    def run(self, objects, urls):
-        from ..asset import Asset
-        from ..casting import CastingItem
-
-        for asset in objects:
-            cast_id = None
-            if isinstance(asset, CastingItem):
-                cast_id = asset.cast_id.get()
-                asset = asset.asset.get()
-            if not isinstance(asset, Asset):
-                continue
-            self._inputs.add_input_from_asset(asset, cast_id)
-        self._inputs.touch()
-
-
-class UpdateInputsFromCastingAction(SmksAction):
-
-    _inputs = flow.Parent()
-    _task = flow.Parent(2)
-    _shot = flow.Parent(4)
-
-    def allow_context(self, context):
-        return self._task.enabled_casting_actor_types() and self._shot.casting.mapped_names()
-
-    def run(self, button):
-        self._inputs.update_from_casting()
-        self._inputs.touch()
-
-
-class ShotInputs(Inputs):
-    _task = flow.Parent()
-    _shot = flow.Parent(3)
-
-    _add_input_from_asset_connection = flow.Child(AddAssetAsInputConnectAction)
-    update_from_casting_action = flow.Child(UpdateInputsFromCastingAction).ui(label="Update From Casting")
-
-    def __init__(self, parent, name):
-        super(ShotInputs, self).__init__(parent, name)
-        # if len(self) < len(self._shot.casting):
-        #     self.update_from_casting()
-
-    def make_name(self, asset, id):
-        return "%s_id%s" % (asset.name(), id)
-
-    def get_input_from_asset(self, asset, id=None):
-        if id is not None:
-            try:
-                return self.get_mapped(self.make_name(asset, id))
-            except flow.MappedNameError:
-                return None
-        else:
-            asset_name = asset.name()
-            for name in self.mapped_names():
-                if name.startswith(asset_name):
-                    input = self.get_mapped(name)
-                    if input.asset.get() == asset:
-                        return input
-        return None
-
-    def update_from_casting(self):
-        existing = set(self.mapped_names())
-        if self._task.enabled_casting_actor_types():
-            for name in self._shot.casting.mapped_names():
-                if name in existing:
-                    input = self.get_mapped(name)
-                    item = self._shot.casting.get_mapped(name)
-                    input.enabled.set(item.enabled.get())
-                    existing.remove(input.name())
-                else:
-                    item = self._shot.casting.get_mapped(name)
-                    try:
-                        existing.remove(self._add_input_from_asset(item.casted.get(), item.cast_id.get()).name())
-                    except (ValueError, KeyError):
-                        pass
-        for name in existing:
-            if isinstance(self.get_mapped(name), AssetActorInput):
-                self.remove(name)
-
-    def get_next_id(self, asset):
-        names = self.mapped_names()
-        max_index = 0
-        for name in names:
-            item = self.get_mapped(name)
-            if not isinstance(item, AssetActorInput):
-                continue
-            if not item.asset.get() or item.asset.get() != asset:
-                continue
-            index = item.cast_id.get() or 0
-            max_index = max(max_index, index)
-        return max_index + 1
-
-    def has_asset(self, asset, cast_id):
-        input_name = "%s_id%s" % (asset.name(), cast_id)
-        return self.has_mapped_name(input_name)
-
-    def remove_asset(self, asset, cast_id):
-        cast_id = str(cast_id)
-        asset_name = asset.name() if isinstance(asset, flow.Object) else asset
-        for existing_name in self.mapped_names():
-            if cast_id not in existing_name:
-                continue
-            if asset_name in existing_name:
-                input = self.get_mapped(existing_name)
-                if isinstance(input, AssetActorInput) and input.asset.get().name() == asset_name\
-                        and (not cast_id or cast_id == self.get_mapped(existing_name).cast_id.get()):
-                    self.remove(existing_name)
-                    return
-
-    def add_input_from_asset(self, asset, cast_id=None):
-        """
-        :rtype: AssetActorInput
-        """
-        cast_id = str(cast_id) if cast_id else ''
-        for existing_name in self.mapped_names():
-            if cast_id:
-                if cast_id not in existing_name:
-                    continue
-            if asset.name() in existing_name:
-                input = self.get_mapped(existing_name)
-                if isinstance(input, AssetActorInput) and input.asset.get() == asset\
-                        and (not cast_id or cast_id == self.get_mapped(existing_name).cast_id.get()):
-                    return input
-        return self._add_input_from_asset(asset, cast_id)
-
-    def add_input_from_casting_items(self, casting_items):
-        """
-        :param casting_items: list of dict (asset, cast_id)
-        :return:
-        """
-        inputs = []
-        for item in casting_items:
-            cast_id = str(item['cast_id'])
-            asset = item['asset']
-            for existing_name in self.mapped_names():
-                if cast_id not in existing_name or cast_id != self.get_mapped(existing_name).cast_id.get():
-                    continue
-                if asset.name() in existing_name:
-                    input = self.get_mapped(existing_name)
-                    if isinstance(input, AssetActorInput) and input.asset.get() == asset:
-                        inputs.append(input)
-                        continue
-            inputs.append(self._add_input_from_asset(asset, cast_id))
-        return inputs
-
-    def _add_input_from_asset(self, asset, cast_id=None):
-        """
-        :rtype: AssetActorInput
-        """
-        input_name = asset.name()
-        if cast_id:
-            input_name = "%s_id%s" % (input_name, cast_id)
-        else:
-            cast_id = self.get_next_id(asset)
-        input = self.add(input_name, AssetActorInput)
-        input.namespace.set(input_name)
-        input.cast_id.set(cast_id)
-        input.asset.set(asset)
-        return input
 
 
 class BurninOptions(flow.values.MultiChoiceValue):
@@ -567,7 +392,7 @@ class BABGroup(Video):
 class ShotProductTask(ProductTask):
 
     _shot = flow.Parent(2)
-    inputs = copy_child(ProductTask.inputs, ShotInputs).ui(show_filter=True)
+    inputs = copy_child(ProductTask.inputs, CastingInputs).ui(show_filter=True)
     outputs = copy_child(ProductTask.outputs).ui(show_filter=True)  # type: SmksMap
 
     bab = flow.Child(BABGroup)
@@ -578,10 +403,6 @@ class ShotProductTask(ProductTask):
             work_type = self.get_default_work_type()
             if work_type:
                 self.works.add('', work_type)
-        if not self.outputs.mapped_names():
-            product_type = self.get_default_product_type()
-            if product_type:
-                self.outputs.add('', product_type)
 
     def get_maya_settings(self):
         settings = self.get_settings().maya.as_dict()
@@ -642,55 +463,10 @@ class ShotProductTask(ProductTask):
         return self.get_shot().set_shots_info(info)
 
     def get_montage(self):
-        return self.get_shot().montage
+        return self.get_shot().get_montage()
 
     def get_casting(self):
         return self.get_shot().get_casting()
-
-    def get_prod_tracker_task(self):
-        """
-        Gets the task infos from prod tracker, if it can't find anything, returns None
-        :return: prod tracker's task dict, if nothing was found in prod tracker, returns None
-        :rtype: dict or None
-        """
-        from smks_studio.flow.common.prod_trackers import InvalidIDError
-
-        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
-
-        prod_tracker = self.root().project().production_tracker_client()
-
-        shot = self.get_shot()
-        if shot.is_sequence():
-            sequence = shot
-            film = sequence.get_film()
-            try:
-                task_dict = prod_tracker.get_task_by_episode_sequence_shot_name(
-                    task_name=self.name(),
-                    episode_name=film.name(),
-                    sequence_name=sequence.name(),
-                    shot_name=self.root().project().admin.production_tracker.sequence_name.get(),
-                    name_comparator=self.conform_name_for_prod_tracker
-                )
-                return task_dict
-            except InvalidIDError as e:
-                logger.debug(e)
-                return
-
-        else:
-            film = shot.get_film()
-            sequence = shot.get_sequence()
-            try:
-                task_dict = prod_tracker.get_task_by_episode_sequence_shot_name(
-                    task_name=self.name(),
-                    episode_name=film.name(),
-                    sequence_name=sequence.name(),
-                    shot_name=shot.name(),
-                    name_comparator=self.conform_name_for_prod_tracker
-                )
-                return task_dict
-            except InvalidIDError as e:
-                logger.debug(e)
-                return
 
     def send_product_to_task(self, product, task_types=None):
         from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
@@ -715,29 +491,8 @@ class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
     """
     Subclass this on shot tasks designed to be rendered on dispatcher
     This provides methods that will be triggered by dispatcher,
-    for example sending infos to prod tracker off the rendered images
+    for example sending infos to prod tracker of the rendered images
     """
-
-    def get_prod_tracker_task_id(self):
-        project = self.root().project()
-        prod_tracker = project.production_tracker_client()
-        task_name = self.get_prod_tracker_render_task_name()
-        shot = self.get_shot()
-        sequence = shot.get_sequence()
-        film = sequence.get_film()
-        task = prod_tracker.get_task_by_episode_sequence_shot_name(task_name,
-                                                                                   film.name(),
-                                                                                   sequence.name(),
-                                                                                   shot.name())
-        return task["id"]
-
-    def get_prod_tracker_render_task_name(self):
-        """
-        Implement this by returning the name of the prod tracker task you want to send the infos to
-        :return: prod tracker's render task name
-        :rtype: str
-        """
-        raise NotImplementedError()
 
     def make_folder_key(self, name):
         return name.replace('.', '').replace('-', '_')
@@ -756,10 +511,14 @@ class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
         try:
             render = self.products.get_mapped(name)
         except flow.MappedNameError:
-            render_product_type = next(
+            type_finder = (
                 product_type for product_type in self.available_product_types()
                 if issubclass(product_type, RenderProduct)
             )
+            try:
+                render_product_type = next(type_finder)
+            except StopIteration:
+                render_product_type = RenderProduct
             if create:
                 render = self.products.direct_add_product(name, render_product_type)
             else:
@@ -783,7 +542,7 @@ class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
         :param scene_basename:
         :param render_name:
         """
-        if render_name == "All":
+        if not render_name or render_name == "All" or "default" in render_name:
             # default layer for blender, to get retro compatibility, we
             # get the original render folder name
             return "{}-Rendered".format(self._shot.name())

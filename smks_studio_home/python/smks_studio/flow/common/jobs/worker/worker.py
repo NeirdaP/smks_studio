@@ -1,15 +1,14 @@
 from __future__ import print_function
 
+import logging
 import os
 import sys
-import time
-import logging
 import threading
-
-from six import text_type as unicode
-
+import time
 
 from kabaret.app.session import KabaretSession
+from six import text_type as unicode
+
 from smks_kabaret.flow.actors import SmksFlow
 
 
@@ -25,7 +24,7 @@ class WriteTee(object):
         return self._orig.fileno()
 
     def write(self, text):
-        text = text.replace('\n', '\n'+self._prefix)
+        text = text.replace('\n', '\n' + self._prefix)
         if not self._fh.closed:
             self._fh.write(text)
         self._orig.write(text)
@@ -69,6 +68,10 @@ class WorkerSession(KabaretSession):
             signal = None
 
         super(WorkerSession, self).__init__(name, debug=False)
+
+        for h in list(self.logger.handlers):
+            self.logger.removeHandler(h)
+
         self.debug_mode = True
         self.cmds.Cluster.connect_from_env()
 
@@ -87,13 +90,6 @@ class WorkerSession(KabaretSession):
         self.job_oid = job_oid
 
         self.logger = logging.getLogger("kabaret.smks_studio")
-        self.log_formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s: %(message)s')
-        self.logger.setLevel(logging.DEBUG)
-
-        default_log_handler = logging.StreamHandler(sys.stdout)
-        default_log_handler.setFormatter(self.log_formatter)
-        self.logger.addHandler(default_log_handler)
-
         if signal:
             for sig in (signal.SIGABRT, signal.SIGTERM):
                 signal.signal(sig, self.cancel)
@@ -159,8 +155,7 @@ class WorkerSession(KabaretSession):
             self.job.start()
             namespace = globals()
             namespace['worker'] = self
-            print(getpass.getuser(), getpass.getuser() in ('firegreen', ))
-            if getpass.getuser() in ('firegreen', ):
+            if getpass.getuser() in ('firegreen',):
                 # TODO: find a better condition even if I know we will not do that
                 profile_file = os.path.join("./.profiling",
                                             "%s_worker_%s_%s_.log" % (self._session_name, getpass.getuser(),
@@ -225,8 +220,8 @@ class WorkerSession(KabaretSession):
         handler.setFormatter(self.log_formatter)
         self.logger.addHandler(handler)
 
-        sys.stdout.write("Start LOGGING\n")
         self.message("Start LOGGING %r\n" % self._log_filename)
+
         if self.job:
             self.job.log_filename.set(self._log_filename)
 
@@ -249,9 +244,9 @@ class WorkerSession(KabaretSession):
 
     def warning(self, *args):
         message = ' '.join((str(arg) for arg in args))
-        # self.logger.warning(message)  # logger is connected to worker.warning, skip it to avoid double calls
-        print("WARNING:", message)
-        self.job.show_warning(message)
+        self.logger.warning(message)
+        # logger is connected to worker.warning, skip it to avoid double calls
+        # self.job.show_warning(message)
 
     def set_progress(self, step, nb_step, message):
         self.logger.info('PROGRESS: %s/%s %s' % (step, nb_step, message))
@@ -259,8 +254,7 @@ class WorkerSession(KabaretSession):
             self.job.set_progress(step, nb_step, message)
 
     def log_error(self, message, *args, **kwargs):
-        # self.logger.error(message)  # logger is connected to worker.warning, skip it to avoid double calls
-        print("ERROR:", message)
+        self.logger.error(message)  # logger is connected to worker.warning, skip it to avoid double calls
         if self.job:
             self.job.on_error(message)
 
@@ -310,7 +304,6 @@ class FakeWorker(object):
         handler = logging.StreamHandler(self._log_fh)
         handler.setLevel(logging.INFO)
         self.logger.addHandler(handler)
-        sys.stdout.write("Start LOGGING\n")
         self.message("Start LOGGING %r\n" % self._log_filename)
 
     def close_log(self):
@@ -351,3 +344,4 @@ def execute_job(job_oid, name='OrganWorker'):
         logger.error('\n'.join(error_msg))
         return_code = -1
     return return_code
+

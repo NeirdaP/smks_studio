@@ -20,3 +20,15 @@ class AssetNotFoundError(Exception):
     """
     Error occurring when an asset is not found in Kabaret
     """
+
+
+class ShotNotFoundError(Exception):
+    """
+    Error occuring when a shot is not found in Kabaret
+    """
+
+
+class SequenceNotFoundError(Exception):
+    """
+    Error occuring when a sequence is not found in Kabaret
+    """

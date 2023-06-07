@@ -1,53 +1,59 @@
 """
 Shot Module
 """
-import os
 import logging
+import os
 
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksAction, SmksDynamicMap
-from smks_kabaret.values.user_value import UserValue
+from smks_kabaret.flow import indexed_relation
 from smks_kabaret.values.choices import SmksMultiChoice
-
-from smks_studio.flow.common.prod_trackers import ProdTrackerAction
-from smks_studio.flow.common.settings.project_settings import Settings
-from smks_studio.flow.common.action.edit_action import ExploreEditAction
-from smks_studio.flow.common.action.video import ConversionPreset
-
-from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, AddTask, TaskTypes
-from smks_studio.flow.common.task.product_task import ProductTask
-from smks_studio.flow.common.task import TaskStatusValue
-from smks_studio.flow.common.task import OpenProdTracker, SetTaskStatusAction
-from smks_studio.flow.common.task import SetCancelledAction, SetDoneAction, SetTodoAction, SetInProgressAction
-
-from smks_studio.flow.common.browsing.browser import Browser
-from smks_studio.flow.common.task.tasks import CopyAssetsAction
-from smks_studio.flow.common.task import UpdateFromProdTracker, STATUS_DONE
-
-from smks_studio.flow.common.settings.montage import Montage
-
+from smks_kabaret.values.user_value import UserValue
 from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, BlenderProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaAlembicBaked
-from smks_studio.flow.burrow.project.casting import Casting, CastingItem
+from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerAction
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
-
-from smks_kabaret.flow import indexed_relation
-
-from .shot_task import ShotProductTask, WhichToSend, BurninOptions
+from smks_studio.flow.burrow.project.casting import Casting, CastingItem
 from smks_studio.flow.burrow.project.shot.anim.camera import CameraTask, CameraMayaProduct, CameraBaked
-
 from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask, ConfoLayoutTask
-from .anim import AnimTask, MayaPreBakeProduct
-from .lighting import LightingTask, ConfoAnimTask
+from smks_studio.flow.common.action.edit_action import ExploreEditAction
+from smks_studio.flow.common.action.video import ConversionPreset
+from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.prod_trackers import ProdTrackerAction
+from smks_studio.flow.common.settings.montage import Montage
+from smks_studio.flow.common.settings.project_settings import Settings
+from smks_studio.flow.common.task import OpenProdTracker, SetTaskStatusAction
+from smks_studio.flow.common.task import SetCancelledAction, SetDoneAction, SetTodoAction, SetInProgressAction
+from smks_studio.flow.common.task import TaskStatusValue
+from smks_studio.flow.common.task import UpdateFromProdTracker, STATUS_DONE
+from smks_studio.flow.common.task.product_task import ProductTask
+from smks_studio.flow.common.task.tasks import CopyAssetsAction
+from smks_studio.flow.common.task.tasks import Tasks, AddTask, TaskTypes
+from smks_studio.flow.common.entity import Entity, EntityWithMontage
+from smks_studio.flow.burrow.project.shot.groom import GroomShotTask
+
+from .anim import AnimTask
 from .comp import CompTask
 from .fx import FXTask
+from .lighting import BlenderLightingTask, MayaLightingTask, MayaPreLightingTask, ConfoAnimTask
+from .lighting import ConfoAnimTask
 from .polish import PolishTask
+from .shot_task import ShotProductTask, WhichToSend, BurninOptions
 
 
 class ShotTasks(Tasks):
-
     _shots = flow.Parent()
+
+    TASK_COLORS = {
+        LayoutTask.TYPENAME: (133, 66, 66, 255),
+        AnimTask.TYPENAME: (155, 134, 69, 255),
+        GroomShotTask.TYPENAME: (69, 155, 69, 255),
+        FXTask.TYPENAME: (69, 130, 155, 255),
+        MayaPreLightingTask.TYPENAME: (91, 69, 155, 255),
+        MayaLightingTask.TYPENAME: (155, 69, 154, 255),
+        CompTask.TYPENAME: (133, 66, 91, 255)
+    }
 
     def columns(self):
         return ["Title"]
@@ -61,7 +67,7 @@ class ShotTasks(Tasks):
         ))
 
     def _filter_item(self, item_name, filters, extra_filters):
-        if item_name.lower() in ('shot_status', 'shot_statut', 'breakdown', 'spline', 'blocking'):
+        if item_name.lower() in ('shot_status', 'shot_status', 'breakdown', 'spline', 'blocking'):
             return None
         item = super(ShotTasks, self)._filter_item(item_name, filters, extra_filters)
         if item:
@@ -69,9 +75,11 @@ class ShotTasks(Tasks):
                 return None
         return item
 
+    def get_shot(self):
+        return self._shots
 
-class ExtraResources(Browser):
 
+class ShotSourcesFolder(Browser):
     _shot = flow.Parent()
 
     def get_root_path(self):
@@ -79,7 +87,6 @@ class ExtraResources(Browser):
 
 
 class ShotsFromRelatedSequence(SmksDynamicMap):
-
     _shots = flow.Parent(2)
     _shot = flow.Parent()
 
@@ -101,7 +108,6 @@ class ShotsFromRelatedSequence(SmksDynamicMap):
 
 
 class ShotCasting(Casting):
-
     _shot = flow.Parent()
 
     def enable_auto_casting_update(self):
@@ -159,6 +165,7 @@ class SetShotInProgressAction(SetInProgressAction):
     Override of SetInProgressAction for Burrow
     Todo: Rework UX usage of status
     """
+
     def run(self, button):
         super(SetTaskStatusAction, self).run(button)
         id = self._task._prod_tracker_id.get()
@@ -177,6 +184,7 @@ class SetShotDoneAction(SetDoneAction):
     Override of SetDoneAction for Burrow
     Todo: Rework UX usage of status
     """
+
     def run(self, button):
 
         super(SetTaskStatusAction, self).run(button)
@@ -196,6 +204,7 @@ class SetShotCancelledAction(SetCancelledAction):
     Override of SetCancelledAction for Burrow
     Todo: Rework UX usage of status
     """
+
     def run(self, button):
         super(SetTaskStatusAction, self).run(button)
         id = self._task._prod_tracker_id.get()
@@ -210,7 +219,6 @@ class SetShotCancelledAction(SetCancelledAction):
 
 
 class ShotStatus(TaskStatusValue):
-
     with flow.group("Set Status"):
         to_do = flow.Child(SetShotTodoAction)
         in_progress = flow.Child(SetShotInProgressAction)
@@ -227,7 +235,7 @@ class ShotStatus(TaskStatusValue):
         if task_id:
             prod_tracker = self.root().project().production_tracker_client()
             try:
-                self.set(prod_tracker.get_task_status(task_id))
+                self.set(prod_tracker.get_tracked_task(task_id))
             except Exception:
                 pass
 
@@ -364,7 +372,6 @@ class CloneShotConnectAction(flow.ConnectAction):
         else:
             self.error_message.clear()
             for shot, line_edit in zip(self.shots_to_clone, self.line_edits):
-
                 shot_name = line_edit.text()
                 self._shots.clone_shot(shot, shot_name)
 
@@ -397,37 +404,27 @@ class CloneShotAction(SmksAction):
         return [self.CANCEL, self.OK]
 
     def run(self, button):
-
         if button == self.CANCEL:
             return
 
         self._shots.clone_shot(self._shot, self.shot_name.get())
 
 
-class Shot(TasksGroupTask):
-
+class Shot(EntityWithMontage):
     # Matching dict to synchro kitsu tasks name with kabaret tasks type
-    TASK_TYPES = {
-        # "Layout": LayoutTask, Didn't work for shot now
-        # "Confo_Layout": ConfoLayoutTask, Also the same for this one
-        "Camera": CameraTask,
-        "Animation": AnimTask,
-        "Confo_Anim": ConfoAnimTask,
-        "Lighting": LightingTask,
-        "Compositing": CompTask,
-        "Polish": PolishTask,
-        "FX": FXTask
-    }
 
     TASKS_ORDER = {
         LayoutTask: 20,
         CameraTask: 1,
         AnimTask: 40,
         ConfoAnimTask: 50,
-        LightingTask: 60,
+        GroomShotTask: 53,
+        FXTask: 54,
+        MayaPreLightingTask: 55,
+        BlenderLightingTask: 60,
+        MayaLightingTask: 60,
         CompTask: 70,
         PolishTask: 85,
-        FXTask: 65
     }
 
     SHOT_TYPE = 'Shot'
@@ -439,21 +436,42 @@ class Shot(TasksGroupTask):
     _sequence = flow.Parent(2)
     _film = flow.Parent(4)
 
+    sources = flow.Child(ShotSourcesFolder)
     montage = flow.Child(Montage)  # type: Montage
     casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
     explore = flow.Child(ExploreEditAction)
+    connect = flow.Child(ConnectToProdTrackerAction)
     update_all_inputs = flow.Child(UpdateAllInputs)
     related_shots = flow.Child(ShotsFromRelatedSequence).ui(expanded=True)
-    extra_resources = flow.Child(ExtraResources)
     clone_shot = flow.Child(CloneShotAction)
 
     with flow.group("Prod Tracker"):
-        open_prod_tracker = flow.Child(OpenShotProdTracker).ui(tooltip="Open the shot in the current production tracker")
-        _sync_from_prod_tracker = flow.Child(UpdateShotFromProdTracker).ui(tooltip="Update tasks status, montage, and casting of the shot from production tracker")
+        open_prod_tracker = flow.Child(OpenShotProdTracker).ui(
+            tooltip="Open the shot in the current production tracker")
+        _sync_from_prod_tracker = flow.Child(UpdateShotFromProdTracker).ui(
+            tooltip="Update tasks status, montage, and casting of the shot from production tracker"
+        )
 
     def __init__(self, parent, name):
         super(Shot, self).__init__(parent, name)
+        settings = self.root().project().settings
+        lighting_task_type = settings.get_lighting_task_type()
+
+        self.task_types = {
+            # "Layout": LayoutTask, Didn't work for shot now
+            # "Confo_Layout": ConfoLayoutTask, Also the same for this one
+            "Camera": CameraTask,
+            "Animation": AnimTask,
+            "Confo_Anim": ConfoAnimTask,
+            "Groom": GroomShotTask,
+            "PreLighting": MayaPreLightingTask,
+            "Lighting": lighting_task_type,
+            "Compositing": CompTask,
+            "Polish": PolishTask,
+            "FX": FXTask
+        }
+
         self.reset_tasks_types()
 
     def get_task_order(self, task):
@@ -737,14 +755,14 @@ class Shot(TasksGroupTask):
 
         casting_camera = self.find_casting_camera()
         if casting_camera:
-            cameras.append("{}:*Shape".format(casting_camera.namespace.get()))
+            cameras.append("::{}:*Shape".format(casting_camera.namespace.get()))
         camera_task = self.get_task_of_type(CameraTask)
         if camera_task:
             registered_cams = camera_task.scene_cameras.get()
             cameras += [
-                "*%s*:%s" % (self.name(), camera.split(':')[-1]) for camera in registered_cams  # maya cam
+               "*%s*:%s" % (self.name(), camera.split(':')[-1]) for camera in registered_cams  # maya cam
             ] + [
-                "%s" % (camera.split(':')[-1]) for camera in registered_cams  # blender cam
+               "%s" % (camera.split(':')[-1]) for camera in registered_cams  # blender cam
             ]
         return cameras
 
@@ -753,13 +771,13 @@ class Shot(TasksGroupTask):
         Use TASK_TYPES dict to redefine task types
         """
         for name in self.tasks.mapped_names():
-            type = self.TASK_TYPES.get(name, None)
+            type = self.task_types.get(name, None)
             if type is not None:
                 self.tasks.change_type(name, type)
         self.tasks.mapped_items()  # call reordering
 
     def available_task_types(self):
-        return self.TASK_TYPES
+        return self.task_types
 
     def path_dirname(self):
         return os.path.join(super(Shot, self).path_dirname(), self.FOLDER)
@@ -771,7 +789,7 @@ class Shot(TasksGroupTask):
         return self.name()
 
     def files_prefix(self):
-        return '%s_%s' % (self.SHOT_SHORT_TYPE, self.name()) if self.SHOT_SHORT_TYPE else self.name()
+        return "{}_{}".format(self._sequence.files_prefix(), self.name())
 
     def get_settings(self):
         return self._film.settings
@@ -787,22 +805,6 @@ class Shot(TasksGroupTask):
     def get_resolution(self):
         settings = self._shots.settings.image
         return settings.width.get(), settings.height.get()
-
-    def get_montage(self):
-        return self.montage
-
-    def set_montage(self, montage):
-        self.montage.first.set(montage.first.get())
-        self.montage.last.set(montage.last.get())
-
-    def get_scene_range(self):
-        return self.montage.get_scene_range()
-
-    def set_scene_range(self, first, last):
-        self.montage.set_scene_range(first, last)
-
-    def get_range_with_preroll(self):
-        return self.montage.get_range_with_preroll()
 
     def get_sequence_shots(self, get_sorted=True):
         seq_shot_list = []
@@ -830,7 +832,7 @@ class Shot(TasksGroupTask):
         return seq_shot_list
 
     def get_sounds(self):
-        extra_folder = self.extra_resources.path()
+        extra_folder = self.sources.path()
         sounds_list = []
         for root, dirs, files in os.walk(extra_folder):
             if 'anim' not in os.path.relpath(root, extra_folder).lower():
@@ -845,7 +847,7 @@ class Shot(TasksGroupTask):
         return sounds_list
 
     def get_all_sounds(self):
-        extra_folder = self.extra_resources.path()
+        extra_folder = self.sources.path()
         sounds_list = []
         for root, dirs, files in os.walk(extra_folder):
             if 'anim' not in os.path.relpath(root, extra_folder).lower():
@@ -891,7 +893,8 @@ class Shot(TasksGroupTask):
         prod_id = self._prod_tracker_id.get()
 
         if not prod_id:
-            logging.getLogger('smks.kabaret.initialize').warning("%s is not connected to Prod Tracker, we act like this shot isn't a master shot" % self.name())
+            logging.getLogger('smks.kabaret.initialize').warning(
+                "%s is not connected to Prod Tracker, we act like this shot isn't a master shot" % self.name())
             return False
         shot = prod_tracker.get_shot(prod_id)
 
@@ -918,9 +921,9 @@ class Shot(TasksGroupTask):
         except Exception:
             logger = logging.getLogger("kabaret.smks_studio.shot")
             logger.warning("Cannot get {} task of Keyshot {} {} {}".format(task.name(),
-                                                                             keyshot._film.name(),
-                                                                             keyshot._sequence.name(),
-                                                                             keyshot.name()))
+                                                                           keyshot._film.name(),
+                                                                           keyshot._sequence.name(),
+                                                                           keyshot.name()))
             return None
         return key_task.default_product()
 
@@ -940,8 +943,8 @@ class Shot(TasksGroupTask):
 
         if not prod_id:
             prod_id = prod_tracker.find_shot_id(sequence_name=self._sequence.name(),
-                                      shot_name=self.name(),
-                                      episode_name=self._film.name())
+                                                shot_name=self.name(),
+                                                episode_name=self._film.name())
             self._prod_tracker_id.set(prod_id)
 
         try:
@@ -963,9 +966,27 @@ class Shot(TasksGroupTask):
             else:
                 return keyshot
 
+    def connect_to_prod_tracker(self):
+        prod_tracker = self.root().project().production_tracker_client()
+
+        film_name = self.get_film().name()
+        sequence_name = self.get_sequence().name()
+        shot = prod_tracker.ensure_shot_exists(film_name, sequence_name, self.name())
+        self.set_prod_tracker_id(shot["id"])
+
+        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
+        logger.debug("Successfully connected shot '{}' to prod tracker".format(self.name()))
+        # Also connect all tasks of asset
+        for task in self.tasks.mapped_items():
+            try:
+                task.connect_to_prod_tracker()
+            except NotImplementedError as e:
+                self.logger.warning("Cannot connect {} to prod tracker: {}".format(task.name(), str(e)))
+
+        self.touch()
+
 
 class GoToSettings(flow.Action):
-
     _shots = flow.Parent()
 
     def needs_dialog(self):
@@ -975,91 +996,27 @@ class GoToSettings(flow.Action):
         return self.get_result(goto=self._shots.settings.oid())
 
 
-class SyncShotsFromProdTracker(ProdTrackerAction):
+class ConnectShotsToProdTracker(ProdTrackerAction):
     """
-    Will update the shots of the current sequence.
-    Take the list of dict shots from the prod tracker, filter it to get only the sequence shots.
-    Use the function of synchronize films from prod tracker.
+    Will connect all shots to prod tracker
     """
 
     _shots = flow.Parent()  # Mapped items of shots
     _sequence = flow.Parent(2)  # Sequence object
     _films = flow.Parent(5)  # Mapped items of films
 
-    running = flow.BoolParam().ui(hidden=True)
-    only_missing = flow.BoolParam(True)
-    update_montage = flow.BoolParam(False)
-    _update_castings = flow.BoolParam(False)
-    _update_tasks_status = flow.BoolParam(False)
     DEFAULT_MESSAGE = "Synchronize from production tracker:"
     OK = "Synchronize"
-
-    def __init__(self, parent, name):
-        super(SyncShotsFromProdTracker, self).__init__(parent, name)
-        self._sync_process = None
-
-    def get_buttons(self):
-        if self.running.get():
-            self.message.set("Synchronizing is currently running")
-            return [self.CANCEL]
-        return super(SyncShotsFromProdTracker, self).get_buttons()
 
     def run(self, button):
 
         if button is self.CANCEL:
             return
 
-        self.running.set(True)
+        for shot in self._shots.mapped_items():
+            shot.connect_to_prod_tracker()
 
-        prod_tracker = self.root().project().production_tracker_client()
-        prod_tracker_shots = prod_tracker.get_shots()
-        current_sequence_name = self._sequence.name().title()
-
-        prod_tracker_sequence_shots = []
-        # Filter that get only shot of the current sequence (Sequence name inside the prod tracker shot's sequence name)
-        # Todo: Maybe we need adapt the filter for futur changment
-        for prod_tracker_shot in prod_tracker_shots:
-            prod_tracker_sequence_name = prod_tracker_shot['sequence']['name'].title()
-            if current_sequence_name in prod_tracker_sequence_name:
-                prod_tracker_sequence_shots.append(prod_tracker_shot)
-
-        #  Synchronize function param with the global function :
-        # self._films.sync_films_from_prod_tracker.update_tasks_status.set(self.update_tasks_status.get())
-        # self._films.sync_films_from_prod_tracker.update_castings.set(self.update_castings.get())
-        # self._films.sync_films_from_prod_tracker.update_montage.set(self.update_montage.get())
-        # self._films.sync_films_from_prod_tracker.running.set(self.running.get())
-        # #  Using the global function of synchronizing
-        # self._sync_process = threading.Thread(target=self._films.sync_films_from_prod_tracker.synchronize,
-        #                                       args=[prod_tracker_sequence_shots])
-        # self._sync_process.start()
-
-        for shot_dict in prod_tracker_sequence_shots:
-            shot_name = shot_dict['name']
-            if shot_name.startswith('_'):
-                continue
-            try:
-                shot = self._shots.get_mapped(shot_name)
-            except flow.MappedNameError:
-                shot = self._shots.add(shot_name)
-
-            if self.update_montage.get():
-                start_frame = int(shot.get_settings().global_settings.shots_start_frame.get())
-                frame_out = int(shot_dict['data']['frame_out'])
-                frame_in = int(shot_dict['data']['frame_in'])
-                duration = frame_out - frame_in + 1
-                shot.montage.first.set(start_frame)
-                shot.montage.last.set(start_frame + duration - 1)
-
-        self.running.set(False)
-        logging.getLogger('kabaret.smks_studio.organ').info("Shots list frame range has been"
-                                                            " updated from production tracker")
         self._shots.touch()
-
-    def _fill_ui(self, ui):
-        super(SyncShotsFromProdTracker, self)._fill_ui(ui)
-        prod_tracker = self.root().project().production_tracker_client(False)
-        prod_tracker._fill_ui(ui)
-        ui['icon'] = prod_tracker.ICON
 
 
 class GlobalSettings(SmksObject):
@@ -1073,7 +1030,7 @@ class GlobalSettings(SmksObject):
     """
     ICON = "settings"
 
-    shots_start_frame = flow.Param(None)
+    shots_start_frame = flow.Param(1001)
     bake_start_frame = flow.Param(None)
     bake_samples = flow.Param(1)
     simulation_preroll = flow.Param(101)
@@ -1115,7 +1072,6 @@ class ShotsSettings(Settings):
 
 
 class ImportTimelineFile(SmksAction):
-
     _shots = flow.Parent()
 
     timeline_file = flow.Param("").ui(editor='path', mode='r', filters="*.otio; *.edl; *.xml")
@@ -1133,7 +1089,7 @@ class ImportTimelineFile(SmksAction):
 
 class IngestUbisoftAction(SmksAction):
     _shots = flow.Parent()
-    source_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\ubisoft\From_Ubisoft\__TEST__UBI__")\
+    source_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\ubisoft\From_Ubisoft\__TEST__UBI__") \
         .ui(editor="path", mode="d+")
 
     edit = flow.BoolParam()
@@ -1174,7 +1130,7 @@ class IngestUbisoftAction(SmksAction):
 
 class IngestAnimaAction(SmksAction):
     _shots = flow.Parent()
-    source_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\anima\From_Anima")\
+    source_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\anima\From_Anima") \
         .ui(editor="path", mode="d+")
     maya_scenes = flow.BoolParam()
     blasts = flow.BoolParam()
@@ -1213,7 +1169,6 @@ class IngestAnimaAction(SmksAction):
 
 
 class ToggleSequenceAction(flow.Action):
-
     _tasks = flow.Parent()
 
     def needs_dialog(self):
@@ -1259,7 +1214,7 @@ class UbiPrevizAlembicIngest(BlenderAlembicBaked):
 
 
 class UbiPrevizMayaBaked(MayaAlembicBaked):
-    FAMILY = 'Bake Retimed'
+    TYPENAME = 'Bake Retimed'
 
     def type_name(cls):
         return "Bake Retimed"
@@ -1287,7 +1242,7 @@ class UbiPrevizMayaBaked(MayaAlembicBaked):
 
         job.set_progress(50, 100, "Configure")
         for node in cmds.ls(new_nodes, type="AlembicNode"):
-            cmds.setAttr("%s.offset" % node, shots_start_frame-cmds.getAttr("%s.startFrame" % node))
+            cmds.setAttr("%s.offset" % node, shots_start_frame - cmds.getAttr("%s.startFrame" % node))
 
         job.set_progress(75, 100, "Publish")
         # maya_utils.save_scene(product_path, messager=worker.message)
@@ -1321,7 +1276,7 @@ class UbiPrevizGPUIngest(MayaAlembicGPUCache):
         first, last = self._asset.montage.get_scene_range()
 
         for node in maya_utils.ls(type="AlembicNode"):
-            cmds.setAttr("%s.offset" % node, first-cmds.getAttr("%s.startFrame" % node))
+            cmds.setAttr("%s.offset" % node, first - cmds.getAttr("%s.startFrame" % node))
 
         maya_utils.set_range(first, last, worker.message)
 
@@ -1334,7 +1289,6 @@ class UbiPrevizGPUIngest(MayaAlembicGPUCache):
 
 
 class MakeUbiDelivery(CopyAssetsAction):
-
     _shots = flow.Parent()
 
     get_fx_render = flow.BoolParam(False)
@@ -1378,7 +1332,8 @@ class MakeUbiDelivery(CopyAssetsAction):
 
                 if name.endswith("_OutputEXR"):
                     # Get list of valid version
-                    list_versions = [output for output in output.get_valid_versions() if ( ("VALID" not in output) and ("HEAD" not in output) and ("WORK" not in output))]
+                    list_versions = [output for output in output.get_valid_versions() if
+                                     (("VALID" not in output) and ("HEAD" not in output) and ("WORK" not in output))]
                     if list_versions:
                         bool_exr_exist = True
                         list_versions_sorted = sorted(list_versions)
@@ -1496,7 +1451,6 @@ class MakeUbiDelivery(CopyAssetsAction):
                         types = (RenderProduct, BlenderLightingRenderProduct)
                         self._add_valid_objects_from_task(to_copy, tuple(types), fx)
 
-
         # Add datas in json file
         with open(os.path.join(dst_folder, package_name) + '.json', 'w') as json_file:
             json.dump(json_data, json_file, sort_keys=True, indent=2)
@@ -1529,7 +1483,8 @@ class MakeUbiDelivery(CopyAssetsAction):
                     # Log progress
                     result[src] = dst
                     # Ubisoft's nomenclature
-                    dst = dst.replace('/', '\\').replace("SHOTS\\", "").replace(r"\s", r"\S").replace("OUTPUTS\\VERSIONS\\", "").replace("Render_Output", "").replace(".VALID", "")
+                    dst = dst.replace('/', '\\').replace("SHOTS\\", "").replace(r"\s", r"\S").replace(
+                        "OUTPUTS\\VERSIONS\\", "").replace("Render_Output", "").replace(".VALID", "")
                     # Remove '_' from movie
                     dst = dst.replace("Compositing_.", "Compositing.")
 
@@ -1552,13 +1507,14 @@ class MakeUbiDelivery(CopyAssetsAction):
                             length_src = self._count_tree_files_number(src)
                             length_dst = self._count_tree_files_number(dst)
                             if length_dst != length_src:
-                                logger.warning("%s %d .exr frames are missing" % (dst.split('\\')[-1], length_src - length_dst))
+                                logger.warning(
+                                    "%s %d .exr frames are missing" % (dst.split('\\')[-1], length_src - length_dst))
                                 copy_folder(src, dst, if_exists_behavior=UPDATE_IF_EXISTS)
                                 length_src = self._count_tree_files_number(src)
                                 length_dst = self._count_tree_files_number(dst)
                                 if length_dst != length_src:
                                     logger.warning("Retry %s %d copy .exr but still missing frames :(" % (
-                                    dst.split('\\')[-1], length_src - length_dst))
+                                        dst.split('\\')[-1], length_src - length_dst))
                                 else:
                                     logger.info("%s .exr missing frames has been corrected" % (dst.split('\\')[-1]))
                     except Exception as e:
@@ -1586,7 +1542,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
         cameras = flow.BoolParam()
 
     with flow.group("Post process"):
-        # force_surfacing = flow.BoolParam()
+        # force_texturing = flow.BoolParam()
         force_relative_paths = flow.BoolParam()
         force_import_camera_from_ref = flow.BoolParam()
         validate_delivery = flow.BoolParam()
@@ -1600,7 +1556,8 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
     def _add_camera_task(self, task, to_copy, asset_dependencies):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask, MayaAnimActor
+        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
+        from ..asset import MayaAnimActor
         from smks_studio.flow.burrow.project.asset import SetTask
 
         # get all pertinent files from task
@@ -1659,7 +1616,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.asset import SetTask
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask, MayaActor
-        from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
+        from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
         from smks_studio.flow.common.dcc_scripts.maya import mayapy_subprocess
 
@@ -1678,10 +1635,10 @@ class MakeAnimaDelivery(CopyAssetsAction):
                     continue
                 asset_dependencies.add(asset)
 
-                # add surfacing
-                surfacing_task = asset.get_task_of_type(SurfacingTask)
-                if surfacing_task:
-                    for output in surfacing_task.outputs.mapped_items():
+                # add texturing
+                texturing_task = asset.get_task_of_type(TexturingTask)
+                if texturing_task:
+                    for output in texturing_task.outputs.mapped_items():
                         if output.file.is_versioned():
                             to_copy.add(output.get_direct_read_path(None))
                         else:
@@ -1776,7 +1733,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
                             self._add_tasks_movies(task, to_copy)
 
                 if self.sounds.get():
-                    extra_folder = shot.extra_resources.path()
+                    extra_folder = shot.sources.path()
                     for root, dirs, files in os.walk(extra_folder):
                         if 'anim' not in os.path.relpath(root, extra_folder).lower():
                             continue
@@ -1843,7 +1800,8 @@ class MakeAnimaDelivery(CopyAssetsAction):
         import smks_studio.flow.burrow.project.shot.delivery as delivery
         logs = delivery.validate_delivery(rootpath, self.anim.get(), self.assets.get())
         if logs:
-            logging.getLogger("kabaret.smks_studio").warning('Validate Delivery\nThere are some errors, check the file "errors.txt"!')
+            logging.getLogger("kabaret.smks_studio").warning(
+                'Validate Delivery\nThere are some errors, check the file "errors.txt"!')
         else:
             logging.getLogger("kabaret.smks_studio").info("Validate Delivery\nNo error detected")
         filepath = os.path.join(rootpath, 'errors.txt')
@@ -1872,7 +1830,6 @@ class BABTaskChoice(flow.values.ChoiceValue):
 
 
 class SequencesChoices(SmksMultiChoice):
-
     _shots = flow.Parent(2)
 
     def unfiltered_choices(self):
@@ -1880,7 +1837,6 @@ class SequencesChoices(SmksMultiChoice):
 
 
 class WhichBABsToSend(WhichToSend):
-
     _make_bab = flow.Parent()
 
     BOTH = 'Both BAB'
@@ -1958,10 +1914,10 @@ class MakeBABsAction(SmksAction):
                     else:
                         other_task = None
                     task.bab.send_to_prod_tracker(change_status=change_status,
-                                                burned=True, other_task=other_task)
+                                                  burned=True, other_task=other_task)
                 else:
                     task.bab.send_to_prod_tracker(change_status=change_status,
-                                              burned=send_to_prod_tracker == WhichToSend.BURNED)
+                                                  burned=send_to_prod_tracker == WhichToSend.BURNED)
 
 
 class AddShot(AddTask):
@@ -1975,7 +1931,7 @@ class AddShot(AddTask):
     CANCEL, OK, OK_N_KEEP_GOING = "Cancel", "Add shot", "Add shot and keep going"
 
     task_type = flow.Param("", TaskTypes).ui(hidden=True)  # Override to hide the param because it's useless here
-    task_name = flow.Param("SH0010").ui(label="Shot Name")   # Override to change the label
+    task_name = flow.Param("SH0010").ui(label="Shot Name")  # Override to change the label
     connect_to_prod_tracker = indexed_relation(flow.Param(True, SendToProdTrackerValue), 10).ui(
         tooltip="Creates the shot in production tracker if it does not already exist")
 
@@ -1983,7 +1939,8 @@ class AddShot(AddTask):
         """ Override of AddTask function : set the message suitable for shot
         :return: list of button name
         """
-        self.message.set("<div style='text-align: center' > Please enter the shot name  <br/> Separate with spaces to add several shots </div> ")
+        self.message.set(
+            "<div style='text-align: center' > Please enter the shot name  <br/> Separate with spaces to add several shots </div> ")
         return [self.CANCEL, self.OK, self.OK_N_KEEP_GOING]
 
     def get_shots(self):
@@ -1998,7 +1955,8 @@ class AddShot(AddTask):
         shots = self.get_shots()
         shot_names = self.task_name.get()  # Get the user input(s)
         if shot_names:
-            shot_names = shot_names.replace(';', ' ').replace('\n', ' ').split(' ')  # Can be adapt to another arrangement
+            shot_names = shot_names.replace(';', ' ').replace('\n', ' ').split(
+                ' ')  # Can be adapt to another arrangement
         else:
             shot_names = [self.task_type.get()]  # Default shot name
 
@@ -2007,23 +1965,18 @@ class AddShot(AddTask):
                 self.set_warning_message("%s already exists" % shot_name)
                 return self.get_result(close=False)
             else:
-                shots.add(shot_name)
+                shot = shots.add(shot_name)
             shots.touch()
 
             # Connect to prod tracker
             if self.connect_to_prod_tracker.get() and self.root().project().admin.production_tracker.is_enabled():
-                prod_tracker = self.root().project().production_tracker_client()
-                sequence = self._shots.get_sequence()
-                film = sequence.get_film()
-
-                prod_tracker.ensure_shot_exists(film.name(), sequence.name(), shot_name)
-
+                shot.connect_to_prod_tracker()
         if button is self.OK_N_KEEP_GOING:
             return self.get_result(close=False)
 
 
 class AddMultiShots(AddShot):
-    ICON = 'add'
+    ICON = 'multi_add'
 
     _shots = flow.Parent()
 
@@ -2121,6 +2074,7 @@ class AddMultiShots(AddShot):
         self._shots.touch()
         return self.get_result()
 
+
 class ReceiveStrangerShotAction(SmksAction):
     _shots = flow.Parent()
     shot_name = flow.Param()
@@ -2130,7 +2084,6 @@ class ReceiveStrangerShotAction(SmksAction):
 
 
 class Shots(Tasks):
-
     ICON = 'sequence'
     TYPENAME = "Bank Production"
     FOLDER = 'SHOTS'
@@ -2144,7 +2097,7 @@ class Shots(Tasks):
     _sequence = flow.Parent()
     settings = flow.Child(ShotsSettings)
     edit_settings = flow.Child(GoToSettings)
-    sync_from_prod_tracker = flow.Child(SyncShotsFromProdTracker).ui(label="Synchronize Shots From Prod Tracker")
+    connect_to_prod_tracker_action = flow.Child(ConnectShotsToProdTracker).ui(label="Connect Shots to Prod Tracker")
     import_timeline_action = flow.Child(ImportTimelineFile).ui(label="Import Timeline File...")
 
     _clone_shot = flow.Child(CloneShotConnectAction)
@@ -2202,7 +2155,6 @@ class Shots(Tasks):
 
             for work in task.works.mapped_items():
                 if os.path.exists(work.file.path()):
-
                     # remove existing works first
                     duplicated_task.works.clear()
 
@@ -2245,14 +2197,21 @@ class Shots(Tasks):
         return item
 
     def columns(self):
-        return ["Title", "Scene Range", "Montage", "Status"]
+        return ["Title", "Scene Range", "Montage", "Status", "Connected"]
 
     def _fill_row_cells(self, row, shot):
+        from smks_studio.utils import color
         super(Shots, self)._fill_row_cells(row, shot)
         first_scene, last_scene = shot.montage.get_scene_range()
         first_montage, last_montage = shot.montage.get_range()
         row["Scene Range"] = "{} -> {}".format(first_scene, last_scene)
         row["Montage"] = "{} -> {}".format(first_montage, last_montage)
+        if shot.is_connected():
+            message = "<font color={}>Yes<font/>".format(color.VALID_COLOR)
+        else:
+            message = "<font color={}>No<font/>".format(color.SECONDARY_COLOR)
+
+        row["Connected"] = message
 
     def get_shot_from_filename(self, shots, file_name):
         """
@@ -2441,7 +2400,8 @@ class Shots(Tasks):
             if r:
                 folders = dict(folders, **r)
         logger.info('Ingest - Folders detected: {}'.format([os.path.basename(i) for i in folders.keys()]))
-        total = 1 + len(folders) * ingest_mayascenes + len(folders) * ingest_blasts + len(folders) * ingest_do_confo_anim
+        total = 1 + len(folders) * ingest_mayascenes + len(folders) * ingest_blasts + len(
+            folders) * ingest_do_confo_anim
         step = 0
 
         for folder in folders:
@@ -2483,8 +2443,11 @@ class Shots(Tasks):
                 import traceback
                 err = traceback.format_exc()
                 errors.append(asset)
-                logger.error('Shot {} could not be ingested, <span style="color:red;font-weight:bold">ERROR</span>: {}'.format(asset, err))
-                error = '<span style="color:red;font-weight:bold">Shot could not be ingested. ERROR:</span><br>' + str(err)
+                logger.error(
+                    'Shot {} could not be ingested, <span style="color:red;font-weight:bold">ERROR</span>: {}'.format(
+                        asset, err))
+                error = '<span style="color:red;font-weight:bold">Shot could not be ingested. ERROR:</span><br>' + str(
+                    err)
                 tasks = ['Anima Delivery', 'Confo anim']
                 for task in tasks:
                     task_id = self.get_shot_taskid(sequence_name, shot_name, task)
@@ -2518,11 +2481,14 @@ class Shots(Tasks):
                 except Exception as e:
                     critical = e
             if critical:
-                msg = '<span style="color:red;font-weight:bold">{} CRITICAL:</span><br>{}<br>'.format(product.FAMILY, critical)
+                msg = '<span style="color:red;font-weight:bold">{} CRITICAL:</span><br>{}<br>'.format(product.TYPENAME,
+                                                                                                      critical)
             elif warnings:
-                msg = '<span style="color:orange;font-weight:bold">{} WARNINGS:</span><br>'.format(product.FAMILY) + '<br>'.join(warnings)
+                msg = '<span style="color:orange;font-weight:bold">{} WARNINGS:</span><br>'.format(
+                    product.TYPENAME) + '<br>'.join(warnings)
             else:
-                msg = '<span style="color:green;font-weight:bold">{}: No warning detected</span>'.format(product.FAMILY)
+                msg = '<span style="color:green;font-weight:bold">{}: No warning detected</span>'.format(
+                    product.TYPENAME)
             msg = msg + '<br><br>'
             return msg
 
@@ -2531,14 +2497,15 @@ class Shots(Tasks):
             shutil.copyfile(maya_scene, work.file_path())
             work.file.do_publish('Ingest From Anima', also_validate=True)
             note = ''
-            for product_type in [MayaSceneDescription, MayaPreBakeProduct]:
+            for product_type in [MayaSceneDescription]:
                 product = task.outputs.get_product_of_type(product_type)
                 if not product:
-                    note = note + '<span style="color:orange;font-weight:bold">{}: No job found </span><br><br>'.format(product_type.FAMILY)
+                    note = note + '<span style="color:orange;font-weight:bold">{}: No job found </span><br><br>'.format(
+                        product_type.TYPENAME)
                     continue
                 job = product.make_product_jobs.last_job()
                 note = note + get_logs(product, job)
-                if product_type.FAMILY == 'AnimProduct':
+                if product_type.TYPENAME == 'AnimProduct':
                     job = product.synchro_casting_jobs.create_job()
                     job.submit()
                     note = note + get_logs(product, job)
@@ -2550,7 +2517,6 @@ class Shots(Tasks):
             logger.error('Cannot find Maya scene: {}'.format(maya_scene))
 
     def export_anim(self, task, make_blender_blast):
-        task.export_anim_data.send_to_muster.set(True)
         task.export_anim_data.run_blast.set(make_blender_blast)
         task.export_anim_data.run('')
 
@@ -2582,7 +2548,8 @@ class Shots(Tasks):
         blasts = sorted(blasts)  # SSAO blast need to be before the color one
         if len(blasts) < 2:
             logger.error('Some blasts are missing for shot "{}"'.format(asset))
-        self.add_previews_to_kitsu(sequence_name, shot_name, blasts, task_name='Anima Delivery', is_main_preview=True, status='REV TECH', force=True)
+        self.add_previews_to_kitsu(sequence_name, shot_name, blasts, task_name='Anima Delivery', is_main_preview=True,
+                                   status='REV TECH', force=True)
 
         product = task.outputs.get_product_of_type(MayaAnimBlastProduct, strict=True, create=True)
         try:
@@ -2604,7 +2571,8 @@ class Shots(Tasks):
         product.auto_send_to_prod_tracker.set(False)
         product.folder.do_publish("Anima Delivery", True)
 
-    def add_previews_to_kitsu(self, sequence_name, shot_name, previews, task_name, is_main_preview=False, status=None, force=False):
+    def add_previews_to_kitsu(self, sequence_name, shot_name, previews, task_name, is_main_preview=False, status=None,
+                              force=False):
         # Add blasts to Kitsu
         logger = logging.getLogger('kabaret.smks_studio.ingest')
         prod_tracker = self.root().project().production_tracker_client()
@@ -2643,7 +2611,8 @@ class Shots(Tasks):
                     anim_folders[os.path.join(root, folder)] = dict()
         return anim_folders
 
-    def ingest_from_ubisoft(self, source_folders, ingest_edits=True, ingest_boards=True, ingest_cameras=True, ingest_previz=True, ingest_sounds=True, wait_jobs=False):
+    def ingest_from_ubisoft(self, source_folders, ingest_edits=True, ingest_boards=True, ingest_cameras=True,
+                            ingest_previz=True, ingest_sounds=True, wait_jobs=False):
         import tempfile
         from smks_studio.utils.file import file_size
 
@@ -2678,7 +2647,7 @@ class Shots(Tasks):
 
         for seq_folder, folders in seq_folders.items():
             handled = dict()
-            logger.info("Ingest %s\nprogress:%d" % (os.path.basename(seq_folder), 100*step/steps))
+            logger.info("Ingest %s\nprogress:%d" % (os.path.basename(seq_folder), 100 * step / steps))
 
             edit_folder = os.path.join(seq_folder, "Edit")
             if ingest_edits and os.path.isdir(edit_folder):
@@ -2706,14 +2675,15 @@ class Shots(Tasks):
                                 references = sequence[0].get_task("Reference S")
                             except flow.MappedNameError:
                                 references = sequence[0].add_task("Reference S", ProductTask)
-                            input = references.inputs.add_input_from_file(os.path.join(root, file), "Ubi_Montage", copy=True)
+                            input = references.inputs.add_input_from_file(os.path.join(root, file), "Ubi_Montage",
+                                                                          copy=True)
                             if file not in handled:
                                 handled[file_path] = [input.path()]
                     elif ingest_sounds and file.endswith(".wav") or file.endswith(".mp3"):
                         shot = self.get_shot_from_filename(shots, file)
                         if shot:
                             if file_size(file_path) > 1000:
-                                path = shot.extra_resources.copy_file_here(file_path, "ANIM_SOUNDS")
+                                path = shot.sources.copy_file_here(file_path, "ANIM_SOUNDS")
                                 handled[file_path] = [path]
                             else:
                                 handled[file_path] = []

@@ -3,7 +3,12 @@ Utils to manipulate files and paths
 """
 
 import fnmatch
+import logging
 import os
+import re
+import shutil
+import stat
+import sys
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png', '.tx', '.ico']
 VID_EXTS = ['.mp4', '.avi', '.mov', '.mkv', '.webm']
@@ -14,7 +19,41 @@ REPLACE_IF_EXISTS = 1
 UPDATE_IF_EXISTS = 2
 RENAME_IF_EXISTS = 3
 SKIP_IF_EXISTS = 4
-ENV_VAR_MATCHER = None
+ENV_VAR_MATCHER = None  # type: None|re.Pattern
+PATH_MATCHER = None  # type: None|re.Pattern
+
+DRIVE_TO_SERVER = {
+    "M:": "fs04",
+    "P:": "supafileserver",
+    "L:": "fs04",
+    "I:": "supafileserver"
+}
+
+DRIVE_TO_SERVER_PATH = {
+    "M:": "/data/SMKS_SITE/WORKING",
+    "P:": "/data/SMKS_SITE/WORKING",
+    "L:": "/data/SMKS_SITE/SUPALIB",
+    "I:": "/data/SMKS_SITE/IT"
+}
+
+LOGGER = logging.getLogger("kabaret.smks_studio.file")
+
+
+def touch(file):
+    try:
+        from pathlib import Path
+    except ImportError:
+        LOGGER.debug("Cannot touch file with {}:{}".format(sys.executable, sys.version))
+    else:
+        Path(file).touch()
+
+
+def map_path_to_smks_server(path):
+    for drive, server_path in DRIVE_TO_SERVER_PATH.items():
+        if drive.startswith(drive):
+            path = path.replace(drive, server_path, 1)
+            break
+    return path.replace("\\", "/")
 
 
 def is_image(file):
@@ -35,8 +74,8 @@ def is_audio(file):
     return any(file[-6:].lower().endswith(ext) for ext in AUD_EXTS)
 
 
-def _void_progress_visitor(progress, message):
-    pass
+def _void_progress_visitor(progress, message, *args):
+    return True
 
 
 def _void_logger(message):
@@ -127,7 +166,8 @@ def file_size(path):
 
 def copy_file(source, destination, destination_name='',
               if_exists_behavior=REPLACE_IF_EXISTS, logger=None,
-              ensure_dir_exists=True, skip_pattern=None):
+              ensure_dir_exists=True, skip_pattern=None,
+              update_date=True):
     """
     Copy a source file into a folder
 
@@ -138,6 +178,7 @@ def copy_file(source, destination, destination_name='',
     :param logger: Function that permit to treat messages
     :param ensure_dir_exists:
     :param (str) skip_pattern: fnmatch pattern which will skip file copy
+    :param bool update_date: if True, the current date is set to the destination
     :return: Destination file
     """
     import shutil
@@ -153,14 +194,18 @@ def copy_file(source, destination, destination_name='',
         destination = os.path.join(destination, destination_name)
     else:
         destination_folder = os.path.dirname(destination)
+    tmp_file = ""
 
     do_it = False
     if os.path.exists(destination):
         if if_exists_behavior == REPLACE_IF_EXISTS:
             do_it = True
+            os.remove(destination)
         elif if_exists_behavior == UPDATE_IF_EXISTS:
             if file_modification_date(source) - file_modification_date(destination) > 50:
                 do_it = True
+                tmp_file = destination + ".old"
+                shutil.move(destination, tmp_file)
         elif if_exists_behavior == RENAME_IF_EXISTS:
             destination_name = "%d_" + destination_name
             i = 2
@@ -182,35 +227,19 @@ def copy_file(source, destination, destination_name='',
             with open(destination, 'w'):
                 pass
             shutil.copy2(source, destination)
+            if update_date:
+                touch(destination)
+        if tmp_file and os.path.isfile(tmp_file):
+            os.remove(tmp_file)
     else:
         logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
     return destination
 
 
-def copy_folder(source, destination_folder, destination_name=None, if_exists_behavior=REPLACE_IF_EXISTS,
-                logger=None, skip_pattern=None):
-    """
-    Copy a source folder with all its files to a destination folder
-
-    :param (str) source: Source folder path
-    :param (str) destination_folder: Destination folder path
-    :param (str) destination_name: Optional additional folder
-    :param (int) if_exists_behavior: Behavior if the folder already exists
-    :param logger: Logger
-    :param skip_pattern: fnmatch pattern which will skip file copy
-    :return: Destination folder
-    """
-    import shutil
-    import os
-
-    if logger is None:
-        logger = _void_logger
-
-    if destination_name is not None:
-        destination_folder = os.path.join(destination_folder, destination_name)
-
+def list_files_for_copy(
+        source, destination_folder, if_exists_behavior=REPLACE_IF_EXISTS, skip_pattern=None
+):
     to_copy = []
-    errors = []
 
     if skip_pattern:
         skip_patterns = skip_pattern.split(',') if skip_pattern else []
@@ -252,20 +281,82 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
                 for file in files
                 if not skip_match(file)
             ]
+    return to_copy
+
+
+def copy_folder(
+        source, destination_folder, destination_name=None,
+        if_exists_behavior=REPLACE_IF_EXISTS,
+        logger=None, include_pattern=None, skip_pattern=None, update_date=True,
+        copy_visitor=None, copied_result=None
+    ):
+    """
+    Copy a source folder with all its files to a destination folder
+
+    :param (str) source: Source folder path
+    :param (str) destination_folder: Destination folder path
+    :param (str) destination_name: Optional additional folder
+    :param (int) if_exists_behavior: Behavior if the folder already exists
+    :param update_date: if True the current date is set to the new files
+    :param logger: Logger
+    :param skip_pattern: (NOT IMPLEMENTED) fnmatch pattern which will skip file copy
+    :param (None|(float, str, str)->bool) copy_visitor: if not None, this function is called for each file to copy.
+    The function should take as parameter, a progression (between 0 and 1), the source file and the destination file.
+    this function should return a boolean, if it returns False, the given file will be skipped, you can use it to skip
+    files or to override copy behavior
+    :param (None|list) copied_result: if not None, this list is filled with copied files
+    :return: Destination folder
+    """
+    import os
+
+    if logger is None:
+        logger = _void_logger
+
+    if copy_visitor is None:
+        copy_visitor = _void_progress_visitor
+
+    if destination_name is not None:
+        destination_folder = os.path.join(destination_folder, destination_name)
+
+    to_copy = list_files_for_copy(source, destination_folder, if_exists_behavior=if_exists_behavior)
+    errors = []
+    include_matcher = None
+
+    if include_pattern:
+        include_pattern = re.sub(r"%0\d+d", r"(\\d+)", re.escape(include_pattern))
+        include_pattern = re.sub(r"#+", r"(\\d+)", include_pattern)
+        include_pattern = include_pattern.replace(r"\*", r"\w*")
+        include_matcher = re.compile(include_pattern)
+
+    if copied_result is None:
+        copied_result = []
 
     for j, copy_files in enumerate(to_copy):
         src_file, dest_file = copy_files
-        logger("Copy %s \nprogress:%s" % (src_file, str(100*(j+1)/len(to_copy))))
-        try:
-            copy_file(src_file, dest_file, if_exists_behavior=if_exists_behavior)
-        except Exception as e:
-            errors.append((src_file, e))
-        shutil.copystat(source, destination_folder)
+        if not include_matcher or include_matcher.match(os.path.basename(src_file)):
+            logger("Copy %s \nprogress:%s" % (src_file, str(100 * (j + 1) / len(to_copy))))
+            if copy_visitor((j + 1) / len(to_copy), src_file, dest_file):
+                try:
+                    copy_file(
+                        src_file, dest_file, if_exists_behavior=if_exists_behavior,
+                        update_date=update_date
+                    )
+                except Exception as e:
+                    errors.append((src_file, e))
+                else:
+                    copied_result.append(dest_file)
+    shutil.copystat(source, destination_folder)
 
     if errors:
         raise RuntimeError("Following errors happened:\n * {}".format(
             "\n * ".join("{}:{}".format(file, error) for file, error in errors)
         ))
+
+    try:
+        os.utime(destination_folder)
+    except OSError:
+        pass
+
     return destination_folder
 
 
@@ -443,6 +534,33 @@ def get_ffmpeg_sequence_pattern(frame_path):
     return frame_path
 
 
+
+def get_resolve_sequence_path(frame_path, first_frame, last_frame):
+    """
+    This function make a pattern from a image path which can be used by ffmpeg
+    to retrieve the sequence
+    :return: a pattern path which retrieve all frames/images similar to the given path
+
+        .. code-block: python
+            print(get_sequence_pattern("my/sequence/path/frame.001.png"))
+            # result: my/sequence/path/frame.%03d.png
+
+    :rtype: str
+    """
+    matcher = seq_matcher()
+    match = matcher.search(frame_path)
+    if match:
+        return matcher.sub("{}{}.".format(match.group(1), "[{}-{}]".format(first_frame, last_frame)), frame_path)
+    return frame_path
+
+
+def ffmpeg_sequence_pattern_to_regex(ffmpeg_pattern):
+    """
+    Converts a ffmpeg sequence pattern into a regular expression
+    Ex: frame.%04d.exr -> frame.[0-9]{4}.exr
+    """
+    return re.sub(r"%0(\d)d", r"[0-9]{\1}", ffmpeg_pattern)
+
 def get_sequence_glob_pattern(frame_path):
     matcher = seq_matcher()
     match = matcher.search(frame_path)
@@ -489,6 +607,33 @@ def get_app_data_folder(subfolder=''):
     return folder
 
 
+def find_program_folder(sub_folder):
+    """
+    Seek the sub_folder into some folder intended for softwares.
+    For now at supamonks it should into one of these:
+    C:/software, C:/, D:/, Windows program folders, I:/bin
+
+    :param sub_folder:
+    :return: if a folder is found, return its path, empty string otherwise
+    """
+    import platform
+
+    system = platform.system().lower()
+    if 'win' in system:
+        folders = [
+            "C:\\software", "D:\\", "C:\\", os.environ["PROGRAMFILES"],
+            os.environ["PROGRAMDATA"], os.environ["PROGRAMFILES(X86)"], "I:\\bin"
+        ]
+    else:
+        raise NotImplementedError("Not implemented this OS")
+
+    for f in folders:
+        folder = os.path.join(f, sub_folder)
+        if os.path.exists(folder):
+            return folder
+    return ""
+
+
 def open_file_manager(filepath):
     import subprocess
     import platform
@@ -528,6 +673,8 @@ def make_smart_path(path, environ=None, path_key_suffix="_PATH"):
     :return: Reformatted path
     :rtype: str
     """
+    return path
+    # Disable for now
     if environ is None:
         environ = os.environ
     path = path.replace('\\', '/')
@@ -538,6 +685,35 @@ def make_smart_path(path, environ=None, path_key_suffix="_PATH"):
 
     for key, value in sorted(env_paths, key=lambda x: -len(x[1])):
         path = path.replace(value.replace('\\', '/') + '/', "$%s/" % key)
+    return path
+
+
+def resolve_smart_path(path, environ=None, path_key_suffix="_PATH"):
+    """
+    Resolve variables of the path using matching environment variable
+
+    Example:
+    path = "$PROJECTS_ROOT_PATH/$PROJECT_BASENAME_PATH/my_asset.ma"
+    env = {"PROJECTS_ROOT_PATH": "P:/all_projects", "PROJECT_BASENAME_PATH": "YoloProject"}
+    real_path = resolve_smart_path(path, env)
+    print(smart_path)  >>> "P:/all_projects/YoloProject/my_asset.ma"
+
+    :param path:
+    :param environ: Environment dict if None it will use current system environment (os.environ)
+    :param path_key_suffix: Suffix of the environment variables to use for the reformatted path.
+    :return: Reformatted path
+    :rtype: str
+    """
+    if environ is None:
+        environ = os.environ
+    path = path.replace('\\', '/')
+    env_paths = []
+    for key, value in environ.items():
+        if key.endswith(path_key_suffix) and os.path.isdir(value):
+            env_paths.append((key, value.replace('\\', '/')))
+
+    for key, value in sorted(env_paths, key=lambda x: -len(x[1])):
+        path = path.replace("$%s/" % key, value + '/')
     return path
 
 
@@ -555,6 +731,27 @@ def compute_smart_path(path, environ=None):
         if var_name in environ:
             path = path.replace('$%s' % var_name, environ[var_name])
     return path
+
+
+def path_matcher():
+    global PATH_MATCHER
+
+    if not PATH_MATCHER:
+        PATH_MATCHER = re.compile(r"((http)?[a-zA-Z]:([\\/]+)|\$)"  # disk or env variable C:/$(machin) or http
+                                  r"(\w[\w&=\-. \[\]]*[\\/]+)+"  # path parts loul/coucou
+                                  r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")  # filename VALID=coucou.txt
+    return PATH_MATCHER
+
+
+def replace_path(text, replacement):
+    return path_matcher().sub(replacement, text)
+
+
+def find_path(text):
+    match = path_matcher().search(text)
+    if match:
+        return match.group()
+    return match
 
 
 def find_common_dirs(files, depth_lower_limit=3):
@@ -625,3 +822,34 @@ def get_user_disk():
     except KeyError:
         user_path = os.path.expanduser('~')
     return os.path.splitdrive(user_path)[0]
+
+
+def handle_rmtree_error(func, path, exc_info):
+    """
+    callback to pass to shutil.rmtree if a file failed to be removed
+    it will try to remove it with other ways and if it fails, it will
+    log a warning to "kabaret.smks_studio.file" logger
+    """
+
+    new_path = os.path.join(os.path.dirname(path), "__to_trash__")
+    logger = logging.getLogger("kabaret.smks_studio.file")
+
+    try:
+        os.rename(path, new_path)
+    except OSError as e:
+        logger.debug("{}: {}".format(new_path, e))
+    else:
+        path = new_path
+    try:
+        os.remove(new_path)
+    except OSError as e:
+        logger.debug("{}: {}".format(new_path, e))
+    else:
+        return
+
+    if os.path.exists(path):
+        try:
+            os.chmod(path, stat.S_IRWXU)
+            os.remove(path)
+        except OSError as e:
+            logging.getLogger("kabaret.smks_studio.file").warning("{}: {}".format(path, e))

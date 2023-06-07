@@ -43,11 +43,10 @@ def local_to_server_refpath(input, force=False, messager=None):
         # Ensure reference filepath is correct
         raise RuntimeError('The input path of %s is not correct: %r' % (namespace, input_path))
     maya_utils.change_reference(refnode, input_path, messager)
-    maya_utils.load_reference(refnode, messager)
+    maya_utils.load_reference(refnode, messager=messager)
 
 
 class MakeMayaProductJob(MayaLocalJob):
-
     _product = flow.Parent(2)
 
     do_publish = flow.BoolParam()
@@ -103,8 +102,7 @@ class SynchroCastingAction(RunJobAction):
 
 
 class MayaProduct(Product):
-
-    FAMILY = "Maya"
+    TYPENAME = "Maya"
 
     with flow.group("Synchro Casting"):
         synchro_casting_jobs = flow.Child(SynchroCastingJobs)
@@ -128,8 +126,7 @@ class MayaProduct(Product):
         maya_utils.save_scene(str(self.file_path()), worker.message)
         self._publish_from_job(worker, job, default_message)
 
-
-    def force_switch_actor(self, input, actor_type, condition,  messager=None):
+    def force_switch_actor(self, input, actor_type, condition, messager=None):
         from maya import cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.utils.file import make_smart_path
@@ -148,7 +145,8 @@ class MayaProduct(Product):
 
     def fix_actors_paths(self, job, worker):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor
+        from smks_studio.flow.burrow.project.asset.actors import MayaActor
+        from smks_studio.flow.burrow.project.asset import MayaAnimActor
 
         def matching_switch(namespace):
             from maya import cmds
@@ -171,6 +169,12 @@ class MayaProduct(Product):
                 if r:
                     worker.warning(r)
 
+    def pre_configure_scene(self, job, worker):
+        """
+        Function called right after opening the work
+        """
+        pass
+
     def build(self, job, worker):
         """
         One of the main methods, it is used in the initialisation process/job to build the file.
@@ -180,13 +184,13 @@ class MayaProduct(Product):
         :param worker.WorkerSession worker: Kabaret session which host the job
         """
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
-        
+
         super(MayaProduct, self).build(job, worker)
 
         source = self.main_source.get()
         product_file = self.file.path()
 
-        STEPS = 4
+        STEPS = 5
 
         worker.set_progress(0, STEPS, 'Initializing Scene.')
         if source:
@@ -194,12 +198,14 @@ class MayaProduct(Product):
         else:
             maya_assets_module.open_new_scene(product_file, self.get_maya_settings(), worker.message)
 
+        worker.set_progress(1, STEPS, "Pre configure...")
+        self.pre_configure_scene(job, worker)
         worker.set_progress(2, STEPS, 'Processing Scene.')
         self._process_scene(job, worker)
+        worker.set_progress(3, STEPS, 'Post configure...')
+        self.post_configure_scene(job, worker)
 
-        worker.set_progress(1, STEPS, 'Apply Hooks.')
-        self._apply_hooks(job, worker)
-        worker.set_progress(3, STEPS, 'Publishing Scene.')
+        worker.set_progress(4, STEPS, 'Publishing Scene.')
         maya_assets_module.save_scene(product_file, worker.message)
         if job.do_publish.get():
             try:
@@ -210,6 +216,18 @@ class MayaProduct(Product):
                 message = "Initialize Product"
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
+
+    def pre_configure_scene(self, job, worker):
+        """
+        Called after scene is opened, before processing inputs (before _process_scene)
+        """
+        pass
+
+    def post_configure_scene(self, job, worker):
+        """
+        Called after processing inputs  (after _process_scene)
+        """
+        self._apply_hooks(job, worker)
 
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()
@@ -222,7 +240,7 @@ class MayaProduct(Product):
         references = utils.ls(rf=True)
 
         existing = set(main_asset.casting.mapped_names())
-        logger = logging.getLogger("kabaret.smks_studio.blender")
+        logger = logging.getLogger("kabaret.smks_studio.burrow")
 
         added = []
         removed = []
@@ -297,7 +315,6 @@ class MayaProduct(Product):
         self._task.inputs.update_from_casting()
 
         logger.info("Synchronize Ended")
-        print("\nSynchronize Ended\n\n")
 
 
 class MayaBinaryProduct(MayaProduct):

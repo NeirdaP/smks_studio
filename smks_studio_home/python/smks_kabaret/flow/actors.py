@@ -6,20 +6,21 @@ import getpass
 import json
 import logging
 import os
-
-from kabaret.app._actor import Actor
-from kabaret.app.actors.flow.utils import import_object
-from kabaret.app.actors.flow.actor import ProjectRoot
-
-from six import text_type as unicode
+import threading
+import time
 
 from kabaret import flow
-from kabaret.flow.object import Root
+from kabaret.app._actor import Actor
 from kabaret.app.actors.flow.actor import Flow, FlowCmds, Cmd
+from kabaret.app.actors.flow.actor import ProjectRoot
 from kabaret.app.actors.flow.generic_home_flow import AbstractHomeRoot
 from kabaret.app.actors.flow.generic_home_flow import ProjectsMap, CreateProjectAction, ProjectStatusChoiceValue
-
+from kabaret.app.actors.flow.utils import import_object
+from kabaret.flow import MemoryValueStore
+from kabaret.flow.object import Root
 from kabaret.flow_button_pages import button_home
+from kabaret.flow_button_pages.button_home import HomeSettings
+from six import text_type as unicode
 
 from .user import Users, User
 
@@ -105,6 +106,7 @@ class Assign_User_Project(Cmd):
     """
     Assign a project to the given user
     """
+
     def _decode(self, username, project_name):
         self._username = username
         self._project_name = project_name
@@ -153,7 +155,7 @@ class Current_User(Cmd):
 
     def _execute(self):
         user = self.actor().current_user()
-        return user.info()
+        return None if not user else user.info()
 
 
 @SmksFlowCmds.cmd
@@ -230,7 +232,7 @@ class Run_Action(Cmd):
                 with open(cls.ANALYTICS_DATA_FILE, 'r') as fp:
                     try:
                         data = json.load(fp)  # type: dict
-                    except json.JSONDecoder:
+                    except json.JSONDecodeError:
                         data = dict()
             if data:
                 for action in cls.ANALYTICS_DATA:
@@ -281,7 +283,7 @@ class Run_Action(Cmd):
             # count should not be used anymore
             self.ANALYTICS_DATA[action_name] = dict(usages=dict(), count=0)
 
-        current_time = int(time.time()*10)
+        current_time = int(time.time() * 10)
         if isinstance(self.ANALYTICS_DATA[action_name]["usages"], dict):  # retro compatibility
             self.ANALYTICS_DATA[action_name]["usages"][current_time] = [
                 o.oid(), getpass.getuser(), "button" if is_button else "script",
@@ -293,6 +295,38 @@ class Run_Action(Cmd):
         except Exception as e:
             self.handle_error(e)
             self.ANALYTICS_DATA[action_name]["usages"][current_time][-2] = "ERROR ({})".format(e)
+
+
+@SmksFlowCmds.cmd
+class Get_Object_UI(Cmd):
+    """
+    Returns the ui dict for the given oid
+    """
+
+    def _decode(self, oid):
+        self.oid = oid
+
+    def _execute(self):
+        o = self.actor().get_object(self.oid)
+        parent = o._mng.parent
+        root = o.root()
+        if (
+            parent is None                          # means o is a Root
+            or parent is root                       # means o is a Project
+            or isinstance(parent, flow.MAP_TYPES)   # means o is a Mapped Item
+        ):
+            # Those object have no parent relation
+            # so there is no default ui values:
+            ui = {}
+            o._fill_ui(ui)
+        else:
+            # Doing this for dynamic relations (added with SmksObject.add_relation())
+            ui = {}
+            for relation in parent._mng.relations():
+                if relation.name == o.name():
+                    ui = relation.get_ui(of=parent)
+                    break
+        return ui
 
 
 @SmksFlowCmds.cmd
@@ -397,6 +431,9 @@ class UsersRoot(Root):
     def add_user(self, username):
         self.users.add(username)
 
+    def remove_user(self, username):
+        self.users.remove(username)
+
     def user(self, user_name):
         return self.users.get_mapped(user_name)
 
@@ -419,7 +456,6 @@ class UsersRoot(Root):
 
 
 class ChooseImageAction(flow.Action):
-
     _value = flow.Parent()
     _project = flow.Parent(2)
 
@@ -506,13 +542,92 @@ class ProjectsSettings(button_home.ProjectsSettings):
         return ProjectSettings
 
 
-class CreateOrganProjectAction(CreateProjectAction):
-    project_type = flow.Param('smks_studio.flow.organ.project.OrganProject').ui(editable=False)
+class CreateBurrowProjectAction(CreateProjectAction):
+    """
+    Create a Burrow project according to some parameters
+    It can also init Kitsu and Versa
+    """
+    _parent = flow.Parent()
+
+    project_type = flow.Param('smks_studio.flow.burrow.project.BurrowProject').ui(
+        editable=False, tooltip="The Project type, it define the workflow and the relations hierarchy"
+    )
+    projects_store = flow.Param("M:/KABARET_PROJECTS").ui(
+        tooltip="The root folder where projects are stored"
+    )
+    initialize_project = flow.BoolParam(True).ui(
+        tooltip="Initialize the project, especially "
+                "the folders and configure the versioning"
+    )
+    initialize_kitsu = flow.BoolParam(True).ui(
+        tooltip="Create the kitsu project and configure it "
+                "from the \"Template3D\" project"
+    )
+
+    CANCEL, OK = "Cancel", "Create !"
+
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+        self._thread = None
+
+    def get_new_project(self):
+        """
+        :rtype: smks_studio.flow.burrow.project.BurrowProject
+        """
+        flow = self.root().flow_actor
+        return flow.get_project_root(self.project_name.get()).project()
+
+    def _init_process(self, project):
+        if self.initialize_project.get():
+            project.initialize_project()
+        if self.initialize_kitsu.get():
+            project.admin.production_tracker.init_default_kitsu_project()
+
+    def get_buttons(self):
+        self.message.set("Create a new Project of type \"Burrow\"")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        flow_actor = self.root().flow_actor
+        flow_actor.create_project(
+            self.project_name.get(),
+            self.project_type.get()
+        )
+        self._projects.touch()
+
+        project = self.get_new_project()
+        project.store.set(self.projects_store.get())
+        self._thread = threading.Thread(target=self._init_process, args=[project])
+        self._thread.start()
+
+    # wait for thread
+    def wait_for_fred(self):
+        if self._thread:
+            self._thread.join()
+            self._thread = None
 
 
-class OrganProjectMap(ProjectsMap):
-    create_organ_project = flow.Child(CreateOrganProjectAction).ui(group='Admin')
+class SmksProjectMap(ProjectsMap):
+    """
+    Override of kabaret ProjectsMap to add CreateBurrowProjectAction and to make
+    some Map method work
+    """
+    create_burrow_project = flow.Child(CreateBurrowProjectAction).ui(group='Admin')
     create_project = flow.Child(CreateProjectAction).ui(group='Admin', hidden=True)
+
+    def mapped_names(self, page_num=0, page_size=None):
+        names = []
+        projects_info = self.root().flow_actor.get_projects_info()
+        for name, infos in projects_info:
+            names.append(name)
+        return names
+
+    def get_mapped(self, project_name):
+        actor = self.root().flow_actor
+        return actor.get_project_root(project_name).project()
 
 
 class AddUserAction(flow.Action):
@@ -540,7 +655,6 @@ class AddUserAction(flow.Action):
 
 
 class UsersMap(flow.Map):
-
     ICON = 'asset_family'
 
     add_user = flow.Child(AddUserAction).ui(group='Admin')
@@ -549,7 +663,7 @@ class UsersMap(flow.Map):
         super(UsersMap, self).__init__(parent, name)
 
     def columns(self):
-        return ['Name']
+        return ["Name", "id"]
 
     def rows(self):
         rows = []
@@ -560,6 +674,7 @@ class UsersMap(flow.Map):
                 oid,
                 dict(
                     Name=info['name'],
+                    id=oid.rsplit('/', 1)[-1],
                     _style=style,
                     _type=info['type'],
                 )
@@ -574,7 +689,6 @@ class UsersMap(flow.Map):
 
 
 class GoToCurrentUser(flow.Action):
-
     _project = flow.Parent()
 
     def needs_dialog(self):
@@ -599,7 +713,7 @@ class SwitchDisplayAction(flow.Action):
         return False
 
     def run(self, button):
-        self._home.use_custom_page = not self._home.use_custom_page
+        self._home.use_custom_page.set(not self._home.use_custom_page.get())
         return self.get_result(goto=self._home.oid())
 
 
@@ -621,7 +735,7 @@ class GoToUsersAction(flow.Action):
         return self.get_result(goto=self._home.users.oid())
 
 
-class SmksHome(button_home.ButtonHome):
+class SmksHome(flow.Object):
     """
     The really first page displayed when using SmksFlow actor in a
     kabaret session
@@ -629,13 +743,21 @@ class SmksHome(button_home.ButtonHome):
 
     back = flow.Child(flow.Action).ui(hidden=True)
     switch_display = flow.Child(SwitchDisplayAction)
+    create_burrow_project = flow.Child(CreateBurrowProjectAction)\
+        .ui(label="Create Project")   # type: CreateBurrowProjectAction
     go_to_users = flow.Child(GoToUsersAction).ui(label="Users")
     go_to_workspace = flow.Child(GoToCurrentUser)
 
     welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser())
-    projects = flow.Child(OrganProjectMap).ui(expanded=True)
+    projects = flow.Child(SmksProjectMap).ui(expanded=True)  # type: SmksProjectMap
+    home_settings = flow.Child(HomeSettings)
     projects_settings = flow.Child(ProjectsSettings).ui(hidden=True)
     users = flow.Child(UsersMap).ui(expanded=True)
+
+    use_custom_page = flow.BoolParam(True).ui(hidden=True)
+
+    def get_projects_map(self):
+        return self.projects
 
     def _fill_ui(self, ui):
         from smks_studio.gui.smks_home_widget import SmksButtonHomePage
@@ -643,7 +765,7 @@ class SmksHome(button_home.ButtonHome):
 
         current_user = self.root().flow_actor.current_user()
         ui['editable'] = current_user.type.get() >= UserType.LEAD_ARTIST
-        if self.use_custom_page:
+        if self.use_custom_page.get():
             ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
 
 
@@ -652,7 +774,7 @@ class SmksHomeRoot(AbstractHomeRoot):
     Supamonks root used in SmksFlow to have a SmksHome as first page.
     see AbstractHomeRoot and kabaret.app.actors.flow.actor.Flow to learn more
     """
-    Home = flow.Child(SmksHome)
+    Home = flow.Child(SmksHome)  # type: SmksHome
 
 
 class FlowSettings(flow.Object):
@@ -716,9 +838,7 @@ class FlowSettings(flow.Object):
 
 
 class SettingsRoot(Root):
-
     settings = flow.Child(FlowSettings)  # type: FlowSettings
-
 
     def _fill_ui(self, ui):
         from smks_studio.gui.smks_home_widget import SmksButtonHomePage
@@ -728,10 +848,6 @@ class SettingsRoot(Root):
         ui['editable'] = current_user.type.get() >= UserType.LEAD_ARTIST
         if self.use_custom_page:
             ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
-
-
-class SmksHomeRoot(AbstractHomeRoot):
-    Home = flow.Child(SmksHome)
 
 
 class SmksFlow(Flow):
@@ -826,6 +942,21 @@ class SmksFlow(Flow):
             'ProjectSettings', project_name, current_settings
         )
 
+
+    def remove_project(self, project_name):
+        """
+        remove the project from projects list from the redis database
+        """
+        if not self.has_project(project_name):
+            raise ValueError("There is no project named \"%r\"" % project_name)
+
+        self._project_list_value_store.del_hash_key(
+            'ProjectsType', project_name
+        )
+        self._project_list_value_store.del_hash_key(
+            'ProjectsStatus', project_name
+        )
+
     def get_settings(self):
         """
         Get cross-projects settings object
@@ -867,8 +998,11 @@ class SmksFlow(Flow):
     def add_user(self, username):
         self.users_root.add_user(username)
 
+    def remove_user(self, username):
+        self.users_root.remove_user(username)
+
     def current_user(self):
-        return self.users_root.current_user()
+        return None if self.users_root is None else self.users_root.current_user()
 
     def find_user(self, *args, **kwargs):
         return self.users_root.find_user(*args, **kwargs)
@@ -892,7 +1026,7 @@ class SmksFlow(Flow):
 
     def set_project_status(self, project_name, status):
         result = super(SmksFlow, self).set_project_status(project_name, status)
-        if status .lower() not in ("done", "archived"):
+        if status.lower() not in ("done", "archived"):
             return result
         project = self.get_project_root(project_name).project()
         users = []
@@ -912,13 +1046,30 @@ class SmksFlow(Flow):
     def reload_project(self, project_name):
         from smks_studio.utils.python import rreload
         from smks_studio.flow import common
+        rreload(common)
 
         if project_name in self.project_roots:
-            rreload(common)
             project_module = self.project_roots[project_name].project().__module__
             self.flush_projects()
             rreload(project_module)
         self.get_project_root(project_name, reload_first=False)
+
+    def init_memory_store(self):
+        """
+        Used especially for test, rather than Cluster using Redis, it instanciate
+        MemoryValueStore for storing data
+        """
+        from kabaret.flow import MemoryValueStore
+
+        self._home_root = SmksHomeRoot(MemoryValueStore())
+        self._home_root.set_flow_actor(self)
+        self._project_list_value_store = MemoryValueStore()
+        self.users_root = UsersRoot(MemoryValueStore())
+        self.settings_root = SettingsRoot(MemoryValueStore())
+
+        self._project_list_value_store.set_hash_key(
+            'ProjectsSettings', "0", ""
+        )
 
     def get_project_root(self, project_name, reload_first=False):
         import traceback
@@ -941,18 +1092,23 @@ class SmksFlow(Flow):
             self._session.log_error(
                 message
             )
-            raise Exception(
-                message
-            )
+            raise
 
-        value_store = self.create_project_value_store(project_name)
+        try:
+            value_store = self.create_project_value_store(project_name)
+        except Exception as e:
+            logging.warning("Cannot store data into Database: {}".format(e))
+            value_store = MemoryValueStore()
+
         root = ProjectRoot(value_store)
         root._project = None
         self.project_roots[project_name] = root
         root._set_session(self.session())
         project = ProjectType(root, project_name)
         root._set_project(project)
-        root.add_object_touched_handler(self._on_object_touched)
+
+        if not isinstance(value_store, MemoryValueStore):
+            root.add_object_touched_handler(self._on_object_touched)
 
         return root
 
@@ -968,6 +1124,10 @@ class MessageHandlerActor(Actor):
         pass
 
     def _on_message(self, packet):
+        try:
+            from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
+        except ImportError:
+            JobStatusSoundPlayer = None
 
         import json
         import getpass
@@ -997,26 +1157,26 @@ class MessageHandlerActor(Actor):
         tool_bar = self.session().tool_bar
         if data.get('type', 'info').lower() == 'error':
             log = logger.critical
-            if data.get('user') == current_user.get('name'):
+            if JobStatusSoundPlayer and data.get('user') == current_user.get('name'):
                 if not tool_bar.get_is_sound_muted():
-                    media = StatusSound(parent=QCoreApplication.instance())
+                    media = JobStatusSoundPlayer(parent=QCoreApplication.instance())
                     media.set_error()
                     media.setVolume(tool_bar.get_volume())
                     media.play()
 
         elif data.get('type', 'info').startswith('warn'):
             log = logger.warning
-            if data.get('user') == current_user.get('name'):
+            if JobStatusSoundPlayer and data.get('user') == current_user.get('name'):
                 if not tool_bar.get_is_sound_muted():
-                    media = StatusSound(parent=QCoreApplication.instance())
+                    media = JobStatusSoundPlayer(parent=QCoreApplication.instance())
                     media.set_warning()
                     media.setVolume(tool_bar.get_volume())
                     media.play()
 
         elif 'Job Finished without error' in data.get('content'):
-            if data.get('user') == current_user.get('name'):
+            if JobStatusSoundPlayer and data.get('user') == current_user.get('name'):
                 if not tool_bar.get_is_sound_muted():
-                    media = StatusSound(parent=QCoreApplication.instance())
+                    media = JobStatusSoundPlayer(parent=QCoreApplication.instance())
                     media.set_valid()
                     media.setVolume(tool_bar.get_volume())
                     media.play()
@@ -1038,5 +1198,3 @@ class MessageHandlerActor(Actor):
     def die(self):
         if self.touch_unsubscribe is not None:
             self.touch_unsubscribe()
-
-

@@ -4,6 +4,7 @@
 import os
 import getpass
 import logging
+import tempfile
 
 from six import string_types as basestring
 
@@ -11,6 +12,7 @@ from kabaret import flow
 
 import gazu
 
+from smks_kabaret.flow import SmksAction
 from . import ProdTrackerClient, InvalidIDError, ProdTrackerError
 
 
@@ -39,50 +41,34 @@ class ProjectKitsuTypeChoices(flow.values.ChoiceValue):
         return self.CHOICES[self.get()]
 
 
-class CreateKitsuProject(flow.Action):
+class CreateKitsuProject(SmksAction):
     """
     Action button that create Kitsu project with a choice value
     """
+    DEFAULT_MESSAGE = "Create the Kitsu Project"
     CANCEL, OK = 'Cancel', 'Create'
 
+    _kitsu = flow.Parent()  # type: KitsuClient
     project_name = flow.StringParam("")
     project_type = flow.Param(ProjectKitsuTypeChoices.DEFAULT, ProjectKitsuTypeChoices)
     info = flow.Label("<i style='font-size: 10px; color=#F05656 '> Short Film and Feature film has been disable because"
                          " Kabaret function has been made around TV Show </i>")
-
-    def __init__(self, parent, name):
-        super(CreateKitsuProject, self).__init__(parent, name)
-        production_tracker = self.root().project().admin.production_tracker.system
-        if production_tracker.get() == production_tracker.KITSU:
-            self.project_name.set(self.root().project().production_tracker_client().project_name.get())
-
-    def needs_dialog(self):
-        return True
 
     def allow_context(self, context):
         production_tracker = self.root().project().admin.production_tracker.system
         return production_tracker.get() == production_tracker.KITSU
 
     def get_buttons(self):
+        self.project_name.set(self.root().project().name())
         self.message.set("<div style='text-align: center'>"
                          "You are about to initialize a Kitsu project.<br> Are you sure to do that ? "
                          "</div>")
         return [self.CANCEL, self.OK]
 
-    def is_kitsu_project_exist(self):
-        kabaret_kitsu_name = self.root().project().production_tracker_client().project_name.get()
-        kitsu_info = gazu.project.get_project_by_name(kabaret_kitsu_name)
-        if kitsu_info is None:
-            return False
-        return True
-
     def run(self, button):
-        if button == self.OK:
-            if not self.is_kitsu_project_exist():
-                gazu.project.new_project(self.project_name.get(), production_type=self.project_type.get_type())
-                self.root().project().production_tracker_client().project_name.set(self.project_name.get())
-            else:
-                logging.getLogger("kabaret.smks_studio").warning("This kitsu project already exist !")
+        if button == self.CANCEL:
+            return
+        self._kitsu.create_default_project(self.project_name.get(), self.project_type.get_type())
 
 
 class KitsuClient(ProdTrackerClient):
@@ -91,19 +77,24 @@ class KitsuClient(ProdTrackerClient):
     """
     import tempfile
 
+    TEMPLATE_PROJECT = "Template3D"
     PREVIEWS_FOLDER = 'KITSU_PREVIEWS'
     ATTACHMENT_FOLDER = 'KITSU_ATTACHMENT'
+
     _default_preview_folder = os.path.join(tempfile.gettempdir(), PREVIEWS_FOLDER)
     _default_attachment_folder = os.path.join(tempfile.gettempdir(), ATTACHMENT_FOLDER)
 
     ICON = 'kitsu'
 
     kitsu_url = flow.Param("https://supamonks.cg-wire.com")
-    login = flow.Param("steeve@supamonks.com")
+    login = flow.Param("supaservice@supamonks.com")
     _password = flow.Param("supamonk09,").ui(editor="password")
+
+    # will be useful when we'll ask user to enter kitsu credentials
     _token = flow.Param()
 
-    project_name = flow.Param("")
+    project_name = flow.Param("")  # type: flow.values.Value
+    project_type = flow.Param("").ui(editable=False)  # type: flow.values.Value
 
     create_kitsu_project = flow.Child(CreateKitsuProject)
 
@@ -121,30 +112,22 @@ class KitsuClient(ProdTrackerClient):
         self._current_user = None
         self.logger = logging.getLogger("kabaret.smks_studio.kitsu")
 
-    def connect(self):
-
+    def _authenticate(self):
         gazu.client.set_host("%s/api" % self.kitsu_url.get())
 
         if not gazu.client.host_is_up():
             raise ConnectionError("Cannot access to Kitsu. Restart Kabaret if you want to retry the connection")
 
-        if self._token.get():
-            gazu.client.set_tokens(self._token.get())
-            try:
-                gazu.client.get_current_user()  # If it return an exception the token is expired
-            except:
-                # Todo: Kitsu connect dialog to get login and password
-                self._token.set(gazu.log_in(self.login.get(), self._password.get()))
-        else:
-            # Todo Kitsu connect dialog to get login and password
-            self._token.set(gazu.log_in(self.login.get(), self._password.get()))
+        gazu.log_in(self.login.get(), self._password.get())
 
+    def connect(self):
+        self._authenticate()
         self.project = gazu.project.get_project_by_name(self.project_name.get())
-        self.project = gazu.project.get_project(self.project["id"])
 
         if not self.project:
             raise ConnectionError("Cannot find project %s in Kitsu" % self.project_name.get())
         else:
+            self.project = gazu.project.get_project(self.project["id"])
             self._update_status()
         # self.clean_assets_task()
 
@@ -160,6 +143,66 @@ class KitsuClient(ProdTrackerClient):
     def is_connected(self):
         return bool(self.project)
 
+    def copy_shot_task_to_another(self, project_name, task_source, task_destination):
+        project = gazu.project.get_project_by_name(project_name)
+        shots = gazu.shot.all_shots_for_project(project)
+        if not isinstance(task_source, dict):
+            task_source = gazu.task.get_task_type_by_name(task_source)
+        if not isinstance(task_destination, dict):
+            task_destination = gazu.task.get_task_type_by_name(task_destination)
+        for shot in shots:
+            source_task = gazu.task.all_tasks_for_entity_and_task_type(shot, task_source)
+            dst_task = gazu.task.all_tasks_for_entity_and_task_type(shot, task_destination)
+
+            if not source_task:
+                continue
+            source_task = gazu.task.get_task(source_task[0])
+
+            if not dst_task:
+                dst_task = gazu.task.new_task(shot, task_destination)
+            else:
+                dst_task = gazu.task.get_task(dst_task[0])
+
+            for assigned in source_task["assignees"]:
+                gazu.task.assign_task(dst_task, assigned)
+
+            if len(gazu.task.all_comments_for_task(dst_task)):
+                continue
+
+            for comment in gazu.task.all_comments_for_task(source_task):
+                new_comment = gazu.task.add_comment(
+                    dst_task, comment["task_status"], comment["text"], person=comment["person"],
+                )
+                if comment["preview_file_id"]:
+                    preview = gazu.files.get_preview_file(comment["preview_file_id"])
+                    comment["previews"].append(preview)
+
+                for preview in comment["previews"]:
+                    preview_path = "%s/%s.%s" % (tempfile.gettempdir(), preview['id'], preview['extension'])
+                    if not os.path.isfile(preview_path):
+                        gazu.files.download_preview_file(preview, preview_path)
+                    try:
+                        gazu.task.add_preview(dst_task, new_comment, preview_file_path=preview_path)
+                    except Exception as e:
+                        print(e)
+
+    def find_task_type(self, task_name, department_name):
+        department = None
+        department_name = department_name.lower()
+        for d in gazu.person.all_departments():
+            if d["name"].lower() == department_name:
+                department = d
+                break
+        if not department:
+            return
+
+        task_name = task_name.replace(' ', '').replace('-', '').lower()
+        for t in gazu.task.all_task_types():
+            if t["department_id"] == department["id"] \
+                and t["name"].replace(' ', '').replace('-', '').lower() == task_name:
+                return t
+        return None
+
     def change_pack(self, asset_name, pack_name):
         """
         Changes the pack of the given asset to the given pack/episode
@@ -173,7 +216,6 @@ class KitsuClient(ProdTrackerClient):
             source_id = episode["id"]
         else:
             source_id = None
-        print(asset_name)
         asset["source_id"] = source_id
         gazu.asset.update_asset(asset)
 
@@ -680,7 +722,7 @@ class KitsuClient(ProdTrackerClient):
         """
         :param shot_dict: Dict of the shot
         :param task_name: Name of the task
-        :param clear_cache: Set to True if you want to make sure you have the very last task infos
+        :param clear_cache: Set to True if you want to make sure you have the very last task info
         :param (str, str) -> bool name_comparator: if given, this parameter must be a function
         which is used to compare the given task name with the tasks names of the server
         :return: Return the dict of the task or False if it didn't found the task
@@ -766,7 +808,7 @@ class KitsuClient(ProdTrackerClient):
         :param (str) sequence_name: Sequence name
         :param (str) shot_name: Shot name
         :param (str) task_name: Task name
-        :param (bool) clear_cache: Set to True if you want the very last task infos
+        :param (bool) clear_cache: Set to True if you want the very last task info
         :param (str, str) -> bool name_comparator: if given, this parameter must be a function
         which is used to compare the given task name with the tasks names of the server
         :return: Task dict
@@ -944,7 +986,10 @@ class KitsuClient(ProdTrackerClient):
             asset_type = asset_types[0]
             self.logger.debug("Using asset type '{}' instead for asset '{}'".format(asset_type, asset_name))
 
-        episode = self.ensure_episode_exists(episode_name)
+        if episode_name:
+            episode = self.ensure_episode_exists(episode_name)
+        else:
+            episode = None
         asset = gazu.asset.new_asset(self.project, asset_type, asset_name, episode=episode)
 
         if tasks is None:
@@ -969,22 +1014,55 @@ class KitsuClient(ProdTrackerClient):
 
         return asset
 
+    def ensure_task_exists(self, task_type_name, entity_id):
+        """
+        Ensure task exists in prod tracker, if not, creates it
+        If the given task_type_name does not exist in Kitsu, raises a TypeError
+        :param str task_name: name of the task
+        :param str task_type_name: name of the task type
+        :param int entity_id: id of the parent entity
+        :return: task
+        :rtype: dict
+        """
+        entity = gazu.entity.get_entity(entity_id)
+        task_type = gazu.task.get_task_type_by_name(task_type_name)
+        if not task_type:
+            raise TypeError("'{}' is not a valid task type in Kitsu".format(task_type_name))
+        task = gazu.task.get_task_by_name(entity, task_type)
+
+        if task:
+            return task
+
+        task = gazu.task.new_task(entity, task_type)
+
+        return task
+
     def update_shot_range(self, shot, frame_in, frame_out):
-        if not shot.get('nb_frames'):
-            shot['nb_frames'] = (frame_out - frame_in + 1)
-        data = shot.get('data', dict())
+        if not isinstance(shot, dict):
+            shot = gazu.shot.get_shot(shot)
+        shot["nb_frames"] = (frame_out - frame_in + 1)
+        data = shot.get("data", dict())
         data.update(dict(frame_in=frame_in, frame_out=frame_out))
-        shot['data'] = data
+        shot["data"] = data
         gazu.shot.update_shot(shot)
 
     def update_shot_metadata(self, shot, **metadata):
         gazu.shot.update_shot_data(shot, metadata)
 
+    def change_sequence_episode(self, sequence, new_episode):
+        if isinstance(new_episode, str):
+            new_episode = gazu.shot.get_episode_by_name(project=self.project, episode_name=new_episode)
+        if isinstance(sequence, str):
+            sequence = gazu.shot.get_sequence_by_name(project=self.project, sequence_name=sequence)
+
+        sequence["parent_id"] = new_episode["id"]
+        gazu.shot.update_sequence(sequence)
+
     def _update_status(self, clear_cache=False):
         """
-        Sync intern Kabaret dicts from kitsu infos
+        Sync intern Kabaret dicts from kitsu info
         This function is made to avoid requesting kitsu too much
-        :param bool clear_cache: Set to True if you just updated Kitsu to have the very last infos
+        :param bool clear_cache: Set to True if you just updated Kitsu to have the very last info
         """
         if not self.is_connected():
             return False
@@ -1205,6 +1283,8 @@ class KitsuClient(ProdTrackerClient):
         self._update_status(clear_cache=True)
 
     def get_statuses_by_short_name(self):
+        if not self._status_by_short_name:
+            self._update_status()
         return self._status_by_short_name
 
     def prod_tracker_name(self):
@@ -1218,10 +1298,11 @@ class KitsuClient(ProdTrackerClient):
     def all_assets_for_project(self):
         return gazu.asset.all_assets_for_project(self.project)
 
-    def clear_episodes_caches(self):
+    @staticmethod
+    def clear_episodes_caches():
         """
         Call this every time you create a new episode in Kitsu
-        to ensure we have the very last infos from kitsu
+        to ensure we have the very last info from kitsu
         """
         gazu.shot.all_episodes_for_project.clear_cache()
         gazu.shot.get_episode_by_name.clear_cache()
@@ -1229,22 +1310,99 @@ class KitsuClient(ProdTrackerClient):
         gazu.shot.get_episode_url.clear_cache()
         gazu.shot.get_episode_from_sequence.clear_cache()
 
-    def clear_sequences_caches(self):
+    @staticmethod
+    def clear_sequences_caches():
         """
         Call this every time you create a new sequence in Kitsu
-        to ensure we have the very last infos from kitsu
+        to ensure we have the very last info from kitsu
         """
         gazu.shot.all_sequences_for_episode.clear_cache()
         gazu.shot.get_sequence_from_shot.clear_cache()
         gazu.shot.get_sequence_by_name.clear_cache()
         gazu.shot.get_sequence.clear_cache()
 
-    def clear_shots_caches(self):
+    @staticmethod
+    def clear_shots_caches():
         """
         Call this every time you create a new shot in Kitsu
-        to ensure we have the very last infos from kitsu
+        to ensure we have the very last info from kitsu
         """
         gazu.shot.all_shots_for_sequence.clear_cache()
         gazu.shot.get_shot.clear_cache()
         gazu.shot.get_shot_url.clear_cache()
         gazu.shot.get_shot_by_name.clear_cache()
+
+    @staticmethod
+    def remove_shot(shot):
+        """
+        Removes a shot from Kitsu's database
+        Will also remove all tasks under this shot
+        :param dict shot: Kitsu shot
+        """
+
+        for task in gazu.task.all_tasks_for_shot(shot):
+            try:
+                gazu.task.remove_task(task)
+            except gazu.exception.RouteNotFoundException:
+                pass
+
+        gazu.shot.remove_shot(shot)
+
+    @staticmethod
+    def remove_sequence(sequence):
+        """
+        Removes a sequence from Kitsu's database
+        Will also remove all shots and tasks under this sequence
+        :param dict sequence: Kitsu sequence
+        """
+
+        for shot in gazu.shot.all_shots_for_sequence(sequence):
+            KitsuClient.remove_shot(shot)
+
+        gazu.shot.remove_sequence(sequence)
+
+    def is_kitsu_project_exist(self):
+        kabaret_kitsu_name = self.project_name.get()
+        kitsu_info = gazu.project.get_project_by_name(kabaret_kitsu_name)
+        if kitsu_info is None:
+            return False
+        return True
+
+    @classmethod
+    def copy_project(cls, project_source, project_destination, with_content=False):
+        """
+        Copy settings from a project to another
+        if with_content is True, it also copy all assets and shots
+        but for now this is bullshit
+        """
+        project_source = gazu.project.get_project(project_source["id"])
+        for key in ("fps", "ratio", "resolution", "production_style"):
+            project_destination[key] = project_source[key]
+        gazu.project.update_project(project_destination)
+        for status in gazu.task.all_task_statuses_for_project(project_source):
+            gazu.project.add_task_status(project_destination, status)
+        for task_type in gazu.task.all_task_types_for_project(project_source):
+            gazu.project.add_task_type(project_destination, task_type, 0)
+        for asset_type in project_source["asset_types"]:
+            gazu.project.add_asset_type(project_destination, asset_type)
+        if with_content:
+            raise NotImplementedError("Copy Project will all content is not implemented")
+
+    def create_default_project(self, project_name, project_type=""):
+        """
+        Create the kitsu project using Template3D project settings
+        """
+        if not project_type:
+            project_type = ProjectKitsuTypeChoices.CHOICES[ProjectKitsuTypeChoices.DEFAULT]
+        self.project_name.set(project_name)
+        self.project_type.set(project_type)
+        self._authenticate()
+        if self.is_kitsu_project_exist():
+            project = gazu.project.get_project_by_name(project_name)
+            if len(gazu.task.all_task_types()) > 2:
+                raise RuntimeError("This kitsu project already exist !")
+        else:
+            project = gazu.project.new_project(project_name, production_type=project_type)
+        template = gazu.project.get_project_by_name("Template3D")
+        self.copy_project(template, project)
+        return project

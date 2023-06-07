@@ -2,26 +2,24 @@
 Module which describe a task using DPA system (product/conso)
 # TODO: move supa_nexus.dpa here
 """
+import logging
 import os
 import shutil
 
 from kabaret import flow
 
 from smks_kabaret import flow as smks_flow
-
-
-from smks_studio.flow.supa_nexus.dpa.file.product import Products
-from smks_studio.flow.supa_nexus.dpa.file.input import Inputs
-from smks_studio.flow.supa_nexus.dpa.file.work_file import Works
-
-from smks_studio.flow.common.file.path import FileMixin, FolderMixin
-from smks_studio.flow.common.task.status import SmksTaskStatusChoice
-from . import Task
 from smks_kabaret.flow import indexed_relation
+from smks_studio.flow.burrow.project.admin import ConnectTaskToProdTrackerAction
+from smks_studio.flow.common.file.path import FileMixin, FolderMixin
+from smks_studio.flow.common.task.status import TaskTracker
+from smks_studio.flow.supa_nexus.dpa.file.input import Inputs
+from smks_studio.flow.supa_nexus.dpa.file.product import Products
+from smks_studio.flow.supa_nexus.dpa.file.work_file import Works
+from . import Task
 
 
 class Reference(flow.ThumbnailInfo, FileMixin):
-
     basename = flow.Param("")
 
     def get_thumbnail_object(self):
@@ -50,7 +48,6 @@ class Reference(flow.ThumbnailInfo, FileMixin):
 
 
 class DiskReference(flow.ThumbnailInfo):
-
     image_path = flow.SessionParam("")
 
     def get_thumbnail_object(self):
@@ -108,8 +105,8 @@ class AddReferenceAction(flow.Action):
         else:
             self.touch()
 
-class SyncWithProdTracker(flow.Action):
 
+class SyncWithProdTracker(flow.Action):
     _references = flow.Parent()
 
     running = flow.BoolParam().ui(hidden=True)
@@ -122,7 +119,6 @@ class SyncWithProdTracker(flow.Action):
 
 
 class References(flow.Map, FolderMixin):
-
     _task = flow.Parent()
 
     add_reference = flow.Child(AddReferenceAction)
@@ -258,20 +254,20 @@ class References(flow.Map, FolderMixin):
 
 class ProductTask(Task):
     """
-    Base class describing a task producing Products using Works intialised from Inputs
+    Base class describing a task producing Products using Works initialized from Inputs
     """
 
-    AVAILABLE_FILE_TYPES = set()
-    AVAILABLE_PRODUCT_TYPES = set()
+    AVAILABLE_FILE_TYPES = []
+    AVAILABLE_PRODUCT_TYPES = []
 
     TYPENAME = "Product Creation"
 
     _tasks = flow.Parent()
     _group = flow.Parent(2)
     _references = flow.Child(References).ui(inline_view=True, expanded=True)  # Maybe useless so we hide it for now
-
-    status = indexed_relation(flow.Param("", SmksTaskStatusChoice).ui(hidden=True), 1)
-    works = flow.Child(Works).ui(expanded=True)
+    task_tracker = indexed_relation(flow.Child(TaskTracker), 1)
+    connect_to_prod_tracker_action = flow.Child(ConnectTaskToProdTrackerAction)
+    works = flow.Child(Works).ui(expanded=True)  # type: Works
     inputs = flow.Child(Inputs).ui(expanded=False)
     outputs = flow.Child(Products).ui(expanded=False)
 
@@ -281,13 +277,26 @@ class ProductTask(Task):
         super(ProductTask, self).__init__(parent, name)
         self.products = self.outputs
 
+        # Change task type depending on available task types of task group
+        task_type = self._group.task_types.get(self.name())
+        if task_type and task_type is not type(self):
+            logging.getLogger("kabaret.smks_studio").debug("Task {} is of type {}, changing to {}".format(
+                self.name(),
+                self,
+                task_type
+            ))
+            self._tasks.change_type(self.name(), task_type)
+
+            # Clear inputs in case the new task type does not super previous inputs
+            self.inputs.clear()
+
     @classmethod
     def register_work_file_class(cls, work_file_class):
-        cls.AVAILABLE_FILE_TYPES.add(work_file_class)
+        cls.AVAILABLE_FILE_TYPES.append(work_file_class)
 
     @classmethod
     def register_product_file_class(cls, product_file_class):
-        cls.AVAILABLE_PRODUCT_TYPES.add(product_file_class)
+        cls.AVAILABLE_PRODUCT_TYPES.append(product_file_class)
 
     def get_environment_namespace(self):
         return self.TYPENAME
@@ -309,10 +318,7 @@ class ProductTask(Task):
     def default_product(self):
         default_product_type = self.get_default_product_type()
         if not default_product_type:
-            try:
-                return self.outputs.mapped_items(1, 0)[0]
-            except IndexError:
-                return None
+            return None
         for name in self.outputs.mapped_names():
             product = self.outputs.get_mapped(name)
             if isinstance(product, default_product_type):
@@ -359,16 +365,28 @@ class ProductTask(Task):
         return None
 
     def available_product_types(self):
+        """
+        :return: list of products which can be generated in this task
+        """
         return self.AVAILABLE_PRODUCT_TYPES
 
     def get_default_product_type(self):
-        return None
+        try:
+            return self.available_product_types()[0]
+        except IndexError:
+            return None
 
     def available_work_types(self):
+        """
+        List of usable work type for this task
+        """
         return self.AVAILABLE_FILE_TYPES
 
     def get_default_work_type(self, for_basename=''):
         return None
+
+    def available_input_types(self):
+        return self.AVAILABLE_INPUT_TYPES
 
     def get_default_work(self, create=False):
         type = self.get_default_work_type()
@@ -386,9 +404,9 @@ class ProductTask(Task):
 
     def get_default_work_name(self):
         try:
-            return "%s-%s" % (self._group.files_prefix(), self.name())
+            return "{}_{}".format(self._group.files_prefix(), self.TASK_SHORT_TYPE.upper())
         except AttributeError:
-            return "%s-%s" % (self._group.name(), self.name())
+            return "{}_{}".format(self._group.name(), self.TASK_SHORT_TYPE.upper())
 
     def get_default_product_name(self):
         try:
@@ -417,41 +435,35 @@ class ProductTask(Task):
         """
         pass
 
-    def ensure_product_from_work(self, work, product_type, wait_timeout=0, force_source=False):
+    def ensure_product_from_work(self, work, product_type, wait_timeout=0, strict=False, force_source=False):
         """
         Ensure that the first product of the given task is created and generate it (and publish valid).
         :param work: Origin work use as main source
         :param product_type: Type of the product
         :param wait_timeout: if different to 0, wait for the job for the given time in seconds,
         if wait_timeout is negative, it will wait until the job end
+        :param bool strict: get strict instance
         :param force_source:
         :return: None or a Job if it's generate a new product
         """
         if not work:
             work = self.default_work()
-        new_product = self.products.get_product_of_type(product_type, create=True)
+        new_product = self.products.get_product_of_type(product_type, create=True, strict=strict)
 
+        overwritten = False
         if not new_product.main_source.get():
             new_product.main_source.set(work)
+            overwritten = True
         elif new_product.main_source.get() != work and force_source:
             new_product.main_source.set(work)
+            overwritten = True
 
-        if new_product.main_source.get():
+        if overwritten:
             job = new_product.generate(force=True, do_publish=True, do_validate=True)
             if wait_timeout != 0:
                 job.wait(wait_timeout)
             return job
         return None
-
-    def get_prod_tracker_task(self):
-        """
-        Override this by returning the prod tracker dict you want to associate with this task
-        Returning an empty dict will make the task disconnected from prod tracker
-        :return: prod tracker's task dict
-        :rtype: dict
-        """
-
-        return dict()
 
     @classmethod
     def conform_name_for_prod_tracker(cls, smks_task_name, prod_tracker_task_name):
@@ -474,3 +486,17 @@ class ProductTask(Task):
         Can be used for scene names for example
         """
         raise NotImplementedError()
+
+    def connect_to_prod_tracker(self):
+        self.task_tracker.connect_to_prod_tracker()
+
+    def get_prod_tracker_id(self):
+        return self.task_tracker.get_tracked_tasks()[0].get_prod_tracker_id()
+
+
+
+
+
+
+
+

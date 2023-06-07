@@ -12,7 +12,7 @@ import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject, SmksAction
 from smks_studio.utils import file
-from smks_studio.utils.html import error_message
+from smks_studio.utils.html_parse import error_message
 
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
@@ -20,7 +20,7 @@ from smks_studio.flow.common.file.vrak import VrakStage
 from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.jobs.local_job import GoToLastJobAction, MayaLocalJob,\
                                                     Jobs, RunJobAction, SingleRunningJobs
-from smks_studio.flow.common.dispatcher.submit import UpdateEidsFromVrakAction
+from smks_studio.flow.common.dispatcher.submit.vray_vrak_submit import UpdateEidsFromVrakAction
 from smks_studio.utils.process import watch_process
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 

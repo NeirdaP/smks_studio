@@ -1,4 +1,3 @@
-
 from kabaret import flow
 
 from smks_studio.flow.burrow.products.houdini import HoudiniProduct
@@ -9,19 +8,12 @@ from smks_studio.flow.common.file.video import Video
 from smks_studio.flow.burrow.products.images import SendShotToProdTracker
 
 
-class SendFxBlastToProdTracker(SendShotToProdTracker):
-
-    def get_prod_tracker_task_name(self):
-
-        return self.root().project().admin.production_tracker.fx_task_name.get()
-
-
 class HoudiniFxBlastProduct(HoudiniProduct):
     """
     Used in the Houdini Blast Manager to crate flipbook from Houdini
     https://www.sidefx.com/docs/houdini/render/flipbook.html
     """
-    FAMILY = "Blast"
+    TYPENAME = "Blast"
 
     ICON = 'sequence'
 
@@ -30,7 +22,7 @@ class HoudiniFxBlastProduct(HoudiniProduct):
 
     play = flow.Child(BlastPlayAction)
     _publish_blast = flow.Child(PublishBlastAction)
-    send_to_prod_tracker = flow.Child(SendFxBlastToProdTracker)
+    send_to_prod_tracker = flow.Child(SendShotToProdTracker)
     generate_action = flow.Child(flow.Object).ui(hidden=True)
 
     movie = flow.Child(Video)

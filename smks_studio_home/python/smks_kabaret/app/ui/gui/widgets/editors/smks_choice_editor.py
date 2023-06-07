@@ -1,6 +1,7 @@
-from qtpy import QtWidgets, QtCore
 import logging
+
 from kabaret.app.ui.gui.widgets.editors.choice_value import ChoiceValueEditor
+from qtpy import QtWidgets, QtCore, QtGui
 
 from qt_utils.item_delegate import ColoredItemDelegate
 from qt_utils.utils import draw_text
@@ -14,8 +15,17 @@ class SmksChoiceEditor(ChoiceValueEditor):
 
     def __init__(self, parent, options):
         self._choice_colors = None
+        self._placeholder = ""
         super(SmksChoiceEditor, self).__init__(parent, options)
         self.setItemDelegate(ColoredItemDelegate(self))
+        self.installEventFilter(self)
+        self.view().setCursor(QtGui.QCursor(QtCore.Qt.PointingHandCursor))
+        self.setCursor(QtGui.QCursor(QtCore.Qt.PointingHandCursor))
+
+    def eventFilter(self, source, event):
+        if event.type() == QtCore.QEvent.Wheel:
+            return True
+        return super(SmksChoiceEditor, self).eventFilter(source, event)
 
     def apply(self):
         """
@@ -48,11 +58,11 @@ class SmksChoiceEditor(ChoiceValueEditor):
             self.show_exception(err)
         return "", [""]
 
-    def update(self):
-        '''
-        Must be implemnented to show the value returned by self.fetch_value()
+    def update_value(self):
+        """
+        Must be implemented to show the value returned by self.fetch_value()
         Your code should call self._on_updated() at the end.
-        '''
+        """
         value, choices = self.fetch_value()  # this is because needs_choices() returns True
 
         if self._sorted:
@@ -95,17 +105,24 @@ class SmksChoiceEditor(ChoiceValueEditor):
             logger.debug("Warning : Default value has been set automatically. \n"
                          "You should define the default value")
 
+        self._on_updated()
+
     def apply_options(self, options):
         super(SmksChoiceEditor, self).apply_options(options)
         self._choice_colors = options.get("choice_colors") or dict()
+        if options.get("placeholder"):
+            try:
+                self.setPlaceholderText(options.get("placeholder"))
+            except AttributeError:  # Qt compatibility
+                self._placeholder = options.get("placeholder")
 
     def _show_applied(self):
         super(SmksChoiceEditor, self)._show_applied()
 
     def paintEvent(self, event):
-
         # Initialize options with app settings
         painter = QtWidgets.QStylePainter(self)
+        style = self.style()
         option = QtWidgets.QStyleOptionComboBox()
         option.initFrom(self)
         self.initStyleOption(option)
@@ -117,15 +134,24 @@ class SmksChoiceEditor(ChoiceValueEditor):
         painter.drawComplexControl(QtWidgets.QStyle.CC_ComboBox, option)
 
         # Get background color
-        text_background_color = self.currentData(QtCore.Qt.BackgroundRole)
-
-        draw_text(painter, option, self.currentText(), text_background_color, text_margin)
+        if option.currentText:
+            text_background_color = self.currentData(QtCore.Qt.BackgroundRole)
+            draw_text(painter, option, option.currentText, text_background_color, text_margin)
+        else:
+            try:
+                placeholder = self.placeholderText()
+            except AttributeError:  # Qt compatibility
+                placeholder = self._placeholder
+            if placeholder:
+                text_color = option.palette.color(QtGui.QPalette.Text)
+                text_color.setAlpha(125)
+                painter.setPen(text_color)
+                rect = style.subElementRect(
+                    QtWidgets.QStyle.SE_LineEditContents, option, self
+                )
+                painter.drawText(
+                    rect, QtCore.Qt.AlignVCenter, placeholder
+                )
 
     def sizeHint(self):
         return QtCore.QSize(100, 35)
-
-
-
-
-
-

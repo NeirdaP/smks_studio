@@ -23,7 +23,7 @@ class AssetDescriptionJson(Product):
     """
 
     INGEST_PRIORITY = 300
-    FAMILY = 'AssetDescription'
+    TYPENAME = 'AssetDescription'
     asset = flow.Parent(4)
     task = flow.Parent(2)
 
@@ -143,4 +143,3 @@ class AssetDescriptionJson(Product):
         scene_description = self.read_sd(sd_version)
         # reader.apply_asset_info(reference_id, asset)
         raise NotImplementedError("TODO: AssetDescriptionJson is read-only")
-

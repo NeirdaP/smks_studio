@@ -189,7 +189,7 @@ class WorkingProjects(flow.Map):
     _parent = flow.Parent()
     assign_project = flow.Child(SetProjectsProject)
 
-    PERMANENT_PROJECTS = ['SupaLab', 'SupaPractice']
+    PERMANENT_PROJECTS = ['BurrowLab', 'BurrowPractice']
 
     _add_project = flow.Child(AddProjectConnectAction)
     _remove_project = flow.Child(RemoveProjectConnectAction)
@@ -200,10 +200,11 @@ class WorkingProjects(flow.Map):
         projects_info = dict(flow.get_projects_info())
         for project_name in self.PERMANENT_PROJECTS:
             if project_name in projects_info and not self.has_mapped_name(project_name):
-                project = flow.get_object('/'+project_name)
-                if project:
-                    project_ref = self.add(project_name)
-                    project_ref.set(project)
+                self.add_project(project_name)
+        if self.has_mapped_name("SupaPractice"):
+            self.remove("SupaPractice")
+        if self.has_mapped_name("SupaLab"):
+            self.remove("SupaLab")
 
     @classmethod
     def mapped_type(cls):
@@ -285,7 +286,8 @@ class WorkingProjects(flow.Map):
         elif isinstance(project, flow.Object):
             project = project.name()
         for ref in self.mapped_items():
-            if ref.get().name() == project:
+            project_ref = ref.get()
+            if project_ref and project_ref.name() == project:
                 return True
         return False
 
@@ -541,12 +543,41 @@ class RefreshAction(flow.Action):
         return self.get_result(goto=self._user.oid())
 
 
+class RemoveUser(flow.Action):
+    _user = flow.Parent()
+    _users = flow.Parent(2)
+
+    CANCEL, OK = 'Cancel', "Remove !"
+
+    def allow_context(self, context):
+        return True
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Remove this user ?")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+
+        users = self._users
+        flow_actor = self.root().session().get_actor("Flow")
+        flow_actor.remove_user(self._user.name())
+        users.touch()
+
+
 class User(flow.Object):
 
     _profile_picture = flow.Param("")
     _full_name = flow.Param("")
     _email = flow.Param("")
+
     edit_info = flow.Child(EditUserInfoAction)
+    remove_user = flow.Child(RemoveUser)
+
     refresh = flow.Child(RefreshAction)
     sum_up = flow.Computed(cached=False).ui(editor='label', label='')
 
@@ -632,6 +663,9 @@ class Users(flow.Map):
         super(Users, self).__init__(parent, name)
         self.current_user = None
         self.reset_current_user()
+
+    def _get_mapped_item_type(self, mapped_name):
+        return User
 
     @classmethod
     def mapped_type(cls):

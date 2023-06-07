@@ -159,7 +159,7 @@ class Facial(AssetTask):
     @classmethod
     def departments(cls):
         from smks_kabaret.flow.user import UserDepartments
-        return [UserDepartments.MOD, UserDepartments.SETUP]
+        return [UserDepartments.MOD, UserDepartments.RIG]
 
     def get_work_file(self):
         return self.scene

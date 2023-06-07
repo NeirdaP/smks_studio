@@ -1,7 +1,10 @@
 import hashlib
 import functools
+import logging
 import os
 
+import six
+from kabaret.app import resources
 from six import string_types as basestring
 
 from qtpy import QtWidgets, QtGui, QtCore
@@ -41,9 +44,17 @@ class HtmlMapItemDelegate(QtWidgets.QStyledItemDelegate):
         style = item_option.widget.style() if item_option.widget else QtWidgets.QApplication.style()
         pen = index.data(QtCore.Qt.ForegroundRole)
         if not pen:
-            color = option.palette.color(option.palette.Text)
+            color = item_option.palette.color(option.palette.Text)
         else:
             color = pen.color()
+            item_option.palette.setColor(option.palette.Text, color)
+
+        brush = index.data(QtCore.Qt.BackgroundRole)
+        if not brush:
+            background = item_option.palette.color(option.palette.Background)
+        else:
+            background = brush.color()
+            item_option.palette.setColor(option.palette.Background, background)
 
         # init html text
         doc = QtGui.QTextDocument()
@@ -59,6 +70,7 @@ class HtmlMapItemDelegate(QtWidgets.QStyledItemDelegate):
         self._margins[index.row()] = max(margin_x, self._margins.get(index.row(), 0))
 
         # draw cell
+        painter.fillRect(item_option.rect, background)
         style.drawControl(QtWidgets.QStyle.CE_ItemViewItem, item_option, painter, item_option.widget)
 
         # draw text
@@ -80,6 +92,90 @@ class HtmlMapItemDelegate(QtWidgets.QStyledItemDelegate):
 
         return doc_size
 
+class SmksMapItem(MapFieldTreeItem):
+
+    def update_row(self, row):
+        tree = self.treeWidget()
+        columns = tree.columns
+        self._row = row
+
+        style = row.get('_style', {})
+
+        for i, col in enumerate(columns):
+            icon = style.get(col + '_icon')
+            if icon:
+                if isinstance(icon, six.string_types):
+                    icon_ref = ('icons.flow', icon)
+                else:
+                    icon_ref = icon
+                try:
+                    icon = resources.get_icon(icon_ref, tree)
+                except resources.NotFoundError as err:
+                    logging.getLogger('kabaret.ui').debug("WARNING: RESOURCE NOT FOUND: %r" % (err,))
+                    # remove any previously set icon
+                    self.setIcon(i, QtGui.QIcon())
+                else:
+                    self.setIcon(i, icon)
+
+            for suffix in ('_background-color', '_background_color'):
+                background = style.get(col + suffix)
+                if background:
+                    if isinstance(background, six.string_types):
+                        brush = QtGui.QBrush(QtGui.QColor(background))
+                    else:
+                        brush = QtGui.QBrush(QtGui.QColor(*background))
+                    self.setBackground(i, brush)
+                    break
+
+            for suffix in ('_foreground-color', '_foreground_color'):
+                foreground = style.get(col + suffix)
+                if foreground:
+                    if isinstance(foreground, six.string_types):
+                        brush = QtGui.QBrush(QtGui.QColor(foreground))
+                    else:
+                        brush = QtGui.QBrush(QtGui.QColor(*foreground))
+                    self.setForeground(i, brush)
+                    break
+
+            self.setText(i, str(row.get(col, '!')))
+
+        icon = style.get('icon')
+        if icon:
+            if isinstance(icon, six.string_types):
+                icon_ref = ('icons.flow', icon)
+            else:
+                icon_ref = icon
+            try:
+                icon = resources.get_icon(icon_ref, tree)
+            except resources.NotFoundError as err:
+                logging.getLogger('kabaret.smks_studio.ui').debug("WARNING: RESOURCE NOT FOUND: %r" % (err,))
+                self.setIcon(0, QtGui.QIcon())
+            else:
+                self.setIcon(0, icon)
+
+        for name in ('background-color', 'background_color'):
+            background = style.get(name)
+            if background:
+                if isinstance(background, six.string_types):
+                    brush = QtGui.QBrush(QtGui.QColor(background))
+                else:
+                    brush = QtGui.QBrush(QtGui.QColor(*background))
+
+                for i in range(self.columnCount()):
+                    self.setBackground(i, brush)
+                break
+
+        for name in ('foreground-color', 'foreground_color'):
+            foreground = style.get(name)
+            if foreground:
+                if isinstance(foreground, six.string_types):
+                    brush = QtGui.QBrush(QtGui.QColor(foreground))
+                else:
+                    brush = QtGui.QBrush(QtGui.QColor(*foreground))
+                for i in range(self.columnCount()):
+                    self.setForeground(i, brush)
+                break
+
 
 class SmksMapFieldTree(MapFieldTree):
 
@@ -97,9 +193,7 @@ class SmksMapFieldTree(MapFieldTree):
             self._size_hint = QtCore.QSize(args[0], args[1])
 
     def sizeHint(self):
-        if not self._size_hint.isNull() and self._size_hint.isValid():
-            return self._size_hint
-        return super(SmksMapFieldTree, self).sizeHint()
+        return self._size_hint if self._size_hint.isValid() else super().sizeHint()
 
     def set_items(self, items):
         for oid, row in items:
@@ -107,7 +201,7 @@ class SmksMapFieldTree(MapFieldTree):
                 yield None
             else:
                 self._items.add(oid)
-                yield MapFieldTreeItem(self, oid, row)
+                yield SmksMapItem(self, oid, row)
 
         self.update_column_width()
 
@@ -362,6 +456,9 @@ class _SmksMapField(FormField):
     def on_touch_event(self, oid):
         pass
 
+    def sizeHint(self, column):
+        return self.map_widget.sizeHint()
+
 
 class _Widget(QtWidgets.QWidget):
     """
@@ -376,6 +473,59 @@ class _Widget(QtWidgets.QWidget):
         self.setLayout(lo)
 
 
+class ActionsButtonsList(QtWidgets.QWidget):
+
+    def __init__(self, session, oid, parent, action_callback, context):
+        super(ActionsButtonsList, self).__init__(parent)
+        self._layout = QtWidgets.QHBoxLayout()
+        self.setLayout(self._layout)
+        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._context = context
+        self._session = session
+        self._action_callback = action_callback
+        self.oid = oid
+        self._actions_info = []  # type: list[tuple]
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._build()
+
+    def _build(self):
+        while self._layout.count():
+            item = self._layout.takeAt(0)  # type: QtWidgets.QLayoutItem
+            if item.widget():
+                item.widget().deleteLater()
+
+        self._actions_info = self._session.cmds.Flow.get_object_actions(self.oid, self._context)
+        for index, group, relative_path, data in self._actions_info:
+            if group:
+                continue
+            action_button = self.make_action_button(data, relative_path[-1])
+            self._layout.addWidget(action_button)
+
+    def make_action_button(self, data, name):
+        ui_options = data.get('ui', {})
+        enabled = ui_options.get('enabled', True)
+        icon_name = ui_options.get('icon') or 'action'
+        if isinstance(icon_name, six.string_types):
+            icon_ref = ('icons.flow', icon_name)
+        else:
+            icon_ref = icon_name
+        label = ui_options.get('label', "")
+        tooltip = ui_options.get('tooltip', "")
+        if not label and name:
+            label = name.strip('_').replace('_', ' ').title()
+
+        tooltip = "{}: {}".format(label, tooltip) if tooltip else label
+        action_button = QtWidgets.QToolButton(self)
+        action_button.setIcon(resources.get_icon(icon_ref))
+        action_button.setToolTip(tooltip)
+        action_button.setEnabled(enabled)
+        action_button.clicked.connect(functools.partial(self._action_callback, data["oid"]))
+
+        return action_button
+
+
 class SmksMapField(MapField):
 
     def __init__(self, parent, session, oid, ui_config=None):
@@ -383,6 +533,7 @@ class SmksMapField(MapField):
         self._item_menu = None
         self._filter_edit = None
         self._children_builder = None
+        self.actions_buttons = None  # type: None|ActionsButtonsList
         self._filter = ''
         self._build_timer = QtCore.QTimer()
         self._build_timer.setSingleShot(True)
@@ -390,6 +541,15 @@ class SmksMapField(MapField):
         
     def __del__(self):
         self._children_builder = None
+
+    def _pref_id(self):
+        """ Returns an id used to manage preferences """
+        fid = ''
+        p = self.parent()
+        if p is not None:
+            fid = p._pref_id() + '.'
+        fid += self._label
+        return fid
 
     def build(self):
         # self.setTextAlignment(0, QtCore.Qt.AlignCenter|QtCore.Qt.AlignRight)
@@ -402,27 +562,41 @@ class SmksMapField(MapField):
         top_widget = _Widget(tree, QtWidgets.QHBoxLayout)
         top_layout = top_widget.layout()
 
-        actions_menu = SmksActionsMenuButton(
-            self.session, self.oid, top_widget, tree.show_action_dialog, 'Flow.menu'
-        )
-        top_layout.addWidget(actions_menu)
+        top_layout.addStretch()
 
         self._item_menu = ActionsMenu(self.treeWidget())
         self._item_menu.hide()
 
-        self._summary = ObjectSummary(self.session, top_widget)
-        self._summary.load_summary(self.oid)
-        top_layout.addWidget(self._summary)
-        top_layout.addStretch()
+        self._summary = None
+        # top_layout.addWidget(self._summary)
+
         if self.ui_config.get('show_filter', False):
             self._filter_edit = MapFieldFilterLineEdit(top_widget, self)
             self._filter_edit.setVisible(False)
             self._filter_edit.setPlaceholderText("Filter...")
             top_layout.addWidget(self._filter_edit)
 
+        title = QtWidgets.QWidget()
+        title_layout = QtWidgets.QHBoxLayout()
+        title.setLayout(title_layout)
+        title.setMaximumHeight(40)
+        title_layout.setContentsMargins(0, 5, 0, 0)
+        title_layout.addWidget(QtWidgets.QLabel(self._label))
+
+        actions_menu = SmksActionsMenuButton(
+            self.session, self.oid, title, tree.show_action_dialog, 'Flow.menu'
+        )
+        self.actions_buttons = ActionsButtonsList(
+            self.session, self.oid, title, tree.show_action_dialog, 'Flow.menu'
+        )
+        self.actions_buttons.hide()
+        title_layout.addWidget(actions_menu)
+        title_layout.addWidget(self.actions_buttons)
+        title_layout.addStretch()
+        title_layout.addWidget(top_widget)
+
         self.setIcon(0, self._get_config_icon())
-        self.setText(0, self._label)
-        self.setItemWidget(1, top_widget)
+        self.setItemWidget(0, title)
         self.show_may_have_children()
 
     def _build_children_step(self):
@@ -504,7 +678,8 @@ class SmksMapField(MapField):
                     pass
                 else:
                     self._build_timer.start(15)
-        self._summary.load_summary(self.oid)
+            self.actions_buttons.setVisible(self.isExpanded())
+        # self._summary.load_summary(self.oid)
 
     def _on_mapped_context_menu(self, point):
         if self._map_tree:

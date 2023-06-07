@@ -12,7 +12,7 @@ class DispatcherTaskMixin(object):
     Provides methods that will be triggered by dispatcher.
     Default behavior:
     - Change prod tracker status to RND when job starts
-    - Send infos of rendered frames when job ends to prod tracker
+    - Send info of rendered frames when job ends to prod tracker
     - Create a job to convert rendered images to a video format, and then send it to prod tracker
     Designed to be mixed with a ProductTask (burrow task) or one of it's inheritance
     """
@@ -21,9 +21,22 @@ class DispatcherTaskMixin(object):
         """
         Function called when render starts on dispatcher
         You can override this to have a different behavior when job starts
+        By default, publish a message to the production tracker using the render task id
         :param int job_id: dispatcher's job id
         """
-        return
+
+        prod_tracker = self.root().project().production_tracker_client()
+
+        render_task_id = self.get_prod_tracker_render_id()
+
+        print(render_task_id)
+        try:
+            prod_tracker.post_task_comment(
+                render_task_id, "",
+                status=self.root().project().admin.task_statuses.rendering.get().upper()
+            )
+        except Exception as e:
+            print(e)
 
     def on_render_end(self, job_id):
 
@@ -57,16 +70,28 @@ class DispatcherTaskMixin(object):
             smks_folder.send_to_prod_tracker.oid(), "send_to_prod_tracker"
         )
 
-        parameters = {
-            "prod_tracker_task_id": self.get_prod_tracker_task_id(),
-            "status": status,
-            "comment": "",
-            "render_version": vs_system.get_version_from_path(ended_job["output_folder"])
-        }
-
-        prod_tracker.post_task_comment(
-            self.get_prod_tracker_task_id(), message, status=status
+        version = vs_system.get_version_from_path(ended_job["output_folder"])
+        base_comment = "**{}**:\n{}\n\n".format(
+            version, ended_job["output_folder"].replace('\\', '/')
         )
+
+        render_task_id = self.get_prod_tracker_render_id()
+        prod_tracker.post_task_comment(
+            render_task_id, base_comment+message, status=status
+        )
+
+        task_id = self.get_prod_tracker_id()
+
+        comment = base_comment
+        if 'error' in status:
+            comment += "\n\n**ERROR**"
+
+        parameters = {
+            "prod_tracker_task_id": task_id,
+            "status": task_statuses.work_in_progress.get(),
+            "comment": comment,
+            "render_version": version
+        }
 
         dispatcher = project.dispatcher()   # type: Dispatcher
         dispatcher.submit_kabaret_process(
@@ -90,11 +115,15 @@ class DispatcherTaskMixin(object):
         """
         raise NotImplementedError()
 
-    def get_prod_tracker_task_id(self):
+    def get_prod_tracker_render_id(self):
         """
-        Implement this by returning the prod tracker task id you want to send the render to when job ends
-        :return: prod tracker task id
+        You can override this by returning the prod tracker task id you want to send the render to when job ends
+        :return: prod tracker render id
         :rtype: str
         """
-        raise NotImplementedError()
+        render_task_name = self.task_tracker.tracked_task_names()[-1]
+        task_status = self.task_tracker.get_tracked_task(render_task_name)
+        task_status.connect_to_prod_tracker()
+
+        return task_status.get_prod_tracker_id()
 

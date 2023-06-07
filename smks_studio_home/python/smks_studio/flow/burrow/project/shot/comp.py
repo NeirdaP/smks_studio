@@ -1,23 +1,22 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-import os.path
 
 from kabaret import flow
 
-from smks_studio.flow.burrow.work_files.nuke import NukeWork
+from smks_kabaret.flow import indexed_relation
+from smks_studio.flow.burrow.products.images import SendShotToProdTracker
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotDispatcherTask
-from smks_kabaret.flow import indexed_relation
-from smks_studio.flow.common.task.status import SmksTaskStatusChoice
-from smks_studio.flow.burrow.products.images import SendShotToProdTracker
+from smks_studio.flow.burrow.work_files.nuke import NukeWork
+from smks_studio.flow.common.task.status import TaskTracker
 
 
 class SendCompToProdTracker(SendShotToProdTracker):
     _task = flow.Parent(3)
     _shot = flow.Parent(5)
 
-    def get_sounds(self):
+    def get_sounds(self, source_path="", start=1, duration=100):
         return [dict(path=sound) for sound in self._shot.get_sounds()]
 
 
@@ -31,28 +30,22 @@ class CompRenderProduct(RenderProduct):
             super(CompRenderProduct, self).on_validate(file)
 
 
-class CompTaskStatusChoice(SmksTaskStatusChoice):
+class CompTaskTracker(TaskTracker):
 
-    def prod_tracker_task_dict(self):
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        comp = prod_tracker.compositing_task_name.get()
+        comp_render = prod_tracker.compositing_render_task_name.get()
 
-        task_name = self.root().project().admin.production_tracker.compositing_task_name.get()
-        return self.get_prod_tracker_task_from_name(task_name)
-
-
-class CompRenderTaskStatusChoice(SmksTaskStatusChoice):
-
-    def prod_tracker_task_dict(self):
-
-        task_name = self.root().project().admin.production_tracker.compositing_render_task_name.get()
-        return self.get_prod_tracker_task_from_name(task_name)
+        return [comp, comp_render]
 
 
 class CompTask(ShotDispatcherTask):
     TYPENAME = 'Compositing'
+    TASK_SHORT_TYPE = "CMP"
     ICON = 'compo'
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/compositing"
-    status = indexed_relation(flow.Param("", CompTaskStatusChoice).ui(label="Compositing", hidden=True), 1)
-    render_status = indexed_relation(flow.Param("", CompRenderTaskStatusChoice).ui(label="Render", hidden=True), 1)
+    task_tracker = indexed_relation(flow.Child(CompTaskTracker), 1)
 
     def available_work_types(self):
         return [NukeWork]
@@ -88,7 +81,14 @@ class CompTask(ShotDispatcherTask):
         return True
 
     def on_render_start(self, job_id):
-        return self.render_status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
+        """
+        Function called when dispatcher starts rendering
+        :param int job_id: dispatcher's job id
+        """
+        tracker_task = self.task_tracker.get_tracked_tasks()[-1]
+        tracker_task.publish_status(
+            self.root().project().admin.task_statuses.rendering.get().upper()
+        )
 
     def get_output_basename(self, job):
         basename = job.attributeGetString("NUKE_OUTPUT_BASENAME")

@@ -901,7 +901,7 @@ def get_collections_hierarchy(obj):
 
 def list_meshes(collection_pattern='*', get_hierarchy=False):
     """
-    List all meshes in scene to meshList, except the ones from the lookdev base scene
+    List all meshes in scene to meshList, except the ones from the shading base scene
     """
     import fnmatch
     meshList = []
@@ -913,7 +913,7 @@ def list_meshes(collection_pattern='*', get_hierarchy=False):
             if object.instance_type == "COLLECTION":
                 meshList.append(object)
             elif object.type == 'MESH':
-                if 'CAM_LOOKDEV_TURN' in str(object):
+                if 'CAM_SHADING_TURN' in str(object):
                     continue
                 meshList.append(object)
             elif object.name == 'WORLD':
@@ -1135,7 +1135,7 @@ def get_roots_from_collection(collection):
         to_visit = new_cols
 
     if not roots:
-        to_visit = [collection]
+        to_visit = [collection]  # list[bpy.types.Collection]
         while not roots and to_visit:
             new_cols = []
 
@@ -1257,7 +1257,7 @@ def select_collection(collection_name):
 
 def list_controllers(collection_pattern='*', get_hierarchy=False):
     """
-    List all meshes in scene to meshList, except the ones from the lookdev base scene
+    List all meshes in scene to meshList, except the ones from the shading base scene
     """
     import fnmatch
     controllers = []
@@ -1280,7 +1280,7 @@ def list_controllers(collection_pattern='*', get_hierarchy=False):
 def set_maya_name_attribute(meshes):
     from smks_studio.flow.common.dcc_scripts.maya.naming import conform_object_name
     for mesh in meshes:
-        # ForSetup:CTRL_BBKing_Arm.01 -> c_BBKing_Arm
+        # ForRig:CTRL_BBKing_Arm.01 -> c_BBKing_Arm
         maya_name = conform_object_name(mesh.name.rsplit(':', 1)[-1].split('.', 1)[0])
         mesh["initial_name"] = maya_name.rsplit('.', 1)[0]
         mesh["maya_name"] = mesh["initial_name"]

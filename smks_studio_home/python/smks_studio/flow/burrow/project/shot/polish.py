@@ -1,14 +1,41 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-from kabaret import flow
+import os
 
-from smks_studio.flow.burrow.work_files.after_effects import AfterEffectsWork
+from kabaret import flow
+from smks_kabaret.flow import SmksAction
+
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
+from smks_studio.flow.burrow.work_files.after_effects import AfterEffectsWork
+
+
+class CreateNewRenderVersionAction(SmksAction):
+
+    _product = flow.Parent()  # type: PolishRenderProduct
+    CANCEL, OK = "Cancel", "Ok"
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        version, output_folder = self._product.create_new_render_folder()
+
+        first_frame = self._product.get_task().get_shot().get_montage().first.get()
+        first_frame = os.path.join(output_folder, '%s.%04i.png' % (os.path.basename(output_folder), first_frame))
+
+        if not os.path.isfile(first_frame):
+            with open(first_frame, 'w') as fh:
+                fh.write('#\n# Template file name done by Kabaret\n#\n\n')
+
+        self.logger.info(
+            "The new render folder has been created, here is the path to use:\n{}".format(output_folder)
+        )
 
 
 class PolishRenderProduct(RenderProduct):
+
+    create_new_version = flow.Child(CreateNewRenderVersionAction)
 
     def on_validate(self, file):
         if file is self.file:
@@ -19,6 +46,7 @@ class PolishRenderProduct(RenderProduct):
 
 class PolishTask(ShotProductTask):
     TYPENAME = 'Polish'
+    TASK_SHORT_TYPE = "PLH"
     ICON = 'polish'
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/polish"
 

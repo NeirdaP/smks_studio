@@ -1,17 +1,15 @@
-from qtpy import QtWidgets, QtGui, QtCore
+from qtpy import QtWidgets, QtCore, QtGui
+
 from kabaret.app.ui.gui.widgets import event_filters
 from kabaret.app.ui.gui.widgets.editors import editor_factory
-from kabaret.app.ui.gui.widgets.flow.flow_field import ObjectActionsMenu
-from kabaret.app import resources
-
+from kabaret.app.ui.gui.widgets.flow.flow_field import ObjectActionsMenu, FlowField
 from kabaret.app.ui.gui.widgets.flow.flow_form import (
-    FlowForm, MapField,
-    ObjectField, ObjectSummary, ReferencesField,
+    FlowForm, ObjectField, ObjectSummary, ReferencesField,
     ParamField, ParentField, ActionField,
     ConnectionField, GroupField, ErrorField
 )
 
-from .flow_field import ActionsMenu, SmksActionsMenuButton, SmksSpaceField
+from .flow_field import SmksActionsMenuButton, SmksSpaceField
 from .map_field import SmksMapField
 
 
@@ -118,18 +116,82 @@ class SmksGroupField(GroupField):
 
         self.setItemWidget(0, label)
 
+
+class NewSmksParamField(FlowField):
+
+    def __init__(self, parent, session, oid, ui_config=None):
+        self._editor = None
+        super(NewSmksParamField, self).__init__(parent, session, oid, ui_config)
+        self.setFlags(QtCore.Qt.ItemIsEnabled)  # not selectable
+
+    def update_content(self):
+        self.ui_config = self.session.cmds.Flow.get_object_ui(self.oid)
+        self._editor.update_content(self._label, self.oid)
+        self._editor.setToolTip(self.ui_config.get('tooltip', None))
+
+        size = self._editor.sizeHint()
+        if self.level():
+            size.setWidth(size.width()+self.treeWidget().indentation()*self.level()*0.5)
+
+        self.setSizeHint(0, size)
+
     def sizeHint(self, column):
-        return super(SmksGroupField, self).sizeHint(column) * 1.2
+        if not self._editor:
+            return super(NewSmksParamField, self).sizeHint(column)
+        return self._editor.sizeHint()
+
+    def find_editor_type(self, editor_type_name):
+        for T in reversed(editor_factory()._editor_types):
+            if T.can_edit(editor_type_name):
+                return T
+        raise ValueError(
+            'Could not find an editor for %r' % (
+                editor_type_name,
+            )
+        )
+
+    def build(self):
+        """
+        We override build to allow having an empty label and just the icon displayed
+        This is crap cause only one line is changed from the super.build()
+        """
+        editor_type = self.ui_config.get('editor_type', None)
+        editor_type = self.find_editor_type(editor_type)
+        self._editor = editor_type(self)
+
+    def apply_edit(self):
+        if self._editor.is_edited():
+            self._editor.apply()
 
 
 class SmksParamField(ParamField):
+    
+    def __init__(self, parent, session, oid, ui_config=None):
+        self._label_w = None
+        super().__init__(parent, session, oid, ui_config)
 
     def update_content(self):
         super(SmksParamField, self).update_content()
+        self.ui_config = self.session.cmds.Flow.get_object_ui(self.oid)
         tooltip = self.ui_config.get("tooltip")
         tooltip = tooltip if tooltip is not None else "No Tooltip, ask the dev to add it !"
         self.setToolTip(0, tooltip)
         self.setToolTip(1, tooltip)
+        icon = self._get_config_icon()
+        self.setIcon(0, icon)
+
+        if self._label_w:
+            size = self._label_w.sizeHint()
+            self.setSizeHint(1, self._editor.sizeHint())
+        else:
+            size = self._editor.sizeHint()
+        if icon:
+            size.setWidth(size.width()+icon.actualSize(size).width())
+        if self.level() <= 1:
+            size.setWidth(size.width()+self.treeWidget().indentation())
+        else:
+            size.setWidth(size.width()+self.treeWidget().indentation()*0.5)
+        self.setSizeHint(0, size)
 
     def build(self):
         """
@@ -173,20 +235,28 @@ class SmksParamField(ParamField):
 
         if self._label:
             layout.setContentsMargins(2, 4, 2, 4)
-            self.setText(0, self._label)
+            self._label_w = QtWidgets.QLabel(self._label, self.treeWidget())
+            tree.setItemWidget(self, 0, self._label_w)
             self.setIcon(0, self._get_config_icon())
             self.setItemWidget(1, widget)
-
         else:
+            self.setIcon(0, QtGui.QIcon())
             self.setText(0, '')
             # self.setIcon(0, self._get_config_icon())
             self.setItemWidget(0, widget)
 
-        self._editor.update()
+        try:
+            self._editor.update_value()
+        except AttributeError:
+            self._editor.update()
+
+    def _get_value_and_choices(self):
+        choices = self.session.cmds.Flow.get_value_choices(self.oid)
+        value = self._get_value()
+        return value, choices
 
 
 class SmksFlowForm(FlowForm):
-
     form_building_ended = QtCore.Signal()
 
     NO_GROUP = "_None_"
@@ -201,6 +271,15 @@ class SmksFlowForm(FlowForm):
         self._current_builds = set()
         self._built = dict()
 
+    def dispatch_touch_event(self, oid):
+        root = self.invisibleRootItem()
+        update = False
+        for i in range(root.childCount()):
+            item = root.child(i)
+            update = update or item.on_touch_event(oid=oid)
+        if update:
+            self.scheduleDelayedItemsLayout()
+
     def create_field(self, parent_item, related_oid, name,
                      relation_type, is_action, is_map, ui_config):
         session = self.page.session
@@ -211,10 +290,17 @@ class SmksFlowForm(FlowForm):
             return SmksMapField(parent_item, session, related_oid, ui_config)
 
         if relation_type in ('Param', 'Computed'):
-            field = SmksParamField(parent_item, session,
-                               related_oid, ui_config)
-            if relation_type == 'Computed':
-                field.set_read_only()
+            editor_type = ui_config.get('editor_type', None)
+            if editor_type == "smks_multichoice":
+                field = NewSmksParamField(
+                    parent_item, session, related_oid, ui_config
+                )
+            else:
+                field = SmksParamField(
+                    parent_item, session, related_oid, ui_config
+                )
+                if relation_type == 'Computed':
+                    field.set_read_only()
             field.update_content()
             return field
 
@@ -309,6 +395,7 @@ class SmksFlowForm(FlowForm):
                 self._builders.pop(-1)
                 if not self._builders:
                     self.form_building_ended.emit()
+                    self.scheduleDelayedItemsLayout()
                     return
 
             self._build_timer.start(30)
@@ -341,26 +428,45 @@ class SmksFlowForm(FlowForm):
         Process the recommended size for the dialog, it's calculated from children
         size hints.
         """
-        height = 20
+        height = 15
 
         columns_width = []
 
         for i in range(self.columnCount()):
-            columns_width.append(self.columnWidth(i))
+            columns_width.append(50)
 
         for i in range(self.invisibleRootItem().childCount()):
             child = self.invisibleRootItem().child(i)
+            row_height = 0
+            sub_height = 0
             for column in range(self.columnCount()):
                 widget = self.itemWidget(child, column)
-                width = child.sizeHint(column).width()
+                size_hint = child.sizeHint(column)
+                if size_hint.isValid():
+                    width = size_hint.width()
+                else:
+                    width = 0
+                row_height = max(
+                    row_height,
+                    self.rowHeight(self.indexFromItem(child, column))
+                )
+
                 if widget:
                     widget.update()
-                    height = height + widget.frameGeometry().height()
+                    w_size_hint = widget.sizeHint()
+                    row_height = max(row_height, w_size_hint.height()+15)
+                    width = (width + w_size_hint.width()) / 1.5
 
-                    for j in range(child.childCount()):
-                        sub_size = self.visualItemRect(child.child(j))
-                        height = height + sub_size.height()
-                        width = max(width, sub_size.width())
+                total_sub_height = 0
+                for j in range(child.childCount()):
+                    sub_child = child.child(j)
+                    sub_size_hint = sub_child.sizeHint(column)
+                    total_sub_height += max(sub_size_hint.height(), 10)
+                    width = (width + sub_size_hint.width()) / 1.5
+                sub_height = max(sub_height, total_sub_height)
+
                 columns_width[column] = max(columns_width[column], width)
+            height += row_height + sub_height
 
-        return QtCore.QSize(sum(columns_width) * 1.1, height * 1.1)
+        width = sum(columns_width) + 5 * len(columns_width) + 30  # add margins
+        return QtCore.QSize(width, height)

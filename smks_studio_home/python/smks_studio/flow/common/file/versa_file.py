@@ -4,25 +4,24 @@
 
 from __future__ import absolute_import
 
-# lib imports
-
-import os
-import logging
-import socket
-import select
-import json
 import getpass
-import time
+import json
+import logging
+import os
 import shutil
-
+import socket
+import time
 from threading import Thread
 
+import select
+from kabaret import flow
 from six import string_types as basestring
 
-from kabaret import flow
-
+from smks_studio.utils import file
+from smks_studio.utils.file import file_modification_date
 from .versioning import VersioningSystem
-from . import file_modification_date
+
+# lib imports
 
 VERSA_BCK_DIR = "_VERSA_BCK"
 
@@ -50,9 +49,9 @@ class VersaFileWatcher(Thread):
         last_backup = last_modification
 
         while self._continue and self.process.poll() is None:
-            time.sleep(2)
+            time.sleep(1)
             file_date = file_modification_date(file_path)
-            if (file_date - last_modification) > 30:
+            if (file_date - last_modification) > 15:
                 if self.file.can_publish()[0]:
                     self.vs_system.lock(self.file)
                     if (file_date - last_backup) > 360:
@@ -64,8 +63,7 @@ class VersaFileWatcher(Thread):
 
 
 class VersaSystem(VersioningSystem):
-
-    address = flow.Param("localhost").watched()
+    address = flow.Param("").watched()
     port = flow.Param(10042).watched()
 
     def __init__(self, parent, name):
@@ -74,6 +72,7 @@ class VersaSystem(VersioningSystem):
         self.server_address = (self.address.get(), self.port.get())
         self.files_id = dict()
         self.threads = dict()
+        self.connection_attempts = 0
 
     def __del__(self):
         for thread in self.threads.values():
@@ -105,12 +104,20 @@ class VersaSystem(VersioningSystem):
                 if (timestamp - file_modification_date(file)) > 1209600:
                     os.remove(file)
 
+    def initialize(self):
+        project = self.root().project()
+        path_drive = os.path.splitdrive(project.path())[0]
+        server = file.DRIVE_TO_SERVER[path_drive]
+        self.address.set(server)
+        self.set_server_address(self.address.get(), self.port.get())
+
     def child_value_changed(self, child_value):
         if child_value is self.address or child_value is self.port.get():
             self.set_server_address(self.address.get(), self.port.get())
 
     def set_server_address(self, address, port=10042):
         self.server_address = (address, port)
+        self.connection_attempts = 0
 
     def backup(self, file):
         """
@@ -139,14 +146,20 @@ class VersaSystem(VersioningSystem):
         shutil.copyfile(file_path, bck_file)
         self.clean_backup_dir()
 
-    def send_command(self, message, timeout=5):
+    def send_command(self, message, timeout=4):
         logger = logging.getLogger('kabaret.smks_studio.file')
+
+        if self.connection_attempts > 2:
+            return None
+
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(timeout)
 
         try:
             sock.connect(self.server_address)
-        except ConnectionError:
+        except (socket.timeout, OSError):
             logger.debug("Versioning server is not available")
+            self.connection_attempts += 1
             return None
 
         sock.sendall(message.encode())
@@ -156,7 +169,7 @@ class VersaSystem(VersioningSystem):
         count = 0
         while ready[0]:
             count += 1
-            data.append(sock.recv(1024))
+            data.append(sock.recv(2048))
             ready = select.select([sock], [], [], 0.001)
             if count >= 10:
                 break
@@ -164,9 +177,8 @@ class VersaSystem(VersioningSystem):
         sock.close()
         if data:
             data = (b''.join(data)).decode('utf-8')
-
-            if data.startswith('error:'):
-                raise RuntimeError("Versa ERROR: {}".format(data.split('error:', 1)[-1]))
+            if "error:" in data.lower():
+                raise RuntimeError("Versa {}".format(data))
             try:
                 return json.loads(data)
             except ValueError:
@@ -176,6 +188,8 @@ class VersaSystem(VersioningSystem):
 
     def is_versioned(self, file):
         file = file.path()
+        if not os.path.isdir(os.path.join(os.path.dirname(file), '.versa')):
+            return False
         try:
             return self.files_id[file] > 0
         except KeyError:
@@ -297,7 +311,8 @@ class VersaSystem(VersioningSystem):
         return self.send_command("version_revision \"%s\" \"%s\"" % (file, version_id))
 
     def get_revision_versions(self, file, revision_id):
-        versions = dict(self.send_command("revision_versions %s" % revision_id))
+        revision_versions = self.send_command("revision_versions %s" % revision_id)
+        versions = dict(revision_versions)
         return versions
 
     def add_version_to_revision(self, file, new_version, revision_name):

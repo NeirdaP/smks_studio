@@ -54,7 +54,7 @@ class CfxSourceChoice(flow.values.ChoiceValue):
         return cls.MOD_REF
 
 
-class InitCFXSetupWithModJob(MayaLocalJob):
+class InitCFXRigWithModJob(MayaLocalJob):
     _cfx = flow.Parent(3)
     _scene = flow.Parent(2)
 
@@ -87,11 +87,11 @@ class InitCFXSetupWithModJob(MayaLocalJob):
         return self._cfx.get_settings().get_maya_settings_dict()
 
 
-class InitCFXSetupWithModJobs(SingleRunningJobs):
+class InitCFXRigWithModJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
-        return InitCFXSetupWithModJob
+        return InitCFXRigWithModJob
 
 
 class InitializeCFXAction(RunJobAction):
@@ -210,7 +210,7 @@ class OpenSceneAction(ActionMirror):
 
 class CFXMayaScene(MayaTaskScene):
     initialize = flow.Child(InitializeCFXAction)
-    init_with_mod_jobs = flow.Child(InitCFXSetupWithModJobs).ui(hidden=True, expanded=True)
+    init_with_mod_jobs = flow.Child(InitCFXRigWithModJobs).ui(hidden=True, expanded=True)
 
 
 class InitializeShortcut(ActionMirror):
@@ -228,7 +228,7 @@ class InitializeShortcut(ActionMirror):
         super(InitializeShortcut, self).run(button)
 
 
-class CFXSetup(AssetTask):
+class CFXRig(AssetTask):
     ICON = 'cfx'
 
     asset = flow.Parent(2).ui(hidden=True)
@@ -259,7 +259,7 @@ class CFXSetup(AssetTask):
     @classmethod
     def departments(cls):
         from smks_kabaret.flow.user import UserDepartments
-        return [UserDepartments.SETUP, UserDepartments.SIMU]
+        return [UserDepartments.RIG, UserDepartments.SIMU]
 
     def get_work_file(self):
         return self.scene

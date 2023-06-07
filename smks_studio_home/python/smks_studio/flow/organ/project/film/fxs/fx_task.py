@@ -2,7 +2,6 @@ import logging
 from kabaret import flow
 from smks_studio.flow.organ.task import Task
 from smks_studio.flow.organ.project.casting import FXCasting
-
 from ..shot_task import MayaShotTaskScene
 
 
@@ -44,9 +43,8 @@ class FXTask(Task):
     def on_maya_load(self):
         print("Nothing to do")
 
-
     def get_duration(self):
-        return int(self.get_shot().montage.last.get() - self.get_shot().montage.first.get())
+        return int(self.get_shot().get_montage().last.get() - self.get_shot().get_montage().first.get())
 
     def get_scene_range(self):
         montage = self.get_montage()
@@ -72,7 +70,7 @@ class FXTask(Task):
         return 'FX'
 
     def get_montage(self):
-        return self.get_shot().montage
+        return self.get_shot().get_montage()
 
     def is_workcase(self):
         return (

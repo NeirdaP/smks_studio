@@ -5,12 +5,15 @@ This module contains some Relations, basic Action/Object, and an override of flo
 """
 
 import logging
-import six
 import os
 import re
 
+import six
 from kabaret import flow
-
+from smks_studio.utils.color import (
+    GREEN_BUTTON_COLOR, RED_BUTTON_COLOR,
+    ORANGE_BUTTON_COLOR, GRAY_BUTTON_COLOR
+)
 
 CAP_MATCHER = re.compile('[A-Z][^A-Z]*')
 
@@ -92,12 +95,12 @@ def indexed_relation(relation, index):
 
 
 class HelpAction(flow.Action):
-    ICON = 'help'
+    ICON = "help"
 
     _parent = flow.Parent()
 
     def allow_context(self, context):
-        if context and 'sub' in context.rsplit('.', 1)[-1]:
+        if context and "sub" in context.rsplit('.', 1)[-1]:
             return False
         try:
             if self._parent.HELP_LINK is not None:
@@ -110,7 +113,7 @@ class HelpAction(flow.Action):
     def doc_link(self):
         class_ = self._parent.__class__
         return "https://smks.gitlab.io/smks_studio/%s/.%s.html" % \
-                                (class_.__module__.replace('.', '/'), class_.__name__)
+               (class_.__module__.replace('.', '/'), class_.__name__)
 
     def _fill_ui(self, ui):
         super(HelpAction, self)._fill_ui(ui)
@@ -140,7 +143,7 @@ class SmksObjectType(flow.object.ObjectType):
             except AttributeError:
                 pass
             else:
-                relations.extend(base_relations)
+                relations.extend([rel for rel in base_relations if rel.name not in class_dict])
 
         relation_index = len(relations)
         relations_doc = []  # ['\n:Relation:']
@@ -152,7 +155,7 @@ class SmksObjectType(flow.object.ObjectType):
                     o.index = relation_index
                 relation_index += 1
 
-                if name.startswith('_'):
+                if name.startswith("_"):
                     continue
 
                 type = o.__class__.__name__
@@ -162,17 +165,20 @@ class SmksObjectType(flow.object.ObjectType):
                 relations_by_type[type].append(o)
 
         for type, rels in relations_by_type.items():
-            relations_doc.append("\n{}s\n".format(type))
+            relations_doc.append("\n{}s:".format(type))
             for rel in rels:
                 try:
                     rel.__doc__ = '{}\n:py:class:`{}.{}`'.format(rel.__doc__ or "",
-                                                     rel.related_type.__module__,
-                                                     rel.related_type.__name__)
+                                                                 rel.related_type.__module__,
+                                                                 rel.related_type.__name__)
                 except AttributeError:
                     pass
                 # relations_doc.append("\t- {}: Yolo".format(rel.name))
 
-        class_dict["__doc__"] = class_dict.get("__doc__", '').strip() + "\n".join(relations_doc) + '\n'
+        doc = class_dict.get("__doc__", '').strip()
+        if relations_doc:
+            doc = "{}\nRelations:\n-----------\n{}".format(doc, "\n".join(relations_doc))
+        class_dict["__doc__"] = doc
 
         instance = super(SmksObjectType, cls).__new__(cls, class_name, bases, class_dict)
         return instance
@@ -192,7 +198,7 @@ class EditMonkeyPatch(flow.Action):
     Modify Workflow/Dataflow by adding code to Kabaret
     """
 
-    ICON = 'monkey_patch'
+    ICON = "monkey_patch"
     SEPARATOR = '\n\n\n# Code Start\n'
     HELP_LINK = "https://smks.gitlab.io/smks_studio/smks_studio/flow/organ/project/monkey_patch.html"
 
@@ -219,7 +225,7 @@ class EditMonkeyPatch(flow.Action):
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
             return False
-        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.TD)
+        return UserType.get_level_of(current_user["type"]) >= UserType.get_level_of(UserType.TD)
 
     def needs_dialog(self):
         return True
@@ -256,7 +262,7 @@ class EditMonkeyPatch(flow.Action):
 
     def watch_process(self):
         import time
-        from smks_studio.flow.common.file import file_modification_date
+        from smks_studio.utils.file import file_modification_date
         last_update = file_modification_date(self._temp_script)
 
         while self._process and self._process.poll() is None:
@@ -285,7 +291,7 @@ class EditMonkeyPatch(flow.Action):
         if not self._process:
             if not patch:
                 patch = 'print ("%s say \\"Yolo World\\"" % self.oid())'
-            script_file = tempfile.NamedTemporaryFile('w', suffix='.py', delete=False)
+            script_file = tempfile.NamedTemporaryFile("w", suffix='.py', delete=False)
             with open(os.path.join(os.path.dirname(__file__), "monkey_patch_example.py")) as example:
                 script_file.write('"""\n\tExample:\n%s\n"""\n%s%s' % (example.read(), self.SEPARATOR, patch))
             script_file.close()
@@ -340,6 +346,15 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         self._logger = None
         # self._execute_monkey_patch()
 
+    def get_global_resources(self):
+        """
+        Returns the global resource project instance
+        """
+        from smks_studio.flow.global_resources import GlobalResourcesProject
+        return self.root().session().get_actor("Flow").get_object(
+            GlobalResourcesProject.NAME
+        )
+
     def _execute_monkey_patch(self):
         try:
             monkey_override = self.root().project().get_object_monkey_patch(self)
@@ -348,7 +363,7 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         else:
             if monkey_override:
                 locals_dict = locals()
-                locals_dict['self'] = self
+                locals_dict["self"] = self
                 try:
                     six.exec_(monkey_override, globals(), locals_dict)
                 except Exception:
@@ -364,7 +379,7 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
             if isinstance(child, SmksObject) or isinstance(child, SmksAction) or isinstance(child, SmksMap):
                 child._destroy()
             elif isinstance(child, flow.values.Value):
-                child._mng.value_store._db.delete(child._mng.value_store._key(child.oid()))
+                child._mng.value_store.delete(child.oid())
 
     def __repr__(self):
         return "%s <%s>" % (self.__class__.__name__, self.name())
@@ -410,7 +425,7 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         """
         relation = relation
         relation.name = name
-        self._relations = self._relations.copy()
+        self._relations = list(self._relations)
         self._relations.append(relation)
         setattr(self, name, relation._create_object(self))
 
@@ -443,6 +458,9 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         import types
         setattr(self, name, types.MethodType(function, self))
 
+    def get_child_relative_oid(self, relation):
+        raise NotImplementedError()
+
     def get_report(self):
         """
         Function used for InGrid formatting
@@ -452,13 +470,13 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
     def _fill_ui(self, ui):
         from smks_kabaret.flow.user import UserType
 
-        ui['icon'] = self.ICON
+        ui["icon"] = self.ICON
         if self.USER_RESTRICTION and not ui.get("hidden"):
             try:
                 current_user = self.root().session().cmds.Flow.current_user()
             except AttributeError:
                 return False
-            ui["hidden"] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(self.USER_RESTRICTION)
+            ui["hidden"] = UserType.get_level_of(current_user["type"]) < UserType.get_level_of(self.USER_RESTRICTION)
 
 
 class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)):
@@ -470,17 +488,108 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     Use USER_RESTRICTION to restrict action to a certain type of user (e.g. USER_RESTRICTION = UserType.LEAD_ARTIST)
 
     """
-    CANCEL, OK = 'Cancel', 'Run'
+    CANCEL, OK = "Cancel", "Run"
     DEFAULT_MESSAGE = ''
     USER_RESTRICTION = None
 
     help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
-    message = flow.SessionParam().ui(editor='label', wrap=True).ui(editable=False, label='',
-                                                                   tooltip='')
+
+    message = flow.SessionParam()\
+        .ui(editor='label', wrap=True)\
+        .ui(editable=False, label='', tooltip='')
+
+    _post_action_message = flow.SessionParam("")\
+        .ui(editor='label', wrap=True)\
+        .ui(editable=False, label='', tooltip='')
+
+    @classmethod
+    def make_button(cls, run_oid="run", button_text="Run", button_icon="",
+                    button_background="", button_foreground=""):
+        """
+        :param str run_oid:
+        :param str button_text:
+        :param str button_background:
+        :param str button_foreground:
+        :param str|[str,str] button_icon:
+        :return: dict of these keys
+        """
+        return dict(
+            run_oid=run_oid,
+            text=button_text,
+            background=button_background,
+            foreground=button_foreground,
+            icon=button_icon
+        )
+
+    @classmethod
+    def make_warning_button(cls, run_oid="run", button_text="Run", button_icon=""):
+        """
+        :param str run_oid:
+        :param str button_text:
+        :param str|[str,str] button_icon:
+        :return: dict of these keys
+        """
+        from smks_studio.utils.color import ORANGE_BUTTON_COLOR
+        return dict(
+            run_oid=run_oid,
+            text=button_text,
+            background=ORANGE_BUTTON_COLOR,
+            foreground="white",
+            icon=button_icon
+        )
 
     def __init__(self, parent, name):
         super(SmksAction, self).__init__(parent, name)
         self._logger = None
+        self._original_get_buttons = self.get_buttons
+        self.get_buttons = lambda: self._buttons_wrapper(self._original_get_buttons())
+        self._need_dialog_by_default = False
+
+    def _buttons_wrapper(self, buttons):
+        new_buttons = []
+        green_words = [
+            "add", "valid", "run", "init", "build", "submit", "update"
+        ]
+        red_words = [
+            "remove", "delete", "clear"
+        ]
+        warning_words = [
+            "override"
+        ]
+        for button in buttons:
+            if isinstance(button, dict):
+                new_buttons.append(button)
+            elif button == self.CANCEL:
+                new_buttons.append(self.make_button(
+                    run_oid="", button_text=button, button_background=GRAY_BUTTON_COLOR,
+                ))
+            elif any(word in button.lower() for word in green_words):
+                new_buttons.append(self.make_button(
+                    button_text=button, button_background=GREEN_BUTTON_COLOR,
+                    button_foreground="white"
+                ))
+            elif any(word in button.lower() for word in red_words):
+                new_buttons.append(self.make_button(
+                    button_text=button, button_background=RED_BUTTON_COLOR,
+                    button_foreground="white"
+                ))
+            elif any(word in button.lower() for word in warning_words):
+                new_buttons.append(self.make_button(
+                    button_text=button, button_background=ORANGE_BUTTON_COLOR,
+                    button_foreground="white"
+                ))
+            else:
+                new_buttons.append(self.make_button(button_text=button))
+
+        if len(buttons) > 1:
+            ui = dict()
+            self._fill_ui(ui)
+            icon = ui.get("icon") or self.ICON
+            if not new_buttons[-1].get("icon"):
+                new_buttons[-1]["icon"] = icon
+
+        return new_buttons
+
 
     @property
     def logger(self):
@@ -494,7 +603,10 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     def allow_context(self, context):
         from smks_kabaret.flow.user import UserType
 
-        if context and 'sub' in context.rsplit('.', 1)[-1]:
+        if context and "sub" in context.rsplit('.', 1)[-1]:
+            return False
+
+        if context and ">" in context:  # disable value actions displayed in parents
             return False
 
         if self.USER_RESTRICTION:
@@ -502,8 +614,8 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
                 current_user = self.root().session().cmds.Flow.current_user()
             except AttributeError:
                 return False
-            return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(self.USER_RESTRICTION)
-
+            return UserType.get_level_of(current_user["type"]) >= UserType.get_level_of(self.USER_RESTRICTION)
+        self._need_dialog_by_default = self.needs_dialog()
         return True
 
     def _destroy(self):
@@ -518,15 +630,17 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
             if isinstance(child, SmksObject) or isinstance(child, SmksAction) or isinstance(child, SmksMap):
                 child._destroy()
             elif isinstance(child, flow.values.Value):
-                child._mng.value_store._db.delete(child._mng.value_store._key(child.oid()))
+                child._mng.value_store.delete(child.oid())
 
     def needs_dialog(self):
+        self._post_action_message.set("")
         return bool(self.DEFAULT_MESSAGE)
 
     def unit_test(self):
         raise NotImplementedError()
 
     def get_buttons(self):
+        self._post_action_message.set("")
         if self.DEFAULT_MESSAGE:
             self.message.set(self.DEFAULT_MESSAGE)
         return [self.CANCEL, self.OK]
@@ -534,19 +648,27 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     def _fill_ui(self, ui):
         """
         Define a default style
-        use a 'delete' icon if the action's name reference to an act of deletion ('remove, 'delete')
+        use a "delete" icon if the action's name reference to an act of deletion ('remove, "delete")
         make a tooltip from the `action_brief` method
-        if the action needs a dialog, it add '...' to the label
+        if the action needs a dialog, it adds '...' to the label
         """
         super(SmksAction, self)._fill_ui(ui)
 
-        if ui.get('icon', 'action') == 'action' and 'remove' in self.name() or 'delete' in self.name():
-            ui['icon'] = 'delete'
+        icon = ui.get("icon", "")
+        if not icon or icon == "action":
+            name = self.name()
+            if "remove" in name or "delete" in name:
+                ui["icon"] = "delete"
+            if "clean" in name or "clear" in name:
+                ui["icon"] = "clean"
+            if "add" in name or "create" in name:
+                ui["icon"] = "add"
+
         if ui.get("tooltip") is None:
             ui["tooltip"] = self.action_brief()
 
-        if ui.get("label") is None and self.needs_dialog():
-            title = self.name().rsplit('.', 1)[-1].replace('_', ' ')
+        if ui.get("label") is None and self._need_dialog_by_default:
+            title = self.name().rsplit('.', 1)[-1].replace("_", ' ')
             titles = CAP_MATCHER.findall(title)
             if titles:
                 title = ' '.join(titles)
@@ -557,17 +679,17 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         :return: a string describing what's the purpose of the action, by default, it returns the action
         docstring
         """
-        import inspect
-        for class_ in inspect.getmro(self.__class__)[:-1]:
-            if class_.__doc__:
-                return class_.__doc__.split('\n:')[0]
+        if self.__class__.__doc__:
+            return self.__class__.__doc__.split('\nRelations:')[0]
+        return ""
 
     def set_error_message(self, message):
         """
         set a formatted string to the `message` param
         """
-        from smks_studio.utils.html import error_message
-        self.message.set(error_message(message))
+        from smks_studio.utils.html_parse import error_message
+        print(message)
+        self._post_action_message.set(error_message(message) if message else "")
         return self.get_result(close=False)
 
     def set_warning_message(self, message, solution=""):
@@ -575,18 +697,31 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         set a formatted string to the `message` param
         you can set a second parameter to indicate how to tackle the warning
         """
-        from smks_studio.utils.html import warning_message
-        self.message.set("%s<br/><b>%s</b>" % (warning_message(message), solution))
+        from smks_studio.utils.html_parse import warning_message
+        print(message)
+        if message:
+            message = "%s<br/><b>%s</b>" % (warning_message(message), solution)
+        self._post_action_message.set(message)
+
+    def set_success_message(self, message, solution=""):
+        """
+        set a formatted string to the `message` param
+        you can set a second parameter to indicate how to tackle the warning
+        """
+        from smks_studio.utils.html_parse import success_message
+        print(message)
+        if message:
+            message = "%s<br/><b>%s</b>" % (success_message(message), solution)
+        self._post_action_message.set(message)
 
 
 class AddItemAction(flow.Action):
-
     _map = flow.Parent()
 
     new_name = flow.Param()
 
     ICON = "add"
-    CANCEL, OK = 'Cancel', 'Ok'
+    CANCEL, OK = "Cancel", "Ok"
 
     def _fill_ui(self, ui):
         from smks_studio.utils.python.string import titlelized
@@ -610,6 +745,31 @@ class AddItemAction(flow.Action):
         self._map.touch()
 
 
+class GenericRemoveFromMapAction(SmksAction):
+    """
+    Add this action as child on any SmksMap item and it will provide a Remove action
+    """
+    _item = flow.Parent(1)
+    _map = flow.Parent(2)  # type: SmksMap
+
+    OK = "Remove"
+    DEFAULT_MESSAGE = "Remove this item?"
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+
+        # Save it here because it will no longer exist
+        map = self._map
+        self._map.remove(self._item.name())
+
+        # Update the view
+        map.touch()
+
+
 class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
     USER_RESTRICTION = None
 
@@ -620,6 +780,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
 
     def __init__(self, parent, name):
         super(SmksMap, self).__init__(parent, name)
+        self._logger = None
         try:
             monkey_override = self.root().project().get_object_monkey_patch(self)
         except Exception as e:
@@ -627,12 +788,25 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         else:
             if monkey_override:
                 locals_dict = locals()
-                locals_dict['self'] = self
+                locals_dict["self"] = self
                 try:
                     six.exec_(monkey_override, globals(), locals_dict)
                 except Exception:
                     import traceback
                     traceback.print_exc()
+
+    @property
+    def logger(self):
+        """
+        property which return a logger with a name depending on the module
+        :rtype: logging.Logger
+        """
+        if not self._logger:
+            module = self.__module__
+            self._logger = logging.getLogger(
+                "kabaret." + module
+            )
+        return self._logger
 
     def _item_cmp(self, name1, name2):
         return name1.__cmp__(name2)
@@ -653,7 +827,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
             if isinstance(child, SmksObject) or isinstance(child, SmksAction) or isinstance(child, SmksMap):
                 child._destroy()
             elif isinstance(child, flow.values.Value):
-                child._mng.value_store._db.delete(child._mng.value_store._key(child.oid()))
+                child._mng.value_store.delete(child.oid())
 
     def remove(self, name):
         object = self.get_mapped(name)
@@ -661,7 +835,15 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
             object._destroy()
         except AttributeError:
             pass
+        self.touch()
         super(SmksMap, self).remove(name)
+
+    def empty(self):
+        """
+        Remove all elements but do not destroy them
+        """
+        self._mapped_names.revert_to_default()
+        self._mapped_types.set({})
 
     def clear(self):
         '''
@@ -669,8 +851,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         '''
         items = self.mapped_items()
 
-        self._mapped_names.revert_to_default()
-        self._mapped_types.set({})
+        self.empty()
 
         for item in items:
             if isinstance(item, SmksObject) or isinstance(item, SmksAction) or isinstance(item, SmksMap):
@@ -736,7 +917,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
     def change_type(self, mapped_name, object_type):
         mapped_names = []
         if mapped_name:
-            mapped_name = mapped_name.replace(' ', '_')
+            mapped_name = mapped_name.replace(' ', "_")
             if not self._mapped_types.has_key(mapped_name):
                 raise ValueError("Cannot find %r in %r" % (mapped_name, self.oid()))
             mapped_names = [mapped_name]
@@ -750,7 +931,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
                 self._mapped_types.set_key(name, qualified_type_name)
 
     def get_mapped_type(self, mapped_name):
-        return self._mng.qualified_type_name_to_type(self._mapped_types.get_key(mapped_name.replace(' ', '_')))
+        return self._mng.qualified_type_name_to_type(self._mapped_types.get_key(mapped_name.replace(' ', "_")))
 
     def _get_mapped_item_type(self, mapped_name):
         object_qualified_type_name = self._mapped_types.get_key(mapped_name)
@@ -784,10 +965,10 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         setattr(self, name, new_relation._create_object(self))
 
     def get_mapped(self, name):
-        return super(SmksMap, self).get_mapped(name.replace(' ', '_'))
+        return super(SmksMap, self).get_mapped(name.replace(' ', "_"))
 
     def has_mapped_name(self, name):
-        return super(SmksMap, self).has_mapped_name(name.replace(' ', '_'))
+        return super(SmksMap, self).has_mapped_name(name.replace(' ', "_"))
 
     @classmethod
     def _check_name(cls, name):
@@ -824,10 +1005,10 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         :rtype: flow.Object
         """
         self._check_name(name)
-        return super(SmksMap, self).add(name.replace(' ', '_'), object_type)
+        return super(SmksMap, self).add(name.replace(' ', "_"), object_type)
 
     def set_mapped_score(self, name, score):
-        self._mapped_names.set_score(name.replace(' ', '_'), score)
+        self._mapped_names.set_score(name.replace(' ', "_"), score)
 
     def mapped_names(self, page_num=0, page_size=None):
         if page_size is not None:
@@ -856,13 +1037,13 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
     def _fill_ui(self, ui):
         from smks_kabaret.flow.user import UserType
 
-        ui['icon'] = self.ICON
+        ui["icon"] = self.ICON
         if self.USER_RESTRICTION and not ui.get("hidden"):
             try:
                 current_user = self.root().session().cmds.Flow.current_user()
             except AttributeError:
                 return False
-            ui["hidden"] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(self.USER_RESTRICTION)
+            ui["hidden"] = UserType.get_level_of(current_user["type"]) < UserType.get_level_of(self.USER_RESTRICTION)
 
 
 class SmksDynamicMap(six.with_metaclass(SmksObjectType, flow.DynamicMap, SmksDocumented)):
@@ -914,7 +1095,6 @@ class SmksDynamicMap(six.with_metaclass(SmksObjectType, flow.DynamicMap, SmksDoc
 
 
 def _smks_ref(ref_type):
-
     class SmksRef(flow.values.Ref):
 
         def __init__(self, parent, name):
@@ -932,13 +1112,14 @@ def _smks_ref(ref_type):
                     root = self
                 else:
                     # Cross Project reference
-                    root = self.root().session().get_actor('Flow').get_project_root(project_name)
+                    root = self.root().session().get_actor("Flow").get_project_root(project_name)
                 try:
                     self.source_object = root._mng.get_object(source_oid)
                 except (flow.MissingChildError, flow.MissingRelationError):
-                    logging.getLogger("kabaret.smks_studio.flow").warning("The reference %s does not exist anymore" %
-                                                                          source_oid)
-                    self.set(None)
+                    logging.getLogger("kabaret.smks_studio.flow").debug(
+                        "The reference %s does not exist anymore" % source_oid
+                    )
+                    return None
 
             return self.source_object
 
@@ -997,7 +1178,7 @@ class SmksRelative(flow.Relative):
         except (AttributeError, NotImplementedError) as e:
             import traceback
             traceback.print_exc()
-            raise NotImplementedError("Please implements get_child_relative_oid in {}\n"
+            raise NotImplementedError("Please implement get_child_relative_oid in {}\n"
                                       "def get_child_relative_oid(self, relation): -> str\n"
                                       "({})".format(owner, e))
         if self._cached:
@@ -1009,11 +1190,10 @@ class SmksRelative(flow.Relative):
         if of is not None:
             related = self.__get__(of)
             if related:
-                if not ui.get('icon'):
-                    ui['icon'] = related.ICON
+                if not ui.get("icon"):
+                    ui["icon"] = related.ICON
                 related._fill_ui(ui)
         for key, value in self._ui.items():
             if value:
                 ui[key] = value
         return ui
-

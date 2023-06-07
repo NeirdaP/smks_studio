@@ -4,7 +4,7 @@
 from qtpy import QtWidgets, QtCore
 
 
-class MessageBox(QtWidgets.QDialog):
+class SmksMessageBox(QtWidgets.QDialog):
 
     def __init__(self, *args, **kwargs):
         parent = None
@@ -22,7 +22,7 @@ class MessageBox(QtWidgets.QDialog):
             buttons = kwargs.get('buttons', QtWidgets.QMessageBox.Ok)
         parent = kwargs.get('parent', parent)
 
-        super(MessageBox, self).__init__(parent)
+        super(SmksMessageBox, self).__init__(parent)
 
         self._original_pos = QtCore.QPoint()
         self._lock_move = True
@@ -48,7 +48,11 @@ class MessageBox(QtWidgets.QDialog):
         self.message_lbl.setTextFormat(QtCore.Qt.RichText)
         self.message_lbl.setMargin(7)
         self.message_lbl.setWordWrap(True)
-        self.message_lbl.setTextInteractionFlags(QtCore.Qt.TextEditorInteraction)
+        self.message_lbl.setTextInteractionFlags(
+            QtCore.Qt.TextSelectableByMouse | QtCore.Qt.TextSelectableByKeyboard
+            | QtCore.Qt.LinksAccessibleByMouse
+        )
+        self.message_lbl.setOpenExternalLinks(True)
 
         self._scroll_area.setWidget(self.message_lbl)
         # self.content_layout.addWidget(self.icon_lbl, stretch=20)
@@ -58,7 +62,11 @@ class MessageBox(QtWidgets.QDialog):
         self.detail.setTextFormat(QtCore.Qt.RichText)
         self.detail.setMargin(15)
         self.detail.setWordWrap(True)
-        self.detail.setTextInteractionFlags(QtCore.Qt.TextEditorInteraction)
+        self.detail.setTextInteractionFlags(
+            QtCore.Qt.TextSelectableByMouse | QtCore.Qt.TextSelectableByKeyboard
+            | QtCore.Qt.LinksAccessibleByMouse
+        )
+        self.detail.setOpenExternalLinks(True)
 
         self.buttons_layout = QtWidgets.QHBoxLayout(self)
 
@@ -78,9 +86,6 @@ class MessageBox(QtWidgets.QDialog):
         self._message_box.accepted.connect(self.accept)
         self._message_box.rejected.connect(self.reject)
 
-        self.setMinimumSize(200, 100)
-        self.setMaximumSize(700, 700)
-
     def setIcon(self, message_box_icon):
         from smks_studio.utils.color import ERROR_COLOR, VALID_COLOR, WARNING_COLOR
         self._message_box.setIcon(message_box_icon)
@@ -94,43 +99,59 @@ class MessageBox(QtWidgets.QDialog):
             self.setStyleSheet("QDialog {{ border: 3px solid {}; }}".format(WARNING_COLOR))
 
     def auto_size(self):
+        try:
+            screen = self.windowHandle().screen()
+            desktop_geometry = screen.availableGeometry()
+        except AttributeError:
+            desktop_geometry = QtCore.QRect(0, 0, 1920, 1080)
+
+        self.setMinimumSize(200, 100)
+        self.setMaximumSize(desktop_geometry.width()/2, desktop_geometry.height()/2)
+
+        message = self.message_lbl.text()
         self.message_lbl.setWordWrap(False)
         detail_size = self.detail.sizeHint()
         text_size = self.message_lbl.sizeHint()
 
         size = QtCore.QSize()
-        size.setHeight(50 + detail_size.height() + text_size.height())
-        size.setWidth(50 + max(detail_size.width(), text_size.width()))
+
+        width = 25 + max(detail_size.width(), text_size.width())
+        height = 25 + detail_size.height() + text_size.height()
+        if '<ul>' in message:
+            width += 50
+            height += 75
+        size.setWidth(width)
+        size.setHeight(height)
+
         if self._original_pos.isNull() or self.pos() == self._original_pos:
-            try:
-                desktop_geometry = self.screen().availableGeometry()
-            except AttributeError:
-                pass
-            else:
-                self._lock_move = True
-                self.move(desktop_geometry.x() + (desktop_geometry.width() - self.width()) / 2,
-                          (desktop_geometry.height() - self.height()) / 2)
-                self._original_pos = self.pos()
-                self._lock_move = False
+            self._lock_move = True
+            self.move(desktop_geometry.x() + (desktop_geometry.width() - self.width()) / 2,
+                      (desktop_geometry.height() - self.height()) / 2)
+            self._original_pos = self.pos()
+            self._lock_move = False
 
         self.resize(size)
         self.message_lbl.setWordWrap(True)
         self.detail.setWordWrap(True)
         self.message_lbl.adjustSize()
         size.setHeight(max(
-            50+self.message_lbl.sizeHint().height(),
+            60+self.message_lbl.sizeHint().height(),
             size.height()
+        ))
+        size.setWidth(max(
+            30+self.message_lbl.sizeHint().width(),
+            size.width()
         ))
         self.resize(size)
 
     def resizeEvent(self, e):
-        super(MessageBox, self).resizeEvent(e)
+        super(SmksMessageBox, self).resizeEvent(e)
         #  30 is an arbitrary number for scrollbar with
         self.message_lbl.setMinimumWidth(self._scroll_area.width()-30)
         self.message_lbl.setMaximumWidth(self._scroll_area.width()*1.1)
 
     def moveEvent(self, event):
-        super(MessageBox, self).moveEvent(event)
+        super(SmksMessageBox, self).moveEvent(event)
 
     def update_text(self):
         message = "<style>" \
@@ -166,14 +187,14 @@ class MessageBox(QtWidgets.QDialog):
         return self.message_lbl.text()
 
     def showEvent(self, event):
-        super(MessageBox, self).showEvent(event)
+        super(SmksMessageBox, self).showEvent(event)
         self.auto_size()
         self._original_pos = self.pos()
         self._lock_move = False
 
     def exec_(self):
         self.setResult(self.Rejected)
-        return super(MessageBox, self).exec_()
+        return super(SmksMessageBox, self).exec_()
 
     def setStandardButtons(self, buttons):
         self._message_box.setStandardButtons(buttons)
@@ -192,3 +213,59 @@ class MessageBox(QtWidgets.QDialog):
                 btn.clicked.connect(self.accept)
             if role == self._message_box.RejectRole:
                 btn.clicked.connect(self.reject)
+
+
+def show_confirm_dialogue(text, informative_text="", window_title="", parent=None):
+    """
+    Displays a confirm dialogue with the given texts, and two buttons, Yes or No
+
+    :param str text: text displayed when confirm dialogue is showed
+    :param str informative_text: text displayed under a line under the main text (optional)
+    :param str window_title: title of the confirm dialogue window
+    :param QWidget parent: qt object to parent the confirm dialogue to
+    :return: True if the save button is pressed, else False
+    :rtype: bool
+    """
+    from qtpy import QtWidgets
+    confirm_dialogue = QtWidgets.QMessageBox()
+
+    confirm_dialogue.setText("<font color='orange'><b>{}</b></font>".format(text))
+    confirm_dialogue.setInformativeText(informative_text)
+    confirm_dialogue.setParent(parent)
+    if window_title:
+        confirm_dialogue.setWindowTitle(window_title)
+
+    yes_button = QtWidgets.QPushButton("Yes")
+    no_button = QtWidgets.QPushButton("No")
+    confirm_dialogue.addButton(no_button, QtWidgets.QMessageBox.RejectRole)
+    confirm_dialogue.addButton(yes_button, QtWidgets.QMessageBox.ApplyRole)
+
+    confirm_dialogue.setDefaultButton(yes_button)
+
+    return confirm_dialogue.exec_()
+
+
+def show_message_box(text, informative_text="", window_title="", parent=None):
+    """
+    Displays an informative message, with an Ok button
+    :param str text: text displayed when confirm dialogue is showed
+    :param str informative_text: text displayed under a line under the main text (optional)
+    :param str window_title: title of the confirm dialogue window
+    :param QWidget parent: qt object to parent the confirm dialogue to
+    :return: True if the save button is pressed, else False
+    :rtype: bool
+    """
+    from qtpy import QtWidgets
+    message_box = QtWidgets.QMessageBox(parent)
+    message_box.setText("<font color='orange'><b>{}</b></font>".format(text))
+    message_box.setInformativeText(informative_text)
+    if not window_title and parent:
+        window_title = parent.windowTitle()
+    if window_title:
+        message_box.setWindowTitle(window_title)
+    ok_button = QtWidgets.QPushButton("Ok")
+    message_box.setDefaultButton(ok_button)
+
+    return message_box.exec_()
+
+

@@ -1174,6 +1174,15 @@ class File(Versionable, FileMixin):
         self.sum_up.touch()
         return super(File, self).touch()
 
+    def get_description(self):
+        """
+        Gets the publish message from the valid version
+        :return:
+        """
+        version = self.get_history().get_valid_version_history_entry()
+        if version:
+            return version.message.get()
+
     def compute_child_value(self, child_value):
         if child_value is self.filename:
             self.filename.set(self.working_path())
@@ -1845,7 +1854,9 @@ class Folder(Versionable, FolderMixin):
             raise RuntimeError("Cannot use %r: %s" % (path, str(error)))
         return path
 
-    def create_new_versions(self, versions, also_validate, in_repo=False, inherit_previous_version=False, message=''):
+    def create_new_versions(
+            self, versions, also_validate, in_repo=False, inherit_previous_version=False, message=''
+    ):
         # TODO: remove also_validate option
         path = self.path()
         if not os.path.isdir(path):
@@ -1898,16 +1909,25 @@ class Folder(Versionable, FolderMixin):
         if not version:
             version = self.compute_new_version()
 
-        return self.create_new_versions([version], also_validate, in_repo,
-                                        inherit_previous_version=inherit_previous_version, message=message)
+        return self.create_new_versions(
+            [version], also_validate, in_repo,
+            inherit_previous_version=inherit_previous_version, message=message
+        )
 
-    def ensure_version_exists(self, version, in_repo=False, inherit_previous_version=False):
+    def ensure_version_exists(
+        self, version, in_repo=False, inherit_previous_version=False, message=""
+    ):
         vs_system = self.root().project().versioning_system()
         try:
-            versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
+            versioned_path = vs_system.get_path(
+                self, version=version, in_repo=in_repo
+            )
             self.ensure_folder_usable(versioned_path, max_time=0.75)
         except:
-            return self.create_new_version(version, False, in_repo, inherit_previous_version=inherit_previous_version)
+            return self.create_new_version(
+                version, False, in_repo, inherit_previous_version=inherit_previous_version,
+                message=message
+            )
         else:
             return versioned_path
 

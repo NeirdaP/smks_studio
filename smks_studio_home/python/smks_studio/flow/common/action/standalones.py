@@ -25,6 +25,7 @@ from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
 from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer
 from smks_studio.flow.common.action.video import ConvertVideoAction
 from smks_studio.flow.common.file.image import ColorSpaceConvertAction, MakeTXAction, MakeTXUIAction, ConvertImageAction
+from smks_studio.utils.file import is_image
 
 
 class EmptyMayaContext(MayaContext):
@@ -95,6 +96,8 @@ class OpenEmptyNukeAction(NukeEdit):
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
+        if logging.getLogger("kabaret.smks_studio").level == logging.DEBUG:
+            return [executable, "-V"]
         return [executable]
 
     def _get_edited_object(self):
@@ -162,9 +165,6 @@ class OpenEmptyResolveAction(ResolveEdit):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)
         return [executable]
-
-    def _get_edited_object(self):
-        return None
 
 
 class OpenEmptyAEAction(AfterEffectsEdit):
@@ -458,7 +458,7 @@ class OpenVideoConverter(ConvertVideoAction):
     def source_path(self):
         from smks_studio.utils.file import get_ffmpeg_sequence_pattern
         source = self.source.get()
-        if os.path.isfile(source):
+        if os.path.isfile(source) and is_image(source):
             return get_ffmpeg_sequence_pattern(source)
         return source
 

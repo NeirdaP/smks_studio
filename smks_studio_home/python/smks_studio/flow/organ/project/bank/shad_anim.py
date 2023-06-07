@@ -61,7 +61,7 @@ class InitShadAnimJob(MayaLocalJob):
         shad_anim_scene.do_publish("Initialize", True)
 
     def get_setup_scene(self):
-        return self._task_group.shad_anim.asset.setup.scene.get_valid_filename()
+        return self._task_group.shad_anim.asset.rig.scene.get_valid_filename()
 
     def get_bksn_set_name(self):
         return self._task_group.shad_anim.asset.asset_config.bksn_set_name.get()
@@ -84,7 +84,7 @@ class SubmitInitializeAction(RunJobAction):
         pass
 
     def do_init_from_setup(self):
-        self._parent.shad_anim.log.add_entry('Initialize', 'Setup was updated and requested an Initialization.')
+        self._parent.shad_anim.log.add_entry('Initialize', 'Rig was updated and requested an Initialization.')
         self.run('any button')
 
 
@@ -148,7 +148,7 @@ class BuildActorJob(MayaLocalJob):
         return self._task_group.asset.asset_config.bksn_set_name.get()
 
     def get_setup_scene(self):
-        return self._task_group.asset.setup.scene.get_valid_filename().replace('\\', '/')
+        return self._task_group.asset.rig.scene.get_valid_filename().replace('\\', '/')
 
     def get_all_render_cache_path(self):
         return self._task_group.all_render_cache.filename.get()
@@ -312,7 +312,7 @@ def supa_check_shad_anim(message, status, bksn_set_name):
 
     set_step('Checking BKSN set')
     try:
-        maya_module.assert_selection_set_exists('Setup:'+bksn_set_name, log)
+        maya_module.assert_selection_set_exists('Rig:'+bksn_set_name, log)
     except Exception:
         errors.append('Missing or Bad BKSN selection set.')
 
@@ -607,7 +607,7 @@ class ShadAnim(AssetTask):
 
         asset_name = self.asset.name()
 
-        worker.set_progress(1, NB_STEPS, 'Open Setup')
+        worker.set_progress(1, NB_STEPS, 'Open Rig')
 
         self.for_anim_scene.add_to_versioning()
 
@@ -695,4 +695,4 @@ class ShadAnim(AssetTask):
     @classmethod
     def departments(cls):
         from smks_kabaret.flow.user import UserDepartments
-        return [UserDepartments.SETUP]
+        return [UserDepartments.RIG]

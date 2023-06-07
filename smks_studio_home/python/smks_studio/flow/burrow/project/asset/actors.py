@@ -2,34 +2,34 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import glob
-import os
 import logging
+import os
 from collections import OrderedDict
+
 from kabaret import flow
 
-
-from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction, indexed_relation
-
+from smks_kabaret.utils import copy_child
+from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
+from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
+from smks_studio.flow.burrow.products.blender import BlenderProduct
+from smks_studio.flow.burrow.products.images import TexturesFolder
+from smks_studio.flow.burrow.products.maya import MayaProduct
+from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
+from smks_studio.flow.burrow.project.asset.asset_task import AssetInputs
+from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.jobs.local_job import (
     PythonLocalJob, RunJobAction, SingleRunningJobs, ShowWarning, ShowFormattedLog
 )
-from smks_studio.flow.common.file.file import File
-
-from smks_studio.flow.supa_nexus.dpa.file.product import Products, Product
-from smks_studio.flow.burrow.products.blender import BlenderProduct
-from smks_studio.flow.burrow.products.maya import MayaProduct
-from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
-from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
-from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
-
+from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from .asset_task import AssetProductTask
-from smks_studio.flow.burrow.products.images import TexturesFolder
+
 REPATH_REGEX = None
 
 
 def repair_texture_path(path, low=False, environ=None):
-    from smks_studio.utils.file import compute_smart_path, make_smart_path
+    from smks_studio.utils.file import compute_smart_path
 
     import re
     global REPATH_REGEX
@@ -49,7 +49,8 @@ def repair_texture_path(path, low=False, environ=None):
         textures_outputs = os.path.join(texture_root, 'OUTPUTS')
         if os.path.isdir(textures_outputs):
             for texture_folder in os.listdir(textures_outputs):
-                texture_folder = 'VERSIONS/%s.VALID/%s' % (texture_folder, TexturesFolder.LOW_DIR if low else TexturesFolder.HIGH_DIR)
+                texture_folder = 'VERSIONS/%s.VALID/%s' % (
+                texture_folder, TexturesFolder.LOW_DIR if low else TexturesFolder.HIGH_DIR)
                 texture_folder = '%s/OUTPUTS/%s' % (texture_root, texture_folder)
                 if os.path.isfile(os.path.join(texture_folder, texture_basename)):
                     new_path = os.path.join(texture_folder, texture_basename)
@@ -72,7 +73,7 @@ def repair_texture_path(path, low=False, environ=None):
 
 class BlenderActor(BlenderProduct):
     """
-    A blender Actor take the lookdev product and add some stuff to make it renderable
+    A blender Actor take the shading product and add some stuff to make it renderable
     especially it takes AOV library to define custom render pass ()
     """
 
@@ -90,10 +91,10 @@ class BlenderActor(BlenderProduct):
 
     def pre_make_product(self):
         """
-        Add Lookdev product into the input and set it as the main source of the actor
+        Add Shading product into the input and set it as the main source of the actor
         """
-        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
-        product = self._asset.get_task_of_type(LookdevTask, create=True).default_product()
+        from smks_studio.flow.burrow.project.asset.shading import BlenderShadingTask
+        product = self._asset.get_task_of_type(BlenderShadingTask, create=True).default_product()
         if product:
             input = self._task.inputs.add_input_from_product(product)
             if not self.main_source.get():
@@ -137,7 +138,8 @@ class BlenderActor(BlenderProduct):
 
             new_path = image.filepath.replace('\\', '/')
             if '/hi/' not in new_path:
-                new_path = new_path.replace("/{}/".format(TexturesFolder.HIGH_DIR), "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
+                new_path = new_path.replace("/{}/".format(TexturesFolder.HIGH_DIR),
+                                            "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
                     .replace("/{}/".format(TexturesFolder.LOW_DIR), "/{}/".format(self.TEXTURES_MAP_QUALITY))
             else:  # Condition for old asset with older texture folder name
                 new_path = new_path.replace("/hi/", "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
@@ -169,7 +171,6 @@ class BlenderActor(BlenderProduct):
         from smks_studio.flow.common.dcc_scripts.blender import utils
         from smks_studio.flow.common.dcc_scripts.blender import lighting
         from smks_studio.flow.common.dcc_scripts.blender import shading
-        from smks_studio.utils.math_utils import transform_is_identity
 
         vs_system = self.root().project().versioning_system()
         version = vs_system.get_next_version(self.file)
@@ -195,15 +196,15 @@ class BlenderActor(BlenderProduct):
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils
-        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
+        from smks_studio.flow.burrow.project.asset.shading import BlenderShadingTask
         super(BlenderProduct, self).build(job, worker)
         main_source = self.main_source.get()
 
         if not main_source:
             try:
-                main_source = self._asset.get_task_of_type(LookdevTask).default_product()
+                main_source = self._asset.get_task_of_type(BlenderShadingTask).default_product()
             except flow.MappedNameError:
-                raise RuntimeError("Cannot make Actor: there is no Lookdev work possible as main source !")
+                raise RuntimeError("Cannot make Actor: there is no Shading work possible as main source !")
             else:
                 self.main_source.set(main_source)
 
@@ -228,7 +229,7 @@ class BlenderActor(BlenderProduct):
 
 
 class BlenderActorRenderUHI(BlenderActor):
-    FAMILY = 'ActorRenderUHI'
+    TYPENAME = 'ActorRenderUHI'
 
     @classmethod
     def type_name(cls):
@@ -236,7 +237,7 @@ class BlenderActorRenderUHI(BlenderActor):
 
 
 class BlenderActorRenderHI(BlenderActor):
-    FAMILY = 'ActorRender{}'.format(TexturesFolder.HIGH_DIR)
+    TYPENAME = 'ActorRender{}'.format(TexturesFolder.HIGH_DIR)
 
     @classmethod
     def type_name(cls):
@@ -244,7 +245,7 @@ class BlenderActorRenderHI(BlenderActor):
 
 
 class BlenderActorRenderMD(BlenderActor):
-    FAMILY = 'ActorRender{}'.format(TexturesFolder.MIDDLE_DIR)
+    TYPENAME = 'ActorRender{}'.format(TexturesFolder.MIDDLE_DIR)
     MATERIALS_OUTPUT_NAMES = [TexturesFolder.MIDDLE_DIR, TexturesFolder.LOW_DIR]
     TEXTURES_MAP_QUALITY = TexturesFolder.MIDDLE_DIR
 
@@ -254,7 +255,7 @@ class BlenderActorRenderMD(BlenderActor):
 
 
 class BlenderActorRenderMDLO(BlenderActor):
-    FAMILY = 'ActorRender{}'.format(TexturesFolder.MIDDLE_LOW_DIR)
+    TYPENAME = 'ActorRender{}'.format(TexturesFolder.MIDDLE_LOW_DIR)
     MATERIALS_OUTPUT_NAMES = [TexturesFolder.MIDDLE_LOW_DIR, TexturesFolder.LOW_DIR]
     TEXTURES_MAP_QUALITY = TexturesFolder.MIDDLE_LOW_DIR
 
@@ -264,7 +265,7 @@ class BlenderActorRenderMDLO(BlenderActor):
 
 
 class BlenderActorRenderMDHI(BlenderActor):
-    FAMILY = "ActorRender{}".format(TexturesFolder.MIDDLE_HIGH_DIR)
+    TYPENAME = "ActorRender{}".format(TexturesFolder.MIDDLE_HIGH_DIR)
     MATERIALS_OUTPUT_NAMES = [TexturesFolder.MIDDLE_HIGH_DIR, TexturesFolder.MIDDLE_DIR]
     TEXTURES_MAP_QUALITY = TexturesFolder.MIDDLE_HIGH_DIR
 
@@ -274,7 +275,7 @@ class BlenderActorRenderMDHI(BlenderActor):
 
 
 class BlenderActorRenderLO(BlenderActor):
-    FAMILY = "ActorRender{}".format(TexturesFolder.LOW_DIR)
+    TYPENAME = "ActorRender{}".format(TexturesFolder.LOW_DIR)
     MATERIALS_OUTPUT_NAMES = [TexturesFolder.LOW_DIR, TexturesFolder.MIDDLE_DIR]
     TEXTURES_MAP_QUALITY = TexturesFolder.LOW_DIR
 
@@ -298,7 +299,7 @@ class BlenderActorRenderLO(BlenderActor):
 
 
 class BlenderActorRenderProxy(BlenderActor):
-    FAMILY = 'ActorRenderProxy'
+    TYPENAME = 'ActorRenderProxy'
     MATERIALS_OUTPUT_NAMES = [TexturesFolder.LOW_DIR, TexturesFolder.MIDDLE_DIR]
     TEXTURES_MAP_QUALITY = TexturesFolder.LOW_DIR
 
@@ -327,40 +328,50 @@ class BlenderActorRenderProxy(BlenderActor):
 
 class MayaActor(MayaProduct):
 
+    def pre_make_product(self):
+        work = self.get_task().get_default_work()
+        self.main_source.set(work)
+
     def get_environment_namespace(self):
         return "Anim"
 
-    def get_setup_input(self):
-        from .setup import SetupTask, SetupProduct, MayaProduct
-        setup_task = self._asset.get_task_of_type(SetupTask)
-        if setup_task:
-            product = setup_task.get_product_of_type(SetupProduct) or setup_task.get_product_of_type(MayaProduct)
-            if product and os.path.exists(product.get_direct_read_path()):
-                return self._task.inputs.add_input_from_product(product)
-        return None
-
-    def get_lookdev_input(self):
-        from .lookdev import LookdevTask, BlenderModellingFBX
-        lookdev_task = self._asset.get_task_of_type(LookdevTask)
-        if lookdev_task:
-            product = lookdev_task.get_product_of_type(BlenderModellingFBX)
-            if product:
-                return self._task.inputs.add_input_from_product(product)
-        return None
-
-    def pre_make_product(self):
-        setup_input = self.get_setup_input()
-        if setup_input:
-            self.main_source.set(setup_input)
-            return
-        lookdev_input = self.get_lookdev_input()
-        if lookdev_input:
-            self.main_source.set(lookdev_input)
-
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
+        from third_party.smks_core.utils.maya.animation import remove_all_anim_curves
+
         utils.remove_smooth_preview()
-        utils.reap_references(worker.message)
+        if self.should_reap_references():
+            self.reap_references(worker)
+        remove_all_anim_curves()
+
+    def reap_references(self, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        if not self.get_task().inputs.mapped_items():
+            # In case work was injected
+            utils.reap_references(rmv_namespace=True, messager=worker.message)
+        else:
+            utils.reap_references(rmv_namespace=False, messager=worker.message)
+            # Remove namespaces coming from this asset
+
+            for ipt in self.get_task().inputs.mapped_items():
+                if isinstance(ipt, AssetActorInput):
+                    asset = ipt.asset.get()
+                else:
+                    product = ipt.product.get()
+                    if product:
+                        asset = product.get_asset()
+                    else:
+                        continue
+                if asset is self.get_asset():
+                    namespace = ipt.namespace.get()
+                    if not namespace:
+                        namespace = ipt.name()
+                    if utils.cmds.namespace(exists=namespace):
+                        utils.cmds.namespace(removeNamespace=namespace, mergeNamespaceWithRoot=True)
+
+    def should_reap_references(self):
+        return True
 
     def repath_to_low(self, path):
         path = path.replace('\\', '/')
@@ -411,7 +422,7 @@ class MayaActor(MayaProduct):
         :return:
         """
         from smks_studio.utils.python.string import titlelized
-        from .surfacing import SurfacingTask
+        from .texturing import TexturingTask
 
         basename = os.path.basename(original_path)
 
@@ -432,9 +443,9 @@ class MayaActor(MayaProduct):
         except flow.MappedNameError:
             pass
         else:
-            surfacing = asset.get_task_of_type(SurfacingTask)
-            if surfacing:
-                for output in surfacing.outputs.mapped_items():
+            texturing = asset.get_task_of_type(TexturingTask)
+            if texturing:
+                for output in texturing.outputs.mapped_items():
                     output_path = output.file.path()
                     if not os.path.isdir(output_path):
                         continue
@@ -476,17 +487,18 @@ class MayaActor(MayaProduct):
     def fix_broken_textures(self):
         import maya.cmds as cmds
         from smks_studio.utils.file import compute_smart_path, make_smart_path
-        from .surfacing import SurfacingTask
+        from .texturing import TexturingTask
 
         available_textures = dict()
-        surfacing = self._asset.get_task_of_type(SurfacingTask)
-        if not surfacing:
+        texturing = self._asset.get_task_of_type(TexturingTask)
+        if not texturing:
             return
-        for output in surfacing.outputs.mapped_items():
+        for output in texturing.outputs.mapped_items():
             output_valid_path = output.get_direct_read_path()
             if output_valid_path and os.path.isdir(output_valid_path):
                 for image in os.listdir(output_valid_path):
-                    available_textures[image.rsplit('.', 1)[0].lower().replace('_', '')] = os.path.join(output_valid_path, image)
+                    available_textures[image.rsplit('.', 1)[0].lower().replace('_', '')] = os.path.join(
+                        output_valid_path, image)
 
         for node in cmds.ls(type='file'):
             path = cmds.getAttr("%s.fileTextureName" % node)
@@ -500,12 +512,37 @@ class MayaActor(MayaProduct):
 
     def post_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.burrow.project.asset import Asset
 
+        super().post_configure_scene(job, worker)
         self.fix_broken_textures()
         utils.fix_broken_shader()
-        utils.clean_renders_nodes()
+        utils.unload_useless_plugins()
         self.clean_eyes()
         self.repath_textures_to_low(worker)
+        utils.clean_shape_names()
+
+        renamed = utils.search_and_replace("_mshShape", "_msh")
+        if renamed:
+            worker.warning("These transforms has been renamed: {}".format(', '.join(renamed)))
+
+        if isinstance(self._asset, Asset):
+            # Remove Pose Output content
+            utils.cmds.delete(utils.list_set_content(
+                self._asset.get_posing_output_set_name())
+            )
+
+    def get_export_content(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        export_content = []
+        if self.export_set_name():
+            export_content = utils.list_set_content(
+                self.export_set_name()
+            )
+        return export_content
+
+    def export_all_when_no_content(self):
+        return True
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -519,7 +556,7 @@ class MayaActor(MayaProduct):
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
 
-            if main_source.get_direct_read_path().endswith(".fbx"):
+            if main_source.get_direct_read_path().endswith(".abc"):
                 utils.apply_transforms(utils.ls("|*"))
                 utils.remove_transforms(utils.ls("*"))
                 utils.apply_transforms(utils.ls("*"))
@@ -527,357 +564,49 @@ class MayaActor(MayaProduct):
         else:
             raise RuntimeError("No setup source found")
 
-        utils.reap_references(worker.message)
         self.pre_configure_scene(job, worker)
 
         self.post_configure_scene(job, worker)
-        utils.save_scene(self.file.path())
+        export_content = self.get_export_content()
+
+        if export_content:
+            utils.export_scene(
+                self.file.path(),
+                export_content
+            )
+        else:
+            if not self.export_all_when_no_content():
+                utils.cmds.file(new=True, force=True)
+            utils.save_scene(self.file.path())
+
         if job.do_publish.get():
             try:
                 message = job.publish_message.get()
             except AttributeError:
                 message = ""
             if not message:
-                message = "Initialize Product From %s:%s" % (main_source, main_source.get_valid_versions())
+                message = "Initialize Product From {}:{}".format(main_source, main_source.get_valid_versions())
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
 
+        self.send_to_actorize_task()
 
-class MayaLayoutActor(MayaActor):
-    """
-    Maya actor which import SetupProduct but clean it to get the less controllers and rig stuff
-    It use NamingConvention.get_core_controllers() to get main controllers to keep
-    """
-    FAMILY = 'ActorLayout'
-
-    def process_actor_dimension(self, meshes, worker):
-        import maya.cmds as cmds
-        from smks_core.utils.maya.bounding_boxes import get_node_dimensions
-
-        dimension = [1, 1, 1]
-        for shape in cmds.ls(meshes, shapes=True, long=True):
-            parent_node = shape[1:].split('|')[0]
-            parent_node = ('|' + parent_node) if parent_node else shape
-            try:
-                dimension = get_node_dimensions(parent_node)
-            except Exception as e:
-                worker.message("Cannot process dimension of %s (%s): %r" % (parent_node, shape, e))
-            else:
-                worker.message("Dimension of {}: {}".format(parent_node, dimension))
-                break
-        return dimension
-
-    def actorize_meshes(self, meshes, worker):
+    def export_set_name(self):
         """
-        Move meshes into main controllers, if main controllers cannot be found, it use
-        rigging.actor.actorize to create them
+        Implement this by returning the name of a set you want the content to be exported
+        If None is returned, will export the whole scene
+        :return: Name of the set
+        :rtype: str or None
         """
-        import maya.cmds as cmds
+        return None
 
-        from smks_core.rigging.actor import actorize
-        try:
-            from smks_core.naming_conventions import get_convention
-        except ImportError as e:
-            print(e)
-            from smks_core.naming import get_convention
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-
-        worker.message("Setup {}".format(meshes))
-
-        world_ctrl = []
-
-        # TODO: Use a projet parameters to define naming convention
-        for ctrl in get_convention("Supamonks").get_core_controllers().values():
-            world_ctrl += cmds.ls(ctrl, l=True)
-
-        if world_ctrl:
-            for ctrl in world_ctrl:
-                try:
-                    cmds.setAttr("%s.visibility" % ctrl, 1)
-                except RuntimeError:
-                    pass
-            parent = world_ctrl[-1]
-            new_meshes = []
-            for mesh in meshes:
-                try:
-                    new_meshes.append(cmds.parent(mesh, parent)[0])
-                except RuntimeError as e:
-                    worker.message(str(e))
-                    new_meshes.append(mesh)
-            utils.lock_transforms(new_meshes)
-        else:
-            dimension = self.process_actor_dimension(meshes, worker)
-            world_ctrl = actorize(meshes, size=max(dimension[0], dimension[2]),
-                                  add_anim_grp=False, add_root_grp=True,
-                                  add_vray_attr=False, add_bksn=False, add_fly=True)
-            world_ctrl = [str(ctrl) for ctrl in world_ctrl]
-            new_meshes = cmds.listRelatives(world_ctrl, allDescendents=True, f=True)
-        return world_ctrl, new_meshes
-
-    def delete_others(self, to_keep, meshes):
-        """
-        Clean extra rig stuff
-        """
-        import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-
-        shapes_to_keep = cmds.listRelatives(to_keep, shapes=True, f=True) or []
-        meshes_to_keep = cmds.listRelatives(meshes, allDescendents=True, f=True) or []
-        connected = cmds.listConnections(to_keep, d=True, s=False)
-        to_keep = set(shapes_to_keep + meshes_to_keep + connected)
-
-        for existing in cmds.ls("::*", l=True, geometry=True, transforms=True):
-            if all(existing not in tk for tk in to_keep):
-                try:
-                    cmds.delete(existing)
-                except ValueError:
-                    pass
-
-        cmds.delete(cmds.ls(type='tweak'))
-        cmds.delete(cmds.ls(type='blendShape'))
-
-        # utils.delete_all_leaves(to_keep)
-        utils.clean_unsed_transforms(to_keep=to_keep)
-
-    def build(self, job, worker):
-        import maya.cmds as cmds
-
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.flow.common.dcc_scripts.maya import bake
-
-        super(MayaProduct, self).build(job, worker)
-
-        main_source = self.main_source.get()
-        source_path = main_source.get_direct_read_path()
-        export_path = self.file.path()
-        asset_name = self._asset.name()
-
-        worker.set_progress(1, 10, "Init scene")
-        if source_path and os.path.exists(source_path):
-            utils.open_scene(source_path, self.get_maya_settings(), worker.message)
-        else:
-            utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
-
-        bksn_content = utils.list_set_content(bake.get_bksn_name(asset_name))
-        meshes = utils.get_shapes_transforms(utils.get_shapes(bksn_content))
-
-        worker.set_progress(7, 10, "Actorize Meshes")
-        world_ctrls, meshes = self.actorize_meshes(meshes, worker)
-        worker.set_progress(8, 10, "Cleanup")
-        self.delete_others(world_ctrls + cmds.ls("::c_rigAdd*"), meshes)
-
-        self.post_configure_scene(job, worker)
-
-        worker.set_progress(9, 10, "Saving")
-
-        utils.export_scene(str(self.file_path()), objects=world_ctrls+meshes,
-                           messager=worker.message)
-        self._publish_from_job(worker, job)
-
-
-class MayaAnimActor(MayaActor):
-    FAMILY = 'ActorAnim'
-
-
-class MayaGPUActor(MayaActor):
-    """
-    Maya Actor which contains GPU Cache and setup it with main controllers WORLD, WALK, FLY
-    """
-    FAMILY = 'ActorGPU'
-    products = flow.Parent()
-
-    @classmethod
-    def type_name(cls):
-        return "Maya GPU Actor"
-
-    def pre_make_product(self):
-        from .setup import SetupTask
-        from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
-        gpu_cache = self.products.get_product_of_type(MayaGPUCacheActor)
-        if gpu_cache:
-            self.main_source.set(gpu_cache)
-            return
-
-        product = self._asset.get_task_of_type(SetupTask).get_product_of_type(MayaAlembicBaked)
-        if product and not self.main_source.get():
-            input = self._task.inputs.add_input_from_product(product)
-            self.main_source.set(input)
-
-    def process_actor_dimension(self, source_path, worker):
-        import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_core.utils.maya.bounding_boxes import get_node_dimensions
-
-        alembic_nodes = utils.import_file(source_path)
-        dimension = [1, 1, 1]
-        for shape in cmds.ls(alembic_nodes, shapes=True, long=True):
-            parent_node = shape[1:].split('|')[0]
-            parent_node = ('|' + parent_node) if parent_node else shape
-            try:
-                dimension = get_node_dimensions(parent_node)
-            except Exception as e:
-                worker.message("Cannot process dimension of %s (%s): %r" % (parent_node, shape, e))
-            else:
-                worker.message("Dimension of {}: {}".format(parent_node, dimension))
-                break
-        cmds.delete(alembic_nodes)
-        return dimension
-
-    def actorize_cache(self, source_path, cache_node, worker):
-        import maya.cmds as cmds
-
-        from smks_core.rigging.actor import actorize
-        try:
-            from smks_core.naming_conventions import get_convention
-        except ImportError as e:
-            print(e)
-            from smks_core.naming import get_convention
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-
-        world_ctrl = []
-
-        # TODO: Use a projet parameters to define naming convention
-        for ctrl in get_convention("Supamonks").get_core_controllers().values():
-            world_ctrl += cmds.ls(ctrl, l=True)
-
-        if world_ctrl:
-            worker.message("Use found controllers {}".format(world_ctrl[0]))
-            for ctrl in world_ctrl:
-                try:
-                    cmds.setAttr("%s.visibility" % ctrl, 1)
-                except RuntimeError:
-                    pass
-            parent = world_ctrl[-1]
-            cmds.parent(cache_node, parent)
-        else:
-            worker.message("Cannot find controllers, use SMKS Core Actorization")
-            dimension = self.process_actor_dimension(source_path, worker)
-            world_ctrl = actorize([cache_node], size=max(dimension[0], dimension[2]),
-                                  add_anim_grp=False, add_root_grp=True,
-                                  add_vray_attr=False, add_bksn=False, add_fly=True)
-            world_ctrl = [str(ctrl) for ctrl in world_ctrl]
-        utils.lock_transforms(cache_node)
-        return world_ctrl
-
-    def delete_others(self, to_keep, cache_node):
-        import maya.cmds as cmds
-        to_keep = set(cmds.listRelatives(to_keep, shapes=True, f=True) +
-                      cmds.listRelatives(cache_node, allDescendents=True, f=True) +
-                      cmds.listConnections(to_keep, d=True, s=False))
-
-        for existing in cmds.ls("::*", l=True):
-            if all(existing not in tk for tk in to_keep):
-                try:
-                    cmds.delete(existing)
-                except (ValueError, RuntimeError):
-                    pass
-
-    def build(self, job, worker):
-        import maya.cmds as cmds
-
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.flow.common.dcc_scripts.maya import bake
-
-        super(MayaProduct, self).build(job, worker)
-        main_source = self.main_source.get()
-        source_path = main_source.get_direct_read_path()
-        self.file.trash_local()
-        export_path = self.file.path()
-
-        setup_input = self.get_setup_input()
-
-        worker.set_progress(1, 10, "Init scene")
-        if setup_input and os.path.exists(setup_input.get_direct_read_path()):
-            utils.open_scene(setup_input.get_direct_read_path(), self.get_maya_settings(), worker.message)
-        else:
-            utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
-
-        worker.set_progress(3, 10, "Import Cache")
-        node = bake.import_gpu_cache(source_path, "%sCache" % self._asset.name(), messager=worker.message)
-        cmds.setAttr("%s.overrideEnabled" % node, False)
-        cmds.setAttr("%s.overrideDisplayType" % node, 2)
-
-        worker.set_progress(7, 10, "Actorize Cache")
-        world_ctrls = self.actorize_cache(source_path, node, worker)
-        worker.set_progress(8, 10, "Cleanup")
-        self.delete_others(world_ctrls, node)
-
-        self.post_configure_scene(job, worker)
-
-        worker.set_progress(9, 10, "Saving")
-        self.save_and_publish(worker, job)
-
-
-class MayaGPUCacheActor(MayaActor):
-    """
-    Alembic export
-    """
-    FAMILY = 'ActorGPUCache'
-
-    @classmethod
-    def type_name(cls):
-        return "GPU Cache Actor"
-
-    def _injection_provider(self, slot_name, default_type):
-        from smks_studio.flow.common.file.versioning import Versionable
-        from smks_studio.flow.common.file.alembic import AlembicArchive
-        if default_type == Versionable:
-            return AlembicArchive
-        return super(MayaGPUCacheActor, self)._injection_provider(slot_name, default_type)
-
-    def build(self, job, worker):
-        import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.flow.common.dcc_scripts.maya import bake
-        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        self.file.add_to_versioning()
-        with open(self.file.path(), 'w'):
-            pass
-
-        source = self.main_source.get()
-        self.file.pull_empty()
-
-        worker.set_progress(0.5, 2, 'Opening Scene.')
-        maya_utils.open_scene('', self.get_maya_settings(), worker.message)
-        maya_utils.import_file(source.get_direct_read_path())
-        self.pre_configure_scene(job, worker)
-        self.post_configure_scene(job, worker)
-        worker.set_progress(1, 2, 'Baking Scene.')
-
-        asset_name = self._asset.name()
-
-        meshes = maya_utils.list_set_content("::{}".format(bake.get_bksn_name(asset_name)))
-        meshes = maya_utils.get_shapes(meshes, worker.message)
-
-        if self._task.alembic_from_double_export.get():
-            # TODO: not sure it works
-            generate_alembic.double_alembic_export_by_geocache(meshes, self.file.local_path())
-            maya_utils.open_new_scene("", self.get_maya_settings(), worker.message)
-            maya_utils.import_file(self.file.local_path())
-
-        bake.export_gpu_cache(self.file.local_path(),
-                              objects=utils.list_set_content(bake.get_bksn_name(asset_name)),
-                              start=1, end=1, messager=worker.message)
-
-        self.file.push_to_remote(True)
-
-        worker.set_progress(2, 2, 'Publishing Bake.')
-        if job.do_publish.get():
-            try:
-                message = job.publish_message.get()
-            except AttributeError:
-                message = ""
-            if not message:
-                message = "Initialize Product From %s:%s" % (source, source.get_valid_versions())
-            self.file.do_publish(message, job.do_validate.get())
-            self.file.touch()
+    def send_to_actorize_task(self):
+        actorize_task = self.get_asset().get_task_of_type(ActorizationTask, create=True)
+        actorize_task.reference_actor(self)
 
 
 class MayaGeoActor(MayaActor):
-    FAMILY = 'ActorGEO'
+    TYPENAME = 'ActorGEO'
 
     @classmethod
     def type_name(cls):
@@ -891,7 +620,7 @@ class MayaGeoActor(MayaActor):
 
         super(MayaGeoActor, self).pre_configure_scene(job, worker)
 
-        meshes = utils.list_set_content(get_bksn_name(self._asset.name()))
+        meshes = utils.filter_set_content(get_bksn_name(self._asset.name()))
         unlock_assets_from_list(meshes)
         unlockChildrenOf("ALL", ["msh_specu"])
 
@@ -907,23 +636,27 @@ class MayaGeoActor(MayaActor):
 
 
 class MayaAssemblyActor(MayaActor):
-    FAMILY = 'ActorAssembly_AD'
+    TYPENAME = 'ActorAssembly'
 
     @classmethod
     def type_name(cls):
         return "Maya Assembly"
 
     def pre_make_product(self):
-        from .setup import SetupTask, MayaAlembicBaked
-        product = self._asset.get_task_of_type(SetupTask).get_product_of_type(MayaAlembicBaked)
+        from .rig import RigTask, MayaAlembicBaked
+        rig_task = self._asset.get_task_of_type(RigTask)
+
+        if rig_task is None:
+            return
+
+        product = rig_task.get_product_of_type(MayaAlembicBaked)
         if product:
             self._task.inputs.add_input_from_product(product)
 
     def build(self, job, worker):
         import maya.cmds as cmds
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from .setup import MayaAlembicBaked
+        from .rig import MayaAlembicBaked
 
         super(MayaProduct, self).build(job, worker)
         job.set_progress(0, 100, "Initialize")
@@ -964,13 +697,13 @@ class SceneDescriptionActor(SceneDescriptionJson):
 
     def pre_make_product(self):
         from smks_studio.utils.file import file_modification_date
-        from .setup import SetupTask
-        from .lookdev import LookdevTask
+        from .rig import RigTask
+        from .shading import BlenderShadingTask
 
-        lookdev_task = self._asset.get_task_of_type(LookdevTask)
-        product_l = lookdev_task.get_product_of_type(SceneDescriptionJson) if lookdev_task else None
-        setup_task = self._asset.get_task_of_type(SetupTask)
-        product_s = setup_task.get_product_of_type(SceneDescriptionJson) if setup_task else None
+        shading_task = self._asset.get_task_of_type(BlenderShadingTask)
+        product_l = shading_task.get_product_of_type(SceneDescriptionJson) if shading_task else None
+        rig_task = self._asset.get_task_of_type(RigTask)
+        product_s = rig_task.get_product_of_type(SceneDescriptionJson) if rig_task else None
 
         product = None
         file_date = 0
@@ -1005,32 +738,48 @@ class SceneDescriptionActor(SceneDescriptionJson):
 
 class ActorsChoices(flow.values.MultiChoiceValue):
 
-    CHOICES = OrderedDict([
-        (BlenderActorRenderUHI.type_name(), BlenderActorRenderUHI),
-        (BlenderActorRenderHI.type_name(), BlenderActorRenderHI),
-        (BlenderActorRenderMD.type_name(), BlenderActorRenderMD),
-        (BlenderActorRenderLO.type_name(), BlenderActorRenderLO),
-        (BlenderActorRenderMDHI.type_name(), BlenderActorRenderMDHI),
-        (BlenderActorRenderMDLO.type_name(), BlenderActorRenderMDLO),
-        (BlenderActorRenderProxy.type_name(), BlenderActorRenderProxy),
-        (MayaAnimActor.type_name(), MayaAnimActor),
-        (MayaLayoutActor.type_name(), MayaLayoutActor),
-        (MayaGPUCacheActor.type_name(), MayaGPUCacheActor),
-        (MayaGPUActor.type_name(), MayaGPUActor),
-        (MayaGeoActor.type_name(), MayaGeoActor),
-        (MayaAssemblyActor.type_name(), MayaAssemblyActor),
-        (SceneDescriptionActor.type_name(), SceneDescriptionActor),
-    ])
+    def __init__(self, parent, name):
+        from .rig import MayaLayoutActor, MayaAnimActor, MayaGPUActor, MayaGPUCacheActor
+        from .shading import MayaRenderActor
 
-    @classmethod
-    def default(cls):
-        return list(cls.CHOICES.keys())
+        super(ActorsChoices, self).__init__(parent, name)
+        self.choices_dict = OrderedDict([
+            (SceneDescriptionActor.type_name(), SceneDescriptionActor),
+            (MayaAnimActor.type_name(), MayaAnimActor),
+            (MayaLayoutActor.type_name(), MayaLayoutActor),
+            (MayaGPUCacheActor.type_name(), MayaGPUCacheActor),
+            (MayaGPUActor.type_name(), MayaGPUActor),
+            (MayaAssemblyActor.type_name(), MayaAssemblyActor)
+        ])
+
+        render_settings = self.root().project().settings.rendering
+
+        if render_settings.render_software.get() == render_settings.render_software.MAYA:
+            self.choices_dict.update({MayaRenderActor.type_name(): MayaRenderActor})
+
+        else:
+            self.choices_dict.update(
+                {
+                    BlenderActorRenderUHI: BlenderActorRenderUHI,
+                    BlenderActorRenderHI: BlenderActorRenderHI,
+                    BlenderActorRenderMDHI: BlenderActorRenderMDHI,
+                    BlenderActorRenderMD: BlenderActorRenderMD,
+                    BlenderActorRenderMDLO: BlenderActorRenderMDLO,
+                    BlenderActorRenderLO: BlenderActorRenderLO,
+                    BlenderActorRenderProxy: BlenderActorRenderProxy,
+                    SceneDescriptionActor: SceneDescriptionActor
+                }
+            )
 
     def choices(self):
-        return list(self.CHOICES.keys())
+
+        return list(self.choices_dict.keys())
 
     def get_actors_type(self):
-        return [self.CHOICES[key] for key in self.get()]
+        return [self.choices_dict[key] for key in self.get()]
+
+    def get_available_types(self):
+        return list(self.choices_dict.values())
 
 
 class AddActorsAction(SmksAction):
@@ -1038,7 +787,7 @@ class AddActorsAction(SmksAction):
 
     _task = flow.Parent()
 
-    actors = flow.Param(ActorsChoices.default(), ActorsChoices)
+    actors = flow.Param([], ActorsChoices)
 
     DEFAULT_MESSAGE = "Add Actors:"
     OK = "Add"
@@ -1051,7 +800,6 @@ class AddActorsAction(SmksAction):
         if button is self.CANCEL:
             return
         self._task.add_actors(self.actors.get_actors_type(), build=True)
-
 
 
 class ExistingActorsChoices(flow.values.MultiChoiceValue):
@@ -1131,35 +879,43 @@ class GenerateActorsAction(SmksAction):
         self._thread.start()
 
 
-class ActorOutputs(Products):
+class ActorInputs(AssetInputs):
 
-    PREDEFINED = (
-        MayaAnimActor, MayaLayoutActor, BlenderActorRenderHI, BlenderActorRenderLO
-    )
-
-    def __init__(self, parent, name):
-        from . import SetTask
-        super(ActorOutputs, self).__init__(parent, name)
-        if isinstance(self._asset, SetTask):
-            if not self.mapped_names():
-                self.add('', SceneDescriptionActor)
+    def reference_actor(self, actor):
+        ipt_name = actor.name()
+        if self.has_mapped_name(ipt_name):
+            ref = self.get_mapped(ipt_name)
         else:
-            if len(self.mapped_names()) < 3:
-                for actor in self.PREDEFINED:
-                    self.add('', actor)
+            ref = self.add(actor.name(), ProductRefInput)
+        ref.product.set(actor)
+        return ref
 
-    def add(self, basename, object_type=None, main_source=None):
-        product = self.get_product_of_type(object_type)
-        if not product:
-            product = super(ActorOutputs, self).add(basename, object_type, main_source)
-        elif main_source:
-            product.main_source.set(main_source)
-        product.pre_make_product()
-        return product
+    def columns(self):
+        return ["Name", "Type", "Task", "Summary", "Date"]
+
+    def _fill_row_cells(self, row, item):
+        from smks_studio.utils.file import file_modification_date
+        import datetime
+        actor = item.product.get()
+        row["Name"] = item.name()
+        file = item.get_file()
+        date = 0
+        if file:
+            date = file.last_modification.get()
+        else:
+            date = file_modification_date(item.path())
+
+        row["Type"] = actor.type_name()
+        row["Task"] = actor.get_task().TYPENAME
+        row["Summary"] = actor.summary()
+
+        if date:
+            row["Date"] = datetime.datetime.fromtimestamp(date).strftime('%Y/%m/%d %Hh%M')
+        else:
+            row["Date"] = "?"
 
 
 class ActorSanityCheckJob(PythonLocalJob):
-
     _actor = flow.Parent(2)
     show_warnings = flow.Child(ShowWarning)
     show_formatted_log = flow.Child(ShowFormattedLog)
@@ -1205,7 +961,6 @@ class ActorSanityCheckJob(PythonLocalJob):
 
 
 class SubmitSanityCheck(RunJobAction):
-
     _jobs = flow.Parent()
 
     def _configure_job(self, job, button):
@@ -1222,7 +977,6 @@ class HTMLFile(File):
 
 
 class ActorSanityCheckJobs(SingleRunningJobs):
-
     _actor = flow.Parent()
 
     submit = flow.Child(SubmitSanityCheck)
@@ -1238,19 +992,15 @@ class ActorSanityCheckJobs(SingleRunningJobs):
 
 class ActorizationTask(AssetProductTask):
     TYPENAME = 'Actorize'
+    TASK_SHORT_TYPE = "ACT"
     ICON = "actor"
 
     _last_check = flow.Param(0)
     last_status = indexed_relation(flow.Param(""), 1).ui(editor="label", label='')
 
     works = copy_child(AssetProductTask.works).ui(expanded=False, hidden=True)
-    outputs = copy_child(AssetProductTask.outputs, ActorOutputs).ui(expanded=True)
-
-    add_actors_action = flow.Child(AddActorsAction).ui(label="Add Actors...")
-    generate_actors_action = flow.Child(GenerateActorsAction).ui(label="Generate Actors...")
-    sanity_check_jobs = flow.Child(ActorSanityCheckJobs)
-    alembic_from_double_export = flow.BoolParam().ui(icon="actor", tooltip="This option allow to make a double alembic export by geocache "
-                                                                           "before exporting meshes into the Maya GPU Actor")
+    inputs = copy_child(AssetProductTask.inputs, ActorInputs).ui(expanded=True, label="Actors")
+    outputs = copy_child(AssetProductTask.outputs).ui(expanded=False, hidden=True)
 
     def __init__(self, parent, name):
         super(ActorizationTask, self).__init__(parent, name)
@@ -1263,9 +1013,10 @@ class ActorizationTask(AssetProductTask):
         return None
 
     def available_product_types(self):
-        return [BlenderActorRenderUHI, BlenderActorRenderHI, BlenderActorRenderMD, BlenderActorRenderLO,
-                BlenderActorRenderProxy, MayaAnimActor, MayaAssemblyActor, MayaGPUCacheActor, MayaGPUActor,
-                SceneDescriptionActor]
+        return []
+
+    def reference_actor(self, actor):
+        return self.inputs.reference_actor(actor)
 
     def process_actors(self, actors, build=True):
         import time
@@ -1306,7 +1057,7 @@ class ActorizationTask(AssetProductTask):
         self.outputs.touch()
 
     def check_textures(self, description, description_name, warnings, check_lo=True):
-        from smks_studio.utils.file import compute_smart_path, make_smart_path
+        from smks_studio.utils.file import compute_smart_path
         environ = dict()
 
         try:
@@ -1342,10 +1093,10 @@ class ActorizationTask(AssetProductTask):
                 warnings.append("(%s) Texture %s has some errors:\n\t- %s"
                                 % (description_name, texture, '\n\t- '.join(errors)))
 
-    def check_blender_root_and_ids(self, lookdev_description, warnings):
+    def check_blender_root_and_ids(self, shading_description, warnings):
         from smks_studio.utils.math_utils import transform_is_identity
         try:
-            roots = lookdev_description['extra'].get('roots', dict())
+            roots = shading_description['extra'].get('roots', dict())
         except KeyError as e:
             print(e)
             return
@@ -1361,7 +1112,7 @@ class ActorizationTask(AssetProductTask):
                 if not transform_is_identity((transforms["translation"], transforms["rotation"],
                                               transforms["scale"])):
                     warnings.append("Please freeze Blender ROOT %s" % root_name)
-            for name, mesh in lookdev_description['meshes'].items():
+            for name, mesh in shading_description['meshes'].items():
                 id = name.rsplit('.', 1)[-1]
                 try:
                     id = int(id)
@@ -1370,11 +1121,11 @@ class ActorizationTask(AssetProductTask):
                 if id != root_id:
                     warnings.append("Blender object %s ID does not match to root ID (%03d)" % (name, root_id))
 
-    def check_c_rig_add(self, setup_description, warnings):
+    def check_c_rig_add(self, rig_description, warnings):
         setup_attributes = set()
-        if "extra" not in setup_description:
+        if "extra" not in rig_description:
             return
-        maya_c_rig_adds = setup_description["extra"].get("controllers", dict())
+        maya_c_rig_adds = rig_description["extra"].get("controllers", dict())
         if maya_c_rig_adds:
             for c_rig_add, data in maya_c_rig_adds.items():
                 for attr, value in data['user_attributes'].items():
@@ -1383,7 +1134,7 @@ class ActorizationTask(AssetProductTask):
             if not setup_attributes:
                 warnings.append("Cannot find any C Rig Add attributes in Maya Setup !")
             else:
-                blender_c_rig_adds = setup_description["extra"].get("controllers", dict())
+                blender_c_rig_adds = rig_description["extra"].get("controllers", dict())
                 for c_rig_add, data in blender_c_rig_adds.items():
                     for attr, value in data['user_attributes'].items():
                         maya_attr = attr.split('__')[0]
@@ -1397,40 +1148,40 @@ class ActorizationTask(AssetProductTask):
         import time
         import json
 
-        lookdev_description = self.get_product_of_type(BlenderAssetDescription)
-        setup_description = self.get_product_of_type(MayaAssetDescription)
+        shading_description = self.get_product_of_type(BlenderAssetDescription)
+        rig_description = self.get_product_of_type(MayaAssetDescription)
 
-        if not lookdev_description or not setup_description:
+        if not shading_description or not rig_description:
             return
 
-        lookdev_path = lookdev_description.get_direct_read_path()
-        setup_path = setup_description.get_direct_read_path()
-        if not os.path.isfile(lookdev_path):
+        shading_path = shading_description.get_direct_read_path()
+        setup_path = rig_description.get_direct_read_path()
+        if not os.path.isfile(shading_path):
             return
         if not os.path.isfile(setup_path):
             return
         warnings = []
 
         logger = logging.getLogger("kabaret.smks_studio.asset")
-        with open(lookdev_path) as fp:
-            lookdev_description = json.load(fp)
+        with open(shading_path) as fp:
+            shading_description = json.load(fp)
 
         with open(setup_path) as fp:
-            setup_description = json.load(fp)
+            rig_description = json.load(fp)
 
-        self.check_textures(setup_description, "Maya", warnings)
-        self.check_textures(lookdev_description, "Blender", warnings, check_lo=False)
+        self.check_textures(rig_description, "Maya", warnings)
+        self.check_textures(shading_description, "Blender", warnings, check_lo=False)
 
         setup_meshes = set(
             mesh['shape'].rsplit(':', 1)[-1].lower().replace('_', '').replace('-', '')
-            for mesh in setup_description.get("meshes", dict()).values() if 'shape' in mesh
+            for mesh in rig_description.get("meshes", dict()).values() if 'shape' in mesh
         )
 
-        if not setup_description["meshes"]:
+        if not rig_description["meshes"]:
             if not isinstance(self._asset, LibraryTask):
                 warnings.append("Cannot find any mesh in Maya Setup ! (Please check BKSN)")
         else:
-            for mesh_name, data in lookdev_description.get("meshes", dict()).items():
+            for mesh_name, data in shading_description.get("meshes", dict()).items():
                 if not data.get('parent'):
                     warnings.append("Blender object %s has not parent !" % mesh_name)
                 user_attributes = data.get("user_attributes", dict())
@@ -1448,29 +1199,12 @@ class ActorizationTask(AssetProductTask):
                     warnings.append("Too many match for Blender object %s (maya_name: %s, short_name: %s) in Maya !"
                                     "\n\t%s" % (mesh_name, user_attributes["maya_name"], maya_name, ', '.join(match)))
 
-        self.check_c_rig_add(setup_description, warnings)
-        self.check_blender_root_and_ids(lookdev_description, warnings)
+        self.check_c_rig_add(rig_description, warnings)
+        self.check_blender_root_and_ids(shading_description, warnings)
 
         if warnings:
             for warning in warnings:
                 logger.warning(warning)
         self._last_check.set(time.time())
         return warnings
-
-    def on_validate(self, product):
-        import time
-        super(ActorizationTask, self).on_validate(product)
-        if isinstance(product, MayaAnimActor):
-            asset_description = self.get_product_of_type(MayaAssetDescription, create=True)
-            asset_description.main_source.set(product)
-            asset_description.generate(force=True, do_publish=True, do_validate=True)
-        elif isinstance(product, BlenderActorRenderHI):
-            asset_description = self.get_product_of_type(BlenderAssetDescription, create=True)
-            asset_description.main_source.set(product)
-            asset_description.generate(force=True, do_publish=True, do_validate=True)
-        elif isinstance(product, MayaAssetDescription) or isinstance(product, BlenderAssetDescription):
-            job = self.sanity_check_jobs.create_job(force=True)
-            job.submit()
-            self.sanity_check_jobs.touch()
-            job.touch()
 

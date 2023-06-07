@@ -10,7 +10,7 @@ from ..maya import MakeMayaProductJob
 
 
 class MayaAssetDescription(AssetDescriptionJson):
-    FAMILY = 'MayaAssetDescription'
+    TYPENAME = 'MayaAssetDescription'
 
     def get_make_product_job_type(self, for_source):
         return MakeMayaProductJob
@@ -26,7 +26,7 @@ class MayaAssetDescription(AssetDescriptionJson):
         from smks_core.utils.maya.surfacing.shading import get_shaders_from_objects
 
         bksn_name = get_bksn_name(self._asset.name())
-        bksn_content = utils.get_shapes(utils.ls(utils.list_set_content(bksn_name)))
+        bksn_content = utils.get_shapes(utils.ls(utils.filter_set_content(bksn_name)))
         if not bksn_content:
             return dict()
         meshes = utils.cmds.listRelatives(list(bksn_content), parent=True, fullPath=True)

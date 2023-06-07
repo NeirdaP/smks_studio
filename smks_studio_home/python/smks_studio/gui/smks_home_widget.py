@@ -10,7 +10,7 @@ from third_party import install_kabaret_fbp
 
 from kabaret.flow_button_pages.button_home import IconChoice, ColorChoice
 from kabaret.flow_button_pages.ui import ButtonHomePage
-from kabaret.app.ui.gui.widgets.flow_layout import FlowLayout
+from .utils.flow_layout import FlowLayout
 from kabaret.app import resources
 
 
@@ -203,12 +203,15 @@ class SmksButtonHomePage(ButtonHomePage):
         self.shadow = None
         self.projects_list = None
         self.current_status = None
-        self.project_buttons = dict()
+        self.menu_layout = QtWidgets.QVBoxLayout()
+        self._filter_edit = QtWidgets.QLineEdit(self)
+        self.project_buttons = dict()  # type: dict[str, list[ProjectButton]]
         self.normal_font = QtGui.QFont(self.font())
         self.normal_font.setPointSize(int(self.normal_font.pointSize() * 1.25))
 
         self.highlithed_font = QtGui.QFont(self.normal_font)
         self.highlithed_font.setBold(True)
+        self._filter_edit.editingFinished.connect(self.update_buttons_visibility)
 
     def _get_project_infos(self):
         flow_actor = self.session.get_actor('Flow')
@@ -271,17 +274,44 @@ class SmksButtonHomePage(ButtonHomePage):
                 result.append(action)
         return result
 
+    def on_touch_event(self, oid):
+        if not oid.startswith(self.oid):
+            return
+        self.refresh_content()
+
+    def refresh_buttons(self):
+        home_settings = self.get_home().home_settings
+        default_thumbnail = home_settings.default_thumbnail.get()
+
+        projects_infos = self._get_project_infos()
+        self.project_buttons = OrderedDict()
+        try:
+            desktop_geometry = QtWidgets.QApplication.instance().desktop().availableGeometry()
+        except:
+            button_width = 175
+        else:
+            button_width = min(desktop_geometry.width() * 0.1, 175)
+
+        if projects_infos:
+            self.project_buttons['Your WIP'] = []
+            self.project_buttons['WIP'] = []
+
+        for name, info in projects_infos:
+            status = info['category']
+            b = SmksProjectButton(self, name, info, button_width, default_thumbnail)
+            b.setVisible(False)
+            if status not in self.project_buttons:
+                self.project_buttons[status] = []
+            self.project_buttons[status].append(b)
+
     def _build_all(self):
-        import functools
-        main_layout = self.layout()
-        main_layout.setContentsMargins(5, 5, 15, 5)
-        main_layout.setSpacing(10)
+        main_layout = QtWidgets.QHBoxLayout()
+
         vlo = QtWidgets.QVBoxLayout()
 
         menu = QtWidgets.QFrame()
         menu.setObjectName("ProjectMenu")
-        menu_layout = QtWidgets.QVBoxLayout()
-        menu.setLayout(menu_layout)
+        menu.setLayout(self.menu_layout)
         menu.setMinimumWidth(200)
         menu.setMaximumWidth(300)
 
@@ -298,67 +328,24 @@ class SmksButtonHomePage(ButtonHomePage):
         font = QtGui.QFont(self.font())
         font.setPointSize(int(font.pointSize()*1.75))
         title_label.setFont(font)
-        menu_layout.addWidget(title_label)
+        self.menu_layout.addWidget(title_label)
 
-        projects_infos = self._get_project_infos()
-        self.project_buttons = OrderedDict()
-        try:
-            desktop_geometry = QtWidgets.QApplication.instance().desktop().availableGeometry()
-        except:
-            button_width = 175
-        else:
-            button_width = min(desktop_geometry.width()*0.1, 175)
+        vlo.addWidget(self._filter_edit)
 
-        if projects_infos:
-            area = QtWidgets.QScrollArea(self)
-            area.setWidgetResizable(True)
-            self.projects_list = QtWidgets.QWidget(self)
-            layout = FlowLayout()
-            layout.setContentsMargins(0, 0, 0, 0)
-            layout.setSpacing(10)
-            self.projects_list.setLayout(layout)
-            area.setWidget(self.projects_list)
+        area = QtWidgets.QScrollArea(self)
+        area.setSizePolicy(
+            QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.MinimumExpanding
+        )
+        area.setWidgetResizable(True)
+        self.projects_list = QtWidgets.QWidget(self)
+        area.setWidget(self.projects_list)
 
-            home_settings = self.get_home().home_settings
-            default_thumbnail = home_settings.default_thumbnail.get()
-            self.project_buttons['Your WIP'] = []
-            self.project_buttons['WIP'] = []
+        projects_layout = FlowLayout()
+        projects_layout.setContentsMargins(0, 0, 0, 0)
+        projects_layout.setSpacing(10)
+        self.projects_list.setLayout(projects_layout)
 
-            for name, info in projects_infos:
-                status = info['category']
-                b = SmksProjectButton(self, name, info, button_width, default_thumbnail)
-                b.setVisible(False)
-                if status not in self.project_buttons:
-                    self.project_buttons[status] = []
-                self.project_buttons[status].append(b)
-
-            labels = []
-            for status in self.project_buttons:
-                if not self.project_buttons[status]:
-                    continue
-                label = StatusLabel(status)
-                label.setIndent(40)
-                label.setFont(self.normal_font)
-                menu_layout.addWidget(label)
-                label.clicked.connect(functools.partial(self.change_current_status, label))
-                labels.append(label)
-
-            self.current_status = labels[0]
-
-            self.setContextMenuPolicy(QtCore.Qt.ActionsContextMenu)
-            vlo.addWidget(area)
-        else:
-            welcome = '''
-            <H2>Welcome !</H2>
-            It looks like you have no Project yet.<br>
-            You can edit the <b>settings</b> to create one:
-            '''
-            l = QtWidgets.QLabel(welcome, self)
-            b = QtWidgets.QPushButton('Edit Settings...')
-            b.clicked.connect(self.on_goto_settings)
-
-            vlo.addWidget(l)
-            vlo.addWidget(b)
+        vlo.addWidget(area)
 
         actions_layout = QtWidgets.QVBoxLayout()
 
@@ -371,9 +358,12 @@ class SmksButtonHomePage(ButtonHomePage):
         left_layout.addWidget(menu, 50)
         left_layout.addLayout(actions_layout, 50)
 
-        menu_layout.addStretch()
         main_layout.addLayout(left_layout, 15)
         main_layout.addLayout(vlo, 70)
+
+        self.setLayout(main_layout)
+
+        self.refresh_content()
 
     def show_users(self):
         self.page.goto('/Home/users')
@@ -382,18 +372,31 @@ class SmksButtonHomePage(ButtonHomePage):
         if self.current_status:
             self.current_status.setStyleSheet("")
             self.current_status.setFont(self.normal_font)
+
         self.current_status = label
-        self.refresh_content()
+        self.current_status.setStyleSheet('color:palette(highlight)')
+        self.current_status.setFont(self.highlithed_font)
+
+        self.update_buttons_visibility()
+
+    def update_buttons_visibility(self):
+        filter = self._filter_edit.text().lower()
+
+        current_status = self.current_status.text()
+        for status, buttons in self.project_buttons.items():
+            visible = current_status == "All" or current_status in status
+            for button in buttons:
+                button.setVisible(visible and filter in button.name.lower())
 
     def refresh_content(self):
-        self.parentWidget().layout().setContentsMargins(0, 0, 0, 0)
-        if self.parentWidget().layout().count() > 1:
-            self.parentWidget().layout().takeAt(self.parentWidget().layout().count()-1)
-        if not self.project_buttons:
-            return
+        while self.menu_layout.count() > 1:
+            item = self.menu_layout.takeAt(self.menu_layout.count()-1)
+            w = item.widget()
+            if w:
+                w.setParent(None)
+                w.deleteLater()
 
-        self.current_status.setFont(self.highlithed_font)
-        self.current_status.setStyleSheet('color:palette(highlight)')
+        self.refresh_buttons()
 
         layout = self.projects_list.layout()
         # Clear all layout items (including spacing stuff)
@@ -404,21 +407,54 @@ class SmksButtonHomePage(ButtonHomePage):
                 w.setVisible(False)
             li = layout.takeAt(0)
 
-        if self.current_status.text() == "All":
-            for status, buttons in self.project_buttons.items():
-                for button in buttons:
-                    layout.addWidget(button)
-                    button.setVisible(True)
-        else:
-            for button in self.project_buttons[self.current_status.text()]:
+        if not self.project_buttons:
+            welcome = '''
+                    <H2>Welcome !</H2>
+                    It looks like you have no Project yet.<br>
+                    Please click on <b>"Create Project"</b> to create one
+                    '''
+            l = QtWidgets.QLabel(welcome, self)
+
+            layout.addWidget(l)
+            self.menu_layout.addStretch()
+            return
+
+        labels = []
+        for status in self.project_buttons:
+            if not self.project_buttons[status]:
+                continue
+            label = StatusLabel(status)
+            label.setIndent(40)
+            label.setFont(self.normal_font)
+            self.menu_layout.addWidget(label)
+            label.setCursor(QtCore.Qt.PointingHandCursor)
+            label.clicked.connect(functools.partial(self.change_current_status, label))
+            labels.append(label)
+
+        self.current_status = labels[0]
+
+        self.setContextMenuPolicy(QtCore.Qt.ActionsContextMenu)
+        self.menu_layout.addStretch()
+
+        self.current_status.setFont(self.highlithed_font)
+        self.current_status.setStyleSheet('color:palette(highlight)')
+
+        for status, buttons in self.project_buttons.items():
+            for button in buttons:
                 layout.addWidget(button)
-                button.setVisible(True)
+        self.update_buttons_visibility()
 
     def build(self):
         self.setParent(None)
-        self.setLayout(QtWidgets.QHBoxLayout())
         self._build_all()
 
     def showEvent(self, event):
-        super(SmksButtonHomePage, self).showEvent(event)
-        self.refresh_content()
+        super().showEvent(event)
+        # REMOVE ADDITIONAL STRETCH
+        self.parentWidget().layout().setContentsMargins(0, 0, 0, 0)
+        while self.parentWidget().layout().count() > 1:
+            self.parentWidget().layout().takeAt(self.parentWidget().layout().count() - 1)
+
+    def on_goto_settings(self):
+        self.get_home().use_custom_page.set(False)
+        self.page.goto(None)

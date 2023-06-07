@@ -6,24 +6,22 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
-
+from smks_kabaret.flow import indexed_relation
+from smks_kabaret.utils import copy_child
+from smks_studio.flow.burrow.products.maya import MayaProduct
+from smks_studio.flow.burrow.work_files.blender import BlenderWork
+from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
+from smks_studio.flow.common.action.maya_client_actions import AddToModOutputAction, RemoveFromModOutputAction, \
+    SanityChecksModAction, AddSubstanceOutputAction, RemoveFromSmoothedModOutput
+from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext
+from smks_studio.flow.common.file.maya import MayaBinaryScene
+from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
-
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
-from smks_studio.flow.common.action.maya_client_actions import SupaSaveClientAction
-from smks_studio.flow.common.action.maya_client_actions import AddToBKSNAction, RemoveFromBKSNAction
-from smks_studio.flow.common.file.maya import MayaBinaryScene
-
-from smks_studio.flow.burrow.products.maya import MayaProduct
-from ...products.cross_dcc.modelling import ModAlembic
-
-from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
-from smks_studio.flow.burrow.work_files.blender import BlenderWork
-
 from .asset_task import AssetProductTask, AssetInputs
+from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
+from smks_kabaret.values.choices import SmksMultiChoice
 
 
 class ModProduct(MayaProduct):
@@ -35,7 +33,7 @@ class ModProduct(MayaProduct):
         :return:
         """
         from smks_studio.utils.python.string import titlelized
-        from .surfacing import SurfacingTask
+        from .texturing import TexturingTask
 
         basename = os.path.basename(original_path)
 
@@ -56,9 +54,9 @@ class ModProduct(MayaProduct):
         except flow.MappedNameError:
             pass
         else:
-            surfacing = asset.get_task_of_type(SurfacingTask)
-            if surfacing:
-                for output in surfacing.outputs.mapped_items():
+            texturing = asset.get_task_of_type(TexturingTask)
+            if texturing:
+                for output in texturing.outputs.mapped_items():
                     output_path = output.file.path()
                     if not os.path.isdir(output_path):
                         continue
@@ -85,7 +83,6 @@ class ModProduct(MayaProduct):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.utils.file import compute_smart_path, make_smart_path
         utils.reap_references(worker.message)
-
 
         textures_path_cache = dict()
         for texture_attr, path in shading.textures_path():
@@ -152,7 +149,6 @@ class ModProduct(MayaProduct):
 
 
 class ForModInput(VersionableInput):
-
     source = flow.Connection(Product)
 
     def _injection_provider(cls, slot_name, default_type):
@@ -196,7 +192,7 @@ class ForModInput(VersionableInput):
     def _ingest_input(self, worker, main_source_path, input):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
-        from  smks_studio.flow.common.dcc_scripts.maya import shading
+        from smks_studio.flow.common.dcc_scripts.maya import shading
 
         input_path = input.get_direct_read_path()
 
@@ -236,7 +232,6 @@ class ForModInput(VersionableInput):
 
 
 class AddForModInput(SmksAction):
-
     _inputs = flow.Parent()
     _tasks = flow.Parent(3)
 
@@ -246,11 +241,11 @@ class AddForModInput(SmksAction):
     OK = "Add"
 
     def allow_context(self, context):
-        from .lookdev import LookdevTask
+        from .shading import BlenderShadingTask
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        lookdev = self._tasks.get_task_of_type(LookdevTask)
-        if lookdev:
-            fbx = lookdev.get_product_of_type(BlenderModellingFBX)
+        shading = self._tasks.get_task_of_type(BlenderShadingTask)
+        if shading:
+            fbx = shading.get_product_of_type(BlenderModellingFBX)
             if fbx:
                 self.source.set(fbx)
         return super(AddForModInput, self).allow_context(context)
@@ -271,36 +266,196 @@ class AddForModInput(SmksAction):
 
 
 class ModInputs(AssetInputs):
-    add_for_setup_input = flow.Child(AddForModInput)
+    add_for_rig_input = flow.Child(AddForModInput)
 
 
-class MayaModContext(MayaContext):
+class MayaModAlembic(MayaAlembicBaked):
+    TYPENAME = "ModOutput"
+    SET_SUFFIX = "_mod_output"
 
-    add_to_BKSN = flow.Child(AddToBKSNAction)
-    remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
+    def get_objects_to_export(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        bksn_set_name = self._asset.get_bksn_set_name()
+        mod_output_set_name = self.get_export_set_name()
+        objects = maya_utils.list_set_content(bksn_set_name) + \
+            maya_utils.list_set_content(mod_output_set_name)
+        return objects
+
+    def get_export_set_name(self):
+        return self.get_asset().get_mod_output_set_name()
+
+
+class MayaSmoothedModFBX(MayaModAlembic):
+    TYPENAME = "SmoothedModOutput"
+
+    def _injection_provider(self, slot_name, default_type):
+        from smks_studio.flow.common.file.fbx import FBXScene
+        return FBXScene
+
+    def pre_configure_scene(self, job, worker):
+        super().pre_configure_scene(job, worker)
+        self.apply_smooth()
+
+    def apply_smooth(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        smooth_plug = "{}.smooth".format(self.get_export_set_name())
+        try:
+            smooth = maya_utils.cmds.getAttr(smooth_plug)
+        except ValueError:
+            smooth = 1
+
+        for obj in maya_utils.filter_objects(self.get_objects_to_export(), object_types=["mesh"]):
+            maya_utils.cmds.polySmooth(
+                obj, mth=0, sdt=2, ovb=1, ofb=3, ofc=0, ost=0, ocr=0, dv=smooth, bnr=1,
+                c=1, kb=1, ksb=1, khe=1, kt=1, kmb=1, suv=1, peh=0, sl=1, dpe=1,
+                ps=0.1, ro=1, ch=1)
+
+
+class MayaSubstanceFBX(MayaSmoothedModFBX):
+    TYPENAME = "SubstanceOutput"
+    SET_SUFFIX = "_substance_output"
+
+    selection_set_name = flow.Param("")
+
+    def get_export_set_name(self):
+        return self.selection_set_name.get()
+
+    def export(self):
+        import maya.cmds as cmds
+        import maya.mel as mel
+
+        cmds.loadPlugin("fbxmaya.dll", quiet=True)
+
+        objects = self.get_objects_to_export()
+        product_file = self.file.path().replace("\\", "/")
+
+        if objects:
+            cmds.select(objects, replace=True)
+            mel.eval('FBXExport -f "{}" -s'.format(product_file))
+
+
+class UpdateInputsAction(SmksAction):
+    ICON = "update"
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+    DEFAULT_MESSAGE = "Import asset that are not in the scene and update all assets"
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        logger = logging.getLogger("kabaret.smks_studio.maya")
+
+        self._work.update(only_missing=True)
+
+        logger.info("Update Ended")
+
+
+class SubstanceOutputChoices(SmksMultiChoice):
+    def unfiltered_choices(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        choices = maya_utils.ls("*{}".format(MayaSubstanceFBX.SET_SUFFIX), type="objectSet")
+        return choices
+
+
+class ExportSubstanceOutputsAction(SmksAction):
+    ICON = "substance_painter"
+    _context = flow.Parent()
+    substance_outputs = flow.Param([], SubstanceOutputChoices)
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        outputs = self._context.get_work().get_task().outputs
+        if button == self.CANCEL:
+            return
+        maya_utils.cmds.undoInfo(openChunk=True)
+        for selection_set_name in self.substance_outputs.get():
+            output_name = selection_set_name[:-len(MayaSubstanceFBX.SET_SUFFIX)]
+            if outputs.has_mapped_name(output_name):
+                output = outputs.get_mapped(output_name)
+            else:
+                output = outputs.add(output_name, object_type=MayaSubstanceFBX)
+            output.selection_set_name.set(selection_set_name)
+            output.file.add_to_versioning()
+            output.apply_smooth()
+            output.export()
+            output.do_publish("", True)
+        maya_utils.cmds.undoInfo(closeChunk=True)
+        maya_utils.cmds.undo()
+
+
+class MayaModContext(MayaWorkContext):
+    add_to_mod_output = flow.Child(AddToModOutputAction)
+    remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
+    add_substance_output = flow.Child(AddSubstanceOutputAction)
+    export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
+    sanity_checks_mod = flow.Child(SanityChecksModAction)
 
 
 class MayaModWork(MayaWork):
-
     _maya_context = flow.Child(MayaModContext)
     asset = flow.Parent(4).ui(hidden=True)
 
     def get_context_node(self):
         return self._maya_context
 
+    def pre_configure_scene(self, job, worker):
+        for casted in self.asset.casting.mapped_items():
+            asset = casted.casted.get()
+            mod_output = asset.get_mod_output()
+            if not mod_output:
+                worker.warning("Asset '{}' has no mod output, skipping this asset".format(asset.name()))
+                continue
+            mod_output_input = self.get_task().inputs.add_input_from_product(mod_output, casted.reference_id.get())
+            mod_output_input.namespace.set(casted.reference_id.get())
+
+    def make_parent_object_from_actor_input(self, ipt):
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
+        asset = ipt.asset_from.get()
+        group = ("modeling_compound_grp", asset.name())
+        return maya_utils.make_transforms("|".join(group))
+
+    def make_parent_object_from_product_input(self, ipt):
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
+        asset = ipt.product.get().get_asset()
+        group = ("modeling_compound_grp", asset.name())
+        return maya_utils.make_transforms("|".join(group))
+
+    def get_valid_versions(self):
+        return self.file.get_valid_versions()
+
+
+class ModTaskTracker(TaskTracker):
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        mod = prod_tracker.modeling_task_name.get()
+
+        return [mod]
+
 
 class ModTask(AssetProductTask):
-    USE_ASSET_CASTING = True
-    TYPENAME = 'Mod'
-    ICON = 'mod'
-
+    TYPENAME = "Mod"
+    TASK_SHORT_TYPE = "MOD"
+    ICON = "mod"
+    task_tracker = indexed_relation(flow.Child(ModTaskTracker), 1)
     inputs = copy_child(AssetProductTask.inputs, ModInputs)
 
     @classmethod
     def enabled_casting_actor_types(cls):
         from .actors import (
-            MayaGPUActor, MayaGeoActor, MayaLayoutActor, MayaAnimActor
+            MayaGeoActor
         )
+        from . import MayaGPUActor
+        from . import MayaAnimActor
+        from . import MayaLayoutActor
         return [
             MayaAnimActor, MayaGeoActor, MayaLayoutActor, MayaGPUActor
         ]
@@ -309,19 +464,21 @@ class ModTask(AssetProductTask):
         return "Mod"
 
     def available_work_types(self):
-        return [MayaModWork, BlenderWork]
+        return [MayaModWork]
 
     def get_default_work_type(self, for_basename=''):
         return MayaModWork
 
     def available_product_types(self):
-        return [ModProduct, ModAlembic]
+        return [MayaModAlembic, MayaSmoothedModFBX, MayaSubstanceFBX]
 
     def get_default_product_type(self):
-        return ModAlembic
+        return MayaModAlembic
 
     def on_validate(self, product):
         super(ModTask, self).on_validate(product)
 
         if isinstance(product, MayaWork) or isinstance(product, BlenderWork):
-            self.ensure_product_from_work(product, ModAlembic)
+            self.ensure_product_from_work(product, MayaModAlembic, strict=True)
+            self.ensure_product_from_work(product, MayaSmoothedModFBX, strict=True)
+

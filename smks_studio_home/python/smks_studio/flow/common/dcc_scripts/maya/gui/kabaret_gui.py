@@ -31,7 +31,10 @@ class MayaWindowManager(SmksWindowManager):
         from maya import OpenMayaUI as omui
         from qtpy import QtWidgets
         main_window_ptr = omui.MQtUtil.mainWindow()
-        main_window = wrapInstance(long(main_window_ptr), QtWidgets.QMainWindow)
+        try:
+            main_window = wrapInstance(long(main_window_ptr), QtWidgets.QMainWindow)
+        except NameError:  # python3
+            main_window = wrapInstance(int(main_window_ptr), QtWidgets.QMainWindow)
         return main_window
 
     def dock_closed(self, dock, view):
@@ -175,6 +178,9 @@ class MayaFlowPage(QtWidgets.QWidget):
         lo.addWidget(self.custom_page_host, 100)
 
         self._source_view_id = None
+
+    def minimumSizeHint(self):
+        return super().minimumSizeHint() * 1.2
 
     def root_oid(self):
         return self._root_oid

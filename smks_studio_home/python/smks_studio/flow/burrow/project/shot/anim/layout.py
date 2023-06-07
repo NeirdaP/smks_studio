@@ -2,31 +2,24 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
-import os
 import logging
 
 from kabaret import flow
-# smks_studio.flow.organ imports
 from smks_kabaret.flow import SmksAction
+from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.burrow.products.maya import MayaProduct
-from smks_studio.flow.burrow.products.maya.attributes_json import (
-    AttributesJsonProduct
-)
-from smks_studio.flow.burrow.products.maya.baked import (
-    MayaAnimBaked
-)
+
 from smks_studio.flow.burrow.products.maya.blast import MayaLayoutBlastProduct
-from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
-from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask, AnimTask, BaseMayaAnimWork
+from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask
+from smks_studio.flow.burrow.work_files.maya.anim import BaseMayaAnimWork, BaseMayaContextTools
 from smks_studio.flow.burrow.project.shot.anim.split import SplitMirror, SplitGroup
-from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.burrow.project.asset import CameraAsset
 from smks_studio.flow.common.action.maya_client_actions import ShowPlayBlastManager
-from smks_studio.flow.burrow.project.shot.anim import BaseMayaContextTools
+from smks_kabaret.flow import indexed_relation
+from smks_studio.flow.common.task.status import TaskTracker
 
 
 class ShowKabaretEditShotAction(SmksAction):
-
     ICON = 'edit_shot'
 
     _task = flow.Parent()
@@ -38,7 +31,6 @@ class ShowKabaretEditShotAction(SmksAction):
 
 
 class ShowLayoutPlayBlastManager(ShowPlayBlastManager):
-
     _asset = flow.Parent(6)
     _task = flow.Parent(4)
     _work = flow.Parent(2)
@@ -54,8 +46,74 @@ class ShowLayoutPlayBlastManager(ShowPlayBlastManager):
         return self._asset.get_cameras()
 
 
+class ShotsChoiceValue(SmksMultiChoice):
+    _action = flow.Parent()
+
+    def unfiltered_choices(self):
+        return [shot.name() for shot in self._action._task.get_sequence_shots()]
+
+    def get_shots(self):
+        names = self.get()
+        return [shot for shot in self._action._task.get_sequence_shots() if shot.name() in names]
+
+
+class AddObjectsToShotAction(SmksAction):
+    _task = flow.Parent(4)
+
+    ICON = "stamp"
+
+    DEFAULT_MESSAGE = "This action brand the selected objects to make them available for split\n" \
+                      "You can select in which shots they should be present"
+    OK = "Commit"
+    OK_ALL = "Add to All Shots"
+
+    shots = flow.Param([], ShotsChoiceValue).ui(editor="select", label="", alignment="center")
+
+    def get_buttons(self):
+        return super().get_buttons() + [self.OK_ALL]
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        if button == self.CANCEL:
+            return
+        sequence = self._task.get_shot()
+
+        if button == self.OK_ALL:
+            shots = [sequence]
+        else:
+            shots = self.shots.get_shots()
+            if not shots:
+                self.set_error_message("Please select at least one shot or click in '{}'".format(
+                    self.OK_ALL
+                ))
+                return self.get_result(close=False)
+
+        sets = []
+
+        for shot in self._task.get_sequence_shots() + [sequence]:
+            utils.remove_selection_from_set(shot.name())
+        for shot in shots:
+            utils.add_selection_to_set(shot.name())
+            sets.append(shot.name())
+
+        sets_names = ', '.join('"{}"'.format(s) for s in sets[:-1])
+        if len(sets_names) > 1:
+            sets_names += " and \"{}\"".format(sets[-1])
+        else:
+            sets_names = '"{}"'.format(sets[0])
+
+        self.set_success_message("Selection has been added into sets {}".format(sets_names))
+
+        return self.get_result(close=False)
+
+
 class MayaLayoutContext(BaseMayaContextTools):
+
     playblast_manager = flow.Child(ShowLayoutPlayBlastManager).ui(label="Supa Blast Manager")
+    pull_range = flow.Child(flow.Action).ui(hidden=True)
+    push_range = flow.Child(flow.Action).ui(hidden=True)
+    add_to_shot = flow.Child(AddObjectsToShotAction)
 
 
 class MayaLayoutWork(BaseMayaAnimWork):
@@ -78,7 +136,7 @@ class MayaLayoutWork(BaseMayaAnimWork):
             camera_parent = camera_parent[0]
         return camera_parent
 
-    def create_n_import_cameras(self, camera_parent, sequence_in,  worker):
+    def create_n_import_cameras(self, camera_parent, sequence_in, worker):
         """
         Run a job that initialize/reset all shots cameras, get the project default camera and make a scene with this for
         each shot. It will create a CameraTask and a CameraMayaProduct in each shot.
@@ -156,14 +214,25 @@ class MayaLayoutWork(BaseMayaAnimWork):
             utils.clear_sound_files()
 
         if not self.get_task().get_settings().global_settings.use_one_cam_per_sequence.get():
-            self.create_n_import_cameras(camera_parent, sequence_in,  worker)
+            self.create_n_import_cameras(camera_parent, sequence_in, worker)
         else:
             self.create_n_import_camera(camera_parent, messager)
 
 
+class LayoutTaskTracker(TaskTracker):
+
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        layout = prod_tracker.layout_task_name.get()
+
+        return [layout]
+
+
 class LayoutTask(BaseAnimTask):
     TYPENAME = 'Layout'
+    TASK_SHORT_TYPE = "LYT"
 
+    task_tracker = indexed_relation(flow.Child(LayoutTaskTracker), 1)
     edit_shot = flow.Child(ShowKabaretEditShotAction)
     split = flow.Child(SplitMirror)
 
@@ -171,8 +240,7 @@ class LayoutTask(BaseAnimTask):
         split_group = flow.Child(SplitGroup)
 
     def available_product_types(self):
-        return [MayaLayoutProduct, MayaAnimBaked, MayaLayoutBlastProduct,
-                MayaSceneDescription, AttributesJsonProduct]
+        return [MayaLayoutBlastProduct]
 
     def available_work_types(self):
         return [MayaLayoutWork]
@@ -181,7 +249,7 @@ class LayoutTask(BaseAnimTask):
         return MayaLayoutWork
 
     def get_default_product_type(self):
-        return MayaLayoutProduct
+        return None
 
     def get_sequence_shots(self, sorted=True):
         return self._shot.get_sequence_shots(sorted)
@@ -191,26 +259,6 @@ class LayoutTask(BaseAnimTask):
 
         return product
 
-    def on_validate(self, product):
-        super(LayoutTask, self).on_validate(product)
-        if isinstance(product, MayaWork):
-            new_product = self.get_product_of_type(MayaLayoutProduct, create=True)
-            if not new_product.main_source.get() or not os.path.isfile(new_product.file_path()):
-                new_product.main_source.set(product)
-                new_product.generate(force=True, do_publish=True, do_validate=True)
-        if not self._shot.is_sequence() and isinstance(product, MayaLayoutProduct):
-            anim_task = self.get_shot().get_task_of_type(AnimTask, create=True)
-
-            anim_task.inputs.clear()
-            anim_task.copy_actor_inputs_from_task(self)
-
-            input = anim_task.inputs.add_input_from_product(product)
-            work = anim_task.get_default_work(create=True)
-            work.main_source.set(input)
-            if not os.path.isfile(work.file_path())\
-                    or anim_task.status.get() in ("TODO", "WTS"):
-                work.initialize(force=True, do_publish=True, do_validate=False)
-
 
 class ConfoLayoutTask(LayoutTask):
     """
@@ -218,11 +266,11 @@ class ConfoLayoutTask(LayoutTask):
     if destination of the split is set to Confo Layout
     Nothing changes from the LayoutTask for now, but we create a different class to make the process clearer.
     """
-    pass
+    TASK_SHORT_TYPE = "CFL"
 
 
 class MayaLayoutProduct(MayaProduct):
-    FAMILY = "LayoutProduct"
+    TYPENAME = "LayoutProduct"
 
     def _process_scene(self, job, worker):
         super(MayaLayoutProduct, self)._process_scene(job, worker)

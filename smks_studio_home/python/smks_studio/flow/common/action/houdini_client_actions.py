@@ -41,7 +41,12 @@ class ShowPlayBlastManager(flow.Action):
 
     def get_cameras(self):
         # TODO: set camera name from CameraTask
-        return self._asset.get_cameras()
+        try:
+            return self._asset.get_cameras()
+        except AttributeError:
+            # If
+            print("No camera found")
+            return None
 
     def run(self, button):
         from smks_studio.utils.file import get_app_data_folder
@@ -83,8 +88,21 @@ class ShowPlayBlastManager(flow.Action):
         playblast_gui.show()
 
 
+class HoudiniSupaSaveAction(SupaSaveClientAction):
+
+    _context = flow.Parent()
+
+    def _save_before_publish(self):
+        from smks_studio.flow.common.dcc_scripts.houdini import utils
+        utils.save_file(self._context.get_work().file_path())
+
+
 class HoudiniContext(flow.Object):
+    _work = flow.Parent()
     ICON = "houdini"
 
-    supa_save = flow.Child(SupaSaveClientAction)
+    supa_save = flow.Child(HoudiniSupaSaveAction)
     playblast_manager = flow.Child(ShowPlayBlastManager).ui(label="Supa Blast Manager")
+
+    def get_work(self):
+        return self._work

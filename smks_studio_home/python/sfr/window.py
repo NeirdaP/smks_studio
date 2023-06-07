@@ -3,7 +3,7 @@ import functools
 
 from qtpy import QtWidgets, QtGui, QtCore
 
-from qt_utils.message_box import MessageBox
+from qt_utils.message_box import SmksMessageBox
 from .file_tree_view import FileTreeWidget
 from .replacement_table_view import ReplacementTableView
 from .descriptor import Descriptor
@@ -272,8 +272,8 @@ class Window(QtWidgets.QMainWindow):
             if button == QtWidgets.QMessageBox.Cancel:
                 self.select_unresolved()
                 return
-        msg_box = MessageBox(QtWidgets.QMessageBox.Question, "Save", "Please confirm cloning",
-                             QtWidgets.QMessageBox.Cancel | QtWidgets.QMessageBox.Save, self)
+        msg_box = SmksMessageBox(QtWidgets.QMessageBox.Question, "Save", "Please confirm cloning",
+                                 QtWidgets.QMessageBox.Cancel | QtWidgets.QMessageBox.Save, self)
         file_list = 'Details:\n - '.join([''] + ["%s -> %s" % (source.path, destination.path)
                                          for source, destination in self.file_nodes if not source.skipped()])
         msg_box.setDetailedText(file_list)

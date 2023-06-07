@@ -1,3 +1,5 @@
+import six
+from kabaret.app import resources
 from qtpy import QtWidgets, QtCore
 
 from kabaret.app.ui.gui.widgets.editors.interface import Editor_Interface
@@ -17,6 +19,43 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
     def can_edit(cls, editor_type_name):
         return editor_type_name in ('path',)
 
+    def _get_icon_for(self, text, resource_folder='icons.gui', icon_name=None):
+        if icon_name is not None:
+            return self._get_icon(icon_name, resource_folder)
+
+        if text is None:
+            return None
+        first_word = text.split(' ', 1)[0]
+        return self._get_icon(first_word.upper(), resource_folder)
+
+    def get_icon_by_ref(self, icon_ref):
+        try:
+            resource_folder, icon_name = icon_ref
+        except (TypeError, ValueError):
+            icon = self._get_icon_for(
+                None,
+                icon_name=icon_ref
+            )
+        else:
+            icon = self._get_icon_for(
+                None,
+                resource_folder=resource_folder,
+                icon_name=icon_name,
+            )
+        return icon
+
+    def _get_icon(self, icon_name, resource_folder='icons.flow'):
+        if isinstance(icon_name, six.string_types):
+            icon_ref = (resource_folder, icon_name)
+        else:
+            icon_ref = icon_name
+        try:
+            icon = resources.get_icon(icon_ref, self.parentWidget())
+        except resources.NotFoundError as err:
+            self.session.log_debug("WARNING: RESOURCE NOT FOUND: %r" % (err,))
+            return None
+        return icon
+
     def __init__(self, parent, options):
         QtWidgets.QWidget.__init__(self, parent)
         Editor_Interface.__init__(self, parent)
@@ -26,7 +65,8 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
         self._multi = False
 
         self._path_line_edit = QtWidgets.QLineEdit()
-        self._path_browse_btn = QtWidgets.QPushButton('...')
+        self._path_browse_btn = QtWidgets.QPushButton()
+        self._path_browse_btn.setIcon(self.get_icon_by_ref(("icons.gui", "open_folder")))
 
         layout = QtWidgets.QHBoxLayout()
         self.setLayout(layout)
@@ -93,8 +133,7 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
         self._path_line_edit.setReadOnly(not b)
         self._path_browse_btn.setEnabled(b)
 
-    def update(self):
-        super(PathEditor, self).update()
+    def update_value(self):
         value = self.fetch_value()
         self._path_line_edit.setText(str(value))
         self._on_updated()

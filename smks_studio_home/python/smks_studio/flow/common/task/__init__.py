@@ -2,27 +2,23 @@
 Tasks stuff
 """
 
-import os
 import logging
+import os
 
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksAction
-from smks_kabaret.utils import find_attr_in_parents
-
 from smks_kabaret.flow.user import UserType, AssignedUser
+from smks_kabaret.utils import find_attr_in_parents
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
-from .status import SmksTaskStatusChoice
-
+from .status import TrackedTask
 from ..file.path import FolderMixin
-
 
 STATUS_TODO, STATUS_WIP, STATUS_DONE, STATUS_CANCELLED = 'TODO', 'WIP', 'DONE', 'OMIT'
 
 
 class SetTaskStatusAction(flow.action.ChoiceValueSetAction):
-
     _task = flow.Parent(2)
     PROD_TRACKER_STATUS = ''
 
@@ -72,7 +68,6 @@ class SetCancelledAction(SetTaskStatusAction):
 
 
 class TaskStatusValue(flow.values.ChoiceValue):
-
     STRICT_CHOICES = False
 
     _task = flow.Parent()
@@ -112,7 +107,7 @@ class TaskStatusValue(flow.values.ChoiceValue):
         if task_id:
             prod_tracker = self.root().project().production_tracker_client()
             try:
-                value = prod_tracker.get_task_status(task_id)
+                value = prod_tracker.get_tracked_task(task_id)
             except Exception:
                 raise RuntimeError("Cannot update status of %s, cannot find corresponding info in prod tracker !"
                                    % self.oid())
@@ -155,7 +150,6 @@ class Planning(SmksObject):
 
 
 class TaskThumbnail(flow.ThumbnailInfo):
-
     _task = flow.Parent()
 
     def is_resource(self):
@@ -178,9 +172,8 @@ class TaskThumbnail(flow.ThumbnailInfo):
 
 
 class OpenProdTracker(ProdTrackerAction):
-
     _task = flow.Parent()
-    
+
     def allow_context(self, context):
         return bool(self._task._prod_tracker_id.get())
 
@@ -223,7 +216,6 @@ class UpdateFromProdTracker(ProdTrackerAction):
 
 
 class RemoveTask(SmksAction):
-
     _group = flow.Parent(3)
     _tasks = flow.Parent(2)
     _task = flow.Parent()
@@ -251,7 +243,6 @@ class RemoveTask(SmksAction):
 
 
 class ExploreTaskAction(ExploreEditAction):
-
     _task = flow.Parent()
 
     def _get_edited_path(self, button):
@@ -259,7 +250,6 @@ class ExploreTaskAction(ExploreEditAction):
 
 
 class AvailableProductTask(flow.values.ChoiceValue):
-
     _task = flow.Parent(2)
     _tasks = flow.Parent(3)
 
@@ -280,12 +270,11 @@ class AvailableProductTask(flow.values.ChoiceValue):
 
 
 class ChangeTaskTypeAction(SmksAction):
-
     _tasks = flow.Parent(2)
     _task = flow.Parent()
 
     type = flow.Param('', AvailableProductTask)
-
+    ICON = "disguise"
     USER_RESTRICTION = UserType.TECH
     DEFAULT_MESSAGE = "Change type to:"
 
@@ -296,16 +285,16 @@ class ChangeTaskTypeAction(SmksAction):
 
 
 class Task(SmksObject, FolderMixin):
-
     DEFAULT_ORDER = 100
 
     TYPENAME = "Standard"
+    TASK_SHORT_TYPE = "STD"
 
     _thumbnail = flow.Child(TaskThumbnail)
 
     status = flow.Param(
         TaskStatusValue.default(), TaskStatusValue
-    ).ui(hidden=True)   # type: TaskStatusValue
+    ).ui(hidden=True)  # type: TaskStatusValue
 
     explore = flow.Child(ExploreTaskAction).ui(hidden=True)
     assigned = flow.Child(AssignedUser).ui(hidden=True)
@@ -430,3 +419,12 @@ class Task(SmksObject, FolderMixin):
 
     def get_prod_tracker_id(self):
         return self._prod_tracker_id.get()
+
+    def is_connected(self):
+        return self.get_prod_tracker_id() != 0
+
+    def connect_to_prod_tracker(self):
+        """
+        This method should be implemented to connect the task to a prod tracker
+        """
+        raise NotImplementedError()

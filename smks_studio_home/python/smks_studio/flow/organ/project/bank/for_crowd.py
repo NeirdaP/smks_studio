@@ -11,7 +11,7 @@ from smks_studio.flow.organ.project.bank.asset_task import MayaTaskScene
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from smks_studio.utils.flow_utils import ActionMirror
 
-from ..shared.crowd import CrowdSetupContext
+from ..shared.crowd import CrowdRigContext
 
 
 class InitForCrowdSceneJob(MayaLocalJob):
@@ -118,7 +118,7 @@ class ForCrowdScene(MayaTaskScene):
     init_jobs = flow.Child(InitForCrowdSceneJobs).ui(hidden=True)
 
 
-class ForCrowdContext(CrowdSetupContext):
+class ForCrowdContext(CrowdRigContext):
     """
     Tools for For Crowd
     """
@@ -144,7 +144,7 @@ class ForCrowd(AssetTask):
     @classmethod
     def departments(cls):
         from smks_kabaret.flow.user import UserDepartments
-        return [UserDepartments.SETUP]
+        return [UserDepartments.RIG]
 
     def make_for_crowd(self, worker, for_crowd_scene, after_reap_script):
         from smks_studio.flow.common.dcc_scripts.maya import utils

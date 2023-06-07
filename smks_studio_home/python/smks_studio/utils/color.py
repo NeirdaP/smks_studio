@@ -23,18 +23,27 @@ def reverse_QColor(color):
 hex_from_rgb = rgb_to_hex
 
 VALID_COLOR = "#28a745"
+REMOVE_COLOR = "#dc3545"
 ERROR_COLOR = "#dc3545"
 WARNING_COLOR = "#ffc107"
+WARNING_DARK_COLOR = "#992d07"
+SUCCESS_COLOR = "#28a745"
 PRIMARY_COLOR = "#007bff"
 SECONDARY_COLOR = "#6c757d"
 INFO_COLOR = "#17a2b8"
 HIGHLIGHT_COLOR = INFO_COLOR
+
+GREEN_BUTTON_COLOR = "#57ae72"
+RED_BUTTON_COLOR = ERROR_COLOR
+ORANGE_BUTTON_COLOR = "#eeb107"
+GRAY_BUTTON_COLOR = "#4d4d4d"
 
 # BLUE
 MIDNIGHT_EXPRESS = "#1E1E32"  # rgb(30, 30, 50) Hue: Blue
 BLACK_ROCK = "#323246"  # rgb(50, 50, 70) Hue: Blue
 LICORICE = "#323250"  # rgb(50, 50, 80) Hue: Blue
 GOVERNOR_BAY = "#575993"  # rgb(90, 90, 150) Hue: Blue
+
 # VIOLET
 VALHALLA = "#28283C"  # rgb(40, 40, 60) Hue: Violet
 GUN_POWDER = "#46465A"  # rgb(70, 70, 90) Hue: Violet
@@ -51,8 +60,10 @@ BURNT_UMBER = "#82321E"  # rgb(130, 50, 30) Hue: Brown
 # ORANGE
 BOURBON = "#B4643C"  # rgb(180, 100, 60) Hue: Orange
 SUPERNOVA = "#FFB432" # rgb(255, 180, 50) Hue: Orange / Yellow
+
 # WHITE
 WHITE = "#FFFFFF"  # rgb(255, 255, 255) Hue: White
+SILVER_CHALICE = "#AAAAAA"  # rgb(170, 170, 170) Hue: Light Grey
 
 
 def hex_to_rgb(color):
