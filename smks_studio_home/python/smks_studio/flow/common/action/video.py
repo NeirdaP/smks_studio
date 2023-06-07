@@ -15,7 +15,7 @@ from datetime import datetime
 from kabaret import flow
 from kabaret.app import resources
 
-from smks_core.utils.file import is_image
+from smks_studio.utils.file import is_image
 from .edit_action import EditAction
 
 
