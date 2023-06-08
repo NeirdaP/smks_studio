@@ -101,7 +101,7 @@ class DispatcherTaskMixin(object):
             parameters_dict=parameters,
             environment=job_env,
             job_folder_path=["VideoConversion"],
-            pools="SUPA_ALL",
+            pools="conversion",
             paused=False
         )
 

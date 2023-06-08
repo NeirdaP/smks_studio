@@ -78,6 +78,20 @@ class Deadline(Dispatcher):
         from .deadline_command import ensure_pool_exists
         return ensure_pool_exists(self.client_path.get(), pool)
 
+    def ensure_group_exists(self, group):
+        """
+        Create pool if not exists
+        """
+        from .deadline_command import ensure_group_exists
+        return ensure_group_exists(self.client_path.get(), group)
+
+    def get_machines_in_group_and_pool(self, group, pool):
+        """
+        Create pool if not exists
+        """
+        from .deadline_command import get_machines_in_group_and_pool
+        return get_machines_in_group_and_pool(self.client_path.get(), group, pool)
+
     def get_jobs_paths(self, jobs_ids):
         from .deadline_command import get_jobs_names
         return [
@@ -131,6 +145,13 @@ class Deadline(Dispatcher):
             .replace(current_repo_path, server_repo_path)
         post_script = os.path.join(self_dirname, "job_end_callback_script.py") \
             .replace(current_repo_path, server_repo_path)
+
+        group = group.lower()
+
+        self.ensure_pool_exists(pool)
+        self.ensure_group_exists(group)
+        if not self.get_machines_in_group_and_pool(group, pool):
+            self.logger.warning("There is no machines for {}/{}".format(pool, group))
 
         content = [
             "Plugin={}\n".format(plugin_name),
@@ -557,7 +578,6 @@ class Deadline(Dispatcher):
                 jobs.append(job)
 
         messager("Submitting jobs\nprogress:%r" % 70)
-        self.ensure_pool_exists(pool)
         jobs_id = submit_jobs(self.client_path.get(), jobs)
 
         messager("Submitted\nprogress:100")
