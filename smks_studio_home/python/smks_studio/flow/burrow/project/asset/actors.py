@@ -514,7 +514,6 @@ class MayaActor(MayaProduct):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.burrow.project.asset import Asset
 
-        super().post_configure_scene(job, worker)
         self.fix_broken_textures()
         utils.fix_broken_shader()
         utils.unload_useless_plugins()
@@ -531,6 +530,7 @@ class MayaActor(MayaProduct):
             utils.cmds.delete(utils.list_set_content(
                 self._asset.get_posing_output_set_name())
             )
+        super(MayaActor, self).post_configure_scene(job, worker)
 
     def get_export_content(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils

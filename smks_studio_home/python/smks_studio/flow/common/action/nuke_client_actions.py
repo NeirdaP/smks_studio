@@ -272,9 +272,18 @@ class NukeContextTools(SmksObject):
 
     def on_nuke_load(self):
         """
-        Run on_nuke_load from Works and add Blender Colorspace settings if it is set in the Film Settings
+        Call when nuke is opened. Run on_nuke_load from NukeWork
         """
         try:
             self._work.on_nuke_load()
+        except AttributeError as e:
+            print(e)
+
+    def on_nuke_save(self):
+        """
+        Call before nuke save. Run on_nuke_save from NukeWork
+        """
+        try:
+            self._work.on_nuke_save()
         except AttributeError as e:
             print(e)

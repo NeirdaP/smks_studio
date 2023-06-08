@@ -20,6 +20,7 @@ import time
 from kabaret import flow as flow
 
 from smks_kabaret.flow import SmksAction, SmksObject
+from smks_kabaret.utils import copy_child, copy_param
 from smks_studio.flow.common.file.versioning import VersionChoice
 from smks_studio.utils.html_parse import warning_message
 
@@ -463,6 +464,8 @@ class JobSettingsGroup(DispatcherSettingsGroup):
 
 
 class RenderJobSettingsGroup(JobSettingsGroup):
+    pool = copy_param(JobSettingsGroup.pool, default_value=["arnold"])
+
     check_frames_job = flow.Param(True, SettingValue).ui(
         editor="bool",
         tooltip="Create an additional job with only the first, middle and last frame with a high priority."

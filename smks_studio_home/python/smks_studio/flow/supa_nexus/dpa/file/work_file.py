@@ -553,6 +553,47 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     def get_scarf_test_types(self):
         return [NoQATest]
 
+    def get_entity(self):
+        return self.get_task().get_entity()
+
+    def _apply_hooks(self, when=None, **kwargs):
+        """
+        Apply custom hooks from common resources
+        :param kwargs: additional arguments to pass to the hook
+        :param str when: the step when the hook should be executed, see WhenToExecuteChoice
+        """
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+
+        if not when:
+            when = WhenToExecuteChoice.INIT
+
+        print("Applying Hook {}".format(when))
+        hooks = self.root().project().common_resources.hook_scripts.get_hooks(self, when)
+        for hook in hooks:  # type: smks_studio.flow.burrow.project.hook.HookScript
+            print("Applying Hook {}".format(hook.path()))
+            try:
+                hook.apply(
+                    self, task=self.get_task(), asset=self.get_entity(), entity=self.get_entity(),
+                    **kwargs
+                )
+            except Exception:
+                import traceback
+                self.logger.warning("Execution of Hook {} failed !".format(hook.name()))
+                print(traceback.format_exc())
+
+    def _apply_init_hooks(self, **kwargs):
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+        self._apply_hooks(WhenToExecuteChoice.INIT, **kwargs)
+
+    def _apply_open_hooks(self, **kwargs):
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+        self._apply_hooks(WhenToExecuteChoice.OPEN, **kwargs)
+
+    def _apply_save_hooks(self, **kwargs):
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+        print(self, "save")
+        self._apply_hooks(WhenToExecuteChoice.SAVE, **kwargs)
+
 
 class Work(BaseWork):
 

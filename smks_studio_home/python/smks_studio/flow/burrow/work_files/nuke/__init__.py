@@ -4,11 +4,14 @@ Nuke Work classes
 import os
 import contextlib
 import os
+import shutil
+import tempfile
 import time
 
 from kabaret import flow
 
 from smks_kabaret.flow import SmksRelative, SmksAction
+from smks_kabaret.utils import copy_child, copy_param
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
 from smks_studio.flow.common.dispatcher import submit as dispatcher_submit
@@ -118,7 +121,9 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
             return
         self._last_update = time.time()
         if os.path.isfile(script):
-            with open(script, 'rb') as fh:
+            script_tmp = os.path.join(tempfile.gettempdir(), os.path.basename(script))
+            shutil.copy(script, script_tmp)  # I don't know why but the file is not always readable from nuke
+            with open(script_tmp, 'rb') as fh:
                 lines = fh.readlines()
             names = []
             store = False
@@ -133,6 +138,7 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
                         names.append(stripped.split(' ', 1)[-1].strip())
                     store = False
             self._choices = names
+            os.remove(script_tmp)
         else:
             self._choices = []
         self.touch()
@@ -161,11 +167,14 @@ class NukeRenderSettingsGroup(dispatcher_submit.DispatcherSettingsGroup):
 
 
 class NukeJobSettingsGroup(dispatcher_submit.JobSettingsGroup):
-    pool = flow.Param(['NUKE'], dispatcher_submit.PoolValue)
+    pool = copy_param(
+        dispatcher_submit.JobSettingsGroup.pool,
+        default_value=["nuke"]
+    )
     paused = flow.Param(False, dispatcher_submit.PausedValue).ui(editor="bool")
     
     def __init__(self, parent, name):
-        super().__init__(parent, name)
+        super(NukeJobSettingsGroup, self).__init__(parent, name)
         if self.pool.get() == "NONE" or self.pool.get() == "":
             self.pool.set("NUKE")
 
@@ -426,6 +435,19 @@ class NukeWork(Work):
     def get_nuke_context(self):
         return self.tools
 
+    def on_nuke_load(self):
+        """
+        Override this function to add start behavior when opening Maya
+        """
+        self._apply_open_hooks(work=self)
+
+    def on_nuke_save(self):
+        """
+        Override this function to add start behavior when opening Maya
+        """
+        print(self)
+        self._apply_save_hooks(work=self)
+
     def set_ocio_config(self, worker, nuke, image_settings):
         color_config = image_settings.get("ocio_config_file")
         print(image_settings)
@@ -460,6 +482,7 @@ class NukeWork(Work):
 
     def on_validate(self, file):
         super(NukeWork, self).on_validate(file)
+        time.sleep(2)  # wait for script to be readable
         return dict(next_action=self.dispatcher.submit.oid())
 
     def pre_build_work(self):
@@ -515,11 +538,6 @@ class NukeWork(Work):
         y = backdrop.ypos() + backdrop['bdheight'].getValue() + margins[1]
         return x, y
 
-    def on_nuke_load(self):
-        """
-        Call by NukeContextTools
-        """
-        pass
 
     def get_image_settings(self):
         print(self._asset, self._asset.get_settings(), self._asset.get_settings().image)

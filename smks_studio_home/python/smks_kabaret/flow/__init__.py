@@ -937,7 +937,12 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         object_qualified_type_name = self._mapped_types.get_key(mapped_name)
         if not object_qualified_type_name:
             return self.mapped_type()
-        return super(SmksMap, self)._get_mapped_item_type(mapped_name)
+        try:
+            return super(SmksMap, self)._get_mapped_item_type(mapped_name)
+        except Exception:
+            import traceback
+            traceback.print_exc()
+        return self.mapped_type()
 
     def add_relation(self, name, relation):
         relation.name = name

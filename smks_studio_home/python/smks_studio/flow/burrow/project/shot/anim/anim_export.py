@@ -141,9 +141,6 @@ class MayaAnimProduct(MayaProduct):
         self.fix_actors_paths(job, worker)
         self.post_configure_scene(job, worker)
 
-    def post_configure_scene(self, job, worker):
-        pass
-
 
 class MayaPreBakeProduct(MayaAnimProduct):
     """

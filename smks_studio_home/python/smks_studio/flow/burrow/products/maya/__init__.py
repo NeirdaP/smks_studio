@@ -169,12 +169,6 @@ class MayaProduct(Product):
                 if r:
                     worker.warning(r)
 
-    def pre_configure_scene(self, job, worker):
-        """
-        Function called right after opening the work
-        """
-        pass
-
     def build(self, job, worker):
         """
         One of the main methods, it is used in the initialisation process/job to build the file.
@@ -227,7 +221,7 @@ class MayaProduct(Product):
         """
         Called after processing inputs  (after _process_scene)
         """
-        self._apply_hooks(job, worker)
+        self._apply_save_hooks(job, worker)
 
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()
