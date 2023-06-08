@@ -215,13 +215,13 @@ class MayaProduct(Product):
         """
         Called after scene is opened, before processing inputs (before _process_scene)
         """
-        pass
+        self._apply_open_hooks(product=self)
 
     def post_configure_scene(self, job, worker):
         """
         Called after processing inputs  (after _process_scene)
         """
-        self._apply_save_hooks(job, worker)
+        self._apply_save_hooks(product=self)
 
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()

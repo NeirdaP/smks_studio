@@ -338,6 +338,7 @@ class MayaActor(MayaProduct):
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from third_party.smks_core.utils.maya.animation import remove_all_anim_curves
+        super(MayaActor, self)._apply_open_hooks()
 
         utils.remove_smooth_preview()
         if self.should_reap_references():
@@ -553,6 +554,8 @@ class MayaActor(MayaProduct):
 
         job.set_progress(0, 100, "Initialize")
         utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
+
+        worker.set_progress(10, 100, "Open {}".format(main_source))
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
 
@@ -564,11 +567,14 @@ class MayaActor(MayaProduct):
         else:
             raise RuntimeError("No setup source found")
 
+        worker.set_progress(30, 100, "Pre Configure")
         self.pre_configure_scene(job, worker)
 
+        worker.set_progress(70, 100, "Post Configure")
         self.post_configure_scene(job, worker)
         export_content = self.get_export_content()
 
+        worker.set_progress(90, 100, "Save")
         if export_content:
             utils.export_scene(
                 self.file.path(),
@@ -580,6 +586,7 @@ class MayaActor(MayaProduct):
             utils.save_scene(self.file.path())
 
         if job.do_publish.get():
+            worker.set_progress(95, 100, "Publish")
             try:
                 message = job.publish_message.get()
             except AttributeError:

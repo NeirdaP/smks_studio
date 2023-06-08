@@ -3,7 +3,7 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, SmksMap
+from smks_kabaret.flow import SmksAction, SmksMap, RemoveMapItemAction
 from smks_kabaret.values.choices import SmksChoiceValue, SmksMultiChoice
 from smks_studio.flow.common.task.product_task import ProductTypes, WorkOrProductTypes
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
@@ -17,9 +17,10 @@ class WhenToExecuteChoice(SmksMultiChoice):
 
     INIT, OPEN, SAVE = "Initialisation", "Opening", "Before Save"
 
+
     def choices(self):
         return [
-            self.INIT, self.OPEN, self.SAVE
+            self.OPEN, self.SAVE
         ]
 
 
@@ -56,6 +57,8 @@ class HookScript(File):
     use_valid = flow.BoolParam(True)
 
     edit = flow.Child(HookEdit)
+
+    remove = flow.Child(RemoveMapItemAction)
 
     def path_extension(self):
         return 'py'

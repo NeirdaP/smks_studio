@@ -1099,6 +1099,27 @@ class SmksDynamicMap(six.with_metaclass(SmksObjectType, flow.DynamicMap, SmksDoc
         raise NotImplementedError()
 
 
+class RemoveMapItemAction(SmksAction):
+    _item = flow.Parent()
+    _map = flow.Parent(2)
+
+    DEFAULT_MESSAGE = 'You are about to remove {} from {}'
+    OK = "Remove !"
+
+    def get_buttons(self):
+        buttons = super(RemoveMapItemAction, self).get_buttons()
+        self.message.set(self.DEFAULT_MESSAGE.format(self._item.name(), self._map.name()))
+        return buttons
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+
+        map = self._map  # store it because the relation will no longer be valid after remove!
+        map.remove(self._item.name())
+        map.touch()
+
+
 def _smks_ref(ref_type):
     class SmksRef(flow.values.Ref):
 

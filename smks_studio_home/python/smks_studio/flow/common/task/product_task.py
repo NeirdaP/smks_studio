@@ -525,6 +525,7 @@ class WorkOrProductTypes(SmksMultiChoice):
     def __init__(self, parent, name):
         super(WorkOrProductTypes, self).__init__(parent, name)
         self._choices = OrderedDict()
+        self._display_task = False
 
     def unfiltered_choices(self):
         if not self._choices:
