@@ -26,7 +26,9 @@ def _rreload_module(root, module, visited, exclude_pattern=""):
 
     # reload all extern modules first
     for module_child_name in dir(module):
-        if exclude_pattern and fnmatch.fnmatch(module_child_name, exclude_pattern):
+        if exclude_pattern:
+            continue
+        if any(fnmatch.fnmatch(module_child_name, p) for p in exclude_pattern.split(';')):
             continue
         module_child = getattr(module, module_child_name)
         ext_module = None
@@ -54,7 +56,9 @@ def _rreload_module(root, module, visited, exclude_pattern=""):
             _rreload_module(root, ext_module, visited)
 
     for module_child_name in dir(module):
-        if exclude_pattern and fnmatch.fnmatch(module_child_name, exclude_pattern):
+        if exclude_pattern:
+            continue
+        if any(fnmatch.fnmatch(module_child_name, p) for p in exclude_pattern.split(';')):
             continue
         class_ = getattr(module, module_child_name)
 
@@ -89,7 +93,9 @@ def rreload(module, exclude_pattern=""):
 
     if module in sys.modules:
         module = sys.modules[module]
-    if not module or fnmatch.fnmatch(module.__name__, exclude_pattern):
+    if not module:
+        return
+    if any(fnmatch.fnmatch(module.__name__, p) for p in exclude_pattern.split(';')):
         return
     print("/!\\ Reload of %r /!\\" % module)
 

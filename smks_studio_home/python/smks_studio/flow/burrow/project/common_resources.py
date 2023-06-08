@@ -209,7 +209,7 @@ class CommonResources(SmksObject, FolderMixin):
         maya_missing_actor = flow.Child(MayaMissingActor)
 
     with flow.group("Scripts"):
-        hook_scripts = flow.Child(HookScriptsMap)
+        hook_scripts = flow.Child(HookScriptsMap).ui(expanded=True)
 
     library = flow.Child(Library)
 

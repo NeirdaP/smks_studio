@@ -567,7 +567,6 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         if not when:
             when = WhenToExecuteChoice.INIT
 
-        print("Applying Hook {}".format(when))
         hooks = self.root().project().common_resources.hook_scripts.get_hooks(self, when)
         for hook in hooks:  # type: smks_studio.flow.burrow.project.hook.HookScript
             print("Applying Hook {}".format(hook.path()))

@@ -152,7 +152,6 @@ class HookScriptsMap(SmksMap, FolderMixin):
         """
         hooks = []
         for hook in self.mapped_items():
-            print(hook, when, hook.get_when_to_execute())
             if when not in hook.get_when_to_execute():
                 continue
             if for_product.type_name() in hook.get_work_or_product_types():
