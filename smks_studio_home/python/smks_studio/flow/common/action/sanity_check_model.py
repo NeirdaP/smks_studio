@@ -188,7 +188,7 @@ def sets_output_content_fnc():
                         "{}".format(display_list(obj_in_set))
             else:
                 return "Warning !\n\n" \
-                       "There is not at least one mesh\n"
+                       "No mesh was found in the set output."
         else:
             return "Warning !\n\n{} set output is empty.".format(sets_obj)
     else:
