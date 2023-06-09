@@ -2,6 +2,7 @@ import maya.cmds as cmds
 import pymel.core as pm
 import maya.OpenMaya as om
 import maya.mel as mel
+from smks_studio.flow.common.dcc_scripts.maya import utils
 
 
 def filtered_check_list(sanity_checks_for_section):
@@ -111,25 +112,36 @@ def get_set_output_content(mode: str = "shapes") -> list:
     """
     result = None
     selection_set = cmds.ls("*_output", sets=True)
-    obj_in_scene = cmds.ls(transforms=True, long=True)
-    shapes_in_scene = list()
+    # obj_in_scene = cmds.ls(transforms=True, long=True)
+    # shapes_in_scene = list()
 
-    for obj in obj_in_scene:
-        if selection_set:
-            if cmds.listRelatives(obj, type="mesh") is not None and \
-                    cmds.sets(obj, isMember=selection_set[0]):
-                shape_path = "{obj}|{shape}".format(
-                    obj=obj,
-                    shape=cmds.listRelatives(obj, type="mesh")[0]
-                )
-                if cmds.listConnections(shape_path, connections=True) is not None:
-                    shapes_in_scene.append(shape_path)
+    shapes = utils.get_shapes(utils.list_set_content(selection_set))
+    transforms = utils.get_shapes_transforms(utils.list_set_content(selection_set))
+
+    # for obj in obj_in_scene:
+    #     if selection_set:
+    #         if cmds.listRelatives(obj, type="mesh") is not None and \
+    #                 cmds.sets(obj, isMember=selection_set[0]):
+    #             shape_path = "{obj}|{shape}".format(
+    #                 obj=obj,
+    #                 shape=cmds.listRelatives(obj, type="mesh")[0]
+    #             )
+    #             if cmds.listConnections(shape_path, connections=True) is not None:
+    #                 shapes_in_scene.append(shape_path)
+
+    # if selection_set:
+    #     if mode == "transforms":
+    #         result = [obj for obj in obj_in_scene if cmds.sets(obj, isMember=selection_set[0])]
+    #     elif mode == "shapes":
+    #         result = shapes_in_scene
+    # else:
+    #     result = ["Error"]
 
     if selection_set:
         if mode == "transforms":
-            result = [obj for obj in obj_in_scene if cmds.sets(obj, isMember=selection_set[0])]
+            result = transforms
         elif mode == "shapes":
-            result = shapes_in_scene
+            result = shapes
     else:
         result = ["Error"]
 
