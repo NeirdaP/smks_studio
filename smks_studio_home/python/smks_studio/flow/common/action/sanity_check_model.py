@@ -155,19 +155,21 @@ def sets_output_content_fnc():
     Check that the existing set output have content.
     """
     set_output_name = "*_output"
-    set_output = cmds.ls(set_output_name)
+    set_output = cmds.ls(set_output_name, sets=True)
     obj_in_set = None
     sets_obj = None
     at_least_one_mesh = False
 
     if set_output:
+
         for selection_set in set_output:
             sets_obj = selection_set
             obj_in_set = cmds.listRelatives(selection_set, allDescendents=True, path=True)
-            for obj in obj_in_set:
-                if is_a_mesh(obj):
-                    at_least_one_mesh = True
-                    break
+            if obj_in_set:
+                for obj in obj_in_set:
+                    if is_a_mesh(obj):
+                        at_least_one_mesh = True
+                        break
 
         set_size = cmds.sets(sets_obj, query=True, size=True)
 
