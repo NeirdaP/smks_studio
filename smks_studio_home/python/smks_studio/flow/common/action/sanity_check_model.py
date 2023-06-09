@@ -172,7 +172,7 @@ def sets_output_content_fnc():
     if set_output:
         for selection_set in set_output:
             sets_obj = selection_set
-            obj_in_set = cmds.listRelatives(selection_set, children=True, path=True)
+            obj_in_set = cmds.listRelatives(selection_set, allDescendents=True, path=True)
             for obj in obj_in_set:
                 if is_a_mesh(obj):
                     at_least_one_mesh = True
@@ -182,10 +182,7 @@ def sets_output_content_fnc():
 
         if set_size >= 1:
             if at_least_one_mesh:
-                return "Valid !\n\n" \
-                        "There is at least one mesh\n" \
-                        "The following objects are present in the set output :\n" \
-                        "{}".format(display_list(obj_in_set))
+                return "Valid !"
             else:
                 return "Warning !\n\n" \
                        "No mesh was found in the set output."
