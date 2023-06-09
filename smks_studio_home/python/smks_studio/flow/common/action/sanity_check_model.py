@@ -175,7 +175,8 @@ def sets_output_content_fnc():
 
         if set_size >= 1:
             if at_least_one_mesh:
-                return "Valid !"
+                return "Valid !\n\n" \
+                       "Set output contain at least one object of type 'mesh'."
             else:
                 return "Warning !\n\n" \
                        "No object of type 'mesh' was found in the set output."
