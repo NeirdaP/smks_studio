@@ -113,8 +113,8 @@ def get_set_output_content(mode: str = "shapes") -> list:
     result = None
     selection_set = cmds.ls("*_output", sets=True)
 
-    transforms = utils.get_shapes_transforms(utils.list_set_content(selection_set))
     shapes = utils.get_shapes(utils.list_set_content(selection_set))
+    transforms = utils.get_shapes_transforms(shapes)
 
     if selection_set:
         if mode == "transforms":
