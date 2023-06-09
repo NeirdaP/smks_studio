@@ -606,6 +606,9 @@ class CreateBurrowProjectAction(CreateProjectAction):
 
     def _init_process(self, project):
         # Initialize with the values given by the user
+        logger = logging.getLogger("kabaret.smks_studio.project")
+        logger.info("Initialize project\nprogress:35")
+        # update_progress("kabaret.smks_studio.project", 35, "Initialize project\nprogress:35")
         project.store.set(self.projects_store.get())
         if self.initialize_project.get():
             project.initialize_project()
@@ -620,6 +623,7 @@ class CreateBurrowProjectAction(CreateProjectAction):
         project.get_settings().image.width.set(self.width.get())
         project.get_settings().image.height.set(self.height.get())
         project.admin.home_settings.thumbnail.set(self.thumbnail.get())
+        logger.info("End of initialization\nprogress:100")
         # Define the user as project user
         current_user = self.root().session().cmds.Flow.current_user()
         self.root().session().cmds.Flow.assign_user_project(
@@ -634,16 +638,19 @@ class CreateBurrowProjectAction(CreateProjectAction):
         if button == self.CANCEL:
             return
 
+        logger = logging.getLogger("kabaret.smks_studio.project")
         flow_actor = self.root().flow_actor
         flow_actor.create_project(
             self.project_name.get(),
             self.project_type.get()
         )
-        self._projects.touch()
+        logger.info("Creation project\nprogress:15")
 
+        self._projects.touch()
         project = self.get_new_project()
         self._thread = threading.Thread(target=self._init_process, args=[project])
         self._thread.start()
+
 
     # wait for thread
     def wait_for_fred(self):
