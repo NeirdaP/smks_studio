@@ -115,19 +115,23 @@ def get_set_output_content(mode: str = "shapes") -> list:
     shapes_in_scene = list()
 
     for obj in obj_in_scene:
-        if cmds.listRelatives(obj, shapes=True) is not None and \
-                cmds.sets(obj, isMember=selection_set[0]):
-            shape_path = "{obj}|{shape}".format(
-                obj=obj,
-                shape=cmds.listRelatives(obj, shapes=True)[0]
-            )
-            if cmds.listConnections(shape_path, connections=True) is not None:
-                shapes_in_scene.append(shape_path)
+        if selection_set:
+            if cmds.listRelatives(obj, type="mesh") is not None and \
+                    cmds.sets(obj, isMember=selection_set[0]):
+                shape_path = "{obj}|{shape}".format(
+                    obj=obj,
+                    shape=cmds.listRelatives(obj, type="mesh")[0]
+                )
+                if cmds.listConnections(shape_path, connections=True) is not None:
+                    shapes_in_scene.append(shape_path)
 
-    if mode == "transforms":
-        result = [obj for obj in obj_in_scene if cmds.sets(obj, isMember=selection_set[0])]
-    elif mode == "shapes":
-        result = shapes_in_scene
+    if selection_set:
+        if mode == "transforms":
+            result = [obj for obj in obj_in_scene if cmds.sets(obj, isMember=selection_set[0])]
+        elif mode == "shapes":
+            result = shapes_in_scene
+    else:
+        result = ["Error"]
 
     return result
 
@@ -150,7 +154,7 @@ def sets_output_fnc():
 def is_a_mesh(name):
     all_mesh = cmds.ls(type="mesh")
     for mesh in all_mesh:
-        if name + "Shape" == mesh:
+        if name == mesh:
             return True
     return False
 
@@ -187,6 +191,8 @@ def sets_output_content_fnc():
                        "There is not at least one mesh\n"
         else:
             return "Warning !\n\n{} set output is empty.".format(sets_obj)
+    else:
+        return "Error : not set output find"
 
 
 def homonyms_fnc():
@@ -198,6 +204,9 @@ def homonyms_fnc():
     duplicated = dict()
 
     homonyms_set = new_set("check_homonyms")
+
+    if "Error" in obj_in_set:
+        return "Error : not set output find"
 
     for node in obj_in_set:
         if node.find("|") != -1:
@@ -500,7 +509,7 @@ def root_group_fnc():
     Check existence of a unique root group.
     Group must be not empty and correctly named.
     """
-    root_group_name = "*_root_grp"
+    root_group_name = "rig_root_grp"
     selection = cmds.ls(root_group_name)
     roots = list_root()
     if selection is not None and not selection:
