@@ -112,30 +112,9 @@ def get_set_output_content(mode: str = "shapes") -> list:
     """
     result = None
     selection_set = cmds.ls("*_output", sets=True)
-    # obj_in_scene = cmds.ls(transforms=True, long=True)
-    # shapes_in_scene = list()
 
-    shapes = utils.get_shapes(utils.list_set_content(selection_set))
     transforms = utils.get_shapes_transforms(utils.list_set_content(selection_set))
-
-    # for obj in obj_in_scene:
-    #     if selection_set:
-    #         if cmds.listRelatives(obj, type="mesh") is not None and \
-    #                 cmds.sets(obj, isMember=selection_set[0]):
-    #             shape_path = "{obj}|{shape}".format(
-    #                 obj=obj,
-    #                 shape=cmds.listRelatives(obj, type="mesh")[0]
-    #             )
-    #             if cmds.listConnections(shape_path, connections=True) is not None:
-    #                 shapes_in_scene.append(shape_path)
-
-    # if selection_set:
-    #     if mode == "transforms":
-    #         result = [obj for obj in obj_in_scene if cmds.sets(obj, isMember=selection_set[0])]
-    #     elif mode == "shapes":
-    #         result = shapes_in_scene
-    # else:
-    #     result = ["Error"]
+    shapes = utils.get_shapes(utils.list_set_content(selection_set))
 
     if selection_set:
         if mode == "transforms":
@@ -197,7 +176,7 @@ def sets_output_content_fnc():
                 return "Valid !"
             else:
                 return "Warning !\n\n" \
-                       "No mesh was found in the set output."
+                       "No object of type 'mesh' was found in the set output."
         else:
             return "Warning !\n\n{} set output is empty.".format(sets_obj)
     else:
