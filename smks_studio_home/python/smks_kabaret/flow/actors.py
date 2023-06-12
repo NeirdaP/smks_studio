@@ -604,6 +604,15 @@ class CreateBurrowProjectAction(CreateProjectAction):
         flow = self.root().flow_actor
         return flow.get_project_root(self.project_name.get()).project()
 
+    def _add_new_asset(self, project):
+        from smks_studio.flow.burrow.project.asset.role import AssetRoleSettings
+        from smks_studio.flow.burrow.project.asset import PropTask
+        project.assets.add_task.task_type.set(PropTask.TYPENAME)
+        project.assets.add_task.task_name.set("Asset_Test")
+        project.assets.add_task.role.set(AssetRoleSettings.keys()[0])
+        project.assets.add_task.connect_to_prod_tracker.set(False)
+        project.assets.add_task.run(project.assets.add_task.OK)
+
     def _init_process(self, project):
         # Initialize with the values given by the user
         logger = logging.getLogger("kabaret.smks_studio.project")
@@ -623,6 +632,8 @@ class CreateBurrowProjectAction(CreateProjectAction):
         project.get_settings().image.width.set(self.width.get())
         project.get_settings().image.height.set(self.height.get())
         project.admin.home_settings.thumbnail.set(self.thumbnail.get())
+        logger.info("Creation new asset\nprogress:90")
+        self.add_new_asset(project)
         logger.info("End of initialization\nprogress:100")
         # Define the user as project user
         current_user = self.root().session().cmds.Flow.current_user()
