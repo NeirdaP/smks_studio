@@ -347,7 +347,10 @@ class SanityTreeList(QtWidgets.QWidget):
                 for check_name, check_info in check.items():
                     check_item = QtWidgets.QTreeWidgetItem(category_item, [check_name])
                     check_item.setFont(0, UIFonts.check_font)
-                    check_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
+                    if check_name != "Triangles" and check_name != "N-Gons" and check_name != "Stars":
+                        check_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
+                    else:
+                        check_item.setCheckState(0, QtCore.Qt.CheckState.Unchecked)
 
                     check_item.description_log = check_info[1]
                     check_item.return_log = None
