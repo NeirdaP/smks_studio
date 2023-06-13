@@ -875,6 +875,65 @@ class UpdateInputsAction(SmksAction):
         logger.info("Update Ended")
 
 
+class ExportToPainter(SmksAction):
+    ICON = "substance_painter"
+    _context = flow.Parent()
+    _work = flow.Parent(2)
+
+    def run(self, button):
+        from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
+        import maya.cmds as cmds
+        import maya.mel as mel
+        import subprocess
+        import time
+        import os
+
+        cmds.loadPlugin('fbxmaya.mll')
+
+        task = self._work.get_task()
+        asset = self._work.get_task().get_asset()
+        print(asset.name(), task.name())
+
+        export_path = r"{root}\{asset_name}\{task_name}\{version}\{asset_name}_{task_name}_{version}.fbx".format(
+            root=os.path.expanduser('~'),
+            asset_name=asset.name(),
+            task_name=task.name(),
+            version=None
+        )
+        print(export_path)
+
+        obj_to_export = []
+        selection = set(cmds.ls(selection=True, long=True))
+        intermediates = set(cmds.ls(cmds.listRelatives(selection, children=True, path=True), intermediateObjects=True))
+        obj_selected = selection - intermediates
+
+        if selection:
+            for item in obj_selected:
+                if cmds.objectType(cmds.listRelatives(item, children=True, path=True)[0], isType="mesh"):
+                    obj_to_export.append(item)
+                else:
+                    cmds.error("'{}' isn't a mesh.\nPlease, select an valid object !".format(item))
+        else:
+            cmds.error("Nothing selected.\nPlease, select at least one object.")
+
+        cmds.select(obj_to_export, replace=True)
+
+        mel.eval('FBXExport -f "{}" -s'.format(export_path.replace("\\", "/")))
+        print("Object exported successfully !")
+
+        texturing = asset.get_task_of_type(TexturingTask, create=True)
+        work = texturing.get_default_work(create=True)
+        work.initialize(do_publish=True)
+        work.open.run(self.OK)
+
+        process = subprocess.Popen(["Adobe Substance 3D Painter", "--mesh", export_path])
+        print("Substance Painter project created successfully !")
+
+        time.sleep(2)
+        if process.poll() is not None:
+            print("The program ended with code", process.poll())
+
+
 class MayaContext(SmksObject):
     _work = flow.Parent()
 

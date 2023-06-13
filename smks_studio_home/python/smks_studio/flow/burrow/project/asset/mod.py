@@ -13,7 +13,7 @@ from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import AddToModOutputAction, RemoveFromModOutputAction, \
-    SanityChecksModAction, AddSubstanceOutputAction, RemoveFromSmoothedModOutput
+    SanityChecksModAction, AddSubstanceOutputAction, RemoveFromSmoothedModOutput, ExportToPainter
 from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
@@ -390,47 +390,6 @@ class ExportSubstanceOutputsAction(SmksAction):
             output.do_publish("", True)
         maya_utils.cmds.undoInfo(closeChunk=True)
         maya_utils.cmds.undo()
-
-
-class ExportToPainter(SmksAction):
-    ICON = "substance_painter"
-    _context = flow.Parent()
-    _work = flow.Parent(2)
-
-    def run(self, button):
-        import maya.cmds as cmds
-        import maya.mel as mel
-        import subprocess
-        import time
-
-        cmds.loadPlugin('fbxmaya.mll')
-
-        export_path = r"C:\system\profiles\sleprat\Desktop\test\toto.fbx"
-        obj_to_export = []
-        selection = set(cmds.ls(selection=True, long=True))
-        intermediates = set(cmds.ls(cmds.listRelatives(selection, children=True, path=True), intermediateObjects=True))
-        obj_selected = selection - intermediates
-
-        if selection:
-            for item in obj_selected:
-                if cmds.objectType(cmds.listRelatives(item, children=True, path=True)[0], isType="mesh"):
-                    obj_to_export.append(item)
-                else:
-                    cmds.error("'{}' isn't a mesh.\nPlease, select an valid object !".format(item))
-        else:
-            cmds.error("Nothing selected.\nPlease, select at least one object.")
-
-        cmds.select(obj_to_export, replace=True)
-
-        mel.eval('FBXExport -f "{}" -s'.format(export_path.replace("\\", "/")))
-        print("Object exported successfully !")
-
-        process = subprocess.Popen(["Adobe Substance 3D Painter", "--mesh", export_path])
-        print("Substance Painter project created successfully !")
-
-        time.sleep(2)
-        if process.poll() is not None:
-            print("The program ended with code", process.poll())
 
 
 class MayaModContext(MayaWorkContext):
