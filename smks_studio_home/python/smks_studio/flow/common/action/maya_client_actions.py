@@ -892,46 +892,51 @@ class ExportToPainter(SmksAction):
 
         task = self._work.get_task()
         asset = self._work.get_task().get_asset()
-        print(asset.name(), task.name())
 
-        export_path = r"{root}\{asset_name}\{task_name}\{version}\{asset_name}_{task_name}_{version}.fbx".format(
+        export_path = "{root}/{asset_name}/{task_name}/v{version}/".format(
             root=os.path.expanduser('~'),
             asset_name=asset.name(),
             task_name=task.name(),
-            version=None
+            version="1".zfill(3)
         )
-        print(export_path)
+        full_path = "{base_path}/{asset_name}_{task_name}_v{version}.fbx".format(
+            base_path=export_path,
+            asset_name=asset.name(),
+            task_name=task.name(),
+            version="1".zfill(3)
+        )
+        os.makedirs(export_path, exist_ok=True)
 
-        obj_to_export = []
         selection = set(cmds.ls(selection=True, long=True))
         intermediates = set(cmds.ls(cmds.listRelatives(selection, children=True, path=True), intermediateObjects=True))
         obj_selected = selection - intermediates
 
         if selection:
+            obj_to_export = []
             for item in obj_selected:
                 if cmds.objectType(cmds.listRelatives(item, children=True, path=True)[0], isType="mesh"):
                     obj_to_export.append(item)
                 else:
                     cmds.error("'{}' isn't a mesh.\nPlease, select an valid object !".format(item))
+
+            cmds.select(obj_to_export, replace=True)
+
+            mel.eval('FBXExport -f "{}" -s'.format(full_path))
+            print("Object exported successfully !")
+
+            process = subprocess.Popen(["Adobe Substance 3D Painter", "--mesh", full_path])
+            print("Substance Painter project created successfully !")
+            print("Opening project...")
+
+            time.sleep(2)
+            if process.poll() is not None:
+                print("The program ended with code", process.poll())
+
+            texturing = asset.get_task_of_type(TexturingTask, create=True)
+            working_task = texturing.get_default_work(create=True)
+
         else:
             cmds.error("Nothing selected.\nPlease, select at least one object.")
-
-        cmds.select(obj_to_export, replace=True)
-
-        mel.eval('FBXExport -f "{}" -s'.format(export_path.replace("\\", "/")))
-        print("Object exported successfully !")
-
-        texturing = asset.get_task_of_type(TexturingTask, create=True)
-        work = texturing.get_default_work(create=True)
-        work.initialize(do_publish=True)
-        work.open.run(self.OK)
-
-        process = subprocess.Popen(["Adobe Substance 3D Painter", "--mesh", export_path])
-        print("Substance Painter project created successfully !")
-
-        time.sleep(2)
-        if process.poll() is not None:
-            print("The program ended with code", process.poll())
 
 
 class MayaContext(SmksObject):
