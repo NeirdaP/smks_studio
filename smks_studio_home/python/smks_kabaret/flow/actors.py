@@ -605,13 +605,39 @@ class CreateBurrowProjectAction(CreateProjectAction):
         return flow.get_project_root(self.project_name.get()).project()
 
     def _add_new_asset(self, project):
+
         from smks_studio.flow.burrow.project.asset.role import AssetRoleSettings
         from smks_studio.flow.burrow.project.asset import PropTask
+        from smks_studio.flow.burrow.project.asset import ModTask
+        from smks_studio.flow.burrow.project.asset import RigTask
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
+
         project.assets.add_task.task_type.set(PropTask.TYPENAME)
-        project.assets.add_task.task_name.set("Asset_Test")
-        project.assets.add_task.role.set(AssetRoleSettings.keys()[0])
+        project.assets.add_task.task_name.set("test")
+        project.assets.add_task.role.set(list(AssetRoleSettings.keys())[0])
         project.assets.add_task.connect_to_prod_tracker.set(False)
         project.assets.add_task.run(project.assets.add_task.OK)
+
+        asset = project.assets.get_mapped("test")
+        asset.get_task_of_type(task_type=ModTask, create=True)
+        asset.get_task_of_type(task_type=RigTask, create=True)
+        asset.get_task_of_type(task_type=MayaShadingTask, create=True)
+
+    def _add_new_shot(self, project):
+        from smks_studio.flow.burrow.project.shot.film import FilmTypeChoice
+        from kabaret.flow.values import ChoiceValue
+        from smks_studio.flow.common.task.tasks import TaskTypes
+        project.films.create_film.film_type.set(FilmTypeChoice.DEFAULT)
+        project.films.create_film.film_name.set("TEST")
+        project.films.create_film.run(project.films.create_film.OK)
+        film = project.films.get_mapped("TEST")
+        film.sequences.create_sequence.sequence_name.set("SEQ001")
+        film.sequences.create_sequence.connect_to_prod_tracker.set(False)
+        film.sequences.create_sequence.run(film.sequences.create_sequence.OK)
+        sequence = film.sequences.get_mapped("SEQ001")
+        sequence.shots.add_task.task_name.set("SH0010")
+        sequence.shots.add_task.connect_to_prod_tracker.set(False)
+        sequence.shots.add_task.run(sequence.shots.add_task.OK)
 
     def _init_process(self, project):
         # Initialize with the values given by the user
@@ -632,14 +658,19 @@ class CreateBurrowProjectAction(CreateProjectAction):
         project.get_settings().image.width.set(self.width.get())
         project.get_settings().image.height.set(self.height.get())
         project.admin.home_settings.thumbnail.set(self.thumbnail.get())
+        logger.info("Creation new asset\nprogress:80")
+        self._add_new_asset(project)
         logger.info("Creation new asset\nprogress:90")
-        self.add_new_asset(project)
+        self._add_new_shot(project)
         logger.info("End of initialization\nprogress:100")
         # Define the user as project user
-        current_user = self.root().session().cmds.Flow.current_user()
-        self.root().session().cmds.Flow.assign_user_project(
-            current_user['name'], self._project.name()
-        )
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+            self.root().session().cmds.Flow.assign_user_project(
+                current_user['name'], self._project.name()
+            )
+        except AttributeError:
+            return False
 
     def get_buttons(self):
         self.message.set("Create a new Project of type \"Burrow\"")
@@ -661,7 +692,6 @@ class CreateBurrowProjectAction(CreateProjectAction):
         project = self.get_new_project()
         self._thread = threading.Thread(target=self._init_process, args=[project])
         self._thread.start()
-
 
     # wait for thread
     def wait_for_fred(self):
