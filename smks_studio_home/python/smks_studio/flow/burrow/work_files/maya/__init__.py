@@ -274,8 +274,13 @@ class MayaWork(Work):
     def get_environment_namespace(self):
         return self._task.get_environment_namespace()
 
-    with flow.group("Special"):
-        repath_jobs = flow.Child(RepathTexturesGroup)
+    @classmethod
+    def get_main_output_set_name_from_asset(cls, asset_name):
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
+        return "{}{}".format(asset_name, MayaModAlembic.SET_SUFFIX)
+
+    def get_main_output_set_name(self):
+        return self.get_main_output_set_name_from_asset(self._task.get_entity().name())
 
     def _injection_provider(self, slot_name, default_type):
         return _MayaWorkScene

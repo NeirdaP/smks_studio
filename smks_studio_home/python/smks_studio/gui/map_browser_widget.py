@@ -145,10 +145,12 @@ class ItemButton(QtWidgets.QPushButton, _WithMenu):
         self.setLayout(layout)
 
         style = info.get('_style', {})
-        icon = style.get('icon')
-        thumbnail = None
+        icon = style.get("icon")
+        thumbnail = style.get("thumbnail")
+        if thumbnail and not os.path.isfile(thumbnail):
+            thumbnail = ""
 
-        if icon:
+        if not thumbnail and icon:
             if isinstance(icon, basestring):
                 icon_ref = ('icons.flow', icon)
             else:
@@ -169,7 +171,7 @@ class ItemButton(QtWidgets.QPushButton, _WithMenu):
                     color = "rgb(%s,%s,%s)" % background
                 break
 
-        if not thumbnail or not os.path.isfile(thumbnail):
+        if not thumbnail:
             self.thumbnail = self.get_missing_pixmap()
         else:
             cached = Cache.get(os.path.basename(thumbnail))
@@ -223,10 +225,11 @@ class ItemButton(QtWidgets.QPushButton, _WithMenu):
         if h > self.height() * 0.25:
             h = self.height() * 0.25
             w = h * orig_size.width() / orig_size.height()
-        self.scaled_thumbnail = self.thumbnail.scaled(w, h,  QtCore.Qt.IgnoreAspectRatio,
-                                                      QtCore.Qt.SmoothTransformation)
-        self.thumbnail_lbl.setPixmap(self.scaled_thumbnail)
-        self.thumbnail_lbl.setFixedSize(self.scaled_thumbnail.size())
+        if self.thumbnail.width() / self.thumbnail.height() < 1.2:
+            self.scaled_thumbnail = self.thumbnail.scaled(w, h,  QtCore.Qt.IgnoreAspectRatio,
+                                                          QtCore.Qt.SmoothTransformation)
+            self.thumbnail_lbl.setPixmap(self.scaled_thumbnail)
+            self.thumbnail_lbl.setFixedSize(self.scaled_thumbnail.size())
         super(ItemButton, self).resizeEvent(event)
 
     def show_action_dialog(self, action_oid):
@@ -349,14 +352,65 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
         contents.setContentsMargins(0, 0, 0, 0)
         content_layout = QtWidgets.QVBoxLayout()
         contents.setContentsMargins(0, 0, 0, 0)
-        content_layout.addWidget(self._filter_edit)
+
+        actions_layout = QtWidgets.QHBoxLayout()
+
+        for action in self.get_actions():
+            button = QtWidgets.QToolButton(self)
+            button.setIcon(action.icon())
+            button.setToolTip(action.text())
+            button.clicked.connect(action.trigger)
+            actions_layout.addWidget(button)
+            button.setStyleSheet("QToolButton { border: 1px solid palette(dark)}")
+
+        header_layout = QtWidgets.QHBoxLayout()
+        header_layout.addLayout(actions_layout, 20)
+        header_layout.addStretch(20)
+        header_layout.addWidget(self._filter_edit, 40)
+
+        content_layout.addLayout(header_layout)
         content_layout.addWidget(area)
         contents.setLayout(content_layout)
-
         self.refresh_content()
 
         main_layout.addWidget(self.types_menu)
         main_layout.addWidget(contents)
+
+    def get_actions(self):
+        if self.actions():
+            return self.actions()
+        relations, mapped_names = self.session.cmds.Flow.ls(
+            self.oid,
+            show_hidden=False,
+            context='Flow.details'
+        )
+
+        result = []
+
+        for (child_oid, name, relation_type, is_action, is_map, ui_config) in relations:
+            if is_action:
+                text = ui_config.get('label')
+                if text is None:
+                    text = ' '.join(name.split('_'))
+                    text = text.title()
+                action = QtWidgets.QAction(text, self)
+                self.addAction(action)
+                icon = ui_config.get('icon', 'object')
+                if icon:
+                    icon = icon if not isinstance(icon, basestring) else ('icons.flow', icon)
+                    try:
+                        icon = resources.get_icon(icon, self)
+                    except resources.NotFoundError:
+                        pass
+                    else:
+                        action.setIcon(icon)
+                tooltip = ui_config.get('tooltip')
+                if tooltip:
+                    action.setToolTip(tooltip)
+                    action.setStatusTip(tooltip)
+                action.triggered.connect(functools.partial(self.page.show_action_dialog, child_oid))
+                result.append(action)
+        return result
 
     def change_current_status(self, label):
         if self.current_status:
@@ -372,7 +426,10 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
     def update_buttons_visibility(self):
         filter = self._filter_edit.text().lower()
 
-        current_status = self.current_status.text()
+        if not self.current_status:
+            current_status = "All"
+        else:
+            current_status = self.current_status.text()
         for status, buttons in self._buttons.items():
             visible = current_status == "All" or current_status in status
             for button in buttons:
@@ -426,6 +483,9 @@ class MapBrowserPage(CustomPageWidget, _WithMenu):
 
             m_layout.addStretch()
             self.current_status = labels[0]
+            self.types_menu.setVisible(True)
+        else:
+            self.types_menu.setVisible(False)
 
         self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self.on_context_menu)

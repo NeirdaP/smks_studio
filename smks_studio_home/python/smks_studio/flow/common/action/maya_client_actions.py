@@ -792,9 +792,27 @@ class OpenLibraryBrowserAction(flow.Action):
 
 class MayaSupaSaveClientAction(SupaSaveClientAction):
 
+    make_thumbnail = flow.BoolParam(False).ui(tooltip="Take an auto snapshot from viewport")
+
     def _save_before_publish(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         maya_utils.save_scene()
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        if button == self.CANCEL:
+            return
+
+        if self.make_thumbnail.get():
+            scene_path = maya_utils.current_scene_path()
+            thumbnail_file = os.path.join(
+                os.path.dirname(scene_path),
+                ".thumbnail", os.path.basename(scene_path)
+            )
+            thumbnail_file = maya_utils.take_snapshot(thumbnail_file)
+            self._task.set_thumbnail(thumbnail_file)
+        return super(MayaSupaSaveClientAction, self).run(button)
 
 
 class SetStatusToWipAction(SmksAction):

@@ -1,3 +1,5 @@
+import logging
+
 from kabaret import flow
 
 from ..jobs import RenderJobs
@@ -14,7 +16,7 @@ class CameraValue(SettingChoiceValue):
     """
 
     def choices(self):
-        cameras = self.get_dispatcher_group().get_task().maya_camera_names.get()
+        cameras = self.get_dispatcher_group().get_maya_camera_names()
         if cameras:
             if not isinstance(cameras, list):
                 cameras = [cameras]
@@ -47,15 +49,17 @@ class RenderLayersChoices(flow.values.MultiChoiceValue):
     def choices(self):
         if self.render_layers is None:
             try:
-                self.render_layers = self.get_dispatcher_group().get_task().maya_render_layers.get()
-            except AttributeError:
-                pass
+                self.render_layers = self.get_dispatcher_group().get_maya_render_layers()
+            except AttributeError as e:
+                logger = logging.getLogger("kabaret.smks_studio.submit")
+                logger.warning("Cannot find render layers !\n{}".format(e))
+                self.render_layers = dict()
             if not self.get():
                 self.set(self.render_layers)
         return list(self.render_layers.keys())
     
     def get(self):
-        return list(super().get())
+        return super(RenderLayersChoices, self).get() or []
 
     def resolved(self):
         if self.render_layers is None:
@@ -97,17 +101,23 @@ class MayaRenderSubmitGroup(DispatcherSubmitGroup):
     def get_dispatcher_group(self):
         return self
 
+    def get_maya_render_layers(self):
+        return self.get_task().maya_render_layers.get()
+
+    def get_maya_camera_names(self):
+        return self.get_task().maya_camera_names.get()
+
     def get_settings(self):
         return self.submit
 
-    def get_shot_settings(self):
-        return self.get_shot().get_settings()
+    def get_entity_settings(self):
+        return self.get_entity().get_settings()
 
     def get_image_settings(self):
-        return self.get_shot().get_settings().image
+        return self.get_entity().get_settings().image
 
-    def get_shot(self):
-        return self.get_task().get_shot()
+    def get_entity(self):
+        return self.get_task().get_entity()
 
     def _submit_job(
             self, dispatcher, project_name, project_tools_path, dept, scene_object,

@@ -442,7 +442,9 @@ def show_kabaret_context(*args):
     session = _SESSION
     if not _SESSION:
         install_kabaret_ui_client()
-    _SESSION.cmds.Flow.ls(os.environ['KABARET_ENVIRONMENT_OID'], context='Flow.details')
+
+    oid = os.environ.get('KABARET_ENVIRONMENT_OID') or "/Home"
+    _SESSION.cmds.Flow.ls(oid, context='Flow.details')
     view = session.find_view(FlowView.view_type_name(), create=True)
     if view:
         view.show()

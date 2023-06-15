@@ -3,10 +3,16 @@ This module give several functions to manipulate Maya scene. These functions are
 """
 import contextlib
 import datetime
+import fnmatch
+import glob
 import logging
 import os
 import re
 import tempfile
+
+import six
+from six import string_types as basestring
+
 from math import floor
 from collections import defaultdict
 
@@ -46,7 +52,7 @@ def print_message(*args):
 
 
 @contextlib.contextmanager
-def tempory_context():
+def temporary_context():
     """
     Makes all instructions within the context (in the "with" instruction) temporary
     --> It stores these instructions in an undo context and undo it at the end
@@ -453,6 +459,10 @@ def rename_current_scene(scene_path, messager):
 
 def current_scene_name():
     return os.path.basename(cmds.file(q=True, sn=True))
+
+
+def current_scene_path():
+    return cmds.file(q=True, sn=True)
 
 
 def save_scene(scene_filename='', messager=None):
@@ -2957,7 +2967,7 @@ def get_cameras(name, type="camera"):
 
 
 def get_user_cameras():
-    cameras = cmds.ls("::*", type="camera")
+    cameras = cmds.ls(cameras=True)
     return [camera for camera in cameras
             if cmds.listRelatives(camera, p=True)[0] not in ('front', 'persp', 'side', 'top')]
 
@@ -3430,6 +3440,30 @@ def clean_maya_covid():
                 fp.writelines(user_content)
 
 
+def take_snapshot(file_path):
+    frame = cmds.currentTime(q=True)
+    path = cmds.playblast(
+        format="image",
+        filename=file_path,
+        clearCache=1,
+        startTime=frame, endTime=frame,
+        viewer=0,
+        showOrnaments=0,
+        offScreen=True,
+        fp=4,
+        w=910, h=512,
+        percent=100,
+        compression="png",
+        quality=100
+    )
+    basename = os.path.basename(file_path)
+    matcher = re.compile(r"{}.\w+.png".format(basename))
+    for p in os.listdir(os.path.dirname(path)):
+        if matcher.match(p):
+            return os.path.join(os.path.dirname(file_path), p)
+    raise RuntimeError("Cannot find the created blast")
+
+
 def check_histories(objects=None):
     cleaned = []
     if objects:
@@ -3479,3 +3513,15 @@ def find_homonyms(objects=None):
         if '|' in transform:
             homonyms.append(transform)
     return homonyms
+
+
+def show_only(patterns):
+    if isinstance(patterns, basestring):
+        patterns = [patterns]
+
+    objects = cmds.ls(patterns, long=True)
+    connected = cmds.listHistory(objects, allConnections=True) + cmds.listRelatives(objects, allParents=True)
+
+    cmds.select(cmds.ls(connected + objects, type="transform"), r=True, visible=True)
+    cmds.select(cmds.ls(type="transform"), toggle=True)
+    cmds.hide()

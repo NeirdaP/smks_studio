@@ -5,7 +5,7 @@ Synopsis:
     have a as_dict() method)
 
     Implement all the needed methods in your DispatcherSubmitGroup() subclass:
-        get_settings(), get_shot(), get_render_file_object(), get_output_folder_object(),
+        get_settings(), get_entity(), get_render_file_object(), get_output_folder_object(),
         get_dept(), and _submit_job()
     The _submit_job must use the dispatcher passed as argument to submit a job
     and return the jobId.
@@ -194,8 +194,8 @@ class MontageValue(SettingValue):
     def get_montage(self):
         return self.get_dispatcher_group().get_montage()
 
-    def get_shot_settings(self):
-        return self.get_dispatcher_group().get_shot_settings()
+    def get_entity_settings(self):
+        return self.get_dispatcher_group().get_entity_settings()
 
     def get_montage_value(self, montage):
         raise NotImplementedError()
@@ -445,7 +445,7 @@ class JobSettingsGroup(DispatcherSettingsGroup):
     Settings which indicate to the dispatcher how to manage the job
     """
 
-    pool = flow.Param(["SUPAFARM"], PoolValue)
+    pool = flow.Param(["arnold"], PoolValue)
     priority = flow.Param(1, PriorityValue)
     packet_size = flow.Param(5, PacketSizeValue)
     paused = flow.Param(True, PausedValue).ui(editor="bool")
@@ -511,18 +511,24 @@ class OpenDispatcher(SmksAction):
 
 class DoPublishValue(flow.values.BoolValue):
     _work = flow.Parent(3)
+    _submit_group = flow.Parent(2)  # type: DispatcherSubmitGroup
+
+    def get_render_file_object(self):
+        return self._submit_group.get_render_file_object()
 
     def get(self):
         vs_system = self.root().project().versioning_system()
-        if not self._work.file.can_publish()[0] and vs_system.is_validated(self._work.file):
+        render_file = self._submit_group.get_render_file_object()
+        if not render_file.can_publish()[0] and vs_system.is_validated(render_file):
             return False
-        return super().get()
+        return super(DoPublishValue, self).get()
 
     def _fill_ui(self, ui):
         vs_system = self.root().project().versioning_system()
-        ui["tooltip"] = "Publish and validate {} last save before submitting".format(
-            self._work.file.path_basename())
-        if not self._work.file.can_publish()[0] and vs_system.is_validated(self._work.file):
+        render_file = self._submit_group.get_render_file_object()
+
+        ui["tooltip"] = "Publish and validate {} last save before submitting".format(render_file.path_basename())
+        if not render_file.can_publish()[0] and vs_system.is_validated(render_file):
             ui["editable"] = False
             ui["tooltip"] += "\nIt's already published and validated"
 
@@ -734,7 +740,7 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         """
         return []
 
-    def get_shot(self):
+    def get_entity(self):
         """
         Must return the instance of the Shot owning the task to render.
         """
@@ -747,10 +753,10 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         raise NotImplementedError()
 
     def get_montage(self):
-        return self.get_shot().get_montage()
+        return self.get_entity().get_montage()
 
-    def get_shot_settings(self):
-        return self.get_shot().get_settings()
+    def get_entity_settings(self):
+        return self.get_entity().get_settings()
 
     def get_render_file_object(self):
         """

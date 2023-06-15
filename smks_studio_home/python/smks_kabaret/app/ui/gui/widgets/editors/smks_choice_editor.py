@@ -115,6 +115,8 @@ class SmksChoiceEditor(ChoiceValueEditor):
                 self.setPlaceholderText(options.get("placeholder"))
             except AttributeError:  # Qt compatibility
                 self._placeholder = options.get("placeholder")
+        if options.get("tooltip"):
+            self.setToolTip(options.get("tooltip"))
 
     def _show_applied(self):
         super(SmksChoiceEditor, self)._show_applied()

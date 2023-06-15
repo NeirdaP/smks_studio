@@ -3,10 +3,11 @@
 # """
 import logging
 import os
+import threading
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_kabaret.flow import indexed_relation
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
@@ -15,13 +16,15 @@ from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import AddToModOutputAction, RemoveFromModOutputAction, \
     SanityChecksModAction, AddSubstanceOutputAction, RemoveFromSmoothedModOutput
 from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext
+from smks_studio.flow.common.dispatcher.submit.maya_submit import SubmitMayaRenderAction, MayaRenderSubmitGroup
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
-from .asset_task import AssetProductTask, AssetInputs
+from .asset_task import AssetProductTask, AssetInputs, AssetDispatcherTask
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_kabaret.values.choices import SmksMultiChoice
+from ...work_files.shading import MayaRenderSetChoice
 
 
 class ModProduct(MayaProduct):
@@ -392,12 +395,88 @@ class ExportSubstanceOutputsAction(SmksAction):
         maya_utils.cmds.undo()
 
 
+class SendTurnAction(SmksAction):
+
+    ICON = "turn"
+
+    _mod = flow.Parent(2)
+    _task = flow.Parent(4)  # type: ModTask
+
+    DEFAULT_MESSAGE = "Create turn and send it to deadline"
+
+    render_set = flow.Param("", MayaRenderSetChoice).ui(placeholder="If empty, the default set will be used")
+    override_existing = flow.BoolParam(False).ui(
+        tooltip="If checked, the turn scene will be reinitialized, otherwise it update the existing scene"
+    )
+    filling_score = flow.Param(85).ui(
+        tooltip="The amount of presence of the asset in the camera view (in %)"
+    )
+
+    open_turn_scene_when_created = flow.BoolParam(False).ui(
+        tooltip="This will open the turn scene once it has been initialized/updated"
+    )
+    submit_group = SmksRelative(default_type=flow.Object).ui(hidden=True)
+    submit = SmksRelative(default_type=flow.Action).ui(hidden=True)
+
+    def __init__(self, parent, name):
+        super(SendTurnAction, self).__init__(parent, name)
+        self._current_job = None
+        self._current_thread = None
+
+    def get_turn(self):
+        return self._task.turns.get_mapped("intern")
+
+    def get_task(self):
+        return self._task
+
+    def get_child_relative_oid(self, relation):
+        if relation is SendTurnAction.submit_group:
+            return self.get_turn().submit_group.oid()
+        if relation is SendTurnAction.submit:
+            return self.submit_group.submit.oid()
+
+    def wait_n_submit(self):
+        open_at_the_end = self.open_turn_scene_when_created.get()
+        if not self._current_job:
+            return
+        self._current_job.wait()
+        self.submit.run(self.submit.OK)
+        turn = self._task.turns.get_mapped("intern")
+
+        if open_at_the_end:
+            turn.file.maya_edit.run(turn.file.maya_edit.OK)
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        turn = self._task.turns.get_mapped("intern")
+        turn.render_set.set(self.render_set.get_render_set())
+        turn.main_source.set(self._mod)
+        turn.filling_score.set(self.filling_score.get())
+        update = os.path.isfile(turn.file_path()) and not self.override_existing.get()
+        self._current_job = turn.run_build_work_job(update=update, force=True)
+        self._current_thread = threading.Thread(target=self.wait_n_submit)
+        self._current_thread.start()
+
+
 class MayaModContext(MayaWorkContext):
     add_to_mod_output = flow.Child(AddToModOutputAction)
     remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
     add_substance_output = flow.Child(AddSubstanceOutputAction)
     export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
     sanity_checks_mod = flow.Child(SanityChecksModAction)
+    # submit_group = flow.Child(MayaTurnRenderSubmitGroup).ui(hidden=True)
+    # submit = SmksRelative(default_type=flow.Action)
+    submit_turn = flow.Child(SendTurnAction)
+
+    # def get_child_relative_oid(self, relation):
+    #     if relation is MayaModContext.submit:
+    #         return self.submit_group.submit.oid()
+    #     return super(MayaModContext, self).get_child_relative_oid(relation)
+
+    def get_turn(self):
+        return self.get_task().turns.get_mapped("intern")
 
 
 class MayaModWork(MayaWork):
@@ -441,12 +520,12 @@ class ModTaskTracker(TaskTracker):
         return [mod]
 
 
-class ModTask(AssetProductTask):
+class ModTask(AssetDispatcherTask):
     TYPENAME = "Mod"
     TASK_SHORT_TYPE = "MOD"
     ICON = "mod"
     task_tracker = indexed_relation(flow.Child(ModTaskTracker), 1)
-    inputs = copy_child(AssetProductTask.inputs, ModInputs)
+    inputs = copy_child(AssetDispatcherTask.inputs, ModInputs)
 
     @classmethod
     def enabled_casting_actor_types(cls):

@@ -4,10 +4,14 @@ import os
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction, SmksMap, GenericRemoveFromMapAction
+from smks_studio.flow.common.action.maya_client_actions import MayaContext, AddToSelectionSetAction
 from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.file.maya import MayaScene
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.utils.python.string import titlelized
+
+
+SCALE_SELECTION_SET = "scene_scale"
 
 
 class AddRenderSetAction(SmksAction):
@@ -15,22 +19,18 @@ class AddRenderSetAction(SmksAction):
     Add a new render set
     Copy the file into the project global resources location
     """
-
     _render_sets = flow.Parent()
-    render_set_path = flow.StringParam("").ui(editor="path")
 
-    def needs_dialog(self):
-        return True
+    base_file_path = flow.SessionParam("").ui(editor="path")
 
-    def get_buttons(self):
-        self.message.set("Add a new render set.\nIt will copy the file and version it.")
-        return super(AddRenderSetAction, self).get_buttons()
+    DEFAULT_MESSAGE = "Add a new render set, you can use an existing file as base file"
+    OK = "Add"
 
     def run(self, button):
         if button == self.CANCEL:
             return
 
-        file_path = self.render_set_path.get()
+        file_path = self.base_file_path.get()
         filename = os.path.basename(file_path).split(".")[0]
         parent_path = self._render_sets.path()
 
@@ -114,8 +114,21 @@ class BlenderRenderSetMap(RenderSetMap):
     ICON = "blender"
 
 
+class AddtoScaleSet(AddToSelectionSetAction):
+
+    def get_selection_set_name(self):
+        return SCALE_SELECTION_SET
+
+
+class MayaRenderContext(MayaContext):
+    flag_scale_controller = flow.Child(AddtoScaleSet)
+
+
 class MayaRenderSet(MayaScene, RenderSet):
-    pass
+    _context = flow.Child(MayaRenderContext)
+
+    def get_context_node(self):
+        return self._context
 
 
 class MayaRenderSetMap(RenderSetMap):

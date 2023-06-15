@@ -5,7 +5,7 @@ from kabaret import flow
 from smks_kabaret.flow import SmksObject
 from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.burrow.project.asset.role import AssetRoleSettings
-from smks_studio.flow.burrow.work_files.shading import RenderSetChoicesMeta
+from smks_studio.flow.burrow.work_files.shading import MayaRenderSetChoice
 from smks_studio.flow.common.settings import BaseSettings
 from smks_studio.flow.common.settings.image import (
     ImageSettings, ImageExtensionValue, BlenderEngineValue, RenderDeviceValue
@@ -71,40 +71,35 @@ class CompositingSettings(SmksObject):
         return ret
 
 
+class MayaDefaultRenderSet(MayaRenderSetChoice):
+
+    def choices(self):
+        return super(MayaDefaultRenderSet, self).choices()[1:]
+
+
 class ShadingSettings(SmksObject):
     ICON = "settings"
 
-    MAYA_TURN = RenderSetChoicesMeta("MAYA")
-    BLENDER_TURN = RenderSetChoicesMeta("BLENDER")
-
-    SETTINGS = {
-        "maya": {
-            "client": MAYA_TURN,
-            "intern": MAYA_TURN,
-        },
-        "blender": {
-            "client": BLENDER_TURN,
-            "intern": BLENDER_TURN,
-        }
-    }
-
-    default_render_set = convert_dict_to_flow_tree("RenderSetSettings", SETTINGS)
+    maya_turn = flow.Param("", MayaDefaultRenderSet)
+    # BLENDER_TURN = flow.Param("", BlenderRenderSetChoices)
 
     def get_render_set_for(self, name, dcc=None, inherit_from_project=False):
         """
         Returns the appropriate turn scene
         Using project settings, if "client" or "intern"
         """
-        if inherit_from_project:
-            dcc = self.root().project().settings.global_settings.main_dcc.get().lower()
-
-        dcc_render_sets = getattr(self.default_render_set, dcc)
-
-        if hasattr(dcc_render_sets, name):
-            return getattr(dcc_render_sets, name).get()
-        else:
-            # Return intern render set
-            return dcc_render_sets.intern.get()
+        from smks_studio.flow.global_resources import GlobalResourcesProject
+        # TODO: for now, manage only one set
+        turn = self.maya_turn.get()
+        if not turn:
+            try:
+                turn = self.maya_turn.choices()[0]
+            except IndexError:
+                raise RuntimeError(
+                    "There is no available render set\nplease go to {}".format(GlobalResourcesProject.NAME)
+                )
+            self.maya_turn.set(turn)
+        return turn
 
 
 class MayaSettings(SmksObject):
@@ -156,9 +151,10 @@ class NamingConventionChoices(flow.values.ChoiceValue):
         return conventions
 
 
-class DCCChoice(flow.values.ChoiceValue):
+class MainDCCChoice(flow.values.ChoiceValue):
 
-    CHOICES = ["MAYA", "BLENDER"]
+    MAYA, BLENDER = "MAYA", "BLENDER"
+    CHOICES = [MAYA, BLENDER]
     DEFAULT = CHOICES[0]
 
 
@@ -174,7 +170,7 @@ class GlobalSettings(SmksObject):
     ICON = "settings"
 
     naming_convention = flow.Param([], NamingConventionChoices)
-    main_dcc = flow.Param(DCCChoice.DEFAULT, DCCChoice)
+    main_dcc = flow.Param(MainDCCChoice.DEFAULT, MainDCCChoice)
     shots_start_frame = flow.Param(1001)
     bake_start_frame = flow.Param(None)
     bake_samples = flow.IntParam(1)

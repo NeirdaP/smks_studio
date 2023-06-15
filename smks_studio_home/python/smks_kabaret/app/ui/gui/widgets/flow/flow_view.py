@@ -58,6 +58,33 @@ class SmksFlowPage(FlowPage):
         self._load_last_page = False
         self.destroyed.connect(self.store_current_oid)
 
+    def refresh(self):
+        from smks_studio.gui.map_browser_widget import MapBrowserPage
+        oid = self.current_oid()
+        view_title = self.session.cmds.Flow.get_source_display(oid)
+        self.view.set_view_title(view_title)
+
+        self.clear()
+
+        self.nav_oid.update_controls()
+        self.nav_ctrl.update_controls()
+
+        ui = self.session.cmds.Flow.get_object_ui(oid)
+        self.view.set_show_navigation_bar(ui.get('navigation_bar', True))
+        custom_page = ui.get('custom_page')
+        if custom_page:
+            self.custom_page_host.host(oid, custom_page)
+            self.form.hide()
+        elif self.session.cmds.Flow.is_map(oid):
+            custom_page = MapBrowserPage.__module__ + '.' + MapBrowserPage.__name__
+            self.custom_page_host.host(oid, custom_page)
+            self.form.hide()
+        else:
+            self.custom_page_host.unhost()
+            self.form.show()
+            self.form.build_roots(oid)
+
+
     def store_current_oid(self):
         self.settings.setValue("page.oid", self.current_oid())
 
@@ -249,7 +276,7 @@ class SmksDialogPage(SmksFlowPage):
             result = self.session.cmds.Flow.call(action_oid, method_name, [button_text], dict())
         except Exception as e:
             import traceback
-            print(traceback)
+            traceback.print_exc()
             logging.getLogger("kabaret.smks_studio.action").error(str(e))
             return
         result = result or {}

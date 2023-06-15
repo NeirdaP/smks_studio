@@ -291,7 +291,10 @@ class MayaEnvironment(Environment):
                 maya.cmds.loadPlugin(plugin)
         for plugin in self.plugins.mapped_items():
             logger.info("Loading Maya plugin: {}".format(plugin.name()))
-            plugin.install(maya_version)  # We get the maya version
+            try:
+                plugin.install(maya_version)  # We get the maya version
+            except NotImplementedError:
+                logger.warning("Invalid plugin {}".format(plugin.name()))
 
     def empty_file_content(self, filename):
         import datetime

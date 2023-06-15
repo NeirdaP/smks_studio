@@ -290,6 +290,8 @@ class Task(SmksObject, FolderMixin):
     TYPENAME = "Standard"
     TASK_SHORT_TYPE = "STD"
 
+    _entity = flow.Parent(2)
+
     _thumbnail = flow.Child(TaskThumbnail)
 
     status = flow.Param(
@@ -324,6 +326,9 @@ class Task(SmksObject, FolderMixin):
         # self.status.update_from_prod_tracker()
         # self.assigned.update_from_prod_tracker()
         pass
+
+    def get_entity(self):
+        return self._entity
 
     def get_environment_namespace(self):
         return 'Default'

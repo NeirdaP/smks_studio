@@ -21,10 +21,6 @@ class MayaShadingRenderSubmitGroup(MayaRenderSubmitGroup):
     _work = flow.Parent()
 
     def get_render_file_object(self):
-        try:
-            self._work.file.get_direct_read_path()
-        except:
-            raise RuntimeError("Cannot find valid version of %s" % self._work.file.path_basename())
         return self._work.file
 
     def get_task(self):
@@ -55,7 +51,7 @@ class MayaShadingRenderSubmitGroup(MayaRenderSubmitGroup):
         return ""
 
     def get_job_path(self):
-        shot = self.get_shot()
+        shot = self.get_entity()
         path = []
         pack = shot.pack.get()
         if pack:
@@ -85,6 +81,11 @@ class MayaShadingWork(MayaWork):
 
     def get_valid_versions(self):
         return self.file.get_valid_versions()
+
+    @classmethod
+    def get_main_output_set_name_from_asset(cls, asset_name):
+        from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor
+        return "{}{}".format(asset_name, MayaRenderActor.SET_SUFFIX)
 
     def pre_build_work(self):
         self.add_inputs_from_asset(self._asset, self._asset.name())

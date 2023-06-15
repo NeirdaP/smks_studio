@@ -5,6 +5,7 @@ from qtpy import QtWidgets, QtCore
 from kabaret.app.ui.gui.widgets.editors import editor_factory
 from kabaret.app.ui.gui.widgets.main_window import MainWindowManager, MainWindow
 from kabaret.app.ui.gui.styles import StylesManager
+from kabaret.app.session import KabaretSession
 
 from .subtitlebar import SmksTitleBar
 
@@ -16,6 +17,8 @@ class EmptyWidget(QtWidgets.QWidget):
 
 
 class SmksMainWindow(MainWindow):
+
+    window_closed = QtCore.Signal()
 
     def __init__(self, parent=None):
         super(MainWindow, self).__init__(parent)
@@ -29,6 +32,10 @@ class SmksMainWindow(MainWindow):
         self.setStatusBar(self._status_bar)
         self.setAttribute(QtCore.Qt.WA_QuitOnClose)
         # self._middle_space.setVisible(False)
+
+    def closeEvent(self, event):
+        super(SmksMainWindow, self).closeEvent(event)
+        self.window_closed.emit()
 
     def resizeEvent(self, event):
         super(MainWindow, self).resizeEvent(event)
@@ -55,6 +62,11 @@ class SmksWindowManager(MainWindowManager):
         return manager
 
     def __init__(self, session, main_window, embed_mode=False):
+        """
+        :param KabaretSession session:
+        :param SmksMainWindow main_window:
+        :param bool embed_mode:
+        """
         from .editors.path_editor import PathEditor
         from .editors.smks_choice_editor import SmksChoiceEditor
         from .editors.smks_multi_choice_editor import SmksMultiChoiceEditor
@@ -77,6 +89,7 @@ class SmksWindowManager(MainWindowManager):
         self.dialogs = dict()
         self.progress_dialog = None
         self._messages = []
+        self.main_window = main_window  # type: SmksMainWindow
 
         editor_factory().register_editor_type(SmksPythonValueEditor)
         editor_factory().register_editor_type(PathEditor)

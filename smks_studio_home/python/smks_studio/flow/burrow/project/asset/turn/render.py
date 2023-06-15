@@ -3,8 +3,9 @@ from kabaret import flow
 from smks_kabaret.utils import find_closest_parent_of_type
 from smks_studio.flow.burrow.work_files.blender.dispatcher import LayerChoices
 from smks_studio.flow.common.dispatcher.jobs import RenderJobs
-from smks_studio.flow.common.dispatcher.submit import DispatcherSubmitGroup, SubmitAction, DispatcherSettingsGroup, \
-    SubmitVersion
+from smks_studio.flow.common.dispatcher.submit import (
+    DispatcherSubmitGroup, SubmitAction, DispatcherSettingsGroup, SubmitVersion
+)
 from smks_studio.flow.common.dispatcher.submit import ImageSettingsGroup
 from smks_studio.flow.common.dispatcher.submit import JobSettingsGroup
 from smks_studio.flow.common.dispatcher.submit import MontageValue

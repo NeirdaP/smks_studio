@@ -1,4 +1,5 @@
 import functools
+import logging
 import os
 from collections import OrderedDict
 
@@ -178,7 +179,10 @@ class ProjectButton(QtWidgets.QPushButton):
         m.exec_(self.mapToGlobal(pos))
 
     def get_settings_object(self):
-        return self.home_page.get_home().projects_settings.get_project_settings(self.name)
+        try:
+            return self.home_page.get_home().projects_settings.get_project_settings(self.name)
+        except Exception:
+            return dict()
 
     def goto_settings(self):
         settings = self.get_settings_object()
@@ -275,6 +279,8 @@ class SmksButtonHomePage(ButtonHomePage):
         return result
 
     def on_touch_event(self, oid):
+        if not self.oid:
+            return
         if not oid.startswith(self.oid):
             return
         self.refresh_content()
@@ -298,7 +304,11 @@ class SmksButtonHomePage(ButtonHomePage):
 
         for name, info in projects_infos:
             status = info['category']
-            b = SmksProjectButton(self, name, info, button_width, default_thumbnail)
+            try:
+                b = SmksProjectButton(self, name, info, button_width, default_thumbnail)
+            except Exception as e:
+                logging.getLogger("kabaret.smks_studio").error(str(e))
+                continue
             b.setVisible(False)
             if status not in self.project_buttons:
                 self.project_buttons[status] = []

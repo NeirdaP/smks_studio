@@ -26,6 +26,15 @@ class MayaRigWork(MayaWork):
     def get_valid_versions(self):
         return self.file.get_valid_versions()
 
+    @classmethod
+    def get_main_output_set_name_from_asset(cls, asset_name):
+        from smks_studio.flow.burrow.project.asset.rig import MayaPosingOutputAlembic
+        return "{}{}".format(asset_name, MayaPosingOutputAlembic.SET_SUFFIX)
+
+    def get_additional_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic
+        return "{}{}".format(self._task.get_entity().name(), MayaAdditionalOutputAlembic.SET_SUFFIX)
+
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
         mod_task = self.asset.get_task_of_type(ModTask, create=True)

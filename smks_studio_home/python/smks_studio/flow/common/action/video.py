@@ -1354,7 +1354,6 @@ class ConvertVideo(object):
             to_exr = False
             for j, file in enumerate(copied):
                 if os.path.basename(file).startswith(pattern) and is_image(file):
-                    print(current_step, one_step/4, j/file_counts, (j/file_counts) * one_step / 4)
                     logger.info("Converting color {}...\nprogress:{}".format(
                         os.path.basename(file), current_step + (j/file_counts) * one_step / 4
                     ))

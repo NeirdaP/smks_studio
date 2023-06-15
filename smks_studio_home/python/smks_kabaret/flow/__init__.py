@@ -581,7 +581,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
             else:
                 new_buttons.append(self.make_button(button_text=button))
 
-        if len(buttons) > 1:
+        if len(buttons) > 1 and self.ICON != "action":
             ui = dict()
             self._fill_ui(ui)
             icon = ui.get("icon") or self.ICON
@@ -931,13 +931,21 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
                 self._mapped_types.set_key(name, qualified_type_name)
 
     def get_mapped_type(self, mapped_name):
-        return self._mng.qualified_type_name_to_type(self._mapped_types.get_key(mapped_name.replace(' ', "_")))
-
-    def _get_mapped_item_type(self, mapped_name):
+        """
+        new public method to get an item type and keep this method for compatibility with flow.Map
+        To change its behavior, override the get_mapped_type method rather than this one
+        """
         object_qualified_type_name = self._mapped_types.get_key(mapped_name)
         if not object_qualified_type_name:
             return self.mapped_type()
-        return super(SmksMap, self)._get_mapped_item_type(mapped_name)
+        return super(SmksMap, self)._get_mapped_item_type(mapped_name.replace(' ', '_'))
+
+    def _get_mapped_item_type(self, mapped_name):
+        """
+        Override to make get_mapped_type() public and keep this method for compatibility with flow.Map
+        To change its behavior, override the get_mapped_type method rather than this one
+        """
+        return self.get_mapped_type(mapped_name)
 
     def add_relation(self, name, relation):
         relation.name = name
@@ -1181,6 +1189,8 @@ class SmksRelative(flow.Relative):
             raise NotImplementedError("Please implement get_child_relative_oid in {}\n"
                                       "def get_child_relative_oid(self, relation): -> str\n"
                                       "({})".format(owner, e))
+        if isinstance(self._relative_oid, flow.Object):
+            self._relative_oid = self._relative_oid.oid()
         if self._cached:
             self._cache_dict[oid] = self._relative_oid
         return self._relative_oid

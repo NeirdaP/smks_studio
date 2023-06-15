@@ -331,7 +331,7 @@ def copy_folder(
     if copied_result is None:
         copied_result = []
 
-    for j, copy_files in enumerate(to_copy):
+    for j, copy_files in enumerate(sorted(to_copy, key=lambda x: x[0])):
         src_file, dest_file = copy_files
         if not include_matcher or include_matcher.match(os.path.basename(src_file)):
             logger("Copy %s \nprogress:%s" % (src_file, str(100 * (j + 1) / len(to_copy))))

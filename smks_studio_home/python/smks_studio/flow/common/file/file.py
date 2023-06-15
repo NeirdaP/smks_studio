@@ -1140,6 +1140,7 @@ class File(Versionable, FileMixin):
     filename = flow.Computed()
     _basename = flow.Param("")
     _overridden_path = flow.Param("")
+    _thumbnail_path = flow.Param("")
 
     local_file = flow.Computed(cached=True).ui(hidden=True)
     local_pulled_dependencies = flow.Child(LocalDependencyBrowser).ui(hidden=True)
@@ -1173,6 +1174,12 @@ class File(Versionable, FileMixin):
     def touch(self):
         self.sum_up.touch()
         return super(File, self).touch()
+
+    def _fill_ui(self, ui):
+        super(File, self)._fill_ui(ui)
+        thumbnail = self._thumbnail_path.get()
+        if thumbnail:
+            ui["thumbnail"] = thumbnail
 
     def get_description(self):
         """
@@ -1718,6 +1725,9 @@ class File(Versionable, FileMixin):
 
         self.touch()
         self.filename.touch()
+
+    def set_thumbnail(self, thumbnail_file):
+        self._thumbnail_path.set(thumbnail_file)
 
 
 class CreateFolderAction(SmksAction):
