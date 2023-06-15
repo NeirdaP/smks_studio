@@ -5,6 +5,56 @@ import maya.mel as mel
 from smks_studio.flow.common.dcc_scripts.maya import utils
 
 
+def singleton(class_):
+    instances = {}
+
+    def getinstance(*args, **kwargs):
+        if class_ not in instances:
+            instances[class_] = class_(*args, **kwargs)
+        return instances[class_]
+
+    return getinstance
+
+@singleton
+class SetList:
+
+    def __init__(self):
+        self.list = []
+
+    def is_in_list(self, name):
+        return name in self.list
+
+    def reset_a_set(self, name):
+        """
+        Reset or create a empty set
+        """
+        if name not in self.list:
+            self.list.append(name)
+        if pm.objExists(name):
+            pm.delete(name)
+        pm.sets(name=name, empty=True)
+
+    def add_a_set(self, name, list):
+        """
+        Add a set with elements content in list
+        """
+        self.reset_a_set()
+        if len(list) > 0:
+            for elem in list:
+                set.add(elem)
+            return True
+        else:
+            return False
+
+    def delete_all_list(self):
+        """
+        Delete all set in self.list
+        """
+        for set in self.list:
+            pm.delete(set)
+            self.list.remove(set)
+
+
 def filtered_check_list(sanity_checks_for_section):
     """
     Return the list of sanity check according to work
