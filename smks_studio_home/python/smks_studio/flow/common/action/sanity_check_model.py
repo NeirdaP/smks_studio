@@ -15,44 +15,57 @@ def singleton(class_):
 
     return getinstance
 
+
 @singleton
 class SetList:
 
     def __init__(self):
         self.list = []
+        self.root_set_name = "SANITY_CHECK"
 
     def is_in_list(self, name):
         return name in self.list
 
+    def has_no_set(self):
+        return len(self.list) == 0
+
+    def create_root(self):
+        if self.has_no_set():
+            pm.sets(name=self.root_set_name, empty=True)
+
     def reset_a_set(self, name):
         """
-        Reset or create a empty set
+        Reset or create an empty set
         """
+        self.create_root()
         if name not in self.list:
             self.list.append(name)
         if pm.objExists(name):
             pm.delete(name)
-        pm.sets(name=name, empty=True)
+        neo_set = pm.sets(name=name, empty=True)
+        pm.sets(self.root_set_name, add=name)
+        return neo_set
 
-    def add_a_set(self, name, list):
+    def add_a_set(self, name, elem_list):
         """
-        Add a set with elements content in list
+        Add a set with elements content in a list
         """
-        self.reset_a_set()
-        if len(list) > 0:
-            for elem in list:
-                set.add(elem)
+        if len(elem_list) > 0:
+            neo_set = self.reset_a_set(name)
+            for elem in elem_list:
+                neo_set.add(elem)
             return True
         else:
             return False
 
     def delete_all_list(self):
         """
-        Delete all set in self.list
+        Delete all set
         """
-        for set in self.list:
-            pm.delete(set)
-            self.list.remove(set)
+        for elem in self.list:
+            pm.delete(elem)
+            self.list.remove(elem)
+        pm.delete(self.root_set_name)
 
 
 def filtered_check_list(sanity_checks_for_section):
@@ -419,10 +432,10 @@ def ghost_shapes_fnc():
                "Check the '{set}' selection set.\n\n" \
                "List of ghost shape{s} :\n" \
                "{shapes}".format(
-                                    set=ghost_set.name(),
-                                    s="s" if len(ghost_shapes_list) > 1 else "",
-                                    shapes=display_list(ghost_shapes_list)
-                                )
+            set=ghost_set.name(),
+            s="s" if len(ghost_shapes_list) > 1 else "",
+            shapes=display_list(ghost_shapes_list)
+        )
     else:
         pm.delete(ghost_set)
         return "Valid !\n\nThere is no ghost shapes present in the set output."
