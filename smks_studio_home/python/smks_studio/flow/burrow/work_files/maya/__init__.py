@@ -289,7 +289,13 @@ class MayaWork(Work):
         """
         Override this function to add start behavior when opening Maya
         """
-        print("No custom load for type {}".format(self.__class__.__name__))
+        self._apply_open_hooks(work=self)
+
+    def on_maya_save(self):
+        """
+        Override this function to add start behavior when opening Maya
+        """
+        self._apply_save_hooks(work=self)
 
     def get_context_node(self):
         return self._maya_context

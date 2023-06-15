@@ -935,7 +935,19 @@ class MayaContext(SmksObject):
         """
         return True, "No Sanity Check"
 
+    def on_maya_save(self):
+        """
+        Called before maya save
+        """
+        try:
+            self._parent.on_maya_save()
+        except AttributeError:
+            pass
+
     def on_maya_load(self):
+        """
+        Called after maya is opened
+        """
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         work = self.get_work()
@@ -951,7 +963,6 @@ class MayaContext(SmksObject):
                 maya_utils.open_scene(file_path, loadReferenceDepth="topOnly")
             else:
                 maya_utils.open_scene(file_path)
-
 
         try:
             self._parent.on_maya_load()

@@ -126,7 +126,7 @@ class NewSmksParamField(FlowField):
 
     def update_content(self):
         self.ui_config = self.session.cmds.Flow.get_object_ui(self.oid)
-        self._editor.update_content(self._label, self.oid)
+        self._editor.update_content(self._label or "", self.oid)
         self._editor.setToolTip(self.ui_config.get('tooltip', None))
 
         size = self._editor.sizeHint()

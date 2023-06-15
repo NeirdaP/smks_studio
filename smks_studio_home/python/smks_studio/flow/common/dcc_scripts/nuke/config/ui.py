@@ -98,6 +98,12 @@ class FlowContextPanel(FlowObjectPanel):
     def on_action_result_close(self):
         pass
 
+    def updateValue(self, *args, **kwargs):
+        """
+        needed by nuke ?
+        """
+        print(self, "update", args, kwargs)
+
 
 def module_import():
     moduleName = __name__
@@ -212,14 +218,18 @@ class SmksNukeSession(KabaretSession):
 
         editors._FACTORY = None
         self.cmds.Flow.flush_projects()
-        rreload(k_widgets)
-        rreload(smks_editors)
-        rreload(smks_studio.flow)
+        rreload(smks_editors, exclude_pattern="*config*")
+        rreload(smks_studio.flow, exclude_pattern="*config*")
         self.main_window_manager = NukeWindowManager(self)
-        set_context_oid(os.environ.get('KABARET_CONTEXT_OID'))
+
+        context_oid = os.environ.get('KABARET_CONTEXT_OID')
+        set_context_oid(context_oid)
+
+        if context_oid:
+            self.kabaret_context = self.get_actor('Flow').get_object(context_oid)
+
 
     def show_kabaret_context(self):
-
         self.reload_kabaret()
         widget = "__import__('smks_studio.flow.common.dcc_scripts.nuke.config.ui', {}, {}, ['ui']).FlowContextPanel"
         name = 'Kabaret Context Tools'
@@ -232,16 +242,30 @@ class SmksNukeSession(KabaretSession):
     def installFlowContextView(self):
         self.k_menu.addCommand("Kabaret Context Tools", self.show_kabaret_context)
 
+    def save_callback(self, *args):
+        print("Custom save %r" % self.kabaret_context.oid())
+        try:
+            self.kabaret_context.on_nuke_save()
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+        print("-----------------------------------------------")
+
     def start(self):
+        global _SESSION
+
+        self.reload_kabaret()
+
         self._timer = QtCore.QTimer()
-        self._timer.timeout.connect(_SESSION.tick)
+        self._timer.timeout.connect(self.tick)
         self._timer.start(self.tick_every_ms)
         if self.kabaret_context:
             self.show_kabaret_context()
-            print("CONTEXT LOADING %r" % self.kabaret_context.oid())
+            print("Custom load %r" % self.kabaret_context.oid())
             self.kabaret_context.on_nuke_load()
             print("-----------------------------------------------")
-
+            nuke.addOnScriptSave(self.save_callback)
+        _SESSION = self
 
 def get_session():
     global _SESSION

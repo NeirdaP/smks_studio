@@ -352,7 +352,7 @@ class TexturesFolderProduct(FolderProduct):
         return super(FolderProduct, self)._injection_provider(slot_name, default_type)
 
     def get_direct_read_path(
-            self, revision_path=False, in_repo=False, ensure_valid=False,
+            self, revision_path=False, in_repo=False, ensure_version=False,
             folder=TexturesFolder.HIGH_DIR, version=""
     ):
         """
@@ -366,7 +366,7 @@ class TexturesFolderProduct(FolderProduct):
         :param in_repo: this parameter is actually relevant only for Reversion system which
         has a mirrored folder which is connected to the actual repo (it is faster to read from the
         actual repo)
-        :param ensure_valid: In current supa systems, read version is named "VALID", if ensure_valid
+        :param ensure_version: In current supa systems, read version is named "VALID", if ensure_version
         is True, ensure to get "VALID" version and if not exists it raise an error, otherwise it
         returns the last available version
 

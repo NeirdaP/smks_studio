@@ -318,6 +318,11 @@ class Task(SmksObject, FolderMixin):
     with flow.group("Tech"):
         change_type = flow.Child(ChangeTaskTypeAction)
 
+    def get_entity(self):
+        if isinstance(self._mng.parent, flow.Map):  # direct parent is a list of tasks
+            return self._mng.parent._mng.parent  # so take grandparent
+        return self._mng.parent
+
     def update_from_prod_tracker(self):
         """
         Disable until we remade UX Kabaret

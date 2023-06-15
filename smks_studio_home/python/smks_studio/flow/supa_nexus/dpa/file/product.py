@@ -244,7 +244,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     def path(self):
         return self._products.path()
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_valid=False, version=""):
+    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_version=False, version=""):
         """
         return path to use when using the product for reading (usage only and no writing).
         It returns the "VALID" version
@@ -253,7 +253,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         :param in_repo: this parameter is actually relevant only for Reversion system which
         has a mirrored folder which is connected to the actual repo (it is faster to read from the
         actual repo)
-        :param ensure_valid: In current supa systems, read version is named "VALID", if ensure_valid
+        :param ensure_version: In current supa systems, read version is named "VALID", if ensure_version
         is True, ensure to get "VALID" version and if not exists it raise an error, otherwise it
         returns the last available version
         :rtype: str
@@ -490,18 +490,41 @@ class Product(BaseProduct):
             return File
         return super(Product, self)._injection_provider(slot_name, default_type)
 
-    def _apply_hooks(self, job, worker):
+    def get_entity(self):
+        return self.get_task().get_entity()
+
+    def _apply_hooks(self, when=None, **kwargs):
         """
         Apply custom hooks from common resources
+        :param str when: the step when the hook should be executed, see WhenToExecuteChoice
         """
-        for hook in self.root().project().common_resources.hook_scripts.get_hooks(self):
-            worker.message("Applying Hook {}".format(hook.path()))
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+
+        if not when:
+            when = WhenToExecuteChoice.INIT
+        for hook in self.root().project().common_resources.hook_scripts.get_hooks(self, when):
+            self.logger.debug("Applying Hook {}".format(hook.path()))
             try:
-                hook.apply(self, task=self.get_task(), asset=self.get_asset())
+                hook.apply(
+                    self, task=self.get_task(), asset=self.get_entity(), entity=self.get_entity(),
+                    **kwargs
+                )
             except Exception:
                 import traceback
-                worker.warning("Execution of Hook {} failed !".format(hook.name()))
-                worker.message(traceback.format_exc())
+                self.logger.warning("Execution of Hook {} failed !".format(hook.name()))
+                self.logger.debug(traceback.format_exc())
+
+    def _apply_init_hooks(self, **kwargs):
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+        self._apply_hooks(WhenToExecuteChoice.INIT, **kwargs)
+
+    def _apply_open_hooks(self, **kwargs):
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+        self._apply_hooks(WhenToExecuteChoice.OPEN, **kwargs)
+
+    def _apply_save_hooks(self, **kwargs):
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+        self._apply_hooks(WhenToExecuteChoice.SAVE, **kwargs)
 
 
 class ExploreProductAction(ExploreEditAction):

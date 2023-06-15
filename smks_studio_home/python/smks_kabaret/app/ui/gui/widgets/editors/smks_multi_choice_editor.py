@@ -16,9 +16,7 @@ class SmksMultiChoiceEditor(QtWidgets.QWidget, Editor_Interface):
     This editor lets you choose several items in a choice list.
 
     Editor Type Names:
-        multichoice
-        multichoices    (deprecated)
-        multi_choices   (deprecated)
+        smks_multichoice
 
     Options:
         sorted:         bool (False) - sorts the choices
@@ -112,6 +110,7 @@ class SmksMultiChoiceEditor(QtWidgets.QWidget, Editor_Interface):
                 item = layout.takeAt(0)
                 w = item.widget()
                 if w:
+                    w.hide()
                     w.setParent(None)
                     w.deleteLater()
 
@@ -157,6 +156,8 @@ class SmksMultiChoiceEditor(QtWidgets.QWidget, Editor_Interface):
         return self._get_icon(first_word.upper(), resource_folder)
 
     def update_content(self, label, oid):
+        from smks_studio.utils.python.string import titlelized
+
         self._oid = oid
         self.clear()
         self._label.setText(label)
@@ -168,14 +169,17 @@ class SmksMultiChoiceEditor(QtWidgets.QWidget, Editor_Interface):
                 icon_ref = ('icons.flow', icon_name)
             else:
                 icon_ref = icon_name
-            label = ui.get('label')
-            button = QtWidgets.QPushButton(label)
+            ui_label = ui.get('label')
+            tooltip = ui.get("tooltip") or ""
+            if ui_label is None:
+                ui_label = titlelized(path[-1])
+            button = QtWidgets.QPushButton("")
+            button.setToolTip(ui_label + " " + tooltip)
             button.setMaximumHeight(button.sizeHint().height())
             button.setIcon(self.get_icon_by_ref(icon_ref))
             icon_size = self.style().pixelMetric(QtWidgets.QStyle.PM_ButtonIconSize, None, button)
             button.setIconSize(QtCore.QSize(icon_size, icon_size))
             button.setEnabled(enabled)
-            button.setToolTip(ui.get("tooltip"))
             self._actions_layout.addWidget(button)
 
         try:

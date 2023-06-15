@@ -5,11 +5,13 @@ Module which describe a task using DPA system (product/conso)
 import logging
 import os
 import shutil
+from collections import OrderedDict
 
 from kabaret import flow
 
 from smks_kabaret import flow as smks_flow
 from smks_kabaret.flow import indexed_relation
+from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.burrow.project.admin import ConnectTaskToProdTrackerAction
 from smks_studio.flow.common.file.path import FileMixin, FolderMixin
 from smks_studio.flow.common.task.status import TaskTracker
@@ -257,8 +259,8 @@ class ProductTask(Task):
     Base class describing a task producing Products using Works initialized from Inputs
     """
 
-    AVAILABLE_FILE_TYPES = []
-    AVAILABLE_PRODUCT_TYPES = []
+    AVAILABLE_WORK_TYPES = set()
+    AVAILABLE_PRODUCT_TYPES = set()
 
     TYPENAME = "Product Creation"
 
@@ -292,11 +294,11 @@ class ProductTask(Task):
 
     @classmethod
     def register_work_file_class(cls, work_file_class):
-        cls.AVAILABLE_FILE_TYPES.append(work_file_class)
+        cls.AVAILABLE_WORK_TYPES.add(work_file_class)
 
     @classmethod
     def register_product_file_class(cls, product_file_class):
-        cls.AVAILABLE_PRODUCT_TYPES.append(product_file_class)
+        cls.AVAILABLE_PRODUCT_TYPES.add(product_file_class)
 
     def get_environment_namespace(self):
         return self.TYPENAME
@@ -380,7 +382,7 @@ class ProductTask(Task):
         """
         List of usable work type for this task
         """
-        return self.AVAILABLE_FILE_TYPES
+        return self.AVAILABLE_WORK_TYPES
 
     def get_default_work_type(self, for_basename=''):
         return None
@@ -494,9 +496,44 @@ class ProductTask(Task):
         return self.task_tracker.get_tracked_tasks()[0].get_prod_tracker_id()
 
 
+class ProductTypes(flow.values.MultiChoiceValue):
+    """
+    Choice for available product types
+    # TODO: should be in product module ?
+    """
+
+    STRICT_CHOICES = False
+
+    def __init__(self, parent, name):
+        super(ProductTypes, self).__init__(parent, name)
+        self._choices = dict()
+
+    def choices(self):
+        if not self._choices:
+            for type in ProductTask.AVAILABLE_PRODUCT_TYPES:
+                self._choices[type.type_name()] = type
+        return self._choices
+
+    def get_types(self):
+        return [self._choices[typename] for typename in self.get()]
 
 
+class WorkOrProductTypes(SmksMultiChoice):
 
+    DEFAULT_EDITOR = "smks_multichoice"
 
+    def __init__(self, parent, name):
+        super(WorkOrProductTypes, self).__init__(parent, name)
+        self._choices = OrderedDict()
+        self._display_task = False
 
+    def unfiltered_choices(self):
+        if not self._choices:
+            for type in ProductTask.AVAILABLE_PRODUCT_TYPES:
+                self._choices[type.type_name()] = type
+            for type in ProductTask.AVAILABLE_WORK_TYPES:
+                self._choices[type.type_name()] = type
+        return self._choices
 
+    def get_types(self):
+        return [self._choices[typename] for typename in self.get()]

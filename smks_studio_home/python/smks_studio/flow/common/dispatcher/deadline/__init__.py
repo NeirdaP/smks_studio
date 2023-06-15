@@ -76,21 +76,21 @@ class Deadline(Dispatcher):
         Create pool if not exists
         """
         from .deadline_command import ensure_pool_exists
-        return ensure_pool_exists(self.client_path.get(), pool)
+        return ensure_pool_exists(self.client_path.get(), pool.lower())
 
     def ensure_group_exists(self, group):
         """
         Create pool if not exists
         """
         from .deadline_command import ensure_group_exists
-        return ensure_group_exists(self.client_path.get(), group)
+        return ensure_group_exists(self.client_path.get(), group.lower())
 
     def get_machines_in_group_and_pool(self, group, pool):
         """
         Create pool if not exists
         """
         from .deadline_command import get_machines_in_group_and_pool
-        return get_machines_in_group_and_pool(self.client_path.get(), group, pool)
+        return get_machines_in_group_and_pool(self.client_path.get(), group.lower(), pool.lower())
 
     def get_jobs_paths(self, jobs_ids):
         from .deadline_command import get_jobs_names

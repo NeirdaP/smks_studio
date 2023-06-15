@@ -938,7 +938,12 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         object_qualified_type_name = self._mapped_types.get_key(mapped_name)
         if not object_qualified_type_name:
             return self.mapped_type()
-        return super(SmksMap, self)._get_mapped_item_type(mapped_name.replace(' ', '_'))
+        try:
+            return super(SmksMap, self)._get_mapped_item_type(mapped_name.replace(' ', '_'))
+        except Exception:
+            import traceback
+            traceback.print_exc()
+        return self.mapped_type()
 
     def _get_mapped_item_type(self, mapped_name):
         """
@@ -1100,6 +1105,27 @@ class SmksDynamicMap(six.with_metaclass(SmksObjectType, flow.DynamicMap, SmksDoc
 
     def unit_test(self):
         raise NotImplementedError()
+
+
+class RemoveMapItemAction(SmksAction):
+    _item = flow.Parent()
+    _map = flow.Parent(2)
+
+    DEFAULT_MESSAGE = 'You are about to remove {} from {}'
+    OK = "Remove !"
+
+    def get_buttons(self):
+        buttons = super(RemoveMapItemAction, self).get_buttons()
+        self.message.set(self.DEFAULT_MESSAGE.format(self._item.name(), self._map.name()))
+        return buttons
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+
+        map = self._map  # store it because the relation will no longer be valid after remove!
+        map.remove(self._item.name())
+        map.touch()
 
 
 def _smks_ref(ref_type):

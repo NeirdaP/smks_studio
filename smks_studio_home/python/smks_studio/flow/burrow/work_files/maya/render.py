@@ -207,4 +207,5 @@ class MayaRenderContext(MayaWorkContext):
         self._update_flow_data()
 
     def on_maya_save(self):
+        super(MayaRenderContext, self).on_maya_save()
         self._update_flow_data()
