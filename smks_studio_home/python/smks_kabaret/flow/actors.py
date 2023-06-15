@@ -615,12 +615,12 @@ class CreateBurrowProjectAction(CreateProjectAction):
         from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
         #init new test asset
         project.assets.add_task.task_type.set(PropTask.TYPENAME)
-        project.assets.add_task.task_name.set("test")
+        project.assets.add_task.task_name.set("zzAssetDev")
         project.assets.add_task.role.set(list(AssetRoleSettings.keys())[0])
         project.assets.add_task.connect_to_prod_tracker.set(False)
         project.assets.add_task.run(project.assets.add_task.OK)
         #add tasks to the new asset
-        asset = project.assets.get_mapped("test")
+        asset = project.assets.get_mapped("zzAssetDev")
         asset.get_task_of_type(task_type=ModTask, create=True)
         asset.get_task_of_type(task_type=RigTask, create=True)
         asset.get_task_of_type(task_type=MayaShadingTask, create=True)
@@ -632,10 +632,10 @@ class CreateBurrowProjectAction(CreateProjectAction):
         from smks_studio.flow.burrow.project.shot.film import FilmTypeChoice
         #init new test film
         project.films.create_film.film_type.set(FilmTypeChoice.DEFAULT)
-        project.films.create_film.film_name.set("TEST")
+        project.films.create_film.film_name.set("zzFilmDev")
         project.films.create_film.run(project.films.create_film.OK)
         # init new sequence
-        film = project.films.get_mapped("TEST")
+        film = project.films.get_mapped("zzFilmDev")
         film.sequences.create_sequence.sequence_name.set("SEQ001")
         film.sequences.create_sequence.connect_to_prod_tracker.set(False)
         film.sequences.create_sequence.run(film.sequences.create_sequence.OK)
@@ -663,7 +663,6 @@ class CreateBurrowProjectAction(CreateProjectAction):
         project.get_settings().image.frame_rate.set(self.frame_rate.get())
         project.get_settings().image.width.set(self.width.get())
         project.get_settings().image.height.set(self.height.get())
-        project.admin.home_settings.thumbnail.set(self.thumbnail.get())
         logger.info("Creation new asset\nprogress:80")
         self._add_new_asset(project)
         logger.info("Creation new asset\nprogress:90")
@@ -675,6 +674,9 @@ class CreateBurrowProjectAction(CreateProjectAction):
             self.root().session().cmds.Flow.assign_user_project(
                 current_user['name'], self._project.name()
             )
+            flow_cmds = self.root().session().cmds.Flow
+            project_name = project.name()
+            flow_cmds.update_project_info(project_name, dict(settings=dict(thumbnail=self.thumbnail.get())))
         except AttributeError:
             return False
 
