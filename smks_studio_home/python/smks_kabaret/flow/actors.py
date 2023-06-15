@@ -605,35 +605,41 @@ class CreateBurrowProjectAction(CreateProjectAction):
         return flow.get_project_root(self.project_name.get()).project()
 
     def _add_new_asset(self, project):
-
+        """
+        Create and add a test asset with mod, rig and shading tasks
+        """
         from smks_studio.flow.burrow.project.asset.role import AssetRoleSettings
         from smks_studio.flow.burrow.project.asset import PropTask
         from smks_studio.flow.burrow.project.asset import ModTask
         from smks_studio.flow.burrow.project.asset import RigTask
         from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
-
+        #init new test asset
         project.assets.add_task.task_type.set(PropTask.TYPENAME)
         project.assets.add_task.task_name.set("test")
         project.assets.add_task.role.set(list(AssetRoleSettings.keys())[0])
         project.assets.add_task.connect_to_prod_tracker.set(False)
         project.assets.add_task.run(project.assets.add_task.OK)
-
+        #add tasks to the new asset
         asset = project.assets.get_mapped("test")
         asset.get_task_of_type(task_type=ModTask, create=True)
         asset.get_task_of_type(task_type=RigTask, create=True)
         asset.get_task_of_type(task_type=MayaShadingTask, create=True)
 
     def _add_new_shot(self, project):
+        """
+        Create and add a test film with a sequence and a shot
+        """
         from smks_studio.flow.burrow.project.shot.film import FilmTypeChoice
-        from kabaret.flow.values import ChoiceValue
-        from smks_studio.flow.common.task.tasks import TaskTypes
+        #init new test film
         project.films.create_film.film_type.set(FilmTypeChoice.DEFAULT)
         project.films.create_film.film_name.set("TEST")
         project.films.create_film.run(project.films.create_film.OK)
+        # init new sequence
         film = project.films.get_mapped("TEST")
         film.sequences.create_sequence.sequence_name.set("SEQ001")
         film.sequences.create_sequence.connect_to_prod_tracker.set(False)
         film.sequences.create_sequence.run(film.sequences.create_sequence.OK)
+        # init new shot
         sequence = film.sequences.get_mapped("SEQ001")
         sequence.shots.add_task.task_name.set("SH0010")
         sequence.shots.add_task.connect_to_prod_tracker.set(False)
