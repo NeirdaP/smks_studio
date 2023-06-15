@@ -181,7 +181,7 @@ def sets_output_content_fnc():
                 return "Warning !\n\n" \
                        "No object of type 'mesh' was found in the set output."
         else:
-            return "Warning !\n\n{} set output is empty.".format(sets_obj)
+            return "Blocking !\n\n{} set output is empty.".format(sets_obj)
     else:
         return "Error : not set output find"
 
