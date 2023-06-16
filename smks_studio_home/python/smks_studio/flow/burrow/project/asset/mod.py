@@ -351,6 +351,18 @@ class MayaModWork(MayaWork):
                 "UVs Exists",
                 "Overlapping UV"]
 
+    def mandatory_sets(self):
+        """
+        Return mandatory set name for Mod
+        """
+        return self.asset.get_mod_output_set_name()
+
+    def optional_sets(self):
+        """
+        Return optional set name for Mod
+        """
+        return ""#self.asset.get_substance_output_set_name()
+
 
 class ModTaskTracker(TaskTracker):
     def tracked_task_names(self):

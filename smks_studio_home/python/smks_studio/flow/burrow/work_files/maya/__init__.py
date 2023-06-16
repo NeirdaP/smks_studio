@@ -580,6 +580,18 @@ class MayaWork(Work):
                 "Controllers",
                 "Rotate Order"]
 
+    def mandatory_sets(self):
+        """
+        Return mandatory set name
+        """
+        pass
+
+    def optional_sets(self):
+        """
+        Return optional set name
+        """
+        pass
+
 
 class MayaBinaryWork(MayaWork):
 

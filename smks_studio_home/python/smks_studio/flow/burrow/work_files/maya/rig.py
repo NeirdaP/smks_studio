@@ -69,3 +69,15 @@ class MayaRigWork(MayaWork):
                 "Controllers",
                 "Rotate Order"]
 
+    def mandatory_sets(self):
+        """
+        Return mandatory set name for Rig
+        """
+        return self.asset.get_bake_output_set_name()
+
+    def optional_sets(self):
+        """
+        Return optional set name for Rig
+        """
+        return [self.asset.get_posing_output_set_name(), self.asset.get_additional_output_set_name()]
+

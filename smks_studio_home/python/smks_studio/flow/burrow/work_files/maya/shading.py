@@ -109,3 +109,16 @@ class MayaShadingWork(MayaWork):
                 "Sets Output Content",
                 "Homonyms",
                 "Root Group"]
+
+    def mandatory_sets(self):
+        """
+        Return mandatory set name for Shading
+        """
+        return self.asset.get_render_actor_set_name()
+
+    def optional_sets(self):
+        """
+        Return optional set name for Shading
+        """
+        # return [self.asset.get_bifrost_actor_set_name(), self.asset.get_substance_output_set_name()]
+        return ""
