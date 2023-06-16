@@ -97,10 +97,11 @@ def singleton(class_):
 @singleton
 class SanityUI(QtWidgets.QDialog):
 
-    def __init__(self, to_check, parent=None):
+    def __init__(self, to_check, set_list, parent=None):
         super().__init__(parent)
 
         self.to_check = to_check
+        self.set_list = set_list
         self.checkbox_actor = dict()
 
         self.long_operation = None
@@ -256,7 +257,7 @@ class SanityUI(QtWidgets.QDialog):
             if check_item.checkState(0) == QtCore.Qt.Checked:
                 self.refresh_name(check_item.text(0))
                 index = index + 1
-                check_item.return_log = function_call()
+                check_item.return_log = function_call(self.set_list)
 
                 self.sanity_log_list.log_canvas.setText(str(check_item.return_log))
 

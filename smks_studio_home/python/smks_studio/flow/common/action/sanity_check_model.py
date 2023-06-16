@@ -19,15 +19,22 @@ def singleton(class_):
 @singleton
 class SetList:
 
-    def __init__(self):
-        self.list = []
+    def __init__(self, mandatory_set, optional_set):
+        self.mandatory_set = mandatory_set
+        self.optional_set = optional_set
+        self.set_list_output = []
         self.root_set_name = "SANITY_CHECK"
+        self.init_set_list_output()
 
-    def is_in_list(self, name):
-        return name in self.list
+    def init_set_list_output(self):
+        if len(cmds.ls(type=self.root_set_name)) < 0:
+            self.set_list_output = cmds.listConnections(self.root_set_name)
+
+    def is_in_set_list_output(self, name):
+        return name in self.set_list_output
 
     def has_no_set(self):
-        return len(self.list) == 0
+        return len(self.set_list_output) == 0
 
     def create_root(self):
         if self.has_no_set():
@@ -38,8 +45,8 @@ class SetList:
         Reset or create an empty set
         """
         self.create_root()
-        if name not in self.list:
-            self.list.append(name)
+        if name not in self.set_list_output:
+            self.set_list_output.append(name)
         if pm.objExists(name):
             pm.delete(name)
         neo_set = pm.sets(name=name, empty=True)
@@ -62,10 +69,11 @@ class SetList:
         """
         Delete all set
         """
-        for elem in self.list:
-            pm.delete(elem)
-            self.list.remove(elem)
-        pm.delete(self.root_set_name)
+        if len(self.set_list_output) > 0:
+            for elem in self.set_list_output:
+                pm.delete(elem)
+            self.set_list_output = []
+            pm.delete(self.root_set_name)
 
 
 def filtered_check_list(sanity_checks_for_section):
@@ -126,26 +134,26 @@ def filtered_check_list(sanity_checks_for_section):
     return result
 
 
-def new_set(set_name):
-    """
-    Remove existing set and create an empty set
-    """
-    if pm.objExists(set_name):
-        pm.delete(set_name)
-    return pm.sets(name=set_name, empty=True)
-
-
-def transform_list_to_set(set_name, list):
-    """
-    Transform a list to a set and return if this list is not empty
-    """
-    set = new_set(set_name)
-    if len(list) > 0:
-        for elem in list:
-            set.add(elem)
-        return True
-    else:
-        return False
+# def new_set(set_name):
+#     """
+#     Remove existing set and create an empty set
+#     """
+#     if pm.objExists(set_name):
+#         pm.delete(set_name)
+#     return pm.sets(name=set_name, empty=True)
+#
+#
+# def transform_list_to_set(set_name, list):
+#     """
+#     Transform a list to a set and return if this list is not empty
+#     """
+#     set = new_set(set_name)
+#     if len(list) > 0:
+#         for elem in list:
+#             set.add(elem)
+#         return True
+#     else:
+#         return False
 
 
 def display_dict(dictionary):
@@ -164,17 +172,18 @@ def display_list(list_of_items):
     return result
 
 
-def get_set_output_content(mode: str = "shapes") -> list:
+def get_set_output_content(set_list, mode: str = "shapes", ) -> list:
     """
     Return all the objects or shapes that are present in the set output.
 
     Args:
+        set_list: SetList
         mode: (str) Can be either "transforms" or "shapes". Default to "shapes".
     Return:
         list
     """
     result = None
-    selection_set = cmds.ls("*_output", sets=True)
+    selection_set = cmds.ls(set_list.mandatory_set, sets=True)
 
     shapes = utils.get_shapes(utils.list_set_content(selection_set))
     transforms = utils.get_shapes_transforms(shapes)
@@ -190,11 +199,11 @@ def get_set_output_content(mode: str = "shapes") -> list:
     return result
 
 
-def sets_output_fnc():
+def sets_output_fnc(set_list):
     """
     Check for existing sets output.
     """
-    set_output_name = "*_output"
+    set_output_name = set_list.mandatory_set
     set_output = cmds.ls(set_output_name)
 
     if set_output:
@@ -213,11 +222,11 @@ def is_a_mesh(name):
     return False
 
 
-def sets_output_content_fnc():
+def sets_output_content_fnc(set_list):
     """
     Check that the existing set output have content.
     """
-    set_output_name = "*_output"
+    set_output_name = set_list.mandatory_set
     set_output = cmds.ls(set_output_name, sets=True)
     obj_in_set = None
     sets_obj = None
@@ -249,15 +258,13 @@ def sets_output_content_fnc():
         return "Error : not set output find"
 
 
-def homonyms_fnc():
+def homonyms_fnc(set_list):
     """
     Check for similar object name in the scene.
     """
-    obj_in_set = get_set_output_content("transforms")
+    obj_in_set = get_set_output_content(set_list, "transforms")
     short_name_nodes = list()
     duplicated = dict()
-
-    homonyms_set = new_set("check_homonyms")
 
     if "Error" in obj_in_set:
         return "Error : not set output find"
@@ -277,31 +284,34 @@ def homonyms_fnc():
             duplicated[index].append(obj_in_set[transforms])
 
     if not duplicated:
-        pm.delete(homonyms_set)
         return "Valid !\n\nThere is no homonym in the set output."
     else:
+        name = "check_homonyms"
+        homonyms_list = []
         for object_list in duplicated.values():
             for item in object_list:
-                homonyms_set.add(item)
-        return "Blocking !\n\n" \
-               "Check the '{set}' selection set.\n\n" \
-               "List of similar object name :\n" \
-               "{list}".format(
-            set=homonyms_set.name(),
-            list=display_dict(duplicated)
-        )
+                homonyms_list.add(item)
+        homonyms_set = set_list.reset_a_set(name, homonyms_list)
+        if homonyms_set:
+            return "Blocking !\n\n" \
+                   "Check the '{set}' selection set.\n\n" \
+                   "List of similar object name :\n" \
+                   "{list}".format(
+                        set=name,
+                        list=display_dict(duplicated)
+                   )
+        else:
+            return "Error : creation set"
 
 
-def shapes_names_fnc():
+def shapes_names_fnc(set_list):
     """
     Checks for shapes that doesn't match the direct parent's name.
     """
-    obj_in_set = get_set_output_content()
-    different = list()
+    obj_in_set = get_set_output_content(set_list)
+    different = []
     short_name_transforms = [node.split("|")[-2] for node in obj_in_set]
     short_name_shapes = [node.split("|")[-1] for node in obj_in_set]
-
-    shapes_names_set = new_set("check_shapes_names")
 
     for transform in short_name_transforms:
         transform_to_shape = "{}Shape".format(transform)
@@ -309,25 +319,27 @@ def shapes_names_fnc():
             different.append(obj_in_set[short_name_transforms.index(transform)])
 
     if not different:
-        pm.delete(shapes_names_set)
         return "Valid !\n\nAll shape's names correspond to their parent transform in the set output."
     else:
-        for item in different:
-            shapes_names_set.add(item)
-        return "Blocking !\n\n" \
-               "Check the '{set}' selection set.\n\n" \
-               "List of objects whose shape names doesn't match :\n" \
-               "{list}".format(
-            set=shapes_names_set.name(),
-            list=display_list(different)
-        )
+        name = "check_shapes_names"
+        shapes_names_set = set_list.reset_a_set(name, different)
+        if shapes_names_set:
+            return "Blocking !\n\n" \
+                   "Check the '{set}' selection set.\n\n" \
+                   "List of objects whose shape names doesn't match :\n" \
+                   "{list}".format(
+                        set=name,
+                        list=display_list(different)
+                   )
+        else:
+            return "Error : creation set"
 
 
-def triangle_fnc():
+def triangle_fnc(set_list):
     """
     Check all faces of a mesh and add in set which are triangles.
     """
-    obj_in_set = get_set_output_content()
+    obj_in_set = get_set_output_content(set_list)
     triangle_set = []
 
     for mesh in obj_in_set:
@@ -342,21 +354,24 @@ def triangle_fnc():
     if triangle_number == 0:
         return "Valid !\n\nThere is no triangles present in the set output."
     else:
-        there_are_triangles = transform_list_to_set("check_triangle", triangle_set)
-        return "Warning !\n\n" \
-               "Check the 'check_triangle' selection set.\n\n" \
-               "There {is_are} {tris} triangle{s} in the set output.".format(
-            is_are="are" if triangle_number > 1 else "is",
-            tris=triangle_number,
-            s="s" if triangle_number > 1 else ""
-        )
+        there_are_triangles = set_list.add_a_set("check_triangle", triangle_set)
+        if there_are_triangles:
+            return "Warning !\n\n" \
+                   "Check the 'check_triangle' selection set.\n\n" \
+                   "There {is_are} {tris} triangle{s} in the set output.".format(
+                        is_are="are" if triangle_number > 1 else "is",
+                        tris=triangle_number,
+                        s="s" if triangle_number > 1 else ""
+                   )
+        else:
+            return "Error : creation set"
 
 
-def ngon_fnc():
+def ngon_fnc(set_list):
     """
     Check all faces of a mesh and add in set which are ngons (more than 4 edges).
     """
-    obj_in_set = get_set_output_content()
+    obj_in_set = get_set_output_content(set_list)
     ngon_set = []
 
     for mesh in obj_in_set:
@@ -371,21 +386,24 @@ def ngon_fnc():
     if ngon_number == 0:
         return "Valid !\n\nThere is no nGon present in the set output."
     else:
-        there_are_ngones = transform_list_to_set("check_ngon", ngon_set)
-        return "Warning !\n\n" \
-               "Check the 'check_ngon' selection set.\n\n" \
-               "There {is_are} {ngon} Ngon{s} in the set output.".format(
-            is_are="are" if ngon_number > 1 else "is",
-            ngon=ngon_number,
-            s="s" if ngon_number > 1 else ""
-        )
+        there_are_ngones = set_list.add_a_set("check_ngon", ngon_set)
+        if there_are_ngones:
+            return "Warning !\n\n" \
+                   "Check the 'check_ngon' selection set.\n\n" \
+                   "There {is_are} {ngon} Ngon{s} in the set output.".format(
+                        is_are="are" if ngon_number > 1 else "is",
+                        ngon=ngon_number,
+                        s="s" if ngon_number > 1 else ""
+                   )
+        else:
+            return "Error : creation set"
 
 
-def stars_fnc():
+def stars_fnc(set_list):
     """
     List of all vertices bind to at least 5 edges.
     """
-    obj_in_set = get_set_output_content()
+    obj_in_set = get_set_output_content(set_list)
     stars_set = []
 
     for mesh in obj_in_set:
@@ -400,23 +418,25 @@ def stars_fnc():
     if star_number == 0:
         return "Valid !\n\nThere is no stars present in the set output."
     else:
-        there_are_stars = transform_list_to_set("check_star", stars_set)
-        return "Warning !\n\n" \
-               "Check the 'check_star' selection set.\n\n" \
-               "There {is_are} {star} star{s} in the set output.".format(
-            is_are="are" if star_number > 1 else "is",
-            star=star_number,
-            s="s" if star_number > 1 else ""
-        )
+        there_are_stars = set_list.add_a_set("check_star", stars_set)
+        if there_are_stars:
+            return "Warning !\n\n" \
+                   "Check the 'check_star' selection set.\n\n" \
+                   "There {is_are} {star} star{s} in the set output.".format(
+                        is_are="are" if star_number > 1 else "is",
+                        star=star_number,
+                        s="s" if star_number > 1 else ""
+                   )
+        else:
+            return "Error : creation set"
 
 
-def ghost_shapes_fnc():
+def ghost_shapes_fnc(set_list):
     """
     Check for shape nodes that doesn't have any connections.
     """
-    ghost_set = new_set("check_ghost_shape")
     ghost_shapes_list = list()
-    obj_in_set = get_set_output_content("transforms")
+    obj_in_set = get_set_output_content(set_list, "transforms")
 
     for obj in obj_in_set:
         shapes = cmds.listRelatives(obj, shapes=True, path=True)
@@ -426,22 +446,24 @@ def ghost_shapes_fnc():
                     ghost_shapes_list.append(shape)
 
     if ghost_shapes_list:
-        for shape in ghost_shapes_list:
-            ghost_set.add(shape)
-        return "Blocking !\n\n" \
-               "Check the '{set}' selection set.\n\n" \
-               "List of ghost shape{s} :\n" \
-               "{shapes}".format(
-            set=ghost_set.name(),
-            s="s" if len(ghost_shapes_list) > 1 else "",
-            shapes=display_list(ghost_shapes_list)
-        )
+        name = "check_ghost_shape"
+        ghost_set = set_list.add_a_set(name, ghost_shapes_list)
+        if ghost_set:
+            return "Blocking !\n\n" \
+                   "Check the '{set}' selection set.\n\n" \
+                   "List of ghost shape{s} :\n" \
+                   "{shapes}".format(
+                        set=name,
+                        s="s" if len(ghost_shapes_list) > 1 else "",
+                        shapes=display_list(ghost_shapes_list)
+                   )
+        else:
+            return "Error : creation set"
     else:
-        pm.delete(ghost_set)
         return "Valid !\n\nThere is no ghost shapes present in the set output."
 
 
-def rig_hierarchy_fnc():
+def rig_hierarchy_fnc(set_list):
     """
     Check existence of certain groups and if there is the right hierarchy.
     """
@@ -463,13 +485,13 @@ def rig_hierarchy_fnc():
     return result
 
 
-def controllers_in_set_fnc():
+def controllers_in_set_fnc(set_list):
     """
     Check if all controllers are contained in a selection set.
     """
     result_logger = "Valid !\n\nAll the controllers are present in at least one selection set."
 
-    controller_selection = cmds.ls("*_anim*", type="nurbsCurve")
+    controller_selection = cmds.ls(set_list.mandatory_set, type="nurbsCurve")
     set_selection = cmds.ls(type="objectSet")
     for current_set in set_selection:
         set_children = cmds.listRelatives(current_set)
@@ -480,31 +502,33 @@ def controllers_in_set_fnc():
 
     nb_controller = len(controller_selection)
     if nb_controller is not 0:
-        controllers_set = new_set("check_controllers")
-        for ctrl in controller_selection:
-            controllers_set.add(ctrl)
-        result_logger = "Blocking !\n\n" \
-                        "Check the '{set}' selection set.\n\n" \
-                        "There {is_are} {controller} controller{s} without set :\n" \
-                        "{list}".format(
-            set=controllers_set.name(),
-            is_are="are" if nb_controller > 1 else "is",
-            controller=nb_controller,
-            s="s" if nb_controller > 1 else "",
-            list=display_list(controller_selection)
-        )
+        name = "check_controllers"
+        controllers_set = set_list.add_a_set(name, controller_selection)
+        if controllers_set:
+            result_logger = "Blocking !\n\n" \
+                            "Check the '{set}' selection set.\n\n" \
+                            "There {is_are} {controller} controller{s} without set :\n" \
+                            "{list}".format(
+                                set=name,
+                                is_are="are" if nb_controller > 1 else "is",
+                                controller=nb_controller,
+                                s="s" if nb_controller > 1 else "",
+                                list=display_list(controller_selection)
+                            )
+        else:
+            result_logger = "Error : creation set"
 
     return result_logger
 
 
-def rotate_order_fnc():
+def rotate_order_fnc(set_list):
     """
     Check for all controllers if it's not keyable or locked but visible in channel box.
     Controllers are curves with name contains "_anim".
     """
     result_logger = "Valid !\n\nAll the controllers meets the requirements."
 
-    controller_selection = cmds.ls("*_anim*", sl=True)
+    controller_selection = cmds.ls(set_list.mandatory_set, sl=True)
     for ctrl in controller_selection:
         # filter only transform (ctrl with a shape child)
         if cmds.listRelatives(ctrl, shapes=True, type="nurbsCurve"):
@@ -516,20 +540,21 @@ def rotate_order_fnc():
 
     nb_controller = len(controller_selection)
     if nb_controller > 0:
-        rotate_order_set = new_set("check_rotate_order")
-        for ctrl in controller_selection:
-            rotate_order_set.add(ctrl)
-        result_logger = "Blocking !\n\n" \
-                        "Check the '{set}' selection set.\n\n" \
-                        "There {is_are} {controller} controller{s} without set :\n" \
-                        "{list}".format(
-            set=rotate_order_set.name(),
-            is_are="are" if nb_controller > 1 else "is",
-            controller=nb_controller,
-            s="s" if nb_controller > 1 else "",
-            list=display_list(controller_selection)
-        )
-
+        name = "check_rotate_order"
+        rotate_order_set = set_list.add_a_set(name, controller_selection)
+        if rotate_order_set:
+            result_logger = "Blocking !\n\n" \
+                            "Check the '{set}' selection set.\n\n" \
+                            "There {is_are} {controller} controller{s} without set :\n" \
+                            "{list}".format(
+                                set=name,
+                                is_are="are" if nb_controller > 1 else "is",
+                                controller=nb_controller,
+                                s="s" if nb_controller > 1 else "",
+                                list=display_list(controller_selection)
+                            )
+        else:
+            result_logger = "Error : creation set"
     return result_logger
 
 
@@ -538,7 +563,7 @@ def list_camera():
     List all camera
     """
     result = []
-    cameras = cmds.ls(type=('camera'))
+    cameras = cmds.ls(type="camera")
     for cam in cameras:
         result.append(cam[:-5])
     return result
@@ -558,12 +583,12 @@ def list_root():
     return result
 
 
-def root_group_fnc():
+def root_group_fnc(set_list):
     """
     Check existence of a unique root group.
     Group must be not empty and correctly named.
     """
-    root_group_name = "rig_root_grp"
+    root_group_name = set_list.mandatory_set
     selection = cmds.ls(root_group_name)
     roots = list_root()
     if selection is not None and not selection:
@@ -583,12 +608,12 @@ def root_group_fnc():
     return result
 
 
-def intermediate_shape_fnc():
+def intermediate_shape_fnc(set_list):
     """
     Check existence of intermediate shape.
     """
-    result = list()
-    obj_in_set = get_set_output_content()
+    result = []
+    obj_in_set = get_set_output_content(set_list)
     result_logger = "Valid !\n\nThere is no intermediate shape present in the set output."
 
     for item in obj_in_set:
@@ -598,32 +623,33 @@ def intermediate_shape_fnc():
 
     nb_result = len(result)
 
-    if result:
-        intermediate_set = new_set("check_intermediate_shape")
-        for shape in result:
-            intermediate_set.add(shape)
-
-        result_logger = "Warning !\n\n" \
-                        "Check the '{set}' selection set.\n\n" \
-                        "There {is_are} {shape} intermediate shape{s} :\n" \
-                        "{list}".format(
-            set=intermediate_set.name(),
-            is_are="are" if nb_result > 1 else "is",
-            shape=nb_result,
-            s="s" if nb_result > 1 else "",
-            list=display_list(result)
-        )
+    if nb_result > 0:
+        name = "check_intermediate_shape"
+        intermediate_set = set_list.add_a_set(name, result)
+        if intermediate_set:
+            result_logger = "Warning !\n\n" \
+                            "Check the '{set}' selection set.\n\n" \
+                            "There {is_are} {shape} intermediate shape{s} :\n" \
+                            "{list}".format(
+                                set=name,
+                                is_are="are" if nb_result > 1 else "is",
+                                shape=nb_result,
+                                s="s" if nb_result > 1 else "",
+                                list=display_list(result)
+                            )
+        else:
+            result_logger = "Error : creation set"
 
     return result_logger
 
 
-def mesh_without_uv_fnc():
+def mesh_without_uv_fnc(set_list):
     """
     Check all mesh and return whose has not UV.
     """
     result = list()
     result_logger = "Valid !\n\nAll the meshes in the set output have UVs."
-    obj_in_set = get_set_output_content()
+    obj_in_set = get_set_output_content(set_list)
 
     for shape in obj_in_set:
         has_uv = cmds.polyEvaluate(shape, uvShell=True)
@@ -633,31 +659,32 @@ def mesh_without_uv_fnc():
     nb_result = len(result)
 
     if result:
-        no_uv_set = new_set("check_no_UVs")
-        for shape in result:
-            no_uv_set.add(shape)
-
-        result_logger = "Blocking !\n\n" \
-                        "Check the '{set}' selection set.\n\n" \
-                        "There {is_are} {mesh} mesh{s} without UV in the set output :\n" \
-                        "{list}".format(
-            set=no_uv_set.name(),
-            is_are="are" if nb_result > 1 else "is",
-            mesh=nb_result,
-            s="es" if nb_result > 1 else "",
-            list=display_list(result)
-        )
+        name = "check_no_UVs"
+        no_uv_set = set_list.add_a_set(name, result)
+        if no_uv_set:
+            result_logger = "Blocking !\n\n" \
+                            "Check the '{set}' selection set.\n\n" \
+                            "There {is_are} {mesh} mesh{s} without UV in the set output :\n" \
+                            "{list}".format(
+                                set=name,
+                                is_are="are" if nb_result > 1 else "is",
+                                mesh=nb_result,
+                                s="es" if nb_result > 1 else "",
+                                list=display_list(result)
+                            )
+        else:
+            result_logger = "Error : creation set"
 
     return result_logger
 
 
-def check_uv_bounds_fnc():
+def check_uv_bounds_fnc(set_list):
     """
     Check if each UV are in UDIM bounds.
     """
     result = list()
     result_logger = "Valid !\n\nAll UVs present in the set output are in UDIM bounds."
-    obj_in_set = get_set_output_content()
+    obj_in_set = get_set_output_content(set_list)
 
     for mesh in obj_in_set:
         sel_list = om.MSelectionList()
@@ -693,30 +720,31 @@ def check_uv_bounds_fnc():
                         break
     nb_result = len(result)
     if nb_result is not 0:
-        bad_uv_set = new_set("check_bad_UVs")
-        for mesh in result:
-            bad_uv_set.add(mesh)
-        result_logger = "Warning !\n\n" \
-                        "Check the '{set}' selection set.\n\n" \
-                        "There {is_are} {mesh} mesh{s} with UVs not in UDIM bounds in the set output :\n" \
-                        "{list}".format(
-            set=bad_uv_set.name(),
-            is_are="are" if nb_result > 1 else "is",
-            mesh=nb_result,
-            s="es" if nb_result > 1 else "",
-            list=display_list(result)
-        )
-
+        name = "check_bad_UVs"
+        bad_uv_set = set_list.add_a_set(name, result)
+        if bad_uv_set:
+            result_logger = "Warning !\n\n" \
+                            "Check the '{set}' selection set.\n\n" \
+                            "There {is_are} {mesh} mesh{s} with UVs not in UDIM bounds in the set output :\n" \
+                            "{list}".format(
+                                set=name,
+                                is_are="are" if nb_result > 1 else "is",
+                                mesh=nb_result,
+                                s="es" if nb_result > 1 else "",
+                                list=display_list(result)
+                            )
+        else:
+            result_logger = "Error : creation set"
     return result_logger
 
 
-def overlapping_uv_fnc():
+def overlapping_uv_fnc(set_list):
     """
     Check all mesh and return whose has overlapping uv.
     """
     result = list()
     result_logger = "Valid !\n\nThere is no overlapping UVs in the set output."
-    obj_in_set = get_set_output_content()
+    obj_in_set = get_set_output_content(set_list)
 
     for mesh in obj_in_set:
         cmds.select(mesh)
@@ -729,18 +757,18 @@ def overlapping_uv_fnc():
     nb_result = len(result)
 
     if nb_result > 0:
-        overlapping_uv_set = new_set("check_overlapping_UVs")
-        for mesh in result:
-            overlapping_uv_set.add(mesh)
-
-        result_logger = "Warning !\n\n" \
-                        "Check the '{set}' selection set.\n\n" \
-                        "There {is_are} {mesh} mesh{s} with overlapping UVs :".format(
-            set=overlapping_uv_set.name(),
-            is_are="are" if nb_result > 1 else "is",
-            mesh=nb_result,
-            s="es" if nb_result > 1 else ""
-        )
-        result_logger = result_logger + "\n" + display_list(result)
-
+        name = "check_overlapping_UVs"
+        overlapping_uv_set = set_list.add_a_set(name, result)
+        if overlapping_uv_set:
+            result_logger = "Warning !\n\n" \
+                            "Check the '{set}' selection set.\n\n" \
+                            "There {is_are} {mesh} mesh{s} with overlapping UVs :".format(
+                                set=name,
+                                is_are="are" if nb_result > 1 else "is",
+                                mesh=nb_result,
+                                s="es" if nb_result > 1 else ""
+                            )
+            result_logger = result_logger + "\n" + display_list(result)
+        else:
+            result_logger = "Error : creation set"
     return result_logger
