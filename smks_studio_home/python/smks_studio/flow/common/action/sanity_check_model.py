@@ -74,7 +74,6 @@ class SetList:
             for elem in self.set_list_output:
                 pm.delete(elem)
             self.set_list_output = []
-            # pm.delete(self.root_set_name)
 
 
 def filtered_check_list(sanity_checks_for_section):
