@@ -233,7 +233,6 @@ def sets_output_content_fnc(set_list):
     at_least_one_mesh = False
 
     if set_output:
-
         for selection_set in set_output:
             sets_obj = selection_set
             obj_in_set = cmds.listRelatives(selection_set, allDescendents=True, path=True)
