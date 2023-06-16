@@ -592,6 +592,9 @@ class MayaWork(Work):
         """
         pass
 
+    def root_group(self):
+        return ""
+
 
 class MayaBinaryWork(MayaWork):
 

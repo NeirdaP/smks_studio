@@ -230,3 +230,5 @@ class MayaRenderActor(MayaActor):
     def export_set_name(self):
         return self.get_asset().get_render_actor_set_name()
 
+
+

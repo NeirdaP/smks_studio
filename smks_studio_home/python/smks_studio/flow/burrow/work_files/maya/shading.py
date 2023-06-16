@@ -122,3 +122,6 @@ class MayaShadingWork(MayaWork):
         """
         # return [self.asset.get_bifrost_actor_set_name(), self.asset.get_substance_output_set_name()]
         return ""
+
+    def root_group(self):
+        return "shad_root_grp"

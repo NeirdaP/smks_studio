@@ -19,9 +19,10 @@ def singleton(class_):
 @singleton
 class SetList:
 
-    def __init__(self, mandatory_set, optional_set):
+    def __init__(self, mandatory_set, optional_set, root_group):
         self.mandatory_set = mandatory_set
         self.optional_set = optional_set
+        self.root_group = root_group
         self.set_list_output = []
         self.root_set_name = "SANITY_CHECK"
         self.init_set_list_output()
@@ -73,7 +74,7 @@ class SetList:
             for elem in self.set_list_output:
                 pm.delete(elem)
             self.set_list_output = []
-            pm.delete(self.root_set_name)
+            # pm.delete(self.root_set_name)
 
 
 def filtered_check_list(sanity_checks_for_section):
@@ -588,7 +589,7 @@ def root_group_fnc(set_list):
     Check existence of a unique root group.
     Group must be not empty and correctly named.
     """
-    root_group_name = set_list.mandatory_set
+    root_group_name = set_list.root_group
     selection = cmds.ls(root_group_name)
     roots = list_root()
     if selection is not None and not selection:
@@ -619,6 +620,8 @@ def intermediate_shape_fnc(set_list):
     for item in obj_in_set:
         attr = item + ".intermediateObject"
         if pm.getAttr(attr):
+            print("---------------------")
+            print(item)
             result.append(item)
 
     nb_result = len(result)

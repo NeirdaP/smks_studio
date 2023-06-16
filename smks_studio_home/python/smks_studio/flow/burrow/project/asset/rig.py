@@ -401,6 +401,9 @@ class MayaFacialWork(MayaRigWork):
         """
         return [self.asset.get_posing_output_set_name(), self.asset.get_additional_output_set_name()]
 
+    def root_group(self):
+        return "rig_root_grp"
+
 
 class FacialTask(AssetProductTask):
     TYPENAME = 'Facial'
