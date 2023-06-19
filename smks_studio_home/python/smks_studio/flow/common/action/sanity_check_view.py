@@ -113,9 +113,6 @@ class SanityUI(QtWidgets.QDialog):
         self.long_operation = None
         self.progress_dialog = None
 
-        self.check_item_original_background = None
-        self.check_item_original_foreground = None
-
         self.is_run_checks_clicked = False
 
         self.__init_ui()
@@ -258,8 +255,6 @@ class SanityUI(QtWidgets.QDialog):
         index = 0
         self.is_run_checks_clicked = True
         for check_item, function_call in self.checkbox_actor.items():
-            self.check_item_original_background = check_item.background(0)
-            self.check_item_original_foreground = check_item.foreground(0)
             if check_item.checkState(0) == QtCore.Qt.Checked:
                 self.refresh_name(check_item.text(0))
                 index = index + 1
@@ -290,8 +285,8 @@ class SanityUI(QtWidgets.QDialog):
     def reset(self):
         for check_item in self.checkbox_actor.keys():
             check_item.return_log = None
-            check_item.setBackground(0, self.check_item_original_background)
-            check_item.setForeground(0, self.check_item_original_foreground)
+            check_item.setBackground(0, self.sanity_tree_list.check_item_original_background)
+            check_item.setForeground(0, self.sanity_tree_list.check_item_original_foreground)
 
         self.is_run_checks_clicked = False
         self.refresh_log()
@@ -313,6 +308,9 @@ class SanityTreeList(QtWidgets.QWidget):
 
         self.to_check = to_check
         self.sanity_ui = sanity_ui
+
+        self.check_item_original_background = None
+        self.check_item_original_foreground = None
 
         self.__init_ui()
         self._populate_tree()
@@ -354,6 +352,9 @@ class SanityTreeList(QtWidgets.QWidget):
                 for check_name, check_info in check.items():
                     check_item = QtWidgets.QTreeWidgetItem(category_item, [check_name])
                     check_item.setFont(0, UIFonts.check_font)
+                    self.check_item_original_background = check_item.background(0)
+                    self.check_item_original_foreground = check_item.foreground(0)
+
                     if check_name != "Triangles" and check_name != "N-Gons" and check_name != "Stars":
                         check_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
                     else:
