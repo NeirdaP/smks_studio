@@ -77,6 +77,9 @@ class SanityResetButton(SanityButton):
 
 
 class LongOperation(QtCore.QThread):
+    """
+    Use to long operation
+    """
     info = QtCore.Signal(int)  # update on progress
 
     def __init__(self, parent=None):
@@ -84,6 +87,9 @@ class LongOperation(QtCore.QThread):
 
 
 def singleton(class_):
+    """
+    Define a singleton
+    """
     instances = {}
 
     def getinstance(*args, **kwargs):
@@ -234,7 +240,7 @@ class SanityUI(QtWidgets.QDialog):
     @QtCore.Slot(int)
     def progression(self, i):
         """
-        refresh progression
+        Refresh progression
         """
         self.progress_dialog.setValue(i)
         QtCore.QCoreApplication.processEvents()  # force refresh
@@ -242,7 +248,7 @@ class SanityUI(QtWidgets.QDialog):
     @QtCore.Slot(str)
     def refresh_name(self, name):
         """
-        refresh check name
+        Refresh check name
         """
         self.progress_dialog.setLabelText(str(name) + " processing ...")
         QtCore.QCoreApplication.processEvents()  # force refresh
