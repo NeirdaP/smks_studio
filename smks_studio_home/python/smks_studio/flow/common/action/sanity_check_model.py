@@ -291,8 +291,8 @@ def homonyms_fnc(set_list):
         homonyms_list = []
         for object_list in duplicated.values():
             for item in object_list:
-                homonyms_list.add(item)
-        homonyms_set = set_list.reset_a_set(name, homonyms_list)
+                homonyms_list.append(item)
+        homonyms_set = set_list.add_a_set(name, homonyms_list)
         if homonyms_set:
             return "Blocking !\n\n" \
                    "Check the '{set}' selection set.\n\n" \
@@ -310,20 +310,24 @@ def shapes_names_fnc(set_list):
     Checks for shapes that doesn't match the direct parent's name.
     """
     obj_in_set = get_set_output_content(set_list)
+    store_transforms = []
     different = []
     short_name_transforms = [node.split("|")[-2] for node in obj_in_set]
     short_name_shapes = [node.split("|")[-1] for node in obj_in_set]
 
     for transform in short_name_transforms:
         transform_to_shape = "{}Shape".format(transform)
-        if short_name_shapes[short_name_transforms.index(transform)] != transform_to_shape:
-            different.append(obj_in_set[short_name_transforms.index(transform)])
+        if transform not in store_transforms:
+            if short_name_shapes[short_name_transforms.index(transform)] != transform_to_shape:
+                different.append(obj_in_set[short_name_transforms.index(transform)])
+
+            store_transforms.append(transform)
 
     if not different:
         return "Valid !\n\nAll shape's names correspond to their parent transform in the set output."
     else:
         name = "check_shapes_names"
-        shapes_names_set = set_list.reset_a_set(name, different)
+        shapes_names_set = set_list.add_a_set(name, different)
         if shapes_names_set:
             return "Blocking !\n\n" \
                    "Check the '{set}' selection set.\n\n" \
