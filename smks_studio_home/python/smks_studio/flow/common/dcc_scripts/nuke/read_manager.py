@@ -14,15 +14,28 @@ except ImportError:
 from qtpy import QtGui, QtCore, QtWidgets
 
 from . import read_check
+from nukescripts import panels
 
 _THE_PANEL = None
 
+class QComboBox(QtWidgets.QComboBox):
+    onclick = QtCore.Signal()
+
+    def showPopup(self):
+        self.onclick.emit()
+        super().showPopup()
 
 class ReadItem(QtWidgets.QTreeWidgetItem):
 
     def __init__(self, parent, node):
         self.node = node
         super(ReadItem, self).__init__(parent)
+        if self.labels()[2]:
+            self.QcomboWidget = QComboBox()
+            self.QcomboWidget.onclick.connect(self.refresh_versions)
+            self.QcomboWidget.currentTextChanged.connect(self._set_item)
+            parent.setItemWidget(self, 2, self.QcomboWidget)
+        self.setFlags(self.flags() | QtCore.Qt.ItemIsEditable)
         self.refresh()
 
     def __lt__(self, other):
@@ -39,21 +52,32 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
         return me < other
 
     def labels(self):
-        return [ str(v) for v in [
+        return [ v for v in [
             self.node_name(),
             self.image_name(),
             self.version(),
-            self.first(),
-            self.last(),
+            self.frame_range(),
             self.dirname(),
         ] ]
 
     def refresh(self):
         for col, text in enumerate(self.labels()):
-            self.setText(col, text)
+            if col == 2 and self.labels()[2]:
+                self.QcomboWidget.addItem(text)
+            else:
+                self.setText(col, str(text))
 
     def node_name(self):
         return self.node.name()
+
+    def set_node_name(self, value):
+        self.node.setName(value)
+        self.refresh()
+
+    def _set_item(self, value):
+        self.set_path(self.get_path(value))
+        self.QcomboWidget.setCurrentText(value)
+
 
     def path(self):
         return self.node['file'].value().replace('\\', '/')
@@ -68,26 +92,62 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
     def image_name(self):
         return os.path.basename(self.path())
 
-    def first(self):
-        return self.node['first'].value()
-
-    def last(self):
-        return self.node['last'].value()
+    def frame_range(self):
+        return str(self.node['first'].value()) + ":" + str(self.node['last'].value())
 
     def set_range(self, first, last):
-        self.node['first'].setValue(first)
-        self.node['last'].setValue(last)
+        self.node['first'].setValue(int(first))
+        self.node['last'].setValue(int(last))
         self.refresh()
 
     def version(self):
         path = self.path()
-
         folder = os.path.dirname(path).split('/')[-1]
-
         if re.search(".V[0-9]*.$", folder):
             return folder.split('.')[-1]
-
         return ''
+
+    def refresh_versions(self):
+        self.QcomboWidget.currentTextChanged.disconnect(self._set_item)
+        if self.labels()[2]:
+            self.QcomboWidget.clear()
+            for version in self.list_versions():
+                self.QcomboWidget.addItem(version)
+                if version.startswith("["):
+                    self.QcomboWidget.setCurrentText(version)
+        self.QcomboWidget.currentTextChanged.connect(self._set_item)
+
+    def list_versions(self):
+        path = self.path()
+
+        root = os.path.dirname(os.path.dirname(path))
+        folder = os.path.dirname(path).split('/')[-1]
+
+        if not re.search(".V[0-9]*.$", folder):
+            print('No other version')
+            return []
+        base, version = folder.split('.')
+        ret = []
+        for name in sorted(os.listdir(root)):
+            if re.search(base + ".V[0-9]*.$", name):
+                v = name.split('.')[-1]
+                if v == version:
+                    v = '[' + v + ']'
+                ret.append(v)
+
+        return ret
+
+    def get_path(self, version):
+        path = self.path()
+
+        root = os.path.dirname(os.path.dirname(path))
+        folder = os.path.dirname(path).split('/')[-1]
+        leaf = os.path.basename(path)
+
+        base, v = folder.split('.')
+        for name in sorted(os.listdir(root)):
+            if re.search(base + "." + version, name):
+                return root + '/' + name + '/' + leaf
 
     def list_versions_paths(self):
         path = self.path()
@@ -118,7 +178,6 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
         leaf = os.path.basename(path)
 
         if not re.search(".V[0-9]*.$", folder):
-            print('not in')
             return []
         base = folder.split('.')[0]
 
@@ -147,21 +206,87 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
             path = path.replace('/_WORK_/', '/System/Admin/Repository/')
             self.set_path(path)
 
-class ReadManagerPanel(QtWidgets.QWidget):
+
+class Delegate(QtWidgets.QStyledItemDelegate):
 
     def __init__(self, parent):
-        super(ReadManagerPanel, self).__init__(parent)
+        super().__init__(parent)
+        self.parent = parent
+        self.index = None
+
+    def createEditor(self, parent, option, index):
+        self.index = index
+        Delegate.delegate_parent = index.parent()
+        editor = QtWidgets.QLineEdit(parent)
+        if index.column() == "Frame Range":
+            pattern = '^-?[0-9]*:-?[0-9]*$'
+            reg = QtCore.QRegExp(pattern)
+            reg_validator = QtGui.QRegExpValidator(reg)
+            editor.setValidator(reg_validator)
+        if index.column() == "Read Name":
+            pattern = '^[0-9A-Za-z_]*$'
+            reg = QtCore.QRegExp(pattern)
+            reg_validator = QtGui.QRegExpValidator(reg)
+            editor.setValidator(reg_validator)
+        return editor
+
+    def setEditorData(self, editor, index):
+        super().setEditorData(editor, index)
+        editor.setText(editor.text())
+
+    def eventFilter(self, obj, event):
+        if event.type() == QtCore.QEvent.KeyPress:
+            if event.key() == 16777220:
+                self.parent.itemChanged.emit(self.parent.itemFromIndex(self.index), self.index.column())
+        return super().eventFilter(obj, event)
+
+
+class TreeWidget(QtWidgets.QTreeWidget):
+    def __init__(self):
+        super(TreeWidget, self).__init__()
+        self._double_clicked = False
+        self.start_index = None
+        self.released_index = None
+    def mouseDoubleClickEvent(self, event):
+        event_pos = event.pos()
+        self.start_index = self.indexAt(event_pos)
+        self._double_clicked = True
+
+    def mouseReleaseEvent(self, event):
+        if self._double_clicked:
+            self._double_clicked = False
+            event_pos = event.pos()
+            self.released_index = self.indexAt(event_pos)
+            self.doubleClicked.emit(self.released_index)
+        super(TreeWidget, self).mouseReleaseEvent(event)
+
+    def get_index(self):
+        return [self.start_index, self.released_index]
+
+
+class ReadManagerPanel(QtWidgets.QWidget):
+
+    def __init__(self):
+        self.nodelist = []
+        self._double_clicked = False
+        super(ReadManagerPanel, self).__init__()
 
         self.setWindowTitle('Supa Read Manager')
         self.setWindowFlags(QtCore.Qt.Window)
 
-        self.tree = QtWidgets.QTreeWidget(self)
+        self.tree = TreeWidget()
+
+        self.tree.setItemDelegate(Delegate(self.tree))
         self.tree.setSortingEnabled(True)
         self.tree.setSelectionMode(self.tree.ExtendedSelection)
-        self.tree.setHeaderLabels(('Read Name', 'Image', 'Version', 'First', 'Last', 'Path'))
+
+        self.tree.viewport().installEventFilter(self)
+        self.tree.setHeaderLabels(('Read Name', 'Image', 'Version', 'Frame Range', 'Path'))
         self.tree.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._on_item_context_menu)
         self.tree.itemDoubleClicked.connect(self._on_dble_click)
+        self.tree.itemClicked.connect(self._on_click)
+        self.tree.itemChanged.connect(self._on_change)
 
         menu_bar = QtWidgets.QMenuBar(self)
         a = menu_bar.addAction('Refresh')
@@ -183,14 +308,50 @@ class ReadManagerPanel(QtWidgets.QWidget):
         _THE_PANEL = None
         return super(ReadManagerPanel, self).closeEvent(e)
 
+    def set_editable(self, editable=True):
+        if editable:
+            self.tree.setEditTriggers(QtWidgets.QAbstractItemView.AllEditTriggers)
+        else:
+            self.tree.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
+
     def _on_dble_click(self, item, column):
-        if 1 or column == 0: # node name
-            item.select_node()
+        header = self.tree.headerItem()
+        if (header.text(column) == 'Frame Range') | (header.text(column) == 'Read Name'):
+            self._double_clicked = True
+            self.set_editable(True)
+            self.tree.editItem(item, column)
+            self.set_editable(False)
+        else:
+            self.set_editable(False)
+
+    def _edit_item(self, item, column, content):
+        header = self.tree.headerItem()
+        if header.text(column) == "Frame Range":
+            value = content.split(':')
+            if int(value[0]) > int(value[1]):
+                max = value[0]
+                min = value[1]
+            else:
+                max = value[1]
+                min = value[0]
+            item.set_range(min, max)
+        if header.text(column) == "Read Name":
+            item.set_node_name(content)
+
+    def _on_change(self, item, column):
+        header = self.tree.headerItem()
+        items = self.tree.selectedItems()
+        for item_inc in items:
+            self._edit_item(item_inc, column, item.text(column))
+
+    def _on_click(self, item, column):
+        item.select_node(clear_selection=True, fit_view=True, show_properties=False)
 
     def _on_item_context_menu(self, pos):
         items = self.tree.selectedItems()
         m = QtWidgets.QMenu(self)
         if len(items)>1:
+            m.addAction('Reload selected', self.reload)
             m.addAction('Set Version...', lambda il=items: self._on_change_items_version(il))
             m.addAction('Paste Range %s->%s'%self._range_clipboard, lambda il=items: self._on_past_range(il))
             m.addAction('Set Default Range', lambda il=items: self._on_set_default_range(il))
@@ -200,6 +361,7 @@ class ReadManagerPanel(QtWidgets.QWidget):
             m.addAction('Select', lambda il=items: self._on_seletct_items(il))
             m.addSeparator()
         elif items:
+            m.addAction('Reload all', lambda : self.reload_all())
             m.addAction('Change Path', lambda i=items[0]: self._on_edit_item_path(i))
             m.addSeparator()
             for (version, path) in items[0].list_versions_paths():
@@ -219,9 +381,26 @@ class ReadManagerPanel(QtWidgets.QWidget):
 
     def refresh(self):
         self.tree.clear()
+        self.nodelist = []
         for node in [ n for n in nuke.allNodes() if n.Class() == 'Read' ]:
+            self.nodelist.append(node)
+            self.tree.blockSignals(True)
             item = self._add_item(node)
             item.setSelected(node['selected'].value())
+            self.tree.blockSignals(False)
+
+    def clear(self):
+        self.tree.clear()
+
+    def reload(self):
+        items = self.tree.selectedItems()
+        for item in items:
+            item.node.knob("reload").execute()
+
+    def reload_all(self):
+        for node in self.nodelist:
+            node.knob("reload").execute()
+
 
     def _add_item(self, node):
         return ReadItem(self.tree, node)
@@ -332,18 +511,7 @@ class ReadManagerPanel(QtWidgets.QWidget):
         for item in items:
             item.set_range(first, last)
 
-
-def _create_panel(parent):
-    w = ReadManagerPanel(parent)
-    return w
-
-
 def show_panel():
-
-    global _THE_PANEL
-
-    if _THE_PANEL is None:
-        _THE_PANEL = _create_panel(QtWidgets.QApplication.activeWindow())
-
-    _THE_PANEL.show()
-    _THE_PANEL.raise_()
+    pane = nuke.getPaneFor("example.test.panel")
+    panels.registerWidgetAsPanel('smks_studio.flow.common.dcc_scripts.nuke.read_manager.ReadManagerPanel',
+                                 'ReadManagerPanel', "example.test.panel", True).addToPane(pane)
