@@ -46,3 +46,30 @@ def connect_cryptomattes():
         # connect the output shader to "defaultValue"
         cmds.connectAttr("{}.outColor".format(cryptomatte_shader), "{}.defaultValue".format(crypto_aov), force=True)
 
+
+def remove_aovs():
+    """
+    Removes all aovs in scene
+    """
+    from mtoa import aovs
+    aovs_list = [aov.name for aov in aovs.getAOVs()]
+    aovs.AOVInterface().removeAOVs(aovs_list)
+
+
+def get_aovs():
+    from mtoa import aovs
+    return aovs.getAOVs()
+
+
+def remove_filters():
+    """
+    Removes all filters in scene
+    """
+    cmds.delete(cmds.ls(type="aiAOVFilter"))
+
+
+def remove_drivers():
+    """
+    Removes all drivers in scene
+    """
+    cmds.delete(cmds.ls(type="aiAOVDriver"))
