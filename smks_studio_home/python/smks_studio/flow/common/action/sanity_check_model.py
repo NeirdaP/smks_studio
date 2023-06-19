@@ -18,6 +18,9 @@ def singleton(class_):
 
 @singleton
 class SetList:
+    """
+    Define all set use in the sanity checks
+    """
 
     def __init__(self, mandatory_set, optional_set, root_group):
         self.mandatory_set = mandatory_set
@@ -28,16 +31,28 @@ class SetList:
         self.init_set_list_output()
 
     def init_set_list_output(self):
+        """
+        Initialize the set_list_output (list of all set create by sanity check)
+        """
         if len(cmds.ls(type=self.root_set_name)) < 0:
             self.set_list_output = cmds.listConnections(self.root_set_name)
 
     def is_in_set_list_output(self, name):
+        """
+        Check if name is in the set_list_output
+        """
         return name in self.set_list_output
 
     def has_no_set(self):
+        """
+        Return if there is a set name in set_list_output
+        """
         return len(self.set_list_output) == 0
 
     def create_root(self):
+        """
+        Create the root set in maya with root_set_name like name
+        """
         if self.has_no_set():
             pm.sets(name=self.root_set_name, empty=True)
 
@@ -134,29 +149,10 @@ def filtered_check_list(sanity_checks_for_section):
     return result
 
 
-# def new_set(set_name):
-#     """
-#     Remove existing set and create an empty set
-#     """
-#     if pm.objExists(set_name):
-#         pm.delete(set_name)
-#     return pm.sets(name=set_name, empty=True)
-#
-#
-# def transform_list_to_set(set_name, list):
-#     """
-#     Transform a list to a set and return if this list is not empty
-#     """
-#     set = new_set(set_name)
-#     if len(list) > 0:
-#         for elem in list:
-#             set.add(elem)
-#         return True
-#     else:
-#         return False
-
-
 def display_dict(dictionary):
+    """
+    Transform dict in str
+    """
     result = ""
     for key in dictionary:
         paragraph = ">> " + str(key) + " :\n"
@@ -166,6 +162,9 @@ def display_dict(dictionary):
 
 
 def display_list(list_of_items):
+    """
+    Transform list in str
+    """
     result = ""
     for item in list_of_items:
         result = result + "- " + str(item) + "\n"
@@ -215,6 +214,9 @@ def sets_output_fnc(set_list):
 
 
 def is_a_mesh(name):
+    """
+    Check if name corresponding to a mesh
+    """
     all_mesh = cmds.ls(type="mesh")
     for mesh in all_mesh:
         if name == mesh:
