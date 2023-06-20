@@ -94,6 +94,8 @@ def install_environment(python_dir, env_name):
 
 
 def install_python_environment(env_name=QT_ENV):
+    import pkg_resources  # to keep the current pkg_resources
+
     python_dir = get_effective_python_dir()
     try:
         install_environment(python_dir, env_name)
