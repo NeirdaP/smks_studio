@@ -318,7 +318,7 @@ def copy_folder(
     if destination_name is not None:
         destination_folder = os.path.join(destination_folder, destination_name)
 
-    to_copy = list_files_for_copy(source, destination_folder, if_exists_behavior=if_exists_behavior)
+    to_copy = sorted(list_files_for_copy(source, destination_folder, if_exists_behavior=if_exists_behavior))
     errors = []
     include_matcher = None
 
@@ -749,7 +749,7 @@ def path_matcher():
 
     if not PATH_MATCHER:
         PATH_MATCHER = re.compile(r"((http)?[a-zA-Z]:([\\/]+)|\$)"  # disk or env variable C:/$(machin) or http
-                                  r"(\w[\w&=\-. \[\]]*[\\/]+)+"  # path parts loul/coucou
+                                  r"(\w[\w&=\-. \[\]~]*[\\/]+)+"  # path parts loul/coucou
                                   r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")  # filename VALID=coucou.txt
     return PATH_MATCHER
 
