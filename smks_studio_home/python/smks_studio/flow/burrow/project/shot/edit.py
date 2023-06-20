@@ -12,6 +12,7 @@ from smks_studio.flow.common.action.resolve import ResolveEdit
 from smks_studio.flow.common.task.status import PublishTrackedTask
 from opentimelineio_contrib.adapters.fcpx_xml import FcpxOtio
 
+from smks_studio.utils.file import compute_frame_path
 
 MARKER_COLORS = [  # Available color in Resolve
     "Blue", "Cyan", "Green", "Yellow", "Pink",
@@ -552,14 +553,22 @@ class Edit(SmksObject):
                     for product_name, product in image_products.items():
                         if not product:
                             continue
+                        first_frame = product[1]
+                        try:
+                            first_frame = compute_frame_path(product[1], product[2])
+                        except ValueError:
+                            pass
+                        if not os.path.isfile(first_frame):
+                            continue
                         path = get_resolve_sequence_path(product[1], product[2], product[3])
                         pattern = get_ffmpeg_sequence_pattern(product[1])
                         media = {
                             "FilePath": pattern.replace('\\', '/'),
                             "ResolveFilePath": path.replace('\\', '/'),
                             "StartIndex": product[2], "EndIndex": product[3],
-                            "Duration": product[3] - product[2]
+                            "Duration": product[3] - product[2] + 1
                         }
+                        print(media)
                         medias.append(media)
                     if medias:
                         clips = media_pool.ImportMedia(medias)
@@ -575,7 +584,7 @@ class Edit(SmksObject):
 
         self.logger.debug("Making Timeline")
         timeline = schema.Timeline(
-            name=film_name, global_start_time=opentime.from_frames(0, frame_rate)
+            name="generated_timeline", global_start_time=opentime.from_frames(0, frame_rate)
         )
         media_count = 0
         for track, clips in clips_per_tracks.items():
@@ -618,18 +627,17 @@ class Edit(SmksObject):
         media_pool.SetCurrentFolder(film_folder)
         self.logger.debug("Importing Timeline")
 
-        confo_timeline = media_pool.CreateEmptyTimeline("generated_timeline".format(film_name))
         timeline = project.GetMediaPool().ImportTimelineFromFile(
             timeline_file,
             {
-                "timelineName": "{} Edit".format(film_name),
+                "timelineName": "generated_timeline",
                 "importSourceClips": False,
                 "sourceClipsFolders": list(film_folders)
             }
         )
 
-        confo_timeline = media_pool.CreateEmptyTimeline("timeline_PREZ".format(film_name))
-        confo_timeline = media_pool.CreateEmptyTimeline("timeline_EDIT".format(film_name))
+        media_pool.CreateEmptyTimeline("timeline_PREZ")
+        media_pool.CreateEmptyTimeline("timeline_EDIT")
         self.logger.info("Project initialization ended !\n{} media imported".format(
             media_count
         ))
