@@ -139,7 +139,7 @@ def filtered_check_list(sanity_checks_for_section):
                               "Check for all controllers if there are not keyable or locked but visible in the "
                               "channel box."]},
             {"Reference Mod": [reference_mod_fnc,
-                               "Check for all input references if there have a parent."]}
+                               "Check that all input references have parent."]}
         ]
     }
     for check_type in to_check:
@@ -869,7 +869,7 @@ def overlapping_uv_fnc(set_list):
 
 def reference_mod_fnc(set_list):
     """
-    Check for all input references if there have a parent.
+    Check that all input references have parent.
     """
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
     result_logger = "Valid !\n\nAll input references have a parent."
