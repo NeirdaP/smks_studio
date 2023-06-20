@@ -173,7 +173,7 @@ def display_list(list_of_items):
 
 def get_set_output_content(set_list, mode: str = "shapes", ) -> list:
     """
-    Return all the objects or shapes that are present in the set output.
+    Return all the objects or shapes that are present in the mandatory set output.
 
     Args:
         set_list: SetList
@@ -183,6 +183,33 @@ def get_set_output_content(set_list, mode: str = "shapes", ) -> list:
     """
     result = None
     selection_set = cmds.ls(set_list.mandatory_set, sets=True)
+
+    shapes = utils.get_shapes(utils.list_set_content(selection_set))
+    transforms = utils.get_shapes_transforms(shapes)
+
+    if selection_set:
+        if mode == "transforms":
+            result = transforms
+        elif mode == "shapes":
+            result = shapes
+    else:
+        result = ["Error"]
+
+    return result
+
+
+def get_optional_set_output_content(set_list, mode: str = "shapes", ) -> list:
+    """
+    Return all the objects or shapes that are present in the optional set output.
+
+    Args:
+        set_list: SetList
+        mode: (str) Can be either "transforms" or "shapes". Default to "shapes".
+    Return:
+        list
+    """
+    result = None
+    selection_set = cmds.ls(set_list.optional_set, sets=True)
 
     shapes = utils.get_shapes(utils.list_set_content(selection_set))
     transforms = utils.get_shapes_transforms(shapes)
@@ -263,43 +290,70 @@ def homonyms_fnc(set_list):
     """
     Check for similar object name in the scene.
     """
-    obj_in_set = get_set_output_content(set_list, "transforms")
-    short_name_nodes = list()
-    duplicated = dict()
+    mandatory_set = cmds.ls("chicken_bake_output", sets=True)
+    optional_set = cmds.ls("chicken_additional_output", sets=True)
+    mandatory_content = utils.list_set_content(mandatory_set)
+    optional_content = utils.list_set_content(optional_set)
 
-    if "Error" in obj_in_set:
-        return "Error : not set output find"
+    def get_descendents(selection_set):
+        nodes = []
+        for node in selection_set:
+            nodes.extend(cmds.listRelatives(node, allDescendents=True, fullPath=True))
 
-    for node in obj_in_set:
-        if node.find("|") != -1:
-            node_split = node.split("|")
-            short_name_nodes.append(node_split[-1])
-        else:
-            short_name_nodes.append(node)
+        return nodes
 
-    for transforms in range(len(obj_in_set)):
-        index = short_name_nodes[transforms]
-        if short_name_nodes.count(index) > 1:
-            if not duplicated.get(index, None):
-                duplicated[index] = list()
-            duplicated[index].append(obj_in_set[transforms])
+    obj_in_mandatory_set = get_descendents(mandatory_content)
+    obj_in_optional_set = get_descendents(optional_content)
 
-    if not duplicated:
+    def parser(obj_list):
+        full_name_nodes = []
+        short_name_nodes = []
+        duplicated = {}
+
+        for node_path in obj_list:
+            if cmds.objectType(node_path, isType="transform"):
+                full_name_nodes.append(node_path)
+                short_name_nodes.append(node_path.split("|")[-1])
+
+        for i in range(len(short_name_nodes)):
+            index = short_name_nodes[i]
+            if short_name_nodes.count(index) > 1:
+                if not duplicated.get(index, None):
+                    duplicated[index] = []
+                duplicated[index].append(full_name_nodes[i])
+
+        return duplicated
+
+    duplicated_in_mandatory = parser(obj_in_mandatory_set)
+    duplicated_in_optional = parser(obj_in_optional_set)
+
+    if not duplicated_in_mandatory and not duplicated_in_optional:
         return "Valid !\n\nThere is no homonym in the set output."
     else:
-        name = "check_homonyms"
-        homonyms_list = []
-        for object_list in duplicated.values():
+        name = "check_mandatory_homonyms"
+        mandatory_homonyms_list = []
+        for object_list in duplicated_in_mandatory.values():
             for item in object_list:
-                homonyms_list.append(item)
-        homonyms_set = set_list.add_a_set(name, homonyms_list)
-        if homonyms_set:
+                mandatory_homonyms_list.append(item)
+        mandatory_homonyms_set = set_list.add_a_set(name, mandatory_homonyms_list)
+
+        name = "check_optional_homonyms"
+        optional_homonyms_list = []
+        for object_list in duplicated_in_mandatory.values():
+            for item in object_list:
+                optional_homonyms_list.append(item)
+        optional_homonyms_set = set_list.add_a_set(name, optional_homonyms_list)
+
+        if mandatory_homonyms_set or optional_homonyms_set:
             return "Blocking !\n\n" \
                    "Check the '{set}' selection set.\n\n" \
-                   "List of similar object name :\n" \
-                   "{list}".format(
+                   "List of similar object name in the mandatory set :\n" \
+                   "{mandatory_list}\n\n" \
+                   "List of similar object name in the optional set :\n" \
+                   "{optional_list}".format(
                         set=name,
-                        list=display_dict(duplicated)
+                        mandatory_list=display_dict(duplicated_in_mandatory),
+                        optional_list=display_dict(duplicated_in_optional)
                    )
         else:
             return "Error : creation set"
