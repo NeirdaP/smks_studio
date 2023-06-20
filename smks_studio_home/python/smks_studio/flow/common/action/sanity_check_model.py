@@ -351,7 +351,6 @@ def homonyms_fnc(set_list):
         if mandatory_homonyms_set or optional_homonyms_set:
             return "Blocking !\n\n" \
                    "Check the '{set}' selection set.\n\n" \
-<<<<<<< HEAD
                    "List of similar object name in the mandatory set :\n" \
                    "{mandatory_list}\n\n" \
                    "List of similar object name in the optional set :\n" \
@@ -360,13 +359,6 @@ def homonyms_fnc(set_list):
                         mandatory_list=display_dict(duplicated_in_mandatory),
                         optional_list=display_dict(duplicated_in_optional)
                    )
-=======
-                   "List of similar object name :\n" \
-                   "{list}".format(
-                set=name,
-                list=display_dict(duplicated)
-            )
->>>>>>> cee3e248b9c2cbd93855faa364058b553424f6bc
         else:
             return "Error : creation set"
 
