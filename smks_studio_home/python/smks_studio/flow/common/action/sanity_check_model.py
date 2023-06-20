@@ -316,6 +316,10 @@ def shapes_names_fnc(set_list):
     obj_in_set = get_set_output_content(set_list)
     store_transforms = []
     different = []
+
+    if "Error" in obj_in_set:
+        return "Error : not set output find"
+
     short_name_transforms = [node.split("|")[-2] for node in obj_in_set]
     short_name_shapes = [node.split("|")[-1] for node in obj_in_set]
 
