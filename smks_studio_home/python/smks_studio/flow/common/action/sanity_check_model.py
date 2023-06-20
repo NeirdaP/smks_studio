@@ -355,6 +355,9 @@ def triangle_fnc(set_list):
     obj_in_set = get_set_output_content(set_list)
     triangle_set = []
 
+    if "Error" in obj_in_set:
+        return "Error : not set output find"
+
     for mesh in obj_in_set:
         cmds.select(mesh)
         for i in range(cmds.polyEvaluate(f=True)):
@@ -386,6 +389,9 @@ def ngon_fnc(set_list):
     """
     obj_in_set = get_set_output_content(set_list)
     ngon_set = []
+
+    if "Error" in obj_in_set:
+        return "Error : not set output find"
 
     for mesh in obj_in_set:
         cmds.select(mesh)
@@ -419,6 +425,9 @@ def stars_fnc(set_list):
     obj_in_set = get_set_output_content(set_list)
     stars_set = []
 
+    if "Error" in obj_in_set:
+        return "Error : not set output find"
+
     for mesh in obj_in_set:
         cmds.select(mesh)
         for i in range(cmds.polyEvaluate(f=True)):
@@ -450,6 +459,9 @@ def ghost_shapes_fnc(set_list):
     """
     ghost_shapes_list = list()
     obj_in_set = get_set_output_content(set_list, "transforms")
+
+    if "Error" in obj_in_set:
+        return "Error : not set output find"
 
     for obj in obj_in_set:
         shapes = cmds.listRelatives(obj, shapes=True, path=True)
@@ -629,6 +641,9 @@ def intermediate_shape_fnc(set_list):
     obj_in_set = get_set_output_content(set_list)
     result_logger = "Valid !\n\nThere is no intermediate shape present in the set output."
 
+    if "Error" in obj_in_set:
+        return "Error : not set output find"
+
     for item in obj_in_set:
         attr = item + ".intermediateObject"
         if pm.getAttr(attr):
@@ -666,6 +681,9 @@ def mesh_without_uv_fnc(set_list):
     result_logger = "Valid !\n\nAll the meshes in the set output have UVs."
     obj_in_set = get_set_output_content(set_list)
 
+    if "Error" in obj_in_set:
+        return "Error : not set output find"
+
     for shape in obj_in_set:
         has_uv = cmds.polyEvaluate(shape, uvShell=True)
         if has_uv == 0:
@@ -700,6 +718,9 @@ def check_uv_bounds_fnc(set_list):
     result = list()
     result_logger = "Valid !\n\nAll UVs present in the set output are in UDIM bounds."
     obj_in_set = get_set_output_content(set_list)
+
+    if "Error" in obj_in_set:
+        return "Error : not set output find"
 
     for mesh in obj_in_set:
         sel_list = om.MSelectionList()
@@ -760,6 +781,9 @@ def overlapping_uv_fnc(set_list):
     result = []
     result_logger = "Valid !\n\nThere is no overlapping UVs in the set output."
     obj_in_set = get_set_output_content(set_list)
+
+    if "Error" in obj_in_set:
+        return "Error : not set output find"
 
     for mesh in obj_in_set:
         cmds.select(mesh)
