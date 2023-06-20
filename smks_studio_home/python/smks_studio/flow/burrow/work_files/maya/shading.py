@@ -108,7 +108,8 @@ class MayaShadingWork(MayaWork):
         return ["Sets Output",
                 "Sets Output Content",
                 "Homonyms",
-                "Root Group"]
+                "Root Group",
+                "Reference Mod"]
 
     def mandatory_sets(self):
         """

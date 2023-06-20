@@ -578,7 +578,8 @@ class MayaWork(Work):
                 "UVs Cross UDIM",
                 "Overlapping UV",
                 "Controllers",
-                "Rotate Order"]
+                "Rotate Order",
+                "Reference Mod"]
 
     def mandatory_sets(self):
         """
