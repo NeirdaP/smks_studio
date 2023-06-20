@@ -67,7 +67,8 @@ class MayaRigWork(MayaWork):
                 "Homonyms",
                 "Hierarchy",
                 "Controllers",
-                "Rotate Order"]
+                "Rotate Order",
+                "Reference Mod"]
 
     def mandatory_sets(self):
         """
