@@ -53,8 +53,11 @@ class VersaFileWatcher(Thread):
             file_date = file_modification_date(file_path)
             if (file_date - last_modification) > 15:
                 if self.file.can_publish()[0] and self.file.is_versioned():
+                    logger.debug("LOCK %r" % file_path)
+                    logger.debug(self.vs_system.lock(self.file))
                     self.vs_system.lock(self.file)
                     if (file_date - last_backup) > 360:
+                        logger.debug("BACKUP %r" % file_path)
                         self.vs_system.backup(self.file)
                         last_backup = file_date
                     last_modification = file_date
@@ -226,9 +229,10 @@ class VersaSystem(VersioningSystem):
         return locker, locker == getpass.getuser()
 
     def lock(self, file):
-        self.send_command('lock "%s" %s' % (file.path(), getpass.getuser()), timeout=15)
+        result = self.send_command('lock "%s" %s' % (file.path(), getpass.getuser()), timeout=15)
         file.touch()
         file._mng.parent.touch()
+        return result
 
     def can_edit(self, file):
         """

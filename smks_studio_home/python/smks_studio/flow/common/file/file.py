@@ -1885,7 +1885,9 @@ class Folder(Versionable, FolderMixin):
             if valid_version:
                 old_version_path = vs_system.get_path(self, version=valid_version, in_repo=True)
 
-            vs_system.publish(self, message or "New Version", also_validate)
+            vs_system.publish(
+                self, message or "New Version", also_validate, version_name=versions[0]
+            )
 
             if inherit_previous_version and valid_version:
                 head_version_path = vs_system.get_path(self, version=head_version, in_repo=True)

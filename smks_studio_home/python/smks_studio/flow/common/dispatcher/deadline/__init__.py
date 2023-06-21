@@ -504,9 +504,6 @@ class Deadline(Dispatcher):
                 message=comment
             )
 
-            helper_file = os.path.join(destination_folder, ".Render_of_{}".format(valid_version))
-            with open(helper_file, 'w'):
-                pass
             helper_file = os.path.join(destination_folder, ".Comment")
             with open(helper_file, 'w') as fp:
                 fp.write(comment)
@@ -740,7 +737,7 @@ class Deadline(Dispatcher):
                 scene_object.path_basename(), valid_version, scene_version_entry[3]
             )
             destination_folder, layer_version = self.get_versioned_path(
-                output_folder, version,
+                output_folder, "Render_of_{}".format(valid_version),
                 message=comment
             )
 
@@ -753,9 +750,6 @@ class Deadline(Dispatcher):
                 ).start()
                 time.sleep(2)
 
-            helper_file = os.path.join(destination_folder, ".Render_of_{}".format(valid_version))
-            with open(helper_file, 'w'):
-                pass
             helper_file = os.path.join(destination_folder, ".Comment")
             with open(helper_file, 'w') as fp:
                 fp.write(comment)
