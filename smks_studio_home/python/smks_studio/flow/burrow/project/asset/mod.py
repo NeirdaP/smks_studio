@@ -24,6 +24,7 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from .asset_task import AssetProductTask, AssetInputs, AssetDispatcherTask
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_kabaret.values.choices import SmksMultiChoice
+from .turn.turn import SendTurnAction
 from ...work_files.shading import MayaRenderSetChoice
 
 
@@ -393,76 +394,6 @@ class ExportSubstanceOutputsAction(SmksAction):
             output.do_publish("", True)
         maya_utils.cmds.undoInfo(closeChunk=True)
         maya_utils.cmds.undo()
-
-
-class SendTurnAction(SmksAction):
-
-    ICON = "turn"
-
-    _mod = flow.Parent(2)
-    _task = flow.Parent(4)  # type: ModTask
-
-    DEFAULT_MESSAGE = "Create turn and send it to deadline"
-
-    render_set = flow.Param("", MayaRenderSetChoice).ui(placeholder="If empty, the default set will be used")
-    override_existing = flow.BoolParam(False).ui(
-        tooltip="If checked, the turn scene will be reinitialized, otherwise it update the existing scene"
-    )
-    filling_score = flow.Param(85).ui(
-        tooltip="The amount of presence of the asset in the camera view (in %)"
-    )
-
-    open_turn_scene_when_created = flow.BoolParam(False).ui(
-        tooltip="This will open the turn scene once it has been initialized/updated"
-    )
-    submit_group = SmksRelative(default_type=flow.Object).ui(hidden=True)
-    sequence_settings = SmksRelative(default_type=flow.Object).ui(label="Range")
-
-    def __init__(self, parent, name):
-        super(SendTurnAction, self).__init__(parent, name)
-        self._current_job = None
-        self._current_thread = None
-
-    def get_turn(self):
-        return self._task.turns.get_mapped("intern")
-
-    def get_task(self):
-        return self._task
-
-    def get_child_relative_oid(self, relation):
-        if relation is SendTurnAction.submit_group:
-            return self.get_turn().submit_group.oid()
-        if relation is SendTurnAction.sequence_settings:
-            return self.get_turn().submit_group.submit.sequence_settings.oid()
-
-    def wait_n_submit(self):
-        if not self._current_job:
-            return
-
-        turn = self._task.turns.get_mapped("intern")
-
-        self._current_job.wait(timeout=-1 if not os.path.isfile(turn.file_path()) else 12)
-
-        open_at_the_end = self.open_turn_scene_when_created.get()
-        if open_at_the_end:
-            turn.file.maya_edit.run(turn.file.maya_edit.OK)
-
-        self._current_job.wait(timeout=10)
-        self.submit_group.submit.run(self.submit_group.submit.OK)
-
-    def run(self, button):
-        if button == self.CANCEL:
-            return
-
-        turn = self._task.turns.get_mapped("intern")
-        turn.render_set.set(self.render_set.get_render_set())
-        turn.main_source.set(self._mod)
-        turn.filling_score.set(self.filling_score.get())
-        update = os.path.isfile(turn.file_path()) and not self.override_existing.get()
-        self._current_job = turn.initialize(update=update, force=True)
-        self._current_job.do_publish.set(True)
-        self._current_thread = threading.Thread(target=self.wait_n_submit)
-        self._current_thread.start()
 
 
 class MayaModContext(MayaWorkContext):

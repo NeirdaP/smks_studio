@@ -3,6 +3,7 @@
 # """
 
 from kabaret import flow
+from smks_studio.flow.burrow.project.asset.turn.turn import SendTurnAction
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import AddToPosingOutputAction, AddToAdditionalOutputAction, \
     RemoveFromPosingOutputAction, RemoveFromAdditionalOutput, AddToBakeOutputAction, RemoveFromBakeOutputAction, \
@@ -17,6 +18,7 @@ class MayaRigContext(MayaWorkContext):
     add_to_additional_output = flow.Child(AddToAdditionalOutputAction)
     remove_from_additional_output = flow.Child(RemoveFromAdditionalOutput)
     sanity_checks_rig = flow.Child(SanityChecksRigAction)
+    submit_turn = flow.Child(SendTurnAction)
 
 
 class MayaRigWork(MayaWork):

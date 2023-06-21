@@ -6,6 +6,7 @@ from smks_studio.flow.common.action.maya_client_actions import AddToRenderActorA
     SanityChecksShadingAction, AddToBifrostOutputAction, RemoveFromBifrostOutputAction, UpdateInputsAction
 from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
 from .render import MayaRenderContext
+from ...project.asset.turn.turn import SendTurnAction
 
 
 class MayaShadingContext(MayaRenderContext):
@@ -15,6 +16,7 @@ class MayaShadingContext(MayaRenderContext):
     remove_from_bifrost_output = flow.Child(RemoveFromBifrostOutputAction)
     update_inputs = flow.Child(UpdateInputsAction)
     sanity_checks_shading = flow.Child(SanityChecksShadingAction)
+    submit_turn = flow.Child(SendTurnAction)
 
 
 class MayaShadingRenderSubmitGroup(MayaRenderSubmitGroup):

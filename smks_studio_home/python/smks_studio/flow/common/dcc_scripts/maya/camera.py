@@ -64,7 +64,6 @@ def fit_camera_to_objects(
     :param error_margin: error margin of the filling score
     :return: the center of the given object, can be used to move vertically the camera
     """
-
     # get the dagPath to the camera shape node
     selList = OpenMaya.MSelectionList()
     selList.add(camera)
@@ -75,14 +74,16 @@ def fit_camera_to_objects(
     start = min_value
     end = max_value
     iter = 0
-    increment = (max_value-min_value) / (max_iteration*max_iteration)
+    increment = min(min_value if min_value != 0 else 1, (max_value-min_value) / (max_iteration*max_iteration))
+    rounder = 1 / increment
     bounding_box = cmds.exactWorldBoundingBox(objects)
 
     p1 = bounding_box[:3]
     p2 = bounding_box[3:]
+    length = 0
 
-    while abs(end - start) > increment and iter < max_iteration:
-        mid = (end + start) / 2
+    while (abs(end - start) > increment or abs(filling_score-length) > 0.5) and iter < max_iteration:
+        mid = int(rounder * (end + start) / 2) / rounder
         value_setter(mid)
 
         camInvMtx = camera.inclusiveMatrix().inverse()
@@ -100,6 +101,7 @@ def fit_camera_to_objects(
         y2 = (mPoint[1] / mPoint[3] / 2 + .5)
         # print(p1, p2)
         length = max(abs(x2 - x1), abs(y2 - y1))
+        print(iter, length, filling_score, start, end)
         if length > filling_score+error_margin:
             start = mid + increment
         elif length < filling_score-error_margin:
@@ -109,6 +111,7 @@ def fit_camera_to_objects(
         iter = iter + 1
 
     y = (p2[1] - p1[1]) / 2
+    print(y, length)
     return y
 
 

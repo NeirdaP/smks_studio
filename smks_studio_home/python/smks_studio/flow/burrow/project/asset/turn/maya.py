@@ -262,7 +262,7 @@ class MayaTurn(AssetTurn):
         else:
             worker.set_progress(10, max, 'Open {}'.format(turn_file))
             maya_utils.open_scene(turn_file, messager=worker.message)
-            if not maya_utils.cmds.ls("{}:*".format(self.WORK_NAMESPACE), type="mesh"):
+            if not maya_utils.cmds.ls("{}::*".format(self.WORK_NAMESPACE), type="mesh"):
                 job.update.set(False)
                 return self.build(job, worker)
 
@@ -287,7 +287,7 @@ class MayaTurn(AssetTurn):
             return scale[0]
 
         controls = sorted(
-            maya_utils.ls("{}:*".format(self.RENDER_SET_NAMESPACE), type="nurbsCurve", long=True),
+            maya_utils.ls("{}::*".format(self.RENDER_SET_NAMESPACE), type="nurbsCurve", long=True),
             key=lambda x: x.count(':')
         )
         if controls:
@@ -298,7 +298,7 @@ class MayaTurn(AssetTurn):
         from smks_studio.flow.common.dcc_scripts.maya import camera as camera_utils
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         cameras = maya_utils.ls(
-            "{}:*".format(self.RENDER_SET_NAMESPACE), type="camera"
+            "{}::*".format(self.RENDER_SET_NAMESPACE), type="camera"
         )
 
         if cameras:
@@ -325,11 +325,14 @@ class MayaTurn(AssetTurn):
         objects = maya_utils.list_set_content(output_set, all_descendants=True)
         if not objects:
             worker.warning("There is no objects in selection set \"{}\"".format(output_set))
-            objects = maya_utils.cmds.ls("{}:*".format(self.WORK_NAMESPACE), type="mesh", v=True)
+            objects = maya_utils.cmds.ls("{}::*".format(self.WORK_NAMESPACE), type="mesh", v=True)
             print(len(objects))
             objects = maya_utils.cmds.listRelatives(objects, p=True) or []
+            if not objects:
+                worker.warning("Cannot get meshes !")
+                return
 
-        maya_utils.show_only(objects + ["{}:*".format(self.RENDER_SET_NAMESPACE)])
+        maya_utils.show_only(objects + ["{}::*".format(self.RENDER_SET_NAMESPACE)])
 
         scale_controller = self.find_scale_control()
 
@@ -339,12 +342,6 @@ class MayaTurn(AssetTurn):
 
         def scaler(value):
             maya_utils.cmds.xform(scale_controller, s=[value, value, value], worldSpace=True)
-
-        camera = self.find_camera()
-        y = camera_utils.fit_camera_to_objects(
-            camera, objects, scaler, filling_score=self.filling_score.get() / 100
-        )
-        maya_utils.cmds.setAttr("{}.ty".format(scale_controller), y)
 
         try:
             material = maya_utils.ls("turn_shader*", materials=True)[0]
@@ -376,6 +373,15 @@ class MayaTurn(AssetTurn):
                 pass
             else:
                 maya_utils.cmds.setAttr("{}.aiSubdivIterations".format(shape), 2)
+
+        camera = self.find_camera()
+        for i in range(3):
+            maya_utils.cmds.currentTime(1)
+            print("Fit", len(objects), "objects")
+            y = camera_utils.fit_camera_to_objects(
+                camera, objects, scaler, filling_score=self.filling_score.get() / 100
+            )
+            maya_utils.cmds.setAttr("{}.ty".format(scale_controller), y)
 
         self._maya_context._update_flow_data()
 
