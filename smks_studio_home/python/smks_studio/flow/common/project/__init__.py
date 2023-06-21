@@ -270,7 +270,8 @@ class SmksProject(SmksObject, FolderMixin):
             os.makedirs(store_path)
         except:
             pass
-        else:
+
+        if os.path.exists(store_path):
             return store_path
 
         try:

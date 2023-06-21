@@ -146,6 +146,11 @@ class Deadline(Dispatcher):
         post_script = os.path.join(self_dirname, "job_end_callback_script.py") \
             .replace(current_repo_path, server_repo_path)
 
+        if not os.path.isfile(pre_script):
+            pre_script = ""
+        if not os.path.isfile(post_script):
+            post_script = ""
+
         group = group.lower()
 
         self.ensure_pool_exists(pool)

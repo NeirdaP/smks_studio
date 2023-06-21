@@ -7,15 +7,19 @@ This module contains some Relations, basic Action/Object, and an override of flo
 import logging
 import os
 import re
+from typing import TypeVar
 
 import six
 from kabaret import flow
+from smks_kabaret.utils import copy_param
 from smks_studio.utils.color import (
     GREEN_BUTTON_COLOR, RED_BUTTON_COLOR,
     ORANGE_BUTTON_COLOR, GRAY_BUTTON_COLOR
 )
 
 CAP_MATCHER = re.compile('[A-Z][^A-Z]*')
+
+T = TypeVar('T')
 
 
 class VirtualChild(flow.Child):
@@ -340,11 +344,33 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
     #     monkey_patch = indexed_relation(flow.Child(EditMonkeyPatch), 50).ui(label="Monkey Patch...")
 
     help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
+    _DERIVED = []  # for with_default_values()
 
     def __init__(self, parent, name):
         super(SmksObject, self).__init__(parent, name)
         self._logger = None
         # self._execute_monkey_patch()
+
+    @classmethod
+    def with_default_values(cls, class_suffix=None, **values):
+        bases = [cls] + list(cls.__bases__)
+        attributes = dict()
+        for rel in cls.__dict__:
+            try:
+                default_value = values[rel]
+            except KeyError:
+                continue
+            rel = getattr(cls, rel)
+            if isinstance(rel, flow.relations.Param):
+                attributes[rel.name] = copy_param(rel, default_value=default_value)
+
+        class_suffix = class_suffix or str(len(cls._DERIVED) + 1)
+        new_class = type(
+            cls.__name__ + class_suffix, tuple(bases), attributes
+        )
+
+        cls._DERIVED.append(new_class)
+        return new_class
 
     def get_global_resources(self):
         """
@@ -418,6 +444,56 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         Should be implemented in subclasses to check the efficiency of the object
         """
         raise NotImplementedError()
+
+    def find_closest_parent_of_type(self, parent_type):
+        """
+        Recursively finds the closest parent of the specified type in the flow hierarchy
+        Useful to reuse components in different depth so that you can still get the same parent
+
+        object_types can be a single type or a tuple of types
+        :param Iterable[type[T]]|type[T] parent_type:
+        :rtype: T
+        """
+        current = self
+        parent = current._mng.parent
+
+        if parent:
+            if isinstance(parent, parent_type):
+                return parent
+            return parent.find_closest_parent_of_type(parent_type)
+
+        return None
+
+    def find_child_of_type(self, child_type, recursive=True):
+        """
+        find a child of this type
+        :param Iterable[type[T]]|type[T] child_type:
+        :param bool recursive:
+        :rtype: T|None
+        """
+        for rel in self._mng.relations():
+            if not isinstance(rel, flow.Child) and not isinstance(rel, flow.Param):
+                continue
+            if not issubclass(rel.related_type, child_type):
+                continue
+            child = getattr(self, rel.name)
+            if isinstance(child, child_type):
+                return child
+        if not recursive:
+            return None
+        for rel in self._mng.relations():
+            if not isinstance(rel, flow.Child) and not isinstance(rel, flow.Param):
+                continue
+            child = getattr(self, rel.name)
+            try:
+                child.find_child_of_type
+            except AttributeError:
+                continue
+            else:
+                sub_child = child.find_child_of_type(child_type)
+                if sub_child:
+                    return sub_child
+        return None
 
     def add_relation(self, name, relation):
         """
@@ -544,6 +620,37 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         self._original_get_buttons = self.get_buttons
         self.get_buttons = lambda: self._buttons_wrapper(self._original_get_buttons())
         self._need_dialog_by_default = False
+
+    def find_child_of_type(self, child_type, recursive=True):
+        """
+        find a child of this type
+        :param T child_type:
+        :param bool recursive:
+        :rtype: T|None
+        """
+        for rel in self._mng.relations():
+            if not isinstance(rel, flow.Child) and not isinstance(rel, flow.Param):
+                continue
+            if not issubclass(rel.related_type, child_type):
+                continue
+            child = getattr(self, rel.name)
+            if isinstance(child, child_type):
+                return child
+        if not recursive:
+            return None
+        for rel in self._mng.relations():
+            if not isinstance(rel, flow.Child) and not isinstance(rel, flow.Param):
+                continue
+            child = getattr(self, rel.name)
+            try:
+                child.find_child_of_type
+            except AttributeError:
+                continue
+            else:
+                sub_child = child.find_child_of_type(child_type)
+                if sub_child:
+                    return sub_child
+        return None
 
     def _buttons_wrapper(self, buttons):
         new_buttons = []

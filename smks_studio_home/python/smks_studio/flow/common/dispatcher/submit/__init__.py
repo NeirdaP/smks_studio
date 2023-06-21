@@ -471,6 +471,16 @@ class RenderJobSettingsGroup(JobSettingsGroup):
         tooltip="Create an additional job with only the first, middle and last frame with a high priority."
     )
 
+    def parameters(self):
+        return dict([
+            (self.pool.name(), self.pool),
+            (self.priority.name(), self.priority),
+            (self.packet_size.name(), self.packet_size),
+            (self.paused.name(), self.paused),
+            (self.check_frames_job.name(), self.check_frames_job)
+        ])
+
+
 
 class ResetAllSettingsAction(SmksAction):
     _settings = flow.Parent()

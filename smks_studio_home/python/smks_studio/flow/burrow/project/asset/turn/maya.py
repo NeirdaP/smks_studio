@@ -1,15 +1,39 @@
 from kabaret import flow
 from smks_kabaret.flow import SmksRelative
+from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya.render import RibProduct
 from smks_studio.flow.burrow.work_files.maya.render import MayaRenderContext
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
-from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
+from smks_studio.flow.common.dispatcher.submit import DispatcherSettingsGroup, FileFormatValue, DoPublishValue, \
+    SettingValue
+from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup, CameraValue, \
+    RenderLayersChoices
+from .render import SubmitTurnAction
 from .turn import AssetTurn
-from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
+from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob, FakeMayaWorker
 from smks_studio.flow.common.file.maya import MayaScene
 
 
 class MayaTurnContext(MayaRenderContext):
+
+    _turn = flow.Parent()
+
+    submit = SmksRelative(default_type=flow.Action)
+
+    def get_child_relative_oid(self, relation):
+        if relation is MayaTurnContext.submit:
+            return self._turn.submit_group.submit.oid()
+
+    def on_maya_load(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya import camera as camera_utils
+
+        super(MayaTurnContext, self).on_maya_load()
+
+        cameras = maya_utils.get_user_cameras()
+        cameras = list(set(maya_utils.cmds.listRelatives(cameras, parent=True) or [])) + ["persp"]
+        cameras = sorted(cameras, key=lambda x: int("render_set:" in x) * 2 + int("render_set_" in x), reverse=True)
+        camera_utils.set_current_camera(cameras[0])
 
     def _update_flow_data(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -36,10 +60,55 @@ class MayaTurnContext(MayaRenderContext):
         work.maya_render_layers.set(layers)
 
 
+class MayaRenderSettingsGroup(DispatcherSettingsGroup):
+    _main_settings = flow.Parent()
+
+    camera = flow.Param('', CameraValue)
+    render_layers = flow.Param([], RenderLayersChoices)
+    file_format = flow.Param('', FileFormatValue)
+
+    def default_namespace(self):
+        return "render"
+
+
+class SubmitMayaTurnAction(SubmitTurnAction):
+
+    render_settings = copy_child(SubmitTurnAction.render_settings, override_type=MayaRenderSettingsGroup)\
+        .ui(expanded=True)
+
+    publish_n_validate = flow.BoolParam(True, DoPublishValue)  # type: DoPublishValue
+    check_frames_job = flow.Param(True, SettingValue).ui(
+        editor="bool",
+        tooltip="Create an additional job with only the first, middle and last frame with a high priority."
+    )
+
+    def as_dict(self):
+        result = super(SubmitMayaTurnAction, self).as_dict()
+        result["job.check_frames_job"] = self.check_frames_job.resolved()
+        return result
+
+    def check_parameters(self):
+        return
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        render_object = self._dispatcher_group.get_render_file_object()
+        if render_object and self.publish_n_validate.get():
+            render_object.do_publish("Auto Publish Before Rendering", True)
+            render_object.touch()
+        try:
+            self.check_parameters()
+        except Exception as e:
+            self.set_error_message(str(e))
+            return self.get_result(close=False)
+        return super(SubmitMayaTurnAction, self).run(button)
+
+
 class MayaTurnRenderSubmitGroup(MayaRenderSubmitGroup):
     _parent = flow.Parent()  # type: MayaTurn
 
-    # submit = copy_child(MayaRenderSubmitGroup.submit, override_type=SubmitTurnAction)
+    submit = copy_child(MayaRenderSubmitGroup.submit, override_type=SubmitMayaTurnAction)
 
     def get_render_file_object(self):
         return self.get_turn().get_render_file_object()
@@ -137,6 +206,16 @@ class MayaTurn(AssetTurn):
         if not self.main_source.get():
             self.logger.warning("No source work has been set, the default work will be used")
             self.main_source.set(self.get_task().default_work())
+        super(MayaTurn, self).pre_build_work()
+
+    def update(self, **kwargs):
+        try:
+            import maya.cmds
+        except ImportError:
+            super(AssetTurn, self).update(**kwargs)
+        else:
+            worker = FakeMayaWorker()
+            self.post_configure_scene(worker)
 
     def build(self, job, worker):
         """
@@ -169,6 +248,7 @@ class MayaTurn(AssetTurn):
             if render_set:
                 worker.set_progress(10, max, 'Open {}'.format(render_set))
                 maya_utils.open_scene(render_set, self.get_maya_settings(), messager=worker.message)
+                maya_utils.save_scene(turn_file, worker.message)
                 maya_utils.cmds.delete(maya_utils.cmds.ls(transforms=True))
                 maya_utils.cmds.delete("*render_set*")  # to have the right namespace
                 maya_utils.add_reference(render_set, namespace=self.RENDER_SET_NAMESPACE)
@@ -240,8 +320,9 @@ class MayaTurn(AssetTurn):
         objects = maya_utils.list_set_content(output_set, all_descendants=True)
         if not objects:
             worker.warning("There is no objects in selection set \"{}\"".format(output_set))
-            objects = maya_utils.cmds.ls("{}:*".format(self.WORK_NAMESPACE), shapes=True)
-            objects += maya_utils.cmds.listRelatives(objects, p=True)
+            objects = maya_utils.cmds.ls("{}:*".format(self.WORK_NAMESPACE), type="mesh", v=True)
+            print(len(objects))
+            objects = maya_utils.cmds.listRelatives(objects, p=True) or []
 
         maya_utils.show_only(objects + ["{}:*".format(self.RENDER_SET_NAMESPACE)])
 
@@ -276,10 +357,13 @@ class MayaTurn(AssetTurn):
             except (TypeError, AttributeError):
                 continue
 
-            current_material = get_shaders_from_objects(objects)[0]
+            try:
+                current_material = get_shaders_from_objects([o])[0]
+            except IndexError:
+                continue
 
-            if "lambert" in current_material.lower():
-                assign_shader(material, objects)
+            if current_material and "lambert" in current_material.lower():
+                assign_shader(material, [o])
 
             try:
                 maya_utils.cmds.setAttr("{}.aiSubdivType".format(shape), 1)

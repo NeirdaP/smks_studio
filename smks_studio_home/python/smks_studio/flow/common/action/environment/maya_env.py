@@ -335,4 +335,7 @@ class MayaEnvironment(Environment):
         self.plugins.clear()
         for plugin in other_env.plugins.mapped_items():
             self_plugin = self.plugins.add(plugin.name(), plugin.__class__)
-            self_plugin.copy(plugin)
+            try:
+                self_plugin.copy(plugin)
+            except Exception as e:
+                print("Copy", plugin, "failed:", e)

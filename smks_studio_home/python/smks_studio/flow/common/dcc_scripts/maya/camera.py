@@ -75,7 +75,7 @@ def fit_camera_to_objects(
     start = min_value
     end = max_value
     iter = 0
-    increment = (max_value-min_value) / max_iteration / 10
+    increment = (max_value-min_value) / (max_iteration*max_iteration)
     bounding_box = cmds.exactWorldBoundingBox(objects)
 
     p1 = bounding_box[:3]
@@ -110,3 +110,21 @@ def fit_camera_to_objects(
 
     y = (p2[1] - p1[1]) / 2
     return y
+
+
+def get_visible_viewport():
+    model_panels = cmds.getPanel(type='modelPanel') or []
+    if cmds.getPanel(wf=True) in model_panels:
+        return cmds.getPanel(wf=True)
+
+    visible_panel = cmds.getPanel(visiblePanels=True) or []
+    for panel in model_panels:
+        if panel in visible_panel:
+            cmds.setFocus(panel)
+            return panel
+    return None
+
+
+def set_current_camera(camera, model_camera=None):
+    model_panel = model_camera or get_visible_viewport()
+    cmds.lookThru(model_panel, camera)

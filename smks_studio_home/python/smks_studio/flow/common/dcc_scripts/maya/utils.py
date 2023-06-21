@@ -2504,7 +2504,7 @@ def all_parents(objects):
         for part in ctrl.split('|')[1:][:-1]:
             parent += '|' + part
             parents.add(parent)
-    return parents
+    return list(parents)
 
 
 def convert_mp4_to_mov(path):
@@ -3520,7 +3520,7 @@ def show_only(patterns):
         patterns = [patterns]
 
     objects = cmds.ls(patterns, long=True)
-    connected = cmds.listHistory(objects, allConnections=True) + cmds.listRelatives(objects, allParents=True)
+    connected = cmds.listHistory(objects, allConnections=True) + all_parents(objects)
 
     cmds.select(cmds.ls(connected + objects, type="transform"), r=True, visible=True)
     cmds.select(cmds.ls(type="transform"), toggle=True)

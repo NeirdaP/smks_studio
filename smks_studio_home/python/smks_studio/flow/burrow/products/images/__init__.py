@@ -886,7 +886,7 @@ class SendToProdTracker(ProdTrackerAction):
             try:
                 product = next(iter(product))
             except StopIteration:
-                raise RuntimeError("Cannot find images !")
+                raise RuntimeError("Cannot find images in {}.{}!".format(folder, render_version))
 
         # Copy images to a temp folder to not create placeholders in the render folder
         # in case there are missing frames

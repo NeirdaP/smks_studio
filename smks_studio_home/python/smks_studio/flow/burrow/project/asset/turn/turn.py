@@ -1,3 +1,5 @@
+import os.path
+
 from kabaret import flow
 from smks_kabaret.flow import SmksConnection, indexed_relation, SmksAction, SmksMap
 from smks_kabaret.utils import find_closest_parent_of_type
@@ -76,17 +78,29 @@ class AssetTurn(Work):
 
     def __init__(self, parent, name):
         if not self.basename.get():
-            self.basename.set(self.type_name().replace(' ', '_').lower())
-
+            self.basename.set(self.get_task().get_default_work_name() + "_TURN")
         super(AssetTurn, self).__init__(parent, name)
 
     def get_render_file_object(self):
         return self.file
 
+    def path(self):
+        return os.path.join(super(AssetTurn, self).path(), self.name())
+
+    def pre_build_work(self):
+        super(AssetTurn, self).pre_build_work()
+        main_source = self.main_source.get()
+        if main_source:
+            source_path, ext = main_source.file_path().rsplit('.', 1)
+            basename = source_path + "_TURN"
+            self.basename.set(basename)
+            self.file._basename.set(basename)
+
     def get_folder_from_scene_name_and_render_name(self, scene_basename, render_name, create=False):
         """
         Needed for the submitter, returns the render folder
         """
+        self.render_folder._basename.set(self.get_entity().name() + "_Rendered_TURN")
         return self.render_folder
 
 

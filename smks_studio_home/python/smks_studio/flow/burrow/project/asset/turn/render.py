@@ -28,61 +28,64 @@ class BlenderTurnRenderSettingsGroup(TurnRenderSettingsGroup):
 
 class TurnStepFrameValue(MontageValue):
     _parent = flow.Parent()
-    _work = flow.Parent(3)
+    _turn = flow.Parent(4)  # type: AssetTurn
 
     def __init__(self, parent, name):
         super(TurnStepFrameValue, self).__init__(parent, name)
         from smks_studio.flow.burrow.project.asset import Asset
         self._asset = find_closest_parent_of_type(self, Asset)
+        print(self.get())
 
     def compute_frame_step_from_asset_role(self):
-        step = int(self._asset.get_turn_duration().get() / self._asset.get_turn_frames_from_role().get())
-        return str(step)
-
-    def _fill_ui(self, ui):
-        string = "{} ({})".format(self.compute_frame_step_from_asset_role(), self._asset.role.get())
-        project_setting = self._asset.get_turn_frames_from_role()
-
-        if project_setting._default_value != project_setting.get():
-            string = "{} (overriden in project settings...)".format(string, project_setting)
-
-        ui["placeholder"] = string
+        try:
+            render_set = self._turn.render_set.get()
+            duration = render_set.duration.get()
+        except AttributeError:
+            return 1
+        step = int(duration / self._asset.get_turn_frames_count())
+        return step
 
     def get_montage_value(self, montage):
-        return self._asset.get_turn_step()
+        return self.compute_frame_step_from_asset_role()
 
 
 class TurnFirstFrameValue(MontageValue):
-    _work = flow.Parent(3)
+    _turn = flow.Parent(4)  # type: AssetTurn
 
     def get_montage(self):
         return None
 
     def get_montage_value(self, montage):
+        try:
+            render_set = self._turn.render_set.get()
+            return int(render_set.first_frame.get())
+        except AttributeError as e:
+            print(e)
         return 1
 
 
 class TurnLastFrameValue(MontageValue):
-    def __init__(self, parent, name):
-        super(TurnLastFrameValue, self).__init__(parent, name)
-        from smks_studio.flow.burrow.project.asset import Asset
-        self._asset = find_closest_parent_of_type(self, Asset)
-
-    @property
-    def value(self):
-        return self._asset.get_turn_duration().get()
+    _turn = flow.Parent(4)  # type: AssetTurn
 
     def get_montage(self):
         return None
 
     def get_montage_value(self, montage):
-        return self.value
+        try:
+            render_set = self._turn.render_set.get()
+            return int(render_set.last_frame.get())
+        except AttributeError as e:
+            print(e)
+        return 100
 
 
 class TurnSequenceSettingsGroup(SequenceSettingsGroup):
     first = flow.Param("", TurnFirstFrameValue)
     last = flow.Param("", TurnLastFrameValue)
-    step = flow.Param("", TurnStepFrameValue)
+    step = flow.Param("", TurnStepFrameValue).ui(
+        tooltip="Default step is determined from the asset role,"
+                " you can configure it in the project settings"
+    )
 
 
 class SubmitTurnAction(SubmitAction):
@@ -90,7 +93,7 @@ class SubmitTurnAction(SubmitAction):
 
     render_settings = flow.Child(TurnRenderSettingsGroup)
     job_settings = flow.Child(JobSettingsGroup)  # type: JobSettingsGroup
-    sequence_settings = flow.Child(TurnSequenceSettingsGroup)
+    sequence_settings = flow.Child(TurnSequenceSettingsGroup).ui(expanded=True)
     image_settings = flow.Child(ImageSettingsGroup)
 
     version = flow.Param(SubmitVersion.get_default_value(),

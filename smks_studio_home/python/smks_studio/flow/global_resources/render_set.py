@@ -101,8 +101,18 @@ class RenderSet(flow.Object):
 
     remove = flow.Child(GenericRemoveFromMapAction)
 
+    first_frame = flow.Param()
+    last_frame = flow.Param()
+    duration = flow.Computed()
+
     def get_environment_namespace(self):
         return "Lighting"
+
+    def compute_child_value(self, child_value):
+        if child_value is self.duration:
+            self.duration.set(self.last_frame.get() - self.first_frame.get() + 1)
+        else:
+            super(RenderSet, self).compute_child_value(child_value)
 
 
 class BlenderRenderSet(BlenderScene, RenderSet):
@@ -121,7 +131,28 @@ class AddtoScaleSet(AddToSelectionSetAction):
 
 
 class MayaRenderContext(MayaContext):
+    _render_set = flow.Parent()
     flag_scale_controller = flow.Child(AddtoScaleSet)
+
+    def on_maya_load(self):
+        super(MayaRenderContext, self).on_maya_load()
+        self._update_flow_data()
+
+    def on_maya_save(self):
+        super(MayaRenderContext, self).on_maya_save()
+        self._update_flow_data()
+
+    def _update_flow_data(self):
+        from smks_studio.flow.common.dcc_scripts.maya.rigging_anim import get_animation_keys_by_frames
+        from smks_studio.flow.common.dcc_scripts.maya.utils import get_range
+        keys = get_animation_keys_by_frames()
+        if keys:
+            self._render_set.first_frame.set(min(keys))
+            self._render_set.last_frame.set(max(keys))
+        else:
+            first, last = get_range()
+            self._render_set.first_frame.set(first)
+            self._render_set.last_frame.set(last)
 
 
 class MayaRenderSet(MayaScene, RenderSet):

@@ -4,7 +4,7 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksObject
 from smks_kabaret.values.choices import SmksChoiceValue
-from smks_studio.flow.burrow.project.asset.role import AssetRoleSettings
+from smks_studio.flow.burrow.project.asset.role import AssetSettingsByRole
 from smks_studio.flow.burrow.work_files.shading import MayaRenderSetChoice
 from smks_studio.flow.common.settings import BaseSettings
 from smks_studio.flow.common.settings.image import (
@@ -138,8 +138,7 @@ class BurrowImageSettings(ImageSettings):
 
 class AssetSettings(SmksObject):
     ICON = "settings"
-    turn = convert_dict_to_flow_tree("AssetTurnSettings", {"duration": {"default": 100, "char": 126}})
-    roles = convert_dict_to_flow_tree("AssetRoleSettings", AssetRoleSettings)
+    roles = flow.Child(AssetSettingsByRole).ui(expanded=True)
 
 
 class NamingConventionChoices(flow.values.ChoiceValue):

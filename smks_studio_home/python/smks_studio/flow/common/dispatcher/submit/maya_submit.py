@@ -87,6 +87,7 @@ class SubmitMayaRenderAction(SubmitRenderAction):
     render_settings = flow.Child(RenderSettingsGroup).ui(expanded=True)  # type: RenderSettingsGroup
 
 
+
 class MayaRenderSubmitGroup(DispatcherSubmitGroup):
     """
     Submit group for maya rendering. The render engine is define in
@@ -141,10 +142,10 @@ class MayaRenderSubmitGroup(DispatcherSubmitGroup):
         layers = settings_dict['render.render_layers']
         file_format = settings_dict['render.file_format']
 
-        inherit_previous_render = settings_dict["inherit_previous_render"]
+        inherit_previous_render = settings_dict.get("inherit_previous_render", False)
 
         render_basename = render_folders.path_basename() + ".####"
-        submit_check_frame = self.submit.job_settings.check_frames_job.get()
+        submit_check_frame = settings_dict.get("job.check_frames_job", False)
 
         jobs_ids = []
 
