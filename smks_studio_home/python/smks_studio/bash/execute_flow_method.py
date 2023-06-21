@@ -30,7 +30,7 @@ if __name__ == '__main__':
     class BashKabaretSession(KabaretSession):
 
         def __init__(self):
-            super(BashKabaretSession, self).__init__("Bash Session [{}]".format(oid), True)
+            super(BashKabaretSession, self).__init__("Bash_Session_[{}]".format(oid), True)
 
         def start(self):
             smks_logger = logging.getLogger('kabaret.smks_studio')
