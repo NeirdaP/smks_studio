@@ -1,7 +1,7 @@
 """
  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 """
-
+import logging
 import sys
 
 if __name__ == '__main__':
@@ -28,6 +28,21 @@ if __name__ == '__main__':
 
 
     class BashKabaretSession(KabaretSession):
+
+        def __init__(self):
+            super(BashKabaretSession, self).__init__("Bash Session [{}]".format(oid), True)
+
+        def start(self):
+            smks_logger = logging.getLogger('kabaret.smks_studio')
+            time_formatter = logging.Formatter("%(asctime)-15s " + self.session_uid() + " :\n%(message)s\n")
+            smks_logger.setLevel(logging.DEBUG)
+
+            log_handler = logging.StreamHandler(sys.stdout)
+            log_handler.setFormatter(time_formatter)
+            smks_logger.addHandler(self.default_log_handler)
+
+            session.cmds.Flow.call(oid, method, args, kwargs)
+
         def _create_actors(self):
             from smks_kabaret.flow.actors import SmksFlow
             SmksFlow(self)
@@ -43,4 +58,4 @@ if __name__ == '__main__':
         oid, method, args, kwargs
     ))
 
-    session.cmds.Flow.call(oid, method, args, kwargs)
+

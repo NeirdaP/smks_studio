@@ -51,6 +51,7 @@ def activate_env(activate_script):
     import os
     import sys
     import site
+    import pkg_resources.extern  # get original pkg_resources
 
     bin_dir = os.path.abspath(os.path.join(activate_script, "..", ".."))
     # strip away the bin part from the __file__, plus the path separator
@@ -94,6 +95,8 @@ def install_environment(python_dir, env_name):
 
 
 def install_python_environment(env_name=QT_ENV):
+    import pkg_resources  # to keep the current pkg_resources
+
     python_dir = get_effective_python_dir()
     try:
         install_environment(python_dir, env_name)

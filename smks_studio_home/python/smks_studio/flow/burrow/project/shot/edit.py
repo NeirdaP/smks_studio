@@ -12,6 +12,7 @@ from smks_studio.flow.common.action.resolve import ResolveEdit
 from smks_studio.flow.common.task.status import PublishTrackedTask
 from opentimelineio_contrib.adapters.fcpx_xml import FcpxOtio
 
+from smks_studio.utils.file import compute_frame_path
 
 MARKER_COLORS = [  # Available color in Resolve
     "Blue", "Cyan", "Green", "Yellow", "Pink",
@@ -41,151 +42,10 @@ class InitResolveProject(SmksAction):
     """
 
     _film = flow.Parent(3)
+    _edit = flow.Parent(2)
 
     def run(self, button):
-        from opentimelineio import schema, opentime, adapters
-        from opentimelineio.adapters import fcp_xml
-        from smks_studio.utils.file import (
-            get_ffmpeg_sequence_pattern, get_resolve_sequence_path
-        )
-        from smks_studio.flow.common.dcc_scripts.resolve import utils
-        from smks_studio.flow.burrow.project.shot import AnimTask, CompTask
-        from smks_studio.flow.burrow.project.shot.lighting import BaseLightingTask
-
-        film = self._film
-        film_name = film.name()
-        resolve = utils.get_resolve_object()
-
-        project = resolve.GetProjectManager().GetCurrentProject()
-        media_pool = project.GetMediaPool()
-        root_folder = media_pool.GetRootFolder()
-
-        frame_rate = film.settings.image.frame_rate.get()
-        film_folder = root_folder
-        media_pool.SetCurrentFolder(film_folder)
-
-        for folder in ("SOUND", "ANIMATIC", "CONFO", "CONFO_ELEMENTS"):
-            utils.make_dirs(project, folder)
-
-        blasts_folder = utils.make_dirs(project, "BLAST")
-        for folder in ("LAYOUT", "ANIM", "FX"):
-            blasts_folder.make_dirs(media_pool, folder)
-
-        renders_folder = utils.make_dirs(project, "RENDER")
-        for folder in ("LIGHTING", "COMPO", "POLISH"):
-            renders_folder.make_dirs(media_pool, folder)
-
-        tasks_types_by_folder = dict({
-            "/BLAST/ANIM": AnimTask,
-            # "/{}/RENDER/LIGHTING".format(film_name): BaseLightingTask,
-            "/RENDER/COMPO": CompTask,
-            # "/{}/RENDER/POLISH".format(film_name): PolishTask,  # Not Yet Implemented
-        })
-
-        clips_per_tracks = dict()
-        for task_type in tasks_types_by_folder.values():
-            clips_per_tracks[task_type.TYPENAME] = []
-
-        film_folders = set()
-        for sequence in film.sequences.mapped_items():
-            for shot in sequence.shots.mapped_items():  # type: Shot
-                if not shot.name().startswith('P') and not shot.name().startswith('S'):
-                    continue
-                for folder, task_type in tasks_types_by_folder.items():
-                    film_folders.add(utils.set_current_folder(project, folder, media_pool))
-
-                    task = shot.tasks.get_task_of_type(task_type)  # type: ProductTask
-                    if not task:
-                        continue
-                    images = task.default_images_product()
-                    if not images:
-                        continue
-                    image_products = images.folder.products(update=False, ensure_version=True)
-                    if not image_products:
-                        image_products = images.folder.products(update=True, ensure_version=True)
-
-                    medias = []
-                    for product_name, product in image_products.items():
-                        if not product:
-                            continue
-                        path = get_resolve_sequence_path(product[1], product[2], product[3])
-                        pattern = get_ffmpeg_sequence_pattern(product[1])
-                        media = {
-                            "FilePath": pattern.replace('\\', '/'),
-                            "ResolveFilePath": path.replace('\\', '/'),
-                            "StartIndex": product[2], "EndIndex": product[3],
-                            "Duration": product[3] - product[2]
-                        }
-                        medias.append(media)
-                    if medias:
-                        clips = media_pool.ImportMedia(medias)
-                        for media in medias:
-                            clips_per_tracks[task_type.TYPENAME].append(dict(
-                                name=os.path.basename(media["ResolveFilePath"]),
-                                path=media["ResolveFilePath"],
-                                first=shot.montage.first.get(),
-                                last=shot.montage.last.get(),
-                                duration=shot.montage.nb_frames.get(),
-                                source_duration=media["Duration"],
-                            ))
-
-        self.logger.debug("Making Timeline")
-        timeline = schema.Timeline(
-            name=film_name, global_start_time=opentime.from_frames(0, frame_rate)
-        )
-        media_count = 0
-        for track, clips in clips_per_tracks.items():
-            track = schema.Track(name=track)
-            timeline.tracks.append(track)
-            last_end = 0
-            for clip in clips:
-                media_count += 1
-                if clip["first"] > last_end + 1:
-                    track.append(schema.Gap(
-                        duration=opentime.from_frames(clip["first"] - last_end, frame_rate)
-                    ))
-                elif clip["first"] < last_end:
-                    continue  # make a new track
-
-                if not os.path.isdir(os.path.dirname(clip["path"])):
-                    continue
-
-                time_range = opentime.TimeRange(
-                    start_time=opentime.from_frames(0, frame_rate),
-                    duration=opentime.from_frames(clip["source_duration"], frame_rate)
-                )
-                ref = schema.ExternalReference(
-                    target_url=clip["path"],
-                    # available range is the content available for editing
-                    available_range=time_range
-                )
-                track.append(schema.Clip(
-                    name=clip["name"],
-                    media_reference=ref,
-                    source_range=time_range
-                ))
-                last_end = clip["last"]
-
-        timeline_file = tempfile.NamedTemporaryFile(prefix=film_name).name + ".fcpxml"
-        fcpxml = ResolveFcpxOtio(timeline)
-        with open(timeline_file, "w") as fp:
-            fp.write(fcpxml.to_xml())
-
-        media_pool.SetCurrentFolder(film_folder)
-        self.logger.debug("Importing Timeline")
-
-        confo_timeline = media_pool.CreateEmptyTimeline("{} Confo".format(film_name))
-        timeline = project.GetMediaPool().ImportTimelineFromFile(
-            timeline_file,
-            {
-                "timelineName": "{} Edit".format(film_name),
-                "importSourceClips": False,
-                "sourceClipsFolders": list(film_folders)
-            }
-        )
-        self.logger.info("Project initialization ended !\n{} media imported".format(
-            media_count
-        ))
+        self._edit.init_resolve_project()
 
     def allow_context(self, context):
         return True
@@ -556,6 +416,13 @@ class ResolveContext(SmksObject):
         project_manager.CreateProject(project)
         project_manager.LoadProject(project)
 
+        project = resolve.GetProjectManager().GetCurrentProject()
+        media_pool = project.GetMediaPool()
+        root_folder = media_pool.GetRootFolder()
+
+        if not root_folder.GetClipList() and not root_folder.GetSubFolderList():
+            self._edit.init_resolve_project()
+
 
 class OpenEdit(ResolveEdit):
 
@@ -608,3 +475,169 @@ class Edit(SmksObject):
 
     def get_film(self):
         return self._film
+
+    def init_resolve_project(self):
+        from opentimelineio import schema, opentime, adapters
+        from opentimelineio.adapters import fcp_xml
+        from smks_studio.utils.file import (
+            get_ffmpeg_sequence_pattern, get_resolve_sequence_path
+        )
+        from smks_studio.flow.common.dcc_scripts.resolve import utils
+        from smks_studio.flow.burrow.project.shot import AnimTask, CompTask
+        from smks_studio.flow.burrow.project.shot.lighting import BaseLightingTask
+
+        film = self._film
+        film_name = film.name()
+        resolve = utils.get_resolve_object()
+
+        project = resolve.GetProjectManager().GetCurrentProject()
+        media_pool = project.GetMediaPool()
+        root_folder = media_pool.GetRootFolder()
+
+        frame_rate = film.settings.image.frame_rate.get()
+        width = film.settings.image.width.get()
+        height = film.settings.image.height.get()
+        film_folder = root_folder
+        media_pool.SetCurrentFolder(film_folder)
+
+        project.SetSetting("timelineFrameRate", str(frame_rate))
+        project.SetSetting("timelinePlaybackFrameRate", str(frame_rate))
+
+        project.SetSetting("timelineResolutionWidth", str(width))
+        project.SetSetting("timelineOutputResolutionWidth", str(width))
+
+        project.SetSetting("timelineResolutionHeight", str(height))
+        project.SetSetting("timelineOutputResolutionHeight", str(height))
+
+        for folder in ("SOUND", "ANIMATIC", "CONFO", "CONFO_ELEMENTS"):
+            utils.make_dirs(project, folder)
+
+        blasts_folder = utils.make_dirs(project, "BLAST")
+        for folder in ("LAYOUT", "ANIM", "FX"):
+            blasts_folder.make_dirs(media_pool, folder)
+
+        renders_folder = utils.make_dirs(project, "RENDER")
+        for folder in ("LIGHTING", "COMPO", "POLISH"):
+            renders_folder.make_dirs(media_pool, folder)
+
+        tasks_types_by_folder = dict({
+            "/BLAST/ANIM": AnimTask,
+            # "/{}/RENDER/LIGHTING".format(film_name): BaseLightingTask,
+            "/RENDER/COMPO": CompTask,
+            # "/{}/RENDER/POLISH".format(film_name): PolishTask,  # Not Yet Implemented
+        })
+
+        clips_per_tracks = dict()
+        for task_type in tasks_types_by_folder.values():
+            clips_per_tracks[task_type.TYPENAME] = []
+
+        film_folders = set()
+        for sequence in film.sequences.mapped_items():
+            for shot in sequence.shots.mapped_items():  # type: Shot
+                if not shot.name().startswith('P') and not shot.name().startswith('S'):
+                    continue
+                for folder, task_type in tasks_types_by_folder.items():
+                    film_folders.add(utils.set_current_folder(project, folder, media_pool))
+
+                    task = shot.tasks.get_task_of_type(task_type)  # type: ProductTask
+                    if not task:
+                        continue
+                    images = task.default_images_product()
+                    if not images:
+                        continue
+                    image_products = images.folder.products(update=False, ensure_version=True)
+                    if not image_products:
+                        image_products = images.folder.products(update=True, ensure_version=True)
+
+                    medias = []
+                    for product_name, product in image_products.items():
+                        if not product:
+                            continue
+                        first_frame = product[1]
+                        try:
+                            first_frame = compute_frame_path(product[1], product[2])
+                        except ValueError:
+                            pass
+                        if not os.path.isfile(first_frame):
+                            continue
+                        path = get_resolve_sequence_path(product[1], product[2], product[3])
+                        pattern = get_ffmpeg_sequence_pattern(product[1])
+                        media = {
+                            "FilePath": pattern.replace('\\', '/'),
+                            "ResolveFilePath": path.replace('\\', '/'),
+                            "StartIndex": product[2], "EndIndex": product[3],
+                            "Duration": product[3] - product[2] + 1
+                        }
+                        print(media)
+                        medias.append(media)
+                    if medias:
+                        clips = media_pool.ImportMedia(medias)
+                        for media in medias:
+                            clips_per_tracks[task_type.TYPENAME].append(dict(
+                                name=os.path.basename(media["ResolveFilePath"]),
+                                path=media["ResolveFilePath"],
+                                first=shot.montage.first.get(),
+                                last=shot.montage.last.get(),
+                                duration=shot.montage.nb_frames.get(),
+                                source_duration=media["Duration"],
+                            ))
+
+        self.logger.debug("Making Timeline")
+        timeline = schema.Timeline(
+            name="generated_timeline", global_start_time=opentime.from_frames(0, frame_rate)
+        )
+        media_count = 0
+        for track, clips in clips_per_tracks.items():
+            track = schema.Track(name=track)
+            timeline.tracks.append(track)
+            last_end = 0
+            for clip in clips:
+                media_count += 1
+                if clip["first"] > last_end + 1:
+                    track.append(schema.Gap(
+                        duration=opentime.from_frames(clip["first"] - last_end, frame_rate)
+                    ))
+                elif clip["first"] < last_end:
+                    continue  # make a new track
+
+                if not os.path.isdir(os.path.dirname(clip["path"])):
+                    continue
+
+                time_range = opentime.TimeRange(
+                    start_time=opentime.from_frames(0, frame_rate),
+                    duration=opentime.from_frames(clip["source_duration"], frame_rate)
+                )
+                ref = schema.ExternalReference(
+                    target_url=clip["path"],
+                    # available range is the content available for editing
+                    available_range=time_range
+                )
+                track.append(schema.Clip(
+                    name=clip["name"],
+                    media_reference=ref,
+                    source_range=time_range
+                ))
+                last_end = clip["last"]
+
+        timeline_file = tempfile.NamedTemporaryFile(prefix=film_name).name + ".fcpxml"
+        fcpxml = ResolveFcpxOtio(timeline)
+        with open(timeline_file, "w") as fp:
+            fp.write(fcpxml.to_xml())
+
+        media_pool.SetCurrentFolder(film_folder)
+        self.logger.debug("Importing Timeline")
+
+        timeline = project.GetMediaPool().ImportTimelineFromFile(
+            timeline_file,
+            {
+                "timelineName": "generated_timeline",
+                "importSourceClips": False,
+                "sourceClipsFolders": list(film_folders)
+            }
+        )
+
+        media_pool.CreateEmptyTimeline("timeline_PREZ")
+        media_pool.CreateEmptyTimeline("timeline_EDIT")
+        self.logger.info("Project initialization ended !\n{} media imported".format(
+            media_count
+        ))
