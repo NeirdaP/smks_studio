@@ -1,3 +1,5 @@
+import os.path
+
 from kabaret import flow
 from smks_kabaret.flow import SmksRelative
 from smks_kabaret.utils import copy_child
@@ -229,7 +231,6 @@ class MayaTurn(AssetTurn):
 
         super(MayaTurn, self).build(job, worker)
 
-        is_update = job.update.get()
         source = self.main_source.get()  # type: None|MayaWork
         source_path = source.file_path() if source else ''
         render_set = self.render_set.get()
@@ -239,6 +240,7 @@ class MayaTurn(AssetTurn):
             raise RuntimeError("No work file")
 
         turn_file = self.file.working_path()
+        is_update = job.update.get() and os.path.isfile(turn_file)
 
         max = 100
 
@@ -260,6 +262,9 @@ class MayaTurn(AssetTurn):
         else:
             worker.set_progress(10, max, 'Open {}'.format(turn_file))
             maya_utils.open_scene(turn_file, messager=worker.message)
+            if not maya_utils.cmds.ls("{}:*".format(self.WORK_NAMESPACE), type="mesh"):
+                job.update.set(False)
+                return self.build(job, worker)
 
         worker.set_progress(50, max, 'Configure Turn')
         self.post_configure_scene(worker)

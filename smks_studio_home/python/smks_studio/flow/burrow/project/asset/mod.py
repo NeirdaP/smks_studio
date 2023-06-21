@@ -441,13 +441,13 @@ class SendTurnAction(SmksAction):
 
         turn = self._task.turns.get_mapped("intern")
 
-        self._current_job.wait(timeout=-1 if not os.path.isfile(turn.file_path()) else 10)
+        self._current_job.wait(timeout=-1 if not os.path.isfile(turn.file_path()) else 12)
 
         open_at_the_end = self.open_turn_scene_when_created.get()
         if open_at_the_end:
             turn.file.maya_edit.run(turn.file.maya_edit.OK)
 
-        self._current_job.wait(timeout=-1 if not os.path.isfile(turn.file_path()) else 5)
+        self._current_job.wait(timeout=10)
         self.submit_group.submit.run(self.submit_group.submit.OK)
 
     def run(self, button):
@@ -459,7 +459,7 @@ class SendTurnAction(SmksAction):
         turn.main_source.set(self._mod)
         turn.filling_score.set(self.filling_score.get())
         update = os.path.isfile(turn.file_path()) and not self.override_existing.get()
-        self._current_job = turn.run_build_work_job(update=update, force=True)
+        self._current_job = turn.initialize(update=update, force=True)
         self._current_job.do_publish.set(True)
         self._current_thread = threading.Thread(target=self.wait_n_submit)
         self._current_thread.start()

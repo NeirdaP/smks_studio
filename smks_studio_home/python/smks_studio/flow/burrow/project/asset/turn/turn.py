@@ -91,7 +91,7 @@ class AssetTurn(Work):
         super(AssetTurn, self).pre_build_work()
         main_source = self.main_source.get()
         if main_source:
-            source_path, ext = main_source.file_path().rsplit('.', 1)
+            source_path, ext = os.path.basename(main_source.file_path()).rsplit('.', 1)
             basename = source_path + "_TURN"
             self.basename.set(basename)
             self.file._basename.set(basename)
