@@ -364,7 +364,7 @@ class VrayNextEnvironment(VrayEnvironment):
 
 class BCSEnvironment(PluginEnvironment):
     bcs_root = flow.Param('T:/TOOLZ/SCRIPT/Maya/PLUGINS/DPK_BCS')
-    bcs_version = flow.Param('1.3.3')
+    bcs_version = CustomizableParam('1.3.3')
 
     def _install_plugin(self, maya_version):
         bcs_version = self.bcs_version.get()
