@@ -196,9 +196,7 @@ class ImportAovs(ImportFromJson):
                 for aov_name, output_list in outputs_data.items():
                     for i, attributes_data in enumerate(output_list):
                         for attribute_name, value in attributes_data.items():
-                            input_attribute = "input"
-                            if attribute_name == "filter":
-                                input_attribute = "message"
+                            input_attribute = "message"
                             maya_utils.cmds.connectAttr(
                                 "{}.{}".format(value, input_attribute),
                                 "{}.outputs[{}].{}".format(aov_name, i, attribute_name), force=True
