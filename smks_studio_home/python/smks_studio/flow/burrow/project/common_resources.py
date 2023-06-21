@@ -8,10 +8,9 @@ from smks_studio.flow.burrow.project.hook import HookScriptsMap
 from smks_studio.flow.common.file.blender import BlenderRenderSet, BlenderCommonResource
 from smks_studio.flow.common.file.file import Folder
 from smks_studio.flow.common.file.json_file import JsonFile, JsonCommonResource
-from smks_studio.flow.common.file.maya import MayaBinaryScene
+from smks_studio.flow.common.file.maya import MayaBinaryScene, MayaScene
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.substance import SubstanceCommonProject
-
 
 class TexturesLib(Folder):
     """
@@ -76,9 +75,17 @@ class CommonResourceJsonFile(JsonFile):
         self._map.remove(self.name())
 
 
+class MayaSceneAov(MayaScene):
+    parent = flow.Parent()
+
+    def path_dirname(self):
+        return self.parent.path_dirname()
+
+
 class MayaAov(CommonResourceJsonFile):
     ICON = "maya"
     _aov_list = flow.Parent()  # type: MayaAovsMap
+    maya_file = flow.Child(MayaSceneAov)
     is_default = flow.BoolParam().watched()
 
     def child_value_changed(self, child_value):
@@ -86,6 +93,11 @@ class MayaAov(CommonResourceJsonFile):
             for aov in self._aov_list.mapped_items():
                 if aov is not self:
                     aov.is_default.set(False)
+
+    def path_dirname(self):
+        path_dirname = super().path_dirname()
+        path_dirname += "/{}".format(self.name())
+        return path_dirname
 
 
 class MayaRenderSettings(CommonResourceJsonFile):
