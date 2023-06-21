@@ -48,7 +48,7 @@ if __name__ == '__main__':
             SmksFlow(self)
 
 
-    session = BashKabaretSession("Kabaret_Executor")
+    session = BashKabaretSession()
     session.cmds.Cluster.connect_from_env()
     app = QtCore.QCoreApplication(sys.argv)
 
