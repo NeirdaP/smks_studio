@@ -1657,14 +1657,18 @@ def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=N
         cmds.file(unloadReference='%sRN' % namespace)
         return []
     if parent and cmds.objExists(parent):
+
         parented = []
         for root in reference_roots(namespace):
             try:
+                locked = cmds.lockNode(root, q=True)[0]
+                cmds.lockNode(root, lock=False)
                 new_root = cmds.parent(root, parent)
                 parented += new_root
                 descendents = cmds.listRelatives(new_root, allDescendents=True)
                 if descendents:
                     parented += descendents
+                cmds.lockNode(new_root, lock=locked)
             except RuntimeError as e:
                 print("ERROR", e)
         return parented + ls(new_nodes, transforms=False)
@@ -1834,7 +1838,10 @@ def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload
             cmds.file(ref_scene_path, loadReference=node)
         for root in reference_roots(namespace):
             try:
+                locked = cmds.lockNode(root, q=True)[0]
+                cmds.lockNode(root, lock=False)
                 cmds.parent(root, parent)
+                cmds.lockNode(root, lock=locked)
             except RuntimeError:
                 pass
     return cmds.referenceQuery(node, nodes=True, dagPath=True)
