@@ -828,7 +828,8 @@ class SanityChecksAction(SmksAction):
         self.set_list = SCModel.SetList(self._work.mandatory_sets(),
                                         self._work.optional_sets(),
                                         self._work.root_group(),
-                                        self._task.inputs.mapped_items())
+                                        self._task.inputs.mapped_items(),
+                                        self._work.get_task().name())
         self.sanity_ui = self.SCView.SanityUI(self.to_check, self.set_list, self.maya_window)
         self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
         self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)

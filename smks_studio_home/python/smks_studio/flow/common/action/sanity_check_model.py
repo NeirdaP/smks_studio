@@ -24,7 +24,7 @@ class SetList:
     Define all set use in the sanity checks
     """
 
-    def __init__(self, mandatory_set, optional_set, root_group, inputs):
+    def __init__(self, mandatory_set, optional_set, root_group, inputs, task_name):
         self.mandatory_set = mandatory_set
         self.optional_set = optional_set
         self.root_group = root_group
@@ -32,6 +32,7 @@ class SetList:
         self.set_list_output = []
         self.root_set_name = "SANITY_CHECK"
         self.init_set_list_output()
+        self.task_name = task_name
 
     def init_set_list_output(self):
         """
@@ -677,13 +678,19 @@ def root_group_fnc(set_list):
     else:
         node = cmds.listRelatives(selection[0], children=True)
         if not node:
-            result = "Warning :\n{} is empty.".format(root_group_name)
+            if set_list.task_name == "Rig":
+                result = "Warning :\n{} is empty.".format(root_group_name)
+            else:
+                result = "Blocking :\n{} is empty.".format(root_group_name)
         else:
             if root_group_name in roots:
-                if len(roots) != 1:
-                    result = "Warning !\n\n{} isn't the only root group.".format(root_group_name)
+                if set_list.task_name == "Rig":
+                    if len(roots) != 1:
+                        result = "Warning !\n\n{} isn't the only root group.".format(root_group_name)
+                    else:
+                        result = "Valid !\n\n{} is the only root group.".format(root_group_name)
                 else:
-                    result = "Valid !\n\n{} is the only root group.".format(root_group_name)
+                    result = "Valid !\n\n{} is the root group.".format(root_group_name)
             else:
                 result = "Blocking !\n\n{} isn't a root group.".format(root_group_name)
     return result
