@@ -1,3 +1,5 @@
+import contextlib
+
 import maya.cmds as cmds
 import pymel.core as pm
 import maya.OpenMaya as om
@@ -35,7 +37,7 @@ class SetList:
         """
         Initialize the set_list_output (list of all set create by sanity check)
         """
-        if len(cmds.ls(type=self.root_set_name)) < 0:
+        if len(cmds.ls(self.root_set_name)) > 0:
             self.set_list_output = cmds.listConnections(self.root_set_name)
 
     def is_in_set_list_output(self, name):
@@ -54,18 +56,18 @@ class SetList:
         """
         Create the root set in maya with root_set_name like name
         """
-        if self.has_no_set():
+        if self.has_no_set() or len(cmds.ls(self.root_set_name)) == 0:
             pm.sets(name=self.root_set_name, empty=True)
 
     def reset_a_set(self, name):
         """
         Reset or create an empty set
         """
-        self.create_root()
         if name not in self.set_list_output:
             self.set_list_output.append(name)
         if pm.objExists(name):
             pm.delete(name)
+        self.create_root()
         neo_set = pm.sets(name=name, empty=True)
         pm.sets(self.root_set_name, add=name)
         return neo_set
@@ -897,3 +899,5 @@ def reference_mod_fnc(set_list):
             )
             result_logger = result_logger + "\n" + display_list(result)
     return result_logger
+
+

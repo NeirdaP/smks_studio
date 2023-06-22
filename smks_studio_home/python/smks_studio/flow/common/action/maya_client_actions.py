@@ -832,12 +832,17 @@ class SanityChecksAction(SmksAction):
         self.sanity_ui = self.SCView.SanityUI(self.to_check, self.set_list, self.maya_window)
         self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
         self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
-        self.sanity_ui.run_checks.clicked.connect(self.sanity_ui.check)
+        self.sanity_ui.run_checks.clicked.connect(self.check)
         self.sanity_ui.reset_checks.clicked.connect(self.reset)
 
     def reset(self):
         self.set_list.delete_all_list()
         self.sanity_ui.reset()
+
+    def check(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        with utils.temporary_context():
+            self.sanity_ui.check()
 
     def run(self, button):
         self.sanity_ui.refresh_log()
