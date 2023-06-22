@@ -810,6 +810,17 @@ class SetStatusToWipAction(SmksAction):
         self._context.status.set(self.root().project().admin.task_statuses.work_in_progress.get().upper())
 
 
+class ShapeRenamer(SmksAction):
+    ICON = "shaper"
+
+    def run(self, button):
+        import sys
+        script_path = "T:/TOOLZ/SCRIPT/Maya/MAYA_2022/shapes_renamer/_script/"
+        sys.path.append(script_path)
+
+        import shapes_renamer_V01
+        shapes_renamer_V01.shapes_renamer()
+
 class SanityChecksShadingAction(SmksAction):
     ICON = "safety_helmet"
     _context = flow.Parent()

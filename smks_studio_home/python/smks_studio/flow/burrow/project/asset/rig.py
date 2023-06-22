@@ -11,7 +11,7 @@ from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
-from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, SanityChecksFacialAction
+from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, SanityChecksFacialAction, ShapeRenamer
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
@@ -382,7 +382,7 @@ class RigTask(AssetProductTask):
 
 class MayaFacialContext(MayaRigContext):
     sanity_checks_facial = flow.Child(SanityChecksFacialAction)
-
+    shape_renamer = flow.Child(ShapeRenamer)
 
 class MayaFacialWork(MayaRigWork):
     TYPENAME = 'Facial'
