@@ -42,8 +42,8 @@ class TurnStepFrameValue(MontageValue):
             duration = render_set.duration.get()
         except AttributeError:
             return 1
-        step = int(duration / self._asset.get_turn_frames_count())
-        return step
+        step = int((duration + 1) / self._asset.get_turn_frames_count())
+        return max(step, 1)
 
     def get_montage_value(self, montage):
         return self.compute_frame_step_from_asset_role()
@@ -195,113 +195,6 @@ class BlenderTurnSubmitGroup(DispatcherSubmitGroup):
         job_prefix = self.get_job_prefix()
 
         job_id = dispatcher.submit_blender_render_job(
-            dept, scene_object,
-            render_folders, render_basename, version,
-            "", "", frames, frame_rate, image_width,
-            image_height, format, use_scene_settings,
-            settings_override, environment,
-            layers=layers, pools=pools,
-            priority=priority, packet_size=packet_size,
-            paused=paused, job_name_prefix=job_prefix,
-            job_start_callback_oid=job_start_callback_oid,
-            job_end_callback_oid=job_end_callback_oid
-        )
-
-        jobs_ids += job_id
-
-        return jobs_ids
-
-
-class MayaTurnSubmitGroup(DispatcherSubmitGroup):
-    _task = flow.Parent(3)
-    _turn = flow.Parent()
-
-    # Hack
-    _asset = _task
-
-    jobs = flow.Child(RenderJobs)
-
-    submit = flow.Child(MayaSubmitTurnAction)
-
-    def __init__(self, parent, name):
-        super(MayaTurnSubmitGroup, self).__init__(parent, name)
-
-    def get_dispatcher_group(self):
-        return self
-
-    def get_settings(self):
-        return self.submit
-
-    def get_on_render_start_callback_oid(self):
-        # Generate .rib archives on the farm using the PreTask
-        # flow.burrow.products.maya.render.RibProduct.force_generate
-        return "{}/force_generate".format(self._turn.turn_scene.rib_product.oid())
-
-    # def get_on_render_end_callback_oid(self):
-    #    return "{}/run".format(self._turn.render_folder.send_to_prod_tracker.oid())
-
-    def get_image_settings(self):
-        return self.submit.image_settings
-
-    def get_montage(self):
-        return None
-
-    def get_shot_settings(self):
-        return self._task.get_settings()
-
-    def get_render_file_object(self):
-        return self._turn.turn_scene.rib_product.file
-
-    def get_render_folders(self):
-        return self._turn
-
-    def get_dept(self):
-        return "{}_Turn".format(self._task.name().capitalize())
-
-    def get_job_prefix(self):
-        return "{}/{}/TURNS/{}".format(
-            self.root().project().name(), self._turn.turn_scene._asset.name(), self._turn.name()
-        )
-
-    def get_default_extension(self):
-        return self.root().project().get_settings().rendering.extension.get()
-
-    def get_environment(self, scene_object):
-        return self._turn.turn_scene.file.maya_edit.get_environment()
-
-    def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
-                    render_folders, settings_dict, environment,
-                    job_start_callback_oid, job_end_callback_oid, job_folder_path=None):
-        version = settings_dict['version']
-        use_scene_settings = settings_dict['use_scene_settings']
-
-        first = settings_dict['sequence.first']
-        last = settings_dict['sequence.last']
-        step = settings_dict['sequence.step']
-
-        image_width = settings_dict['image.width']
-        image_height = settings_dict['image.height']
-
-        pools = settings_dict['job.pool']
-        priority = settings_dict['job.priority']
-        packet_size = settings_dict['job.packet_size']
-        paused = settings_dict['job.paused']
-
-        layers = ["defaultRenderLayer"]
-        frame_rate = settings_dict['image.frame_rate']
-        format = settings_dict['render.format']
-
-        render_basename = render_folders.path_basename() + ".####"
-
-        jobs_ids = []
-
-        settings_override = {}
-
-        frames = dispatcher.format_frames_value_from_range(first, last, step)
-
-        job_prefix = self.get_job_prefix()
-
-        job_id = dispatcher.submit_renderman_render_job(
             dept, scene_object,
             render_folders, render_basename, version,
             "", "", frames, frame_rate, image_width,
