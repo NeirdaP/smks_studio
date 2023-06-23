@@ -145,6 +145,24 @@ class MayaActionField(SmksActionField):
 
 
 class MayaFlowForm(SmksFlowForm):
+
+    def __init__(self, page, parent):
+        super(MayaFlowForm, self).__init__(page, parent)
+        self.setIndentation(5)
+        self.setStyleSheet(
+            """
+            QLabel[title="true"]  {
+                font-weight: bold;
+            }
+            QTreeView[form_tree="true"] {
+                border: 0;
+                outline: none;
+                background: palette(window);
+            }
+            QTreeView[form_tree="true"]:item:selected {background: palette(highlight);}
+            """
+        )
+
     def create_field(self, parent_item, related_oid, name,
                      relation_type, is_action, is_map, ui_config):
         session = self.page.session

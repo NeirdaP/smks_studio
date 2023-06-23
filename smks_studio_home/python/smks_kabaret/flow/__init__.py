@@ -543,6 +543,11 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         """
         return self.summary()
 
+    def get_ui_icon(self):
+        ui = dict()
+        self._fill_ui(ui)
+        return ui.get("icon", "") or self.ICON
+
     def _fill_ui(self, ui):
         from smks_kabaret.flow.user import UserType
 
@@ -697,7 +702,6 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
 
         return new_buttons
 
-
     @property
     def logger(self):
         if not self._logger:
@@ -751,6 +755,11 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         if self.DEFAULT_MESSAGE:
             self.message.set(self.DEFAULT_MESSAGE)
         return [self.CANCEL, self.OK]
+
+    def get_ui_icon(self):
+        ui = dict()
+        self._fill_ui(ui)
+        return ui.get("icon", "") or self.ICON
 
     def _fill_ui(self, ui):
         """

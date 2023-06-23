@@ -15,6 +15,19 @@ from .map_field import SmksMapField
 
 class SmksObjectField(ObjectField):
 
+    def activated(self, col):
+        if not super(ObjectField, self).activated(col):
+            # It it did not open another window:
+            if not isinstance(self.treeWidget().window(), QtWidgets.QDialog) \
+                    and (col == 0 or not self.ui_config.get("expandable", True)):
+                self.goto()
+            else:
+                if not self.isExpanded():
+                    self.ensure_children_built()
+                    self.setExpanded(True)
+                else:
+                    self.setExpanded(False)
+
     def build(self):
         self.setFlags(
             QtCore.Qt.ItemIsEnabled
@@ -178,7 +191,8 @@ class SmksParamField(ParamField):
         self.setToolTip(0, tooltip)
         self.setToolTip(1, tooltip)
         icon = self._get_config_icon()
-        self.setIcon(0, icon)
+        if icon:
+            self.setIcon(0, icon)
 
         if self._label_w:
             size = self._label_w.sizeHint()
@@ -192,6 +206,12 @@ class SmksParamField(ParamField):
         else:
             size.setWidth(size.width()+self.treeWidget().indentation()*0.5)
         self.setSizeHint(0, size)
+
+    def _get_config_icon(self):
+        icon_name = self.ui_config.get('icon', 'object')
+        if not icon_name or icon_name == "value":
+            return None
+        return self._get_icon(icon_name)
 
     def build(self):
         """
@@ -237,7 +257,9 @@ class SmksParamField(ParamField):
             layout.setContentsMargins(2, 4, 2, 4)
             self._label_w = QtWidgets.QLabel(self._label, self.treeWidget())
             tree.setItemWidget(self, 0, self._label_w)
-            self.setIcon(0, self._get_config_icon())
+            icon = self._get_config_icon()
+            if icon:
+                self.setIcon(0, self._get_config_icon())
             self.setItemWidget(1, widget)
         else:
             self.setIcon(0, QtGui.QIcon())

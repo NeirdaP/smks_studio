@@ -163,19 +163,29 @@ class DialogForm(SmksFlowForm):
     def __init__(self, page, parent):
         super(DialogForm, self).__init__(page, parent)
         self.setIndentation(5)
+        self.setAlternatingRowColors(False)
 
     def create_field(self, parent_item, related_oid, name,
                      relation_type, is_action, is_map, ui_config):
+        from smks_kabaret.app.ui.gui.widgets.flow.flow_field import SmksSpaceField
+
         if name == "message":
             return None
 
         if relation_type == 'Child':
             self.setIndentation(15)
+            SmksSpaceField(parent_item, 5)
 
-        return super(DialogForm, self).create_field(
+        field = super(DialogForm, self).create_field(
             parent_item, related_oid, name,
             relation_type, is_action, is_map, ui_config
         )
+
+        for i in range(self.columnCount()):
+            if relation_type == 'Child':
+                field.setBackground(i, self.palette().color(QtGui.QPalette.Window).lighter(125))
+            else:
+                field.setBackground(i, self.palette().color(QtGui.QPalette.Window))
 
 
 class SmksDialogPage(SmksFlowPage):
@@ -370,7 +380,7 @@ class SmksDialogPage(SmksFlowPage):
             else:
                 run_oid = button.get('run_oid')
                 btn_widget = QtWidgets.QPushButton(
-                    button['text'].title(),
+                    button['text'].title().replace("&", "&&"),
                 )
                 if run_oid:
                     if '/' not in run_oid:

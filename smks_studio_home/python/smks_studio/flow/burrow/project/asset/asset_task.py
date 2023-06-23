@@ -248,10 +248,14 @@ class AssetProductTask(ProductTask):
         return []
 
     def get_prod_tracker_render_id(self):
+        self.get_asset().update_from_prod_tracker()
         self.update_from_prod_tracker()
         return self.get_prod_tracker_id()
 
     def get_asset(self):
+        """
+        :rtype: Asset
+        """
         return self._asset
 
     def make_folder_key(self, name):
