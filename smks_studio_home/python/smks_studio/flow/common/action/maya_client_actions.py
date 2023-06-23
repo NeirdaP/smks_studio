@@ -812,7 +812,7 @@ class SetStatusToWipAction(SmksAction):
 
 
 class SanityChecksAction(SmksAction):
-    ICON = "check"
+    ICON = "report"
     _context = flow.Parent()
     _work = flow.Parent(2)
     _task = flow.Parent(4)
