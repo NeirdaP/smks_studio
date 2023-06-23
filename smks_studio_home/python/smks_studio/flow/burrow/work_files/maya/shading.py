@@ -6,17 +6,24 @@ from smks_studio.flow.common.action.maya_client_actions import AddToRenderActorA
     SanityChecksShadingAction, AddToBifrostOutputAction, RemoveFromBifrostOutputAction, UpdateInputsAction
 from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
 from .render import MayaRenderContext
-from ...project.asset.turn.turn import SendTurnAction
+from ...project.asset.turn.turn import CreateTurnAction
 
 
 class MayaShadingContext(MayaRenderContext):
-    add_to_render_actor = flow.Child(AddToRenderActorAction)
-    remove_from_render_actor = flow.Child(RemoveFromRenderActorAction)
-    add_to_bifrost_output = flow.Child(AddToBifrostOutputAction)
-    remove_from_bifrost_output = flow.Child(RemoveFromBifrostOutputAction)
-    update_inputs = flow.Child(UpdateInputsAction)
-    sanity_checks_shading = flow.Child(SanityChecksShadingAction)
-    submit_turn = flow.Child(SendTurnAction)
+    with flow.group("Output"):
+        add_to_render_actor = flow.Child(AddToRenderActorAction)
+        remove_from_render_actor = flow.Child(RemoveFromRenderActorAction)
+        add_to_bifrost_output = flow.Child(AddToBifrostOutputAction)
+        remove_from_bifrost_output = flow.Child(RemoveFromBifrostOutputAction)
+
+    with flow.group("Inputs"):
+        update_inputs = flow.Child(UpdateInputsAction)
+
+    with flow.group("Publish"):
+        sanity_checks_shading = flow.Child(SanityChecksShadingAction)
+
+    with flow.group("Render"):
+        submit_turn = flow.Child(CreateTurnAction)
 
 
 class MayaShadingRenderSubmitGroup(MayaRenderSubmitGroup):
@@ -71,9 +78,6 @@ class MayaShadingWork(MayaWork):
     _maya_context = flow.Child(MayaShadingContext).ui(hidden=True)
     dispatcher = flow.Child(MayaShadingRenderSubmitGroup)
     submit = SmksRelative(default_type=flow.Action)
-
-    def get_environment_namespace(self):
-        return "Lighting"
 
     def get_child_relative_oid(self, relation):
         """Used for SmksRelative to forward the submit action"""

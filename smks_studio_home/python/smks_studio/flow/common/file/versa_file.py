@@ -49,18 +49,20 @@ class VersaFileWatcher(Thread):
         last_backup = last_modification
 
         while self._continue and self.process.poll() is None:
-            time.sleep(1)
+            time.sleep(3)
             file_date = file_modification_date(file_path)
             if (file_date - last_modification) > 15:
                 if self.file.can_publish()[0] and self.file.is_versioned():
                     logger.debug("LOCK %r" % file_path)
                     logger.debug(self.vs_system.lock(self.file))
                     self.vs_system.lock(self.file)
-                    if (file_date - last_backup) > 360:
-                        logger.debug("BACKUP %r" % file_path)
-                        self.vs_system.backup(self.file)
-                        last_backup = file_date
                     last_modification = file_date
+                else:
+                    time.sleep(10)
+            if (file_date - last_backup) > 360:
+                logger.debug("BACKUP %r" % file_path)
+                self.vs_system.backup(self.file)
+                last_backup = file_date
 
         logger.debug("Stop watching %r" % file_path)
 

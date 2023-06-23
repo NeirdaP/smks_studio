@@ -87,7 +87,6 @@ class SubmitMayaRenderAction(SubmitRenderAction):
     render_settings = flow.Child(RenderSettingsGroup).ui(expanded=True)  # type: RenderSettingsGroup
 
 
-
 class MayaRenderSubmitGroup(DispatcherSubmitGroup):
     """
     Submit group for maya rendering. The render engine is define in

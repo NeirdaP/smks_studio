@@ -24,7 +24,7 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from .asset_task import AssetProductTask, AssetInputs, AssetDispatcherTask
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_kabaret.values.choices import SmksMultiChoice
-from .turn.turn import SendTurnAction
+from .turn.turn import CreateTurnAction
 from ...work_files.shading import MayaRenderSetChoice
 
 
@@ -404,7 +404,7 @@ class MayaModContext(MayaWorkContext):
     sanity_checks_mod = flow.Child(SanityChecksModAction)
     # submit_group = flow.Child(MayaTurnRenderSubmitGroup).ui(hidden=True)
     # submit = SmksRelative(default_type=flow.Action)
-    submit_turn = flow.Child(SendTurnAction)
+    submit_turn = flow.Child(CreateTurnAction)
 
     # def get_child_relative_oid(self, relation):
     #     if relation is MayaModContext.submit:
@@ -474,9 +474,6 @@ class ModTask(AssetDispatcherTask):
         return [
             MayaAnimActor, MayaGeoActor, MayaLayoutActor, MayaGPUActor
         ]
-
-    def get_environment_namespace(self):
-        return "Mod"
 
     def available_work_types(self):
         return [MayaModWork]

@@ -99,6 +99,7 @@ class MayaShadingRenderProduct(RenderProduct):
 class MayaShadingTask(AssetDispatcherTask):
     ICON = "shading"
     TYPENAME = "Shading"
+    DEFAULT_ENV = "Lighting"
     TASK_SHORT_TYPE = "SHD"
 
     _asset = flow.Parent(2)

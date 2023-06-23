@@ -201,9 +201,7 @@ class SmksMessageBox(QtWidgets.QDialog):
         self.setResult(self.Rejected)
         return super(SmksMessageBox, self).exec_()
 
-    def setStandardButtons(self, buttons):
-        self._message_box.setStandardButtons(buttons)
-
+    def update_buttons(self):
         while self.buttons_layout.count():
             item = self.buttons_layout.takeAt(0)
             widget = item.widget()
@@ -218,6 +216,10 @@ class SmksMessageBox(QtWidgets.QDialog):
                 btn.clicked.connect(self.accept)
             if role == self._message_box.RejectRole:
                 btn.clicked.connect(self.reject)
+
+    def setStandardButtons(self, buttons):
+        self._message_box.setStandardButtons(buttons)
+        self.update_buttons()
 
 
 def show_confirm_dialogue(text, informative_text="", window_title="", parent=None):

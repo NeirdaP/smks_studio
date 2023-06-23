@@ -12,6 +12,7 @@ from smks_studio.flow.common.file.nuke import NukeScript
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work, InitializeWorkAction
+from smks_studio.utils.color import GREEN_BUTTON_COLOR
 
 
 class WorkChoice(flow.values.ChoiceValue):
@@ -82,6 +83,9 @@ class AssetTurn(Work):
         if not self.basename.get():
             self.basename.set(self.get_task().get_default_work_name() + "_TURN")
         super(AssetTurn, self).__init__(parent, name)
+
+    def get_environment_namespace(self):
+        return self._task.get_environment_namespace() + ";Lighting"
 
     def get_render_file_object(self):
         return self.file
@@ -188,7 +192,7 @@ class AssetTurns(SmksMap, FolderMixin):
         row["Work file"] = main_source.name() if main_source else "not set"
 
 
-class SendTurnAction(SmksAction):
+class CreateTurnAction(SmksAction):
 
     ICON = "turn"
 
@@ -196,23 +200,23 @@ class SendTurnAction(SmksAction):
     _task = flow.Parent(4)  # type: ProductTask
 
     DEFAULT_MESSAGE = "Create turn and send it to deadline"
+    CREATE_N_SUBMIT = "Create & Submit Rendering"
+    CREATE_N_OPEN = "Create & Open Turn"
 
     render_set = flow.Param("", MayaRenderSetChoice).ui(placeholder="If empty, the default set will be used")
     override_existing = flow.BoolParam(False).ui(
         tooltip="If checked, the turn scene will be reinitialized, otherwise it update the existing scene"
     )
     filling_score = flow.Param(85).ui(
+        label="Filling Score (%)",
         tooltip="The amount of presence of the asset in the camera view (in %)"
     )
 
-    open_turn_scene_when_created = flow.BoolParam(False).ui(
-        tooltip="This will open the turn scene once it has been initialized/updated"
-    )
     submit_group = SmksRelative(default_type=flow.Object).ui(hidden=True)
     sequence_settings = SmksRelative(default_type=flow.Object).ui(label="Range")
 
     def __init__(self, parent, name):
-        super(SendTurnAction, self).__init__(parent, name)
+        super(CreateTurnAction, self).__init__(parent, name)
         self._current_job = None
         self._current_thread = None
 
@@ -222,19 +226,34 @@ class SendTurnAction(SmksAction):
     def get_task(self):
         return self._task
 
+    def _save_before_turn(self):
+        from smks_studio.flow.common.dcc_scripts.maya.utils import save_scene
+        save_scene()
+
     def get_buttons(self):
-        buttons = super(SendTurnAction, self).get_buttons()
+        super(CreateTurnAction, self).get_buttons()
+        self._save_before_turn()
         turn = self._task.turns.get_mapped("intern")
         turn.render_set.set(self.render_set.get_render_set())
-        return buttons
+        return [
+            self.CANCEL,
+            self.make_button(
+                button_text=self.CREATE_N_OPEN, button_icon=turn.edit.get_ui_icon(),
+                button_background=GREEN_BUTTON_COLOR, button_foreground="white"
+            ),
+            self.make_button(
+                button_text=self.CREATE_N_SUBMIT, button_icon=self.submit_group.submit.get_ui_icon(),
+                button_background=GREEN_BUTTON_COLOR, button_foreground="white"
+            )
+        ]
 
     def get_child_relative_oid(self, relation):
-        if relation is SendTurnAction.submit_group:
+        if relation is CreateTurnAction.submit_group:
             return self.get_turn().submit_group.oid()
-        if relation is SendTurnAction.sequence_settings:
+        if relation is CreateTurnAction.sequence_settings:
             return self.get_turn().submit_group.submit.sequence_settings.oid()
 
-    def wait_n_submit(self):
+    def wait_n_submit(self, button=""):
         if not self._current_job:
             return
 
@@ -242,14 +261,15 @@ class SendTurnAction(SmksAction):
 
         self._current_job.wait(timeout=-1 if not os.path.isfile(turn.file_path()) else 12)
 
-        open_at_the_end = self.open_turn_scene_when_created.get()
-        if open_at_the_end:
+        if button == self.CREATE_N_OPEN:
             turn.file.maya_edit.run(turn.file.maya_edit.OK)
-
-        self._current_job.wait(timeout=10)
-        self.submit_group.submit.run(self.submit_group.submit.OK)
+        if button == self.CREATE_N_SUBMIT:
+            self._current_job.wait(timeout=10)
+            self.submit_group.submit.run(self.submit_group.submit.OK)
 
     def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
         if button == self.CANCEL:
             return
 
@@ -260,5 +280,8 @@ class SendTurnAction(SmksAction):
         update = os.path.isfile(turn.file_path()) and not self.override_existing.get()
         self._current_job = turn.initialize(update=update, force=True)
         self._current_job.do_publish.set(True)
-        self._current_thread = threading.Thread(target=self.wait_n_submit)
+        self._current_thread = threading.Thread(target=self.wait_n_submit, args=[button])
         self._current_thread.start()
+        maya_utils.save_scene()
+        if button == self.CREATE_N_SUBMIT:
+            return self.get_result(next_action=self.submit_group.submit._open_dispatcher.oid())

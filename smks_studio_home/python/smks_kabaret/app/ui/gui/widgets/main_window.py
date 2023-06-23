@@ -1,6 +1,7 @@
+import functools
 import logging
 
-from qtpy import QtWidgets, QtCore
+from qtpy import QtWidgets, QtCore, QtGui
 
 from kabaret.app.ui.gui.widgets.editors import editor_factory
 from kabaret.app.ui.gui.widgets.main_window import MainWindowManager, MainWindow
@@ -127,12 +128,16 @@ class SmksWindowManager(MainWindowManager):
 
         QtWidgets.QApplication.instance().processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
 
-    def message_box(self, msg, detail=None, progress=None, info_level=None, id="0"):
-        self._messages.append((msg, detail, progress, info_level, id))
+    def message_box(self, msg, detail=None, progress=None, info_level=None, id="0", action_oids=None):
+        action_oids = [] if action_oids is None else action_oids
+        self._messages.append((msg, detail, progress, info_level, id, action_oids))
 
-    def _message_box(self, msg, detail=None, progress=None, info_level=None, id="0"):
-        from qtpy import QtWidgets
+    def _message_box(self, msg, detail=None, progress=None, info_level=None, id="0", action_oids=None):
+        from smks_kabaret.app.ui.gui.widgets.flow.flow_view import SmksFlowView
+
         icon = self.level_to_icon[info_level]
+
+        action_oids = [] if action_oids is None else action_oids
 
         if progress is not None:
             self.update_progress(id, int(progress), msg)
@@ -151,6 +156,16 @@ class SmksWindowManager(MainWindowManager):
             dialog.addText(msg)
             if icon:
                 dialog.setIcon(icon)
+
+        target_view = self.session.find_view(SmksFlowView.view_type_name())  # type: SmksFlowView
+
+        if target_view:
+            for oid in action_oids:
+                ui = self.session.cmds.Flow.get_object_ui(oid)
+                print(oid, ui)
+                action = QtWidgets.QAction(text=oid.rsplit('/', 1)[-1])
+                action.triggered.connect(functools.partial(target_view.flow_page.show_action_dialog, oid))
+                dialog.addAction(action)
 
         if self.progress_dialog and self.dialogs:
             self.progress_dialog.move(self.progress_dialog.x(), self.main_window.y()+50)

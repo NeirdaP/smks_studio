@@ -9,6 +9,8 @@ from kabaret import flow
 from smks_kabaret.flow import SmksAction
 from smks_studio.utils.file import IMG_EXTS
 
+LOGGER = logging.getLogger("kabaret.smks_studio.image")
+
 
 class InputSpaceChoice(flow.values.ChoiceValue):
 
@@ -214,16 +216,19 @@ class ImageConverter(object):
             input_space = cls.get_color_space(source_file)
 
         if source_file.endswith("exr"):
-            tmp_img = tempfile.NamedTemporaryFile(suffix=".png", delete=False).name
-            args = [cls.get_oiio(), "-i:ch=R,G,B", source_file, "-o", tmp_img]
-            subprocess.run(args, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            source_args = [tmp_img]
+            source_args = ["-i:ch=R,G,B", source_file]
         else:
             source_args = [source_file]
 
-        args = [cls.get_oiio()] + source_args \
-               + ["--colorconvert", input_space, output_space, "-o", destination_file]
+        if destination_file.endswith("png"):
+            out_args = ["-o:type=uint16", destination_file]
+        else:
+            out_args = ["-o", destination_file]
 
+        args = [cls.get_oiio()] + source_args \
+                + ["--colorconvert", input_space, output_space] \
+                + out_args
+        LOGGER.debug("Convert {}".format(" ".join(args)))
         result = subprocess.run(args, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
         if tmp_img and os.path.isfile(tmp_img):

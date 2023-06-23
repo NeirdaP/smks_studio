@@ -12,7 +12,7 @@ except ImportError:
     RunQATestsAction = flow.Action
 
 from smks_kabaret.flow import (
-    SmksAction, SmksConnection, indexed_relation, SmksObject, SmksMap
+    SmksAction, SmksConnection, indexed_relation, SmksObject, SmksMap, SmksRelative
 )
 from smks_kabaret import flow as smks_flow
 
@@ -136,7 +136,7 @@ class EditFile(ActionMirror):
 
     def __init__(self, parent, name):
         super(EditFile, self).__init__(parent, name)
-        self.set_mirrored_action(self._work.file.get_edit_action())
+        self.set_mirrored_action()
 
 
 class InitWorkJob(PythonLocalJob):
@@ -307,7 +307,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
     initialize_action = flow.Child(InitializeWorkAction).ui(label="Initialize...")  # type: InitializeWorkAction
 
-    edit = flow.Child(EditFile).ui(hidden=True)  # Hidden for non-contextual menu
+    edit = SmksRelative(default_type=flow.Action).ui(hidden=True)  # Hidden for non-contextual menu
 
     # Maybe change the name in the futur (e.g: Sanity Check, Sanity Status)
     QA = flow.Child(QAGroup).ui(hidden=True)
@@ -358,7 +358,10 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         return self._task
 
     def get_child_relative_oid(self, relation):
-        if relation is BaseWork.validate_last_version:
+        if relation is BaseWork.edit:
+            edit_action = self.file.get_edit_action()
+            return edit_action.oid() if edit_action else None
+        elif relation is BaseWork.validate_last_version:
             return self.file.validate_last_version.oid()
         elif relation is BaseWork.steal_work:
             return self.file.steal_work.oid()
@@ -406,7 +409,12 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     def get_settings(self):
         return self._task.get_settings()
 
-    def do_publish(self, message, also_validate):
+    def do_publish(self, message, also_validate, allow_hooks=False):
+        if allow_hooks:
+            try:
+                self._apply_publish_hooks(work=self)
+            except Exception as e:
+                self.logger.warning("Cannot apply hooks: {}".format(e))
         return self.file.do_publish(message, also_validate)
 
     def pull_valid(self, pull_dependencies=False, progress_visitor=None, force_local=False):
@@ -601,8 +609,11 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
     def _apply_save_hooks(self, **kwargs):
         from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
-        print(self, "save")
         self._apply_hooks(WhenToExecuteChoice.SAVE, **kwargs)
+
+    def _apply_publish_hooks(self, **kwargs):
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+        self._apply_hooks(WhenToExecuteChoice.PUBLISH, **kwargs)
 
 
 class Work(BaseWork):

@@ -8,6 +8,7 @@ class MessageBoxLogger(logging.Handler):
         super(MessageBoxLogger, self).__init__()
         self.window_manager = window_manager
         self.progress_finder = re.compile(r"progress:(\d*\.?\d+)")
+        self.action_finder = re.compile(r"action_oid:([\w/]+)")
 
     def set_window_manager(self, window_manager):
         self.window_manager = window_manager
@@ -15,16 +16,23 @@ class MessageBoxLogger(logging.Handler):
     def message_box(self, msg, info_level, namespace):
         from smks_studio.utils.html_parse import basic_markdown_to_html
         import datetime
+
+        action_oids = []
+        for match in list(self.action_finder.finditer(msg)):
+            msg = msg.replace(match.group(), '')
+            action_oids.append(match.group(1))
+
         match = self.progress_finder.search(msg)
         if match:
             msg = msg.replace(match.group(), '')
             progress = float(match.group(1))
         else:
-            msg = basic_markdown_to_html(msg)
             progress = None
 
+        msg = basic_markdown_to_html(msg)
+
         msg = "<small>%s</small>:<br/>%s" % (datetime.datetime.now().strftime('%b %d %Hh%M'), msg)
-        self.window_manager.message_box(msg, None, progress, info_level, id=namespace)
+        self.window_manager.message_box(msg, None, progress, info_level, id=namespace, action_oids=action_oids)
 
     def emit(self, record):
         import threading

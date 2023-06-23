@@ -397,12 +397,15 @@ def install_env():
         logging.getLogger('kabaret.smks_studio.maya').warning("No Kabaret session found !")
         return
 
-    print("Install environment: %r" % os.environ['KABARET_ENVIRONMENT_OID'])
-    try:
-        _SESSION.cmds.Flow.call(os.environ['KABARET_ENVIRONMENT_OID'], 'install', (), {})
-    except:
-        import traceback
-        traceback.print_exc()
+    environ = os.environ['KABARET_ENVIRONMENT_OID']
+    environs = environ.split(';')
+    for environ in environs:
+        print("Install environment: %r" % environ)
+        try:
+            _SESSION.cmds.Flow.call(environ, 'install', (), {})
+        except:
+            import traceback
+            traceback.print_exc()
 
 
 def generic_init():
@@ -443,7 +446,7 @@ def show_kabaret_context(*args):
     if not _SESSION:
         install_kabaret_ui_client()
 
-    oid = os.environ.get('KABARET_ENVIRONMENT_OID') or "/Home"
+    oid = os.environ.get('KABARET_CONTEXT_OID') or "/Home"
     _SESSION.cmds.Flow.ls(oid, context='Flow.details')
     view = session.find_view(FlowView.view_type_name(), create=True)
     if view:

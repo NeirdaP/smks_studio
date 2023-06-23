@@ -183,7 +183,7 @@ class MayaTurn(AssetTurn):
     maya_render_layers = flow.Param(dict()).ui(editable=False).ui(hidden=True)
 
     _maya_context = flow.Child(MayaTurnContext)  # type: MayaTurnContext
-    filling_score = flow.Param(85)
+    filling_score = flow.Param(85).ui(label="Filling Score (%)")
 
     def get_context_node(self):
         return self._maya_context
@@ -191,9 +191,7 @@ class MayaTurn(AssetTurn):
     def get_child_relative_oid(self, relation):
         if relation is MayaTurn.submit:
             return self.submit_group.submit.oid()
-
-    def get_environment_namespace(self):
-        return self._task.get_environment_namespace()
+        return super(MayaTurn, self).get_child_relative_oid(relation)
 
     def _injection_provider(self, slot_name, default_type):
         return MayaScene
@@ -331,7 +329,7 @@ class MayaTurn(AssetTurn):
             if not objects:
                 worker.warning("Cannot get meshes !")
                 return
-
+        objects = maya_utils.cmds.ls(objects, l=True)
         maya_utils.show_only(objects + ["{}::*".format(self.RENDER_SET_NAMESPACE)])
 
         scale_controller = self.find_scale_control()
