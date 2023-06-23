@@ -75,9 +75,6 @@ def temporary_context():
     cmds.undoInfo(openChunk=True)
     try:
         yield
-    except Exception:
-        import traceback
-        traceback.print_exc()
     finally:
         cmds.undoInfo(closeChunk=True)
 

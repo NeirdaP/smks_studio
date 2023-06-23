@@ -91,7 +91,8 @@ class SetList:
         """
         if len(self.set_list_output) > 0:
             for elem in self.set_list_output:
-                pm.delete(elem)
+                if len(cmds.ls(elem)) > 0:
+                    pm.delete(elem)
             self.set_list_output = []
 
 
@@ -878,7 +879,7 @@ def overlapping_uv_fnc(set_list):
 
 def reference_mod_fnc(set_list):
     """
-    Check that all input references have parent.
+    Check that all input references have parent. get_set_output_content
     """
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
     result_logger = "Valid !\n\nAll input references have a parent."
