@@ -32,6 +32,12 @@ class OpenMonitor(SmksAction):
         subprocess.Popen(["deadlinemonitor"], cwd=bin_folder, shell=True, env=environ)
         time.sleep(2)
 
+        try:
+            import smks_studio.utils.windows as windows_utils
+            windows_utils.run_show_window("Deadline Monitor")
+        except Exception as e:
+            self.logger.debug(str(e))
+
 
 class Deadline(Dispatcher):
     """
