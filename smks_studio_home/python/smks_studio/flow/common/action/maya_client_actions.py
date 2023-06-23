@@ -859,8 +859,8 @@ class MayaContext(flow.Object):
     # init_settings = flow.Child(InitMayaSettings)
     library = flow.Child(MayaLibraryView).ui(hidden=True)
     # open_library = flow.Child(OpenLibraryBrowserAction)
-    supa_save = flow.Child(MayaSupaSaveClientAction)
     sanity_checks = flow.Child(SanityChecksAction)
+    supa_save = flow.Child(MayaSupaSaveClientAction)
 
     def get_child_relative_oid(self, relation):
         if relation is MayaContext.status:
