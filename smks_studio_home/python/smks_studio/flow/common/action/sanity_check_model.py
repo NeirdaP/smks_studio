@@ -140,7 +140,7 @@ def filtered_check_list(sanity_checks_for_section):
         ],
         "Rig": [
             {"Controllers": [controllers_in_set_fnc,
-                             "Check if all controllers are present in at least one set."]},
+                             "Check if all controllers are contained in a selection set except the set output."]},
             {"Rotate Order": [rotate_order_fnc,
                               "Check for all controllers if there are not keyable or locked but visible in the "
                               "channel box."]},
@@ -610,21 +610,26 @@ def rig_hierarchy_fnc(set_list):
 
 def controllers_in_set_fnc(set_list):
     """
-    Check if all controllers are contained in a selection set.
+    Check if all controllers are contained in a selection set except the set output.
     """
-    result_logger = "Valid !\n\nAll the controllers are present in at least one selection set."
+    result_logger = "Valid !\n\nAll the controllers are present in at least one selection set whose not set output."
+    controller_in_set_output = []
 
-    controller_selection = cmds.ls(set_list.mandatory_set, type="nurbsCurve")
+    controller_selection = cmds.ls(type="nurbsCurve")
     set_selection = cmds.ls(type="objectSet")
     for current_set in set_selection:
         set_children = cmds.listRelatives(current_set)
         if set_children is not None:
             for ctrl in controller_selection:
                 if ctrl in set_children:
+                    if current_set == set_list.mandatory_set:
+                        controller_in_set_output.append(ctrl)
                     controller_selection.remove(ctrl)
 
     nb_controller = len(controller_selection)
+    nb_controller_in_set_output = len(controller_in_set_output)
     if nb_controller is not 0:
+        # Some controller haven't set
         name = "check_controllers"
         controllers_set = set_list.add_a_set(name, controller_selection)
         if controllers_set:
@@ -632,15 +637,32 @@ def controllers_in_set_fnc(set_list):
                             "Check the '{set}' selection set.\n\n" \
                             "There {is_are} {controller} controller{s} without set :\n" \
                             "{list}".format(
-                set=name,
-                is_are="are" if nb_controller > 1 else "is",
-                controller=nb_controller,
-                s="s" if nb_controller > 1 else "",
-                list=display_list(controller_selection)
-            )
+                                set=name,
+                                is_are="are" if nb_controller > 1 else "is",
+                                controller=nb_controller,
+                                s="s" if nb_controller > 1 else "",
+                                list=display_list(controller_selection)
+                            )
         else:
             result_logger = "Error : creation set"
-
+    else:
+        if nb_controller_in_set_output is not 0:
+            # Some controller is in set output
+            name = "check_controllers"
+            controllers_set = set_list.add_a_set(name, controller_in_set_output)
+            if controllers_set:
+                result_logger = "Warning !\n\n" \
+                                "Check the '{set}' selection set.\n\n" \
+                                "There {is_are} {controller} controller{s} in set output :\n" \
+                                "{list}".format(
+                                    set=name,
+                                    is_are="are" if nb_controller_in_set_output > 1 else "is",
+                                    controller=nb_controller_in_set_output,
+                                    s="s" if nb_controller_in_set_output > 1 else "",
+                                    list=display_list(controller_in_set_output)
+                                )
+            else:
+                result_logger = "Error : creation set"
     return result_logger
 
 
