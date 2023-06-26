@@ -5,6 +5,7 @@ import pymel.core as pm
 import maya.OpenMaya as om
 import maya.mel as mel
 from smks_studio.flow.common.dcc_scripts.maya import utils
+from pprint import pprint
 
 
 def singleton(class_):
@@ -469,7 +470,8 @@ def shapes_names_fnc(set_list):
         transform_to_shape = "{}Shape".format(transform)
         if transform not in store_transforms:
             if short_name_shapes[short_name_transforms.index(transform)] != transform_to_shape:
-                different.append(obj_in_set[short_name_transforms.index(transform)])
+                if cmds.listConnections(obj_in_set[short_name_transforms.index(transform)], connections=True):
+                    different.append(obj_in_set[short_name_transforms.index(transform)])
 
             store_transforms.append(transform)
 
