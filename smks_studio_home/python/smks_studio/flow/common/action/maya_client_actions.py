@@ -846,7 +846,7 @@ class SanityChecksAction(SmksAction):
             self.sanity_ui.check()
 
     def run(self, button):
-        self.sanity_ui.refresh_log()
+        self.sanity_ui.restore()
         self.sanity_ui.show()
 
 

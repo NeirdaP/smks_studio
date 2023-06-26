@@ -292,6 +292,17 @@ class SanityUI(QtWidgets.QDialog):
         self.refresh_log()
         self.set_reset_button_state()
 
+    def restore(self):
+        for check_item in self.checkbox_actor.keys():
+            check_item.return_log = None
+            check_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
+            check_item.setBackground(0, self.sanity_tree_list.check_item_original_background)
+            check_item.setForeground(0, self.sanity_tree_list.check_item_original_foreground)
+
+        self.is_run_checks_clicked = False
+        self.set_reset_button_state()
+        self.refresh_log()
+
     def check_all_lines(self):
         for check_item in self.checkbox_actor.keys():
             check_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
