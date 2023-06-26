@@ -565,6 +565,7 @@ class MayaWork(Work):
         """
         return ["Sets Output",
                 "Sets Output Content",
+                "Bake Output Content",
                 "Homonyms",
                 "Shapes Names",
                 "Root Group",

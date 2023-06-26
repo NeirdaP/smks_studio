@@ -106,7 +106,9 @@ def filtered_check_list(sanity_checks_for_section):
             {"Sets Output": [sets_output_fnc,
                              "Check for any existing set output in the scene."]},
             {"Sets Output Content": [sets_output_content_fnc,
-                                     "Check that the existing sets output have content."]}
+                                     "Check that the existing sets output have content."]},
+            {"Bake Output Content": [bake_output_content_fnc,
+                                     "Check that the bake output have no joint."]}
         ],
         "Nomenclature": [
             {"Homonyms": [homonyms_fnc,
@@ -138,7 +140,7 @@ def filtered_check_list(sanity_checks_for_section):
         ],
         "Rig": [
             {"Controllers": [controllers_in_set_fnc,
-                             "Check if all controllers are present in at least one set."]},
+                             "Check if all controllers are contained in a selection set except the set output."]},
             {"Rotate Order": [rotate_order_fnc,
                               "Check for all controllers if there are not keyable or locked but visible in the "
                               "channel box."]},
@@ -292,6 +294,44 @@ def sets_output_content_fnc(set_list):
             return "Blocking !\n\n{} set output is empty.".format(sets_obj)
     else:
         return "Error : not set output find"
+
+
+def bake_output_content_fnc(set_list):
+    """
+    Check that the bake output have no joint.
+    """
+    bake_output_name = set_list.mandatory_set
+    # TODO : récupérer le nom du bake output set via kabaret
+    bake_output = cmds.ls("*_bake_output", sets=True)
+    joint_list = cmds.ls(type="joint")
+    joint_set = []
+
+    if bake_output:
+        for selection_set in bake_output:
+            obj_in_set = cmds.listRelatives(selection_set, allDescendents=True, path=True)
+            if obj_in_set:
+                for obj in obj_in_set:
+                    if obj in joint_list:
+                        joint_set.append(obj)
+
+        set_size = len(joint_set)
+        if set_size == 0:
+            return "Valid !\n\n" \
+                       "Bake output contains 0 joint."
+        else:
+            there_are_joints = set_list.add_a_set("joint_in_bake_output", joint_set)
+            if there_are_joints:
+                return "Warning !\n\n" \
+                       "Check the 'joint_in_bake_output' selection set.\n\n" \
+                       "There {is_are} {joint} joint{s} in the bake output.".format(
+                            is_are="are" if set_size > 1 else "is",
+                            joint=set_size,
+                            s="s" if set_size > 1 else ""
+                        )
+            else:
+                return "Error : creation set"
+    else:
+        return "Error : not bake output find"
 
 
 def homonyms_fnc(set_list):
@@ -614,21 +654,26 @@ def rig_hierarchy_fnc(set_list):
 
 def controllers_in_set_fnc(set_list):
     """
-    Check if all controllers are contained in a selection set.
+    Check if all controllers are contained in a selection set except the set output.
     """
-    result_logger = "Valid !\n\nAll the controllers are present in at least one selection set."
+    result_logger = "Valid !\n\nAll the controllers are present in at least one selection set whose not set output."
+    controller_in_set_output = []
 
-    controller_selection = cmds.ls(set_list.mandatory_set, type="nurbsCurve")
+    controller_selection = cmds.ls(type="nurbsCurve")
     set_selection = cmds.ls(type="objectSet")
     for current_set in set_selection:
         set_children = cmds.listRelatives(current_set)
         if set_children is not None:
             for ctrl in controller_selection:
                 if ctrl in set_children:
+                    if current_set == set_list.mandatory_set:
+                        controller_in_set_output.append(ctrl)
                     controller_selection.remove(ctrl)
 
     nb_controller = len(controller_selection)
+    nb_controller_in_set_output = len(controller_in_set_output)
     if nb_controller is not 0:
+        # Some controller haven't set
         name = "check_controllers"
         controllers_set = set_list.add_a_set(name, controller_selection)
         if controllers_set:
@@ -636,15 +681,32 @@ def controllers_in_set_fnc(set_list):
                             "Check the '{set}' selection set.\n\n" \
                             "There {is_are} {controller} controller{s} without set :\n" \
                             "{list}".format(
-                set=name,
-                is_are="are" if nb_controller > 1 else "is",
-                controller=nb_controller,
-                s="s" if nb_controller > 1 else "",
-                list=display_list(controller_selection)
-            )
+                                set=name,
+                                is_are="are" if nb_controller > 1 else "is",
+                                controller=nb_controller,
+                                s="s" if nb_controller > 1 else "",
+                                list=display_list(controller_selection)
+                            )
         else:
             result_logger = "Error : creation set"
-
+    else:
+        if nb_controller_in_set_output is not 0:
+            # Some controller is in set output
+            name = "check_controllers"
+            controllers_set = set_list.add_a_set(name, controller_in_set_output)
+            if controllers_set:
+                result_logger = "Warning !\n\n" \
+                                "Check the '{set}' selection set.\n\n" \
+                                "There {is_are} {controller} controller{s} in set output :\n" \
+                                "{list}".format(
+                                    set=name,
+                                    is_are="are" if nb_controller_in_set_output > 1 else "is",
+                                    controller=nb_controller_in_set_output,
+                                    s="s" if nb_controller_in_set_output > 1 else "",
+                                    list=display_list(controller_in_set_output)
+                                )
+            else:
+                result_logger = "Error : creation set"
     return result_logger
 
 

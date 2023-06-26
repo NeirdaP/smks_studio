@@ -63,6 +63,7 @@ class MayaRigWork(MayaWork):
         """
         return ["Sets Output",
                 "Sets Output Content",
+                "Bake Output Content",
                 "Root Group",
                 "Homonyms",
                 "Hierarchy",
