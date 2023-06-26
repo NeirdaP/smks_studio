@@ -317,17 +317,17 @@ def bake_output_content_fnc(set_list):
         set_size = len(joint_set)
         if set_size == 0:
             return "Valid !\n\n" \
-                       "Bake output contains 0 joint."
+                   "Bake output contains 0 joint."
         else:
             there_are_joints = set_list.add_a_set("joint_in_bake_output", joint_set)
             if there_are_joints:
                 return "Warning !\n\n" \
                        "Check the 'joint_in_bake_output' selection set.\n\n" \
                        "There {is_are} {joint} joint{s} in the bake output.".format(
-                            is_are="are" if set_size > 1 else "is",
-                            joint=set_size,
-                            s="s" if set_size > 1 else ""
-                        )
+                    is_are="are" if set_size > 1 else "is",
+                    joint=set_size,
+                    s="s" if set_size > 1 else ""
+                )
             else:
                 return "Error : creation set"
     else:
@@ -399,10 +399,10 @@ def homonyms_fnc(set_list):
                    "{mandatory_list}\n\n" \
                    "List of similar object name in the optional set :\n" \
                    "{optional_list}".format(
-                        set=name,
-                        mandatory_list=display_dict(duplicated_in_mandatory),
-                        optional_list=display_dict(duplicated_in_optional)
-                   )
+                set=name,
+                mandatory_list=display_dict(duplicated_in_mandatory),
+                optional_list=display_dict(duplicated_in_optional)
+            )
         else:
             return "Error : creation set"
 
@@ -608,6 +608,22 @@ def rig_hierarchy_fnc(set_list):
     return result
 
 
+def select_controller():
+    """
+    Return all controller, a controller is a transform or a joint with a nurbsCurve as Shape and end with "_anim"
+    """
+    transform_list = cmds.ls(type="transform")
+    joint_list = cmds.ls(type="joint")
+    result = []
+    for joint in joint_list:
+        if joint not in transform_list:
+            transform_list.append(joint)
+    for item in transform_list:
+        if cmds.listRelatives(item, shapes=True, type="nurbsCurve") and item.endswith("_anim"):
+            result.append(item)
+    return result
+
+
 def controllers_in_set_fnc(set_list):
     """
     Check if all controllers are contained in a selection set except the set output.
@@ -615,7 +631,7 @@ def controllers_in_set_fnc(set_list):
     result_logger = "Valid !\n\nAll the controllers are present in at least one selection set whose not set output."
     controller_in_set_output = []
 
-    controller_selection = cmds.ls(type="nurbsCurve")
+    controller_selection = select_controller()
     set_selection = cmds.ls(type="objectSet")
     for current_set in set_selection:
         set_children = cmds.listRelatives(current_set)
@@ -668,36 +684,38 @@ def controllers_in_set_fnc(set_list):
 
 def rotate_order_fnc(set_list):
     """
-    Check for all controllers if it's not keyable or locked but visible in channel box.
+    Check for all controllers if it's not keyable and locked but visible in channel box.
     Controllers are curves with name contains "_anim".
     """
     result_logger = "Valid !\n\nAll the controllers meets the requirements."
 
-    controller_selection = cmds.ls(set_list.mandatory_set, sl=True)
-    for ctrl in controller_selection:
-        # filter only transform (ctrl with a shape child)
-        if cmds.listRelatives(ctrl, shapes=True, type="nurbsCurve"):
-            attr = ctrl + ".rotateOrder"
-            if pm.getAttr(attr, keyable=False, lock=False, channelBox=True):
-                controller_selection.remove(ctrl)
-        else:
-            controller_selection.remove(ctrl)
+    controller_selection = select_controller()
+    result_set = []
 
-    nb_controller = len(controller_selection)
+    for ctrl in controller_selection:
+        attr = ctrl + ".rotateOrder"
+        keyable = pm.getAttr(attr, keyable=True)
+        lock = pm.getAttr(attr, lock=True)
+        visible_in_channel_box = pm.getAttr(attr, channelBox=True)
+        if keyable or lock or not visible_in_channel_box:
+            result_set.append(ctrl)
+
+    nb_controller = len(result_set)
     if nb_controller > 0:
         name = "check_rotate_order"
-        rotate_order_set = set_list.add_a_set(name, controller_selection)
+        rotate_order_set = set_list.add_a_set(name, result_set)
         if rotate_order_set:
             result_logger = "Blocking !\n\n" \
                             "Check the '{set}' selection set.\n\n" \
-                            "There {is_are} {controller} controller{s} without set :\n" \
+                            "There {is_are} {controller} controller{s} without the requirements " \
+                            "(it's not keyable and locked but visible in channel box) :\n" \
                             "{list}".format(
-                set=name,
-                is_are="are" if nb_controller > 1 else "is",
-                controller=nb_controller,
-                s="s" if nb_controller > 1 else "",
-                list=display_list(controller_selection)
-            )
+                                set=name,
+                                is_are="are" if nb_controller > 1 else "is",
+                                controller=nb_controller,
+                                s="s" if nb_controller > 1 else "",
+                                list=display_list(result_set)
+                            )
         else:
             result_logger = "Error : creation set"
     return result_logger
@@ -969,5 +987,3 @@ def reference_mod_fnc(set_list):
             )
             result_logger = result_logger + "\n" + display_list(result)
     return result_logger
-
-
