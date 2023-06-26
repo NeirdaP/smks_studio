@@ -781,14 +781,6 @@ class FileHistory(flow.DynamicMap):
     def columns(self):
         return ['Time', 'Versions', 'Owner', 'Message']
 
-    def drop_children(self):
-        for name in self._entries.keys():
-            try:
-                self._mng.destroy_child(name)
-            except flow.MissingChildError:
-                # was not yet instantiated, nothing to destroy
-                pass
-
     def get_valid_version_history_entry(self):
         """
         Gets the valid VersionHistoryEntry
@@ -805,13 +797,9 @@ class FileHistory(flow.DynamicMap):
         '''
         Remove all Objects from the Map.
         '''
-        if self._entries:
-            self.drop_children()
-            self._entries = OrderedDict()
+        self._entries = OrderedDict()
 
     def refresh_cache(self):
-        self.clear_cache()
-
         if not self._vs_system.is_versioned(self._file):
             return
 
