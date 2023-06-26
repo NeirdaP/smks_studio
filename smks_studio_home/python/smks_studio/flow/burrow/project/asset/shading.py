@@ -252,11 +252,15 @@ class MayaRenderActor(MayaActor):
 
     def post_configure_scene(self, job, worker):
         import os
+        import re
         from smks_studio.flow.common.dcc_scripts.maya import utils
         super().post_configure_scene(job, worker)
         # Convert all textures to tx
         from mtoa.txManager import lib
-        lib.updateAllTx(force=True)
+        try:
+            lib.updateAllTx(force=True)
+        except re.error as e:
+            worker.warning("Updating all Tx failed: {}".format(e))
 
         # Replace all texture files by tx
         files = utils.cmds.ls(type="file")
