@@ -13,7 +13,7 @@ from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import AddToModOutputAction, RemoveFromModOutputAction, \
-    SanityChecksModAction, AddSubstanceOutputAction, RemoveFromSmoothedModOutput
+    SanityChecksModAction, AddSubstanceOutputAction, ShapeRenamer
 from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
@@ -398,7 +398,7 @@ class MayaModContext(MayaWorkContext):
     add_substance_output = flow.Child(AddSubstanceOutputAction)
     export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
     sanity_checks_mod = flow.Child(SanityChecksModAction)
-
+    shape_renamer = flow.Child(ShapeRenamer)
 
 class MayaModWork(MayaWork):
     _maya_context = flow.Child(MayaModContext)
