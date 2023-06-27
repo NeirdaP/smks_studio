@@ -607,7 +607,7 @@ def ghost_shapes_fnc(set_list):
     """
     Check for shape nodes that doesn't have any connections.
     """
-    ghost_shapes_list = list()
+    ghost_shapes_list = []
     obj_in_set = get_set_output_content(set_list, "transforms")
 
     if "Error" in obj_in_set:
@@ -617,7 +617,7 @@ def ghost_shapes_fnc(set_list):
         shapes = cmds.listRelatives(obj, shapes=True, path=True)
         if shapes:
             for shape in shapes:
-                if cmds.listConnections(shape, connections=True) is None:
+                if not cmds.listConnections(shape, connections=True):
                     ghost_shapes_list.append(shape)
 
     if ghost_shapes_list:
@@ -628,10 +628,10 @@ def ghost_shapes_fnc(set_list):
                    "Check the '{set}' selection set.\n\n" \
                    "List of ghost shape{s} :\n" \
                    "{shapes}".format(
-                set=name,
-                s="s" if len(ghost_shapes_list) > 1 else "",
-                shapes=display_list(ghost_shapes_list)
-            )
+                       set=name,
+                       s="s" if len(ghost_shapes_list) > 1 else "",
+                       shapes=display_list(ghost_shapes_list)
+                   )
         else:
             return "Error : creation set"
     else:
