@@ -219,6 +219,8 @@ class SanityUI(QtWidgets.QDialog):
         """
         Launch of sanity checks
         """
+        self.is_run_checks_clicked = True
+        self.set_reset_button_state()
         if self.long_operation is None or not self.long_operation.isRunning():
             # Initialize progress dialog
             number_of_sanity_check = 0
@@ -253,7 +255,6 @@ class SanityUI(QtWidgets.QDialog):
     def execution_functions(self):
         self.sanity_tree_list.tree_list.setCurrentItem(None)
         index = 0
-        self.is_run_checks_clicked = True
         for check_item, function_call in self.checkbox_actor.items():
             if check_item.checkState(0) == QtCore.Qt.Checked:
                 self.refresh_name(check_item.text(0))
@@ -262,7 +263,7 @@ class SanityUI(QtWidgets.QDialog):
 
                 self.sanity_log_list.log_canvas.setText(str(check_item.return_log))
 
-                if check_item.return_log :
+                if check_item.return_log:
                     if check_item.return_log.startswith("Valid"):
                         check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.green)))
                         check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
@@ -280,7 +281,6 @@ class SanityUI(QtWidgets.QDialog):
                     check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
                 self.progression(index)
             self.refresh_log()
-        self.set_reset_button_state()
 
     def reset(self):
         for check_item in self.checkbox_actor.keys():
