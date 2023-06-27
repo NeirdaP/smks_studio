@@ -825,8 +825,6 @@ def intermediate_shape_fnc(set_list):
     for item in obj_in_set:
         attr = item + ".intermediateObject"
         if pm.getAttr(attr):
-            print("---------------------")
-            print(item)
             result.append(item)
 
     nb_result = len(result)
