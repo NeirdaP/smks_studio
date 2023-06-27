@@ -830,11 +830,7 @@ class SanityChecksAction(SmksAction):
                                         self._work.root_group(),
                                         self._task.inputs.mapped_items(),
                                         self._work.get_task().name())
-        self.sanity_ui = self.SCView.SanityUI(self.to_check, self.set_list, self.maya_window)
-        self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
-        self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
-        self.sanity_ui.run_checks.clicked.connect(self.check)
-        self.sanity_ui.reset_checks.clicked.connect(self.reset)
+        self.sanity_ui = None
 
     def reset(self):
         self.set_list.delete_all_list()
@@ -846,6 +842,12 @@ class SanityChecksAction(SmksAction):
             self.sanity_ui.check()
 
     def run(self, button):
+        self.sanity_ui = self.SCView.SanityUI(self.to_check, self.set_list, self.maya_window)
+        self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
+        self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
+        self.sanity_ui.run_checks.clicked.connect(self.check)
+        self.sanity_ui.reset_checks.clicked.connect(self.reset)
+
         self.sanity_ui.refresh_log()
         self.sanity_ui.show()
 
