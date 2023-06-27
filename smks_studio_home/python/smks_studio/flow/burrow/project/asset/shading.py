@@ -250,13 +250,8 @@ class MayaRenderActor(MayaActor):
     def export_set_name(self):
         return self.get_asset().get_render_actor_set_name()
 
-    def post_configure_scene(self, job, worker):
-        import os
+    def change_textures_to_tx(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        super().post_configure_scene(job, worker)
-        # Convert all textures to tx
-        from mtoa.txManager import lib
-        lib.updateAllTx(force=True)
 
         # Replace all texture files by tx
         files = utils.cmds.ls(type="file")
@@ -267,6 +262,16 @@ class MayaRenderActor(MayaActor):
             if extension != ".tx":
                 new_path = "{}.tx".format(file_name)
                 utils.cmds.setAttr(file_path_plug, new_path, type="string")
+
+    def post_configure_scene(self, job, worker):
+        from mtoa.txManager import lib
+
+        super(MayaRenderActor, self).post_configure_scene(job, worker)
+        # Convert all textures to tx
+        lib.updateAllTx(force=True)
+        # disable it, it does not change the colorspace and arnold will fix
+        # the auto generate normally
+        # self.change_textures_to_tx()
     
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
