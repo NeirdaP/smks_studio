@@ -476,7 +476,8 @@ def shapes_names_fnc(set_list):
         transform_to_shape = "{}Shape".format(transform)
         if transform not in store_transforms:
             if short_name_shapes[short_name_transforms.index(transform)] != transform_to_shape:
-                if cmds.listConnections(obj_in_set[short_name_transforms.index(transform)], connections=True):
+                if cmds.listConnections(obj_in_set[short_name_transforms.index(transform)], connections=True) \
+                        and cmds.ls(obj_in_set[short_name_transforms.index(transform)], noIntermediate=True):
                     different.append(obj_in_set[short_name_transforms.index(transform)])
 
             store_transforms.append(transform)
