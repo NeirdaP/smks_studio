@@ -265,10 +265,14 @@ class MayaRenderActor(MayaActor):
 
     def post_configure_scene(self, job, worker):
         from mtoa.txManager import lib
+        import re
 
         super(MayaRenderActor, self).post_configure_scene(job, worker)
         # Convert all textures to tx
-        lib.updateAllTx(force=True)
+        try:
+            lib.updateAllTx(force=True)
+        except re.error as e:
+            worker.warning("Updating all Tx failed: {}".format(e))
         # disable it, it does not change the colorspace and arnold will fix
         # the auto generate normally
         # self.change_textures_to_tx()

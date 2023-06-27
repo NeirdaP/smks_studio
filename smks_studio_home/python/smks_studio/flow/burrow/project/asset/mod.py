@@ -311,16 +311,6 @@ class MayaSmoothedModFBX(MayaModAlembic):
                 c=1, kb=1, ksb=1, khe=1, kt=1, kmb=1, suv=1, peh=0, sl=1, dpe=1,
                 ps=0.1, ro=1, ch=1)
 
-
-class MayaSubstanceFBX(MayaSmoothedModFBX):
-    TYPENAME = "SubstanceOutput"
-    SET_SUFFIX = "_substance_output"
-
-    selection_set_name = flow.Param("")
-
-    def get_export_set_name(self):
-        return self.selection_set_name.get()
-
     def export(self):
         import maya.cmds as cmds
         import maya.mel as mel
@@ -333,6 +323,16 @@ class MayaSubstanceFBX(MayaSmoothedModFBX):
         if objects:
             cmds.select(objects, replace=True)
             mel.eval('FBXExport -f "{}" -s'.format(product_file))
+
+
+class MayaSubstanceFBX(MayaSmoothedModFBX):
+    TYPENAME = "SubstanceOutput"
+    SET_SUFFIX = "_substance_output"
+
+    selection_set_name = flow.Param("")
+
+    def get_export_set_name(self):
+        return self.selection_set_name.get()
 
 
 class UpdateInputsAction(SmksAction):
