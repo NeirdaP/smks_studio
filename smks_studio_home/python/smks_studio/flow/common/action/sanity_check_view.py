@@ -275,8 +275,12 @@ class SanityUI(QtWidgets.QDialog):
                         check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
                     else:
                         check_item.setDisabled(True)
+                        check_item.setBackground(0, self.sanity_tree_list.check_item_original_background)
+                        check_item.setForeground(0, self.sanity_tree_list.check_item_original_foreground)
                 else:
                     check_item.setDisabled(True)
+                    check_item.setBackground(0, self.sanity_tree_list.check_item_original_background)
+                    check_item.setForeground(0, self.sanity_tree_list.check_item_original_foreground)
 
                 self.progression(index)
             self.refresh_log()
