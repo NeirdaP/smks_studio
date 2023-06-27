@@ -340,17 +340,14 @@ def homonyms_fnc(set_list):
     Check for similar object name in the scene.
     """
     mandatory_set = cmds.ls(set_list.mandatory_set, sets=True)
-    print(mandatory_set)
     optional_set = cmds.ls(set_list.optional_set, sets=True)
-    print(optional_set)
-    mandatory_content = utils.list_set_content(mandatory_set)
-    optional_content = utils.list_set_content(optional_set)
+    mandatory_content = get_set_output_content(set_list, "transforms")
+    optional_content = get_optional_set_output_content(set_list, "transforms")
+
+    duplicated_in_optional = {}
 
     def get_obj_parent(selection_set):
         return set([node.split("|")[1] for node in selection_set])
-
-    get_mandatory_parents = get_obj_parent(mandatory_content)
-    get_optional_parents = get_obj_parent(optional_content)
 
     def get_child_path(parents_list, selection_set):
         child_list = []
@@ -369,21 +366,12 @@ def homonyms_fnc(set_list):
 
         return child_list_in_set
 
-    get_mandatory_child = set(get_child_path(get_mandatory_parents, mandatory_set))
-    get_optional_child = set(get_child_path(get_optional_parents, optional_set))
-
     def retrace_parents(obj_in_set):
         parents = []
         for node in obj_in_set:
             parents.extend(cmds.listRelatives(node, allParents=True, fullPath=True))
 
         return parents
-
-    retrace_mandatory_parent = set(retrace_parents(get_mandatory_child))
-    retrace_optional_parent = set(retrace_parents(get_optional_child))
-
-    mandatory_obj_list = get_mandatory_child | retrace_mandatory_parent
-    optional_obj_list = get_optional_child | retrace_optional_parent
 
     def parser(obj_list):
         full_name_nodes = []
@@ -403,8 +391,26 @@ def homonyms_fnc(set_list):
 
         return duplicated
 
-    duplicated_in_mandatory = parser(mandatory_obj_list)
-    duplicated_in_optional = parser(optional_obj_list)
+    if "Error" in mandatory_content:
+        return "Error : not set output find"
+    else:
+        get_mandatory_parents = get_obj_parent(mandatory_content)
+        get_mandatory_child = set(get_child_path(get_mandatory_parents, mandatory_set))
+        retrace_mandatory_parent = set(retrace_parents(get_mandatory_child))
+        mandatory_obj_list = get_mandatory_child | retrace_mandatory_parent
+
+        duplicated_in_mandatory = parser(mandatory_obj_list)
+
+    if optional_set:
+        if "Error" in optional_content:
+            return "Error : not optional set output find"
+        else:
+            get_optional_parents = get_obj_parent(optional_content)
+            get_optional_child = set(get_child_path(get_optional_parents, optional_set))
+            retrace_optional_parent = set(retrace_parents(get_optional_child))
+            optional_obj_list = get_optional_child | retrace_optional_parent
+
+            duplicated_in_optional = parser(optional_obj_list)
 
     if not duplicated_in_mandatory and not duplicated_in_optional:
         return "Valid !\n\nThere is no homonym in the set output."
@@ -434,8 +440,8 @@ def homonyms_fnc(set_list):
                        "Check the '{set_output}' selection set.\n\n" \
                        "List of similar object name in the mandatory set :\n" \
                        "{optional_list}\n\n".format(
-                            set_output=optional_name,
-                            optional_list=display_dict(duplicated_in_optional)
+                           set_output=optional_name,
+                           optional_list=display_dict(duplicated_in_optional)
                        )
 
         if duplicated_in_mandatory and duplicated_in_optional:
