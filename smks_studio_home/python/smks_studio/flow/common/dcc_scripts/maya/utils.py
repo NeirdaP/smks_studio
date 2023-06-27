@@ -72,11 +72,11 @@ def temporary_context():
     Makes all instructions within the context (in the "with" instruction) temporary
     --> It stores these instructions in an undo context and undo it at the end
     """
-    cmds.undoInfo(openChunk=True)
+    cmds.undoInfo(stateWithoutFlush=False)
     try:
         yield
     finally:
-        cmds.undoInfo(closeChunk=True)
+        cmds.undoInfo(stateWithoutFlush=True)
 
 
 def remove_transforms(objects):
