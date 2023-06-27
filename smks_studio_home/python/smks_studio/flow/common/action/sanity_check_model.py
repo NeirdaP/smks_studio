@@ -294,7 +294,7 @@ def sets_output_content_fnc(set_list):
         else:
             return "Blocking !\n\n{} set output is empty.".format(sets_obj)
     else:
-        return "Error : not set output find"
+        return "Error"
 
 
 def bake_output_content_fnc(set_list):
@@ -392,7 +392,7 @@ def homonyms_fnc(set_list):
         return duplicated
 
     if "Error" in mandatory_content:
-        return "Error : not set output find"
+        return "Error"
     else:
         get_mandatory_parents = get_obj_parent(mandatory_content)
         get_mandatory_child = set(get_child_path(get_mandatory_parents, mandatory_set))
@@ -467,7 +467,7 @@ def shapes_names_fnc(set_list):
     different = []
 
     if "Error" in obj_in_set:
-        return "Error : not set output find"
+        return "Error"
 
     short_name_transforms = [node.split("|")[-2] for node in obj_in_set]
     short_name_shapes = [node.split("|")[-1] for node in obj_in_set]
@@ -506,7 +506,7 @@ def triangle_fnc(set_list):
     triangle_set = []
 
     if "Error" in obj_in_set:
-        return "Error : not set output find"
+        return "Error"
 
     for mesh in obj_in_set:
         cmds.select(mesh)
@@ -541,7 +541,7 @@ def ngon_fnc(set_list):
     ngon_set = []
 
     if "Error" in obj_in_set:
-        return "Error : not set output find"
+        return "Error"
 
     for mesh in obj_in_set:
         cmds.select(mesh)
@@ -576,7 +576,7 @@ def stars_fnc(set_list):
     stars_set = []
 
     if "Error" in obj_in_set:
-        return "Error : not set output find"
+        return "Error"
 
     for mesh in obj_in_set:
         cmds.select(mesh)
@@ -611,7 +611,7 @@ def ghost_shapes_fnc(set_list):
     obj_in_set = get_set_output_content(set_list, "transforms")
 
     if "Error" in obj_in_set:
-        return "Error : not set output find"
+        return "Error"
 
     for obj in obj_in_set:
         shapes = cmds.listRelatives(obj, shapes=True, path=True)
@@ -820,7 +820,7 @@ def intermediate_shape_fnc(set_list):
     result_logger = "Valid !\n\nThere is no intermediate shape present in the set output."
 
     if "Error" in obj_in_set:
-        return "Error : not set output find"
+        return "Error"
 
     for item in obj_in_set:
         attr = item + ".intermediateObject"
@@ -860,7 +860,7 @@ def mesh_without_uv_fnc(set_list):
     obj_in_set = get_set_output_content(set_list)
 
     if "Error" in obj_in_set:
-        return "Error : not set output find"
+        return "Error"
 
     for shape in obj_in_set:
         has_uv = cmds.polyEvaluate(shape, uvShell=True)
@@ -898,7 +898,7 @@ def check_uv_bounds_fnc(set_list):
     obj_in_set = get_set_output_content(set_list)
 
     if "Error" in obj_in_set:
-        return "Error : not set output find"
+        return "Error"
 
     for mesh in obj_in_set:
         sel_list = om.MSelectionList()
@@ -961,7 +961,7 @@ def overlapping_uv_fnc(set_list):
     obj_in_set = get_set_output_content(set_list)
 
     if "Error" in obj_in_set:
-        return "Error : not set output find"
+        return "Error"
 
     for mesh in obj_in_set:
         cmds.select(mesh)

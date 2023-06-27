@@ -262,7 +262,7 @@ class SanityUI(QtWidgets.QDialog):
 
                 self.sanity_log_list.log_canvas.setText(str(check_item.return_log))
 
-                if check_item.return_log :
+                if check_item.return_log:
                     if check_item.return_log.startswith("Valid"):
                         check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.green)))
                         check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
@@ -273,11 +273,10 @@ class SanityUI(QtWidgets.QDialog):
                         check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_red)))
                         check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
                     else:
-                        check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.default_color)))
-                        check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
+                        check_item.setDisabled(True)
                 else:
-                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.default_color)))
-                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
+                    check_item.setDisabled(True)
+
                 self.progression(index)
             self.refresh_log()
         self.set_reset_button_state()
@@ -287,6 +286,7 @@ class SanityUI(QtWidgets.QDialog):
             check_item.return_log = None
             check_item.setBackground(0, self.sanity_tree_list.check_item_original_background)
             check_item.setForeground(0, self.sanity_tree_list.check_item_original_foreground)
+            check_item.setDisabled(False)
 
         self.is_run_checks_clicked = False
         self.refresh_log()
