@@ -17,58 +17,14 @@ def install_kabaret_ui_client():
     from smks_kabaret.flow.actors import SmksFlow  # ugly should have its own package
 
     from smks_studio.flow.common.dcc_scripts.maya.gui.kabaret_gui import MayaFlowContextView, MayaWindowManager
+    from smks_studio.gui.message_box_logger import MessageBoxLogger
+
     from smks_kabaret.flow.user import UserType
 
     global _SESSION
 
-    class MayaMessageBoxLogger(logging.Handler):
-
-        def __init__(self, window_manager=None):
-            import re
-
-            super(MayaMessageBoxLogger, self).__init__()
-            self.window_parent = window_manager
-            self.progress_finder = re.compile(r"progress:(\d*\.?\d+)")
-
-        def set_window_manager(self, manager):
-            self.window_parent = manager
-
-        def message_box(self, msg, info_level, namespace):
-            import datetime
-            match = self.progress_finder.search(msg)
-            if match:
-                return
-
-            else:
-                progress = None
-
-            msg = "%s:<br/>%s" % (datetime.datetime.now().strftime('%b %d %Hh%M'), msg)
-            if self.window_parent:
-                self.window_parent.message_box(msg.replace('\n', '<br/>'), None, progress, info_level, id=namespace)
-
-        def emit(self, record):
-            import threading
-            """
-            Emit a record.
-            """
-            try:
-                try:
-                    msg = record.message % record.args
-                except:
-                    try:
-                        msg = record.message
-                    except:
-                        msg = self.format(record)
-
-                if record.threadName != threading.current_thread().name:
-                    return
-                self.message_box(msg, record.levelno, record.name)
-
-            except (KeyboardInterrupt, SystemExit):
-                raise
-            except:
-                self.handleError(record)
-                raise
+    class MayaMessageBoxLogger(MessageBoxLogger):
+        pass
 
     class SmksMayaSession(KabaretSession):
 

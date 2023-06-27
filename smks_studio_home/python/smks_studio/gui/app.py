@@ -281,6 +281,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         self._orig_stderr = sys.stderr
         self._current_view = None
         self.tool_bar = None
+        QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_DisableHighDpiScaling)
 
         for h in list(self.logger.handlers[:-1]):
             self.logger.removeHandler(h)

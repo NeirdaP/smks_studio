@@ -260,9 +260,15 @@ class Run_Action(Cmd):
         import traceback
         import logging
         import sys
+        import socket
 
         exc_type, exc_value, exc_traceback = sys.exc_info()
-        d = {'traceback': ''.join(traceback.format_exception(exc_type, exc_value, exc_traceback))}
+        d = {
+            'traceback': ''.join(traceback.format_exception(exc_type, exc_value, exc_traceback)),
+            'oid': self.oid,
+            'executable': sys.executable,
+            'machine': socket.gethostname(),
+        }
         exception_content = [str(arg) for arg in exception.args]
         logging.getLogger('kabaret.smks_studio').error("Error when running {}:\n\n<b>{}</b>".format(
             self.oid, unicode(' '.join(exception_content))

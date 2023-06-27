@@ -183,7 +183,7 @@ class VersaSystem(VersioningSystem):
         if data:
             data = (b''.join(data)).decode('utf-8')
             if "error:" in data.lower():
-                raise RuntimeError("Versa {}".format(data))
+                raise RuntimeError("Versa {}".format(data.replace('\\\\', '\\')))
             try:
                 return json.loads(data)
             except ValueError:

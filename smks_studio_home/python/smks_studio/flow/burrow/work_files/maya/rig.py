@@ -18,7 +18,7 @@ class MayaRigContext(MayaWorkContext):
     add_to_additional_output = flow.Child(AddToAdditionalOutputAction)
     remove_from_additional_output = flow.Child(RemoveFromAdditionalOutput)
     sanity_checks_rig = flow.Child(SanityChecksRigAction)
-    submit_turn = flow.Child(CreateTurnAction)
+    create_turn = flow.Child(CreateTurnAction)
 
 
 class MayaRigWork(MayaWork):

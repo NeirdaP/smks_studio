@@ -204,8 +204,6 @@ class ItemButton(QtWidgets.QPushButton, _WithMenu):
         self.setToolTip(tooltip)
         self.title_lbl.setText(text)
         self.title_lbl.setAlignment(QtCore.Qt.AlignCenter)
-        font = self.font()
-        self.title_lbl.setFont(font)
 
         layout.addWidget(self.thumbnail_lbl, 80, alignment=QtCore.Qt.AlignCenter)
         layout.addWidget(self.separator, 5, alignment=QtCore.Qt.AlignCenter)

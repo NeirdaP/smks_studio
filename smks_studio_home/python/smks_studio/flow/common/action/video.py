@@ -329,6 +329,9 @@ class AddExportPresetConnectAction(flow.ConnectAction):
 
 
 class ConversionPresets(flow.Map):
+
+    ICON = "sequence"
+
     add_preset = flow.Child(AddExportPresetAction)
     _add_preset = flow.Child(AddExportPresetConnectAction)
 

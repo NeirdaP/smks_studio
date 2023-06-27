@@ -124,8 +124,6 @@ class AddTask(SmksAction):
 
         task = self._add_task(connect_prod_tracker)
 
-        self.logger.info("{} has been created !\naction_oid:{}".format(task.name(), task.explore.oid()))
-
         if task and button is self.OK:
             return self.get_result(close=True)
         else:

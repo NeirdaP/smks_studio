@@ -88,7 +88,7 @@ class GenerateProductAction(SmksAction):
                 "The file %s already exists" % path, "Override it ?"
             )
             return [self.CANCEL, self.FORCE]
-        self.message.set("Initialize %r" % path)
+        self.message.set("Initialize {}".format(path))
         return [self.CANCEL, self.OK]
 
     def run(self, button):

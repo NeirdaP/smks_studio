@@ -278,6 +278,30 @@ class SmksDialogPage(SmksFlowPage):
             view.ensure_visible()
             view.goto_request(oid)
 
+    def handle_error(self, exception, oid):
+        """
+        function called when the action failed
+        :param Exception exception: exception thrown by the action execution
+        """
+        import traceback
+        import logging
+        import sys
+        import socket
+
+        exc_type, exc_value, exc_traceback = sys.exc_info()
+        d = {
+            'traceback': ''.join(traceback.format_exception(exc_type, exc_value, exc_traceback)),
+            'oid': oid,
+            'executable': sys.executable,
+            'machine': socket.gethostname(),
+        }
+        d = "\n".join("{}:\n{}\n".format(key, value) for key, value in d.items())
+        exception_content = [str(arg) for arg in exception.args]
+        logging.getLogger('kabaret.smks_studio').error("Error when running {}:\n\n<b>{}</b>".format(
+            oid, ' '.join(exception_content)
+        ), extra=dict(details=d))
+        traceback.print_exc()
+
     def run_action_method(self, action_oid, method_name, button_text):
         """
         Callback for dialog buttons triggering
@@ -285,9 +309,7 @@ class SmksDialogPage(SmksFlowPage):
         try:
             result = self.session.cmds.Flow.call(action_oid, method_name, [button_text], dict())
         except Exception as e:
-            import traceback
-            traceback.print_exc()
-            logging.getLogger("kabaret.smks_studio.action").error(str(e))
+            self.handle_error(e, action_oid)
             return
         result = result or {}
 

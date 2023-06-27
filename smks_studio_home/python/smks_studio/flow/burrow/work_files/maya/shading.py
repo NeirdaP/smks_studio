@@ -23,7 +23,7 @@ class MayaShadingContext(MayaRenderContext):
         sanity_checks_shading = flow.Child(SanityChecksShadingAction)
 
     with flow.group("Render"):
-        submit_turn = flow.Child(CreateTurnAction)
+        create_turn = flow.Child(CreateTurnAction)
 
 
 class MayaShadingRenderSubmitGroup(MayaRenderSubmitGroup):

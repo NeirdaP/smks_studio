@@ -244,7 +244,7 @@ class Deadline(Dispatcher):
         if job_folder_path is None:
             job_folder_path = []
 
-        logger = logging.getLogger('kabaret.smks_studio.deadline')
+        logger = logging.getLogger('kabaret.smks_studio.dispatcher')
         messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
         # Dispatcher are not unicode compatible :/
@@ -357,7 +357,7 @@ class Deadline(Dispatcher):
         if job_folder_path is None:
             job_folder_path = []
 
-        logger = logging.getLogger('kabaret.smks_studio.deadline')
+        logger = logging.getLogger('kabaret.smks_studio.dispatcher')
         messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
         # Dispatcher are not unicode compatible :/
@@ -445,7 +445,7 @@ class Deadline(Dispatcher):
         from .deadline_command import submit_jobs
         import smks_studio.flow.common.dcc_scripts.nuke.py_render.out_config as out_config
 
-        logger = logging.getLogger('kabaret.smks_studio.deadline')
+        logger = logging.getLogger('kabaret.smks_studio.dispatcher')
         messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
         project_name = str(self.root().project().name())
@@ -598,7 +598,7 @@ class Deadline(Dispatcher):
         from smks_studio.bash import execute_flow_method
         from .deadline_command import submit_jobs
 
-        logger = logging.getLogger('kabaret.smks_studio.deadline')
+        logger = logging.getLogger('kabaret.smks_studio.dispatcher')
         messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
         # Muster API is no unicode compatible :/
@@ -686,7 +686,7 @@ class Deadline(Dispatcher):
         if job_folder_path is None:
             job_folder_path = []
 
-        logger = logging.getLogger('kabaret.smks_studio.deadline')
+        logger = logging.getLogger('kabaret.smks_studio.dispatcher')
         messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
         project_name = str(self.root().project().name())

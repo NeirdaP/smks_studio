@@ -91,8 +91,8 @@ class TurnSequenceSettingsGroup(SequenceSettingsGroup):
 class SubmitTurnAction(SubmitAction):
     _turn = flow.Parent(2)
 
-    render_settings = flow.Child(TurnRenderSettingsGroup)
     job_settings = flow.Child(JobSettingsGroup)  # type: JobSettingsGroup
+    render_settings = flow.Child(TurnRenderSettingsGroup)
     sequence_settings = flow.Child(TurnSequenceSettingsGroup).ui(expanded=True)
     image_settings = flow.Child(ImageSettingsGroup)
 

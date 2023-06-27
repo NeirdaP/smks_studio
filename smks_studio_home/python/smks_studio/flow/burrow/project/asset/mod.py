@@ -404,7 +404,7 @@ class MayaModContext(MayaWorkContext):
     sanity_checks_mod = flow.Child(SanityChecksModAction)
     # submit_group = flow.Child(MayaTurnRenderSubmitGroup).ui(hidden=True)
     # submit = SmksRelative(default_type=flow.Action)
-    submit_turn = flow.Child(CreateTurnAction)
+    create_turn = flow.Child(CreateTurnAction)
 
     # def get_child_relative_oid(self, relation):
     #     if relation is MayaModContext.submit:

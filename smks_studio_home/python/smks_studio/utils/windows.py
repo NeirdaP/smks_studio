@@ -20,6 +20,7 @@ def show_window(window_title):
         result_param[win32gui.GetWindowText(hwnd)] = win32gui.ShowWindow(
             hwnd, win32con.SW_SHOWNORMAL | win32con.SW_RESTORE
         )
+        win32gui.FlashWindow(hwnd, False)
 
     win32gui.EnumWindows(functools.partial(find_window, window_title, callback), result)
     return result

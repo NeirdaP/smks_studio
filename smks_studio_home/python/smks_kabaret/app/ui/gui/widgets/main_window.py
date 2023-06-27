@@ -111,7 +111,7 @@ class SmksWindowManager(MainWindowManager):
         from qt_utils.message_box import SmksMessageBox
 
         dialog = SmksMessageBox(self.main_window)
-        dialog.setStandardButtons(QtWidgets.QMessageBox.Ok)
+        dialog.setStandardButtons(QtWidgets.QMessageBox.Close)
         StylesManager.get().apply_default_style(dialog)
         return dialog
 
@@ -134,10 +134,11 @@ class SmksWindowManager(MainWindowManager):
 
     def _message_box(self, msg, detail=None, progress=None, info_level=None, id="0", action_oids=None):
         from smks_kabaret.app.ui.gui.widgets.flow.flow_view import SmksFlowView
-
-        icon = self.level_to_icon[info_level]
+        from smks_kabaret.app.ui.utils import _get_icon
 
         action_oids = [] if action_oids is None else action_oids
+
+        print(msg, progress, id)
 
         if progress is not None:
             self.update_progress(id, int(progress), msg)
@@ -154,8 +155,11 @@ class SmksWindowManager(MainWindowManager):
             if detail:
                 dialog.addDetailedText(detail)
             dialog.addText(msg)
+            icon = max(dialog.getIcon(), self.level_to_icon.get(info_level, 0))
             if icon:
                 dialog.setIcon(icon)
+
+            dialog.activateCopyMessages()
 
         target_view = self.session.find_view(SmksFlowView.view_type_name())  # type: SmksFlowView
 
@@ -164,8 +168,17 @@ class SmksWindowManager(MainWindowManager):
                 ui = self.session.cmds.Flow.get_object_ui(oid)
                 print(oid, ui)
                 action = QtWidgets.QAction(text=oid.rsplit('/', 1)[-1])
+                icon = ui.get("icon")
+
+                if icon:
+                    if isinstance(icon, str):
+                        icon = _get_icon(icon, "icons.flow", dialog)
+                    else:
+                        icon = _get_icon(icon[1], icon[0], dialog)
+                    action.setIcon(icon)
                 action.triggered.connect(functools.partial(target_view.flow_page.show_action_dialog, oid))
                 dialog.addAction(action)
+                dialog.update_buttons()
 
         if self.progress_dialog and self.dialogs:
             self.progress_dialog.move(self.progress_dialog.x(), self.main_window.y()+50)

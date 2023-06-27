@@ -400,7 +400,7 @@ class LocalJob(SmksObject):
         self.root().session().publish(message=json.dumps(dict(
             user=getpass.getuser(),
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
-            content="progress:100"
+            content="Job Ended\nprogress:100"
         )))
 
         message = self.message.get().split('\nInternal', 1)
