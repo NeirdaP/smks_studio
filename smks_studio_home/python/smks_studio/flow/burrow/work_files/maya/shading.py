@@ -3,7 +3,7 @@ from kabaret import flow
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import AddToRenderActorAction, RemoveFromRenderActorAction, \
-    SanityChecksShadingAction, AddToBifrostOutputAction, RemoveFromBifrostOutputAction, UpdateInputsAction
+    SanityChecksShadingAction, AddToBifrostOutputAction, RemoveFromBifrostOutputAction, UpdateInputsAction, ShapeRenamer
 from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
 from .render import MayaRenderContext
 from ...project.asset.turn.turn import CreateTurnAction
@@ -15,6 +15,7 @@ class MayaShadingContext(MayaRenderContext):
         remove_from_render_actor = flow.Child(RemoveFromRenderActorAction)
         add_to_bifrost_output = flow.Child(AddToBifrostOutputAction)
         remove_from_bifrost_output = flow.Child(RemoveFromBifrostOutputAction)
+    shape_renamer = flow.Child(ShapeRenamer)
 
     with flow.group("Inputs"):
         update_inputs = flow.Child(UpdateInputsAction)

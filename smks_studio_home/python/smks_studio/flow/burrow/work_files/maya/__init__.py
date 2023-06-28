@@ -199,8 +199,12 @@ class MayaContextForRevision(MayaContext):
 
     _revision = flow.Parent()
 
+    supa_save = flow.Child(flow.Action).ui(hidden=True)
     revision_date = flow.Computed().ui(editor="label", label="")
     use_this_version_as_work = flow.Child(TaskUseCurrentSceneAsWorkAction)
+
+    def get_edited_object(self):
+        return self._revision._file
 
     def compute_child_value(self, child_value):
         import time
