@@ -387,7 +387,8 @@ class MayaFacialWork(MayaRigWork):
         """
         List of all sanity check for Facial
         """
-        return ["Homonyms"]
+        return ["Sets Output",
+                "Homonyms"]
 
     def mandatory_sets(self):
         """
