@@ -725,7 +725,13 @@ def rotate_order_fnc(set_list):
         # filter only transform (ctrl with a shape child)
         if cmds.listRelatives(ctrl, shapes=True, type="nurbsCurve"):
             attr = ctrl + ".rotateOrder"
-            if pm.getAttr(attr, keyable=True, lock=True, channelBox=True):
+            key = pm.getAttr(attr, keyable=True)
+            lock = pm.getAttr(attr, keyable=True, lock=True)
+            visible = pm.getAttr(attr, channelBox=True)
+            print(key)
+            print(visible)
+            print(lock)
+            if not key and not lock and visible:
                 controller_selection.remove(ctrl)
         else:
             controller_selection.remove(ctrl)
@@ -985,6 +991,13 @@ def overlapping_uv_fnc(set_list):
 
 
 def reference_mod_fnc(set_list):
+    if set_list.task_name == "Rig":
+        reference_mod_rig_fnc(set_list)
+    else:
+        reference_mod_shadding_fnc(set_list)
+
+
+def reference_mod_shadding_fnc(set_list):
     """
     Check that all input references has parent. get_set_output_content
     """
@@ -998,7 +1011,7 @@ def reference_mod_fnc(set_list):
         for name in maya_utils.reference_roots(item.namespace.get()):
             inputs.append(name)
     for value in filter_ref:
-        value = "|"+value[:-2]
+        value = "|" + value[:-2]
         for item in inputs:
             if item.startswith(value):
                 references.append(item)
@@ -1017,4 +1030,36 @@ def reference_mod_fnc(set_list):
                 s="es" if nb_result > 1 else ""
             )
             result_logger = result_logger + "\n" + display_list(references)
+    return result_logger
+
+
+def reference_mod_rig_fnc(set_list):
+    """
+    Check for all input references if there have a parent.
+    """
+    from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+    result_logger = "Valid !\n\nAll input references have a parent."
+    result = []
+    for item in set_list.inputs:
+        namespace = item.namespace
+        roots = maya_utils.reference_roots(namespace.get())
+        for root in roots:
+            parent = cmds.listRelatives(root, parent=True, fullPath=True)
+            if parent == '|' or not parent:
+                result.append(root)
+
+    nb_result = len(result)
+    if nb_result > 0:
+        name = "check_reference_mod"
+        reference_mod_set = set_list.add_a_set(name, result)
+        if reference_mod_set:
+            result_logger = "Warning !\n\n" \
+                            "Check the '{set}' selection set.\n\n" \
+                            "There {is_are} {mesh} reference{s} with no parent :".format(
+                set=name,
+                is_are="are" if nb_result > 1 else "is",
+                mesh=nb_result,
+                s="es" if nb_result > 1 else ""
+            )
+            result_logger = result_logger + "\n" + display_list(result)
     return result_logger
