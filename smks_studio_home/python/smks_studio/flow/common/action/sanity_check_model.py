@@ -689,7 +689,6 @@ def controllers_in_set_fnc(set_list):
                         controller_in_set_output.append(ctrl)
                     controller_selection.remove(ctrl)
 
-    print(controller_selection)
     nb_controller = len(controller_selection)
     nb_controller_in_set_output = len(controller_in_set_output)
     if nb_controller is not 0:
