@@ -3,7 +3,6 @@ from qtpy import QtWidgets, QtGui, QtCore
 
 
 class UIColors:
-    default_color = "#B64BDD"
     dark_gray = "#303233"
     mid_gray = "#474A4C"
     light_gray = "#5F6366"
@@ -275,13 +274,9 @@ class SanityUI(QtWidgets.QDialog):
                         check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_red)))
                         check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
                     else:
-                        check_item.setDisabled(True)
-                        check_item.setBackground(0, self.sanity_tree_list.check_item_original_background)
-                        check_item.setForeground(0, self.sanity_tree_list.check_item_original_foreground)
+                        check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(UIColors.light_gray)))
                 else:
-                    check_item.setDisabled(True)
-                    check_item.setBackground(0, self.sanity_tree_list.check_item_original_background)
-                    check_item.setForeground(0, self.sanity_tree_list.check_item_original_foreground)
+                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(UIColors.light_gray)))
 
                 self.progression(index)
             self.refresh_log()
@@ -291,7 +286,6 @@ class SanityUI(QtWidgets.QDialog):
             check_item.return_log = None
             check_item.setBackground(0, self.sanity_tree_list.check_item_original_background)
             check_item.setForeground(0, self.sanity_tree_list.check_item_original_foreground)
-            check_item.setDisabled(False)
 
         self.is_run_checks_clicked = False
         self.refresh_log()
