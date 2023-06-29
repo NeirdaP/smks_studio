@@ -96,6 +96,11 @@ class SetList:
                     pm.delete(elem)
             self.set_list_output = []
 
+    def delete_set(self, name):
+        if self.is_in_set_list_output(name):
+            self.set_list_output.remove(name)
+            pm.delete(name)
+
 
 def filtered_check_list(sanity_checks_for_section):
     """
@@ -608,21 +613,29 @@ def ghost_shapes_fnc(set_list):
     """
     Check for shape nodes that doesn't have any connections.
     """
+    name = "check_ghost_shape"
     ghost_shapes_list = []
     obj_in_set = get_set_output_content(set_list, "transforms")
 
     if "Error" in obj_in_set:
         return "Error"
 
+    set_list.delete_set(name)
+
     for obj in obj_in_set:
         shapes = cmds.listRelatives(obj, shapes=True, path=True)
         if shapes:
             for shape in shapes:
-                if not cmds.listConnections(shape, connections=True):
+                has_sanity_set = False
+                if len(cmds.listConnections(shape, connections=True)) <= 2:
+                    for item in cmds.listConnections(shape, type="objectSet"):
+                        if item.find("check_") is not -1:
+                            has_sanity_set = True
+
+                if not cmds.listConnections(shape, connections=True) or has_sanity_set:
                     ghost_shapes_list.append(shape)
 
     if ghost_shapes_list:
-        name = "check_ghost_shape"
         ghost_set = set_list.add_a_set(name, ghost_shapes_list)
         if ghost_set:
             return "Blocking !\n\n" \
