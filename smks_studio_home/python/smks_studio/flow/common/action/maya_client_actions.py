@@ -873,14 +873,26 @@ class UpdateInputsAction(SmksAction):
         return True
 
     def run(self, button):
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         import logging
 
         if button == self.CANCEL:
             return
 
         logger = logging.getLogger("kabaret.smks_studio.maya")
-
+        asset_actor_inputs = {}
+        inputs = self._task.inputs
+        for ipt in inputs.mapped_items():
+            if isinstance(ipt, AssetActorInput):
+                asset_actor_inputs[ipt.name()] = ipt.actor.get_actor_type()
         self._work.pre_build_work()
+        for ipt in inputs.mapped_items():
+            if isinstance(ipt, AssetActorInput):
+                actor_type = asset_actor_inputs.get(ipt.name())
+                if not actor_type:
+                    continue
+                ipt.actor.set_actor_type(actor_type)
+
         self._work.update(only_missing=True)
 
         logger.info("Update Ended")
