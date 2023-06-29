@@ -673,8 +673,11 @@ def controllers_in_set_fnc(set_list):
     """
     result_logger = "Valid !\n\nAll the controllers are present in at least one selection set whose not set output."
     controller_in_set_output = []
-
-    controller_selection = cmds.ls(type="nurbsCurve")
+    controller_selection = [shape.getParent().longName()
+                            for shape in pm.ls(type="nurbsCurve")
+                            if shape.getParent().endswith("_anim")]
+    if len(controller_selection) == 0:
+        return "Error !\n\nNo controller find."
     set_selection = cmds.ls(type="objectSet")
     for current_set in set_selection:
         set_children = cmds.listRelatives(current_set)
