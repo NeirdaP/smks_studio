@@ -620,13 +620,12 @@ def ghost_shapes_fnc(set_list):
         shapes = cmds.listRelatives(obj, shapes=True, path=True)
         if shapes:
             for shape in shapes:
+                shapes_connections = cmds.listConnections(shape)
                 has_sanity_set = False
-                if len(cmds.listConnections(shape, connections=True)) <= 2:
-                    for item in cmds.listConnections(shape, type="objectSet"):
-                        if item.find("check_") is not -1:
-                            has_sanity_set = True
+                if len(shapes_connections) == 1 and shapes_connections[0].find("check_") is not -1:
+                    has_sanity_set = True
 
-                if not cmds.listConnections(shape, connections=True) or has_sanity_set:
+                if not shapes_connections or has_sanity_set:
                     ghost_shapes_list.append(shape)
 
     if ghost_shapes_list:
