@@ -992,9 +992,9 @@ def overlapping_uv_fnc(set_list):
 
 def reference_mod_fnc(set_list):
     if set_list.task_name == "Rig":
-        reference_mod_rig_fnc(set_list)
+        return reference_mod_rig_fnc(set_list)
     else:
-        reference_mod_shadding_fnc(set_list)
+        return reference_mod_shadding_fnc(set_list)
 
 
 def reference_mod_shadding_fnc(set_list):
@@ -1030,6 +1030,8 @@ def reference_mod_shadding_fnc(set_list):
                 s="es" if nb_result > 1 else ""
             )
             result_logger = result_logger + "\n" + display_list(references)
+        else:
+            result_logger = "Error : creation set"
     return result_logger
 
 
@@ -1062,4 +1064,6 @@ def reference_mod_rig_fnc(set_list):
                 s="es" if nb_result > 1 else ""
             )
             result_logger = result_logger + "\n" + display_list(result)
+        else:
+            result_logger = "Error : creation set"
     return result_logger
