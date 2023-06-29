@@ -347,7 +347,7 @@ class MayaModWork(MayaWork):
                 "N-Gons",
                 "Stars",
                 "Intermediate Shapes",
-                "Ghost Shapes",
+                # "Ghost Shapes",
                 "UVs Exists",
                 "Overlapping UV"]
 

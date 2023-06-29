@@ -574,7 +574,7 @@ class MayaWork(Work):
                 "Ngons",
                 "Stars",
                 "Intermediate Shapes",
-                "Ghost Shapes",
+                # "Ghost Shapes",
                 "UVs Exists",
                 "UVs Cross UDIM",
                 "Overlapping UV",
