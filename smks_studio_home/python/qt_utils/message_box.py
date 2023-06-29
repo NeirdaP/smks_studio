@@ -207,8 +207,9 @@ class SmksMessageBox(QtWidgets.QDialog):
         while self.buttons_layout.count():
             item = self.buttons_layout.takeAt(0)
             widget = item.widget()
-            widget.setParent(None)
-            widget.deleteLater()
+            if widget:
+                widget.setParent(None)
+                widget.deleteLater()
 
         for _btn in self._message_box.buttons():
             btn = QtWidgets.QPushButton(_btn.text(), self)
