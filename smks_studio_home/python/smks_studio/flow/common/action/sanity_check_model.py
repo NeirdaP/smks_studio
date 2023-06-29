@@ -187,15 +187,9 @@ def display_list(list_of_items):
     return result
 
 
-def get_set_output_content(set_list, mode: str = "shapes", ) -> list:
+def get_set_output_content(set_list: SetList, mode: str = "shapes", ) -> list:
     """
     Return all the objects or shapes that are present in the mandatory set output.
-
-    Args:
-        set_list: SetList
-        mode: (str) Can be either "transforms" or "shapes". Default to "shapes".
-    Return:
-        list
     """
     result = None
     selection_set = cmds.ls(set_list.mandatory_set, sets=True)
@@ -323,17 +317,17 @@ def bake_output_content_fnc(set_list):
         set_size = len(joint_set)
         if set_size == 0:
             return "Valid !\n\n" \
-                       "Bake output contains 0 joint."
+                   "Bake output contains 0 joint."
         else:
             there_are_joints = set_list.add_a_set("joint_in_bake_output", joint_set)
             if there_are_joints:
                 return "Warning !\n\n" \
                        "Check the 'joint_in_bake_output' selection set.\n\n" \
                        "There {is_are} {joint} joint{s} in the bake output.".format(
-                            is_are="are" if set_size > 1 else "is",
-                            joint=set_size,
-                            s="s" if set_size > 1 else ""
-                        )
+                    is_are="are" if set_size > 1 else "is",
+                    joint=set_size,
+                    s="s" if set_size > 1 else ""
+                )
             else:
                 return "Error : creation set"
     else:
@@ -438,23 +432,23 @@ def homonyms_fnc(set_list):
                         "Check the '{set_output}' selection set.\n\n" \
                         "List of similar object name in the mandatory set :\n" \
                         "{mandatory_list}\n\n".format(
-                            set_output=mandatory_name,
-                            mandatory_list=display_dict(duplicated_in_mandatory)
-                        )
+            set_output=mandatory_name,
+            mandatory_list=display_dict(duplicated_in_mandatory)
+        )
         optional_log = "Blocking !\n\n" \
                        "Check the '{set_output}' selection set.\n\n" \
                        "List of similar object name in the mandatory set :\n" \
                        "{optional_list}\n\n".format(
-                           set_output=optional_name,
-                           optional_list=display_dict(duplicated_in_optional)
-                       )
+            set_output=optional_name,
+            optional_list=display_dict(duplicated_in_optional)
+        )
 
         if duplicated_in_mandatory and duplicated_in_optional:
             return "{mandatory}\n\n" \
                    "{optional}".format(
-                       mandatory=mandatory_log,
-                       optional=optional_log
-                   )
+                mandatory=mandatory_log,
+                optional=optional_log
+            )
         elif duplicated_in_mandatory:
             return mandatory_log
         elif duplicated_in_optional:
@@ -642,10 +636,10 @@ def ghost_shapes_fnc(set_list):
                    "Check the '{set}' selection set.\n\n" \
                    "List of ghost shape{s} :\n" \
                    "{shapes}".format(
-                       set=name,
-                       s="s" if len(ghost_shapes_list) > 1 else "",
-                       shapes=display_list(ghost_shapes_list)
-                   )
+                set=name,
+                s="s" if len(ghost_shapes_list) > 1 else "",
+                shapes=display_list(ghost_shapes_list)
+            )
         else:
             return "Error : creation set"
     else:
@@ -703,12 +697,12 @@ def controllers_in_set_fnc(set_list):
                             "Check the '{set}' selection set.\n\n" \
                             "There {is_are} {controller} controller{s} without set :\n" \
                             "{list}".format(
-                                set=name,
-                                is_are="are" if nb_controller > 1 else "is",
-                                controller=nb_controller,
-                                s="s" if nb_controller > 1 else "",
-                                list=display_list(controller_selection)
-                            )
+                set=name,
+                is_are="are" if nb_controller > 1 else "is",
+                controller=nb_controller,
+                s="s" if nb_controller > 1 else "",
+                list=display_list(controller_selection)
+            )
         else:
             result_logger = "Error : creation set"
     else:
@@ -721,12 +715,12 @@ def controllers_in_set_fnc(set_list):
                                 "Check the '{set}' selection set.\n\n" \
                                 "There {is_are} {controller} controller{s} in set output :\n" \
                                 "{list}".format(
-                                    set=name,
-                                    is_are="are" if nb_controller_in_set_output > 1 else "is",
-                                    controller=nb_controller_in_set_output,
-                                    s="s" if nb_controller_in_set_output > 1 else "",
-                                    list=display_list(controller_in_set_output)
-                                )
+                    set=name,
+                    is_are="are" if nb_controller_in_set_output > 1 else "is",
+                    controller=nb_controller_in_set_output,
+                    s="s" if nb_controller_in_set_output > 1 else "",
+                    list=display_list(controller_in_set_output)
+                )
             else:
                 result_logger = "Error : creation set"
     return result_logger
@@ -744,7 +738,13 @@ def rotate_order_fnc(set_list):
         # filter only transform (ctrl with a shape child)
         if cmds.listRelatives(ctrl, shapes=True, type="nurbsCurve"):
             attr = ctrl + ".rotateOrder"
-            if pm.getAttr(attr, keyable=False, lock=False, channelBox=True):
+            key = pm.getAttr(attr, keyable=True)
+            lock = pm.getAttr(attr, keyable=True, lock=True)
+            visible = pm.getAttr(attr, channelBox=True)
+            print(key)
+            print(visible)
+            print(lock)
+            if not key and not lock and visible:
                 controller_selection.remove(ctrl)
         else:
             controller_selection.remove(ctrl)
@@ -1004,8 +1004,53 @@ def overlapping_uv_fnc(set_list):
 
 
 def reference_mod_fnc(set_list):
+    if set_list.task_name == "Rig":
+        return reference_mod_rig_fnc(set_list)
+    else:
+        return reference_mod_shadding_fnc(set_list)
+
+
+def reference_mod_shadding_fnc(set_list):
     """
-    Check that all input references have parent. get_set_output_content
+    Check that all input references has parent. get_set_output_content
+    """
+    from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+    result_logger = "Valid !\n\nAll input references have a parent."
+    # retrieve useful references
+    filter_ref = maya_utils.get_reference_of(maya_utils.filter_set_content(set_list.mandatory_set))
+    references = []
+    inputs = []
+    for item in set_list.inputs:
+        for name in maya_utils.reference_roots(item.namespace.get()):
+            inputs.append(name)
+    for value in filter_ref:
+        value = "|" + value[:-2]
+        for item in inputs:
+            if item.startswith(value):
+                references.append(item)
+
+    nb_result = len(references)
+    if nb_result > 0:
+        name = "check_reference_mod"
+        reference_mod_set = set_list.add_a_set(name, references)
+        if reference_mod_set:
+            result_logger = "Warning !\n\n" \
+                            "Check the '{set}' selection set.\n\n" \
+                            "There {is_are} {mesh} reference{s} with no parent :".format(
+                set=name,
+                is_are="are" if nb_result > 1 else "is",
+                mesh=nb_result,
+                s="es" if nb_result > 1 else ""
+            )
+            result_logger = result_logger + "\n" + display_list(references)
+        else:
+            result_logger = "Error : creation set"
+    return result_logger
+
+
+def reference_mod_rig_fnc(set_list):
+    """
+    Check for all input references if there have a parent.
     """
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
     result_logger = "Valid !\n\nAll input references have a parent."
@@ -1032,6 +1077,6 @@ def reference_mod_fnc(set_list):
                 s="es" if nb_result > 1 else ""
             )
             result_logger = result_logger + "\n" + display_list(result)
+        else:
+            result_logger = "Error : creation set"
     return result_logger
-
-
