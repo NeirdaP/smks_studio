@@ -68,9 +68,9 @@ class MayaRigWork(MayaWork):
                 "Bake Output Content",
                 "Root Group",
                 "Homonyms",
-                "Hierarchy",
+                # "Hierarchy",
                 "Controllers",
-                "Rotate Order",
+                # "Rotate Order",
                 "Reference Mod"]
 
     def mandatory_sets(self):
