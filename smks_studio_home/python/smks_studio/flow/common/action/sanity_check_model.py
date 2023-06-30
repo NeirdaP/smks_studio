@@ -300,9 +300,7 @@ def bake_output_content_fnc(set_list):
     """
     Check that the bake output have no joint.
     """
-    bake_output_name = set_list.mandatory_set
-    # TODO : récupérer le nom du bake output set via kabaret
-    bake_output = cmds.ls("*_bake_output", sets=True)
+    bake_output = cmds.ls(set_list.mandatory_set, sets=True)
     joint_list = cmds.ls(type="joint")
     joint_set = []
 
@@ -695,7 +693,7 @@ def controllers_in_set_fnc(set_list):
             setless_controllers.append(ctrl)
         else:
             for set_grp in connected_sets:
-                if set_grp.getName() == set_list.mandatory_set:
+                if set_grp.getName() == set_list.mandatory_set[0]:
                     controller_in_set_output.append(ctrl)
 
     nb_setless_controllers = len(setless_controllers)
@@ -1031,7 +1029,7 @@ def reference_mod_shadding_fnc(set_list):
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
     result_logger = "Valid !\n\nAll input references have a parent."
     # retrieve useful references
-    filter_ref = maya_utils.get_reference_of(maya_utils.filter_set_content(set_list.mandatory_set))
+    filter_ref = maya_utils.get_reference_of(maya_utils.filter_set_content(set_list.mandatory_set[0]))
     references = []
     inputs = []
     for item in set_list.inputs:
