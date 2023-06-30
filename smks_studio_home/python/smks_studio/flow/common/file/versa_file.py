@@ -52,7 +52,7 @@ class VersaFileWatcher(Thread):
             time.sleep(1)
             file_date = file_modification_date(file_path)
             if (file_date - last_modification) > 15:
-                if self.file.can_publish()[0]:
+                if self.file.can_publish()[0] and self.file.is_versioned():
                     self.vs_system.lock(self.file)
                     if (file_date - last_backup) > 360:
                         self.vs_system.backup(self.file)
@@ -169,7 +169,7 @@ class VersaSystem(VersioningSystem):
         count = 0
         while ready[0]:
             count += 1
-            data.append(sock.recv(1024))
+            data.append(sock.recv(2048))
             ready = select.select([sock], [], [], 0.001)
             if count >= 10:
                 break

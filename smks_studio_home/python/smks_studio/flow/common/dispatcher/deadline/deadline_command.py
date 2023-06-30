@@ -6,8 +6,10 @@ import subprocess
 JOB_ID_REGEX = r'JobID=(\w+)'
 JOB_ID_MATCHER = None
 
-JOB_NAME_REGEX = r"JobName=([\w\ /\(\)\-]+)"
+JOB_NAME_REGEX = r"JobName=([\w\ /\(\)\-\.]+)"
 JOB_NAME_MATCHER = None
+
+LOGGER = logging.getLogger("kabaret.smks_studio.deadline")
 
 
 def submit_job(deadline_client_path, job_file, plugin_file):
@@ -49,7 +51,7 @@ def submit_jobs(deadline_client_path, job_files):
     except subprocess.CalledProcessError as e:
         raise RuntimeError("Error when submitting job: \n{}".format(e.output))
     out = out.decode()
-    logging.getLogger("kabaret.smks_studio.deadline").debug(out)
+    LOGGER.debug(out)
     return JOB_ID_MATCHER.findall(out)
 
 
@@ -68,7 +70,7 @@ def get_jobs_names(deadline_client_path, jobs_ids):
     #     arguments += ["-job", job_file, plugin_file]
     out = subprocess.check_output(arguments, stderr=subprocess.STDOUT)
     out = out.decode()
-    logging.getLogger("kabaret.smks_studio.deadline").debug(out)
+    LOGGER.debug(out)
     return JOB_NAME_MATCHER.findall(out)
 
 
@@ -102,11 +104,37 @@ def fetch_groups(deadline_client_path):
 
 
 def ensure_pool_exists(deadline_client_path, pool_name):
-    out = subprocess.check_output([
+    result = subprocess.run([
         os.path.join(deadline_client_path, "bin", "deadlinecommand"),
         "-AddPool", pool_name
+    ], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    LOGGER.debug(result.stdout.decode())
+    LOGGER.debug(result.stderr.decode())
+
+
+def ensure_group_exists(deadline_client_path, group_name):
+    result = subprocess.run([
+        os.path.join(deadline_client_path, "bin", "deadlinecommand"),
+        "-AddGroup", group_name
+    ], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    LOGGER.debug(result.stdout.decode())
+    LOGGER.debug(result.stderr.decode())
+
+
+def get_machines_in_group_and_pool(deadline_client_path, group, pool):
+    groups = subprocess.check_output([
+        os.path.join(deadline_client_path, "bin", "deadlinecommand"),
+        "-GetSlaveNamesInGroup", group
     ], stderr=subprocess.STDOUT)
-    logging.getLogger("kabaret.smks_studio.deadline").debug(out.decode())
+    pools = subprocess.check_output([
+        os.path.join(deadline_client_path, "bin", "deadlinecommand"),
+        "-GetSlaveNamesInPool", pool
+    ], stderr=subprocess.STDOUT)
+
+    LOGGER.debug(groups.decode().split('\n'))
+    LOGGER.debug(pools.decode().split('\n'))
+    machines = set(groups.decode().split('\n')) - set(pools.decode().split('\n'))
+    return machines
 
 
 def get_job_output_folder(deadline_client_path, jobs_id):

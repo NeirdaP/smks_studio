@@ -1,11 +1,14 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import datetime
 import logging
 import os
+import tempfile
 
 from kabaret import flow
 
+from smks_studio.flow.common.action.maya import MayaEdit
 from smks_studio.flow.common.action.maya_client_actions import MayaContext, UseCurrentSceneAsWorkAction
 from smks_studio.flow.common.file.maya import MayaScene, MayaBinaryScene
 from smks_studio.flow.common.file.versioning import VersionHistoryEntry
@@ -196,8 +199,12 @@ class MayaContextForRevision(MayaContext):
 
     _revision = flow.Parent()
 
+    supa_save = flow.Child(flow.Action).ui(hidden=True)
     revision_date = flow.Computed().ui(editor="label", label="")
     use_this_version_as_work = flow.Child(TaskUseCurrentSceneAsWorkAction)
+
+    def get_edited_object(self):
+        return self._revision._file
 
     def compute_child_value(self, child_value):
         import time
@@ -220,7 +227,45 @@ class ShotMayaVersionHistoryEntry(VersionHistoryEntry):
         return self._maya_context
 
 
+class EmptyMayaEdit(MayaEdit):
+
+    _work = flow.Parent(2)
+
+    @classmethod
+    def default_maya_content(cls, scene_filename):
+        file_content = \
+            "//Maya ASCII 2015 scene" \
+            "//Name: %s" \
+            "//Last modified: %s" \
+            "//Codeset: 1252" \
+            "requires maya \"2015\";"
+        return file_content % (scene_filename, datetime.datetime.now().isoformat().replace('T', ' '))
+
+    @classmethod
+    def ensure_file_exists(cls, path):
+        if os.path.exists(path):
+            return False
+
+        try:
+            os.makedirs(os.path.dirname(path))
+        except OSError:
+            pass
+
+        default_file_content = cls.default_maya_content(path)
+        with open(path, 'w') as fh:
+            fh.write(default_file_content)
+
+    def _get_edited_path(self, button):
+        if self._work.get_task().inputs.mapped_names():
+            empty_file = os.path.join(tempfile.gettempdir(), "untitled.ma")
+            self.ensure_file_exists(empty_file)
+            return empty_file
+        return super(EmptyMayaEdit, self)._get_edited_path(button)
+
+
 class _MayaWorkScene(MayaScene):
+
+    maya_edit = flow.Child(EmptyMayaEdit).ui(label='Open in Maya')
 
     def version_entry_type(self):
         return ShotMayaVersionHistoryEntry
@@ -238,18 +283,68 @@ class MayaWork(Work):
     def _injection_provider(self, slot_name, default_type):
         return _MayaWorkScene
 
+    def on_maya_load(self):
+        """
+        Override this function to add start behavior when opening Maya
+        """
+        self._apply_open_hooks(work=self)
+
+    def on_maya_save(self):
+        """
+        Override this function to add start behavior when opening Maya
+        """
+        self._apply_save_hooks(work=self)
+
     def get_context_node(self):
         return self._maya_context
 
     def get_build_work_job_type(self):
         return BuildMayaWorkJob
 
+    def update_sets_inputs_casting_from_scene(self):
+        from collections import defaultdict
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
+
+        sets = defaultdict(list)
+        inputs = self.get_task().inputs
+
+        references = utils.ls(rf=True)
+        for ref in references:
+            try:
+                namespace = utils.cmds.referenceQuery(ref, namespace=True)
+            except RuntimeError:
+                continue
+            if namespace.startswith(':'):
+                namespace = namespace[1:]
+            if ":" not in namespace:
+                continue
+            set_namespace, asset_namespace = namespace.split(":")
+            sets[set_namespace] += [asset_namespace]
+
+        for set_name, asset_names in sets.items():
+            if not inputs.has_mapped_name(set_name):
+                continue
+            set_input = inputs.get_mapped(set_name)
+            if not isinstance(set_input, SetActorInput):
+                continue
+            set_casting = set_input.actors.mapped_items()
+            casted_names = [i.name() for i in set_casting]
+            casting_diff = set(casted_names) - set(asset_names)
+            if not casting_diff:
+                continue
+            for diff in casting_diff:
+                set_input.actors.remove(diff)
+
     def update_actors_types_from_scene(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
         references = utils.ls(rf=True)
         for ref in references:
-            path = utils.reference_path(ref)
+            try:
+                path = utils.reference_path(ref)
+            except RuntimeError:
+                continue
             try:
                 namespace = utils.cmds.referenceQuery(ref, namespace=True)
             except RuntimeError:
@@ -258,7 +353,6 @@ class MayaWork(Work):
                 namespace = namespace[1:]
             inputs = self.get_task().inputs
             if ":" in namespace:
-
                 set_namespace, asset_namespace = namespace.split(":")
                 if not inputs.has_mapped_name(set_namespace):
                     continue
@@ -543,9 +637,20 @@ class MayaWork(Work):
                     worker.message(str(e))
 
         self.file.dependencies.clear()
+        errors = []
         for i, input in enumerate(self._task.inputs.mapped_items()):
-            worker.set_progress(1 + i, max, 'Ingest input %s' % input)
-            self._ingest_input(worker, source_path, input, is_update)
+            worker.set_progress(1 + i, max, 'Ingest input {}'.format(input.name()))
+            try:
+                self._ingest_input(worker, source_path, input, is_update)
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                errors.append((input.name(), e, traceback.format_exc()))
+
+        if errors:
+            error = "\n".join("Error when handling {}: {}".format(name, str(error)) for (name, error, _) in errors)
+            raise RuntimeError(error)
+
         self.file.dependencies.lock.set(True)
 
         self.post_configure_scene(worker, is_update)

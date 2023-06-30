@@ -6,16 +6,18 @@ from kabaret import flow
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import AddToPosingOutputAction, AddToAdditionalOutputAction, \
     RemoveFromPosingOutputAction, RemoveFromAdditionalOutput, AddToBakeOutputAction, RemoveFromBakeOutputAction, \
-    MayaContext, SanityChecksAction
+    MayaWorkContext, SanityChecksRigAction, ShapeRenamer, SanityChecksAction
 
 
-class MayaRigContext(MayaContext):
+class MayaRigContext(MayaWorkContext):
     add_to_bake_output = flow.Child(AddToBakeOutputAction)
     remove_from_bake_output = flow.Child(RemoveFromBakeOutputAction)
     add_to_posing_output = flow.Child(AddToPosingOutputAction)
     remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
     add_to_additional_output = flow.Child(AddToAdditionalOutputAction)
     remove_from_additional_output = flow.Child(RemoveFromAdditionalOutput)
+    sanity_checks_rig = flow.Child(SanityChecksRigAction)
+    shape_renamer = flow.Child(ShapeRenamer)
 
 
 class MayaRigWork(MayaWork):
@@ -28,7 +30,7 @@ class MayaRigWork(MayaWork):
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
         mod_task = self.asset.get_task_of_type(ModTask, create=True)
-        mod_product = mod_task.outputs.get_product_of_type(MayaModAlembic, create=True)
+        mod_product = mod_task.outputs.get_product_of_type(MayaModAlembic, create=True, strict=True)
 
         product = self.get_task().inputs.add_input_from_product(mod_product)
         product.namespace.set(mod_product.TYPENAME)

@@ -11,7 +11,7 @@ from smks_studio.utils.python import get_call_script
 
 from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
     ShadersList, ImagesList, ImportFileAction
-from smks_kabaret.flow import SmksRelative
+from smks_kabaret.flow import SmksRelative, SmksObject
 
 
 def nuke_supa_save(publish_action, publish_message_value, also_validate):
@@ -259,7 +259,7 @@ class NukeLibraryView(LibraryView):
         return [cat for cat in categories if cat['id'] not in (ModelsList.CATEGORY, ShadersList.CATEGORY)]
 
 
-class NukeContextTools(flow.Object):
+class NukeContextTools(SmksObject):
     _work = flow.Parent()
     _task = flow.Parent(4)
 
@@ -272,9 +272,18 @@ class NukeContextTools(flow.Object):
 
     def on_nuke_load(self):
         """
-        Run on_nuke_load from Works and add Blender Colorspace settings if it is set in the Film Settings
+        Call when nuke is opened. Run on_nuke_load from NukeWork
         """
         try:
             self._work.on_nuke_load()
+        except AttributeError as e:
+            print(e)
+
+    def on_nuke_save(self):
+        """
+        Call before nuke save. Run on_nuke_save from NukeWork
+        """
+        try:
+            self._work.on_nuke_save()
         except AttributeError as e:
             print(e)

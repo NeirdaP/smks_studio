@@ -1,5 +1,4 @@
-import inspect
-import contextlib
+import fnmatch
 import inspect
 import contextlib
 import sys
@@ -12,18 +11,25 @@ except (ImportError, AttributeError):  # not python 3
     pass
 
 
-def _rreload_module(root, module, visited):
+def _rreload_module(root, module, visited, exclude_pattern=""):
     module_name = module.__name__
 
     if module_name in visited:
         return
 
+    if "built" in module_name:
+        return
+
     print("/!\\ R-Reload of {} /!\\".format(module_name))
 
-    visited[module_name] = module
+    visited[module_name] = None
 
     # reload all extern modules first
     for module_child_name in dir(module):
+        if exclude_pattern:
+            continue
+        if any(fnmatch.fnmatch(module_child_name, p) for p in exclude_pattern.split(';')):
+            continue
         module_child = getattr(module, module_child_name)
         ext_module = None
         ext_module_name = None
@@ -35,7 +41,10 @@ def _rreload_module(root, module, visited):
             if module_child.__module__ == module_name:
                 continue
             ext_module_name = module_child.__module__
-            ext_module = sys.modules[ext_module_name]
+            try:
+                ext_module = sys.modules[ext_module_name]
+            except KeyError:
+                continue
 
         if isinstance(module_child, ModuleType):
             # do not reload sub_modules, reload it afterward (rreload do it)
@@ -47,7 +56,14 @@ def _rreload_module(root, module, visited):
             _rreload_module(root, ext_module, visited)
 
     for module_child_name in dir(module):
+        if exclude_pattern:
+            continue
+        if any(fnmatch.fnmatch(module_child_name, p) for p in exclude_pattern.split(';')):
+            continue
         class_ = getattr(module, module_child_name)
+
+        if not class_:
+            continue
 
         if inspect.isclass(class_):
             # reset imported class because reload() does not do that
@@ -57,24 +73,29 @@ def _rreload_module(root, module, visited):
                 print("\t\tClear {}".format(class_))
                 del class_
             else:
-                imported_class = getattr(sys.modules[extern_module_name], class_.__name__)
-                print("\t\tReset {} on {}".format(imported_class, module_name))
-                setattr(module, imported_class.__name__, imported_class)
+                pass
+                # if extern_module_name not in visited and '.' in extern_module_name:
+                #     visited[extern_module_name] = None
+                #     try:
+                #         del sys.modules[extern_module_name]
+                #     except KeyError:
+                #         pass
 
-    print("\t\tReload {}".format(module_name))
-    reload(module)
+    del sys.modules[module_name]
 
 
-def rreload(module):
+def rreload(module, exclude_pattern=""):
     """
     Reload recursively the given module
-    :param module: module to reload, can be a string or a ModuleType
+    :param str|ModuleType module: module to reload, can be a string or a ModuleType
     """
     import sys
 
     if module in sys.modules:
         module = sys.modules[module]
     if not module:
+        return
+    if any(fnmatch.fnmatch(module.__name__, p) for p in exclude_pattern.split(';')):
         return
     print("/!\\ Reload of %r /!\\" % module)
 
@@ -83,12 +104,16 @@ def rreload(module):
     # List modules to reload
     parent_module = module.__name__ + '.'
     for k, sub_module in sys.modules.items():
-        if sub_module and sub_module.__name__ not in to_reload and k.startswith(parent_module):
-            to_reload.add(sub_module.__name__)
+        if sub_module and k.startswith(parent_module):
+            if not fnmatch.fnmatch(sub_module.__name__, exclude_pattern):
+                to_reload.add(sub_module.__name__)
 
     visited = dict()
     for sub_module in sorted(to_reload, key=lambda x: -len(x)):
-        _rreload_module(module, sys.modules[sub_module], visited)
+        try:
+            _rreload_module(module, sys.modules[sub_module], visited, exclude_pattern=exclude_pattern)
+        except KeyError:
+            print("\t{} is already cleared".format(sub_module))
 
 
 def is_valid_identifier(name):
@@ -226,6 +251,11 @@ def profiling(profile_file=None):
         ps = pstats.Stats(pr, stream=s).sort_stats(sortby)
 
     ps.print_stats()
+
+    try:
+        os.makedirs(os.path.dirname(profile_file))
+    except OSError:
+        pass
     with open(profile_file, 'w') as fd:
         fd.write(s.getvalue())
 

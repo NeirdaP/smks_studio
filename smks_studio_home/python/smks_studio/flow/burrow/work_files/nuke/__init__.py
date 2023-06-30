@@ -4,10 +4,14 @@ Nuke Work classes
 import os
 import contextlib
 import os
+import shutil
+import tempfile
+import time
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksRelative
+from smks_kabaret.flow import SmksRelative, SmksAction
+from smks_kabaret.utils import copy_child, copy_param
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
 from smks_studio.flow.common.dispatcher import submit as dispatcher_submit
@@ -45,11 +49,9 @@ class FakeNukeWorker(FakeWorker):
     pass
 
 
-class UpdateNukeRenderNodeNamesAction(flow.Action):
+class UpdateNukeRenderNodeNamesAction(SmksAction):
+    ICON = "update"
     _node_names_value = flow.Parent()
-
-    def needs_dialog(self):
-        return False
 
     def run(self, button):
         self._node_names_value.update_choices()
@@ -88,13 +90,12 @@ class AddNukeRenderNodeNameAction(flow.Action):
 
 
 class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
+    DEFAULT_EDITOR = "smks_multichoice"
     STRICT_CHOICES = False
 
     _work = flow.Parent(4)
 
-    update_list = flow.Child(UpdateNukeRenderNodeNamesAction)
-    reset_list = flow.Child(ResetNukeRenderNodeNamesAction).ui(label='Use Default')
-    add_node_name = flow.Child(AddNukeRenderNodeNameAction)
+    update_list = flow.Child(UpdateNukeRenderNodeNamesAction).ui(label="", tooltip="Update Write nodes from Nuke file")
 
     @classmethod
     def get_default(cls):
@@ -103,25 +104,26 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
     def __init__(self, *args, **kwargs):
         super(NukeRenderNodeNamesSettingsValue, self).__init__(*args, **kwargs)
         self._choices = None
+        self._last_update = 0
 
     def reset(self):
         self.set([])
 
-    def get(self):
-        value = super(NukeRenderNodeNamesSettingsValue, self).get()
-        if not value:
-            return self.choices()
-        return value
-
     def choices(self):
-        if self._choices is None:
-            self.update_choices()
+        self.update_choices()
         return self._choices
 
     def update_choices(self):
+        from smks_studio.utils.file import file_modification_date
+
         script = self._work.file_path()
+        if file_modification_date(script) < self._last_update:
+            return
+        self._last_update = time.time()
         if os.path.isfile(script):
-            with open(script, 'rb') as fh:
+            script_tmp = os.path.join(tempfile.gettempdir(), os.path.basename(script))
+            shutil.copy(script, script_tmp)  # I don't know why but the file is not always readable from nuke
+            with open(script_tmp, 'rb') as fh:
                 lines = fh.readlines()
             names = []
             store = False
@@ -136,6 +138,7 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
                         names.append(stripped.split(' ', 1)[-1].strip())
                     store = False
             self._choices = names
+            os.remove(script_tmp)
         else:
             self._choices = []
         self.touch()
@@ -155,16 +158,23 @@ class NukeRenderSettingsGroup(dispatcher_submit.DispatcherSettingsGroup):
         self.render_node_names.set(NukeRenderNodeNamesSettingsValue.get_default())
         self.all_in_one.set(False)
 
+    def check_parameters(self):
+        if not self.render_node_names.get():
+            raise RuntimeError("Please select at least one Render Node")
+
     def default_namespace(self):
         return "render"
 
 
 class NukeJobSettingsGroup(dispatcher_submit.JobSettingsGroup):
-    pool = flow.Param(['NUKE'], dispatcher_submit.PoolValue)
+    pool = copy_param(
+        dispatcher_submit.JobSettingsGroup.pool,
+        default_value=["nuke"]
+    )
     paused = flow.Param(False, dispatcher_submit.PausedValue).ui(editor="bool")
     
     def __init__(self, parent, name):
-        super().__init__(parent, name)
+        super(NukeJobSettingsGroup, self).__init__(parent, name)
         if self.pool.get() == "NONE" or self.pool.get() == "":
             self.pool.set("NUKE")
 
@@ -223,7 +233,7 @@ You can change the following Job parameters:
     """
 
     job_settings = flow.Child(NukeJobSettingsGroup)
-    render_settings = flow.Child(NukeRenderSettingsGroup)
+    render_settings = flow.Child(NukeRenderSettingsGroup).ui(expanded=True)
 
     sequence_settings = flow.Child(CompSequenceSettings)
     image_settings = flow.Child(ImageSettingsGroup)
@@ -232,7 +242,7 @@ You can change the following Job parameters:
         return self._dispatcher_group.render.shot
 
     def get_montage(self):
-        return self.get_shot().montage
+        return self.get_shot().get_montage()
 
     @contextlib.contextmanager
     def configure_draft(self):
@@ -267,9 +277,16 @@ class CompDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         return self.submit
 
     def get_job_prefix(self):
-        return "{}/".format(
-            self._shot._film.name()
-        )
+        return ""
+
+    def get_job_path(self):
+        shot = self.get_shot()
+        return [
+            shot.get_film().name(),
+            shot.get_sequence().name(),
+            shot.name(),
+            self.get_dept()
+        ]
 
     def get_image_settings(self):
         return self._task.get_settings().image
@@ -311,10 +328,11 @@ class CompDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
     def get_on_render_end_callback_oid(self):
         return "{}/on_render_end".format(self._task.oid())
 
-    def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
-                    render_folders, settings_dict, environment,
-                    job_start_callback_oid, job_end_callback_oid):
-        from smks_studio.flow.common.dispatcher import Dispatcher
+    def _submit_job(
+            self, dispatcher, project_name, project_tools_path, dept,
+            scene_object, render_folders, settings_dict, environment,
+            job_start_callback_oid, job_end_callback_oid, job_folder_path=None
+    ):
         render_node_names = settings_dict['render.render_node_names']
         all_in_one = settings_dict['render.all_in_one']
         first = settings_dict['sequence.first']
@@ -340,7 +358,7 @@ class CompDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
             color_space=color_space, pools=pools,
             priority=priority, packet_size=packet_size,
             paused=paused, all_in_one=all_in_one,
-            job_path_method=Dispatcher.JOB_PATH_METHOD.TASK_BY_DEPARTMENT,
+            job_folder_path=job_folder_path,
             job_name_prefix=job_prefix, job_name_suffix="",
             job_start_callback_oid=job_start_callback_oid,
             job_end_callback_oid=job_end_callback_oid
@@ -417,6 +435,41 @@ class NukeWork(Work):
     def get_nuke_context(self):
         return self.tools
 
+    def on_nuke_load(self):
+        """
+        Override this function to add start behavior when opening Maya
+        """
+        self._apply_open_hooks(work=self)
+
+    def on_nuke_save(self):
+        """
+        Override this function to add start behavior when opening Maya
+        """
+        print(self)
+        self._apply_save_hooks(work=self)
+
+    def set_ocio_config(self, worker, nuke, image_settings):
+        color_config = image_settings.get("ocio_config_file")
+        print(image_settings)
+        print("CONFIG", color_config)
+        if not color_config or not os.path.exists(color_config):
+            return
+
+        nuke.root()["colorManagement"].setValue("OCIO")
+        if not os.getenv("OCIO"):
+            nuke.root()["OCIO_config"].setValue("custom")
+            nuke.root()["customOCIOConfigPath"].setValue(color_config.replace('\\', '/'))
+
+        worker.message("OCIO Config: %r %r" %
+                       (image_settings.get("rendering_color_space"),
+                        image_settings.get("monitor_color_space")))
+        nuke.root()["workingSpaceLUT"].setValue(
+            "ACES/" + image_settings.get("rendering_color_space"))
+        nuke.root()["monitorLut"].setValue("ACES/" + image_settings.get("monitor_color_space"))
+        nuke.root()["int8Lut"].setValue("Utility - sRGB - Texture")
+        nuke.root()["int16Lut"].setValue("ACES/" + image_settings.get("rendering_color_space"))
+        nuke.root()["floatLut"].setValue("ACES/" + image_settings.get("rendering_color_space"))
+
     def get_child_relative_oid(self, relation):
         if relation is NukeWork.dispatcher_submit:
             return self.dispatcher.submit.oid()
@@ -429,6 +482,7 @@ class NukeWork(Work):
 
     def on_validate(self, file):
         super(NukeWork, self).on_validate(file)
+        time.sleep(2)  # wait for script to be readable
         return dict(next_action=self.dispatcher.submit.oid())
 
     def pre_build_work(self):
@@ -484,17 +538,12 @@ class NukeWork(Work):
         y = backdrop.ypos() + backdrop['bdheight'].getValue() + margins[1]
         return x, y
 
-    def on_nuke_load(self):
-        """
-        Call by NukeContextTools
-        """
-        pass
 
     def get_image_settings(self):
+        print(self._asset, self._asset.get_settings(), self._asset.get_settings().image)
         return self._asset.get_settings().image.as_dict()
 
     def configure_nuke_script(self, worker):
-        from smks_studio.flow.common.dcc_scripts.nuke.utils import set_enum_value
         import nuke
         first, last = self._asset.montage.get_scene_range()
         image_settings = self.get_image_settings()
@@ -507,20 +556,7 @@ class NukeWork(Work):
         root["first_frame"].setValue(first)
         root["last_frame"].setValue(last)
         root["lock_range"].setValue(True)
-        root["colorManagement"].setValue('OCIO')
-        root["OCIO_config"].setValue('custom')
-        root["customOCIOConfigPath"].setValue(
-            'L:/OCIO/filmic-blender-dev-extra/config_02.ocio')
-
-        set_enum_value(root["workingSpaceLUT"], "Linear")
-        try:
-            set_enum_value(root["monitorLut"], "sRGB EOTF")
-            set_enum_value(root["int8Lut"], "sRGB EOTF")
-            set_enum_value(root["int16Lut"], "sRGB EOTF")
-            set_enum_value(root["logLut"], "Filmic Log")
-        except ValueError:
-            pass
-        set_enum_value(root["floatLut"], "Linear")
+        self.set_ocio_config(worker, nuke, image_settings)
 
         return first, last
 

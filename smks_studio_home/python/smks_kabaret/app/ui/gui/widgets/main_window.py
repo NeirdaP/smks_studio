@@ -6,11 +6,6 @@ from kabaret.app.ui.gui.widgets.editors import editor_factory
 from kabaret.app.ui.gui.widgets.main_window import MainWindowManager, MainWindow
 from kabaret.app.ui.gui.styles import StylesManager
 
-from .editors.path_editor import PathEditor
-from .editors.smks_choice_editor import SmksChoiceEditor
-from .editors.smks_bool_editor import SmksBoolEditor
-from .editors.smks_python_value_editor import SmksPythonValueEditor
-
 from .subtitlebar import SmksTitleBar
 
 
@@ -32,6 +27,7 @@ class SmksMainWindow(MainWindow):
 
         self.setCentralWidget(self._middle_space)
         self.setStatusBar(self._status_bar)
+        self.setAttribute(QtCore.Qt.WA_QuitOnClose)
         # self._middle_space.setVisible(False)
 
     def resizeEvent(self, event):
@@ -59,6 +55,13 @@ class SmksWindowManager(MainWindowManager):
         return manager
 
     def __init__(self, session, main_window, embed_mode=False):
+        from .editors.path_editor import PathEditor
+        from .editors.smks_choice_editor import SmksChoiceEditor
+        from .editors.smks_multi_choice_editor import SmksMultiChoiceEditor
+        from .editors.smks_bool_editor import SmksBoolEditor
+        from .editors.smks_python_value_editor import SmksPythonValueEditor
+        from .editors.select_editor import SelectEditor
+
         super(SmksWindowManager, self).__init__(session, main_window, embed_mode)
         self._tbs = []
 
@@ -79,7 +82,9 @@ class SmksWindowManager(MainWindowManager):
         editor_factory().register_editor_type(SmksPythonValueEditor)
         editor_factory().register_editor_type(PathEditor)
         editor_factory().register_editor_type(SmksChoiceEditor)
+        editor_factory().register_editor_type(SmksMultiChoiceEditor)
         editor_factory().register_editor_type(SmksBoolEditor)
+        editor_factory().register_editor_type(SelectEditor)
 
     def create_docked_view_dock(self, view, hidden=False, area=None):
         dock = super(SmksWindowManager, self).create_docked_view_dock(view, hidden, area)
@@ -90,9 +95,9 @@ class SmksWindowManager(MainWindowManager):
         return dock
 
     def make_message_box(self):
-        from qt_utils.message_box import MessageBox
+        from qt_utils.message_box import SmksMessageBox
 
-        dialog = MessageBox(self.main_window)
+        dialog = SmksMessageBox(self.main_window)
         dialog.setStandardButtons(QtWidgets.QMessageBox.Ok)
         StylesManager.get().apply_default_style(dialog)
         return dialog
@@ -101,6 +106,7 @@ class SmksWindowManager(MainWindowManager):
         from smks_studio.gui.progress_bar import SmksProgressDialog
         if not self.progress_dialog:
             self.progress_dialog = SmksProgressDialog(self.main_window)
+            self.progress_dialog.setMaximumWidth(500)
             StylesManager.get().apply_default_style(self.progress_dialog)
 
         self.progress_dialog.add_progress_section(id)
@@ -121,7 +127,13 @@ class SmksWindowManager(MainWindowManager):
 
     def _message_box(self, msg, detail=None, progress=None, sub_progress=None, info_level=None, id="0"):
         from qtpy import QtWidgets
-        icon = self.level_to_icon[info_level]
+
+        try:
+            icon = self.level_to_icon[info_level]
+        except KeyError:
+            print("WARNING: cannot understand level:", info_level)
+            print(msg)
+            return 
 
         if progress is not None:
             self.update_progress(id, progress, msg, sub_progress)

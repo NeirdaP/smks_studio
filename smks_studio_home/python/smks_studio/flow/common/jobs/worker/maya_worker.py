@@ -51,6 +51,10 @@ if __name__ == '__main__':
 
     unload_useless_plugins()
 
+    for plugin in ['AbcImport', 'AbcExport', 'cgfxShader']:
+        if not maya.cmds.pluginInfo(plugin, loaded=True, q=True):
+            maya.cmds.loadPlugin(plugin)
+
     args = sys.argv[1:]
     client_action_oid = args[0]
     return_code = execute_job(client_action_oid, "MayaWorker")

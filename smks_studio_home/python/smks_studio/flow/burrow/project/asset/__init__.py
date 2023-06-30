@@ -8,10 +8,12 @@ from kabaret import flow
 
 from smks_kabaret import flow as smks_flow
 from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection, indexed_relation
+from smks_kabaret.flow.user import UserType
 from smks_kabaret.utils import copy_child
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue, ConnectToProdTrackerAction
 from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.settings.montage import Montage
 from smks_studio.utils.file import copy_folder
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.settings.project_settings import Settings
@@ -20,7 +22,7 @@ from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_D
 from smks_studio.flow.common.task import UpdateFromProdTracker
 from smks_studio.flow.common.task.tasks import AddTask, TaskName
 from smks_studio.flow.common.task.tasks import Tasks, CopyAssetsAction
-from smks_studio.flow.common.entity import Entity
+from smks_studio.flow.common.entity import Entity, EntityWithMontage
 
 from smks_studio.utils.flow_utils import ActionMirror
 from .actors import ActorizationTask
@@ -28,7 +30,6 @@ from .asset_task import AssetProductTask
 from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .ingest import IngestTask
 from .shading import BlenderShadingTask, MayaShadingTask, MayaRenderActor
-from .shading import ShadingTask
 from .mod import ModTask
 from .role import AssetRoleValue, tooltip as role_tooltip
 from .rig import RigTask, FacialTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
@@ -65,7 +66,7 @@ class AssetTasks(Tasks):
         FacialTask.TYPENAME: (69, 155, 69, 255),
         TexturingTask.TYPENAME: (69, 130, 155, 255),
         GroomAssetTask.TYPENAME: (91, 69, 155, 255),
-        ShadingTask.TYPENAME: (155, 69, 154, 255),
+        MayaShadingTask.TYPENAME: (155, 69, 154, 255),
         ActorizationTask.TYPENAME: (78, 78, 78, 255)
     }
 
@@ -196,7 +197,14 @@ class ChangePack(SmksAction):
             self._asset.root().project().assets.touch()
 
 
-class Asset(Entity):
+class AssetMontage(Montage):
+
+    def get_render_range(self):
+        # TODO: make it dynamics
+        return 1, 250
+
+
+class Asset(EntityWithMontage):
     """
     Asset Object
 
@@ -238,6 +246,7 @@ class Asset(Entity):
     role = flow.Param("", AssetRoleValue).ui(tooltip=role_tooltip)
 
     sources = flow.Child(AssetSourcesFolder)
+    montage = flow.Child(AssetMontage).ui(hidden=True)
     casting = flow.Child(Casting).ui(show_filter=True)
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
 
@@ -341,6 +350,10 @@ class Asset(Entity):
     def get_task_order(self, task):
         return self.TASKS_ORDER.get(task.__class__, 50)
 
+    def get_bifrost_actor_set_name(self):
+        from smks_studio.flow.burrow.project.asset.shading import MayaBifrostActor
+        return "{}{}".format(self.name(), MayaBifrostActor.SET_SUFFIX)
+
     def get_render_actor_set_name(self):
         from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor
         return "{}{}".format(self.name(), MayaRenderActor.SET_SUFFIX)
@@ -355,6 +368,10 @@ class Asset(Entity):
     def get_mod_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
         return "{}{}".format(self.name(), MayaModAlembic.SET_SUFFIX)
+
+    def get_substance_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.mod import MayaSmoothedModFBX
+        return "{}{}".format(self.name(), MayaSmoothedModFBX.SET_SUFFIX)
 
     def get_posing_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.rig import MayaPosingOutputAlembic
@@ -379,7 +396,9 @@ class Asset(Entity):
         return os.path.join(super(Asset, self).path_dirname(), self.FOLDER)
 
     def available_task_types(self):
-        return dict((task.TYPENAME, task) for task in self.task_types.values())
+        return dict(
+            (task.TYPENAME, task) for task in self.task_types.values()
+        )
 
     def get_task_type_priority(self):
         pass
@@ -651,9 +670,12 @@ class AssetsSettings(Settings):
         return result_dict
 
 
-class GoToSettings(flow.Action):
+class GoToSettings(SmksAction):
     # Todo: Maybe hiding it for Artists
     _assets = flow.Parent()
+    ICON = "settings"
+
+    USER_RESTRICTION = UserType.LEAD_ARTIST
 
     def run(self, button):
         return self.get_result(goto=self._assets.settings.oid())
@@ -868,9 +890,9 @@ class Assets(Tasks):
 
     display_limits = flow.Param(30)
 
-    edit_settings = flow.Child(GoToSettings)
-    ingest = flow.Child(IngestAssets)
+    # ingest = flow.Child(IngestAssets)
     add_task = flow.Child(AddAsset).ui(label="Add Asset")
+    edit_settings = flow.Child(GoToSettings)
     _sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(label="Synchronize From Prod Tracker")
 
     _prod_tracker_id = flow.Param()

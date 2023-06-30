@@ -8,11 +8,7 @@ import os
 import re
 import shutil
 import stat
-import subprocess
-from pathlib import Path
-
 import sys
-import tempfile
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png', '.tx', '.ico']
 VID_EXTS = ['.mp4', '.avi', '.mov', '.mkv', '.webm']
@@ -39,6 +35,17 @@ DRIVE_TO_SERVER_PATH = {
     "L:": "/data/SMKS_SITE/SUPALIB",
     "I:": "/data/SMKS_SITE/IT"
 }
+
+LOGGER = logging.getLogger("kabaret.smks_studio.file")
+
+
+def touch(file):
+    try:
+        from pathlib import Path
+    except ImportError:
+        LOGGER.debug("Cannot touch file with {}:{}".format(sys.executable, sys.version))
+    else:
+        Path(file).touch()
 
 
 def map_path_to_smks_server(path):
@@ -67,8 +74,8 @@ def is_audio(file):
     return any(file[-6:].lower().endswith(ext) for ext in AUD_EXTS)
 
 
-def _void_progress_visitor(progress, message):
-    pass
+def _void_progress_visitor(progress, message, *args):
+    return True
 
 
 def _void_logger(message):
@@ -187,14 +194,18 @@ def copy_file(source, destination, destination_name='',
         destination = os.path.join(destination, destination_name)
     else:
         destination_folder = os.path.dirname(destination)
+    tmp_file = ""
 
     do_it = False
     if os.path.exists(destination):
         if if_exists_behavior == REPLACE_IF_EXISTS:
             do_it = True
+            os.remove(destination)
         elif if_exists_behavior == UPDATE_IF_EXISTS:
             if file_modification_date(source) - file_modification_date(destination) > 50:
                 do_it = True
+                tmp_file = destination + ".old"
+                shutil.move(destination, tmp_file)
         elif if_exists_behavior == RENAME_IF_EXISTS:
             destination_name = "%d_" + destination_name
             i = 2
@@ -217,7 +228,9 @@ def copy_file(source, destination, destination_name='',
                 pass
             shutil.copy2(source, destination)
             if update_date:
-                Path(destination).touch()
+                touch(destination)
+        if tmp_file and os.path.isfile(tmp_file):
+            os.remove(tmp_file)
     else:
         logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
     return destination
@@ -271,9 +284,12 @@ def list_files_for_copy(
     return to_copy
 
 
-def copy_folder(source, destination_folder, destination_name=None,
-                if_exists_behavior=REPLACE_IF_EXISTS,
-                logger=None, skip_pattern=None, update_date=True):
+def copy_folder(
+        source, destination_folder, destination_name=None,
+        if_exists_behavior=REPLACE_IF_EXISTS,
+        logger=None, include_pattern=None, skip_pattern=None, update_date=True,
+        copy_visitor=None, copied_result=None
+    ):
     """
     Copy a source folder with all its files to a destination folder
 
@@ -283,7 +299,12 @@ def copy_folder(source, destination_folder, destination_name=None,
     :param (int) if_exists_behavior: Behavior if the folder already exists
     :param update_date: if True the current date is set to the new files
     :param logger: Logger
-    :param skip_pattern: fnmatch pattern which will skip file copy
+    :param skip_pattern: (NOT IMPLEMENTED) fnmatch pattern which will skip file copy
+    :param (None|(float, str, str)->bool) copy_visitor: if not None, this function is called for each file to copy.
+    The function should take as parameter, a progression (between 0 and 1), the source file and the destination file.
+    this function should return a boolean, if it returns False, the given file will be skipped, you can use it to skip
+    files or to override copy behavior
+    :param (None|list) copied_result: if not None, this list is filled with copied files
     :return: Destination folder
     """
     import os
@@ -291,22 +312,39 @@ def copy_folder(source, destination_folder, destination_name=None,
     if logger is None:
         logger = _void_logger
 
+    if copy_visitor is None:
+        copy_visitor = _void_progress_visitor
+
     if destination_name is not None:
         destination_folder = os.path.join(destination_folder, destination_name)
 
-    to_copy = list_files_for_copy(source, destination_folder, if_exists_behavior=if_exists_behavior)
+    to_copy = sorted(list_files_for_copy(source, destination_folder, if_exists_behavior=if_exists_behavior))
     errors = []
+    include_matcher = None
+
+    if include_pattern:
+        include_pattern = re.sub(r"%0\d+d", r"(\\d+)", re.escape(include_pattern))
+        include_pattern = re.sub(r"#+", r"(\\d+)", include_pattern)
+        include_pattern = include_pattern.replace(r"\*", r"\w*")
+        include_matcher = re.compile(include_pattern)
+
+    if copied_result is None:
+        copied_result = []
 
     for j, copy_files in enumerate(to_copy):
         src_file, dest_file = copy_files
-        logger("Copy %s \nprogress:%s" % (src_file, str(100*(j+1)/len(to_copy))))
-        try:
-            copy_file(
-                src_file, dest_file, if_exists_behavior=if_exists_behavior,
-                update_date=update_date
-            )
-        except Exception as e:
-            errors.append((src_file, e))
+        if not include_matcher or include_matcher.match(os.path.basename(src_file)):
+            logger("Copy %s \nprogress:%s" % (src_file, str(100 * (j + 1) / len(to_copy))))
+            if copy_visitor((j + 1) / len(to_copy), src_file, dest_file):
+                try:
+                    copy_file(
+                        src_file, dest_file, if_exists_behavior=if_exists_behavior,
+                        update_date=update_date
+                    )
+                except Exception as e:
+                    errors.append((src_file, e))
+                else:
+                    copied_result.append(dest_file)
     shutil.copystat(source, destination_folder)
 
     if errors:
@@ -547,6 +585,17 @@ def get_frame_id_and_padding(frame_path):
     raise ValueError("Cannot find frame id")
 
 
+def compute_frame_path(frame_pattern, frame_number):
+    if '%0' in frame_pattern:
+        return frame_pattern % int(frame_number)
+    frame_number = str(frame_number)
+    if '#' in frame_pattern:
+        return re.sub(r'#+', frame_number, frame_pattern)
+    if '*' in frame_pattern:
+        return frame_pattern.replace('*', frame_number)
+    raise ValueError("Cannot compute frame {} in pattern {}".format(frame_number, frame_pattern))
+
+
 def get_app_data_folder(subfolder=''):
     import platform
 
@@ -635,6 +684,8 @@ def make_smart_path(path, environ=None, path_key_suffix="_PATH"):
     :return: Reformatted path
     :rtype: str
     """
+    return path
+    # Disable for now
     if environ is None:
         environ = os.environ
     path = path.replace('\\', '/')
@@ -645,6 +696,35 @@ def make_smart_path(path, environ=None, path_key_suffix="_PATH"):
 
     for key, value in sorted(env_paths, key=lambda x: -len(x[1])):
         path = path.replace(value.replace('\\', '/') + '/', "$%s/" % key)
+    return path
+
+
+def resolve_smart_path(path, environ=None, path_key_suffix="_PATH"):
+    """
+    Resolve variables of the path using matching environment variable
+
+    Example:
+    path = "$PROJECTS_ROOT_PATH/$PROJECT_BASENAME_PATH/my_asset.ma"
+    env = {"PROJECTS_ROOT_PATH": "P:/all_projects", "PROJECT_BASENAME_PATH": "YoloProject"}
+    real_path = resolve_smart_path(path, env)
+    print(smart_path)  >>> "P:/all_projects/YoloProject/my_asset.ma"
+
+    :param path:
+    :param environ: Environment dict if None it will use current system environment (os.environ)
+    :param path_key_suffix: Suffix of the environment variables to use for the reformatted path.
+    :return: Reformatted path
+    :rtype: str
+    """
+    if environ is None:
+        environ = os.environ
+    path = path.replace('\\', '/')
+    env_paths = []
+    for key, value in environ.items():
+        if key.endswith(path_key_suffix) and os.path.isdir(value):
+            env_paths.append((key, value.replace('\\', '/')))
+
+    for key, value in sorted(env_paths, key=lambda x: -len(x[1])):
+        path = path.replace("$%s/" % key, value + '/')
     return path
 
 
@@ -668,8 +748,8 @@ def path_matcher():
     global PATH_MATCHER
 
     if not PATH_MATCHER:
-        PATH_MATCHER = re.compile(r"([a-zA-Z]:([\\/]+)|\$)"  # disk or env variable C:/$(machin)
-                                  r"(\w[\w&=\-. \[\]]*[\\/]+)+"  # path parts loul/coucou
+        PATH_MATCHER = re.compile(r"((http)?[a-zA-Z]:([\\/]+)|\$)"  # disk or env variable C:/$(machin) or http
+                                  r"(\w[\w&=\-. \[\]~]*[\\/]+)+"  # path parts loul/coucou
                                   r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")  # filename VALID=coucou.txt
     return PATH_MATCHER
 

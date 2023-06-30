@@ -57,6 +57,7 @@ import datetime
 import logging
 import os
 import subprocess
+import time
 
 import kabaret.flow as flow
 
@@ -102,6 +103,20 @@ class StopJobAction(flow.Action):
         self._job.stop()
 
 
+class AbortedError(Exception):
+
+    def __init__(self, job, *args):
+        super(AbortedError, self).__init__(*args)
+        self._job = job
+        self._time = datetime.datetime.now().strftime("Export_%y_%m_%d__%H_%M")
+
+    def __repr__(self):
+        return "AbortedError(%s)" % self._job.name()
+
+    def __str__(self):
+        return "%s has been aborted at %s !" % (self._job.name(), self._time)
+
+
 class LocalJob(SmksObject):
     '''
     Subclass this and implement the get_log_filename() and run_job() methods.
@@ -141,21 +156,6 @@ class LocalJob(SmksObject):
             padding-left: 30px;
         }
     """
-
-    class AbortedError(Exception):
-
-        def __init__(self, job, *args):
-            super(LocalJob.AbortedError, self).__init__(*args)
-            self._job = job
-            self._time = datetime.datetime.now().strftime("Export_%y_%m_%d__%H_%M")
-
-            self._job.cancel()
-
-        def __repr__(self):
-            return "AbortedError(%s)" % self._job.name()
-
-        def __str__(self):
-            return "%s has been aborted at %s !" % (self._job.name(), self._time)
 
     ICON = 'job'
     _parent = flow.Parent(2)
@@ -268,6 +268,10 @@ class LocalJob(SmksObject):
     def should_stop(self):
         return self._should_stop.get()
 
+    def require_stop(self):
+        import getpass
+        self._should_stop.set(getpass.getuser())
+
     def is_running(self):
         return self.status.get() == self.WIP_STATUS
 
@@ -310,7 +314,7 @@ class LocalJob(SmksObject):
         This will be called by the worker to show a message here
         '''
         if self.should_stop():
-            raise self.AbortedError(self)
+            raise AbortedError(self)
         self.message.set(message)
 
     def show_warning(self, message):
@@ -318,7 +322,7 @@ class LocalJob(SmksObject):
         This will be called by the worker to show a warning here
         '''
         if self.should_stop():
-            raise self.AbortedError(self)
+            raise AbortedError(self)
         self.warnings.add(message, 0)
         self.message.set(message)
 
@@ -340,7 +344,7 @@ class LocalJob(SmksObject):
         This will be called by the worker to show the progression.
         """
         if self.should_stop():
-            raise self.AbortedError(self)
+            raise AbortedError(self)
 
         self.status.set(self.WIP_STATUS)
         self.message.set("{}/{} {}".format(step, nb_step, message))
@@ -400,7 +404,8 @@ class LocalJob(SmksObject):
         This will be called by the worker if the job has been cancelled
         '''
         self.status.set(self.CANCELLED_STATUS)
-        self.message.set('Job has been cancelled by %r.' % self._should_stop.get())
+        message = 'Job has been cancelled by %r.' % self._should_stop.get()
+        self.message.set(message)
 
     def final(self):
         '''
@@ -468,7 +473,7 @@ class LocalJob(SmksObject):
             time.sleep(1)
             i = i + 1
         if i >= 5:
-            self.status.set(PythonLocalJob.CANCELLED_STATUS)
+            self.cancel()
             self.kill()
             if isinstance(self._jobs, SingleRunningJobs):
                 if self._jobs.running_job.get() == self:
@@ -556,11 +561,14 @@ class LocalJob(SmksObject):
     def process_warning(self, low_line, line):
         if low_line.startswith('error:'):
             low_line = low_line[7:]
-        low_line = low_line.split(':', 1)[-1]
-        line = line.split('kabaret.smks_studio', 1)[-1].split(': ', 1)[-1]
+        line = line.split('kabaret.smks_studio', 1)[-1]
         warning_type = 'Unclassified'
         if 'texture' in low_line or 'does not exist' in low_line:
             warning_type = 'Path'
+        if 'multiple shapes' in low_line:
+            warning_type = 'Dirty Shapes'
+        if 'homonyms ' in low_line:
+            warning_type = 'Homonyms'
         elif 'match' in low_line:
             warning_type = 'Match'
             if 'object' in low_line:
@@ -608,7 +616,9 @@ class LocalJob(SmksObject):
                         assets[current_asset] = dict(warnings=dict(), errors=dict())
                 if current_asset:
                     low_line = line.lower()
-                    if ' warning' in low_line or ' error' in low_line or ' ERR:' in line:
+                    if "Job Finished " in line:
+                        continue
+                    if ' warning' in low_line or ' error' in low_line or ' ERR:' in line or "WARN" in line:
                         warning_type, line = self.process_warning(low_line, line)
                         if warning_type not in assets[current_asset]['warnings']:
                             assets[current_asset]['warnings'][warning_type] = []
@@ -1006,16 +1016,19 @@ class SingleRunningJobs(Jobs):
         :param type job_type: the type of the new job, should be a class inheriting from LocalJob
         :rtype: smks_studio.flow.common.jobs.local_job.LocalJob
         """
-        if not self.ALLOW_MULTIPLE_RUNNING and not force and self.running_job.get() \
-                and self.running_job.get().is_running():
-            raise RuntimeError(
-                "Cannot run a new Job when another is currently running (ALLOW_MULTIPLE_RUNNING={}, running_job={})".format(
-                    self.ALLOW_MULTIPLE_RUNNING, self.running_job))
+        if self.locked():
+            if force:
+                self.unlock(5)
+                time.sleep(1)
+            else:
+                raise RuntimeError(
+                    "Cannot run a new Job when another is currently running (running_job={})".format(
+                        self.running_job.get().pid.get())
+                )
         job = super(SingleRunningJobs, self).create_job(show_console, force)
         return job
 
     def unlock(self, wait=-1):
-        import time
         import signal
         import socket
 
@@ -1056,6 +1069,12 @@ class SingleRunningJobs(Jobs):
             self.running_job.set(job)
 
     def locked(self):
+        """
+        :return: True if a job is already running
+        :rtype: bool
+        """
+        if self.ALLOW_MULTIPLE_RUNNING:
+            return False
         current_job = self.running_job.get()
         if current_job:
             return current_job.status.get() not in (PythonLocalJob.DONE_STATUS, PythonLocalJob.ERROR_STATUS,

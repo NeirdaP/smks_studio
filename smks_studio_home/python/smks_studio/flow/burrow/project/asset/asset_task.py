@@ -12,7 +12,9 @@ from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActor
 from smks_studio.flow.burrow.project.dispatcher import DispatcherTaskMixin
 from smks_studio.flow.common.task.input import CastingInputs
 from smks_studio.flow.common.task.product_task import ProductTask
-from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, AddProductConnectAction, ProductRefInput
+from smks_studio.flow.supa_nexus.dpa.file.input import AddProductConnectAction, ProductRefInput
+from smks_studio.flow.common.task.input import CastingInputs
+
 from smks_studio.flow.supa_nexus.dpa.file.product import BaseProduct
 
 
@@ -219,6 +221,9 @@ class AddAssetProductConnectAction(AddProductConnectAction):
 
 
 class AssetInputs(CastingInputs):
+    _task = flow.Parent()
+    _asset = flow.Parent(3)
+
     _add_input_from_asset_connection = flow.Child(AddAssetAsInputConnectAction)
 
     _add_product_connect_action = flow.Child(AddAssetProductConnectAction)
@@ -285,14 +290,16 @@ class AssetProductTask(ProductTask):
 
     def make_folder_name(self, scene_basename, render_name):
         """
-        For Dispatcher, format the render folder name according to the scene name and
+        For Dispatcher, format the render folder name according to the the scene name and
         write node name
         :param scene_basename:
         :param render_name:
         """
-        if render_name == "All":
-            return "{}-Rendered".format(self.get_default_product_name())
-        return "{}-Rendered_{}".format(self.get_default_product_name(), render_name)
+        if not render_name or render_name == "All" or "default" in render_name:
+            # default layer for blender, to get retro compatibility, we
+            # get the original render folder name
+            return "{}-Rendered".format(self._asset.name())
+        return "{}-Rendered_{}".format(self._asset.name(), render_name)
 
     def get_default_work_type(self, for_basename=''):
         from smks_studio.flow.burrow.work_files.maya import MayaWork, MayaBinaryWork
@@ -310,6 +317,4 @@ class AssetProductTask(ProductTask):
 
 
 class AssetDispatcherTask(AssetProductTask, DispatcherTaskMixin):
-
-    def on_render_start(self, job_id):
-        return self.status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
+    pass

@@ -2,31 +2,44 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
+import logging
 import os
 
 from kabaret import flow
 
+from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksRelative
 from smks_kabaret.flow import indexed_relation
+from smks_kabaret.values.choices import SmksChoiceValue
+from smks_studio.flow.burrow.products.maya import local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.attributes_json import (
     AttributesJsonProduct
 )
-from smks_studio.flow.burrow.products.maya.baked import CameraBaked
+from smks_studio.flow.burrow.products.maya.baked import CameraBaked, AdditionalAnimOutput, MayaActorSetBaked
 from smks_studio.flow.burrow.products.maya.baked import (
-    MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked, MayaActorGPUBaked, MayaActorSetBaked, AdditionalAnimOutput
+    MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked, MayaActorGPUBaked
 )
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
+from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor
+from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
-from smks_studio.flow.burrow.work_files.maya.anim import MayaAnimWork
+from smks_studio.flow.burrow.work_files.maya import MayaWork
+from smks_studio.flow.burrow.work_files.maya.anim import MayaAnimWork, BaseMayaAnimWork
+from smks_studio.flow.common.action.maya_client_actions import (
+    MayaContext, ShowPlayBlastManager
+)
+from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClientAction
+from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.task.status import PublishTrackedTask, TaskTracker
 from .anim_export import (
     AnimBakeDispatcherGroup, MayaAnimProduct, ForAfterEffectsProduct
 )
-from smks_studio.flow.burrow.project.set.set_dress import MayaSetActor
-from smks_studio.flow.burrow.project.shared.data_export import ExportData, BakeGroup, ExportDataJobs
 from .anim_ingest import AnimaAnimBlastProduct
 from ...asset import MayaLayoutActor, MayaAnimActor, MayaGPUActor
+from ...set.set_dress import MayaSetActor
+from ...shared.data_export import ExportData, BakeGroup, ExportDataJobs
 
 
 class AnimPublishTrackedTask(PublishTrackedTask):
@@ -143,7 +156,10 @@ class AnimTask(BaseAnimTask):
         from smks_studio.flow.burrow.project.shot.shot_task import BABGroup
         if isinstance(product, BABGroup):
             return
-        self.ensure_product_from_work(product, AdditionalAnimOutput)
+
+        if isinstance(product, BaseMayaAnimWork):
+            self.ensure_product_from_work(product, AdditionalAnimOutput)
+
         super(AnimTask, self).on_validate(product)
 
         self.touch()
@@ -161,5 +177,3 @@ class AnimTask(BaseAnimTask):
                 input.namespace.set(product.namespace.get())
             elif isinstance(product, MayaActorLayoutBaked):
                 input.namespace.set(product.assets_linked.get())
-
-

@@ -82,15 +82,29 @@ class AddWorkAction(SmksAction):
 class InitializeAction(SmksAction):
     ICON = 'build'
 
-    _work = flow.Parent()
+    _work = flow.Parent()  # type: Work
 
     publish = flow.BoolParam(True)
     validate = flow.BoolParam(False)
 
     DEFAULT_MESSAGE = 'Initialize:'
     OK, FORCE = 'Initialize', 'Override'
+    STOP_N_RERUN = 'Stop & Rerun'
+
+    def __init__(self, parent, name):
+        super(InitializeAction, self).__init__(parent, name)
+        self._rerun_warn = False
+
+    def allow_context(self, context):
+        self._rerun_warn = False
+        return super(InitializeAction, self).allow_context(context)
 
     def get_buttons(self):
+        if self._rerun_warn:
+            self.set_warning_message("A another job is running !")
+            return [
+                self.CANCEL, self.make_warning_button(button_text=self.STOP_N_RERUN)
+            ]
         path = self._work.file.path()
         filename = os.path.basename(path)
         if os.path.isfile(path):
@@ -104,7 +118,12 @@ class InitializeAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._work.initialize(do_publish=self.publish.get(), do_validate=self.validate.get())
+        if button != self.STOP_N_RERUN and self._work.build_is_running():
+            self._rerun_warn = True
+            return self.get_result(close=False, refresh=True)
+        self._work.initialize(
+            force=True, do_publish=self.publish.get(), do_validate=self.validate.get()
+        )
 
 
 class EditFile(ActionMirror):
@@ -297,7 +316,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     with flow.group("File"):
         explore = smks_flow.SmksRelative(default_type=flow.Action)
         inject_file = smks_flow.SmksRelative(default_type=flow.Action)
-        copy_write_path = flow.Child(CopyWritePath)
+        copy_save_path = flow.Child(CopyWritePath)
 
     with flow.group("More Actions"):
         update_action = flow.Child(UpdateWorkAction).ui(label="Update...")
@@ -307,7 +326,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         remove = flow.Child(RemoveWorkAction)
 
     with flow.group("Pipe Stuff"):
-        build_work_jobs = flow.Child(InitWorkJobs)
+        build_work_jobs = flow.Child(InitWorkJobs)  # type: InitWorkJobs
 
     def __init__(self, parent, name):
         from smks_studio.flow.common.file.file import File, Folder
@@ -345,9 +364,10 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
             return self.file.explore.oid()
         elif relation is BaseWork.inject_file:
             return self.file.inject_file.oid()
+        return super(BaseWork, self).get_child_relative_oid(relation)
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False):
-        return self.file.get_direct_read_path(revision_path, in_repo)
+    def get_direct_read_path(self, revision_path=False, in_repo=False, version=""):
+        return self.file.get_direct_read_path(revision_path, in_repo, version=version)
 
     def get_environment_namespace(self):
         return self._task.get_environment_namespace()
@@ -458,6 +478,9 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         self.pre_build_work()
         return self.run_build_work_job(force=force, **kwargs)
 
+    def build_is_running(self):
+        return self.build_work_jobs.locked()
+
     @staticmethod
     def should_clear_inputs():
         """
@@ -479,6 +502,13 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         By default, this function call the build job (run_build_work_job) with the "update" parameter to True
         """
         return self.run_build_work_job(update=True, **kwargs)
+
+    def get_version_entry(self, version):
+        """
+        return revision info
+        :return: tuple (id: variant, timestamp: str, author: str, message: str, versions: list, path: str)
+        """
+        return self.file.get_version_entry(version)
 
     def update_from_source(self, source, wait_timeout=0):
         if not os.path.exists(self.file.path()):
@@ -531,6 +561,46 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
     def get_scarf_test_types(self):
         return [NoQATest]
+
+    def get_entity(self):
+        return self.get_task().get_entity()
+
+    def _apply_hooks(self, when=None, **kwargs):
+        """
+        Apply custom hooks from common resources
+        :param kwargs: additional arguments to pass to the hook
+        :param str when: the step when the hook should be executed, see WhenToExecuteChoice
+        """
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+
+        if not when:
+            when = WhenToExecuteChoice.INIT
+
+        hooks = self.root().project().common_resources.hook_scripts.get_hooks(self, when)
+        for hook in hooks:  # type: smks_studio.flow.burrow.project.hook.HookScript
+            print("Applying Hook {}".format(hook.path()))
+            try:
+                hook.apply(
+                    self, task=self.get_task(), asset=self.get_entity(), entity=self.get_entity(),
+                    **kwargs
+                )
+            except Exception:
+                import traceback
+                self.logger.warning("Execution of Hook {} failed !".format(hook.name()))
+                print(traceback.format_exc())
+
+    def _apply_init_hooks(self, **kwargs):
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+        self._apply_hooks(WhenToExecuteChoice.INIT, **kwargs)
+
+    def _apply_open_hooks(self, **kwargs):
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+        self._apply_hooks(WhenToExecuteChoice.OPEN, **kwargs)
+
+    def _apply_save_hooks(self, **kwargs):
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+        print(self, "save")
+        self._apply_hooks(WhenToExecuteChoice.SAVE, **kwargs)
 
 
 class Work(BaseWork):

@@ -53,6 +53,13 @@ class Montage(SmksObject):
             last = first + self.nb_frames.get() - 1
         return int(first), int(last)
 
+    def get_render_range(self):
+        """
+        get the range used for rendering, by default, it is the same than get_scene_range
+        but can be overriden to use a different render range
+        """
+        return self.get_scene_range()
+
     def get_range_in_layout(self):
         """
         get the shot range in layout, if global start is active, start to 1001 for
@@ -75,10 +82,14 @@ class Montage(SmksObject):
         range for simulation bake, it takes count of the preroll settings
         """
         first, last = self.get_scene_range()
+        preroll = self.get_preroll()
+        return first - preroll, last
+
+    def get_preroll(self):
         preroll = self.simulation_preroll.get()
         if not preroll:
             preroll = self._shot.get_settings().global_settings.simulation_preroll.get()
-        return first - preroll, last
+        return preroll or 0
 
     def set_montage_range(self, first, last):
         self.first.set(first)

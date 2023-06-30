@@ -1,10 +1,10 @@
 """
 .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 """
-from qtpy import QtWidgets, QtCore
+from qtpy import QtWidgets, QtCore, QtGui
 
 
-class MessageBox(QtWidgets.QDialog):
+class SmksMessageBox(QtWidgets.QDialog):
 
     def __init__(self, *args, **kwargs):
         parent = None
@@ -22,7 +22,7 @@ class MessageBox(QtWidgets.QDialog):
             buttons = kwargs.get('buttons', QtWidgets.QMessageBox.Ok)
         parent = kwargs.get('parent', parent)
 
-        super(MessageBox, self).__init__(parent)
+        super(SmksMessageBox, self).__init__(parent)
 
         self._original_pos = QtCore.QPoint()
         self._lock_move = True
@@ -98,6 +98,19 @@ class MessageBox(QtWidgets.QDialog):
         elif message_box_icon == self._message_box.Warning:
             self.setStyleSheet("QDialog {{ border: 3px solid {}; }}".format(WARNING_COLOR))
 
+    def size_from_text(self, text):
+        doc = QtGui.QTextDocument(self)
+        doc.setDefaultFont(self.message_lbl.font())
+        doc.setHtml(text)
+
+        layout = doc.documentLayout()
+        size = layout.documentSize()
+        size.setHeight(size.height() + doc.documentMargin() + 2 * self.message_lbl.frameWidth() + 1)
+        size.setWidth(
+            max(size.width(), doc.idealWidth()) + doc.documentMargin() + 2 * self.message_lbl.frameWidth() + 1
+        )
+        return size
+
     def auto_size(self):
         try:
             screen = self.windowHandle().screen()
@@ -109,16 +122,19 @@ class MessageBox(QtWidgets.QDialog):
         self.setMaximumSize(desktop_geometry.width()/2, desktop_geometry.height()/2)
 
         message = self.message_lbl.text()
-        self.message_lbl.setWordWrap(False)
         detail_size = self.detail.sizeHint()
-        text_size = self.message_lbl.sizeHint()
+        text_size = self.size_from_text(message)
 
         size = QtCore.QSize()
-        size.setHeight(25 + detail_size.height() + text_size.height())
-        width = 25 + max(detail_size.width(), text_size.width())
-        if '<ul>' in message:
-            width += 50
-        size.setWidth(width)
+        width = 20 + max(detail_size.width(), text_size.width())
+        height = 20 + detail_size.height() + text_size.height()
+        margins = self.main_layout.contentsMargins()
+        size.setWidth(
+            width+margins.left()+margins.right()
+        )
+        size.setHeight(
+            height+self.buttons_layout.sizeHint().height()+margins.top()
+        )
 
         if self._original_pos.isNull() or self.pos() == self._original_pos:
             self._lock_move = True
@@ -131,24 +147,16 @@ class MessageBox(QtWidgets.QDialog):
         self.message_lbl.setWordWrap(True)
         self.detail.setWordWrap(True)
         self.message_lbl.adjustSize()
-        size.setHeight(max(
-            60+self.message_lbl.sizeHint().height(),
-            size.height()
-        ))
-        size.setWidth(max(
-            30+self.message_lbl.sizeHint().width(),
-            size.width()
-        ))
         self.resize(size)
 
     def resizeEvent(self, e):
-        super(MessageBox, self).resizeEvent(e)
+        super(SmksMessageBox, self).resizeEvent(e)
         #  30 is an arbitrary number for scrollbar with
         self.message_lbl.setMinimumWidth(self._scroll_area.width()-30)
         self.message_lbl.setMaximumWidth(self._scroll_area.width()*1.1)
 
     def moveEvent(self, event):
-        super(MessageBox, self).moveEvent(event)
+        super(SmksMessageBox, self).moveEvent(event)
 
     def update_text(self):
         message = "<style>" \
@@ -184,14 +192,14 @@ class MessageBox(QtWidgets.QDialog):
         return self.message_lbl.text()
 
     def showEvent(self, event):
-        super(MessageBox, self).showEvent(event)
+        super(SmksMessageBox, self).showEvent(event)
         self.auto_size()
         self._original_pos = self.pos()
         self._lock_move = False
 
     def exec_(self):
         self.setResult(self.Rejected)
-        return super(MessageBox, self).exec_()
+        return super(SmksMessageBox, self).exec_()
 
     def setStandardButtons(self, buttons):
         self._message_box.setStandardButtons(buttons)
@@ -199,8 +207,9 @@ class MessageBox(QtWidgets.QDialog):
         while self.buttons_layout.count():
             item = self.buttons_layout.takeAt(0)
             widget = item.widget()
-            widget.setParent(None)
-            widget.deleteLater()
+            if widget:
+                widget.setParent(None)
+                widget.deleteLater()
 
         for _btn in self._message_box.buttons():
             btn = QtWidgets.QPushButton(_btn.text(), self)

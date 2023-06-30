@@ -376,7 +376,7 @@ You can change the following Job parameters:
         return self._dispatcher_group.render.shot
 
     def get_montage(self):
-        return self.get_shot().montage
+        return self.get_shot().get_montage()
 
     def reset(self):
         self.job_settings.reset()
@@ -461,10 +461,11 @@ class CompDispatcherSubmit(dispatcher_submit.DispatcherSubmitGroup):
     def get_project_path(self):
         return ''
 
-    def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
-                    render_folders, settings_dict, environment,
-                     job_start_callback_oid, job_end_callback_oid):
-
+    def _submit_job(
+            self, dispatcher, project_name, project_tools_path, dept, scene_object,
+            render_folders, settings_dict, environment,
+            job_start_callback_oid, job_end_callback_oid, job_folder_path=None
+    ):
         version = settings_dict['version']
         render_node_names = settings_dict['render.render_node_names']
         first = settings_dict['sequence.first']
@@ -481,15 +482,17 @@ class CompDispatcherSubmit(dispatcher_submit.DispatcherSubmitGroup):
 
         template_id = int(environment.muster_template.get_template_id())
 
-        job_ids = dispatcher.submit_nuke_job(template_id, dept, project_tools_path, scene_object,
-                                             render_folders, version,
-                                             render_node_names=render_node_names, first=first,
-                                             last=last, step=step, image_extension=image_extension,
-                                             environment=environment, width=width, height=height,
-                                             color_space=color_space, pools=pools,
-                                             priority=priority, packet_size=packet_size,
-                                             paused=paused, all_in_one=False, job_name_prefix="",
-                                             job_name_suffix="")
+        job_ids = dispatcher.submit_nuke_job(
+            template_id, dept, project_tools_path, scene_object,
+            render_folders, version,
+            render_node_names=render_node_names, first=first,
+            last=last, step=step, image_extension=image_extension,
+            environment=environment, width=width, height=height,
+            color_space=color_space, pools=pools,
+            priority=priority, packet_size=packet_size,
+            paused=paused, all_in_one=False, job_name_prefix="",
+            job_name_suffix=""
+        )
         self.comp.layers.touch()
         return job_ids
 

@@ -9,7 +9,7 @@ try:
 except ImportError:
     from cgi import escape as html_escape
 
-from .color import ERROR_COLOR, WARNING_COLOR
+from .color import ERROR_COLOR, WARNING_COLOR, SUCCESS_COLOR
 
 
 def error_message(message):
@@ -20,6 +20,10 @@ def warning_message(message):
     return "<font color=%r>%s</font>" % (WARNING_COLOR, message)
 
 
+def success_message(message):
+    return "<font color=%r>%s</font>" % (SUCCESS_COLOR, message)
+
+
 def basic_markdown_to_html(text):
     from smks_studio.utils.file import replace_path, find_path
     new_content = []
@@ -27,8 +31,11 @@ def basic_markdown_to_html(text):
     for line in text.split('\n'):
         path = find_path(line)
         if path:
+            link = path.replace('\\', '/')
+            if os.path.isfile(link):
+                link = os.path.dirname(link)
             line = line.replace(path, '<a href="{}" style="color:#05A5B5">{}</a>'.format(
-                os.path.dirname(path.replace('\\', '/')), path
+                link, path
             ))
             print(path, line)
         if in_list:

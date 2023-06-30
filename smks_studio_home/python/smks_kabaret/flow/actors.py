@@ -22,11 +22,6 @@ from kabaret.flow_button_pages import button_home
 from kabaret.flow_button_pages.button_home import HomeSettings
 from six import text_type as unicode
 
-try:
-    from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
-except ImportError:
-    JobStatusSoundPlayer = None
-
 from .user import Users, User
 
 
@@ -237,7 +232,7 @@ class Run_Action(Cmd):
                 with open(cls.ANALYTICS_DATA_FILE, 'r') as fp:
                     try:
                         data = json.load(fp)  # type: dict
-                    except json.JSONDecoder:
+                    except json.JSONDecodeError:
                         data = dict()
             if data:
                 for action in cls.ANALYTICS_DATA:
@@ -421,6 +416,12 @@ class UsersRoot(Root):
         return self.users.current_user
 
     def find_user(self, login='', email='', full_name=''):
+        """
+        :param login:
+        :param email:
+        :param full_name:
+        :rtype: User
+        """
         if login:
             try:
                 return self.users.get_mapped(login)
@@ -669,6 +670,16 @@ class UsersMap(flow.Map):
 
     def columns(self):
         return ["Name", "id"]
+
+    def mapped_items(self, page_num=0, page_size=None):
+        rows = []
+        users = self.root().flow_actor.get_users_info()
+        for oid, info in sorted(users, key=lambda x: x[1]['name'].lower()):
+            rows.append(oid.rsplit('/', 1)[-1])
+        return [self.root().flow_actor.get_user(r) for r in rows]
+
+    def get_mapped(self, name):
+        return self.root().flow_actor.get_user(name)
 
     def rows(self):
         rows = []
@@ -990,6 +1001,9 @@ class SmksFlow(Flow):
             ))
         return ret
 
+    def get_user(self, user_name):
+        return self.users_root.user(user_name)
+
     def assign_user_project(self, user_name, project_name):
         user = self.users_root.user(user_name)
         user.add_project(project_name)
@@ -1129,6 +1143,10 @@ class MessageHandlerActor(Actor):
         pass
 
     def _on_message(self, packet):
+        try:
+            from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
+        except ImportError:
+            JobStatusSoundPlayer = None
 
         import json
         import getpass
@@ -1158,7 +1176,7 @@ class MessageHandlerActor(Actor):
         tool_bar = self.session().tool_bar
         if data.get('type', 'info').lower() == 'error':
             log = logger.critical
-            if data.get('user') == current_user.get('name'):
+            if JobStatusSoundPlayer and data.get('user') == current_user.get('name'):
                 if not tool_bar.get_is_sound_muted():
                     media = JobStatusSoundPlayer(parent=QCoreApplication.instance())
                     media.set_error()
@@ -1167,7 +1185,7 @@ class MessageHandlerActor(Actor):
 
         elif data.get('type', 'info').startswith('warn'):
             log = logger.warning
-            if data.get('user') == current_user.get('name'):
+            if JobStatusSoundPlayer and data.get('user') == current_user.get('name'):
                 if not tool_bar.get_is_sound_muted():
                     media = JobStatusSoundPlayer(parent=QCoreApplication.instance())
                     media.set_warning()
@@ -1175,7 +1193,7 @@ class MessageHandlerActor(Actor):
                     media.play()
 
         elif 'Job Finished without error' in data.get('content'):
-            if data.get('user') == current_user.get('name'):
+            if JobStatusSoundPlayer and data.get('user') == current_user.get('name'):
                 if not tool_bar.get_is_sound_muted():
                     media = JobStatusSoundPlayer(parent=QCoreApplication.instance())
                     media.set_valid()

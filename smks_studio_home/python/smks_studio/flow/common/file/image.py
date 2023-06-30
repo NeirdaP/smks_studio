@@ -1,6 +1,9 @@
+import json
 import os
 import logging
+import shutil
 import subprocess
+import tempfile
 
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
@@ -82,6 +85,171 @@ class DeliverySpaceChoice(flow.values.ChoiceValue):
             "Output - Rec.2020 ST2084 (2000 nits)",
             "Output - Rec.2020 ST2084 (4000 nits)",
         ]
+
+
+class ImageConverter(object):
+
+    EXE = r"I:\bin\OpenColorIO\bin\ocioconvert.exe"
+    IINFO_EXE = r"I:\bin\OpenImageIO\bin\iinfo.exe"
+    OIIO_EXE = r"I:\bin\OpenImageIO\bin\oiiotool.exe"
+    EXIF_EXE = r"I:\bin\ExifTool\current\exiftool.exe"
+    DEFAULT_CONFIG = r"P:\SYSTEM\OpenColorIO-Configs\aces_1.2\config.ocio"
+
+    @classmethod
+    def get_ocio(cls):
+        local_ocio = "C:/software/OpenColorIO/bin"
+        if not os.path.isfile(os.path.join(local_ocio, os.path.basename(cls.EXE))):
+            if os.path.isdir(local_ocio):
+                shutil.rmtree(os.path.dirname(local_ocio))
+            try:
+                os.makedirs(os.path.dirname(local_ocio))
+                shutil.copytree(os.path.dirname(cls.EXE), local_ocio)
+            except Exception as e:
+                logging.getLogger("kabaret.smks_studio.image").warning(str(e))
+                return cls.EXE
+        return os.path.join(local_ocio, os.path.basename(cls.EXE))
+
+
+    @classmethod
+    def get_iinfo(cls):
+        local_oiio = "C:/software/OpenImageIO/bin"
+        if not os.path.isfile(os.path.join(local_oiio, os.path.basename(cls.OIIO_EXE))):
+            if os.path.isdir(local_oiio):
+                shutil.rmtree(os.path.dirname(local_oiio))
+            try:
+                os.makedirs(os.path.dirname(local_oiio))
+                shutil.copytree(os.path.dirname(cls.OIIO_EXE), local_oiio)
+            except Exception as e:
+                logging.getLogger("kabaret.smks_studio.image").warning(str(e))
+                return cls.OIIO_EXE
+        return os.path.join(local_oiio, os.path.basename(cls.OIIO_EXE))
+
+
+    @classmethod
+    def get_oiio(cls):
+        local_oiio = "C:/software/OpenImageIO/bin"
+        if not os.path.isfile(os.path.join(local_oiio, os.path.basename(cls.OIIO_EXE))):
+            if os.path.isdir(local_oiio):
+                shutil.rmtree(os.path.dirname(local_oiio))
+            try:
+                os.makedirs(os.path.dirname(local_oiio))
+                shutil.copytree(os.path.dirname(cls.OIIO_EXE), local_oiio)
+            except Exception as e:
+                logging.getLogger("kabaret.smks_studio.image").warning(str(e))
+                return cls.OIIO_EXE
+        return os.path.join(local_oiio, os.path.basename(cls.OIIO_EXE))
+
+    @classmethod
+    def get_exif(cls):
+        local_exif = "C:/software/ExifTool/"
+        local_exif_file = os.path.join(local_exif, os.path.basename(cls.EXIF_EXE))
+        if not os.path.isfile(local_exif_file):
+            if os.path.isdir(local_exif):
+                shutil.rmtree(local_exif)
+            try:
+                os.makedirs(local_exif)
+                shutil.copyfile(cls.EXIF_EXE, local_exif_file)
+            except Exception as e:
+                logging.getLogger("kabaret.smks_studio.image").warning(str(e))
+                return cls.EXIF_EXE
+        return local_exif_file
+
+    @classmethod
+    def get_metadata(cls, source_file, *tag_patterns):
+        patterns = []
+        for pattern in tag_patterns:
+            patterns.append("-{}".format(pattern))
+        result = subprocess.run(
+            [cls.get_exif()] + patterns + ["-a", "-json", source_file],
+            stderr=subprocess.PIPE, stdout=subprocess.PIPE
+        )
+        error = result.stderr.decode("latin-1")
+        if result.returncode != 0 and error:
+            raise RuntimeError(error)
+        return json.loads(result.stdout.decode("latin-1"))[0]
+
+    @classmethod
+    def get_exr_channels(cls, source_file):
+        channels = []
+        result = subprocess.run(
+            [cls.get_exif(), "-*channels*", "-a", "-json", source_file],
+            stderr=subprocess.PIPE, stdout=subprocess.PIPE
+        )
+        result = json.loads(result.stdout.decode("latin-1"))[0]
+        for key, value in result.items():
+            if "color" in key.lower():
+                channels = value
+        return dict(
+            ch.split(" ", 1) for ch in channels
+        )
+
+    @classmethod
+    def get_color_space(cls, source_file):
+        meta_data = cls.get_metadata(source_file, "*color_space*", "*colorspace*")
+        for key, value in meta_data.items():
+            if "color" in key.lower():
+                return value
+        if source_file.endswith('.png'):
+            return "sRGB"  # native colorspace for PNG
+        raise RuntimeError("Cannot find colorspace in metadata of {}".format(source_file))
+
+    @classmethod
+    def convert_color(cls, source_file, destination_file, input_space, output_space, environ=None, layer=None):
+        """
+        Call ocioconvert to change the colorspace of given file
+        This method assumes that destination folder exists
+        :param source_file:
+        :param destination_file:
+        :param str input_space: OCIO config name, can be empty, then it will be detected and returned
+        :param str output_space: OCIO config name
+        :param dict environ:
+        """
+        tmp_img = ""
+        if not environ:
+            environ = os.environ.copy()
+        if not os.path.isfile(environ.get("OCIO", "null.ocio")):
+            environ["OCIO"] = cls.DEFAULT_CONFIG.replace('\\', '/')
+
+        if not input_space:
+            input_space = cls.get_color_space(source_file)
+
+        if source_file.endswith("exr"):
+            tmp_img = tempfile.NamedTemporaryFile(suffix=".png", delete=False).name
+            args = [cls.get_oiio(), "-i:ch=R,G,B", source_file, "-o", tmp_img]
+            subprocess.run(args, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            source_args = [tmp_img]
+        else:
+            source_args = [source_file]
+
+        args = [cls.get_oiio()] + source_args \
+               + ["--colorconvert", input_space, output_space, "-o", destination_file]
+
+        result = subprocess.run(args, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+        if tmp_img and os.path.isfile(tmp_img):
+            os.remove(tmp_img)
+
+        out, err = result.stdout.decode(), result.stderr.decode()
+        if not os.path.isfile(destination_file) or (result.returncode != 0 and err):
+            raise RuntimeError("Cannot convert colorspace of %s:\n%s %s" % (source_file, out, err))
+        else:
+            print(out)
+        return input_space
+
+    @classmethod
+    def extract_channels(cls, source_file, destination_file, *channels):
+        args = [
+            cls.get_oiio(), "-i:ch={}".format(",".join(channels)), source_file,
+            "-o", destination_file
+        ]
+
+        process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        return_code = process.wait()
+        out, err = process.stdout.read().decode(), process.stderr.read().decode()
+        if return_code != 0 and err:
+            raise RuntimeError("Cannot extract channels of %s:\n%s" % (source_file, err))
+        else:
+            print(out)
 
 
 class ColorSpaceConvertAction(SmksAction):

@@ -471,6 +471,6 @@ def restart_and_show_kabaret(*args):
         del _SESSION
         _SESSION = None
 
-        rreload(smks_studio.flow)
+        rreload(smks_studio.flow, exclude_pattern="*process*")
 
     return show_kabaret_context()

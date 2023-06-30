@@ -11,14 +11,14 @@ from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, SanityChecksFacialAction, ShapeRenamer
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from .actors import MayaGeoActor, MayaActor
 from .asset_task import AssetInputs, AssetProductTask
-from ...work_files.maya.rig import MayaRigWork
+from ...work_files.maya.rig import MayaRigWork, MayaRigContext
 from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
 
 
@@ -171,7 +171,7 @@ class ForRigInput(VersionableInput):
 
     source = flow.Connection(Product)
 
-    _maya_context = flow.Child(MayaContext)
+    _maya_context = flow.Child(MayaWorkContext)
 
     def get_context_node(self):
         return self._maya_context
@@ -380,8 +380,13 @@ class RigTask(AssetProductTask):
         self.works.touch()
 
 
+class MayaFacialContext(MayaRigContext):
+    sanity_checks_facial = flow.Child(SanityChecksFacialAction)
+    shape_renamer = flow.Child(ShapeRenamer)
+
 class MayaFacialWork(MayaRigWork):
     TYPENAME = 'Facial'
+    _maya_context = flow.Child(MayaFacialContext)
 
     def get_sanity_check(self):
         """
@@ -430,16 +435,13 @@ class FacialTask(AssetProductTask):
         return MayaFacialWork
 
     def available_product_types(self):
-        return [RigProduct]
+        return []
 
     def get_default_product_type(self):
-        return RigProduct
+        return None
 
     def on_validate(self, product):
-        super(FacialTask, self).on_validate(product)
-
-        if isinstance(product, MayaRigWork):
-            self.ensure_product_from_work(product, MayaProduct)
+        pass
 
 
 class MayaLayoutActor(MayaActor):

@@ -10,7 +10,8 @@ from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow import indexed_relation
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.blender import BlenderProduct
-from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderLightingRenderProduct
+from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderLightingRenderProduct, \
+    MayaLightingRenderProduct
 from smks_studio.flow.burrow.products.maya.baked import CameraBaked
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI, \
     BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor, BlenderActorRenderMDLO, BlenderActorRenderMDHI
@@ -97,6 +98,12 @@ class BaseLightingTask(ShotDispatcherTask):
     def allow_bab(self):
         return True
 
+    def available_product_types(self):
+        return [MayaLightingRenderProduct]
+
+    def default_images_product(self):
+        return self.get_product_of_type(MayaLightingRenderProduct, create=True)
+
     def get_prod_tracker_render_task_name(self):
         return self.root().project().admin.production_tracker.lighting_render_task_name.get()
 
@@ -117,23 +124,6 @@ class BaseLightingTask(ShotDispatcherTask):
             elif isinstance(product, MayaActorLayoutBaked):
                 input.namespace.set(product.assets_linked.get())
 
-    def on_render_start(self, job_id):
-        """
-        Function called when dispatcher starts rendering
-        :param int job_id: dispatcher's job id
-        """
-        prod_tracker = self.root().project().production_tracker_client()
-
-        render_task_id = self.get_prod_tracker_render_id()
-
-        print(render_task_id)
-        try:
-            prod_tracker.post_task_comment(
-                render_task_id, "",
-                status=self.root().project().admin.task_statuses.rendering.get().upper()
-            )
-        except Exception as e:
-            print(e)
 
 
 class ConfoAnimTask(BaseLightingTask):
@@ -275,9 +265,6 @@ class MayaLightingTask(BaseLightingTask):
         output_file = job.attributeGetString("BLENDEROUTPUTFILE")
         basename = os.path.splitext(output_file)[0]
         return basename
-
-    def default_images_product(self):
-        return self.get_product_of_type(BlenderLightingRenderProduct, create=True)
 
 
 class BlenderLightingTask(BaseLightingTask):

@@ -74,9 +74,7 @@ class SmksChoiceValue(flow.values.ChoiceValue):
 
 
 class SmksMultiChoice(flow.values.MultiChoiceValue):
-    clear_selection = flow.Child(ClearChoices).ui(hidden=True)
-    select_all = flow.Child(SelectAllChoices).ui(hidden=True)
-    filter = flow.Child(FilterChoices).ui(hidden=True)
+    # filter = flow.Child(FilterChoices).ui(hidden=True)
     _filter = flow.SessionParam('')
 
     def unfiltered_choices(self):
@@ -100,6 +98,8 @@ class SmksMultiChoice(flow.values.MultiChoiceValue):
     def set(self, value):
         if self.STRICT_CHOICES:
             choices = self.unfiltered_choices()
+            if not choices:
+                choices = self.choices()
             if not isinstance(value, list):
                 value = [value]
             for v in value:
