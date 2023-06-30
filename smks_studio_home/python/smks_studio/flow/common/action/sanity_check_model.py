@@ -667,6 +667,15 @@ def rig_hierarchy_fnc(set_list):
     return result
 
 
+def get_controllers():
+    result = []
+    controllers = pm.ls('*_anim', type=('transform', 'joint'))
+    for ctrl in controllers:
+        if ctrl.getShapes(type='nurbsCurve'):
+            result.append(ctrl)
+    return result
+
+
 def controllers_in_set_fnc(set_list):
     """
     Check if all controllers are contained in a selection set except the set output.
@@ -675,7 +684,7 @@ def controllers_in_set_fnc(set_list):
     setless_controllers = []
     controller_in_set_output = []
     name = "check_controllers"
-    controllers = pm.ls('*_anim', type=('transform', 'joint'))
+    controllers = get_controllers()
     if len(controllers) == 0:
         return "Error !\n\nNo controller find."
 
@@ -733,7 +742,7 @@ def rotate_order_fnc(set_list):
     """
     result_logger = "Valid !\n\nAll the controllers meets the requirements."
     result = []
-    controllers = pm.ls('*_anim', type=('transform', 'joint'))
+    controllers = get_controllers()
 
     if len(controllers) == 0:
         return "Error !\n\nNo controller find."
