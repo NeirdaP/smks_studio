@@ -674,6 +674,7 @@ def controllers_in_set_fnc(set_list):
     result_logger = "Valid !\n\nAll the controllers are present in at least one selection set whose not set output."
     setless_controllers = []
     controller_in_set_output = []
+    name = "check_controllers"
     controllers = pm.ls('*_anim', type=('transform', 'joint'))
     if len(controllers) == 0:
         return "Error !\n\nNo controller find."
@@ -684,14 +685,13 @@ def controllers_in_set_fnc(set_list):
             setless_controllers.append(ctrl)
         else:
             for set_grp in connected_sets:
-                if set_grp.getName() == set_list.mandatory_set:
+                if set_grp.getName() == set_list.mandatory_set or set_grp.getName() == "check_controllers":
                     controller_in_set_output.append(ctrl)
 
     nb_setless_controllers = len(setless_controllers)
     nb_controller_in_set_output = len(controller_in_set_output)
     if nb_setless_controllers is not 0:
         # Some controller haven't set
-        name = "check_controllers"
         controllers_set = set_list.add_a_set(name, controllers)
         if controllers_set:
             result_logger = "Blocking !\n\n" \
@@ -709,7 +709,6 @@ def controllers_in_set_fnc(set_list):
     else:
         if nb_controller_in_set_output is not 0:
             # Some controller is in set output
-            name = "check_controllers"
             controllers_set = set_list.add_a_set(name, controller_in_set_output)
             if controllers_set:
                 result_logger = "Warning !\n\n" \

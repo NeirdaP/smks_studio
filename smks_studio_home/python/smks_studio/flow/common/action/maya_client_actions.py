@@ -839,7 +839,6 @@ class SanityChecksAction(SmksAction):
     def check(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         with utils.temporary_context():
-            self.set_list.delete_all_list()
             self.sanity_ui.check()
 
     def run(self, button):
