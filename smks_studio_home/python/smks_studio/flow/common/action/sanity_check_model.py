@@ -690,11 +690,12 @@ def controllers_in_set_fnc(set_list):
 
     for ctrl in controllers:
         connected_sets = pm.listConnections(ctrl, type='objectSet')
+        connected_sets = [set_grp for set_grp in connected_sets if set_grp.getName() != name]
         if not connected_sets:
             setless_controllers.append(ctrl)
         else:
             for set_grp in connected_sets:
-                if set_grp.getName() == set_list.mandatory_set or set_grp.getName() == "check_controllers":
+                if set_grp.getName() == set_list.mandatory_set:
                     controller_in_set_output.append(ctrl)
 
     nb_setless_controllers = len(setless_controllers)
