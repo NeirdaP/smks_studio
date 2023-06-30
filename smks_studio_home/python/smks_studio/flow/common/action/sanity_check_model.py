@@ -135,8 +135,8 @@ def filtered_check_list(sanity_checks_for_section):
                        "Check for any stars (vertex with 5 connections or more) in the set output."]},
             {"Intermediate Shapes": [intermediate_shape_fnc,
                                      "Check existence of intermediate shapes in the set output."]},
-            # {"Ghost Shapes": [ghost_shapes_fnc,
-            #                   "Check for shape nodes that doesn't have any connections in the set output."]},
+            {"Ghost Shapes": [ghost_shapes_fnc,
+                              "Check for shape nodes that doesn't have any connections in the set output."]},
             {"UVs Exists": [mesh_without_uv_fnc,
                             "Check for meshes that doesn't have any UVs in the set output."]},
             {"UVs Cross UDIM": [check_uv_bounds_fnc,
@@ -672,38 +672,37 @@ def controllers_in_set_fnc(set_list):
     Check if all controllers are contained in a selection set except the set output.
     """
     result_logger = "Valid !\n\nAll the controllers are present in at least one selection set whose not set output."
+    setless_controllers = []
     controller_in_set_output = []
-    controller_selection = [shape.getParent().longName()
-                            for shape in pm.ls(type="nurbsCurve")
-                            if shape.getParent().endswith("_anim")]
-    if len(controller_selection) == 0:
+    controllers = pm.ls('*_anim', type=('transform', 'joint'))
+    if len(controllers) == 0:
         return "Error !\n\nNo controller find."
-    set_selection = cmds.ls(type="objectSet")
-    for current_set in set_selection:
-        set_children = cmds.listRelatives(current_set)
-        if set_children is not None:
-            for ctrl in controller_selection:
-                if ctrl in set_children:
-                    if current_set == set_list.mandatory_set:
-                        controller_in_set_output.append(ctrl)
-                    controller_selection.remove(ctrl)
 
-    nb_controller = len(controller_selection)
+    for ctrl in controllers:
+        connected_sets = pm.listConnections(ctrl, type='objectSet')
+        if not connected_sets:
+            setless_controllers.append(ctrl)
+        else:
+            for set_grp in connected_sets:
+                if set_grp.getName() == set_list.mandatory_set:
+                    controller_in_set_output.append(ctrl)
+
+    nb_setless_controllers = len(setless_controllers)
     nb_controller_in_set_output = len(controller_in_set_output)
-    if nb_controller is not 0:
+    if nb_setless_controllers is not 0:
         # Some controller haven't set
         name = "check_controllers"
-        controllers_set = set_list.add_a_set(name, controller_selection)
+        controllers_set = set_list.add_a_set(name, controllers)
         if controllers_set:
             result_logger = "Blocking !\n\n" \
                             "Check the '{set}' selection set.\n\n" \
                             "There {is_are} {controller} controller{s} without set :\n" \
                             "{list}".format(
                 set=name,
-                is_are="are" if nb_controller > 1 else "is",
-                controller=nb_controller,
-                s="s" if nb_controller > 1 else "",
-                list=display_list(controller_selection)
+                is_are="are" if nb_setless_controllers > 1 else "is",
+                controller=nb_setless_controllers,
+                s="s" if nb_setless_controllers > 1 else "",
+                list=display_list(setless_controllers)
             )
         else:
             result_logger = "Error : creation set"
@@ -734,27 +733,25 @@ def rotate_order_fnc(set_list):
     Controllers are curves with name contains "_anim".
     """
     result_logger = "Valid !\n\nAll the controllers meets the requirements."
+    result = []
+    controllers = pm.ls('*_anim', type=('transform', 'joint'))
 
-    controller_selection = cmds.ls(set_list.mandatory_set, sl=True)
-    for ctrl in controller_selection:
+    if len(controllers) == 0:
+        return "Error !\n\nNo controller find."
+    for ctrl in controllers:
         # filter only transform (ctrl with a shape child)
-        if cmds.listRelatives(ctrl, shapes=True, type="nurbsCurve"):
-            attr = ctrl + ".rotateOrder"
-            key = pm.getAttr(attr, keyable=True)
-            lock = pm.getAttr(attr, keyable=True, lock=True)
-            visible = pm.getAttr(attr, channelBox=True)
-            print(key)
-            print(visible)
-            print(lock)
-            if not key and not lock and visible:
-                controller_selection.remove(ctrl)
-        else:
-            controller_selection.remove(ctrl)
+        attr = ctrl + ".rotateOrder"
+        key = pm.getAttr(attr, keyable=True)
+        lock = pm.getAttr(attr, lock=True)
+        visible = pm.getAttr(attr, channelBox=True)
+        if not key and not lock and visible:
+            print("yo")
+            result.append(ctrl)
 
-    nb_controller = len(controller_selection)
+    nb_controller = len(result)
     if nb_controller > 0:
         name = "check_rotate_order"
-        rotate_order_set = set_list.add_a_set(name, controller_selection)
+        rotate_order_set = set_list.add_a_set(name, result)
         if rotate_order_set:
             result_logger = "Blocking !\n\n" \
                             "Check the '{set}' selection set.\n\n" \
@@ -764,7 +761,7 @@ def rotate_order_fnc(set_list):
                 is_are="are" if nb_controller > 1 else "is",
                 controller=nb_controller,
                 s="s" if nb_controller > 1 else "",
-                list=display_list(controller_selection)
+                list=display_list(result)
             )
         else:
             result_logger = "Error : creation set"
