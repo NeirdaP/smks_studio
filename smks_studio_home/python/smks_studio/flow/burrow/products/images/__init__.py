@@ -892,10 +892,13 @@ class SendToProdTracker(ProdTrackerAction):
         # in case there are missing frames
 
         vs_system = self.root().project().versioning_system()
-        source = vs_system.get_path(folder, version=render_version, in_repo=True)
+        source_dir = vs_system.get_path(folder, version=render_version, in_repo=True)
 
         product_basename = os.path.basename(product[1])
-        source = os.path.join(source, product_basename)
+        source = os.path.join(source_dir, product_basename)
+        if not os.path.isfile(source):
+            if os.path.isdir(os.path.join(source_dir, "beauty")):
+                source = os.path.join(source_dir, "beauty", product_basename)
         source_pattern = get_ffmpeg_sequence_pattern(source)
 
         start = product[2]
