@@ -910,6 +910,7 @@ def mesh_without_uv_fnc(set_list):
 def check_uv_bounds_fnc(set_list):
     """
     Check if each UV are in UDIM bounds.
+    source: https://gist.github.com/SEVEZ/3fb1c14a0dd5d48d8bdcfd6e45ed07ee
     """
     result = list()
     result_logger = "Valid !\n\nAll UVs present in the set output are in UDIM bounds."
