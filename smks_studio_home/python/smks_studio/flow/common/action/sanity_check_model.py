@@ -700,7 +700,7 @@ def controllers_in_set_fnc(set_list):
     nb_controller_in_set_output = len(controller_in_set_output)
     if nb_setless_controllers is not 0:
         # Some controller haven't set
-        controllers_set = set_list.add_a_set(name, controllers)
+        controllers_set = set_list.add_a_set(name, setless_controllers)
         if controllers_set:
             result_logger = "Blocking !\n\n" \
                             "Check the '{set}' selection set.\n\n" \
@@ -746,21 +746,15 @@ def rotate_order_fnc(set_list):
     if len(controllers) == 0:
         return "Error !\n\nNo controller find."
     for ctrl in controllers:
-        print(ctrl)
         # filter only transform (ctrl with a shape child)
         attr = ctrl + ".rotateOrder"
         key = pm.getAttr(attr, keyable=True)
         lock = pm.getAttr(attr, lock=True)
         channel_box = pm.getAttr(attr, channelBox=True)
-        print(key)
-        print(lock)
-        print(channel_box)
         if key or lock or not channel_box:
-            print("OK")
             result.append(ctrl)
 
     nb_controller = len(result)
-    print(nb_controller)
     if nb_controller > 0:
         name = "check_rotate_order"
         rotate_order_set = set_list.add_a_set(name, result)
