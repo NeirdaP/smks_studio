@@ -823,14 +823,14 @@ class SanityChecksAction(SmksAction):
         from smks_studio.flow.common.action import sanity_check_model as SCModel
         from smks_studio.flow.common.action import sanity_check_view as SCView
         self.maya_window = find_main_window()
+        self.SCView = SCView
         self.to_check = SCModel.filtered_check_list(self._work.get_sanity_check())
         self.set_list = SCModel.SetList(self._work.mandatory_sets(),
                                         self._work.optional_sets(),
                                         self._work.root_group(),
                                         self._task.inputs.mapped_items(),
                                         self._work.get_task().name())
-
-        self.sanity_ui = SCView.SanityUI(self.to_check, self.set_list, self.maya_window)
+        self.sanity_ui = None
 
     def reset(self):
         self.set_list.delete_all_list()
@@ -842,6 +842,7 @@ class SanityChecksAction(SmksAction):
             self.sanity_ui.check()
 
     def run(self, button):
+        self.sanity_ui = self.SCView.SanityUI(self.to_check, self.set_list, self.maya_window)
         self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
         self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
         self.sanity_ui.run_checks.clicked.connect(self.check)
