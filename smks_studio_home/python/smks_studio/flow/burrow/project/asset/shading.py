@@ -271,7 +271,7 @@ class MayaRenderActor(MayaActor):
         # Convert all textures to tx
         try:
             lib.updateAllTx(force=True)
-        except re.error as e:
+        except:
             worker.warning("Updating all Tx failed: {}".format(e))
         # disable it, it does not change the colorspace and arnold will fix
         # the auto generate normally
