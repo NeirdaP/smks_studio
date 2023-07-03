@@ -149,19 +149,23 @@ class SmksMessageBox(QtWidgets.QDialog):
 
         self.setMinimumSize(200, 100)
         self.setMaximumSize(desktop_geometry.width()/2, desktop_geometry.height()/2)
-
         message = self.message_lbl.text()
-        detail_size = self.detail.sizeHint() if self._detail_scroll_area.isVisible() else QtCore.QSize(20, 20)
-        text_size = self.size_from_text(message)
+        detail_size = QtCore.QSize(0, 0)
+        text_size = QtCore.QSize(0, 0)
+        size = QtCore.QSize(20, 20)
 
-        size = QtCore.QSize()
-        width = 20 + max(detail_size.width(), text_size.width())
+        for i in range(2):
+            detail_size = self.detail.sizeHint() if self._detail_scroll_area.isVisible() else QtCore.QSize(20, 20)
+            text_size = self.size_from_text(message)
+
+            width = 20 + max(detail_size.width(), text_size.width())
+            margins = self.main_layout.contentsMargins()
+            size.setWidth(
+                width+(margins.left()+margins.right())*2
+            )
+            self.resize(size)
+
         height = detail_size.height() + text_size.height()
-        margins = self.main_layout.contentsMargins()
-        size.setWidth(
-            width+(margins.left()+margins.right())*2
-        )
-
         button_height = 0
         for i in range(self.buttons_layout.count()):
             try:

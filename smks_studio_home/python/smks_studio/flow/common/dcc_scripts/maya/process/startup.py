@@ -16,7 +16,9 @@ def install_kabaret_ui_client():
     from kabaret.app.session import KabaretSession
     from smks_kabaret.flow.actors import SmksFlow  # ugly should have its own package
 
-    from smks_studio.flow.common.dcc_scripts.maya.gui.kabaret_gui import MayaFlowContextView, MayaWindowManager
+    from smks_studio.flow.common.dcc_scripts.maya.gui.kabaret_gui import (
+        MayaFlowContextView, MayaWindowManager
+    )
     from smks_studio.gui.message_box_logger import MessageBoxLogger
 
     from smks_kabaret.flow.user import UserType
@@ -298,7 +300,10 @@ def install_kabaret_ui_client():
             Subclasses can override this to install customs actors or
             replace default ones.
             '''
+            from smks_kabaret.flow.actors import MessageHandlerActor
+
             SmksFlow(self)
+            MessageHandlerActor(self)
 
         def log(self, context, *words):
             if 'cluster' in context.lower():

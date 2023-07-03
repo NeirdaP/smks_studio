@@ -138,8 +138,6 @@ class SmksWindowManager(MainWindowManager):
 
         action_oids = [] if action_oids is None else action_oids
 
-        print(msg, progress, id)
-
         if progress is not None:
             self.update_progress(id, int(progress), msg)
             dialog = self.progress_dialog
@@ -189,7 +187,18 @@ class SmksWindowManager(MainWindowManager):
         dialog.raise_()
         return dialog
 
+    def clean(self):
+        for dialog_id in list(self.dialogs):
+            dialog = self.dialogs[dialog_id]
+            if not dialog.isVisible():
+                dialog.deleteLater()
+                del self.dialogs[dialog_id]
+        if not self.progress_dialog.isVisible():
+            self.progress_dialog.deleteLater()
+            self.progress_dialog = None
+
     def show_messages(self):
         for message_args in self._messages:
             self._message_box(*message_args)
+        self.clean()
         self._messages = []

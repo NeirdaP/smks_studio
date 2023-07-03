@@ -337,7 +337,7 @@ class SmksDialogPage(SmksFlowPage):
             self.update_content()
 
     def minimumSizeHint(self):
-        return super().minimumSizeHint() * 1.1
+        return super(SmksDialogPage, self).minimumSizeHint() * 1.1
 
     def _on_custom_button(self, object_oid, method_name, button):
         self.form.apply_all_edits()

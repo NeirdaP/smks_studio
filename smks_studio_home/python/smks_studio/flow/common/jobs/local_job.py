@@ -171,6 +171,7 @@ class LocalJob(SmksObject):
     warnings = flow.OrderedStringSetParam()
     host = flow.Param('').ui(editable=False)
     pid = flow.Param(0).ui(editable=False)
+    origin_pid = flow.Param(0).ui(hidden=True, editable=False)  # process which made the job
 
     notify_end = flow.BoolParam(True)
 
@@ -341,7 +342,8 @@ class LocalJob(SmksObject):
         self.root().session().publish(message=json.dumps(dict(
             user=getpass.getuser(),
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
-            content="%s\nprogress:%r" % (message, progress)
+            content="%s\nprogress:%r" % (message, progress),
+            origin_pid=self.origin_pid.get()
         )))
 
     def watch_progress(self, worker, progression, message):
@@ -400,7 +402,8 @@ class LocalJob(SmksObject):
         self.root().session().publish(message=json.dumps(dict(
             user=getpass.getuser(),
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
-            content="Job Ended\nprogress:100"
+            content="Job Ended\nprogress:100",
+            origin_pid=self.origin_pid.get()
         )))
 
         message = self.message.get().split('\nInternal', 1)
@@ -438,7 +441,8 @@ class LocalJob(SmksObject):
             user=getpass.getuser(),
             type=type,
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
-            content=content
+            content=content,
+            origin_pid=self.origin_pid.get()
         )))
         self._parent.touch()
 
@@ -462,6 +466,7 @@ class LocalJob(SmksObject):
         import time
 
         logger = logging.getLogger("kabaret.smks_studio.%s" % self.__class__.__name__)
+        self.origin_pid.set(os.getpid())
 
         shell = False
         if self.show_console.get():
@@ -472,7 +477,7 @@ class LocalJob(SmksObject):
         env_dict = self.get_environment_dict()
 
         logger.debug('### LocalJob Command Line ###\n' + subprocess.list2cmdline(command_args))
-        logger.info("Running local job...\nprogress:0")
+        logger.info("Running local job {}...\nprogress:0".format(os.path.basename(command_args[0])))
 
         self._process = subprocess.Popen(command_args, shell=shell, env=env_dict)
         time.sleep(1.5)
@@ -480,7 +485,7 @@ class LocalJob(SmksObject):
         if self._process.poll() is not None:
             logger.info("Process %s ended\nprogress:100" % command_args[0])
             if self._process.returncode < 0 or self.status.get() == self.WAIT_STATUS:
-                logger.error("Process \"%s\" failed" % ' '.join(command_args))
+                logger.error("Process {} failed".format(command_args[0]))
 
         return self
 

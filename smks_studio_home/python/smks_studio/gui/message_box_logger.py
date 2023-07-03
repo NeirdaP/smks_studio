@@ -35,7 +35,6 @@ class MessageBoxLogger(logging.Handler):
         msg = basic_markdown_to_html(msg)
 
         msg = "<small>%s</small>:<br/>%s" % (datetime.datetime.now().strftime('%b %d %Hh%M'), msg)
-        print("LOG", msg, progress)
         self.window_manager.message_box(
             msg, details, progress, info_level, id=namespace, action_oids=action_oids
         )
