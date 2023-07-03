@@ -757,6 +757,7 @@ class ToggleRevisions(flow.Action):
         self._history._show_revisions = not self._history._show_revisions
         self._history.refresh_cache()
         self._history.touch()
+        return self.get_result(refresh=True)
 
     def _fill_ui(self, ui):
         ui["label"] = "Show Revisions" if not self._history._show_revisions else "Hide Revisions"
@@ -804,6 +805,7 @@ class FileHistory(flow.DynamicMap):
             return
 
         rows = self._vs_system.get_history(self._file, with_revisions=self._show_revisions)
+        self._entries = dict()
 
         for index, row in enumerate(rows):
             entry_name = 'H_%04d' % index
