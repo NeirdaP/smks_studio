@@ -11,7 +11,7 @@ from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
-from smks_studio.flow.common.action.maya_client_actions import SanityChecksFacialAction, \
+from smks_studio.flow.common.action.maya_client_actions import SanityChecksFacialAction, RemoveFacialSources, \
                                                                ImportFacialMod, AddToPosingOutputAction,  \
                                                                AddToAdditionalOutputAction, RemoveFromPosingOutputAction, \
                                                                RemoveFromAdditionalOutput, AddToBakeOutputAction, \
@@ -397,6 +397,7 @@ class MayaFacialContext(MayaWorkContext):
 
     #facial context
     import_facial_mod_output = flow.Child(ImportFacialMod)
+    remove_facial_sources = flow.Child(RemoveFacialSources)
     sanity_checks_facial = flow.Child(SanityChecksFacialAction)
 
 

@@ -874,13 +874,51 @@ class UpdateInputsAction(SmksAction):
 
         logger.info("Update Ended")
 
+
+class RemoveFacialSources(SmksAction):
+    _scene = flow.Parent(2)
+
+    def run(self, button):
+        import maya.cmds as cmds
+        import logging
+
+        if not cmds.namespace(exists = ':MOD_facial'):
+            logging.getLogger('kabaret.smks_studio.maya').error(
+                "No source in the scene."
+            )
+            return
+
+        res = cmds.confirmDialog(
+            title = "Delete sources",
+            message = "Removing source will delete 'MOD_facial' namespace and its content. Are you sure you want to continue?",
+            button = ['Cancel', 'Process'],
+            defaultButton = 'Process',
+            cancelButton = 'Cancel',
+            dismissString = 'Cancel'
+        )
+
+        if res == 'Process':
+            cmds.namespace(removeNamespace = ':MOD_facial', deleteNamespaceContent = True)
+
+
 class ImportFacialMod(SmksAction):
     _scene = flow.Parent(2)
+
     def run(self, button):
         import logging
+        import maya.cmds as cmds
+
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.burrow.project.asset.mod import ModTask
         from smks_studio.flow.burrow.project.asset.mod import MayaModAlembicFacial
+
+        if cmds.namespace(exists = ':MOD_facial'):
+            logging.getLogger('kabaret.smks_studio.maya').error(
+                "Namespace facial_MOD already exists: source meshes for facial were already imported. \n"
+                "Remove sources via Kabaret Context and try again."
+            )
+            return
+
         mode = self._scene.asset.get_task_of_type(ModTask, create = False)
         if not mode:
             return
@@ -889,12 +927,15 @@ class ImportFacialMod(SmksAction):
             logging.getLogger('kabaret.smks_studio.maya').error("Facial Mod Product not generated")
             return
 
-        utils.import_file(facial_mod_output_product.file_path())
+        utils.import_file(facial_mod_output_product.file_path(), 'MOD_facial')
+
 
 class ImportFacial(SmksAction):
     _scene = flow.Parent(2)
+
     def run(self, button):
         import logging
+        import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.burrow.project.asset.rig import MayaFacialWork
         from smks_studio.flow.burrow.project.asset.rig import FacialTask
@@ -903,13 +944,15 @@ class ImportFacial(SmksAction):
             logging.getLogger('kabaret.smks_studio.maya').error("Facial Task not initialised")
             return
 
-
         facial_work = facial.get_work_of_type(MayaFacialWork, create = False)
         if not facial_work:
             logging.getLogger('kabaret.smks_studio.maya').error("Facial Work not initialised")
             return
 
-        utils.import_file(facial_work.get_direct_read_path())
+        filepath = facial_work.get_direct_read_path()
+        if not cmds.namespace(exists = ":" + os.path.splitext(os.path.basename(filepath))[0].replace(".", "_")):
+            utils.add_reference(facial_work.get_direct_read_path(), 'facial')
+
 
 class MayaContext(SmksObject):
     _work = flow.Parent()
