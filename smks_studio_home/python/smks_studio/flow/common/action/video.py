@@ -15,8 +15,11 @@ from datetime import datetime
 from kabaret import flow
 from kabaret.app import resources
 
-from smks_studio.utils.file import is_image
+from smks_studio.utils.file import is_image, get_ffmpeg_sequence_pattern
 from .edit_action import EditAction
+
+
+LOGGER = logging.getLogger("kabaret.smks_studio.video")
 
 
 class _Player(EditAction):
@@ -329,9 +332,6 @@ class AddExportPresetConnectAction(flow.ConnectAction):
 
 
 class ConversionPresets(flow.Map):
-
-    ICON = "sequence"
-
     add_preset = flow.Child(AddExportPresetAction)
     _add_preset = flow.Child(AddExportPresetConnectAction)
 
@@ -1351,24 +1351,45 @@ class ConvertVideo(object):
                 copy_visitor=copy_visitor, copied_result=copied
             )
             pattern = pattern.split(".", 1)[0]
-            current_step = current_step + one_step/4
+            current_step = current_step + one_step/2
             logger.info("Converting color {}...\nprogress:{}".format(sequence['path'], current_step))
             file_counts = len(copied)
-            to_exr = False
+
+            to_convert = dict()
             for j, file in enumerate(copied):
                 if os.path.basename(file).startswith(pattern) and is_image(file):
-                    logger.info("Converting color {}...\nprogress:{}".format(
-                        os.path.basename(file), current_step + (j/file_counts) * one_step / 4
-                    ))
-                    try:
-                        ImageConverter.convert_color(file, file + '.png', "", "Output - sRGB")
-                    except RuntimeError as e:
-                        print(e)
-                        to_exr = False
-                        break
-                    to_exr = True
-            if to_exr:
-                sequence['path'] = os.path.basename(sequence['path']) + '.png'
+                    file_pattern = get_ffmpeg_sequence_pattern(file)
+                    if file_pattern not in to_convert:
+                        to_convert[file_pattern] = []
+                    to_convert[file_pattern].append(file)
+
+            count = 0
+            for file_pattern, files in to_convert.items():
+                try:
+                    ImageConverter.convert_color(
+                        file_pattern, file_pattern + '.png', "", "Output - sRGB",
+                        frames=(sequence["sequence_start"], sequence["sequence_start"] + sequence["duration"] - 1)
+                    )
+                except RuntimeError as e:
+                    LOGGER.warning("Cannot convert multi frames: {}".format(e))
+                    for file in files:
+                        logger.info("Converting color {}...\nprogress:{}".format(
+                            os.path.basename(file), current_step + (count/file_counts) * one_step / 2
+                        ))
+                        try:
+                            ImageConverter.convert_color(file, file + '.png', "", "Output - sRGB")
+                        except RuntimeError as e:
+                            LOGGER.debug(e)
+                            try:
+                                ImageConverter.convert_image(file, file + '.png')
+                            except RuntimeError as e:  # not a good image
+                                LOGGER.debug(e)
+                                os.remove(file)
+                                sequence["duration"] = count
+                                break
+                        count += 1
+
+            sequence['path'] = os.path.basename(sequence['path']) + '.png'
 
         count = len(sounds)
         for i, sound in enumerate(sounds):

@@ -697,7 +697,7 @@ class SendToProdTracker(ProdTrackerAction):
 
         parameters["duration"] = duration
 
-        logger.info("Converting Video\nprogress:20")
+        logger.info("Make Video from image...\nprogress:45")
         try:
             ConvertVideo.convert_multi_sequences(
                 sources_info, movie_path, movie_format,

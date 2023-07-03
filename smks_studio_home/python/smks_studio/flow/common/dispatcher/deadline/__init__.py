@@ -654,7 +654,7 @@ class Deadline(Dispatcher):
 
         if "ERROR:" in out.rsplit('\n', 1)[-1]:
             return self.RENDER_STATUS.ERROR, out
-        return self.RENDER_STATUS.TO_CHECK, out
+        return self.RENDER_STATUS.TO_CHECK, out.split("OUTPUT:", 1)[-1]
 
     def get_job_info(self, job_id):
         from smks_studio.flow.common.dispatcher.deadline.deadline_command import (

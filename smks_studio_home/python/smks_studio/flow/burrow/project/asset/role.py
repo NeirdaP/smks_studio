@@ -39,4 +39,4 @@ class AssetRoleValue(flow.values.ChoiceValue):
         # get_settings = find_attr_in_parents(self._parent, "get_settings")
         settings = self.root().project().settings
         asset_settings = settings.find_child_of_type(AssetSettingsByRole)
-        return getattr(asset_settings, self.get())
+        return getattr(asset_settings, self.get().lower())

@@ -193,7 +193,7 @@ class SmksWindowManager(MainWindowManager):
             if not dialog.isVisible():
                 dialog.deleteLater()
                 del self.dialogs[dialog_id]
-        if not self.progress_dialog.isVisible():
+        if self.progress_dialog and not self.progress_dialog.isVisible():
             self.progress_dialog.deleteLater()
             self.progress_dialog = None
 

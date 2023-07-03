@@ -334,7 +334,9 @@ class VersaSystem(VersioningSystem):
         file = file.path()
         return list(reversed([
             entry[0] for entry in self.send_command("versions \"%s\"" % file)
-            if entry[0].startswith('V')
+            if entry[0] not in (
+                self.get_valid_version(), self.get_head_version(), self.get_work_version()
+            )
         ]))
 
     def is_unnamed_version(self, revision_id):
