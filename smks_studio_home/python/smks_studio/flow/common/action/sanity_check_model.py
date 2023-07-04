@@ -181,10 +181,8 @@ def display_list(list_of_items):
     """
     Transform list in str
     """
-    result = ""
-    for item in list_of_items:
-        result = result + "- " + str(item) + "\n"
-    return result
+    list_of_items = [str(item) for item in list_of_items]
+    return " - " + "\n - ".join(list_of_items)
 
 
 def get_set_output_content(set_list: SetList, mode: str = "shapes", ) -> list:
