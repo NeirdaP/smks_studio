@@ -248,11 +248,7 @@ def is_a_mesh(name):
     """
     Check if name corresponding to a mesh
     """
-    all_mesh = cmds.ls(type="mesh")
-    for mesh in all_mesh:
-        if name == mesh:
-            return True
-    return False
+    return len(cmds.ls(name, type="mesh")) > 0
 
 
 def sets_output_content_fnc(set_list):
