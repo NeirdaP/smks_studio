@@ -452,7 +452,7 @@ class MayaModWork(MayaWork):
         """
         Return mandatory set name for Mod
         """
-        return self.asset.get_mod_output_set_name()
+        return [self.asset.get_mod_output_set_name()]
 
     def optional_sets(self):
         """

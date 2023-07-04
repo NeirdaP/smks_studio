@@ -156,7 +156,8 @@ def filtered_check_list(sanity_checks_for_section):
     for check_type in to_check:
         list_sanity = []
         for index in range(len(to_check[check_type])):
-            sanity_check = {k: v for k, v in to_check[check_type][index].items() if k in sanity_checks_for_section}
+            sanity_check = {k: v for k, v in to_check[check_type][index].items() if
+                            k in sanity_checks_for_section}
             if len(sanity_check) > 0:
                 list_sanity.append(sanity_check)
                 if len(list_sanity) > 0:
@@ -180,31 +181,24 @@ def display_list(list_of_items):
     """
     Transform list in str
     """
-    result = ""
-    for item in list_of_items:
-        result = result + "- " + str(item) + "\n"
-    return result
+    list_of_items = [str(item) for item in list_of_items]
+    return " - " + "\n - ".join(list_of_items)
 
 
 def get_set_output_content(set_list: SetList, mode: str = "shapes", ) -> list:
     """
     Return all the objects or shapes that are present in the mandatory set output.
     """
-    result = None
     selection_set = cmds.ls(set_list.mandatory_set, sets=True)
 
-    shapes = utils.get_shapes(utils.list_set_content(selection_set))
-    transforms = utils.get_shapes_transforms(shapes)
-
     if selection_set:
+        shapes = utils.get_shapes(utils.list_set_content(selection_set))
         if mode == "transforms":
-            result = transforms
+            return utils.get_shapes_transforms(shapes)
         elif mode == "shapes":
-            result = shapes
+            return shapes
     else:
-        result = ["Error"]
-
-    return result
+        return ["Error"]
 
 
 def get_optional_set_output_content(set_list, mode: str = "shapes", ) -> list:
@@ -472,8 +466,10 @@ def shapes_names_fnc(set_list):
         transform_to_shape = "{}Shape".format(transform)
         if transform not in store_transforms:
             if short_name_shapes[short_name_transforms.index(transform)] != transform_to_shape:
-                if cmds.listConnections(obj_in_set[short_name_transforms.index(transform)], connections=True) \
-                        and cmds.ls(obj_in_set[short_name_transforms.index(transform)], noIntermediate=True):
+                if cmds.listConnections(obj_in_set[short_name_transforms.index(transform)],
+                                        connections=True) \
+                        and cmds.ls(obj_in_set[short_name_transforms.index(transform)],
+                                    noIntermediate=True):
                     different.append(obj_in_set[short_name_transforms.index(transform)])
 
             store_transforms.append(transform)
@@ -820,7 +816,8 @@ def root_group_fnc(set_list):
             if root_group_name in roots:
                 if set_list.task_name == "Rig":
                     if len(roots) != 1:
-                        result = "Warning !\n\n{} isn't the only root group.".format(root_group_name)
+                        result = "Warning !\n\n{} isn't the only root group.".format(
+                            root_group_name)
                     else:
                         result = "Valid !\n\n{} is the only root group.".format(root_group_name)
                 else:
@@ -946,7 +943,8 @@ def check_uv_bounds_fnc(set_list):
                     result.append(mesh)
                     break
                 else:
-                    if int(u_array[index]) is not int(u_array[0]) or int(v_array[index]) is not int(v_array[0]):
+                    if int(u_array[index]) is not int(u_array[0]) or int(v_array[index]) is not int(
+                            v_array[0]):
                         print("UV of" + mesh + " are out of UDIM bounds")
                         result.append(mesh)
                         break
@@ -1023,7 +1021,8 @@ def reference_mod_shadding_fnc(set_list):
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
     result_logger = "Valid !\n\nAll input references have a parent."
     # retrieve useful references
-    filter_ref = maya_utils.get_reference_of(maya_utils.filter_set_content(set_list.mandatory_set[0]))
+    filter_ref = maya_utils.get_reference_of(
+        maya_utils.filter_set_content(set_list.mandatory_set[0]))
     references = []
     inputs = []
     for item in set_list.inputs:
