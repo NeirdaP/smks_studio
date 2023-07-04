@@ -5,7 +5,6 @@ import pymel.core as pm
 import maya.OpenMaya as om
 import maya.mel as mel
 from smks_studio.flow.common.dcc_scripts.maya import utils
-from pprint import pprint
 
 
 def singleton(class_):
