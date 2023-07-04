@@ -399,7 +399,7 @@ class MayaFacialWork(MayaRigWork):
         """
         Return mandatory set name for Rig
         """
-        return self.asset.get_bake_output_set_name()
+        return [self.asset.get_bake_output_set_name()]
 
     def optional_sets(self):
         """

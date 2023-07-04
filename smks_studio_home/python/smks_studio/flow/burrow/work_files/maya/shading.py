@@ -203,7 +203,7 @@ class MayaShadingWork(MayaWork):
         """
         Return mandatory set name for Shading
         """
-        return self.asset.get_render_actor_set_name()
+        return [self.asset.get_render_actor_set_name()]
 
     def optional_sets(self):
         """
