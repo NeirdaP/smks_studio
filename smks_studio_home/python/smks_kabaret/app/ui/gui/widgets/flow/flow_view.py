@@ -249,7 +249,7 @@ class SmksDialogPage(SmksFlowPage):
             result = self.session.cmds.Flow.call(action_oid, method_name, [button_text], dict())
         except Exception as e:
             import traceback
-            print(traceback)
+            traceback.print_exc()
             logging.getLogger("kabaret.smks_studio.action").error(str(e))
             return
         result = result or {}

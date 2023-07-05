@@ -818,16 +818,10 @@ class SanityChecksAction(SmksAction):
     _task = flow.Parent(4)
 
     def __init__(self, parent, name):
-        super().__init__(parent, name)
-        from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
-        from smks_studio.flow.common.action import sanity_check_model as SCModel
-        self.maya_window = find_main_window()
-        self.to_check = SCModel.filtered_check_list(self._work.get_sanity_check())
-        self.set_list = SCModel.SetList(self._work.mandatory_sets(),
-                                        self._work.optional_sets(),
-                                        self._work.root_group(),
-                                        self._task.inputs.mapped_items(),
-                                        self._work.get_task().name())
+        super(SanityChecksAction, self).__init__(parent, name)
+        self.maya_window = None
+        self.to_check = None
+        self.set_list = None
         self.sanity_ui = None
 
     def reset(self):
@@ -840,7 +834,17 @@ class SanityChecksAction(SmksAction):
             self.sanity_ui.check()
 
     def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
+        from smks_studio.flow.common.action import sanity_check_model as SCModel
         from smks_studio.flow.common.action import sanity_check_view as SCView
+
+        self.maya_window = find_main_window()
+        self.to_check = SCModel.filtered_check_list(self._work.get_sanity_check())
+        self.set_list = SCModel.SetList(self._work.mandatory_sets(),
+                                        self._work.optional_sets(),
+                                        self._work.root_group(),
+                                        self._task.inputs.mapped_items(),
+                                        self._work.get_task().name())
 
         self.sanity_ui = SCView.SanityUI(self.to_check, self.set_list, self.maya_window)
         self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
