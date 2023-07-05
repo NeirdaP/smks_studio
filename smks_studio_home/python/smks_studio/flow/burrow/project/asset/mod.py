@@ -446,6 +446,7 @@ class MayaModWork(MayaWork):
                 "Intermediate Shapes",
                 # "Ghost Shapes",
                 "UVs Exists",
+                "UVs Cross UDIM",
                 "Overlapping UV"]
 
     def mandatory_sets(self):
