@@ -188,3 +188,29 @@ class MayaShadingWork(MayaWork):
     def on_validate(self, file):
         super(MayaShadingWork, self).on_validate(file)
         return dict(next_action=self.dispatcher.submit.oid())
+
+    def get_sanity_check(self):
+        """
+        List of all sanity check for Shadding
+        """
+        return ["Sets Output",
+                "Sets Output Content",
+                "Homonyms",
+                "Root Group",
+                "Reference Mod"]
+
+    def mandatory_sets(self):
+        """
+        Return mandatory set name for Shading
+        """
+        return [self.asset.get_render_actor_set_name()]
+
+    def optional_sets(self):
+        """
+        Return optional set name for Shading
+        """
+        # return [self.asset.get_bifrost_actor_set_name(), self.asset.get_substance_output_set_name()]
+        return ""
+
+    def root_group(self):
+        return "shad_root_grp"

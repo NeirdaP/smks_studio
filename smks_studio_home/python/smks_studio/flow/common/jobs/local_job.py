@@ -167,7 +167,9 @@ class LocalJob(SmksObject):
     user = flow.Param().ui(editable=False)
     status = flow.Param(WAIT_STATUS).ui(editable=False)
     progress = flow.Param(0).ui(editor='percent').ui(editable=False)
+    sub_progress = flow.Param(0).ui(editor="percent").ui(editable=False)
     message = flow.Param('').ui(editor='textarea', wrap=False).ui(editable=False)
+    sub_message = flow.Param('').ui(editor='textarea', wrap=False).ui(editable=False)
     warnings = flow.OrderedStringSetParam()
     host = flow.Param('').ui(editable=False)
     pid = flow.Param(0).ui(editable=False)
@@ -324,25 +326,44 @@ class LocalJob(SmksObject):
         self.warnings.add(message, 0)
         self.message.set(message)
 
-    def set_progress(self, step, nb_step, message):
-        '''
-        This will be called by the worker to show the progression.
-        '''
+    def _update_progress(self):
         import getpass
         import json
 
+        self.root().session().publish(message=json.dumps(dict(
+            user=getpass.getuser(),
+            namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
+            content="{}\nprogress:{}".format(
+                self.message.get() + self.sub_message.get(),
+                self.progress.get() + self.sub_progress.get()
+            )
+        )))
+
+    def set_progress(self, step, nb_step, message):
+        """
+        This will be called by the worker to show the progression.
+        """
         if self.should_stop():
             raise AbortedError(self)
 
         self.status.set(self.WIP_STATUS)
-        self.message.set('%s/%s %s' % (step, nb_step, message))
+        self.message.set("{}/{} {}".format(step, nb_step, message))
         progress = (step * 100.0) / nb_step
         self.progress.set(progress)
-        self.root().session().publish(message=json.dumps(dict(
-            user=getpass.getuser(),
-            namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
-            content="%s\nprogress:%r" % (message, progress)
-        )))
+        self._update_progress()
+
+    def set_sub_progress(self, step, nb_step, message):
+        """
+        This will be called by the worker to show the sub progression.
+        """
+
+        if self.should_stop():
+            raise self.AbortedError(self)
+        self.status.set(self.WIP_STATUS)
+        self.sub_message.set("{}/{} {}".format(step, nb_step, message))
+        progress = (step * 100.0) / nb_step
+        self.sub_progress.set(progress)
+        self._update_progress()
 
     def watch_progress(self, worker, progression, message):
         """

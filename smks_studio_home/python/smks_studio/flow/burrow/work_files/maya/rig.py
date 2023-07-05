@@ -6,7 +6,7 @@ from kabaret import flow
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import AddToPosingOutputAction, AddToAdditionalOutputAction, \
     RemoveFromPosingOutputAction, RemoveFromAdditionalOutput, AddToBakeOutputAction, RemoveFromBakeOutputAction, \
-    MayaWorkContext, SanityChecksRigAction, ShapeRenamer
+    MayaWorkContext, SanityChecksRigAction, ShapeRenamer, SanityChecksAction
 
 
 class MayaRigContext(MayaWorkContext):
@@ -59,5 +59,32 @@ class MayaRigWork(MayaWork):
         group = ("rig_root_grp", "msh_grp")
         return maya_utils.make_transforms("|".join(group))
 
+    def get_sanity_check(self):
+        """
+        List of all sanity check for Rig
+        """
+        return ["Sets Output",
+                "Sets Output Content",
+                "Bake Output Content",
+                "Root Group",
+                "Homonyms",
+                # "Hierarchy",
+                "Controllers",
+                "Rotate Order",
+                "Reference Mod"]
 
+    def mandatory_sets(self):
+        """
+        Return mandatory set name for Rig
+        """
+        return [self.asset.get_bake_output_set_name()]
+
+    def optional_sets(self):
+        """
+        Return optional set name for Rig
+        """
+        return [self.asset.get_posing_output_set_name(), self.asset.get_additional_output_set_name()]
+
+    def root_group(self):
+        return "rig_root_grp"
 

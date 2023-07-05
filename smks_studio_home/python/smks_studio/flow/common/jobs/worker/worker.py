@@ -249,9 +249,14 @@ class WorkerSession(KabaretSession):
         # self.job.show_warning(message)
 
     def set_progress(self, step, nb_step, message):
-        self.logger.info('PROGRESS: %s/%s %s' % (step, nb_step, message))
+        self.logger.info("PROGRESS: {}/{} {}".format(step, nb_step, message))
         if self.job:
             self.job.set_progress(step, nb_step, message)
+
+    def set_sub_progress(self, step, nb_step, message):
+        self.logger.info("PROGRESS: {}/{} {}".format(step, nb_step, message))
+        if self.job:
+            self.job.set_sub_progress(step, nb_step, message)
 
     def log_error(self, message, *args, **kwargs):
         self.logger.error(message)  # logger is connected to worker.warning, skip it to avoid double calls
