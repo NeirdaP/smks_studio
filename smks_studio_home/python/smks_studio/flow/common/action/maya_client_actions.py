@@ -795,8 +795,10 @@ class MayaSupaSaveClientAction(SupaSaveClientAction):
     make_thumbnail = flow.BoolParam(False).ui(tooltip="Take an auto snapshot from viewport")
 
     def _save_before_publish(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        maya_utils.save_scene()
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
+        modifications = maya_utils.cmds.dgmodified() or []
+        if modifications and len(modifications) > 1:
+            maya_utils.save_scene()
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils

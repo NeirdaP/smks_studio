@@ -1,5 +1,6 @@
 import os.path
 import threading
+import time
 
 from kabaret import flow
 from smks_kabaret.flow import SmksConnection, indexed_relation, SmksAction, SmksMap, SmksRelative
@@ -227,8 +228,10 @@ class CreateTurnAction(SmksAction):
         return self._task
 
     def _save_before_turn(self):
-        from smks_studio.flow.common.dcc_scripts.maya.utils import save_scene
-        save_scene()
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
+        modifications = maya_utils.cmds.dgmodified() or []
+        if modifications and len(modifications) > 1:
+            maya_utils.save_scene()
 
     def get_buttons(self):
         super(CreateTurnAction, self).get_buttons()
@@ -252,23 +255,30 @@ class CreateTurnAction(SmksAction):
         if relation is CreateTurnAction.sequence_settings:
             return self.get_turn().submit_group.submit.sequence_settings.oid()
 
-    def wait_n_submit(self, button=""):
-        if not self._current_job:
-            return
+    def init_n_submit(self, button=""):
+        time.sleep(2)
 
         turn = self._task.turns.get_mapped("intern")
+        update = os.path.isfile(turn.file_path()) and not self.override_existing.get()
+        self._current_job = turn.initialize(update=update, force=True)
+        self._current_job.do_publish.set(True)
 
         self._current_job.wait(timeout=-1 if not os.path.isfile(turn.file_path()) else 12)
 
         if button == self.CREATE_N_OPEN:
             turn.file.maya_edit.run(turn.file.maya_edit.OK)
+            self.logger.info(
+                "Turn has been successfully created, opening Maya..."
+            )
         if button == self.CREATE_N_SUBMIT:
             self._current_job.wait(timeout=10)
             self.submit_group.submit.run(self.submit_group.submit.OK)
             self.logger.info(
-                "Turn has been successfully created, the submission is running, you can open the scene to check"
-                             "\naction_oid:{}".format(
-                turn.file.maya_edit.oid())
+                "Turn has been successfully created, the submission is running, "
+                "you can open the scene to check"
+                "\naction_oid:{}".format(
+                    turn.file.maya_edit.oid()
+                )
             )
 
     def run(self, button):
@@ -281,9 +291,7 @@ class CreateTurnAction(SmksAction):
         turn.render_set.set(self.render_set.get_render_set())
         turn.main_source.set(self._mod)
         turn.filling_score.set(self.filling_score.get())
-        update = os.path.isfile(turn.file_path()) and not self.override_existing.get()
-        self._current_thread = threading.Thread(target=self.wait_n_submit, args=[button])
-        self._current_job = turn.initialize(update=update, force=True)
-        self._current_job.do_publish.set(True)
+
+        self._current_thread = threading.Thread(target=self.init_n_submit, args=[button])
         self._save_before_turn()
         self._current_thread.start()

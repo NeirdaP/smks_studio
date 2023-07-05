@@ -57,6 +57,8 @@ import datetime
 import logging
 import os
 import subprocess
+import sys
+
 import time
 
 import kabaret.flow as flow
@@ -190,6 +192,16 @@ class LocalJob(SmksObject):
     def __init__(self, parent, name):
         super(LocalJob, self).__init__(parent, name)
         self._process = None
+
+    @classmethod
+    def default_subprocess_options(cls):
+        popen_kwargs = dict()
+        if sys.platform == "win32":
+            # This hides the console window if pythonw.exe is used
+            startupinfo = subprocess.STARTUPINFO()
+            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            popen_kwargs["startupinfo"] = startupinfo
+        return popen_kwargs
 
     def title(self):
         from smks_studio.utils.python.string import titlelized
@@ -479,7 +491,12 @@ class LocalJob(SmksObject):
         logger.debug('### LocalJob Command Line ###\n' + subprocess.list2cmdline(command_args))
         logger.info("Running local job {}...\nprogress:0".format(os.path.basename(command_args[0])))
 
-        self._process = subprocess.Popen(command_args, shell=shell, env=env_dict)
+        process_kwargs = self.default_subprocess_options()
+        process_kwargs.update(dict(
+            shell=shell, env=env_dict
+        ))
+
+        self._process = subprocess.Popen(command_args, **process_kwargs)
         time.sleep(1.5)
 
         if self._process.poll() is not None:
