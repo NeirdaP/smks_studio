@@ -68,6 +68,19 @@ def tempory_context():
             raise e
 
 
+@contextlib.contextmanager
+def temporary_context():
+    """
+    Makes all instructions within the context (in the "with" instruction) temporary
+    --> It stores these instructions in an undo context and undo it at the end
+    """
+    cmds.undoInfo(stateWithoutFlush=False)
+    try:
+        yield
+    finally:
+        cmds.undoInfo(stateWithoutFlush=True)
+
+
 def remove_transforms(objects):
     for object in objects:
         for attr in AXES_TRANSFORM_ATTRS:
@@ -209,7 +222,6 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
 
 
 def scale_objects(objects, scale):
-
     objects = cmds.ls(objects, type="transform")
     for obj in objects:
 
@@ -2267,8 +2279,8 @@ def conform_objects_names(messager=None):
 
 def get_relatives(o):
     return (cmds.listRelatives(o, p=True, f=True) or []) + \
-           (cmds.listRelatives(o, allDescendents=True, f=True) or []) + \
-           (cmds.listRelatives(o, shapes=True, f=True) or [])
+        (cmds.listRelatives(o, allDescendents=True, f=True) or []) + \
+        (cmds.listRelatives(o, shapes=True, f=True) or [])
 
 
 def move_to_matrix_position(asset, translateValues, rotateValues, scaleValues):

@@ -220,7 +220,6 @@ class MayaContextForRevision(MayaContext):
 
 
 class ShotMayaVersionHistoryEntry(VersionHistoryEntry):
-
     _file = flow.Parent(3)
     _maya_context = flow.Child(MayaContextForRevision)
 
@@ -493,7 +492,8 @@ class MayaWork(Work):
             if isinstance(product, (MayaSetActorAnimBaked, MayaSetActorGPUBaked)):
                 set_baked = product._parent
                 set_asset = product._parent.asset_from.get()
-                group = ("ASSETS", set_asset.ASSET_SHORT_TYPE, set_asset.name(), "{}_grp".format(set_baked.namespace.get()))
+                group = (
+                "ASSETS", set_asset.ASSET_SHORT_TYPE, set_asset.name(), "{}_grp".format(set_baked.namespace.get()))
             elif isinstance(product, AssetRef):
                 return self.make_parent_object_from_actor_input(product.ref.get())
             else:
@@ -552,7 +552,6 @@ class MayaWork(Work):
                     )
                     new_objects = cmds.ls(new_nodes)
                     if ext in ('.abc', '.fbx'):
-
                         maya_utils.apply_pipeline_scale(new_objects, ext,
                                                         input.export_origin.get(),
                                                         input.scale_info.get())
@@ -664,6 +663,44 @@ class MayaWork(Work):
 
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()
+
+    def get_sanity_check(self):
+        """
+        List of all sanity check
+        """
+        return ["Sets Output",
+                "Sets Output Content",
+                "Bake Output Content",
+                "Homonyms",
+                "Shapes Names",
+                "Root Group",
+                # "Hierarchy",
+                "Triangles",
+                "Ngons",
+                "Stars",
+                "Intermediate Shapes",
+                # "Ghost Shapes",
+                "UVs Exists",
+                "UVs Cross UDIM",
+                "Overlapping UV",
+                "Controllers",
+                "Rotate Order",
+                "Reference Mod"]
+
+    def mandatory_sets(self):
+        """
+        Return mandatory set name
+        """
+        pass
+
+    def optional_sets(self):
+        """
+        Return optional set name
+        """
+        pass
+
+    def root_group(self):
+        return ""
 
 
 class MayaBinaryWork(MayaWork):
