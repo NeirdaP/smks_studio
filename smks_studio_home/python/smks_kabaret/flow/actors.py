@@ -567,7 +567,7 @@ class CreateBurrowProjectAction(CreateProjectAction):
                 "from the \"Template3D\" project"
     )
 
-    maya_version = flow.Param("Version 2022").ui(
+    maya_version = flow.Param("2022").ui(
         tooltip="Define the Maya version"
     )
 
@@ -655,11 +655,10 @@ class CreateBurrowProjectAction(CreateProjectAction):
             project.initialize_project()
         if self.initialize_kitsu.get():
             project.admin.production_tracker.init_default_kitsu_project()
-        for env in project.environments.environments.mapped_items():
-            if env.ICON == "Maya":
-                env.get_environment("Maya").version = self.maya_version
-            if env.ICON == "Nuke":
-                env.get_environment("Maya").version = self.nuke_version
+        env_maya = self.root().project().get_environment('Maya')
+        env_maya.version.set(self.maya_version)
+        env_maya = self.root().project().get_environment('Nuke')
+        env_maya.version.set(self.nuke_version)
         project.get_settings().image.frame_rate.set(self.frame_rate.get())
         project.get_settings().image.width.set(self.width.get())
         project.get_settings().image.height.set(self.height.get())
