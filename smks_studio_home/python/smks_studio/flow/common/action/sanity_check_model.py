@@ -235,15 +235,16 @@ def sets_output_fnc(set_list):
     """
     Check for existing sets output.
     """
-    set_output_name = set_list.mandatory_set
+    set_output_name = set_list.mandatory_set[0]
     set_output = cmds.ls(set_output_name)
 
     if set_output:
         return "Valid !\n\nSet output '{set}' exists.".format(
-            set=str(set_output).strip("[]'")
+            set=str(set_output_name).strip("[]'")
         )
     else:
-        return "Blocking !\n\nSet output doesn't exists."
+        return "Blocking !\n\nSet output '{set}' doesn't exists.".format(
+            set=str(set_output_name).strip("[]'"))
 
 
 def is_a_mesh(name):
