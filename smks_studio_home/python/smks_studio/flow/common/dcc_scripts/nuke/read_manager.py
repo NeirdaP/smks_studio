@@ -638,9 +638,7 @@ class ReadManagerPanel(QtWidgets.QWidget):
 
     def set_valid_all(self):
         for count in range(1,self.tree.topLevelItemCount()):
-            print(count)
             item = self.tree.topLevelItem(count)
-            print(item.text(0))
             versions = item.list_versions()
             if 'VALID' in versions:
                 item.set_item('VALID')
