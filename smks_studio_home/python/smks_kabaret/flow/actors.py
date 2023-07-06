@@ -604,47 +604,6 @@ class CreateBurrowProjectAction(CreateProjectAction):
         flow = self.root().flow_actor
         return flow.get_project_root(self.project_name.get()).project()
 
-    def _add_new_asset(self, project):
-        """
-        Create and add a test asset with mod, rig and shading tasks
-        """
-        from smks_studio.flow.burrow.project.asset.role import AssetRoleSettings
-        from smks_studio.flow.burrow.project.asset import PropTask
-        from smks_studio.flow.burrow.project.asset import ModTask
-        from smks_studio.flow.burrow.project.asset import RigTask
-        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
-        #init new test asset
-        project.assets.add_task.task_type.set(PropTask.TYPENAME)
-        project.assets.add_task.task_name.set("zzAssetDev")
-        project.assets.add_task.role.set(list(AssetRoleSettings.keys())[0])
-        project.assets.add_task.connect_to_prod_tracker.set(False)
-        project.assets.add_task.run(project.assets.add_task.OK)
-        #add tasks to the new asset
-        asset = project.assets.get_mapped("zzAssetDev")
-        asset.get_task_of_type(task_type=ModTask, create=True)
-        asset.get_task_of_type(task_type=RigTask, create=True)
-        asset.get_task_of_type(task_type=MayaShadingTask, create=True)
-
-    def _add_new_shot(self, project):
-        """
-        Create and add a test film with a sequence and a shot
-        """
-        from smks_studio.flow.burrow.project.shot.film import FilmTypeChoice
-        #init new test film
-        project.films.create_film.film_type.set(FilmTypeChoice.DEFAULT)
-        project.films.create_film.film_name.set("zzFilmDev")
-        project.films.create_film.run(project.films.create_film.OK)
-        # init new sequence
-        film = project.films.get_mapped("zzFilmDev")
-        film.sequences.create_sequence.sequence_name.set("SEQ001")
-        film.sequences.create_sequence.connect_to_prod_tracker.set(False)
-        film.sequences.create_sequence.run(film.sequences.create_sequence.OK)
-        # init new shot
-        sequence = film.sequences.get_mapped("SEQ001")
-        sequence.shots.add_task.task_name.set("SH0010")
-        sequence.shots.add_task.connect_to_prod_tracker.set(False)
-        sequence.shots.add_task.run(sequence.shots.add_task.OK)
-
     def _init_process(self, project):
         # Initialize with the values given by the user
         logger = logging.getLogger("kabaret.smks_studio.project")
@@ -655,28 +614,26 @@ class CreateBurrowProjectAction(CreateProjectAction):
             project.initialize_project()
         if self.initialize_kitsu.get():
             project.admin.production_tracker.init_default_kitsu_project()
-        env_maya = self.root().project().get_environment('Maya')
-        env_maya.version.set(self.maya_version)
-        env_maya = self.root().project().get_environment('Nuke')
-        env_maya.version.set(self.nuke_version)
+        env_maya = project.get_environment('Maya')
+        env_maya.version.set(self.maya_version.get())
+        env_nuke = project.get_environment('Nuke')
+        env_nuke.version.set(self.nuke_version.get())
         project.get_settings().image.frame_rate.set(self.frame_rate.get())
         project.get_settings().image.width.set(self.width.get())
         project.get_settings().image.height.set(self.height.get())
-        logger.info("Creation new asset\nprogress:80")
-        self._add_new_asset(project)
-        logger.info("Creation new asset\nprogress:90")
-        self._add_new_shot(project)
+        project.unit_test()
         logger.info("End of initialization\nprogress:100")
         # Define the user as project user
         try:
-            current_user = self.root().session().cmds.Flow.current_user()
-            self.root().session().cmds.Flow.assign_user_project(
+            # self.root().Home.home_settings.thumbnail.set(self.thumbnail.get())
+            # 'HomeSettings' object has no attribute 'thumbnail'
+            current_user = project.get_session().cmds.Flow.current_user()
+            project.get_session().cmds.Flow.assign_user_project(
                 current_user['name'], self._project.name()
             )
-            flow_cmds = self.root().session().cmds.Flow
-            project_name = project.name()
-            flow_cmds.update_project_info(project_name, dict(settings=dict(thumbnail=self.thumbnail.get())))
         except AttributeError:
+            import traceback
+            traceback.print_exc()
             return False
 
     def get_buttons(self):

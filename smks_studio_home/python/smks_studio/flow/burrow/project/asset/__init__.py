@@ -1001,3 +1001,23 @@ class Assets(Tasks):
                     if result:
                         return result
         return None
+
+    def unit_test(self):
+        """
+        Should be implemented in subclasses to check the efficiency of the object
+        """
+        from smks_studio.flow.burrow.project.asset.role import AssetRoleSettings
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
+        logger = logging.getLogger("kabaret.smks_studio.project")
+        logger.info("Creation new asset\nprogress:70")
+        # init new test asset
+        self.add_task.task_type.set(PropTask.TYPENAME)
+        self.add_task.task_name.set("zzAssetDev")
+        self.add_task.role.set(list(AssetRoleSettings.keys())[0])
+        self.add_task.connect_to_prod_tracker.set(False)
+        self.add_task.run(self.add_task.OK)
+        # add tasks to the new asset
+        asset = self.get_mapped("zzAssetDev")
+        asset.get_task_of_type(task_type=ModTask, create=True)
+        asset.get_task_of_type(task_type=RigTask, create=True)
+        asset.get_task_of_type(task_type=MayaShadingTask, create=True)

@@ -29,16 +29,18 @@ class GlobalSettings(SmksObject):
     """
     ICON = "settings"
 
-    use_one_cam_per_sequence = flow.BoolParam(True).ui(tooltip="When this param is activated, the layout will"
-                                                               " be initialized with one camera. ")
+    use_one_cam_per_sequence = flow.BoolParam(True).ui(
+        tooltip="When this param is activated, the layout will"
+                " be initialized with one camera. ")
     shots_start_frame = flow.Param(1001)
     bake_start_frame = flow.Param(None)
     bake_samples = flow.Param(1)
     simulation_preroll = flow.Param(101)
 
     auto_validate_bake = flow.BoolParam(True)
-    init_filmic_colorspace = flow.BoolParam(True).ui(tooltip="When this param is activated, the compositing will"
-                                                             " be initialized with filmic colorspace")
+    init_filmic_colorspace = flow.BoolParam(True).ui(
+        tooltip="When this param is activated, the compositing will"
+                " be initialized with filmic colorspace")
 
     def reset(self):
         self.shots_start_frame.set(None)
@@ -80,7 +82,6 @@ class SyncFilmsFromProdTracker(ProdTrackerAction):
     update_castings = flow.BoolParam(False)
     update_tasks_status = flow.BoolParam(False)
 
-
     DEFAULT_MESSAGE = "Are you sure to synchronize films from the production tracker ?"
     OK = "Synchronize"
 
@@ -92,9 +93,9 @@ class SyncFilmsFromProdTracker(ProdTrackerAction):
         return True
 
     def get_buttons(self):
-        #if self.running.get():
-            #self.message.set("Synchronizing is currently running")
-           # return [self.CANCEL]
+        # if self.running.get():
+        # self.message.set("Synchronizing is currently running")
+        # return [self.CANCEL]
         return super(SyncFilmsFromProdTracker, self).get_buttons()
 
     def synchronize(self, prod_tracker_shots):
@@ -132,7 +133,8 @@ class SyncFilmsFromProdTracker(ProdTrackerAction):
 
             else:
                 sequences = self._films.get_mapped(film_name).sequences
-                sequence_already_exists = [sequence.name().title() for sequence in sequences.mapped_items()]
+                sequence_already_exists = [sequence.name().title() for sequence in
+                                           sequences.mapped_items()]
                 if not sequence_name in sequence_already_exists:
                     is_missing = True
                     sequences.add(sequence_name)
@@ -183,7 +185,6 @@ class SyncFilmsFromProdTracker(ProdTrackerAction):
 
 
 class FilmSettings(Settings):
-
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
     lighting_render = flow.Child(LightingRenderSettings)
     compo_render = flow.Child(CompoRenderSettings)
@@ -203,7 +204,6 @@ class FilmSettings(Settings):
 
 
 class Film(SmksObject, FolderMixin):
-
     ICON = 'sequence'
     FOLDER = ''
     project = flow.Parent(2)
@@ -271,7 +271,7 @@ class Film(SmksObject, FolderMixin):
                             "FilePath": pattern.replace('\\', '/'),
                             "ResolveFilePath": path.replace('\\', '/'),
                             "StartIndex": product[2], "EndIndex": product[3],
-                            "Duration": product[3]-product[2]
+                            "Duration": product[3] - product[2]
                         }
                         medias.append(media)
                     if medias:
@@ -295,7 +295,7 @@ class Film(SmksObject, FolderMixin):
             for clip in clips:
                 if clip["first"] > last_end + 1:
                     track.append(schema.Gap(
-                        duration=opentime.from_frames(clip["first"]-last_end, frame_rate)
+                        duration=opentime.from_frames(clip["first"] - last_end, frame_rate)
                     ))
                 elif clip["first"] < last_end:
                     continue  # make a new track
@@ -316,16 +316,17 @@ class Film(SmksObject, FolderMixin):
                 last_end = clip["last"]
 
         adapters.write_to_file(
-            timeline, r"E:\system\profiles\firegreen\Desktop\tmp\resolve\{}.aaf".format(self.name()),
+            timeline,
+            r"E:\system\profiles\firegreen\Desktop\tmp\resolve\{}.aaf".format(self.name()),
             use_empty_mob_ids=True
         )
         adapters.write_to_file(
-            timeline, r"E:\system\profiles\firegreen\Desktop\tmp\resolve\{}.fcpxml".format(self.name())
+            timeline,
+            r"E:\system\profiles\firegreen\Desktop\tmp\resolve\{}.fcpxml".format(self.name())
         )
 
 
 class FilmTypeChoice(flow.values.ChoiceValue):
-
     DEFAULT = "Normal"
     CHOICES = {
         DEFAULT: Film
@@ -343,7 +344,6 @@ class FilmTypeChoice(flow.values.ChoiceValue):
 
 
 class FilmChoice(flow.values.ChoiceValue):
-
     _films = flow.Parent(2)
 
     def choices(self):
@@ -368,15 +368,16 @@ class CreateFilmAction(SmksAction):
 
     global_settings = flow.Child(GlobalSettings)
 
-
     def get_buttons(self):
         from smks_kabaret.flow.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
-            if UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST):
+            if UserType.get_level_of(current_user['type']) < UserType.get_level_of(
+                    UserType.LEAD_ARTIST):
                 raise Exception()
         except Exception:
-            self.message.set("<font color='orange'><b>Please ask your lead before creating a film !</b></orange>")
+            self.message.set(
+                "<font color='orange'><b>Please ask your lead before creating a film !</b></orange>")
             return [self.OK, self.CANCEL]
         return [self.CANCEL, self.OK]
 
@@ -391,6 +392,11 @@ class CreateFilmAction(SmksAction):
             film.settings.global_settings.set_settings(self.global_settings)
             self.message.set('Film %r created.' % film_name)
             self._films.touch()
+
+    def unit_test(self):
+        self.film_type.set(FilmTypeChoice.DEFAULT)
+        self.film_name.set("zzFilmDev")
+        self.run(self.OK)
 
 
 class ChangeFilmTypeAction(flow.Action):
@@ -416,7 +422,6 @@ class ChangeFilmTypeAction(flow.Action):
 
 
 class Films(SmksMap, FolderMixin):
-
     ICON = 'sequence'
     FOLDER = 'FILMS'
     project = flow.Parent()
@@ -442,7 +447,8 @@ class Films(SmksMap, FolderMixin):
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
             return
-        if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST):
+        if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(
+                UserType.LEAD_ARTIST):
             return
 
         film_departments = (UserDepartments.ANIM, UserDepartments.LIGHTING, UserDepartments.FX)
@@ -450,3 +456,17 @@ class Films(SmksMap, FolderMixin):
 
     def path_basename(self):
         return super(Films, self).path_basename().upper()
+
+    def unit_test(self):
+        # init new test film
+        self.create_film.unit_test()
+        # init new sequence
+        film = self.get_mapped("zzFilmDev")
+        film.sequences.create_sequence.sequence_name.set("SEQ001")
+        film.sequences.create_sequence.connect_to_prod_tracker.set(False)
+        film.sequences.create_sequence.run(film.sequences.create_sequence.OK)
+        # init new shot
+        sequence = film.sequences.get_mapped("SEQ001")
+        sequence.shots.add_task.task_name.set("SH0010")
+        sequence.shots.add_task.connect_to_prod_tracker.set(False)
+        sequence.shots.add_task.run(sequence.shots.add_task.OK)
