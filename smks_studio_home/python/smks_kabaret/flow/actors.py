@@ -624,6 +624,7 @@ class CreateBurrowProjectAction(CreateProjectAction):
         project.get_settings().image.frame_rate.set(self.frame_rate.get())
         project.get_settings().image.width.set(self.width.get())
         project.get_settings().image.height.set(self.height.get())
+        project.admin.home_settings.thumbnail.set(self.thumbnail.get())
         project.unit_test()
         logger.info("End of initialization\nprogress:100")
         # Define the user as project user
@@ -632,8 +633,8 @@ class CreateBurrowProjectAction(CreateProjectAction):
             current_user = self.root().flow_actor.current_user().info()
             self.root().flow_actor.assign_user_project(current_user['name'], project_name)
 
-            # project.admin.home_settings.thumbnail.set(self.thumbnail.get())
-            # self._action.Home.projects_settings.mapped_type().thumbnail.set_value(self.thumbnail.get())
+            project_setting = self._action.Home.projects_settings.get_project_settings(project_name)
+            project_setting.thumbnail.set(self.thumbnail.get())
         except AttributeError:
             import traceback
             traceback.print_exc()
