@@ -14,7 +14,8 @@ from kabaret.app._actor import Actor
 from kabaret.app.actors.flow.actor import Flow, FlowCmds, Cmd
 from kabaret.app.actors.flow.actor import ProjectRoot
 from kabaret.app.actors.flow.generic_home_flow import AbstractHomeRoot
-from kabaret.app.actors.flow.generic_home_flow import ProjectsMap, CreateProjectAction, ProjectStatusChoiceValue
+from kabaret.app.actors.flow.generic_home_flow import ProjectsMap, CreateProjectAction, \
+    ProjectStatusChoiceValue
 from kabaret.app.actors.flow.utils import import_object
 from kabaret.flow import MemoryValueStore
 from kabaret.flow.object import Root
@@ -551,9 +552,11 @@ class CreateBurrowProjectAction(CreateProjectAction):
     It can also init Kitsu and Versa
     """
     _parent = flow.Parent()
+    _action = flow.Parent(2)
 
     project_type = flow.Param('smks_studio.flow.burrow.project.BurrowProject').ui(
-        editable=False, tooltip="The Project type, it define the workflow and the relations hierarchy"
+        editable=False,
+        tooltip="The Project type, it define the workflow and the relations hierarchy"
     )
     projects_store = flow.Param("M:/KABARET_PROJECTS").ui(
         tooltip="The root folder where projects are stored"
@@ -625,12 +628,12 @@ class CreateBurrowProjectAction(CreateProjectAction):
         logger.info("End of initialization\nprogress:100")
         # Define the user as project user
         try:
-            # self.root().Home.home_settings.thumbnail.set(self.thumbnail.get())
-            # 'HomeSettings' object has no attribute 'thumbnail'
-            current_user = project.get_session().cmds.Flow.current_user()
-            project.get_session().cmds.Flow.assign_user_project(
-                current_user['name'], self._project.name()
-            )
+            project_name = project.name()
+            current_user = self.root().flow_actor.current_user().info()
+            self.root().flow_actor.assign_user_project(current_user['name'], project_name)
+
+            # project.admin.home_settings.thumbnail.set(self.thumbnail.get())
+            # self._action.Home.projects_settings.mapped_type().thumbnail.set_value(self.thumbnail.get())
         except AttributeError:
             import traceback
             traceback.print_exc()
@@ -761,7 +764,8 @@ class SwitchDisplayAction(flow.Action):
         from smks_kabaret.flow.user import UserType
 
         current_user = self.root().flow_actor.current_user()
-        return UserType.get_level_of(current_user.type.get()) >= UserType.get_level_of(UserType.PROD)
+        return UserType.get_level_of(current_user.type.get()) >= UserType.get_level_of(
+            UserType.PROD)
 
     def needs_dialog(self):
         return False
@@ -780,7 +784,8 @@ class GoToUsersAction(flow.Action):
         from smks_kabaret.flow.user import UserType
 
         current_user = self.root().flow_actor.current_user()
-        return UserType.get_level_of(current_user.type.get()) >= UserType.get_level_of(UserType.PROD)
+        return UserType.get_level_of(current_user.type.get()) >= UserType.get_level_of(
+            UserType.PROD)
 
     def needs_dialog(self):
         return False
@@ -1134,7 +1139,8 @@ class SmksFlow(Flow):
             pass
         project_type_name = self.get_project_qualified_type_name(project_name)
         try:
-            ProjectType = import_object(project_type_name, reload_modules=reload_first, clear_linecache=reload_first)
+            ProjectType = import_object(project_type_name, reload_modules=reload_first,
+                                        clear_linecache=reload_first)
         except Exception as err:
             message = 'Could not create project %r: ' \
                       'unable to load the project class %r: %s' % (
