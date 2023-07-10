@@ -6,11 +6,6 @@ from kabaret.app.ui.gui.widgets.editors import editor_factory
 from kabaret.app.ui.gui.widgets.main_window import MainWindowManager, MainWindow
 from kabaret.app.ui.gui.styles import StylesManager
 
-from .editors.path_editor import PathEditor
-from .editors.smks_choice_editor import SmksChoiceEditor
-from .editors.smks_bool_editor import SmksBoolEditor
-from .editors.smks_python_value_editor import SmksPythonValueEditor
-
 from .subtitlebar import SmksTitleBar
 
 
@@ -32,6 +27,7 @@ class SmksMainWindow(MainWindow):
 
         self.setCentralWidget(self._middle_space)
         self.setStatusBar(self._status_bar)
+        self.setAttribute(QtCore.Qt.WA_QuitOnClose)
         # self._middle_space.setVisible(False)
 
     def resizeEvent(self, event):
@@ -59,6 +55,13 @@ class SmksWindowManager(MainWindowManager):
         return manager
 
     def __init__(self, session, main_window, embed_mode=False):
+        from .editors.path_editor import PathEditor
+        from .editors.smks_choice_editor import SmksChoiceEditor
+        from .editors.smks_multi_choice_editor import SmksMultiChoiceEditor
+        from .editors.smks_bool_editor import SmksBoolEditor
+        from .editors.smks_python_value_editor import SmksPythonValueEditor
+        from .editors.select_editor import SelectEditor
+
         super(SmksWindowManager, self).__init__(session, main_window, embed_mode)
         self._tbs = []
 
@@ -73,12 +76,15 @@ class SmksWindowManager(MainWindowManager):
 
         self.dialogs = dict()
         self.progress_dialog = None
+        self.secondary_process_dialogue = None
         self._messages = []
 
         editor_factory().register_editor_type(SmksPythonValueEditor)
         editor_factory().register_editor_type(PathEditor)
         editor_factory().register_editor_type(SmksChoiceEditor)
+        editor_factory().register_editor_type(SmksMultiChoiceEditor)
         editor_factory().register_editor_type(SmksBoolEditor)
+        editor_factory().register_editor_type(SelectEditor)
 
     def create_docked_view_dock(self, view, hidden=False, area=None):
         dock = super(SmksWindowManager, self).create_docked_view_dock(view, hidden, area)
@@ -89,34 +95,48 @@ class SmksWindowManager(MainWindowManager):
         return dock
 
     def make_message_box(self):
-        from qt_utils.message_box import MessageBox
+        from qt_utils.message_box import SmksMessageBox
 
-        dialog = MessageBox(self.main_window)
+        dialog = SmksMessageBox(self.main_window)
         dialog.setStandardButtons(QtWidgets.QMessageBox.Ok)
         StylesManager.get().apply_default_style(dialog)
         return dialog
 
-    def update_progress(self, id, progress, msg):
+    def update_progress(self, id, progress, msg, sub_progress=None):
         from smks_studio.gui.progress_bar import SmksProgressDialog
         if not self.progress_dialog:
             self.progress_dialog = SmksProgressDialog(self.main_window)
+            self.progress_dialog.setMaximumWidth(500)
             StylesManager.get().apply_default_style(self.progress_dialog)
+
         self.progress_dialog.add_progress_section(id)
 
         self.progress_dialog.set_progress(id, int(progress))
         self.progress_dialog.set_label_text(id, msg)
 
+        if sub_progress:
+            sub_id = id + "Sub"
+            self.progress_dialog.add_progress_section(sub_id)
+            self.progress_dialog.set_progress(sub_id, int(sub_progress))
+            self.progress_dialog.set_label_text(sub_id, msg)
+
         QtWidgets.QApplication.instance().processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
 
-    def message_box(self, msg, detail=None, progress=None, info_level=None, id="0"):
-        self._messages.append((msg, detail, progress, info_level, id))
+    def message_box(self, msg, detail=None, progress=None, sub_progress=None, info_level=None, id="0"):
+        self._messages.append((msg, detail, progress, sub_progress, info_level, id))
 
-    def _message_box(self, msg, detail=None, progress=None, info_level=None, id="0"):
+    def _message_box(self, msg, detail=None, progress=None, sub_progress=None, info_level=None, id="0"):
         from qtpy import QtWidgets
-        icon = self.level_to_icon[info_level]
+
+        try:
+            icon = self.level_to_icon[info_level]
+        except KeyError:
+            print("WARNING: cannot understand level:", info_level)
+            print(msg)
+            return 
 
         if progress is not None:
-            self.update_progress(id, int(progress), msg)
+            self.update_progress(id, progress, msg, sub_progress)
             dialog = self.progress_dialog
             if progress >= 100:
                 return None

@@ -62,6 +62,9 @@ class Set(EntityWithMontage):
         if not self.tasks.has_mapped_name(SetDressTask.TYPENAME):
             self.get_task_of_type(SetDressTask, create=True)
 
+    def get_casting(self):
+        return self.casting
+
     def get_task_order(self, task):
         return self.TASKS_ORDER.get(task.__class__, 50) + (
             1 if "confo" in task.name().lower() else 0
@@ -82,6 +85,7 @@ class Set(EntityWithMontage):
 
     def get_bksn_set_name(self):
         return "{}_BKSN".format(self.name())
+
 
 class AddSet(AddTask):
     ICON = "add"

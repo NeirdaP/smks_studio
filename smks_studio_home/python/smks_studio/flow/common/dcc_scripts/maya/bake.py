@@ -104,7 +104,7 @@ def export_alembic_cache(alembic_path, objects=None, set_names=None, progress_vi
 
     cmds.select(objects, replace=True)
 
-    utils.set_export_extra_attributes(objects)
+    # utils.set_export_extra_attributes(objects)
 
     if with_cams:
         cams = [cam for cam in cmds.ls(type='camera')

@@ -6,13 +6,16 @@ Also contains video player actions.
 import logging
 import os
 import platform
+import shutil
 import subprocess
 import tempfile
 import time
 from datetime import datetime
 
 from kabaret import flow
+from kabaret.app import resources
 
+from smks_studio.utils.file import is_image
 from .edit_action import EditAction
 
 
@@ -257,6 +260,7 @@ class ConversionParameters(flow.Object):
     audio_sampling_frequency = flow.Param("").ui(label="Audio Sampling (in Hz)")
     audio_bits_rate = flow.Param(0).ui(label="Audio bits rate (in Kbits/s)")
     double_audio = flow.BoolParam(False).ui(tooltip="Duplicate audio track")
+    exr_default_layer = flow.Param("").ui(placeholder="Ex: Diffuse")
 
     remove = flow.Child(RemoveConversionParameters)
 
@@ -274,7 +278,8 @@ class ConversionParameters(flow.Object):
             audio_sampling_frequency=self.audio_sampling_frequency.get(),
             output_audio_samples=self.output_audio_samples.get_samples(),
             audio_bits_rate=self.audio_bits_rate.get(),
-            double_audio=self.double_audio.get()
+            double_audio=self.double_audio.get(),
+            layer=self.exr_default_layer.get()
         )
 
 
@@ -374,28 +379,41 @@ class ConvertVideo(object):
         return 'start:' in output
 
     @classmethod
-    def get_placeholder_image(cls, resolution):
+    def get_placeholder_image(cls, resolution, input_id):
+        """
+        :param tuple[int, int] resolution:
+        :param str input_id:
+        """
         import tempfile
         from kabaret.app import resources
 
+        w, h = resolution
+        placeholder_dir = os.path.join(tempfile.gettempdir(), 'SMKS_PLACEHOLDER')
+        if not os.path.isdir(placeholder_dir):
+            os.makedirs(placeholder_dir)
+
         supa_logo = resources.get("icons.flow", "SUPAMONKS-LOGO_white-BGBlack")
+        supa_logo = supa_logo.rsplit(".", 1)[0] + ".png"
+        placeholder_file = os.path.join(placeholder_dir, '{}_{}_{}.png'.format(w, h, input_id))
 
         if sum(resolution) > 1:
-            placeholder_dir = os.path.join(tempfile.gettempdir(), 'SMKS_PLACEHOLDER')
-            if not os.path.isdir(placeholder_dir):
-                os.makedirs(placeholder_dir)
-            placeholder_file = os.path.join(placeholder_dir, '%s_%s.png' % resolution)
             if not os.path.isfile(placeholder_file):
                 try:
                     from qtpy import QtGui, QtCore
                 except ImportError:
                     pass
                 else:
-                    image = QtGui.QImage(supa_logo)
-                    image = image.scaled(resolution[0], resolution[1], QtCore.Qt.KeepAspectRatio)
+                    image = QtGui.QImage(w, h, QtGui.QImage.Format_RGBA8888)
+                    logo = QtGui.QImage(supa_logo)
+                    p = QtGui.QPainter(image)
+                    logo = logo.scaled(w, h, QtCore.Qt.KeepAspectRatio)
+                    x, y = (image.width() - logo.width()) / 2, (image.height() - logo.height()) / 2
+                    p.drawImage(max(0, x), max(0, y), logo)
+                    p.end()
                     image.save(placeholder_file)
-            return placeholder_file
-        return supa_logo
+        else:
+            shutil.copy2(supa_logo, placeholder_file)
+        return placeholder_file
 
     @classmethod
     def get_pattern_from_sequence_directory(cls, source_path):
@@ -422,8 +440,12 @@ class ConvertVideo(object):
                     # like %04d
                     pattern_base = pattern.split('%', 1)[0]
                 if file.startswith(pattern_base):
-                    frame = get_frame_id(file)
-                    start = min(start, frame) if start >= 0 else frame
+                    try:
+                        frame = get_frame_id(file)
+                    except ValueError as e:
+                        print(e)
+                    else:
+                        start = min(start, frame) if start >= 0 else frame
         return start, os.path.join(source_path, pattern)
 
     @classmethod
@@ -625,7 +647,7 @@ class ConvertVideo(object):
                            output_pixel_format="",
                            output_encode_mode="", video_bits_rate=0, output_audio_codec="", output_audio_samples="",
                            audio_sampling_frequency=0, audio_bits_rate=0, double_audio=False,
-                           crop_width=0, crop_height=0, verbose=False):
+                           crop_width=0, crop_height=0, layer="", verbose=False):
         """
         Build a list of command arguments (including the executable) to execute ffmpeg for
         converting a video or an images sequence with the given parameters
@@ -692,6 +714,13 @@ class ConvertVideo(object):
                 sound_file = cls.find_audio_file(source_path)
             source_path = os.path.join(source_path, pattern)
             args += ['-start_number', str(start_frame)]
+
+        if source_path.endswith('.exr'):
+            layer = layer or ''
+            args += ["-color_trc", "linear"]
+            args += ["-color_primaries", "bt709"]
+            args += ["-colorspace", "rgb"]
+            args += ['-layer', layer]
 
         args += ['-i', source_path]
         if range:
@@ -768,18 +797,14 @@ class ConvertVideo(object):
         return args
 
     @classmethod
-    def build_sequence_conversion_command_args(cls, pattern, start, destination_path,
-                                               output_video_format,
-                                               frame_rate, duration=0, resolution=(0, 0),
-                                               sound_file="", input_decode_mode="",
-                                               output_video_codec="",
-                                               output_pixel_format="",
-                                               output_encode_mode="", video_bits_rate=0,
-                                               output_audio_codec="", output_audio_samples="",
-                                               audio_sampling_frequency=0, audio_bits_rate=0,
-                                               double_audio=False, sounds=None, layer=None,
-                                               gamma=None, supa_burnin=None, burnin_logo=None,
-                                               verbose=False, working_directory=""):
+    def build_sequence_conversion_command_args(
+        cls, pattern, start, destination_path, output_video_format,
+        frame_rate, duration=0, resolution=(0, 0), sound_file="", input_decode_mode="",
+        output_video_codec="", output_pixel_format="", output_encode_mode="", video_bits_rate=0,
+        output_audio_codec="", output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
+        double_audio=False, sounds=None, layer=None, gamma=None, supa_burnin=None, burnin_logo=None,
+        verbose=False, working_directory=""
+    ):
         """
         Build a list of command arguments (including the executable) to execute ffmpeg for
         converting an images sequence with the given parameters
@@ -811,6 +836,10 @@ class ConvertVideo(object):
 
         directory = os.path.dirname(pattern)
 
+        video_output_name = ""
+        filter_complex = ""
+        audio_output_name = ""
+
         if not sounds:
             sounds = []
 
@@ -831,10 +860,13 @@ class ConvertVideo(object):
                 sound_file = os.path.relpath(sound_file, working_directory)
         args += ['-start_number', str(start)]
 
-        if gamma:
-            args += ['-gamma', str(gamma)]
-
-        if layer:
+        if pattern.endswith('.exr'):
+            # if gamma:
+            #     args += ['-gamma', str(gamma)]  # disable for now
+            layer = layer or ''
+            args += ["-color_trc", "linear"]
+            args += ["-color_primaries", "bt709"]
+            args += ["-colorspace", "rgb"]
             args += ['-layer', layer]
         input_id = 1
 
@@ -849,6 +881,7 @@ class ConvertVideo(object):
             burnin_logo = resources.get("icons.flow",
                                         "SUPAMONKS-LOGO_small.png")
             args += ['-i', burnin_logo]
+            filter_complex += "[{}]hue=s=1[logo]".format(input_id)  # just for naming
             input_id += 1
 
         if input_decode_mode:
@@ -868,61 +901,12 @@ class ConvertVideo(object):
             audios_ids.append(input_id)
             input_id += 1
 
-        video_output_name = ""
-        filter_complex = ""
-        audio_output_name = ""
-
-        if sounds:
-            nb_sounds = len(sounds)
-
-            audio_output_name = '[audio]'
-
-            for sound in sounds:
-                if "offset" in sound:
-                    offset = int(1000 * sound["offset"] / frame_rate)
-                else:
-                    offset = 0
-
-                source_start = 0
-                source_end = 0
-                if offset < 0:
-                    source_start = -sound["offset"]
-                    source_end = -sound["offset"]
-                    offset = 0
-
-                source_start = source_start + sound.get("source_start", 0)
-                start_timecode = frames_to_timecode(source_start, frame_rate)
-                if sum(start_timecode) > 1:
-                    args += ["-ss", str(source_start / frame_rate)]  # Start frame needs to be set before -i
-
-                args += ['-i', sound["path"]]
-
-                source_end = source_end + sound.get("source_end", 0)
-                end_timecode = frames_to_timecode(min(source_end - source_start, duration), frame_rate)
-                if sum(end_timecode) > 1:
-                    args += ["-t", str_timecode(end_timecode)]
-
-                filter_complex += "[{}:a]adelay={}|{}[a{}],".format(input_id, offset, offset, input_id)
-                audios_ids.append(input_id)
-                input_id += 1
-
-            audio_input_names = ''.join('[a{}]'.format(audio_id) for audio_id in audios_ids)
-            mixout = "{input}amix=inputs={nb_sounds}:duration=longest{output}," \
-                     "{output}volume={volume}{output}".format(input=audio_input_names,
-                                                              output=audio_output_name,
-                                                              nb_sounds=nb_sounds,
-                                                              volume=nb_sounds + 1)
-
-            filter_complex += mixout
-            maps += ['-metadata:s:a', 'language=fra']
-
         if supa_burnin:
             # We need to add the output name at the end of the Supa_burnin
             video_output_name = "[vid]"
             if filter_complex:
-                filter_complex += "," + supa_burnin + video_output_name
-            else:
-                filter_complex = supa_burnin + video_output_name
+                filter_complex += ";"
+            filter_complex = supa_burnin + video_output_name
 
         if filter_complex:
             maps += ['-filter_complex', filter_complex]
@@ -973,16 +957,17 @@ class ConvertVideo(object):
             os.makedirs(os.path.dirname(destination_path))
         except OSError:
             pass
+        print(args)
         return args
 
     @classmethod
     def build_multi_sequences_conversion_command_args(
-            cls, sequences, destination_path, output_video_format, duration=0, resolution=(0, 0),
-            sound_file="", input_decode_mode="", output_video_codec="", output_pixel_format="",
-            output_encode_mode="", video_bits_rate=0, output_audio_codec="",
-            output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
-            double_audio=False, sounds=None, layer=None, gamma=None,
-            frame_rate=24, working_directory="", verbose=False
+        cls, sequences, destination_path, output_video_format, duration=0, resolution=(0, 0),
+        sound_file="", input_decode_mode="", output_video_codec="", output_pixel_format="",
+        output_encode_mode="", video_bits_rate=0, output_audio_codec="",
+        output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
+        double_audio=False, sounds=None, layer=None, gamma=None,
+        frame_rate=24, supa_burnin=None, burnin_logo=None, verbose=False, working_directory=""
     ):
         """
         Build a list of command arguments (including the executable) to execute ffmpeg for
@@ -1002,8 +987,9 @@ class ConvertVideo(object):
                 sequences = [dict(
                     path="sequence/path",  # type: str, sequence path
                     frame_rate=24,  # type: int, sequence frame rate
-                    still_frame=False  # type: bool, True if the sequence is one looping frame
-                    edit_start=0, # type: int, the frame where we start this sequence
+                    still_frame=False,  # type: bool, True if the sequence is one looping frame
+                    edit_start=100, # type: int, the frame on the global edit where we start this sequence
+                    sequence_start=0, # type: int, the first frame of the image sequences
                     duration=66  # type: int, number of frame
                 )]
 
@@ -1018,8 +1004,12 @@ class ConvertVideo(object):
             https://www.cambridgeincolour.com/tutorials/gamma-correction.htm
         :param str working_directory: if defined, it will return command line with paths relative to
         """
-
         from smks_studio.utils.time import frames_to_timecode, str_timecode
+
+        placeholder_dir = os.path.join(tempfile.gettempdir(), 'SMKS_PLACEHOLDER')
+        if os.path.isdir(placeholder_dir):
+            shutil.rmtree(placeholder_dir)
+
         maps = []
         args = [cls.executable(), '-hide_banner']
 
@@ -1030,35 +1020,38 @@ class ConvertVideo(object):
         if not sounds:
             sounds = []
         input_id = 0
+        videos_ids = []
 
         end = next(iter(sequences)).get("edit_start", 0) - 1
         for sequence in sequences:
+            videos_ids.append(input_id)
             still_frame = sequence.get("still_frame", False)
             path = sequence['path']
             frame_rate = sequence.get('frame_rate', frame_rate)
             start = sequence.get("edit_start", 0)
             if start > end + 1 and frame_rate:
-                offset = (start - end - 1) / frame_rate
-                args += ['-stream_loop', '1', '-t', str(offset), '-i', cls.get_placeholder_image(resolution)]
+                blank_duration = (start - end)
+                offset = blank_duration / frame_rate
+                args += [
+                    '-stream_loop', "-1", '-framerate', str(frame_rate),
+                    '-t', str(offset), '-i', cls.get_placeholder_image(resolution, input_id)
+                ]
                 input_id += 1
+                videos_ids.append(input_id)
 
             sequence_duration = sequence.get("duration", 1)
             end = start + sequence_duration
 
-            if path.endswith('.exr'):
-                args += ["-apply_trc", "iec61966_2_1"]
+            args += ['-t', str(sequence_duration / frame_rate)]
 
             args += ['-f', 'image2']
             if frame_rate:
                 args += ["-r", str(frame_rate)]
-            if sequence.get('images_start') is not None:
-                args += ['-start_number', str(sequence.get('images_start', 1))]
+            if sequence.get('sequence_start') is not None:
+                args += ['-start_number', str(sequence.get('sequence_start', 1))]
 
-            if gamma:
-                args += ['-gamma', str(gamma)]
-
-            if layer:
-                args += ['-layer', layer]
+            if path.endswith('.exr'):
+                pass  # consider it is converted with oiio before
 
             if working_directory:
                 path = os.path.relpath(path, working_directory)
@@ -1069,73 +1062,111 @@ class ConvertVideo(object):
             args += ['-i', path]
             input_id += 1
 
-        videos_params = []
-        videos_ids = []
-        for i in range(input_id):
-            if resolution[0] + resolution[1] > 0:
-                videos_params.append("[%(id)s:0]"
-                                     "scale=w=min(iw*%(h)s/ih\,%(w)s):h=min(%(h)s\,ih*%(w)s/iw), "
-                                     "pad=w=%(w)s:h=%(h)s:x=(%(w)s-iw)/2:y=(%(h)s-ih)/2,setpts=1,setsar=1"
-                                     "[v%(id)s]" %
-                                     dict(id=i, w=resolution[0], h=resolution[1]))
-            else:
-                videos_params.append("[%s]setpts=1,setsar=1[v%s]" % (i, i))
-            videos_ids.append('[v%s]' % i)
-
-        maps += ['-filter_complex', "%s;%sconcat=n=%s:v=1[v]"
-                 % (';'.join(videos_params), ''.join(videos_ids), input_id)]
-        maps += ['-map', '[v]']
-
         if input_decode_mode:
             args += ['-crf', '28']
             args += ['-tune', input_decode_mode]
-        if sound_file:
-            if working_directory:
-                sound_file = os.path.relpath(sound_file, working_directory)
-            args += ['-i', sound_file]
-            if double_audio:
-                args += ["-map", "%s:a:0" % input_id, "-map", "%s:a:0" % input_id]
-            else:
-                args += ["-map", "%s:a" % input_id]
-            args += ['-metadata:s:a', 'language=fra']
-            input_id += 1
+
+        audios_ids = []
+        audio_output_name = ""
+        filter_complex = ""
 
         if sounds:
-            filter = ''
             nb_sounds = len(sounds)
-            audio_output_names = ''.join('[a{}]'.format(input_id + id) for id in range(nb_sounds))
-            mixout = audio_output_names + \
-                     "amix=inputs={}:duration=longest".format(nb_sounds) + \
-                     audio_output_names + ";" + \
-                     audio_output_names + "volume={}[]".format(nb_sounds + 1, nb_sounds + 1)
+
+            audio_output_name = '[audio]'
+            audio_filters = []
+
             for sound in sounds:
-                sound_path = sound["path"]
-                if working_directory:
-                    sound_path = os.path.relpath(sound_path, working_directory)
-                if "source_start" in sound:
-                    source_start = frames_to_timecode(sound["source_start"], frame_rate)
-                    if sum(source_start) > 1:
-                        args += ["-ss", str_timecode(source_start)]
-                if "source_end" in sound:
-                    source_end = frames_to_timecode(min(sound["source_end"] - sound["source_start"], duration),
-                                                    frame_rate)
-                    if sum(source_end) > 1:
-                        args += ["-t", str_timecode(source_end)]
-                args += ['-i', sound_path]
                 if "offset" in sound:
                     offset = int(1000 * sound["offset"] / frame_rate)
                 else:
                     offset = 0
 
-                filter += "[%d]adelay=%d|%d[a%d];" % \
-                          (input_id, offset, offset, input_id)
+                source_start = 0
+                source_end = 0
+                if offset < 0:
+                    source_start = -sound["offset"]
+                    source_end = -sound["offset"]
+                    offset = 0
+
+                source_start = source_start + sound.get("source_start", 0)
+                start_timecode = frames_to_timecode(source_start, frame_rate)
+                if sum(start_timecode) > 1:
+                    args += ["-ss", str(source_start / frame_rate)]  # Start frame needs to be set before -i
+
+                args += ['-i', sound["path"]]
+
+                source_end = source_end + sound.get("source_end", 0)
+                end_timecode = frames_to_timecode(min(source_end - source_start, duration), frame_rate)
+                if sum(end_timecode) > 1:
+                    args += ["-t", str_timecode(end_timecode)]
+
+                audio_filters.append("[{}:a]adelay={}|{}[a{}]".format(input_id, offset, offset, input_id))
+                audios_ids.append(input_id)
                 input_id += 1
 
-            filter += mixout
-            maps += ['-filter_complex', filter]
+            audio_filters = ','.join(audio_filters)
+            audio_input_names = ''.join('[a{}]'.format(audio_id) for audio_id in audios_ids)
+            mixout = "{audio_filters},{input}amix=inputs={nb_sounds}:duration=longest{output}," \
+                     "{output}volume={volume}{output}".format(
+                audio_filters=audio_filters,
+                input=audio_input_names,
+                output=audio_output_name,
+                nb_sounds=nb_sounds,
+                volume=nb_sounds + 1
+            )
+
+            if filter_complex:
+                filter_complex += ";"
+            filter_complex += mixout
             maps += ['-metadata:s:a', 'language=fra']
 
+        videos_params = []
+
+        for i in videos_ids:
+            if resolution[0] + resolution[1] > 0:
+                videos_params.append("[%(id)s:v]"
+                                     "scale=w=min(iw*%(h)s/ih\,%(w)s):h=min(%(h)s\,ih*%(w)s/iw), "
+                                     "pad=w=%(w)s:h=%(h)s:x=(%(w)s-iw)/2:y=(%(h)s-ih)/2"
+                                     "[v%(id)s]" %
+                                     dict(id=i, w=resolution[0], h=resolution[1]))
+            else:
+                videos_params.append("[%s]setfield=auto[v%s]" % (i, i))
+        videos_ids = ['[v{}]'.format(i) for i in videos_ids]
+
+        video_output_name = "[v]"
+        if filter_complex:
+            filter_complex += ";"
+        filter_complex += "%s;%sconcat=n=%s:v=1%s" % (
+            ';'.join(videos_params), ''.join(videos_ids), len(videos_ids), video_output_name
+        )
+
+        if supa_burnin:
+            burnin_logo = resources.get("icons.flow",
+                                        "SUPAMONKS-LOGO_small.png")
+            args += ['-i', burnin_logo]
+            if filter_complex:
+                filter_complex += ";"
+            filter_complex += "[{}]hue=s=1[logo]".format(input_id)  # just for naming
+            input_id += 1
+            # We need to add the output name at the end of the supa_burnin
+            supa_burnin = supa_burnin.replace("[0:v]", "[%s]" % video_output_name.strip("[]"))
+            video_output_name = "[vid]"
+
+            if filter_complex:
+                filter_complex += ";"
+            filter_complex += supa_burnin + video_output_name
+
+        if filter_complex:
+            maps += ['-filter_complex', filter_complex]
+
         args += maps
+        if audio_output_name:
+            args += ['-map', audio_output_name]
+
+        if video_output_name:
+            args += ['-map', video_output_name]
+
         args += ['-f', output_video_format]
         args += ['-r', str(frame_rate)]
 
@@ -1175,7 +1206,9 @@ class ConvertVideo(object):
             os.makedirs(os.path.dirname(destination_path))
         except OSError:
             pass
+        print(args)
         return args
+
 
     @classmethod
     def convert(cls, source_path, destination_path, output_video_format, frame_rate=None, range=(-1, -1),
@@ -1239,51 +1272,114 @@ class ConvertVideo(object):
             raise RuntimeError("Export of {} failed ! {}".format(pattern, err.decode('utf-8')))
 
     @classmethod
-    def convert_multi_sequences(cls, sequences, destination_path, output_video_format, duration=0,
-                                resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="",
-                                output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
-                                output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
-                                double_audio=False, sounds=None, layer=None, gamma=None):
+    def convert_multi_sequences(
+        cls, sequences, destination_path, output_video_format, duration=0,
+        resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="",
+        output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
+        output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
+        double_audio=False, sounds=None, layer=None, gamma=None, supa_burnin=None, verbose=False
+    ):
+        """
+        execute ffmpeg for converting several images with the given parameters
+        For most of these parameters, if 0 or empty string are given, then ffmpeg use
+        the default behavior which is often taking the source specification.
+        Please see meth:`ConvertVideo.convert` to get more details for parameters
+        This function sightly differ from build_command_args, it is more specific to images
+        sequence and have therefore some specific parameters
+
+        :param list[dict] sequences: list of dict describing the images to take. Especially,
+            if you have to convert images sequences, you should give the frame rate and the first frame
+            of the sequence.
+
+            .. code-block:: python
+
+                sequences = [dict(
+                    path="sequence/path",  # type: str, sequence path
+                    frame_rate=24,  # type: int, sequence frame rate
+                    still_frame=False  # type: bool, True if the sequence is one looping frame
+                    edit_start=0, # type: int, the frame where we start this sequence
+                    duration=66  # type: int, number of frame
+                )]
+
+            see :func:`smks_studio.utils.file.get_sequence_pattern`
+        :param duration: number of frame to take
+        :param sounds: list of dict ("path": sound path, "offset": sound offset in frames,
+          "source_start": first frame of sound to take, "source_end": last frame of sound to take)
+        :param layer: in case of multi-layer images, specify which layer will be taken for the
+            conversion
+        :param gamma: specify gamma transformation.
+            https://www.cambridgeincolour.com/tutorials/gamma-correction.htm
+        :param str working_directory: if defined, it will return command line with paths relative to
+        """
         from smks_studio.utils import file as file_utils
+        from smks_studio.flow.common.file.image import ImageConverter
 
-        logger = logging.getLogger('kabaret.organ.file')
+        logger = logging.getLogger('kabaret.smks_studio.file')
 
-        one_directory = True
-        current_directory = ''
-        for sequence in sequences:
-            if not current_directory:
-                current_directory = os.path.abspath(os.path.dirname(sequence['path']))
-            elif current_directory not in os.path.abspath(sequence['path']):
-                one_directory = False
-                break
+        logger.info("Downloading images...\nprogress:0")
+        cwd = os.path.join(tempfile.tempdir, "SMKS_BAB_CACHE")
+        try:
+            shutil.rmtree(cwd)
+            os.makedirs(cwd)
+        except OSError:
+            pass
+        count = len(sequences)
+        one_step = 80/count
+        input_color = ""
 
-        if not one_directory:
-            logger.info("Downloading images...\nprogress:0")
-            cwd = os.path.join(tempfile.tempdir, "SMKS_BAB_CACHE")
-            try:
-                os.makedirs(cwd)
-            except OSError:
-                pass
-            count = len(sequences)
-            for i, sequence in enumerate(sequences):
-                logger.info("Downloading images %s...\nprogress:%s" % (sequence['path'], 80 * i / count))
-                seq_dir = os.path.dirname(sequence['path'])
-                for file in os.listdir(seq_dir):
-                    file_utils.copy_file(os.path.join(seq_dir, file), cwd,
-                                         if_exists_behavior=file_utils.UPDATE_IF_EXISTS, logger=logger.debug)
-                sequence['path'] = os.path.basename(sequence['path'])
+        for i, sequence in enumerate(sequences):
+            current_step = i*one_step
+            logger.info("Downloading images {}...\nprogress:{}".format(sequence['path'], current_step))
+            seq_dir, pattern = os.path.split(sequence['path'])
 
-            count = len(sounds)
-            for i, sound in enumerate(sounds):
-                logger.info("Downloading sounds...\nprogress:%s" % (80 + 20 * i / count))
-                seq_dir = os.path.dirname(sound['path'])
-                for file in os.listdir(seq_dir):
-                    if file_utils.is_audio(file):
-                        file_utils.copy_file(os.path.join(seq_dir, file), cwd,
-                                             if_exists_behavior=file_utils.UPDATE_IF_EXISTS, logger=logger.debug)
-                sound['path'] = os.path.basename(sound['path'])
-        else:
-            cwd = os.path.dirname(cls.executable())
+            def copy_visitor(value, src_file, dst_file, *args):
+                frame = file_utils.get_frame_id(src_file)
+                if frame < sequence["sequence_start"] or frame > sequence["sequence_start"] + sequence["duration"]:
+                    return False
+                logger.info("Downloading images {}...\nprogress:{}".format(
+                    os.path.basename(src_file), current_step + value*one_step/2
+                ))
+                return True
+
+            copied = []
+            file_utils.copy_folder(
+                seq_dir, cwd, include_pattern=pattern, if_exists_behavior=file_utils.UPDATE_IF_EXISTS,
+                logger=logger.debug,
+                copy_visitor=copy_visitor, copied_result=copied
+            )
+            pattern = pattern.split(".", 1)[0]
+            current_step = current_step + one_step/4
+            logger.info("Converting color {}...\nprogress:{}".format(sequence['path'], current_step))
+            file_counts = len(copied)
+            to_exr = False
+            for j, file in enumerate(copied):
+                if os.path.basename(file).startswith(pattern) and is_image(file):
+                    print(current_step, one_step/4, j/file_counts, (j/file_counts) * one_step / 4)
+                    logger.info("Converting color {}...\nprogress:{}".format(
+                        os.path.basename(file), current_step + (j/file_counts) * one_step / 4
+                    ))
+                    try:
+                        ImageConverter.convert_color(file, file + '.png', "", "Output - sRGB")
+                    except RuntimeError as e:
+                        print(e)
+                        to_exr = False
+                        break
+                    to_exr = True
+            if to_exr:
+                sequence['path'] = os.path.basename(sequence['path']) + '.png'
+
+        count = len(sounds)
+        for i, sound in enumerate(sounds):
+            logger.info("Downloading sounds...\nprogress:%s" % (80 + 20 * i / count))
+            seq_dir = os.path.dirname(sound['path'])
+            for file in os.listdir(seq_dir):
+                if file_utils.is_audio(file):
+                    file_utils.copy_file(
+                        os.path.join(seq_dir, file), cwd,
+                        if_exists_behavior=file_utils.UPDATE_IF_EXISTS, logger=logger.debug
+                    )
+            sound['path'] = os.path.basename(sound['path'])
+        logger.info("Downloading ended\nprogress:100")
 
         command_args = ConvertVideo.build_multi_sequences_conversion_command_args(
             sequences, destination_path,
@@ -1292,9 +1388,10 @@ class ConvertVideo(object):
             output_video_codec, output_pixel_format,
             output_encode_mode, video_bits_rate, output_audio_codec, output_audio_samples,
             audio_sampling_frequency, audio_bits_rate, double_audio, sounds=sounds,
-            layer=layer, gamma=gamma
+            layer=layer, gamma=gamma, supa_burnin=supa_burnin, verbose=verbose
         )
 
+        logger.debug(cwd)
         logger.debug(repr(command_args))
         subprocess.check_call(command_args, cwd=cwd)
 
@@ -1455,10 +1552,10 @@ class ConversionPreset(flow.values.ChoiceValue):
         try:
             admin = self.root().project().admin
             return admin.conversion_presets.get_mapped(self.get())
-        except AttributeError:
+        except (AttributeError, flow.MappedNameError):
             try:
                 return self.root().project().conversion_presets.get_mapped(self.get())
-            except AttributeError:
+            except (AttributeError, flow.MappedNameError):
                 pass
         return None
 
@@ -1638,7 +1735,7 @@ class ConvertVideoAction(EditAction):
 
         args = ConvertVideo.build_command_args(source, export_path, verbose=self.verbose.get(),
                                                **parameters)
-        logging.getLogger('kabaret.organ.file').debug(repr(args))
+        logging.getLogger('kabaret.smks_studio.video').debug(repr(args))
         return args
 
     def _on_conversion_end(self, process, result):

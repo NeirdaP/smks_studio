@@ -6,7 +6,7 @@ import kabaret.flow as flow
 from qtpy import QtCore
 
 import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksObject
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
     ShadersList, ImagesList, ActorsList, LightsList, ImportFileAction, ThumbnailAction
@@ -27,7 +27,7 @@ def _do_add_selection_to_set(name):
 def _do_remove_selection_from_set(name):
     import sys
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
-    maya_assets_module.remove_selection_from_set(name, lambda x: sys.stderr.write('%s\n' % (x,)))
+    maya_assets_module.remove_selection_from_set(name)
 
 
 class MayaToolActionScript(flow.Action):
@@ -812,41 +812,151 @@ class SetStatusToWipAction(SmksAction):
 
 
 class SanityChecksAction(SmksAction):
-    ICON = "check"
+    ICON = "report"
     _context = flow.Parent()
     _work = flow.Parent(2)
+    _task = flow.Parent(4)
 
     def __init__(self, parent, name):
-        super().__init__(parent, name)
+        super(SanityChecksAction, self).__init__(parent, name)
+        self.maya_window = None
+        self.to_check = None
+        self.set_list = None
+        self.sanity_ui = None
+
+    def reset(self):
+        self.set_list.delete_all_list()
+        self.sanity_ui.reset()
+
+    def check(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        with utils.temporary_context():
+            self.sanity_ui.check()
+
+    def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
         from smks_studio.flow.common.action import sanity_check_model as SCModel
         from smks_studio.flow.common.action import sanity_check_view as SCView
 
         self.maya_window = find_main_window()
-        self.SCView = SCView
         self.to_check = SCModel.filtered_check_list(self._work.get_sanity_check())
-        self.sanity_ui = self.SCView.SanityUI(self.to_check, self.maya_window)
+        self.set_list = SCModel.SetList(self._work.mandatory_sets(),
+                                        self._work.optional_sets(),
+                                        self._work.root_group(),
+                                        self._task.inputs.mapped_items(),
+                                        self._work.get_task().name())
+
+        self.sanity_ui = SCView.SanityUI(self.to_check, self.set_list, self.maya_window)
         self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
         self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
-        self.sanity_ui.run_checks.clicked.connect(self.sanity_ui.check)
-        self.sanity_ui.reset_checks.clicked.connect(self.sanity_ui.reset)
+        self.sanity_ui.run_checks.clicked.connect(self.check)
+        self.sanity_ui.reset_checks.clicked.connect(self.reset)
 
-    def run(self, button):
         self.sanity_ui.refresh_log()
         self.sanity_ui.show()
 
 
-class MayaContext(flow.Object):
+class ShapeRenamer(SmksAction):
+    ICON = "shaper"
+
+    def run(self, button):
+        import sys
+        script_path = "T:/TOOLZ/SCRIPT/Maya/MAYA_2022/shapes_renamer/_script/"
+        sys.path.append(script_path)
+
+        import shapes_renamer_V01
+        shapes_renamer_V01.shapes_renamer()
+
+class SanityChecksShadingAction(SmksAction):
+    ICON = "safety_helmet"
+    _context = flow.Parent()
+
+    def run(self, button):
+        from smks_studio.flow.common.action import sanity_checks_shading as SCS
+
+        SCS.sanity_checks_shading_V01()
+
+
+class SanityChecksRigAction(SmksAction):
+    ICON = "safety_helmet"
+    _context = flow.Parent()
+
+    def run(self, button):
+        from smks_studio.flow.common.action import sanity_checks_rig as SCR
+
+        SCR.sanity_checks_rig()
+
+
+class SanityChecksFacialAction(SmksAction):
+    ICON = "safety_helmet"
+    _context = flow.Parent()
+
+    def run(self, button):
+        from smks_studio.flow.common.action import sanity_checks_facial as SCF
+
+        SCF.sanity_checks_facial()
+
+
+class SanityChecksModAction(SmksAction):
+    ICON = "safety_helmet"
+    _context = flow.Parent()
+
+    def run(self, button):
+        from smks_studio.flow.common.action import sanity_checks_modeling as SCM
+
+        SCM.sanity_checks_modeling_V03()
+
+
+class UpdateInputsAction(SmksAction):
+    ICON = "update"
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+    OK = "Update"
+    DEFAULT_MESSAGE = "Import assets that are not in the scene"
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        import logging
+
+        if button == self.CANCEL:
+            return
+
+        logger = logging.getLogger("kabaret.smks_studio.maya")
+        asset_actor_inputs = {}
+        inputs = self._task.inputs
+        for ipt in inputs.mapped_items():
+            if isinstance(ipt, AssetActorInput):
+                asset_actor_inputs[ipt.name()] = ipt.actor.get_actor_type()
+        self._work.pre_build_work()
+        for ipt in inputs.mapped_items():
+            if isinstance(ipt, AssetActorInput):
+                actor_type = asset_actor_inputs.get(ipt.name())
+                if not actor_type:
+                    continue
+                ipt.actor.set_actor_type(actor_type)
+
+        self._work.update(only_missing=True)
+
+        logger.info("Update Ended")
+
+
+class MayaContext(SmksObject):
     _work = flow.Parent()
+
     ICON = 'maya_tools'
+    PARTIAL_LOAD = True
 
     _parent = flow.Parent()  # type: Task|Work
     status = SmksRelative().ui(hidden=True)
     # init_settings = flow.Child(InitMayaSettings)
     library = flow.Child(MayaLibraryView).ui(hidden=True)
     # open_library = flow.Child(OpenLibraryBrowserAction)
-    supa_save = flow.Child(MayaSupaSaveClientAction)
     sanity_checks = flow.Child(SanityChecksAction)
+    supa_save = flow.Child(MayaSupaSaveClientAction)
 
     def get_child_relative_oid(self, relation):
         if relation is MayaContext.status:
@@ -877,7 +987,35 @@ class MayaContext(flow.Object):
         """
         return True, "No Sanity Check"
 
+    def on_maya_save(self):
+        """
+        Called before maya save
+        """
+        try:
+            self._parent.on_maya_save()
+        except AttributeError:
+            pass
+
     def on_maya_load(self):
+        """
+        Called after maya is opened
+        """
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        work = self.get_work()
+
+        current_scene = maya_utils.current_scene_name()
+        if not current_scene or current_scene.endswith("untitled.ma"):
+            try:
+                file_path = work.file_path()
+            except AttributeError:
+                file_path = work.path()
+
+            if self.__class__.PARTIAL_LOAD:
+                maya_utils.open_scene(file_path, loadReferenceDepth="topOnly")
+            else:
+                maya_utils.open_scene(file_path)
+
         try:
             self._parent.on_maya_load()
         except AttributeError:
@@ -895,6 +1033,10 @@ class MayaContext(flow.Object):
 
     def get_work(self):
         return self._work
+
+
+class MayaWorkContext(MayaContext):
+    update_inputs = flow.Child(UpdateInputsAction)
 
 
 class AddToSelectionSetAction(SmksAction):
@@ -922,9 +1064,53 @@ class AddToRenderActorAction(AddToSelectionSetAction):
         return self._scene.asset.get_render_actor_set_name()
 
 
+class AddToBifrostOutputAction(AddToSelectionSetAction):
+
+    def get_selection_set_name(self):
+        return self._scene.asset.get_bifrost_actor_set_name()
+
+
 class AddToModOutputAction(AddToSelectionSetAction):
     def get_selection_set_name(self):
         return self._scene.asset.get_mod_output_set_name()
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().run(button)
+        try:
+            utils.cmds.addAttr(self.get_selection_set_name(), ln="smooth", at="long", min=1, max=4, dv=1, k=1)
+        except RuntimeError:
+            # Attribute already exists
+            pass
+
+
+class AddSubstanceOutputAction(AddToSelectionSetAction):
+    ICON = "substance"
+    _set_name = None
+
+    def get_selection_set_name(self):
+        return self._set_name
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        self._set_name = self.find_available_set_name("output_", 1)
+        super().run(button)
+        try:
+            utils.cmds.addAttr(self.get_selection_set_name(), ln="smooth", at="long", min=1, max=4, dv=1, k=1)
+        except RuntimeError:
+            # Attribute already exists
+            pass
+
+    def find_available_set_name(self, prefix, start_index):
+        from smks_studio.flow.burrow.project.asset.mod import MayaSubstanceFBX
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        index = start_index
+        set_name = "{}{}{}".format(prefix, start_index, MayaSubstanceFBX.SET_SUFFIX)
+        if utils.cmds.objExists(set_name):
+            index += 1
+            return self.find_available_set_name(prefix, index)
+        else:
+            return set_name
 
 
 class AddToBakeOutputAction(AddToSelectionSetAction):
@@ -988,6 +1174,12 @@ class RemoveFromRenderActorAction(RemoveFromSetAction):
         return self._scene.asset.get_render_actor_set_name()
 
 
+class RemoveFromBifrostOutputAction(RemoveFromSetAction):
+
+    def get_selection_set_name(self):
+        return self._scene.asset.get_bifrost_actor_set_name()
+
+
 class RemoveFromBakeOutputAction(RemoveFromSetAction):
     def get_selection_set_name(self):
         return self._scene.asset.get_bake_output_set_name()
@@ -1002,6 +1194,11 @@ class RemoveFromBKSNAction(RemoveFromSetAction):
 class RemoveFromModOutputAction(RemoveFromSetAction):
     def get_selection_set_name(self):
         return self._scene.asset.get_mod_output_set_name()
+
+
+class RemoveFromSmoothedModOutput(RemoveFromSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_substance_output_set_name()
 
 
 class RemoveFromAdditionalOutput(RemoveFromSetAction):
@@ -1350,7 +1547,6 @@ class ExportVRayAttributesToAsset(flow.Action):
 
 
 class UseCurrentSceneAsWorkAction(flow.Action):
-
     ICON = "reset"
     CANCEL, OK = "No Don't Do That !", "Yes I Want !"
 

@@ -94,7 +94,11 @@ class SupaSaveClientAction(PublishWorkAction):
             return self._task.publish
         except AttributeError:
             edited_object = self._context.get_edited_object()
-            return edited_object.publish if edited_object else None
+            try:
+                return edited_object.publish if edited_object else None
+            except AttributeError:
+                pass
+        return None
 
     def run(self, button):
         publish_action = self._get_publish_action()

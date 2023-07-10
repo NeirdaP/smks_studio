@@ -338,6 +338,8 @@ class AssetTurns(SmksMap, FolderMixin):
         return "TURNS"
 
     def _fill_row_cells(self, row, item):
+        if not isinstance(item, self.mapped_type()):
+            return
         row["Name"] = item.name()
         row["Initialized"] = "Yes" if item.turn_scene.file.is_initialized() else "No"
         row["Render set"] = item.turn_scene.render_set.get() or "not set"

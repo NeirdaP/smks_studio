@@ -60,6 +60,10 @@ class Entity(Task):
             _max = max(_max, task.start.get() + task.get_duration())
         return _max
 
+    def is_connected_to_prod_tracker(self):
+        # TODO: is_connected name is too generic
+        return self.is_connected()
+
     def update_from_prod_tracker(self):
         from smks_studio.flow.common.prod_trackers import InvalidIDError
         from ..task.product_task import ProductTask
@@ -131,6 +135,9 @@ class EntityWithMontage(Entity):
 
     def get_montage(self):
         return self.montage
+
+    def get_cameras(self):
+        return []
 
     def set_montage(self, montage):
         self.montage.first.set(montage.first.get())

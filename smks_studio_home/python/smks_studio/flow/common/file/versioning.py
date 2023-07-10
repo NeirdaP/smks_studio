@@ -444,7 +444,7 @@ class VersioningSystem(smks_flow.SmksObject):
         return '%s%03d' % (prefix, last + 1)
 
     def get_direct_read_path(
-            self, file, revision_path=False, in_repo=True, ensure_valid=False
+        self, file, revision_path=False, in_repo=True, ensure_version=False, version=""
     ):
         """
         return the read path of the file
@@ -452,18 +452,20 @@ class VersioningSystem(smks_flow.SmksObject):
         :param revision_path: if True, should return the revision path rather than the version symlink
         :param in_repo: if True, return the repo path, especially for RVS, it returns the real
         physical path which is faster to read because it does go through the FUSE system
-        :param ensure_valid: In current supa systems, read version is named "VALID", if ensure_valid
+        :param ensure_version: In current supa systems, read version is named "VALID", if ensure_version
         is True, ensure to get "VALID" version and if not exists it raise an error, otherwise it
         returns the last available version
+        :param str version: get the path for the specified version, if empty or None,
+        will get the valid version by default
         """
-        version = self.get_valid_version()
+        version = version or self.get_valid_version()
         if revision_path:
             path = self.get_path(file, revision=self.get_version_revision(file, version), in_repo=in_repo)
         else:
             path = self.get_path(file, version=version, in_repo=in_repo)
         if not path or not os.path.exists(path):
-            if ensure_valid:
-                raise RuntimeError("Cannot find any \"VALID\" version of {}".format(file))
+            if ensure_version:
+                raise RuntimeError("Cannot find any \"{}\" version of {}".format(version, file))
             path = self.get_path(file, version=self.get_head_version(), in_repo=in_repo)
         return path
 
@@ -633,7 +635,11 @@ class UseThisVersionAsWorkAction(smks_flow.SmksAction):
         if os.path.isdir(source):
             copy_folder(source, file.path())
         else:
-            copy_file(source, file.path())
+            try:
+                path = file.file_path()
+            except AttributeError:  # Compatibility for Work and Product
+                path = file.path()
+            copy_file(source, path)
 
         if self.publish.get():
             versions = self._entry.versions.get()
@@ -644,7 +650,7 @@ class UseThisVersionAsWorkAction(smks_flow.SmksAction):
                 message = "Reset to %s" % time.strftime("%d %b %H:%M", time.localtime(timestamp))
             file.do_publish(message, False)
         file.touch()
-        return self.get_result(goto=file.oid())
+        return self.get_result(goto=file.oid(), goto_target="Versa")
 
 
 class AddVersionAction(smks_flow.SmksAction):
@@ -775,14 +781,6 @@ class FileHistory(flow.DynamicMap):
     def columns(self):
         return ['Time', 'Versions', 'Owner', 'Message']
 
-    def drop_children(self):
-        for name in self._entries.keys():
-            try:
-                self._mng.destroy_child(name)
-            except flow.MissingChildError:
-                # was not yet instantiated, nothing to destroy
-                pass
-
     def get_valid_version_history_entry(self):
         """
         Gets the valid VersionHistoryEntry
@@ -799,13 +797,9 @@ class FileHistory(flow.DynamicMap):
         '''
         Remove all Objects from the Map.
         '''
-        if self._entries:
-            self.drop_children()
-            self._entries = OrderedDict()
+        self._entries = OrderedDict()
 
     def refresh_cache(self):
-        self.clear_cache()
-
         if not self._vs_system.is_versioned(self._file):
             return
 
@@ -1122,6 +1116,8 @@ class PublishWorkAction(VersioningAction):
         if not ok:
             self.set_error_message('Sorry, you cannot publish this.\n%s' % why)
             return [self._CANCEL_BUTTON]
+        else:
+            self.set_error_message("")
 
         return super(PublishWorkAction, self).get_buttons()
 
@@ -1342,6 +1338,8 @@ class PublishAll(smks_flow.SmksAction):
         if not can_publish:
             self.set_error_message('Sorry, you cannot publish this.<br/>%s' % '<br/>'.join(messages))
             return [PublishWorkAction.CANCEL]
+        else:
+            self.set_error_message("")
         self.message.set("Publish:")
         return [PublishWorkAction.CANCEL, PublishWorkAction.OK]
 
@@ -1383,6 +1381,7 @@ class VersionChoice(flow.values.ChoiceValue):
 
     STRICT_CHOICES = False
     ALLOW_NEW_VERSION = True
+    _DEFAULT_VALUE = "VALID"
 
     _parent = flow.Parent()
 
@@ -1395,11 +1394,16 @@ class VersionChoice(flow.values.ChoiceValue):
 
     @classmethod
     def get_default_value(cls):
-        return "<New Version>" if cls.ALLOW_NEW_VERSION else "<Last Version>"
+        if cls.ALLOW_NEW_VERSION:
+            return "<New Version>"
+        if cls._DEFAULT_VALUE == "VALID":
+            return "<Valid Version>"
+        return "<Last Version>"
 
     def get_versionable(self):
         """
         Get the versionable object from which we get the versions
+        :rtype: Versionable
         """
         raise NotImplementedError()
 
@@ -1448,10 +1452,21 @@ class VersionChoice(flow.values.ChoiceValue):
         value = self.get()
 
         if value not in self._versions:
-            if self.ALLOW_NEW_VERSION:
-                value = ""
-            else:
-                value = self._versions[0]
+            value = ""
+
+            if not self.ALLOW_NEW_VERSION:
+                if self._DEFAULT_VALUE == "VALID":
+                    versions = self.get_versionable().get_valid_versions()
+                    try:
+                        value = versions[-1]
+                    except IndexError:
+                        raise RuntimeError("There is no VALID version")
+                else:
+                    versions = self._versions
+                    try:
+                        value = versions[0]
+                    except IndexError:
+                        pass
 
         if '(' in value:
             return value.split('(', 1)[0].strip()
@@ -1680,9 +1695,9 @@ class Versionable(smks_flow.SmksObject):
                                                                                revision_path=revision_path,
                                                                                in_repo=in_repo)
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_valid=False):
+    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_version=False, version=""):
         vs_system = self.root().project().versioning_system()
-        return vs_system.get_direct_read_path(self, revision_path, in_repo, ensure_valid)
+        return vs_system.get_direct_read_path(self, revision_path, in_repo, ensure_version, version=version)
 
     def get_valid_versions(self):
         """
@@ -1706,6 +1721,15 @@ class Versionable(smks_flow.SmksObject):
         valid_version = vs_system.get_valid_version()
         valid_revision = vs_system.get_version_revision(self, valid_version)
         return vs_system.get_revision_entry(self, valid_revision)
+
+    def get_version_entry(self, version):
+        """
+        return revision info
+        :return: tuple (id: variant, timestamp: str, author: str, message: str, versions: list, path: str)
+        """
+        vs_system = self.root().project().versioning_system()
+        revision = vs_system.get_version_revision(self, version)
+        return vs_system.get_revision_entry(self, revision)
 
     def get_lock_info(self):
         vs_system = self.root().project().versioning_system()

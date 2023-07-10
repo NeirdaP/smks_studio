@@ -2,6 +2,8 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import shutil
+import tempfile
 
 from kabaret import flow
 
@@ -11,7 +13,8 @@ from smks_studio.flow.burrow.products.blender import BlenderProduct
 from smks_studio.flow.burrow.products.blender.attributes_json import BlenderAttributesJsonProduct
 from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 from smks_studio.flow.burrow.products.blender.texturing import BlenderFBXforSubstance
-from smks_studio.flow.burrow.products.images.render import BlenderShadingRenderProduct
+from smks_studio.flow.burrow.products.images import SendShotToProdTracker, SendAssetToProdTracker
+from smks_studio.flow.burrow.products.images.render import BlenderShadingRenderProduct, RenderProduct
 from smks_studio.flow.burrow.products.scene_description.blender import (
     BlenderSceneDescription,
 )
@@ -82,8 +85,15 @@ class ShadingTaskTracker(TaskTracker):
     def tracked_task_names(self):
         prod_tracker = self.root().project().admin.production_tracker
         shading = prod_tracker.shading_task_name.get()
-
         return [shading]
+
+
+class SendShadingToProdTracker(SendAssetToProdTracker):
+    pass
+
+
+class MayaShadingRenderProduct(RenderProduct):
+    send_to_prod_tracker = flow.Child(SendShadingToProdTracker)
 
 
 class MayaShadingTask(AssetDispatcherTask):
@@ -94,19 +104,33 @@ class MayaShadingTask(AssetDispatcherTask):
     _asset = flow.Parent(2)
     task_tracker = indexed_relation(flow.Child(ShadingTaskTracker), 1)
 
+    maya_camera_names = flow.Param([]).ui(editable=False).ui(hidden=True)
+    maya_render_layers = flow.Param(dict()).ui(editable=False).ui(hidden=True)
+
     def available_work_types(self):
         return [MayaShadingWork]
 
     def get_default_work_type(self, for_basename=''):
         return MayaShadingWork
 
+    def default_images_product(self):
+        return self.get_product_of_type(MayaShadingRenderProduct, create=True)
+
+    def get_shot(self):
+        """
+        Compatibility for dispatcher submit
+        TODO: make get_entity()
+        """
+        return self._asset
+
     def available_product_types(self):
-        return [MayaRenderActor]
+        return [MayaRenderActor, MayaBifrostActor, MayaShadingRenderProduct]
 
     def on_validate(self, validated):
         super(MayaShadingTask, self).on_validate(validated)
         if isinstance(validated, MayaShadingWork):
             self.ensure_product_from_work(validated, MayaRenderActor)
+            self.ensure_product_from_work(validated, MayaBifrostActor)
 
 
 class BlenderShadingTask(AssetDispatcherTask):
@@ -216,10 +240,6 @@ class BlenderShadingTask(AssetDispatcherTask):
         return basename
 
 
-class ShadingTask(BlenderShadingTask):
-    pass
-
-
 class MayaRenderActor(MayaActor):
     SET_SUFFIX = "_render_actor"
     TYPENAME = "ActorRender"
@@ -230,3 +250,70 @@ class MayaRenderActor(MayaActor):
     def export_set_name(self):
         return self.get_asset().get_render_actor_set_name()
 
+    def change_textures_to_tx(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        # Replace all texture files by tx
+        files = utils.cmds.ls(type="file")
+        for texture_file in files:
+            file_path_plug = "{}.fileTextureName".format(texture_file)
+            path = utils.cmds.getAttr(file_path_plug)
+            file_name, extension = os.path.splitext(path)
+            if extension != ".tx":
+                new_path = "{}.tx".format(file_name)
+                utils.cmds.setAttr(file_path_plug, new_path, type="string")
+
+    def post_configure_scene(self, job, worker):
+        from mtoa.txManager import lib
+        import re
+
+        super(MayaRenderActor, self).post_configure_scene(job, worker)
+        # Convert all textures to tx
+        try:
+            lib.updateAllTx(force=True)
+        except re.error as e:
+            worker.warning("Updating all Tx failed: {}".format(e))
+        # disable it, it does not change the colorspace and arnold will fix
+        # the auto generate normally
+        # self.change_textures_to_tx()
+    
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().build(job, worker)
+
+        self.get_asset().get_bifrost_actor_set_name()
+        bifrost_export_content = utils.list_set_content(self.get_asset().get_bifrost_actor_set_name())
+        if not bifrost_export_content:
+            return
+        maya_bifrost_actor = self.get_task().get_product_of_type(MayaBifrostActor)
+        if not maya_bifrost_actor:
+            maya_bifrost_actor = self.get_task().outputs.add_product(MayaBifrostActor)
+
+        utils.export_scene(
+            maya_bifrost_actor.file.path(),
+            bifrost_export_content
+        )
+        maya_bifrost_actor.do_publish("", True)
+
+
+class MayaBifrostActor(MayaActor):
+    SET_SUFFIX = "_bifrost_output"
+    TYPENAME = "ActorBifrost"
+
+    def get_environment_namespace(self):
+        return "Lighting"
+
+    def export_set_name(self):
+        return self.get_asset().get_bifrost_actor_set_name()
+
+    def export_all_when_no_content(self):
+        return False
+
+    def pre_configure_scene(self, job, worker):
+        return
+
+    def post_configure_scene(self, job, worker):
+        return
+
+    def update_from_source(self, source, wait_timeout=0):
+        return
