@@ -875,7 +875,7 @@ class UpdateInputsAction(SmksAction):
         logger.info("Update Ended")
 
 
-class ExportToPainter(SmksAction):
+class ExportToPainterAction(SmksAction):
     ICON = "substance_painter"
     _context = flow.Parent()
     _work = flow.Parent(2)
