@@ -1,20 +1,28 @@
 import json
 import logging
+from smks_studio.flow.common.action.sanity_check_output import *
+try:
+    import maya.cmds as cmds
+    import pymel.core as pm
+    import maya.OpenMaya as om
+    import maya.mel as mel
+except ImportError:
+    cmds = pm = om = mel = None
+
+"""
+All functions use as sanity check model
+"""
 
 
 class SanityCheckModel:
     """
-    Define usefull information for Sanity check app.
+    Define useful information for Sanity check app.
     """
 
     def __init__(self, work, task):
         self.categories = []
-        self.mandatory_sets = work.mandatory_sets()
-        self.optional_sets = work.optional_sets()
-        self.root_group = work.root_group()
-        self.inputs = task.inputs.mapped_items()
-        self.task = work.get_task().name()
-        self.root_set_name = "SANITY_CHECK"
+        self.set_list = SetList(work, task)
+        self.task_name = work.get_task().name()
 
     def display(self):
         """
@@ -38,7 +46,7 @@ class SanityCheckModel:
             return
         # Initialize all categories
         for item in content.get('category', []):
-            if self.task in item["tasks"]:
+            if self.task_name in item["tasks"]:
                 category = Category()
                 category.initialization_from_json(item["name"], item["priority"],
                                                   item["default_log"], item["set_output"],
@@ -46,17 +54,16 @@ class SanityCheckModel:
                 self.categories.append(category)
         # Fill categories with sanity check
         for item in content.get('sanity_checks', []):
-            if self.task in item["tasks"]:
+            if self.task_name in item["tasks"]:
                 sanity_check = SanityCheck()
                 sanity_check.initialization_from_json(item["name"], item["parent"],
-                                                      item["priority"], item["function"],
+                                                      item["priority"], item["functions"],
                                                       item["default_log"], item["set_output"],
-                                                      item["input"], item["fix_function"],
-                                                      item["selection_tool"], item["initial_state"])
+                                                      item["input"], item["selection_tool"],
+                                                      item["initial_state"])
                 if not self.add_sanity_check_by_category(sanity_check, item["category"]):
                     print("Error : {name} doesn't match any category. "
                           "Please check the source file.".format(name=item["name"]))
-        self.display()
 
     def add_sanity_check_by_category(self, sanity_check, category_name):
         """
@@ -70,6 +77,14 @@ class SanityCheckModel:
                 item.all_sanity.append(sanity_check)
                 return True
         return False
+
+    def run(self):
+        """
+        Launch all Sanity checks
+        """
+        for item in self.categories:
+            print(item.name)
+            item.run(self.set_list)
 
 
 class Category:
@@ -103,6 +118,15 @@ class Category:
         for check in self.all_sanity:
             print(" - {name}".format(name=check.name))
 
+    def run(self, set_list):
+        """
+        Launch all sanity_check of this category
+        """
+        for check in self.all_sanity:
+            print(" - {name}".format(name=check.name))
+            log = check.run(set_list)
+            print(log)
+
 
 class SanityCheck:
     """
@@ -113,16 +137,15 @@ class SanityCheck:
         self.name = None
         self.parent = None
         self.priority = None
-        self.function = None
+        self.functions = dict()
         self.default_log = None
         self.set_output = None
         self.input = None
-        self.fix_function = None
         self.selection_tool_set = None
         self.initial_state = None
 
-    def initialization_from_json(self, name, check_parent, priority, function, default_log,
-                                 set_output, input_set, fix_function, selection_tool_set,
+    def initialization_from_json(self, name, check_parent, priority, functions, default_log,
+                                 set_output, input_set, selection_tool_set,
                                  initial_state):
         """
         Is used to initialize all attributes from the json source file
@@ -130,16 +153,111 @@ class SanityCheck:
         self.name = name
         self.parent = check_parent
         self.priority = priority
-        self.function = function
+        self.functions = functions
         self.default_log = default_log
         self.set_output = set_output
         self.input = input_set
-        self.fix_function = fix_function
         self.selection_tool_set = selection_tool_set
         self.initial_state = initial_state
 
-    def get_name(self):
-        return self.name
+    def run_function(self, set_list):
+        """
+        Launch the default function
+        :param SetList set_list: useful to get mandatory set
+        """
+        result = ""
+        _locals = locals()
+        exec("result = "+self.functions["default"]+"(set_list)", globals(), _locals)
+        return _locals['result']
 
-    def is_check_by_default(self):
-        return self.initial_state
+    def run_fix_function(self):
+        """
+        Launch the fix function
+        """
+        result = ""
+        _locals = locals()
+        exec("result = "+self.functions["fix"], globals(), _locals)
+        return _locals['result']
+
+
+class SetList:
+    """
+    Define all set use in the sanity checks
+    """
+
+    def __init__(self, work, task):
+        self.mandatory_sets = work.mandatory_sets()
+        self.optional_sets = work.optional_sets()
+        self.root_group = work.root_group()
+        self.inputs = task.inputs.mapped_items()
+        self.task_name = work.get_task().name()
+        self.root_set_name = "SANITY_CHECK"
+
+        self.set_list_output = []
+        self.init_set_list_output()
+
+    def init_set_list_output(self):
+        """
+        Initialize the set_list_output (list of all set create by sanity check)
+        """
+        if len(cmds.ls(self.root_set_name)) > 0:
+            self.set_list_output = cmds.listConnections(self.root_set_name)
+
+    def is_in_set_list_output(self, name):
+        """
+        Check if name is in the set_list_output
+        """
+        return name in self.set_list_output
+
+    def has_no_set(self):
+        """
+        Return if there is a set name in set_list_output
+        """
+        return len(self.set_list_output) == 0
+
+    def create_root(self):
+        """
+        Create the root set in maya with root_set_name like name
+        """
+        if self.has_no_set() or len(cmds.ls(self.root_set_name)) == 0:
+            pm.sets(name=self.root_set_name, empty=True)
+
+    def reset_a_set(self, name):
+        """
+        Reset or create an empty set
+        """
+        if name not in self.set_list_output:
+            self.set_list_output.append(name)
+        if pm.objExists(name):
+            pm.delete(name)
+        self.create_root()
+        neo_set = pm.sets(name=name, empty=True)
+        pm.sets(self.root_set_name, add=name)
+        return neo_set
+
+    def add_a_set(self, name, elem_list):
+        """
+        Add a set with elements content in a list
+        """
+        if len(elem_list) > 0:
+            neo_set = self.reset_a_set(name)
+            for elem in elem_list:
+                neo_set.add(elem)
+            return True
+        else:
+            return False
+
+    def delete_all_list(self):
+        """
+        Delete all set
+        """
+        if len(self.set_list_output) > 0:
+            for elem in self.set_list_output:
+                if len(cmds.ls(elem)) > 0:
+                    pm.delete(elem)
+            self.set_list_output = []
+
+    def delete_set(self, name):
+        if self.is_in_set_list_output(name):
+            self.set_list_output.remove(name)
+            pm.delete(name)
