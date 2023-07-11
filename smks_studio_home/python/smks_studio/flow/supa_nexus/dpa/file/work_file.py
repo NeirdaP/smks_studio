@@ -286,7 +286,6 @@ class ChangeWorkTypeAction(flow.Action):
         self._map.change_type(self._work.name(), self.types.get_type())
         self._map.touch()
 
-
 class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     INGEST_PRIORITY = 100
 
@@ -432,6 +431,16 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
             self.file.add_to_versioning()
             with open(self.file.path(), 'w'):
                 pass
+
+    @staticmethod
+    def sanity_checks():
+        """
+        You can add sanity checks that will be executed when work is validated
+        If one of the sanity checks fail, validation is not allowed
+        :return: list of sanity checks
+        :rtype: list[SanityCheck]
+        """
+        return []
 
     def run_build_work_job(self, force=False, **kwargs):
         """
