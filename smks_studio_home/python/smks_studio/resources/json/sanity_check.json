@@ -1,0 +1,81 @@
+{
+  "sanity_checks": [
+    {
+      "name": "Sets Output",
+      "tasks": ["Mod", "Rig", "Shading", "Facial"],
+      "category": "Output",
+      "parent": [""],
+      "priority": 0,
+      "function": "sets_output_fnc",
+      "default_log": "Check for any existing set output in the scene.",
+      "set_output": "",
+      "input": "",
+      "fix_function": "",
+      "selection_tool": false,
+      "initial_state": true
+    },
+    {
+      "name": "Sets Output Content",
+      "tasks": ["Mod", "Rig", "Shading"],
+      "category": "Output",
+      "parent": ["Sets Output"],
+      "priority": 0,
+      "function": "sets_output_content_fnc",
+      "default_log": "Check that the existing sets output have content.",
+      "set_output": "",
+      "input": "",
+      "fix_function": "",
+      "selection_tool": false,
+      "initial_state": true
+    },
+    {
+      "name": "Bake Output Content",
+      "tasks": ["Rig"],
+      "category": "Output",
+      "parent": ["Sets Output"],
+      "priority": 0,
+      "function": "bake_output_content_fnc",
+      "default_log": "Check that the bake output have no joint.",
+      "set_output": "joint_in_bake_output",
+      "input": "",
+      "fix_function": "",
+      "selection_tool": false,
+      "initial_state": true
+    }
+  ],
+   "category" : [
+      {
+          "name": "Output",
+          "tasks": ["Mod", "Rig", "Shading", "Facial"],
+          "priority": 0,
+          "default_log": "",
+          "set_output": "",
+          "input": "",
+          "initial_state": true
+      },{
+          "name": "Nomenclature",
+          "tasks": ["Mod", "Rig", "Shading", "Facial"],
+          "priority": 0,
+          "default_log": "",
+          "set_output": "",
+          "input": "",
+          "initial_state": true
+      },{
+          "name": "Topology",
+          "tasks": ["Mod"],
+          "priority": 0,
+          "default_log": "",
+          "set_output": "",
+          "input": "",
+          "initial_state": true
+      },{
+          "name": "Rig",
+          "tasks": ["Rig"],
+          "priority": 0,
+          "default_log": "",
+          "set_output": "",
+          "input": "",
+          "initial_state": true
+      }
+   ]
+}
