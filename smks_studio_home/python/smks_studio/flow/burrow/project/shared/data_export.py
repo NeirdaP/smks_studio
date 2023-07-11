@@ -35,6 +35,7 @@ class ExportData(SmksAction):
 
     DEFAULT_MESSAGE = "Export bake and anim data ?"
     OK = "Export"
+    FORCE = "Stop and Re-Run Export"
 
     def __init__(self, parent, name):
         super(ExportData, self).__init__(parent, name)
@@ -43,7 +44,7 @@ class ExportData(SmksAction):
     def get_buttons(self):
         if self.process and self.process.is_alive():
             self.set_warning_message("Cannot run a job when another is running")
-            return [self.CANCEL]
+            return [self.CANCEL, self.FORCE]
         else:
             self.message.set(self.DEFAULT_MESSAGE)
         return [self.CANCEL, self.OK]
