@@ -51,6 +51,13 @@ def print_message(*args):
     logger.debug(' '.join(str(a) for a in args))
 
 
+def get_logger():
+    global logger
+    if logger is None:
+        logger = logging.getLogger('kabaret.smks_studio.maya')
+    return logger
+
+
 @contextlib.contextmanager
 def temporary_context():
     """
@@ -72,6 +79,19 @@ def temporary_context():
             pass
         if e:
             raise e
+
+
+@contextlib.contextmanager
+def temporary_context():
+    """
+    Makes all instructions within the context (in the "with" instruction) temporary
+    --> It stores these instructions in an undo context and undo it at the end
+    """
+    cmds.undoInfo(stateWithoutFlush=False)
+    try:
+        yield
+    finally:
+        cmds.undoInfo(stateWithoutFlush=True)
 
 
 def remove_transforms(objects):
@@ -215,7 +235,6 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
 
 
 def scale_objects(objects, scale):
-
     objects = cmds.ls(objects, type="transform")
     for obj in objects:
 
@@ -1524,6 +1543,10 @@ def merge_alembic(alembic_path, merge_list, worker=None):
             source_shape_name = source
             destination_shape_name = destination
 
+            if not cmds.ls(source_shape_name, v=True):
+                get_logger().debug("SKIP {}, as it is not visible".format(source_shape_name))
+                continue
+
             source_sel_list = om.MSelectionList()
             om.MGlobal.getSelectionListByName(source_shape_name, source_sel_list)
             source_dag_path = om.MDagPath()
@@ -1555,14 +1578,14 @@ def merge_alembic(alembic_path, merge_list, worker=None):
             except RuntimeError as e:
                 worker.log_error("Error occurred with {} when copying vertices: {}".format(obj, e))
             else:
-                print("Successfully copied vertices of '{}'".format(obj))
+                get_logger().debug("Successfully copied vertices of '{}'".format(obj))
             try:
                 destination_mesh_fn.setNormals(source_normal_array, om.MSpace.kObject)
             except RuntimeError as e:
                 worker.log_error("Error occurred with {} when copying normals: {}".format(obj, e))
 
             else:
-                print("Successfully copied normals of '{}'".format(obj))
+                get_logger().debug("Successfully copied normals of '{}'".format(obj))
 
     # Get all transforms data
     for transform in transforms:
@@ -1595,7 +1618,6 @@ def merge_alembic(alembic_path, merge_list, worker=None):
         found = False
         # Apply transforms
         if data_dict["transforms"].get(obj):
-            print(data_dict["transforms"].get(obj))
             for attr, value in data_dict["transforms"][obj].items():
                 try:
                     cmds.setAttr(attr, value)
@@ -2277,8 +2299,8 @@ def conform_objects_names(messager=None):
 
 def get_relatives(o):
     return (cmds.listRelatives(o, p=True, f=True) or []) + \
-           (cmds.listRelatives(o, allDescendents=True, f=True) or []) + \
-           (cmds.listRelatives(o, shapes=True, f=True) or [])
+        (cmds.listRelatives(o, allDescendents=True, f=True) or []) + \
+        (cmds.listRelatives(o, shapes=True, f=True) or [])
 
 
 def move_to_matrix_position(asset, translateValues, rotateValues, scaleValues):

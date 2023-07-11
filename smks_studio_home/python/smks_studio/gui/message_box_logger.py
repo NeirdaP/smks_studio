@@ -9,6 +9,7 @@ class MessageBoxLogger(logging.Handler):
         self.window_manager = window_manager
         self.progress_finder = re.compile(r"\sprogress:(\d*\.?\d+)")
         self.action_finder = re.compile(r"\saction_oid:([\w/]+)")
+        self.sub_progress_finder = re.compile(r"sub_progress:(\d*\.?\d+)")
 
     def set_window_manager(self, window_manager):
         self.window_manager = window_manager
@@ -26,11 +27,17 @@ class MessageBoxLogger(logging.Handler):
             action_oids.append(match.group(1))
 
         match = self.progress_finder.search(msg)
+        sub_match = self.sub_progress_finder.search(msg)
         if match:
-            msg = msg.replace(match.group(), '')
+            msg = msg.replace(match.group(), "")
             progress = float(match.group(1))
         else:
             progress = None
+        if sub_match:
+            msg = msg.replace(match.group(), "")
+            sub_progress = float(sub_match.group(1))
+        else:
+            sub_progress=None
 
         msg = basic_markdown_to_html(msg)
 

@@ -3,6 +3,7 @@ from __future__ import absolute_import
 import os
 
 import kabaret.flow as flow
+from qtpy import QtCore
 
 import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
 from smks_kabaret.flow import SmksAction, SmksObject
@@ -830,6 +831,51 @@ class SetStatusToWipAction(SmksAction):
         self._context.status.set(self.root().project().admin.task_statuses.work_in_progress.get().upper())
 
 
+class SanityChecksAction(SmksAction):
+    ICON = "report"
+    _context = flow.Parent()
+    _work = flow.Parent(2)
+    _task = flow.Parent(4)
+
+    def __init__(self, parent, name):
+        super(SanityChecksAction, self).__init__(parent, name)
+        self.maya_window = None
+        self.to_check = None
+        self.set_list = None
+        self.sanity_ui = None
+
+    def reset(self):
+        self.set_list.delete_all_list()
+        self.sanity_ui.reset()
+
+    def check(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        with utils.temporary_context():
+            self.sanity_ui.check()
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
+        from smks_studio.flow.common.action import sanity_check_model as SCModel
+        from smks_studio.flow.common.action import sanity_check_view as SCView
+
+        self.maya_window = find_main_window()
+        self.to_check = SCModel.filtered_check_list(self._work.get_sanity_check())
+        self.set_list = SCModel.SetList(self._work.mandatory_sets(),
+                                        self._work.optional_sets(),
+                                        self._work.root_group(),
+                                        self._task.inputs.mapped_items(),
+                                        self._work.get_task().name())
+
+        self.sanity_ui = SCView.SanityUI(self.to_check, self.set_list, self.maya_window)
+        self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
+        self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
+        self.sanity_ui.run_checks.clicked.connect(self.check)
+        self.sanity_ui.reset_checks.clicked.connect(self.reset)
+
+        self.sanity_ui.refresh_log()
+        self.sanity_ui.show()
+
+
 class ShapeRenamer(SmksAction):
     ICON = "shaper"
 
@@ -893,14 +939,26 @@ class UpdateInputsAction(SmksAction):
         return True
 
     def run(self, button):
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         import logging
 
         if button == self.CANCEL:
             return
 
         logger = logging.getLogger("kabaret.smks_studio.maya")
-
+        asset_actor_inputs = {}
+        inputs = self._task.inputs
+        for ipt in inputs.mapped_items():
+            if isinstance(ipt, AssetActorInput):
+                asset_actor_inputs[ipt.name()] = ipt.actor.get_actor_type()
         self._work.pre_build_work()
+        for ipt in inputs.mapped_items():
+            if isinstance(ipt, AssetActorInput):
+                actor_type = asset_actor_inputs.get(ipt.name())
+                if not actor_type:
+                    continue
+                ipt.actor.set_actor_type(actor_type)
+
         self._work.update(only_missing=True)
 
         logger.info("Update Ended")
@@ -917,8 +975,8 @@ class MayaContext(SmksObject):
     # init_settings = flow.Child(InitMayaSettings)
     library = flow.Child(MayaLibraryView).ui(hidden=True)
     # open_library = flow.Child(OpenLibraryBrowserAction)
-    with flow.group("Publish"):
-        supa_save = flow.Child(MayaSupaSaveClientAction)
+    sanity_checks = flow.Child(SanityChecksAction)
+    supa_save = flow.Child(MayaSupaSaveClientAction)
 
     def get_child_relative_oid(self, relation):
         if relation is MayaContext.status:
