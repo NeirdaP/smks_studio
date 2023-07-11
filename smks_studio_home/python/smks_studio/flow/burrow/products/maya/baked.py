@@ -97,8 +97,6 @@ class MayaAlembicBaked(MayaProduct):
         worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
         self.pre_configure_scene(job, worker)
-        maya_utils.reap_references(worker.message)
-        self.pre_configure_scene(job, worker)
         worker.set_progress(1, 2, 'Baking Scene.')
 
         self.export()
