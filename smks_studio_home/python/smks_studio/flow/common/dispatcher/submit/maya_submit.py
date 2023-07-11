@@ -1,3 +1,5 @@
+import logging
+
 from kabaret import flow
 
 from ..jobs import RenderJobs
@@ -39,27 +41,32 @@ class RenderLayersChoices(flow.values.MultiChoiceValue):
 
     def __init__(self, parent, name):
         super(RenderLayersChoices, self).__init__(parent, name)
-        self.render_layers = None
+        self.render_layers = dict()
 
     def get_dispatcher_group(self):
         return self._parent.get_dispatcher_group()
 
+    def reset_choices(self):
+        try:
+            self.render_layers = self.get_dispatcher_group().get_task().maya_render_layers.get()
+        except AttributeError as e:
+            logging.getLogger("kabaret.smks_studio.submit").warning(
+                "Cannot find render layers: {}".format(e)
+            )
+
     def choices(self):
-        if self.render_layers is None:
-            try:
-                self.render_layers = self.get_dispatcher_group().get_task().maya_render_layers.get()
-            except AttributeError:
-                pass
-            if not self.get():
-                self.set(self.render_layers)
-        return list(self.render_layers.keys())
+        self.reset_choices()
+        choices = list(self.render_layers.keys())
+        if self.render_layers and not self.get():
+            self.set(choices)
+        return choices
     
     def get(self):
-        return list(super().get())
+        return list(super(RenderLayersChoices, self).get())
 
     def resolved(self):
-        if self.render_layers is None:
-            self.choices()
+        if not self.render_layers:
+            self.reset_choices()
         return [self.render_layers.get(layer, "") for layer in self.get()]
 
 
