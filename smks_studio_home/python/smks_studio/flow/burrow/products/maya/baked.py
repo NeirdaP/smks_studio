@@ -113,7 +113,9 @@ class MayaAlembicBaked(MayaProduct):
         product_file = self.file.path()
 
         if objects:
-            generate_alembic.export_alembic(product_file, objects_list=objects, root=self.get_export_objects_as_root())
+            generate_alembic.export_alembic(
+                product_file, objects_list=objects, root=self.get_export_objects_as_root()
+            )
 
     def get_export_objects_as_root(self):
         """

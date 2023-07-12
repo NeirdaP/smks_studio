@@ -1984,9 +1984,14 @@ def remove_ref_edits(ref_node, edit_command="setAttr", edit_filter="", recursive
     if not ref_node.endswith('RN'):
         ref_node += 'RN'
 
+    print_message("Remove edits from {}".format(ref_node))
+
     if recursive:
         for sub_ref in cmds.ls(cmds.referenceQuery(ref_node, nodes=True), rf=True):
-            remove_ref_edits(sub_ref, edit_command, edit_filter, recursive)
+            try:
+                remove_ref_edits(sub_ref, edit_command, edit_filter, recursive)
+            except RuntimeError as e:
+                print_message(e)
 
     try:
         loaded = cmds.referenceQuery(ref_node, isLoaded=True)

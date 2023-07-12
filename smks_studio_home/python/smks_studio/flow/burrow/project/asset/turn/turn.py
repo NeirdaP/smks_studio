@@ -188,6 +188,9 @@ class AssetTurns(SmksMap, FolderMixin):
             if default_turn not in current_turns:
                 self.add(default_turn)
 
+    def get_default_turn(self):
+        return self.get_mapped("intern")
+
     def get_mapped_type(self, mapped_name):
         from .maya import MayaTurn
         main_dcc = self.root().project().settings.global_settings.main_dcc.get()

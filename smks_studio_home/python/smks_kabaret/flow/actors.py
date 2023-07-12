@@ -1200,6 +1200,8 @@ class MessageHandlerActor(Actor):
         else:
             logger = logging.getLogger('kabaret.smks_studio.messenger')
 
+        details = data.get('details', "")
+
         log = logger.info
         current_user = self.session().cmds.Flow.current_user()
 
@@ -1235,9 +1237,9 @@ class MessageHandlerActor(Actor):
             if current_user and ':' in dst:
                 key, value = dst.split(':', 1)
                 if current_user.get(key) == value:
-                    log(data['content'])
+                    log(data['content'], extra=dict(details=details))
             elif dst == '*' or getpass.getuser() == dst:
-                log(data['content'])
+                log(data['content'], extra=dict(details=details))
 
     def mute_sound(self):
         self.is_sound_muted = True

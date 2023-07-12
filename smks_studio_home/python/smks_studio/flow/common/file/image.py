@@ -251,10 +251,13 @@ class ImageConverter(object):
 
         out, err = result.stdout.decode(), result.stderr.decode()
         if "%0" in source_file:
+            print(frames)
             if frames[0] != frames[1]:
                 destination_file = compute_frame_path(destination_file, frames[1])
             else:
                 destination_file = find_frame_file(destination_file)
+                if not destination_file:
+                    raise RuntimeError("Cannot find image from pattern {}".format(destination_file))
 
         if not os.path.isfile(destination_file) or (result.returncode != 0 and err):
             error_msg = err.split("ERROR:", 1)[-1]
