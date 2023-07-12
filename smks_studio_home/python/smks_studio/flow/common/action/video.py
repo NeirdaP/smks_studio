@@ -1365,8 +1365,11 @@ class ConvertVideo(object):
 
             count = 0
             for file_pattern, files in to_convert.items():
-                logger.info("Converting color {}...\nprogress:{}".format(
-                    os.path.basename(file_pattern), current_step
+                logger.info("Converting color {}:{} -> {}...\nprogress:{}".format(
+                    os.path.basename(file_pattern),
+                    sequence["sequence_start"],
+                    sequence["sequence_start"] + sequence["duration"] - 1,
+                    current_step
                 ))
                 try:
                     ImageConverter.convert_color(
