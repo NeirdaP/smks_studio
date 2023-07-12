@@ -7,6 +7,7 @@ from smks_kabaret.flow import SmksConnection, indexed_relation, SmksAction, Smks
 from smks_kabaret.utils import find_closest_parent_of_type
 from smks_studio.flow.burrow.products.images import SendAssetToProdTracker
 from smks_studio.flow.burrow.products.images.render import RenderFolder, RenderVideo
+from smks_studio.flow.burrow.project.dispatcher import DispatcherTaskMixin
 from smks_studio.flow.burrow.project.settings import MainDCCChoice
 from smks_studio.flow.burrow.work_files.shading import MayaRenderSetChoice
 from smks_studio.flow.common.file.nuke import NukeScript
@@ -66,8 +67,9 @@ class SendTurnToProdTracker(SendAssetToProdTracker):
         return self._turn.movie
 
 
-class AssetTurn(Work):
+class AssetTurn(Work, DispatcherTaskMixin):
     ICON = "turn"
+    TYPENAME = "Turn"
 
     # Scenes
     render_set = indexed_relation(SmksConnection(), 1)
@@ -88,6 +90,20 @@ class AssetTurn(Work):
     def get_environment_namespace(self):
         return self._task.get_environment_namespace() + ";Lighting"
 
+    def get_prod_tracker_render_id(self):
+        try:
+            return self.get_task().get_prod_tracker_render_id()
+        except AttributeError:
+            task = self.get_task()
+            render_task_name = task.task_tracker.tracked_task_names()[-1]
+            task_status = task.task_tracker.get_tracked_task(render_task_name)
+            task_status.connect_to_prod_tracker()
+
+            return task_status.get_prod_tracker_id()
+
+    def get_prod_tracker_id(self):
+        return self.get_task().get_prod_tracker_id()
+
     def get_render_file_object(self):
         return self.file
 
@@ -107,7 +123,8 @@ class AssetTurn(Work):
         """
         Needed for the submitter, returns the render folder
         """
-        self.render_folder._basename.set(self.get_entity().name() + "_Rendered_TURN")
+        self.render_folder._basename.set(self.get_entity().name() + "_Rendered_{}_TURN".format(self.name()))
+        self.movie._basename.set(self.get_entity().name() + "_Rendered_{}_TURN".format(self.name()))
         return self.render_folder
 
 

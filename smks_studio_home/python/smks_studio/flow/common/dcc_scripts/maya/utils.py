@@ -1971,6 +1971,47 @@ def reference_roots(ref):
     return parents
 
 
+def remove_ref_edits(ref_node, edit_command="setAttr", edit_filter="", recursive=True):
+    """
+    Remove reference edits of the given type
+    :param edit_filter: word to find in the edits to remove
+    :param ref_node: reference node
+    :param edit_command: editCommand option of
+    https://help.autodesk.com/cloudhelp/2023/ENU/Maya-Tech-Docs/CommandsPython/referenceEdit.html#flageditCommand
+    :param recursive: also remove in sub ref
+    """
+
+    if not ref_node.endswith('RN'):
+        ref_node += 'RN'
+
+    if recursive:
+        for sub_ref in cmds.ls(cmds.referenceQuery(ref_node, nodes=True), rf=True):
+            remove_ref_edits(sub_ref, edit_command, edit_filter, recursive)
+
+    try:
+        loaded = cmds.referenceQuery(ref_node, isLoaded=True)
+    except RuntimeError:
+        loaded = False
+
+    if loaded:
+        unload_reference(ref_node)
+
+    edits = cmds.referenceQuery(
+        ref_node, editCommand=edit_command, editNodes=True, editAttrs=True
+    )
+    print(ref_node, edits)
+    for edit in edits:
+        if edit_filter and edit_filter not in edit:
+            continue
+        cmds.referenceEdit(
+            edit, failedEdits=True, successfulEdits=True,
+            removeEdits=True, editCommand=edit_command
+        )
+
+    if loaded:
+        load_reference(ref_node)
+
+
 def export_fbx_file(file_path, messager=None):
     import tempfile
     import shutil
@@ -3551,6 +3592,9 @@ def show_only(patterns):
     objects = cmds.ls(patterns, long=True)
     connected = cmds.listHistory(objects, allConnections=True) + all_parents(objects)
 
-    cmds.select(cmds.ls(connected + objects, type="transform"), r=True, visible=True)
+    print("show", cmds.ls(connected + objects, type="transform"))
+    cmds.select(cmds.ls(connected + objects, type="transform"), r=True)
+    cmds.showHidden()
     cmds.select(cmds.ls(type="transform"), toggle=True)
+    print("hide", cmds.ls(sl=True))
     cmds.hide()

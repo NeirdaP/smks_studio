@@ -290,6 +290,7 @@ class ChangeWorkTypeAction(flow.Action):
         self._map.change_type(self._work.name(), self.types.get_type())
         self._map.touch()
 
+
 class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     INGEST_PRIORITY = 100
 

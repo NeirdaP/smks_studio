@@ -82,6 +82,9 @@ def fit_camera_to_objects(
     p2 = bounding_box[3:]
     length = 0
 
+    y1 = 0
+    y2 = 1
+
     while (abs(end - start) > increment or abs(filling_score-length) > 0.5) and iter < max_iteration:
         mid = int(rounder * (end + start) / 2) / rounder
         value_setter(mid)
@@ -110,8 +113,10 @@ def fit_camera_to_objects(
             break
         iter = iter + 1
 
-    y = (p2[1] - p1[1]) / 2
-    print(y, length)
+    # (1 - (y2 - y1) / 2) -> if the middle of vertical filling is greater than 0.5
+    # then the camera should be risen
+    y = (p2[1] - p1[1]) * (1 - (y2 - y1) / 2)
+    print(bounding_box, y, length)
     return y
 
 

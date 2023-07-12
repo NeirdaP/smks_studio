@@ -48,7 +48,7 @@ class RenderLayersChoices(flow.values.MultiChoiceValue):
 
     def reset_choices(self):
         try:
-            self.render_layers = self.get_dispatcher_group().get_task().maya_render_layers.get()
+            self.render_layers = self.get_dispatcher_group().get_maya_render_layers()
         except AttributeError as e:
             logging.getLogger("kabaret.smks_studio.submit").warning(
                 "Cannot find render layers: {}".format(e)

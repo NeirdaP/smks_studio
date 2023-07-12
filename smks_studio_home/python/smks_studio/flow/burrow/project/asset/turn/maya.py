@@ -149,10 +149,10 @@ class MayaTurnRenderSubmitGroup(MayaRenderSubmitGroup):
         return scene_object.maya_edit.get_environment()
 
     def get_on_render_start_callback_oid(self):
-        return "{}/on_render_start".format(self._task.oid())
+        return "{}/on_render_start".format(self._parent.oid())
 
     def get_on_render_end_callback_oid(self):
-        return "{}/on_render_end".format(self._task.oid())
+        return "{}/on_render_end".format(self._parent.oid())
 
     def get_job_prefix(self):
         return ""
@@ -319,6 +319,8 @@ class MayaTurn(AssetTurn):
 
         source = self.main_source.get()  # type: None|MayaWork
 
+        maya_utils.remove_ref_edits(self.WORK_NAMESPACE, edit_filter="visibility")
+
         output_set = "{}:{}".format(self.WORK_NAMESPACE, source.get_main_output_set_name())
         objects = maya_utils.list_set_content(output_set, all_descendants=True)
         if not objects:
@@ -329,7 +331,14 @@ class MayaTurn(AssetTurn):
             if not objects:
                 worker.warning("Cannot get meshes !")
                 return
-        objects = maya_utils.cmds.ls(objects, l=True)
+
+        objects = maya_utils.cmds.ls(objects, l=True, visible=True)
+
+        if not objects:
+            worker.warning("Cannot find visible meshs from {}".format(output_set))
+            return
+
+        worker.message("Isolate meshes from {} ({} objects)".format(output_set, len(objects)))
         maya_utils.show_only(objects + ["{}::*".format(self.RENDER_SET_NAMESPACE)])
 
         scale_controller = self.find_scale_control()

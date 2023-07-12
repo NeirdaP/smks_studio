@@ -18,7 +18,7 @@ def show_window(window_title):
 
     def callback(hwnd, result_param):
         result_param[win32gui.GetWindowText(hwnd)] = win32gui.ShowWindow(
-            hwnd, win32con.SW_SHOWNORMAL | win32con.SW_RESTORE
+            hwnd, win32con.SW_SHOWDEFAULT
         )
         win32gui.SetActiveWindow(hwnd)
         win32gui.FlashWindow(hwnd, False)
