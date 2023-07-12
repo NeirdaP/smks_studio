@@ -3,7 +3,6 @@ from __future__ import absolute_import
 import os
 
 import kabaret.flow as flow
-from qtpy import QtCore
 
 import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
 from smks_kabaret.flow import SmksAction, SmksObject
@@ -16,7 +15,6 @@ from .video import QuickTime
 
 
 # lib imports
-
 
 def _do_add_selection_to_set(name):
     import sys
