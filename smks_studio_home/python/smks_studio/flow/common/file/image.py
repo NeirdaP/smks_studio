@@ -198,7 +198,7 @@ class ImageConverter(object):
     @classmethod
     def convert_color(
             cls, source_file, destination_file, input_space, output_space, environ=None,
-            layer=None, frames=(0, 0)
+            layer=None, frames=None
     ):
         """
         Call ocioconvert to change the colorspace of given file
@@ -208,6 +208,7 @@ class ImageConverter(object):
         :param str input_space: OCIO config name, can be empty, then it will be detected and returned
         :param str output_space: OCIO config name
         :param str layer: TODO: extract specific layer
+        :param None|tuple[int, int] frames:
         :param dict environ:
         """
         tmp_img = ""
@@ -251,8 +252,7 @@ class ImageConverter(object):
 
         out, err = result.stdout.decode(), result.stderr.decode()
         if "%0" in source_file:
-            print(frames)
-            if frames[0] >= frames[1] - 1:
+            if frames and frames[0] >= frames[1] - 1:
                 destination_file = compute_frame_path(destination_file, frames[1])
             else:
                 destination_file = find_frame_file(destination_file)
