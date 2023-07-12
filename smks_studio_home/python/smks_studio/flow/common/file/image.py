@@ -227,7 +227,7 @@ class ImageConverter(object):
             LOGGER.debug("Detect image colorspace of {}: {}".format(os.path.basename(source_file), input_space))
 
         source_args = []
-        if frames[0] >= frames[1] - 1:
+        if frames and frames[0] >= frames[1] - 1:
             source_args.append("--frames")
             source_args.append("{}-{}".format(frames[0], frames[1]))
 
@@ -255,9 +255,10 @@ class ImageConverter(object):
             if frames and frames[0] >= frames[1] - 1:
                 destination_file = compute_frame_path(destination_file, frames[1])
             else:
-                destination_file = find_frame_file(destination_file)
-                if not destination_file:
+                found_file = find_frame_file(destination_file)
+                if not found_file:
                     raise RuntimeError("Cannot find image from pattern {}".format(destination_file))
+                destination_file = found_file
 
         if not os.path.isfile(destination_file) or (result.returncode != 0 and err):
             error_msg = err.split("ERROR:", 1)[-1]
