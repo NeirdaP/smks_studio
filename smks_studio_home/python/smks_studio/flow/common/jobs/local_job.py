@@ -58,6 +58,8 @@ import logging
 import os
 import subprocess
 import sys
+import json
+import getpass
 
 import time
 
@@ -228,10 +230,16 @@ class LocalJob(SmksObject):
         env_namespace = self.get_environment_namespace()
         logger.debug("Using environment namespace: {}".format(env_namespace))
 
-        env = self.root().project().get_environment(env_namespace)
+        environments = self.root().project().get_environment(env_namespace)
         env_dict = os.environ.copy()
-        if env:
-            env_dict = env.get_env(self, base_environment=env_dict)
+
+        if not isinstance(environments, list):
+            environments = [environments]
+
+        for env in environments:
+            if env:
+                env_dict = env.get_env(self, base_environment=env_dict)
+
         python_path = []
 
         python_dir = os.path.dirname(re.__file__)
@@ -479,6 +487,7 @@ class LocalJob(SmksObject):
             type=type,
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
             content=content,
+            details="See {} for more information".format(self.get_log_filename()),
             origin_pid=self.origin_pid.get()
         )))
         self._parent.touch()
@@ -770,6 +779,8 @@ class MayaLocalJob(LocalJob):
         import smks_studio.flow.common.jobs.worker.maya_worker as maya_worker
 
         env = self.root().project().get_environment(self.get_environment_namespace())
+        if isinstance(env, list):
+            env = env[0]
         command_args = [env.get_mayapy(), '-m', maya_worker.__name__, self.oid()]
         return self._create_process(command_args)
 
@@ -794,6 +805,10 @@ class NukeLocalJob(LocalJob):
         import smks_studio.flow.common.jobs.worker.nuke_worker as worker
 
         env = self.root().project().get_environment(self.get_environment_namespace())
+
+        if isinstance(env, list):
+            env = env[0]
+
         command_args = [env.get_editor(), '-V', '2', '-t',
                         os.path.abspath(worker.__file__).replace('\\', '/').replace('.pyc', '.py'), self.oid()]
 
@@ -817,6 +832,10 @@ class HoudiniLocalJob(LocalJob):
     def submit(self):
         import smks_studio.flow.common.jobs.worker.houdini_worker as worker
         env = self.root().project().get_environment(self.get_environment_namespace())
+
+        if isinstance(env, list):
+            env = env[0]
+
         command_args = [env.get_hython(), "-m", worker.__name__, self.oid()]
         return self._create_process(command_args)
 

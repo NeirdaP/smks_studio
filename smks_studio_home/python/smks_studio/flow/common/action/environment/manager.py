@@ -80,6 +80,17 @@ class EnvironmentsMap(flow.DynamicMap):
             env, sub_env = environment_name
         except (ValueError, TypeError):
             env, sub_env = environment_name, ''
+
+        try:
+            sub_env.split(';')[1]
+        except (IndexError, AttributeError):  # original behavior
+            pass
+        else:
+            return [  # custom behavior if ';'
+                self.get_mapped(env).get(sub_namespace)
+                for sub_namespace in sub_env.split(';')
+            ]
+
         try:
             if sub_env:
                 return self.get_mapped(env).get(sub_env)
@@ -158,7 +169,7 @@ class EnvironmentManager(flow.Object):
 
     add_custom_environment = flow.Child(AddCustomEnvironment)
     remove_custom_environment = flow.Child(RemoveCustomEnvironment).ui(hidden=True)
-    environments = flow.Child(EnvironmentsMap)
+    environments = flow.Child(EnvironmentsMap)  # type: EnvironmentsMap
 
     def get_environment(self, environment_name):
         return self.environments.get_environment(environment_name)

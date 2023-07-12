@@ -863,6 +863,9 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         settings = self.get_settings().as_dict()
         environment = self.get_environment(scene_object)
 
+        if isinstance(environment, list):
+            environment = environment[0]
+
         job_start_callback_oid = self.get_on_render_start_callback_oid()
         job_end_callback_oid = self.get_on_render_end_callback_oid()
 
