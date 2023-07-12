@@ -385,10 +385,23 @@ class MayaTurn(AssetTurn):
         for i in range(3):
             maya_utils.cmds.currentTime(1)
             print("Fit", len(objects), "objects")
+
+            bounding_box = maya_utils.cmds.exactWorldBoundingBox(objects)
+            p1 = bounding_box[:3]
+            p2 = bounding_box[3:]
+
+            maya_utils.cmds.setAttr(
+                "{}.ty".format(scale_controller), (p2[1] + p1[1]) / 2
+            )
+
             y = camera_utils.fit_camera_to_objects(
                 camera, objects, scaler, filling_score=self.filling_score.get() / 100
             )
-            maya_utils.cmds.setAttr("{}.ty".format(scale_controller), y)
+
+            ratio = 0.5/y
+            maya_utils.cmds.setAttr(
+                "{}.ty".format(scale_controller), ratio * (p2[1] + p1[1]) / 2
+            )
 
         self._maya_context._update_flow_data()
 

@@ -115,8 +115,7 @@ def fit_camera_to_objects(
 
     # (1 - (y2 - y1) / 2) -> if the middle of vertical filling is greater than 0.5
     # then the camera should be risen
-    y = (p2[1] - p1[1]) * (1 - (y2 - y1) / 2)
-    print(bounding_box, y, length)
+    y = (y2 + y1) / 2
     return y
 
 
