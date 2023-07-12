@@ -15,16 +15,16 @@ class MayaShadingContext(MayaRenderContext):
         remove_from_render_actor = flow.Child(RemoveFromRenderActorAction)
         add_to_bifrost_output = flow.Child(AddToBifrostOutputAction)
         remove_from_bifrost_output = flow.Child(RemoveFromBifrostOutputAction)
-    shape_renamer = flow.Child(ShapeRenamer)
+
+    with flow.group("Turn"):
+        create_turn = flow.Child(CreateTurnAction)
 
     with flow.group("Inputs"):
         update_inputs = flow.Child(UpdateInputsAction)
 
-    with flow.group("Publish"):
+    with flow.group("Tools"):
         sanity_checks_shading = flow.Child(SanityChecksShadingAction)
-
-    with flow.group("Render"):
-        create_turn = flow.Child(CreateTurnAction)
+        shape_renamer = flow.Child(ShapeRenamer)
 
 
 class MayaShadingRenderSubmitGroup(MayaRenderSubmitGroup):

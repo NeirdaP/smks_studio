@@ -397,21 +397,27 @@ class ExportSubstanceOutputsAction(SmksAction):
 
 
 class MayaModContext(MayaWorkContext):
-    add_to_mod_output = flow.Child(AddToModOutputAction)
-    remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
-    add_substance_output = flow.Child(AddSubstanceOutputAction)
-    export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
-    sanity_checks_mod = flow.Child(SanityChecksModAction)
+
+    with flow.group("Outputs"):
+        add_to_mod_output = flow.Child(AddToModOutputAction)
+        remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
+        add_substance_output = flow.Child(AddSubstanceOutputAction)
+        export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
     # submit_group = flow.Child(MayaTurnRenderSubmitGroup).ui(hidden=True)
     # submit = SmksRelative(default_type=flow.Action)
-    create_turn = flow.Child(CreateTurnAction)
+
+    with flow.group("Turn"):
+        create_turn = flow.Child(CreateTurnAction)
+
+    with flow.group("Tools"):
+        sanity_checks_mod = flow.Child(SanityChecksModAction)
+        shape_renamer = flow.Child(ShapeRenamer)
 
     # def get_child_relative_oid(self, relation):
     #     if relation is MayaModContext.submit:
     #         return self.submit_group.submit.oid()
     #     return super(MayaModContext, self).get_child_relative_oid(relation)
 
-    shape_renamer = flow.Child(ShapeRenamer)
 
     def get_turn(self):
         return self.get_task().turns.get_mapped("intern")

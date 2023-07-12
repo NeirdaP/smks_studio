@@ -918,7 +918,6 @@ class SanityChecksFacialAction(SmksAction):
 
 
 class SanityChecksModAction(SmksAction):
-    ICON = "safety_helmet"
     _context = flow.Parent()
 
     def run(self, button):
@@ -975,8 +974,10 @@ class MayaContext(SmksObject):
     # init_settings = flow.Child(InitMayaSettings)
     library = flow.Child(MayaLibraryView).ui(hidden=True)
     # open_library = flow.Child(OpenLibraryBrowserAction)
-    sanity_checks = flow.Child(SanityChecksAction)
-    supa_save = flow.Child(MayaSupaSaveClientAction)
+
+    with flow.group("Publish"):
+        sanity_checks = flow.Child(SanityChecksAction)
+        supa_save = flow.Child(MayaSupaSaveClientAction)
 
     def get_child_relative_oid(self, relation):
         if relation is MayaContext.status:
@@ -1056,7 +1057,9 @@ class MayaContext(SmksObject):
 
 
 class MayaWorkContext(MayaContext):
-    update_inputs = flow.Child(UpdateInputsAction)
+
+    with flow.group("Inputs"):
+        update_inputs = flow.Child(UpdateInputsAction)
 
 
 class AddToSelectionSetAction(SmksAction):
