@@ -359,7 +359,7 @@ class MayaLightingRenderSubmitGroup(MayaRenderSubmitGroup):
         return ""
 
     def get_job_path(self):
-        shot = self.get_shot()
+        shot = self.get_entity()
         return [
             shot.get_film().name(),
             shot.get_sequence().name(),

@@ -3,7 +3,6 @@ from __future__ import absolute_import
 import os
 
 import kabaret.flow as flow
-from qtpy import QtCore
 
 import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
 from smks_kabaret.flow import SmksAction, SmksObject
@@ -16,7 +15,6 @@ from .video import QuickTime
 
 
 # lib imports
-
 
 def _do_add_selection_to_set(name):
     import sys
@@ -793,9 +791,29 @@ class OpenLibraryBrowserAction(flow.Action):
 
 class MayaSupaSaveClientAction(SupaSaveClientAction):
 
+    make_thumbnail = flow.BoolParam(False).ui(tooltip="Take an auto snapshot from viewport")
+
     def _save_before_publish(self):
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
+        modifications = maya_utils.cmds.dgmodified() or []
+        if modifications and len(modifications) > 1:
+            maya_utils.save_scene()
+
+    def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        maya_utils.save_scene()
+
+        if button == self.CANCEL:
+            return
+
+        if self.make_thumbnail.get():
+            scene_path = maya_utils.current_scene_path()
+            thumbnail_file = os.path.join(
+                os.path.dirname(scene_path),
+                ".thumbnail", os.path.basename(scene_path)
+            )
+            thumbnail_file = maya_utils.take_snapshot(thumbnail_file)
+            self._task.set_thumbnail(thumbnail_file)
+        return super(MayaSupaSaveClientAction, self).run(button)
 
 
 class SetStatusToWipAction(SmksAction):
@@ -898,7 +916,6 @@ class SanityChecksFacialAction(SmksAction):
 
 
 class SanityChecksModAction(SmksAction):
-    ICON = "safety_helmet"
     _context = flow.Parent()
 
     def run(self, button):
@@ -955,8 +972,10 @@ class MayaContext(SmksObject):
     # init_settings = flow.Child(InitMayaSettings)
     library = flow.Child(MayaLibraryView).ui(hidden=True)
     # open_library = flow.Child(OpenLibraryBrowserAction)
-    sanity_checks = flow.Child(SanityChecksAction)
-    supa_save = flow.Child(MayaSupaSaveClientAction)
+
+    with flow.group("Publish"):
+        sanity_checks = flow.Child(SanityChecksAction)
+        supa_save = flow.Child(MayaSupaSaveClientAction)
 
     def get_child_relative_oid(self, relation):
         if relation is MayaContext.status:
@@ -1036,7 +1055,9 @@ class MayaContext(SmksObject):
 
 
 class MayaWorkContext(MayaContext):
-    update_inputs = flow.Child(UpdateInputsAction)
+
+    with flow.group("Inputs"):
+        update_inputs = flow.Child(UpdateInputsAction)
 
 
 class AddToSelectionSetAction(SmksAction):

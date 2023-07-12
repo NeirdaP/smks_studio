@@ -261,3 +261,11 @@ def profiling(profile_file=None):
 
     if error:
         raise error
+
+
+def get_python():
+    import os
+    python = sys.executable
+    if "python" not in python:
+        python = os.path.join(os.getenv("PYTHONDIR", "I:/bin/Python3KBR"), "python")
+    return python

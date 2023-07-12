@@ -59,7 +59,7 @@ def get_logger():
 
 
 @contextlib.contextmanager
-def tempory_context():
+def temporary_context():
     """
     Makes all instructions within the context (in the "with" instruction) temporary
     --> It stores these instructions in an undo context and undo it at the end
@@ -1971,6 +1971,52 @@ def reference_roots(ref):
     return parents
 
 
+def remove_ref_edits(ref_node, edit_command="setAttr", edit_filter="", recursive=True):
+    """
+    Remove reference edits of the given type
+    :param edit_filter: word to find in the edits to remove
+    :param ref_node: reference node
+    :param edit_command: editCommand option of
+    https://help.autodesk.com/cloudhelp/2023/ENU/Maya-Tech-Docs/CommandsPython/referenceEdit.html#flageditCommand
+    :param recursive: also remove in sub ref
+    """
+
+    if not ref_node.endswith('RN'):
+        ref_node += 'RN'
+
+    print_message("Remove edits from {}".format(ref_node))
+
+    if recursive:
+        for sub_ref in cmds.ls(cmds.referenceQuery(ref_node, nodes=True), rf=True):
+            try:
+                remove_ref_edits(sub_ref, edit_command, edit_filter, recursive)
+            except RuntimeError as e:
+                print_message(e)
+
+    try:
+        loaded = cmds.referenceQuery(ref_node, isLoaded=True)
+    except RuntimeError:
+        loaded = False
+
+    if loaded:
+        unload_reference(ref_node)
+
+    edits = cmds.referenceQuery(
+        ref_node, editCommand=edit_command, editNodes=True, editAttrs=True
+    )
+    print(ref_node, edits)
+    for edit in edits:
+        if edit_filter and edit_filter not in edit:
+            continue
+        cmds.referenceEdit(
+            edit, failedEdits=True, successfulEdits=True,
+            removeEdits=True, editCommand=edit_command
+        )
+
+    if loaded:
+        load_reference(ref_node)
+
+
 def export_fbx_file(file_path, messager=None):
     import tempfile
     import shutil
@@ -2533,7 +2579,7 @@ def all_parents(objects):
         for part in ctrl.split('|')[1:][:-1]:
             parent += '|' + part
             parents.add(parent)
-    return parents
+    return list(parents)
 
 
 def convert_mp4_to_mov(path):
@@ -2996,7 +3042,7 @@ def get_cameras(name, type="camera"):
 
 
 def get_user_cameras():
-    cameras = cmds.ls("::*", type="camera")
+    cameras = cmds.ls(cameras=True)
     return [camera for camera in cameras
             if cmds.listRelatives(camera, p=True)[0] not in ('front', 'persp', 'side', 'top')]
 
@@ -3469,6 +3515,30 @@ def clean_maya_covid():
                 fp.writelines(user_content)
 
 
+def take_snapshot(file_path):
+    frame = cmds.currentTime(q=True)
+    path = cmds.playblast(
+        format="image",
+        filename=file_path,
+        clearCache=1,
+        startTime=frame, endTime=frame,
+        viewer=0,
+        showOrnaments=0,
+        offScreen=True,
+        fp=4,
+        w=910, h=512,
+        percent=100,
+        compression="png",
+        quality=100
+    )
+    basename = os.path.basename(file_path)
+    matcher = re.compile(r"{}.\w+.png".format(basename))
+    for p in os.listdir(os.path.dirname(path)):
+        if matcher.match(p):
+            return os.path.join(os.path.dirname(file_path), p)
+    raise RuntimeError("Cannot find the created blast")
+
+
 def check_histories(objects=None):
     cleaned = []
     if objects:
@@ -3518,3 +3588,18 @@ def find_homonyms(objects=None):
         if '|' in transform:
             homonyms.append(transform)
     return homonyms
+
+
+def show_only(patterns):
+    if isinstance(patterns, basestring):
+        patterns = [patterns]
+
+    objects = cmds.ls(patterns, long=True)
+    connected = cmds.listHistory(objects, allConnections=True) + all_parents(objects)
+
+    print("show", cmds.ls(connected + objects, type="transform"))
+    cmds.select(cmds.ls(connected + objects, type="transform"), r=True)
+    cmds.showHidden()
+    cmds.select(cmds.ls(type="transform"), toggle=True)
+    print("hide", cmds.ls(sl=True))
+    cmds.hide()

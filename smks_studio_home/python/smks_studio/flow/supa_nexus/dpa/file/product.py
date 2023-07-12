@@ -91,7 +91,7 @@ class GenerateProductAction(SmksAction):
                 "The file %s already exists" % path, "Override it ?"
             )
             return [self.CANCEL, self.FORCE]
-        self.message.set("Initialize %r" % path)
+        self.message.set("Initialize {}".format(path))
         return [self.CANCEL, self.OK]
 
     def run(self, button):
@@ -518,7 +518,7 @@ class Product(BaseProduct):
         from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
 
         if not when:
-            when = WhenToExecuteChoice.INIT
+            when = WhenToExecuteChoice.OPEN
         for hook in self.root().project().common_resources.hook_scripts.get_hooks(self, when):
             self.logger.debug("Applying Hook {}".format(hook.path()))
             try:
@@ -542,6 +542,10 @@ class Product(BaseProduct):
     def _apply_save_hooks(self, **kwargs):
         from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
         self._apply_hooks(WhenToExecuteChoice.SAVE, **kwargs)
+
+    def _apply_publish_hooks(self, **kwargs):
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+        self._apply_hooks(WhenToExecuteChoice.PUBLISH, **kwargs)
 
 
 class ExploreProductAction(ExploreEditAction):

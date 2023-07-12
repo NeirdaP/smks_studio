@@ -324,17 +324,22 @@ class AnimAssemblyController(controller.KabaretAssemblyController):
 class BaseMayaContextTools(MayaWorkContext):
     ICON = 'maya_tools'
 
-    update_maya_range = flow.Child(UpdateRangeClientAction)
-    save_pipe_range = flow.Child(SaveRangeClientAction)
-    playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label="Supa Blast Manager")
-    save_casting = flow.Child(SynchronizeCasting)
-    actors_manager = flow.Child(ShowActorsManager)
+    with flow.group("Anim"):
+        playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label="Supa Blast Manager")
+
+    with flow.group("Inputs"):
+        actors_manager = flow.Child(ShowActorsManager)
     # update_cameras = flow.Child(UpdateCamerasAction)
     # update_sounds = flow.Child(UpdateSoundsAction)
     # fix_refs_path = flow.Child(FixRefPathsAction)
     # import_board = flow.Child(ImportStoryboardAction)
     # import_previz = flow.Child(ImportPrevizAction)
-    edit_shot = flow.Child(ShowMayaEditShotAction)
+
+    with flow.group("Pipe"):
+        edit_shot = flow.Child(ShowMayaEditShotAction)
+        update_maya_range = flow.Child(UpdateRangeClientAction)
+        save_pipe_range = flow.Child(SaveRangeClientAction)
+        save_casting = flow.Child(SynchronizeCasting)
 
     def on_maya_load(self):
         """
@@ -708,9 +713,10 @@ class BaseMayaAnimWork(MayaWork):
 
 
 class MayaAnimContext(BaseMayaContextTools):
-    supa_save = indexed_relation(flow.Child(AnimSupaSave), 6)
-    add_to_additional = flow.Child(AddToAdditionalAnimOutputAction)
-    remove_from_additional = flow.Child(RemoveFromAdditionalAnimOutputAction)
+
+    with flow.group("Outputs"):
+        add_to_additional = flow.Child(AddToAdditionalAnimOutputAction)
+        remove_from_additional = flow.Child(RemoveFromAdditionalAnimOutputAction)
 
     def on_maya_save(self):
         super(MayaAnimContext, self).on_maya_save()

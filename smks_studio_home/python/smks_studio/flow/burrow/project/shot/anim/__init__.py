@@ -60,14 +60,12 @@ class SendBlastToProdTrackerValue(SendToProdTrackerValue):
 class BaseAnimTask(ShotProductTask):
     TYPENAME = 'Animation'
     TASK_SHORT_TYPE = "ANM"
+    DEFAULT_ENV = "Anim"
     ICON = 'anim'
 
     @classmethod
     def enabled_casting_actor_types(cls):
         return [MayaAnimActor, MayaLayoutActor, MayaGPUActor, MayaSetActor]
-
-    def get_environment_namespace(self):
-        return "Anim"
 
     def available_work_types(self):
         return [MayaAnimWork]
