@@ -226,7 +226,7 @@ class ImageConverter(object):
             LOGGER.debug("Detect image colorspace of {}: {}".format(os.path.basename(source_file), input_space))
 
         source_args = []
-        if frames[0] != frames[1]:
+        if frames[0] >= frames[1] - 1:
             source_args.append("--frames")
             source_args.append("{}-{}".format(frames[0], frames[1]))
 
@@ -252,7 +252,7 @@ class ImageConverter(object):
         out, err = result.stdout.decode(), result.stderr.decode()
         if "%0" in source_file:
             print(frames)
-            if frames[0] != frames[1]:
+            if frames[0] >= frames[1] - 1:
                 destination_file = compute_frame_path(destination_file, frames[1])
             else:
                 destination_file = find_frame_file(destination_file)
