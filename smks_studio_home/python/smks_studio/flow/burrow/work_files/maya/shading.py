@@ -1,3 +1,5 @@
+import os.path
+
 from kabaret import flow
 
 from smks_kabaret.flow import SmksRelative
@@ -17,7 +19,7 @@ class MayaShadingContext(MayaRenderContext):
         remove_from_bifrost_output = flow.Child(RemoveFromBifrostOutputAction)
 
     with flow.group("Turn"):
-        create_turn = flow.Child(CreateTurnAction)
+        create_turn = flow.Child(CreateTurnAction)  # type: CreateTurnAction
 
     with flow.group("Inputs"):
         update_inputs = flow.Child(UpdateInputsAction)
@@ -76,7 +78,7 @@ class MayaShadingRenderSubmitGroup(MayaRenderSubmitGroup):
 
 class MayaShadingWork(MayaWork):
     asset = flow.Parent(4)
-    _maya_context = flow.Child(MayaShadingContext).ui(hidden=True)
+    _maya_context = flow.Child(MayaShadingContext) # type: MayaShadingContext
     dispatcher = flow.Child(MayaShadingRenderSubmitGroup)
     submit = SmksRelative(default_type=flow.Action)
 
@@ -122,11 +124,15 @@ class MayaShadingWork(MayaWork):
 
         aov = aov_map.get_default()
         if aov:
-            maya_utils.import_aovs(aov.path())
+            path = aov.get_direct_read_path()
+            if os.path.isfile(path):
+                maya_utils.import_aovs(aov.get_direct_read_path())
 
         render_settings = render.get_default()
         if render_settings:
-            maya_utils.import_render_settings(render_settings.get_direct_read_path())
+            path = render_settings.get_direct_read_path()
+            if os.path.isfile(path):
+                maya_utils.import_render_settings(path)
 
     def add_inputs_from_asset(self, asset, namespace=""):
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
@@ -194,7 +200,13 @@ class MayaShadingWork(MayaWork):
 
     def on_validate(self, file):
         super(MayaShadingWork, self).on_validate(file)
-        return dict(next_action=self.dispatcher.submit.oid())
+        try:
+            import maya.cmds
+        except ImportError:
+            next_action = self.get_task().turns.get_default_turn().submit.oid()
+        else:
+            next_action = self._maya_context.create_turn.oid()
+        return dict(next_action=next_action)
 
     def get_sanity_check(self):
         """
