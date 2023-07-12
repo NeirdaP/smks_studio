@@ -215,10 +215,13 @@ class WorkerSession(KabaretSession):
         self._stderr = WriteTee(self._log_fh, self._orig_stderr, 'ERROR: ')
         sys.stderr = self._stderr
 
+        logger = logging.getLogger("kabaret.smks_studio")
+        logger.setLevel(logging.DEBUG)
+
         handler = logging.StreamHandler(self._log_fh)
         handler.setLevel(logging.DEBUG)
         handler.setFormatter(self.log_formatter)
-        self.logger.addHandler(handler)
+        logger.addHandler(handler)
 
         self.message("Start LOGGING %r\n" % self._log_filename)
 

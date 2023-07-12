@@ -49,15 +49,20 @@ class VersaFileWatcher(Thread):
         last_backup = last_modification
 
         while self._continue and self.process.poll() is None:
-            time.sleep(1)
+            time.sleep(3)
             file_date = file_modification_date(file_path)
             if (file_date - last_modification) > 15:
                 if self.file.can_publish()[0] and self.file.is_versioned():
+                    logger.debug("LOCK %r" % file_path)
+                    logger.debug(self.vs_system.lock(self.file))
                     self.vs_system.lock(self.file)
-                    if (file_date - last_backup) > 360:
-                        self.vs_system.backup(self.file)
-                        last_backup = file_date
                     last_modification = file_date
+                else:
+                    time.sleep(10)
+            if (file_date - last_backup) > 360:
+                logger.debug("BACKUP %r" % file_path)
+                self.vs_system.backup(self.file)
+                last_backup = file_date
 
         logger.debug("Stop watching %r" % file_path)
 
@@ -178,7 +183,7 @@ class VersaSystem(VersioningSystem):
         if data:
             data = (b''.join(data)).decode('utf-8')
             if "error:" in data.lower():
-                raise RuntimeError("Versa {}".format(data))
+                raise RuntimeError("Versa {}".format(data.replace('\\\\', '\\')))
             try:
                 return json.loads(data)
             except ValueError:
@@ -226,9 +231,10 @@ class VersaSystem(VersioningSystem):
         return locker, locker == getpass.getuser()
 
     def lock(self, file):
-        self.send_command('lock "%s" %s' % (file.path(), getpass.getuser()), timeout=15)
+        result = self.send_command('lock "%s" %s' % (file.path(), getpass.getuser()), timeout=15)
         file.touch()
         file._mng.parent.touch()
+        return result
 
     def can_edit(self, file):
         """
@@ -328,7 +334,9 @@ class VersaSystem(VersioningSystem):
         file = file.path()
         return list(reversed([
             entry[0] for entry in self.send_command("versions \"%s\"" % file)
-            if entry[0].startswith('V')
+            if entry[0] not in (
+                self.get_valid_version(), self.get_head_version(), self.get_work_version()
+            )
         ]))
 
     def is_unnamed_version(self, revision_id):

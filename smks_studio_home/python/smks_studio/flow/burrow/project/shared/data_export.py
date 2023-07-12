@@ -98,6 +98,20 @@ class BakeJob(MayaLocalJob):
                 input.namespace.get(), messager=worker.message
             )
 
+    def _format_error(self, worker, product, exception):
+        import traceback
+        worker.log_debug(traceback.format_exc())
+        error = str(exception).strip(" \t\n")
+        if "|" in error:  # maya name objet
+            error = error.rsplit("|", 1)[-1]
+
+        product_name = product.name()
+        try:
+            product_name = product.namespace.get()
+        except AttributeError:
+            pass
+        return "Cannot bake {}: {}".format(product_name, error)
+
     def run_job(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.set.set_dress import MayaSetActor
@@ -171,13 +185,13 @@ class BakeJob(MayaLocalJob):
             try:
                 product.export()
             except Exception as e:
-                errors.append("Cannot bake {}: {}".format(product.name(), e))
+                errors.append(self._format_error(worker, product, e))
             if not isinstance(product, MayaActorSetBaked):
                 product.do_publish("Product Generation", True)
 
         if errors:
             raise RuntimeError("These objects cannot be exported:\n-{}".format(
-                '\n-'.join(errors)
+                '\n - '.join(errors)
             ))
 
     def pre_configure_scene(self):

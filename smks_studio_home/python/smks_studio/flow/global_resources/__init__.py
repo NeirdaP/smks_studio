@@ -18,7 +18,7 @@ class GlobalResourcesProject(SmksProject, FolderMixin):
 
     with flow.group("Render sets"):
         blender_render_sets = flow.Child(BlenderRenderSetMap)
-        maya_render_sets = flow.Child(MayaRenderSetMap)
+        maya_render_sets = flow.Child(MayaRenderSetMap)  # type: MayaRenderSetMap
 
     with flow.group("Tech"):
         admin = flow.Child(Admin)
@@ -28,3 +28,19 @@ class GlobalResourcesProject(SmksProject, FolderMixin):
 
     def versioning_system(self):
         return self.admin.versioning_system.versa_system
+
+    @classmethod
+    def instance(cls, session):
+        """
+        :param session: Kabaret Session, you can get it with `self.root().session()`
+        :rtype: GlobalResourcesProject
+        """
+        flow_actor = session.get_actor('Flow')
+        return flow_actor.get_object(cls.NAME)
+
+    def get_maya_render_sets(self):
+        return self.maya_render_sets
+
+    def get_maya_render_set(self, name):
+        return self.maya_render_sets.get_mapped(name)
+

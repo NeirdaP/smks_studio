@@ -23,9 +23,9 @@ class SupaSaveClientAction(PublishWorkAction):
     # reflect all publish parameters
     message = indexed_relation(SmksRelative(default_type=flow.values.Value), 1)
     publish_message = indexed_relation(SmksRelative(default_type=flow.values.Value), 2)
-    validate = indexed_relation(SmksRelative(default_type=flow.values.Value), 3)
-    on_validate_options = indexed_relation(SmksRelative(default_type=flow.Object), 4)
-    status = indexed_relation(SmksRelative(default_type=flow.values.Value), 5)
+    validate = indexed_relation(SmksRelative(default_type=flow.values.Value), 4)
+    on_validate_options = indexed_relation(SmksRelative(default_type=flow.Object), 5)
+    status = indexed_relation(SmksRelative(default_type=flow.values.Value), 6)
 
     CANCEL, OK = 'Cancel', 'Publish'
 

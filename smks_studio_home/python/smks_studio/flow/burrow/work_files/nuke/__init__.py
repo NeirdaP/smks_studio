@@ -19,7 +19,7 @@ from smks_studio.flow.common.file.nuke import NukeScript
 from smks_studio.flow.common.jobs.local_job import NukeLocalJob
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 from smks_studio.flow.common.settings.project_settings import CompExtensionValue
-from smks_studio.flow.supa_nexus.dpa.file.work_file import Work, InitializeAction
+from smks_studio.flow.supa_nexus.dpa.file.work_file import Work, InitializeWorkAction
 from smks_studio.utils.flow_utils import ActionMirror
 
 
@@ -280,7 +280,7 @@ class CompDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         return ""
 
     def get_job_path(self):
-        shot = self.get_shot()
+        shot = self.get_entity()
         return [
             shot.get_film().name(),
             shot.get_sequence().name(),
@@ -402,7 +402,7 @@ class TemplatesChoices(SmksMultiChoice):
         return [self._choices[template] for template in self.get()]
 
 
-class InitializeNukeAction(InitializeAction):
+class InitializeNukeAction(InitializeWorkAction):
     _task = flow.Parent(3)
 
     templates = flow.Param([], TemplatesChoices).ui(hidden=True)  # Maybe we need to implement it in another way

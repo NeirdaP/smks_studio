@@ -7,7 +7,9 @@ import tempfile
 
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
-from smks_studio.utils.file import IMG_EXTS
+from smks_studio.utils.file import IMG_EXTS, find_frame_file, compute_frame_path
+
+LOGGER = logging.getLogger("kabaret.smks_studio.image")
 
 
 class InputSpaceChoice(flow.values.ChoiceValue):
@@ -194,7 +196,10 @@ class ImageConverter(object):
         raise RuntimeError("Cannot find colorspace in metadata of {}".format(source_file))
 
     @classmethod
-    def convert_color(cls, source_file, destination_file, input_space, output_space, environ=None, layer=None):
+    def convert_color(
+            cls, source_file, destination_file, input_space, output_space, environ=None,
+            layer=None, frames=None
+    ):
         """
         Call ocioconvert to change the colorspace of given file
         This method assumes that destination folder exists
@@ -202,6 +207,8 @@ class ImageConverter(object):
         :param destination_file:
         :param str input_space: OCIO config name, can be empty, then it will be detected and returned
         :param str output_space: OCIO config name
+        :param str layer: TODO: extract specific layer
+        :param None|tuple[int, int] frames:
         :param dict environ:
         """
         tmp_img = ""
@@ -211,18 +218,81 @@ class ImageConverter(object):
             environ["OCIO"] = cls.DEFAULT_CONFIG.replace('\\', '/')
 
         if not input_space:
-            input_space = cls.get_color_space(source_file)
+            if "%0" in source_file:
+                frame = find_frame_file(source_file)
+                if frame:
+                    input_space = cls.get_color_space(frame)
+            else:
+                input_space = cls.get_color_space(source_file)
+            LOGGER.debug("Detect image colorspace of {}: {}".format(os.path.basename(source_file), input_space))
+
+        source_args = []
+        print("FRAMES", frames)
+        if frames and frames[0] <= frames[1]:
+            source_args.append("--frames")
+            source_args.append("{}-{}".format(frames[0], frames[1]))
+        if source_file.endswith("exr"):
+            source_args += ["-i:ch=R,G,B", source_file]
+        else:
+            source_args += [source_file]
+
+        if destination_file.endswith("png"):
+            out_args = ["-o:type=uint16", destination_file]
+        else:
+            out_args = ["-o", destination_file]
+
+        args = [cls.get_oiio()] + source_args \
+                + ["--colorconvert", input_space, output_space] \
+                + out_args
+        LOGGER.debug("Convert {}".format(" ".join(args)))
+        result = subprocess.run(args, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+        if tmp_img and os.path.isfile(tmp_img):
+            os.remove(tmp_img)
+
+        out, err = result.stdout.decode(), result.stderr.decode()
+        if "%0" in source_file:
+            if frames and frames[0] <= frames[1]:
+                destination_file = compute_frame_path(destination_file, frames[1])
+            else:
+                found_file = find_frame_file(destination_file)
+                if not found_file:
+                    raise RuntimeError("Cannot find image from pattern {}".format(destination_file))
+                destination_file = found_file
+
+        if not os.path.isfile(destination_file) or (result.returncode != 0 and err):
+            error_msg = err.split("ERROR:", 1)[-1]
+            error_msg = error_msg.split("Full command", 1)[0]
+            LOGGER.debug(out + ':' + error_msg)
+            if error_msg:
+                raise RuntimeError("Cannot convert colorspace of {}:\n<bold>{}</bold>".format(source_file, error_msg))
+        else:
+            LOGGER.debug(out)
+        return input_space
+
+    @classmethod
+    def convert_image(cls, source_file, destination_file, environ=None, layer=None):
+        """
+        Call ocioconvert to change the colorspace of given file
+        This method assumes that destination folder exists
+        :param source_file:
+        :param destination_file:
+        :param str layer: TODO: extract specific layer
+        :param dict environ:
+        """
+        tmp_img = ""
+        if not environ:
+            environ = os.environ
 
         if source_file.endswith("exr"):
-            tmp_img = tempfile.NamedTemporaryFile(suffix=".png", delete=False).name
+            tmp_img = tempfile.NamedTemporaryFile(suffix=".exr", delete=False).name
             args = [cls.get_oiio(), "-i:ch=R,G,B", source_file, "-o", tmp_img]
             subprocess.run(args, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             source_args = [tmp_img]
         else:
             source_args = [source_file]
 
-        args = [cls.get_oiio()] + source_args \
-               + ["--colorconvert", input_space, output_space, "-o", destination_file]
+        args = [cls.get_oiio()] + source_args + ["-o", destination_file]
 
         result = subprocess.run(args, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
@@ -231,10 +301,12 @@ class ImageConverter(object):
 
         out, err = result.stdout.decode(), result.stderr.decode()
         if not os.path.isfile(destination_file) or (result.returncode != 0 and err):
-            raise RuntimeError("Cannot convert colorspace of %s:\n%s %s" % (source_file, out, err))
+            error_msg = err.split("ERROR:", 1)[-1]
+            error_msg = error_msg.split("Full command", 1)[0]
+            LOGGER.debug(out + "\n" + error_msg)
+            raise RuntimeError("Cannot convert colorspace of {}:\n<bold>{}</bold>".format(source_file, error_msg))
         else:
-            print(out)
-        return input_space
+            LOGGER.debug(out)
 
     @classmethod
     def extract_channels(cls, source_file, destination_file, *channels):

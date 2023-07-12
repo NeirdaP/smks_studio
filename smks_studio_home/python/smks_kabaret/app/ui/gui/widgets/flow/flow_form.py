@@ -15,6 +15,19 @@ from .map_field import SmksMapField
 
 class SmksObjectField(ObjectField):
 
+    def activated(self, col):
+        if not super(ObjectField, self).activated(col):
+            # It it did not open another window:
+            if not isinstance(self.treeWidget().window(), QtWidgets.QDialog) \
+                    and (col == 0 or not self.ui_config.get("expandable", True)):
+                self.goto()
+            else:
+                if not self.isExpanded():
+                    self.ensure_children_built()
+                    self.setExpanded(True)
+                else:
+                    self.setExpanded(False)
+
     def build(self):
         self.setFlags(
             QtCore.Qt.ItemIsEnabled
@@ -104,17 +117,31 @@ class SmksActionField(ActionField):
 class SmksGroupField(GroupField):
 
     def build(self):
+        from smks_kabaret.app.ui.utils import get_default_font
         tree = self.treeWidget()
         tree.setFirstItemColumnSpanned(self, True)
         self.setFlags(QtCore.Qt.ItemIsEnabled)
 
-        label = QtWidgets.QLabel(tree)
+        self._layout = QtWidgets.QHBoxLayout()
+        self._widget = QtWidgets.QWidget()
+        self._widget.setLayout(self._layout)
+
+        label = QtWidgets.QLabel(self._widget)
         label.setText(self._label)
         label.setAlignment(QtCore.Qt.AlignVCenter)
         label.setProperty("title", True)
-        label.setMaximumWidth(250)
+        label.setFont(get_default_font(1))
 
-        self.setItemWidget(0, label)
+        separator = QtWidgets.QWidget()
+        separator.setMaximumHeight(1)
+        separator.setStyleSheet("QWidget { border-bottom: 4px solid palette(mid); }")
+        separator.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.MinimumExpanding)
+
+        self._layout.addWidget(label)
+        self._layout.addSpacing(5)
+        self._layout.addWidget(separator)
+
+        self.setItemWidget(0, self._widget)
 
 
 class NewSmksParamField(FlowField):
@@ -178,7 +205,8 @@ class SmksParamField(ParamField):
         self.setToolTip(0, tooltip)
         self.setToolTip(1, tooltip)
         icon = self._get_config_icon()
-        self.setIcon(0, icon)
+        if icon:
+            self.setIcon(0, icon)
 
         if self._label_w:
             size = self._label_w.sizeHint()
@@ -192,6 +220,12 @@ class SmksParamField(ParamField):
         else:
             size.setWidth(size.width()+self.treeWidget().indentation()*0.5)
         self.setSizeHint(0, size)
+
+    def _get_config_icon(self):
+        icon_name = self.ui_config.get('icon', 'object')
+        if not icon_name or icon_name == "value":
+            return None
+        return self._get_icon(icon_name)
 
     def build(self):
         """
@@ -237,7 +271,9 @@ class SmksParamField(ParamField):
             layout.setContentsMargins(2, 4, 2, 4)
             self._label_w = QtWidgets.QLabel(self._label, self.treeWidget())
             tree.setItemWidget(self, 0, self._label_w)
-            self.setIcon(0, self._get_config_icon())
+            icon = self._get_config_icon()
+            if icon:
+                self.setIcon(0, self._get_config_icon())
             self.setItemWidget(1, widget)
         else:
             self.setIcon(0, QtGui.QIcon())
@@ -366,19 +402,19 @@ class SmksFlowForm(FlowForm):
                     continue
                 grouped_relations[self.NO_GROUP].append(relation)
 
-        if self.NO_GROUP in grouped_relations:
-            for child_oid, name, type, is_action, is_map, ui in grouped_relations[self.NO_GROUP]:
-                self.create_field(parent_item, child_oid, name, type, is_action, is_map, ui)
-                yield
-
         for group, relations in grouped_relations.items():
-            if group == self.NO_GROUP:
-                continue
-            SmksSpaceField(parent_item, 15)
-            group_field = SmksGroupField(parent_item, group)
+            group_field = parent_item
+            if len(grouped_relations) > 1:
+                if self.topLevelItemCount() > 1:
+                    SmksSpaceField(parent_item, 15)
+
+                if group == self.NO_GROUP:
+                    group_field = SmksGroupField(parent_item, "Main")
+                else:
+                    group_field = SmksGroupField(parent_item, group)
             for child_oid, name, type, is_action, is_map, ui in relations:
-                self.create_field(group_field, child_oid, name, type, is_action, is_map, ui)
-            group_field.setExpanded(True)
+                self.create_field(parent_item, child_oid, name, type, is_action, is_map, ui)
+            # group_field.setExpanded(True)
             yield
 
         if self._config['show_reference_relations']:
