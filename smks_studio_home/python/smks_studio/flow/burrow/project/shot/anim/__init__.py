@@ -4,9 +4,13 @@
 
 import logging
 import os
+import re
 
 from kabaret import flow
 
+from smks_studio.flow.supa_nexus.dpa.file.product import Products
+
+from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow import SmksRelative
 from smks_kabaret.flow import indexed_relation
@@ -96,10 +100,42 @@ class AnimTaskTracker(TaskTracker):
         return [blocking, spline, polish, clean, cam]
 
 
+class AnimProducts(Products):
+
+    def _fill_row_cells(self, row, item):
+        """
+        Reimplement the default function _fill_row_cells to simplify the naming of available outputs for the user.
+        Check for the presence of a naming prefix, otherwise returns the default value.
+        """
+        super()._fill_row_cells(row, item)
+
+        # no file_extension for Blast
+        file_extension = "." + item.file.path_extension() if item.file.path_extension() else ""
+
+        subpart = item.name().split("_")
+
+        product_name = self._task.get_default_product_name()  # ex: ProjectName_SEQ001_P001
+
+        if not re.search('^' + product_name + ".*", item.name()):
+            return
+
+        substring = re.sub('^' + product_name + "[-_]", "", item.name())
+        substring = re.sub("[-_]" + self._task.TASK_SHORT_TYPE + '$', "", substring)
+
+        split_string = re.split(r'_|-', substring)
+
+        if len(split_string) == 1:
+            row["Name"] = split_string[0] + file_extension
+            return
+
+        row["Name"] = " ".join(split_string[0:-1]) + file_extension
+
+
 class AnimTask(BaseAnimTask):
     TYPENAME = 'Animation'
 
     task_tracker = indexed_relation(flow.Child(AnimTaskTracker), 1)
+    outputs = copy_child(BaseAnimTask.outputs, override_type = AnimProducts)  # type: SmksMap
 
     with flow.group("Export Stuff"):
         export_anim_data = flow.Child(ExportData)
