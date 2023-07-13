@@ -774,7 +774,7 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         """
         Must return the instance of the Shot owning the task to render.
         """
-        raise NotImplementedError()
+        return self.get_task().get_entity()
 
     def get_task(self):
         """
