@@ -3,6 +3,7 @@ import os
 import logging
 import shutil
 import subprocess
+import sys
 import tempfile
 
 from kabaret import flow
@@ -10,6 +11,16 @@ from smks_kabaret.flow import SmksAction
 from smks_studio.utils.file import IMG_EXTS, find_frame_file, compute_frame_path
 
 LOGGER = logging.getLogger("kabaret.smks_studio.image")
+
+
+def default_subprocess_options():
+    popen_kwargs = dict()
+    if sys.platform == "win32":
+        # This hides the console window if pythonw.exe is used
+        startupinfo = subprocess.STARTUPINFO()
+        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        popen_kwargs["startupinfo"] = startupinfo
+    return popen_kwargs
 
 
 class InputSpaceChoice(flow.values.ChoiceValue):
@@ -163,7 +174,8 @@ class ImageConverter(object):
             patterns.append("-{}".format(pattern))
         result = subprocess.run(
             [cls.get_exif()] + patterns + ["-a", "-json", source_file],
-            stderr=subprocess.PIPE, stdout=subprocess.PIPE
+            stderr=subprocess.PIPE, stdout=subprocess.PIPE,
+            **default_subprocess_options()
         )
         error = result.stderr.decode("latin-1")
         if result.returncode != 0 and error:
@@ -175,7 +187,8 @@ class ImageConverter(object):
         channels = []
         result = subprocess.run(
             [cls.get_exif(), "-*channels*", "-a", "-json", source_file],
-            stderr=subprocess.PIPE, stdout=subprocess.PIPE
+            stderr=subprocess.PIPE, stdout=subprocess.PIPE,
+            **default_subprocess_options()
         )
         result = json.loads(result.stdout.decode("latin-1"))[0]
         for key, value in result.items():
@@ -191,8 +204,8 @@ class ImageConverter(object):
         for key, value in meta_data.items():
             if "color" in key.lower():
                 return value
-        if source_file.endswith('.png'):
-            return "sRGB"  # native colorspace for PNG
+        if source_file.endswith('.png') or source_file.endswith(".jpg"):
+            return InputSpaceChoice.default()  # native colorspace for PNG
         raise RuntimeError("Cannot find colorspace in metadata of {}".format(source_file))
 
     @classmethod
@@ -220,11 +233,22 @@ class ImageConverter(object):
         if not input_space:
             if "%0" in source_file:
                 frame = find_frame_file(source_file)
-                if frame:
-                    input_space = cls.get_color_space(frame)
+                if not frame:
+                    frame = source_file
             else:
-                input_space = cls.get_color_space(source_file)
-            LOGGER.debug("Detect image colorspace of {}: {}".format(os.path.basename(source_file), input_space))
+                frame = source_file
+
+            try:
+                input_space = cls.get_color_space(frame)
+            except RuntimeError:
+                input_space = InputSpaceChoice.default()
+                LOGGER.debug("Cannot image colorspace of {}, use {}".format(
+                    os.path.basename(source_file), input_space)
+                )
+            else:
+                LOGGER.debug("Detect image colorspace of {}: {}".format(
+                    os.path.basename(source_file), input_space)
+                )
 
         source_args = []
         print("FRAMES", frames)
@@ -245,7 +269,11 @@ class ImageConverter(object):
                 + ["--colorconvert", input_space, output_space] \
                 + out_args
         LOGGER.debug("Convert {}".format(" ".join(args)))
-        result = subprocess.run(args, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        result = subprocess.run(
+            args, env=environ,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            **default_subprocess_options()
+        )
 
         if tmp_img and os.path.isfile(tmp_img):
             os.remove(tmp_img)
@@ -287,14 +315,20 @@ class ImageConverter(object):
         if source_file.endswith("exr"):
             tmp_img = tempfile.NamedTemporaryFile(suffix=".exr", delete=False).name
             args = [cls.get_oiio(), "-i:ch=R,G,B", source_file, "-o", tmp_img]
-            subprocess.run(args, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            subprocess.run(
+                args, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                **default_subprocess_options()
+            )
             source_args = [tmp_img]
         else:
             source_args = [source_file]
 
         args = [cls.get_oiio()] + source_args + ["-o", destination_file]
 
-        result = subprocess.run(args, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        result = subprocess.run(
+            args, env=environ, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            **default_subprocess_options()
+        )
 
         if tmp_img and os.path.isfile(tmp_img):
             os.remove(tmp_img)
@@ -315,7 +349,10 @@ class ImageConverter(object):
             "-o", destination_file
         ]
 
-        process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        process = subprocess.Popen(
+            args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            **default_subprocess_options()
+        )
         return_code = process.wait()
         out, err = process.stdout.read().decode(), process.stderr.read().decode()
         if return_code != 0 and err:

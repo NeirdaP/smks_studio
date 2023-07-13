@@ -64,7 +64,7 @@ class MayaAlembicBaked(MayaProduct):
 
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        super().pre_configure_scene(job, worker)
+        super(MayaAlembicBaked, self).pre_configure_scene(job, worker)
         # Reap references to allow renaming of object
         utils.reap_references(rmv_namespace=False)
         asset = self.get_asset()
