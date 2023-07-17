@@ -300,6 +300,7 @@ class RigTaskTracker(TaskTracker):
 class RigTask(AssetProductTask):
     TYPENAME = 'Rig'
     TASK_SHORT_TYPE = "RIG"
+    DEFAULT_ENV = "Anim"
     ICON = 'rig'
     task_tracker = indexed_relation(flow.Child(RigTaskTracker), 1)
 
@@ -316,9 +317,6 @@ class RigTask(AssetProductTask):
             MayaAnimActor, MayaGeoActor,
             MayaLayoutActor, MayaGPUActor
         ]
-
-    def get_environment_namespace(self):
-        return "Anim"
 
     def available_work_types(self):
         return [MayaRigWork]
@@ -414,6 +412,7 @@ class MayaFacialWork(MayaRigWork):
 class FacialTask(AssetProductTask):
     TYPENAME = 'Facial'
     TASK_SHORT_TYPE = 'FAC'
+    DEFAULT_ENV = "Anim"
     ICON = 'facial'
 
     @classmethod
@@ -424,9 +423,6 @@ class FacialTask(AssetProductTask):
         return [
             MayaAnimActor, MayaGeoActor, MayaLayoutActor, MayaGPUActor
         ]
-
-    def get_environment_namespace(self):
-        return "Anim"
 
     def available_work_types(self):
         return [MayaFacialWork]

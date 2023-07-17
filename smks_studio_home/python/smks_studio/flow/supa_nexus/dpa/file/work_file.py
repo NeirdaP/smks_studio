@@ -12,7 +12,7 @@ except ImportError:
     RunQATestsAction = flow.Action
 
 from smks_kabaret.flow import (
-    SmksAction, SmksConnection, indexed_relation, SmksObject, SmksMap
+    SmksAction, SmksConnection, indexed_relation, SmksObject, SmksMap, SmksRelative
 )
 from smks_kabaret import flow as smks_flow
 
@@ -79,7 +79,7 @@ class AddWorkAction(SmksAction):
         self._task.touch()
 
 
-class InitializeAction(SmksAction):
+class InitializeWorkAction(SmksAction):
     ICON = 'build'
 
     _work = flow.Parent()  # type: Work
@@ -92,12 +92,12 @@ class InitializeAction(SmksAction):
     STOP_N_RERUN = 'Stop & Rerun'
 
     def __init__(self, parent, name):
-        super(InitializeAction, self).__init__(parent, name)
+        super(InitializeWorkAction, self).__init__(parent, name)
         self._rerun_warn = False
 
     def allow_context(self, context):
         self._rerun_warn = False
-        return super(InitializeAction, self).allow_context(context)
+        return super(InitializeWorkAction, self).allow_context(context)
 
     def get_buttons(self):
         if self._rerun_warn:
@@ -115,6 +115,11 @@ class InitializeAction(SmksAction):
         self.message.set("Initialize %r" % filename)
         return [self.CANCEL, self.OK]
 
+    def _fill_ui(self, ui):
+        path = self._work.file.path()
+        if os.path.isfile(path):
+            ui["label"] = "Re-Initialize..."
+
     def run(self, button):
         if button is self.CANCEL:
             return
@@ -131,7 +136,7 @@ class EditFile(ActionMirror):
 
     def __init__(self, parent, name):
         super(EditFile, self).__init__(parent, name)
-        self.set_mirrored_action(self._work.file.get_edit_action())
+        self.set_mirrored_action()
 
 
 class InitWorkJob(PythonLocalJob):
@@ -226,10 +231,10 @@ class SanityCheckerAction(SmksAction):
 class UpdateWorkAction(SmksAction):
     ICON = 'update'
 
-    _work = flow.Parent()
+    _work = flow.Parent()  # type: BaseWork
 
     publish = flow.BoolParam(False)
-    validate = flow.BoolParam(False)
+    # validate = flow.BoolParam(False)
 
     DEFAULT_MESSAGE = 'Update inputs:'
     OK = 'Update'
@@ -239,8 +244,7 @@ class UpdateWorkAction(SmksAction):
             return False
         if not super(UpdateWorkAction, self).allow_context(context):
             return False
-        path = self._work.file.path()
-        return os.path.isfile(path)
+        return self._work.file.is_versioned()
 
     def get_buttons(self):
         path = self._work.file.path()
@@ -250,7 +254,7 @@ class UpdateWorkAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._work.update(do_publish=self.publish.get(), do_validate=self.validate.get())
+        self._work.update(do_publish=self.publish.get(), do_validate=False)
 
 
 class NoQATest(QATest):
@@ -286,6 +290,7 @@ class ChangeWorkTypeAction(flow.Action):
         self._map.change_type(self._work.name(), self.types.get_type())
         self._map.touch()
 
+
 class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     INGEST_PRIORITY = 100
 
@@ -300,12 +305,14 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     file = indexed_relation(flow.Child(Versionable), 50).injectable(inherit_default=False).ui(
         expanded=True)
 
-    initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")  # type: InitializeAction
-    edit = flow.Child(EditFile).ui(hidden=True)  # Hidden for non-contextual menu
+    initialize_action = flow.Child(InitializeWorkAction).ui(label="Initialize...")  # type: InitializeWorkAction
+
+    edit = SmksRelative(default_type=flow.Action).ui(hidden=True)  # Hidden for non-contextual menu
 
     # Maybe change the name in the futur (e.g: Sanity Check, Sanity Status)
     QA = flow.Child(QAGroup).ui(hidden=True)
     publish = flow.Child(PublishAll)
+    update_action = flow.Child(UpdateWorkAction).ui(label="Update...")
 
     with flow.group("Versioning"):
         validate_last_version = smks_flow.SmksRelative(default_type=flow.Action)
@@ -319,7 +326,6 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         copy_save_path = flow.Child(CopyWritePath)
 
     with flow.group("More Actions"):
-        update_action = flow.Child(UpdateWorkAction).ui(label="Update...")
         reset_main_source = flow.Child(ResetMainSourceAction)
         sanity_checks = flow.Child(SanityCheckerAction).ui(hidden=True)
         change_work_type = flow.Child(ChangeWorkTypeAction)
@@ -352,7 +358,10 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         return self._task
 
     def get_child_relative_oid(self, relation):
-        if relation is BaseWork.validate_last_version:
+        if relation is BaseWork.edit:
+            edit_action = self.file.get_edit_action()
+            return edit_action.oid() if edit_action else None
+        elif relation is BaseWork.validate_last_version:
             return self.file.validate_last_version.oid()
         elif relation is BaseWork.steal_work:
             return self.file.steal_work.oid()
@@ -385,6 +394,9 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     def path(self):
         return self._works.path()
 
+    def path_basename(self):
+        return self.file.path_basename()
+
     def get_work_file(self):
         return self.file
 
@@ -397,7 +409,12 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     def get_settings(self):
         return self._task.get_settings()
 
-    def do_publish(self, message, also_validate):
+    def do_publish(self, message, also_validate, allow_hooks=False):
+        if allow_hooks:
+            try:
+                self._apply_publish_hooks(work=self)
+            except Exception as e:
+                self.logger.warning("Cannot apply hooks: {}".format(e))
         return self.file.do_publish(message, also_validate)
 
     def pull_valid(self, pull_dependencies=False, progress_visitor=None, force_local=False):
@@ -559,6 +576,9 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
             logging.getLogger("kabaret.smks_studio.burrow").debug(traceback.format_exc())
             print("Cannot update ", self._task.name(), e)
 
+    def set_thumbnail(self, thumbnail_file):
+        self.file.set_thumbnail(thumbnail_file)
+
     def get_scarf_test_types(self):
         return [NoQATest]
 
@@ -599,8 +619,11 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
     def _apply_save_hooks(self, **kwargs):
         from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
-        print(self, "save")
         self._apply_hooks(WhenToExecuteChoice.SAVE, **kwargs)
+
+    def _apply_publish_hooks(self, **kwargs):
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+        self._apply_hooks(WhenToExecuteChoice.PUBLISH, **kwargs)
 
 
 class Work(BaseWork):

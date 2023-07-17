@@ -51,7 +51,11 @@ def activate_env(activate_script):
     import os
     import sys
     import site
-    import pkg_resources.extern  # get original pkg_resources
+    try:
+        import pkg_resources  # get original pkg_resources
+        import pkg_resources.extern  # get original pkg_resources
+    except ImportError:
+        pass
 
     bin_dir = os.path.abspath(os.path.join(activate_script, "..", ".."))
     # strip away the bin part from the __file__, plus the path separator

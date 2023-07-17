@@ -3,6 +3,7 @@
 # """
 
 from kabaret import flow
+from smks_studio.flow.burrow.project.asset.turn.turn import CreateTurnAction
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import AddToPosingOutputAction, AddToAdditionalOutputAction, \
     RemoveFromPosingOutputAction, RemoveFromAdditionalOutput, AddToBakeOutputAction, RemoveFromBakeOutputAction, \
@@ -10,14 +11,21 @@ from smks_studio.flow.common.action.maya_client_actions import AddToPosingOutput
 
 
 class MayaRigContext(MayaWorkContext):
-    add_to_bake_output = flow.Child(AddToBakeOutputAction)
-    remove_from_bake_output = flow.Child(RemoveFromBakeOutputAction)
-    add_to_posing_output = flow.Child(AddToPosingOutputAction)
-    remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
-    add_to_additional_output = flow.Child(AddToAdditionalOutputAction)
-    remove_from_additional_output = flow.Child(RemoveFromAdditionalOutput)
-    sanity_checks_rig = flow.Child(SanityChecksRigAction)
-    shape_renamer = flow.Child(ShapeRenamer)
+
+    with flow.group("Output"):
+        add_to_bake_output = flow.Child(AddToBakeOutputAction)
+        remove_from_bake_output = flow.Child(RemoveFromBakeOutputAction)
+        add_to_posing_output = flow.Child(AddToPosingOutputAction)
+        remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
+        add_to_additional_output = flow.Child(AddToAdditionalOutputAction)
+        remove_from_additional_output = flow.Child(RemoveFromAdditionalOutput)
+
+    with flow.group("Turn"):
+        create_turn = flow.Child(CreateTurnAction)
+
+    with flow.group("Tools"):
+        sanity_checks_rig = flow.Child(SanityChecksRigAction)
+        shape_renamer = flow.Child(ShapeRenamer)
 
 
 class MayaRigWork(MayaWork):
@@ -26,6 +34,15 @@ class MayaRigWork(MayaWork):
 
     def get_valid_versions(self):
         return self.file.get_valid_versions()
+
+    @classmethod
+    def get_main_output_set_name_from_asset(cls, asset_name):
+        from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
+        return "{}{}".format(asset_name, MayaAlembicBaked.SET_SUFFIX)
+
+    def get_additional_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic
+        return "{}{}".format(self._task.get_entity().name(), MayaAdditionalOutputAlembic.SET_SUFFIX)
 
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic

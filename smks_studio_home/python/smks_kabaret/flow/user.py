@@ -222,7 +222,10 @@ class WorkingProjects(flow.Map):
 
     def row(self, item):
         _oid, row = super(WorkingProjects, self).row(item)
-        return item.get().oid(), row
+        try:
+            return item.get().oid(), row
+        except (AttributeError, ImportError):
+            return None, row
 
     def add(self, name, type=None):
         if not type:

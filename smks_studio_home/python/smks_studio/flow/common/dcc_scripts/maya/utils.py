@@ -3,10 +3,16 @@ This module give several functions to manipulate Maya scene. These functions are
 """
 import contextlib
 import datetime
+import fnmatch
+import glob
 import logging
 import os
 import re
 import tempfile
+
+import six
+from six import string_types as basestring
+
 from math import floor
 from collections import defaultdict
 
@@ -45,8 +51,15 @@ def print_message(*args):
     logger.debug(' '.join(str(a) for a in args))
 
 
+def get_logger():
+    global logger
+    if logger is None:
+        logger = logging.getLogger('kabaret.smks_studio.maya')
+    return logger
+
+
 @contextlib.contextmanager
-def tempory_context():
+def temporary_context():
     """
     Makes all instructions within the context (in the "with" instruction) temporary
     --> It stores these instructions in an undo context and undo it at the end
@@ -465,6 +478,10 @@ def rename_current_scene(scene_path, messager):
 
 def current_scene_name():
     return os.path.basename(cmds.file(q=True, sn=True))
+
+
+def current_scene_path():
+    return cmds.file(q=True, sn=True)
 
 
 def save_scene(scene_filename='', messager=None):
@@ -1526,6 +1543,10 @@ def merge_alembic(alembic_path, merge_list, worker=None):
             source_shape_name = source
             destination_shape_name = destination
 
+            if not cmds.ls(source_shape_name, v=True):
+                get_logger().debug("SKIP {}, as it is not visible".format(source_shape_name))
+                continue
+
             source_sel_list = om.MSelectionList()
             om.MGlobal.getSelectionListByName(source_shape_name, source_sel_list)
             source_dag_path = om.MDagPath()
@@ -1557,14 +1578,14 @@ def merge_alembic(alembic_path, merge_list, worker=None):
             except RuntimeError as e:
                 worker.log_error("Error occurred with {} when copying vertices: {}".format(obj, e))
             else:
-                print("Successfully copied vertices of '{}'".format(obj))
+                get_logger().debug("Successfully copied vertices of '{}'".format(obj))
             try:
                 destination_mesh_fn.setNormals(source_normal_array, om.MSpace.kObject)
             except RuntimeError as e:
                 worker.log_error("Error occurred with {} when copying normals: {}".format(obj, e))
 
             else:
-                print("Successfully copied normals of '{}'".format(obj))
+                get_logger().debug("Successfully copied normals of '{}'".format(obj))
 
     # Get all transforms data
     for transform in transforms:
@@ -1597,7 +1618,6 @@ def merge_alembic(alembic_path, merge_list, worker=None):
         found = False
         # Apply transforms
         if data_dict["transforms"].get(obj):
-            print(data_dict["transforms"].get(obj))
             for attr, value in data_dict["transforms"][obj].items():
                 try:
                     cmds.setAttr(attr, value)
@@ -1949,6 +1969,52 @@ def reference_roots(ref):
             parent = t
     parents.append(parent)
     return parents
+
+
+def remove_ref_edits(ref_node, edit_command="setAttr", edit_filter="", recursive=True):
+    """
+    Remove reference edits of the given type
+    :param edit_filter: word to find in the edits to remove
+    :param ref_node: reference node
+    :param edit_command: editCommand option of
+    https://help.autodesk.com/cloudhelp/2023/ENU/Maya-Tech-Docs/CommandsPython/referenceEdit.html#flageditCommand
+    :param recursive: also remove in sub ref
+    """
+
+    if not ref_node.endswith('RN'):
+        ref_node += 'RN'
+
+    print_message("Remove edits from {}".format(ref_node))
+
+    if recursive:
+        for sub_ref in cmds.ls(cmds.referenceQuery(ref_node, nodes=True), rf=True):
+            try:
+                remove_ref_edits(sub_ref, edit_command, edit_filter, recursive)
+            except RuntimeError as e:
+                print_message(e)
+
+    try:
+        loaded = cmds.referenceQuery(ref_node, isLoaded=True)
+    except RuntimeError:
+        loaded = False
+
+    if loaded:
+        unload_reference(ref_node)
+
+    edits = cmds.referenceQuery(
+        ref_node, editCommand=edit_command, editNodes=True, editAttrs=True
+    )
+    print(ref_node, edits)
+    for edit in edits:
+        if edit_filter and edit_filter not in edit:
+            continue
+        cmds.referenceEdit(
+            edit, failedEdits=True, successfulEdits=True,
+            removeEdits=True, editCommand=edit_command
+        )
+
+    if loaded:
+        load_reference(ref_node)
 
 
 def export_fbx_file(file_path, messager=None):
@@ -2513,7 +2579,7 @@ def all_parents(objects):
         for part in ctrl.split('|')[1:][:-1]:
             parent += '|' + part
             parents.add(parent)
-    return parents
+    return list(parents)
 
 
 def convert_mp4_to_mov(path):
@@ -2976,7 +3042,7 @@ def get_cameras(name, type="camera"):
 
 
 def get_user_cameras():
-    cameras = cmds.ls("::*", type="camera")
+    cameras = cmds.ls(cameras=True)
     return [camera for camera in cameras
             if cmds.listRelatives(camera, p=True)[0] not in ('front', 'persp', 'side', 'top')]
 
@@ -3449,6 +3515,30 @@ def clean_maya_covid():
                 fp.writelines(user_content)
 
 
+def take_snapshot(file_path):
+    frame = cmds.currentTime(q=True)
+    path = cmds.playblast(
+        format="image",
+        filename=file_path,
+        clearCache=1,
+        startTime=frame, endTime=frame,
+        viewer=0,
+        showOrnaments=0,
+        offScreen=True,
+        fp=4,
+        w=910, h=512,
+        percent=100,
+        compression="png",
+        quality=100
+    )
+    basename = os.path.basename(file_path)
+    matcher = re.compile(r"{}.\w+.png".format(basename))
+    for p in os.listdir(os.path.dirname(path)):
+        if matcher.match(p):
+            return os.path.join(os.path.dirname(file_path), p)
+    raise RuntimeError("Cannot find the created blast")
+
+
 def check_histories(objects=None):
     cleaned = []
     if objects:
@@ -3498,3 +3588,18 @@ def find_homonyms(objects=None):
         if '|' in transform:
             homonyms.append(transform)
     return homonyms
+
+
+def show_only(patterns):
+    if isinstance(patterns, basestring):
+        patterns = [patterns]
+
+    objects = cmds.ls(patterns, long=True)
+    connected = cmds.listHistory(objects, allConnections=True) + all_parents(objects)
+
+    print("show", cmds.ls(connected + objects, type="transform"))
+    cmds.select(cmds.ls(connected + objects, type="transform"), r=True)
+    cmds.showHidden()
+    cmds.select(cmds.ls(type="transform"), toggle=True)
+    print("hide", cmds.ls(sl=True))
+    cmds.hide()

@@ -239,5 +239,5 @@ QTreeView::branch:has-siblings:!adjoins-item {
 
 QTreeView QLabel[title="true"] {
     background: transparent;
-    border-bottom: 2px solid palette(mid);
+    font-weight: bold;
 }

@@ -29,6 +29,10 @@ class AfterEffectsJob(PythonLocalJob):
     def get_after_effects_exe(self):
         from ..action.after_effects import AfterEffectsEdit
         env = self.root().project().get_environment(self.get_environment_namespace())
+
+        if isinstance(env, list):
+            env = env[0]
+
         try:
             return env.get_editor()
         except Exception:
