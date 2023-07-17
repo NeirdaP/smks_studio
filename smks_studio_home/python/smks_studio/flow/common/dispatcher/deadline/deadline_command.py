@@ -158,9 +158,12 @@ def get_machines_in_group_and_pool(deadline_client_path, group, pool):
         "-GetSlaveNamesInPool", pool
     ], stderr=subprocess.STDOUT, **default_subprocess_options())
 
-    LOGGER.debug(groups.decode().split('\n'))
-    LOGGER.debug(pools.decode().split('\n'))
-    machines = set(groups.decode().split('\n')) - set(pools.decode().split('\n'))
+    g = set(groups.decode().replace('\r', '').split('\n'))
+    p = set(pools.decode().replace('\r', '').split('\n'))
+
+    LOGGER.debug(str(g))
+    LOGGER.debug(str(p))
+    machines = p.intersection(g)
     return machines
 
 
