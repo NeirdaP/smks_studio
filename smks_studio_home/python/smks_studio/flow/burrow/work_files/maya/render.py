@@ -152,7 +152,7 @@ class ImportAovs(ImportFromJson):
     def json_map(self):
         return self.root().project().common_resources.aov_library
 
-    def post_configure_scene(self, json):
+    def post_configure_scene(self, json_object):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         maya_engine = self.root().project().settings.rendering.maya_engine
         if maya_engine.get() == maya_engine.ARNOLD:
@@ -168,8 +168,10 @@ class ImportAovs(ImportFromJson):
             arnold.remove_filters()
             arnold.remove_drivers()
 
-            file = open(self.get_json_object().get_direct_read_path())
-            json_data = json.load(file)
+            json_file_path = open(json_object.get_direct_read_path())
+            maya_file = json_object.maya_file.get_direct_read_path()
+            maya_utils.import_file(maya_file)
+            json_data = json.load(json_file_path)
 
             filters_data = json_data["arnold"]["filters"]
             drivers_data = json_data["arnold"]["drivers"]
