@@ -129,8 +129,10 @@ def bake_output_content_fnc(set_list):
 
     if bake_output:
         for selection_set in bake_output:
-            obj_in_set = cmds.listRelatives(selection_set, allDescendents=True, path=True)
+            obj_in_set = cmds.sets(selection_set, q=True)
             if obj_in_set:
+                obj_relative_in_set = cmds.listRelatives(obj_in_set, allDescendents=True, path=True)
+                obj_in_set = obj_in_set + (obj_relative_in_set or [])
                 for obj in obj_in_set:
                     if obj in joint_list:
                         joint_set.append(obj)

@@ -39,7 +39,8 @@ class MayaToolActionScript(flow.Action):
         import logging
 
         super(MayaToolActionScript, self).__init__(parent, name)
-        logging.getLogger('kabaret.smks_studio.maya').debug("WARNING: MayaToolActionScript should not be used anymore")
+        logging.getLogger('kabaret.smks_studio.maya').debug(
+            "WARNING: MayaToolActionScript should not be used anymore")
 
 
 class ExportSelectionAction(flow.Action):
@@ -118,7 +119,8 @@ class ExportSelectionAction(flow.Action):
         dialog.file_browse_btn.setEnabled(False)
         dialog.file_edit.setText(cmds.file(q=True, sn=True) or "Untitled.ma")
         dialog.fill_data()
-        dialog.file_form.category_box.setItemText(dialog.file_form.category_box.currentIndex(), "Shaders")
+        dialog.file_form.category_box.setItemText(dialog.file_form.category_box.currentIndex(),
+                                                  "Shaders")
         dialog.show()
         info = cmds.fileInfo(query=True)
         editor = None
@@ -160,7 +162,8 @@ class ExportSelectionAction(flow.Action):
         dependencies = maya_utils.dependencies_of(shaders)
         to_export = objects + shaders + dependencies
 
-        files_dependencies = [dependency for dependency in dependencies if 'file' in cmds.nodeType(dependency).lower()]
+        files_dependencies = [dependency for dependency in dependencies if
+                              'file' in cmds.nodeType(dependency).lower()]
 
         if files_dependencies:
             dep_folder = os.path.join(destination_folder, destination_name + '.dependencies')
@@ -214,24 +217,27 @@ class ExportSelectionAction(flow.Action):
 
         frame = cmds.currentTime(q=True)
         tmp_thumb_folder = tempfile.mkdtemp()
-        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(None, None,
-                                                                                                        None, None, '',
-                                                                                                        tmp_thumb_folder,
-                                                                                                        cmds.file(
-                                                                                                            sn=True,
-                                                                                                            q=True))
+        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(
+            None, None,
+            None, None, '',
+            tmp_thumb_folder,
+            cmds.file(
+                sn=True,
+                q=True))
 
         to_export = self.to_export()
         hidden = cmds.ls(visible=True, geometry=True)
         cmds.hide(hidden)
         cmds.showHidden(to_export)
-        blast = manager.blast(type=playblast_manager.SEQ, camera='', sound=None, start=frame, end=frame,
+        blast = manager.blast(type=playblast_manager.SEQ, camera='', sound=None, start=frame,
+                              end=frame,
                               width=512, height=512,
                               scale=1, bg_color=None,
                               display_types='', display_options=[], hud_options=None)
         cmds.showHidden(hidden)
         cmds.select(to_export)
-        dialog.file_form.set_thumbnail(os.path.join(blast.seq_path(), os.listdir(blast.seq_path())[0]))
+        dialog.file_form.set_thumbnail(
+            os.path.join(blast.seq_path(), os.listdir(blast.seq_path())[0]))
         cmds.currentTime(frame)
         shutil.rmtree(tmp_thumb_folder)
 
@@ -269,7 +275,8 @@ class ExportSelectionAsModelAction(ExportSelectionAction):
 
         super(ExportSelectionAsModelAction, self).configure_dialog(dialog)
         thumbnail_action = QtWidgets.QAction('Set From Maya View', dialog.file_form.thumbnail_label)
-        thumbnail_action.triggered.connect(lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
+        thumbnail_action.triggered.connect(
+            lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
         dialog.file_form.thumbnail_label.addAction(thumbnail_action)
 
 
@@ -295,7 +302,8 @@ class ExportSelectionAsSceneAction(ExportSelectionAction):
 
         super(ExportSelectionAsSceneAction, self).configure_dialog(dialog)
         thumbnail_action = QtWidgets.QAction('Set From Maya View', dialog.file_form.thumbnail_label)
-        thumbnail_action.triggered.connect(lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
+        thumbnail_action.triggered.connect(
+            lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
         dialog.file_form.thumbnail_label.addAction(thumbnail_action)
 
 
@@ -329,7 +337,8 @@ class ExportSelectionAsLightAction(ExportSelectionAction):
 
         super(ExportSelectionAsLightAction, self).configure_dialog(dialog)
         thumbnail_action = QtWidgets.QAction('Set From Maya View', dialog.file_form.thumbnail_label)
-        thumbnail_action.triggered.connect(lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
+        thumbnail_action.triggered.connect(
+            lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
         dialog.file_form.thumbnail_label.addAction(thumbnail_action)
 
 
@@ -356,8 +365,10 @@ class ExportSelectionAsShaderAction(ExportSelectionAction):
         from smks_studio.flow.supalib.browser.file_dialog import QtWidgets
 
         super(ExportSelectionAsShaderAction, self).configure_dialog(dialog)
-        thumbnail_action = QtWidgets.QAction('Render Template Thumbnail', dialog.file_form.thumbnail_label)
-        thumbnail_action.triggered.connect(lambda _dialog=dialog: self.set_thumbnail_from_rendering(_dialog))
+        thumbnail_action = QtWidgets.QAction('Render Template Thumbnail',
+                                             dialog.file_form.thumbnail_label)
+        thumbnail_action.triggered.connect(
+            lambda _dialog=dialog: self.set_thumbnail_from_rendering(_dialog))
         dialog.file_form.thumbnail_label.addAction(thumbnail_action)
 
     def set_thumbnail_from_rendering(self, dialog):
@@ -494,7 +505,8 @@ class AssignInMayaAction(flow.Action):
                     print("Error when assign matertials: %r" % str(e))
                 cmds.connectAttr('%s.outColor' % shader, '%s.surfaceShader' % object_shd_group)
                 try:
-                    cmds.connectAttr('%s.displacement' % shader, '%s.displacementShader' % object_shd_group)
+                    cmds.connectAttr('%s.displacement' % shader,
+                                     '%s.displacementShader' % object_shd_group)
                 except RuntimeError:
                     pass
             break
@@ -601,19 +613,21 @@ class BlastThumbnailAction(ThumbnailAction):
 
         frame = cmds.currentTime(q=True)
         tmp_thumb_folder = tempfile.mkdtemp()
-        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(None, None,
-                                                                                                        None, None,
-                                                                                                        None, None, '',
-                                                                                                        tmp_thumb_folder,
-                                                                                                        cmds.file(
-                                                                                                            sn=True,
-                                                                                                            q=True))
+        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(
+            None, None,
+            None, None,
+            None, None, '',
+            tmp_thumb_folder,
+            cmds.file(
+                sn=True,
+                q=True))
 
         selected = cmds.ls(selection=True)
         hidden = cmds.ls(visible=True, geometry=True)
         cmds.hide(hidden)
         cmds.showHidden(selected)
-        blast = manager.blast(type=playblast_manager.SEQ, camera='', sound=None, start=frame, end=frame,
+        blast = manager.blast(type=playblast_manager.SEQ, camera='', sound=None, start=frame,
+                              end=frame,
                               width=512, height=512,
                               scale=1, bg_color=None,
                               display_types='', display_options=[], hud_options=None)
@@ -646,7 +660,8 @@ class MayaFile(LibraryFile):
         imported = []
         if isinstance(self._files, (ModelsList, ShadersList, ActorsList, LightsList)):
             imported = cmds.file(path, i=True, groupReference=True, groupName=self.namespace.get(),
-                                 mergeNamespacesOnClash=False, namespace=self.namespace.get(), returnNewNodes=True)
+                                 mergeNamespacesOnClash=False, namespace=self.namespace.get(),
+                                 returnNewNodes=True)
             imported_transform = cmds.ls(imported, transforms=True)
 
             if imported_transform:
@@ -662,11 +677,14 @@ class MayaFile(LibraryFile):
                     pass
                 else:
                     if not connections:
-                        object_shd_group = cmds.sets(name='%sSG' % object, empty=True, renderable=True,
+                        object_shd_group = cmds.sets(name='%sSG' % object, empty=True,
+                                                     renderable=True,
                                                      noSurfaceShader=True)
-                        cmds.connectAttr('%s.outColor' % object, '%s.surfaceShader' % object_shd_group)
+                        cmds.connectAttr('%s.outColor' % object,
+                                         '%s.surfaceShader' % object_shd_group)
                         try:
-                            cmds.connectAttr('%s.displacement' % object, '%s.displacementShader' % object_shd_group)
+                            cmds.connectAttr('%s.displacement' % object,
+                                             '%s.displacementShader' % object_shd_group)
                         except RuntimeError:
                             pass
 
@@ -808,7 +826,8 @@ class SetStatusToWipAction(SmksAction):
     def run(self, button):
         if button == self.CANCEL:
             return
-        self._context.status.set(self.root().project().admin.task_statuses.work_in_progress.get().upper())
+        self._context.status.set(
+            self.root().project().admin.task_statuses.work_in_progress.get().upper())
 
 
 class SanityChecksAction(SmksAction):
@@ -823,22 +842,29 @@ class SanityChecksAction(SmksAction):
         self.to_check = None
         self.set_list = None
         self.sanity_ui = None
+        self.sanity_check_model = None
 
     def reset(self):
         self.set_list.delete_all_list()
         self.sanity_ui.reset()
 
     def check(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        with utils.temporary_context():
-            self.sanity_ui.check()
+        # from smks_studio.flow.common.dcc_scripts.maya import utils
+        # with utils.temporary_context():
+        #     self.sanity_ui.check()
+        self.sanity_check_model.run()
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
         from smks_studio.flow.common.action import sanity_check_model as SCModel
+        from smks_studio.flow.common.action.sanity_check_model2 import SanityCheckModel
         from smks_studio.flow.common.action import sanity_check_view as SCView
 
         self.maya_window = find_main_window()
+
+        path = "smks_studio_home/python/smks_studio/resources/json/sanity_check.json"
+        self.sanity_check_model = SanityCheckModel(self._work, self._task)
+        self.sanity_check_model.load(path)
         self.to_check = SCModel.filtered_check_list(self._work.get_sanity_check())
         self.set_list = SCModel.SetList(self._work.mandatory_sets(),
                                         self._work.optional_sets(),
@@ -866,6 +892,7 @@ class ShapeRenamer(SmksAction):
 
         import shapes_renamer_V01
         shapes_renamer_V01.shapes_renamer()
+
 
 class SanityChecksShadingAction(SmksAction):
     ICON = "safety_helmet"
@@ -1078,7 +1105,8 @@ class AddToModOutputAction(AddToSelectionSetAction):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         super().run(button)
         try:
-            utils.cmds.addAttr(self.get_selection_set_name(), ln="smooth", at="long", min=1, max=4, dv=1, k=1)
+            utils.cmds.addAttr(self.get_selection_set_name(), ln="smooth", at="long", min=1, max=4,
+                               dv=1, k=1)
         except RuntimeError:
             # Attribute already exists
             pass
@@ -1096,7 +1124,8 @@ class AddSubstanceOutputAction(AddToSelectionSetAction):
         self._set_name = self.find_available_set_name("output_", 1)
         super().run(button)
         try:
-            utils.cmds.addAttr(self.get_selection_set_name(), ln="smooth", at="long", min=1, max=4, dv=1, k=1)
+            utils.cmds.addAttr(self.get_selection_set_name(), ln="smooth", at="long", min=1, max=4,
+                               dv=1, k=1)
         except RuntimeError:
             # Attribute already exists
             pass
@@ -1357,9 +1386,11 @@ class ExportToAssetMod(flow.Action):
             parents.append(nodes[0])
 
         cmds.select(cmds.ls(visible=True))
-        cmds.file(destination, exportSelected=True, constructionHistory=False, constraints=False, force=True,
+        cmds.file(destination, exportSelected=True, constructionHistory=False, constraints=False,
+                  force=True,
                   type='mayaAscii')
-        cmds.file(destination, ignoreVersion=False, open=True, options="v=0;", force=True, type="mayaAscii")
+        cmds.file(destination, ignoreVersion=False, open=True, options="v=0;", force=True,
+                  type="mayaAscii")
 
         to_select = []
         for object in bksn_content:
@@ -1419,7 +1450,8 @@ class ExportVRayAttributesToAsset(flow.Action):
     to_setup = flow.Param(True).ui(editor="bool")
 
     open_scene_after_export = flow.Param(False).ui(editor="bool")
-    publish_n_validate_after_export = flow.Param(False).ui(editor="bool", label="Publish & Validate After")
+    publish_n_validate_after_export = flow.Param(False).ui(editor="bool",
+                                                           label="Publish & Validate After")
 
     CANCEL, OK = 'Cancel', 'Export !'
 
@@ -1445,7 +1477,8 @@ class ExportVRayAttributesToAsset(flow.Action):
         except Exception:
             self.message.set("Cannot find corresponding asset !")
         else:
-            self.message.set("You are about to export VRay attributes to %s" % self._task.get_case_asset().name())
+            self.message.set(
+                "You are about to export VRay attributes to %s" % self._task.get_case_asset().name())
             return [self.CANCEL, self.OK]
         return [self.CANCEL]
 
@@ -1527,9 +1560,11 @@ class ExportVRayAttributesToAsset(flow.Action):
             cmds.file(save=True)
             message.append("<font color='green'>Export of %s succeed</font>" % dest_path)
             if self.publish_n_validate_after_export.get():
-                why, ok = utils.publish_file(dest_path, "Publish After updating VRay attributes", False, lambda x: None)
+                why, ok = utils.publish_file(dest_path, "Publish After updating VRay attributes",
+                                             False, lambda x: None)
                 if not ok:
-                    message.append("<font color='orange'>Cannot Publish %s: %s</font>" % (dest_path, why))
+                    message.append(
+                        "<font color='orange'>Cannot Publish %s: %s</font>" % (dest_path, why))
                 else:
                     rvs = utils.get_rvs(dest_path, lambda x: None)
                     rvs.validate_version('HEAD')
@@ -1636,7 +1671,8 @@ class ShowPlayBlastManager(flow.Action):
         scene_dir, base = os.path.split(scene_path)
 
         user_disk = os.path.splitdrive(get_app_data_folder())[0] + os.sep
-        blast_path = scene_dir.replace(os.path.dirname(self.root().project().path()), "LOCAL_STORE_P")
+        blast_path = scene_dir.replace(os.path.dirname(self.root().project().path()),
+                                       "LOCAL_STORE_P")
 
         local_path = os.path.join(user_disk, blast_path, str(base.split('.', 1)[0]))
 

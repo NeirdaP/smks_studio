@@ -185,7 +185,7 @@ class SetList:
     Define all set use in the sanity checks
     """
 
-    def __init__(self, work, task):
+    def __init__(self, work=None, task=None):
         self.mandatory_sets = work.mandatory_sets()
         self.optional_sets = work.optional_sets()
         self.root_group = work.root_group()
