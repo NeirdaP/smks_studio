@@ -149,14 +149,14 @@ class TestSetOutput(TestCase):
                 log = log + "Failures : \n"
                 for failure in test_result.failures:
                     for line in failure:
-                        log = log + line + "\n"
+                        log = log + str(line) + "\n"
                         log = log + "==========================================================" \
                                     + "\n"
             if test_result.errors:
                 log = log + "Errors : \n"
                 for error in test_result.errors:
                     for line in error:
-                        log = log + line + "\n"
+                        log = log + str(line) + "\n"
                         log = log + "==========================================================" \
                                     + "\n"
         return log
