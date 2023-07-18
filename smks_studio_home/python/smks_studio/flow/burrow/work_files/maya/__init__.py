@@ -648,16 +648,16 @@ class MayaWork(Work):
         for i, input in enumerate(self._task.inputs.mapped_items()):
             worker.set_progress(1 + i, max, 'Ingest input {}'.format(input.name()))
             path = input.get_direct_read_path()
-            if not path or not os.path.exists(path) or file_size(path) < 100:
-                warnings.append(
-                    (input.name(), "The input {} is invalid".format(os.path.basename(path)))
-                )
-                continue
             try:
                 self._ingest_input(worker, source_path, input, is_update)
             except Exception as e:
                 import traceback
                 traceback.print_exc()
+                if not path or not os.path.exists(path) or file_size(path) < 100:
+                    warnings.append(
+                        (input.name(), "The input {} is invalid".format(os.path.basename(path)))
+                    )
+                    continue
                 errors.append((input.name(), e, traceback.format_exc()))
         if warnings:
             warning = "\n".join(

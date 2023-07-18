@@ -1583,9 +1583,8 @@ def merge_alembic(alembic_path, merge_list, worker=None):
                 destination_mesh_fn.setNormals(source_normal_array, om.MSpace.kObject)
             except RuntimeError as e:
                 worker.log_error("Error occurred with {} when copying normals: {}".format(obj, e))
-
-            else:
-                get_logger().debug("Successfully copied normals of '{}'".format(obj))
+            # else:
+            #     get_logger().debug("Successfully copied normals of '{}'".format(obj))
 
     # Get all transforms data
     for transform in transforms:
