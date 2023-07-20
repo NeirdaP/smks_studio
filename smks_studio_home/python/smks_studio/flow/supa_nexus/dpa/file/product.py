@@ -210,9 +210,14 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     basename = flow.Param("").ui(hidden=True).watched()
     main_source = SmksConnection(flow.Object)
     file = flow.Child(Versionable).injectable(inherit_default=False).ui(expanded=True)
-    validate_last_version = SmksRelative(default_type=flow.Action)
+    edit = SmksRelative(default_type=flow.Action).ui(hidden=True)  # Hidden for non-contextual menu
+
     generate_action = flow.Child(GenerateProductAction)
-    copy_read_path = flow.Child(CopyReadPath)
+
+    with flow.group("File"):
+        explore = smks_flow.SmksRelative(default_type=flow.Action)
+        inject_file = smks_flow.SmksRelative(default_type=flow.Action)
+        copy_read_path = flow.Child(CopyReadPath)
 
     with flow.group("Versioning"):
         validate_last_version = smks_flow.SmksRelative(default_type=flow.Action)
@@ -238,8 +243,9 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
             pass
 
     def get_child_relative_oid(self, relation):
-        if relation is BaseProduct.validate_last_version:
-            return self.file.validate_last_version.oid()
+        if relation is BaseProduct.edit:
+            edit_action = self.file.get_edit_action()
+            return edit_action.oid() if edit_action else None
         elif relation is BaseProduct.validate_last_version:
             return self.file.validate_last_version.oid()
         elif relation is BaseProduct.steal_work:
@@ -248,6 +254,14 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
             return self.file.open_history.oid()
         elif relation is BaseProduct.trash_work:
             return self.file.trash_work.oid()
+        elif relation is BaseProduct.explore:
+            return self.file.explore.oid()
+        elif relation is BaseProduct.inject_file:
+            try:
+                return self.file.inject_file.oid()
+            except AttributeError:
+                return None
+        return super(BaseProduct, self).get_child_relative_oid(relation)
 
     @classmethod
     def type_name(cls):

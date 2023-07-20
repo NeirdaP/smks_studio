@@ -522,8 +522,12 @@ def save_scene(scene_filename='', messager=None):
     if attempt >= 3:
         cmds.file(save=True, force=True)
 
-    cmds.file(rename=file_path)
+    with open(file_path, "w"):
+        pass
+
     shutil.move(tmp_local_file, file_path)
+    cmds.file(rename=file_path)
+
     messager("End save !")
 
 

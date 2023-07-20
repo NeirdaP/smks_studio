@@ -885,6 +885,18 @@ class ShapeRenamer(SmksAction):
         import shapes_renamer_V01
         shapes_renamer_V01.shapes_renamer()
 
+
+class AnimShaderMaker(SmksAction):
+
+    def run(self, button):
+        import sys
+        script_path = r"T:\TOOLZ\SCRIPT\Maya\MAYA_2022\anim_shader_maker\script"
+        sys.path.append(script_path)
+
+        import anim_shader_maker_V03
+        anim_shader_maker_V03.anim_shader_maker()
+
+
 class SanityChecksShadingAction(SmksAction):
     ICON = "safety_helmet"
     _context = flow.Parent()

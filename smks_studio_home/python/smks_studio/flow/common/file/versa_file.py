@@ -18,7 +18,7 @@ from kabaret import flow
 from six import string_types as basestring
 
 from smks_studio.utils import file
-from smks_studio.utils.file import file_modification_date
+from smks_studio.utils.file import file_modification_date, file_size
 from .versioning import VersioningSystem
 
 # lib imports
@@ -55,7 +55,6 @@ class VersaFileWatcher(Thread):
                 if self.file.can_publish()[0] and self.file.is_versioned():
                     logger.debug("LOCK %r" % file_path)
                     logger.debug(self.vs_system.lock(self.file))
-                    self.vs_system.lock(self.file)
                     last_modification = file_date
                 else:
                     time.sleep(10)
@@ -211,7 +210,7 @@ class VersaSystem(VersioningSystem):
             pass
 
         if self.is_versioned(file):
-            if not os.path.exists(file_path):
+            if not os.path.exists(file_path) or file_size(file_path) < 100:
                 open(file_path, 'w').close()
             return
 
