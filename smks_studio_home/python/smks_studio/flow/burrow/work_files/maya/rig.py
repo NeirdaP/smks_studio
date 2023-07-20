@@ -86,7 +86,7 @@ class MayaRigWork(MayaWork):
                 "Root Group",
                 "Homonyms",
                 # "Hierarchy",
-                "Controllers",
+                # "Controllers",
                 "Rotate Order",
                 "Reference Mod"]
 

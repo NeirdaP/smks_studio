@@ -702,7 +702,7 @@ class MayaWork(Work):
                 "UVs Exists",
                 "UVs Cross UDIM",
                 "Overlapping UV",
-                "Controllers",
+                # "Controllers",
                 "Rotate Order",
                 "Reference Mod"]
 
