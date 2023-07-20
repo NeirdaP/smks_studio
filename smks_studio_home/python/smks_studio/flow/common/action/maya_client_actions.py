@@ -24,7 +24,6 @@ def _do_add_selection_to_set(name):
 
 
 def _do_remove_selection_from_set(name):
-    import sys
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
     maya_assets_module.remove_selection_from_set(name)
 
@@ -880,60 +879,107 @@ class ExportToPainterAction(SmksAction):
     _context = flow.Parent()
     _work = flow.Parent(2)
 
-    def run(self, button):
+    def __init__(self, parent, name):
+        super().__init__(self, name)
+
         from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
-        import maya.cmds as cmds
-        import maya.mel as mel
+
+        task = self._work.get_task()
+        asset = task.get_asset()
+
+        self.asset = self._work.get_task().get_asset()
+        self.texturing = self.asset.get_task_of_type(TexturingTask, create=True)
+        self.texture_work = self.texturing.get_default_work(create=True)
+        self.work_path = self.texture_work.file_path()
+        self.edit_action = self.texture_work.edit._get_executable("")
+
+        root_path = os.path.expanduser("~")
+
+        self.export_path = "{root_path}/{asset_name}/{task_name}/".format(
+            root_path=root_path,
+            asset_name=asset.name(),
+            task_name=task.name()
+        )
+        self.path_to_fbx = "{export_path}/{asset_name}_{task_name}.fbx".format(
+            export_path=self.export_path,
+            asset_name=asset.name(),
+            task_name=task.name()
+        )
+
+        self.painter_plugin_path = "{}/Adobe/Adobe Substance 3D Painter/python/plugins/" \
+                                   "save_painter_project.py".format(root_path)
+
+    def generate_painter_project(self):
         import subprocess
         import time
-        import os
+
+        environ = os.environ.copy()
+        environ["SMKS_TEXTURING_PATH"] = self.texture_work.file_path()
+
+        process = subprocess.Popen([
+            self.edit_action, "--mesh", self.path_to_fbx
+        ], env=environ)
+        print("Substance Painter project created successfully !")
+        print("Opening project...")
+
+        time.sleep(2)
+        if process.poll() is not None:
+            print("The program ended with code", process.poll())
+        else:
+            self.texture_work.file.do_publish("", True)
+
+    def generate_painter_plugin(self):
+        import shutil
+        from smks_studio.flow.common.dcc_scripts.substance_painter.plugins import save_painter_project
+
+        shutil.copy(save_painter_project.__file__, self.painter_plugin_path)
+
+    def run(self, button):
+        import maya.cmds as cmds
+        import maya.mel as mel
 
         cmds.loadPlugin('fbxmaya.mll')
 
-        task = self._work.get_task()
-        asset = self._work.get_task().get_asset()
-
-        export_path = "{root}/{asset_name}/{task_name}/v{version}/".format(
-            root=os.path.expanduser('~'),
-            asset_name=asset.name(),
-            task_name=task.name(),
-            version="1".zfill(3)
-        )
-        full_path = "{base_path}/{asset_name}_{task_name}_v{version}.fbx".format(
-            base_path=export_path,
-            asset_name=asset.name(),
-            task_name=task.name(),
-            version="1".zfill(3)
-        )
-        os.makedirs(export_path, exist_ok=True)
+        os.makedirs(self.export_path, exist_ok=True)
 
         selection = set(cmds.ls(selection=True, long=True))
-        intermediates = set(cmds.ls(cmds.listRelatives(selection, children=True, path=True), intermediateObjects=True))
+        intermediates = set(cmds.ls(cmds.listRelatives(selection, allDescendents=True, path=True),
+                                    intermediateObjects=True))
         obj_selected = selection - intermediates
 
         if selection:
             obj_to_export = []
+            obj_to_raise = []
+            obj_by_type = {}
+            allowed_types = ["mesh", "transform"]
+
             for item in obj_selected:
-                if cmds.objectType(cmds.listRelatives(item, children=True, path=True)[0], isType="mesh"):
-                    obj_to_export.append(item)
+                nodes = cmds.listRelatives(item, allDescendents=True, fullPath=True)
+                for mesh in nodes:
+                    obj_by_type[mesh] = cmds.nodeType(mesh)
+
+            for item_path, node_type in obj_by_type.items():
+                if node_type in allowed_types:
+                    obj_to_export.append(item_path)
                 else:
-                    cmds.error("'{}' isn't a mesh.\nPlease, select an valid object !".format(item))
+                    obj_to_raise.append(item_path)
 
-            cmds.select(obj_to_export, replace=True)
+            if obj_to_raise:
+                cmds.select(obj_to_raise, replace=True)
+                cmds.error("The following objects cannot be exported :\n"
+                           "{}\n\n"
+                           "Please, select only valid objects !".format(
+                            " - " + "\n - ".join(obj_to_raise)))
+            else:
+                cmds.select(obj_to_export, replace=True)
 
-            mel.eval('FBXExport -f "{}" -s'.format(full_path))
-            print("Object exported successfully !")
+            mel.eval('FBXExport -f "{}" -s'.format(self.path_to_fbx))
+            print("Object exported successfully at '{}' !".format(self.export_path))
 
-            process = subprocess.Popen(["Adobe Substance 3D Painter", "--mesh", full_path])
-            print("Substance Painter project created successfully !")
-            print("Opening project...")
+            cmds.select(selection, replace=True)
 
-            time.sleep(2)
-            if process.poll() is not None:
-                print("The program ended with code", process.poll())
-
-            texturing = asset.get_task_of_type(TexturingTask, create=True)
-            working_task = texturing.get_default_work(create=True)
+            self.generate_painter_plugin()
+            self.generate_painter_project()
 
         else:
             cmds.error("Nothing selected.\nPlease, select at least one object.")
