@@ -257,7 +257,10 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         elif relation is BaseProduct.explore:
             return self.file.explore.oid()
         elif relation is BaseProduct.inject_file:
-            return self.file.inject_file.oid()
+            try:
+                return self.file.inject_file.oid()
+            except AttributeError:
+                return None
         return super(BaseProduct, self).get_child_relative_oid(relation)
 
     @classmethod
