@@ -882,64 +882,20 @@ class ExportToPainterAction(SmksAction):
     def __init__(self, parent, name):
         super().__init__(self, name)
 
-        from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
+        self.task = None
+        self.asset = None
+        self.asset = None
+        self.texturing = None
+        self.texture_work = None
+        self.edit_action = None
+        self.root_path = None
+        self.export_path = None
+        self.path_to_fbx = None
+        self.painter_plugin_path = None
 
-        task = self._work.get_task()
-        asset = task.get_asset()
-
-        self.asset = self._work.get_task().get_asset()
-        self.texturing = self.asset.get_task_of_type(TexturingTask, create=True)
-        self.texture_work = self.texturing.get_default_work(create=True)
-        self.edit_action = self.texture_work.edit._get_executable("")
-
-        root_path = os.path.expanduser("~")
-
-        self.export_path = "{root_path}/{asset_name}/{task_name}/".format(
-            root_path=root_path,
-            asset_name=asset.name(),
-            task_name=task.name()
-        )
-        self.path_to_fbx = "{export_path}/{asset_name}_{task_name}.fbx".format(
-            export_path=self.export_path,
-            asset_name=asset.name(),
-            task_name=task.name()
-        )
-
-        self.painter_plugin_path = "{}/Adobe/Adobe Substance 3D Painter/python/plugins/" \
-                                   "save_painter_project.py".format(root_path)
-
-    def generate_painter_project(self):
-        import subprocess
-        import time
-
-        environ = os.environ.copy()
-        environ["SMKS_TEXTURING_PATH"] = self.texture_work.file_path()
-
-        process = subprocess.Popen([
-            self.edit_action, "--mesh", self.path_to_fbx
-        ], env=environ)
-        print("Substance Painter project created successfully !")
-        print("Opening project...")
-
-        time.sleep(2)
-        if process.poll() is not None:
-            print("The program ended with code", process.poll())
-        else:
-            self.texture_work.file.do_publish("", True)
-
-    def generate_painter_plugin(self):
-        import shutil
-        from smks_studio.flow.common.dcc_scripts.substance_painter.plugins import save_painter_project
-
-        shutil.copy(save_painter_project.__file__, self.painter_plugin_path)
-
-    def run(self, button):
+    def export_selection_to_fbx(self):
         import maya.cmds as cmds
         import maya.mel as mel
-
-        cmds.loadPlugin('fbxmaya.mll')
-
-        os.makedirs(self.export_path, exist_ok=True)
 
         selection = set(cmds.ls(selection=True, long=True))
         intermediates = set(cmds.ls(cmds.listRelatives(selection, allDescendents=True, path=True),
@@ -972,16 +928,72 @@ class ExportToPainterAction(SmksAction):
             else:
                 cmds.select(obj_to_export, replace=True)
 
+            cmds.loadPlugin('fbxmaya.mll')
             mel.eval('FBXExport -f "{}" -s'.format(self.path_to_fbx))
             print("Object exported successfully at '{}' !".format(self.export_path))
 
             cmds.select(selection, replace=True)
 
-            self.generate_painter_plugin()
-            self.generate_painter_project()
-
         else:
             cmds.error("Nothing selected.\nPlease, select at least one object.")
+
+    def generate_painter_project(self):
+        import subprocess
+        import time
+
+        environ = os.environ.copy()
+        environ["SMKS_TEXTURING_PATH"] = self.texture_work.file_path()
+
+        process = subprocess.Popen([
+            self.edit_action, "--mesh", self.path_to_fbx
+        ], env=environ)
+        print("Substance Painter project created successfully !")
+        print("Opening project...")
+
+        time.sleep(2)
+        if process.poll() is not None:
+            print("The program ended with code", process.poll())
+        else:
+            self.texture_work.file.do_publish("", True)
+
+    def generate_painter_plugin(self):
+        import shutil
+        from smks_studio.flow.common.dcc_scripts.substance_painter.plugins import save_painter_project
+
+        shutil.copy(save_painter_project.__file__, self.painter_plugin_path)
+
+    def run(self, button):
+        from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
+
+        self.task = self._work.get_task()
+        self.asset = self.task.get_asset()
+
+        self.asset = self._work.get_task().get_asset()
+        self.texturing = self.asset.get_task_of_type(TexturingTask, create=True)
+        self.texture_work = self.texturing.get_default_work(create=True)
+        self.edit_action = self.texture_work.edit._get_executable("")
+
+        self.root_path = os.path.expanduser("~")
+
+        self.export_path = "{root_path}/{asset_name}/{task_name}/".format(
+            root_path=self.root_path,
+            asset_name=self.asset.name(),
+            task_name=self.task.name()
+        )
+        self.path_to_fbx = "{export_path}/{asset_name}_{task_name}.fbx".format(
+            export_path=self.export_path,
+            asset_name=self.asset.name(),
+            task_name=self.task.name()
+        )
+
+        self.painter_plugin_path = "{}/Adobe/Adobe Substance 3D Painter/python/plugins/" \
+                                   "save_painter_project.py".format(self.root_path)
+
+        os.makedirs(self.export_path, exist_ok=True)
+
+        self.export_selection_to_fbx()
+        self.generate_painter_plugin()
+        self.generate_painter_project()
 
 
 class MayaContext(SmksObject):
