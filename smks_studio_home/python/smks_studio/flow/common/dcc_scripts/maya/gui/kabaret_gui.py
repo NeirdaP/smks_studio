@@ -140,8 +140,15 @@ class MayaDock(MayaQWidgetDockableMixin, QtWidgets.QWidget):
 class MayaActionField(SmksActionField):
     def build(self):
         super(MayaActionField, self).build()
-        tree = self.treeWidget()
-        self.setItemWidget(0, tree.itemWidget(self, 1))
+        self.setItemWidget(1, None)
+
+        w = QtWidgets.QWidget()
+        l = QtWidgets.QHBoxLayout()
+        w.setLayout(l)
+        l.setContentsMargins(0, 1, 0, 2)
+        l.addWidget(self.button)
+
+        self.setItemWidget(0, w)
 
 
 class MayaFlowForm(SmksFlowForm):
