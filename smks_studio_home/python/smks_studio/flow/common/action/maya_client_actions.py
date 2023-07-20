@@ -890,7 +890,6 @@ class ExportToPainterAction(SmksAction):
         self.asset = self._work.get_task().get_asset()
         self.texturing = self.asset.get_task_of_type(TexturingTask, create=True)
         self.texture_work = self.texturing.get_default_work(create=True)
-        self.work_path = self.texture_work.file_path()
         self.edit_action = self.texture_work.edit._get_executable("")
 
         root_path = os.path.expanduser("~")
