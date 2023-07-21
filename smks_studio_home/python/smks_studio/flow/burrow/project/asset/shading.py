@@ -261,6 +261,11 @@ class MayaDisplayShader(MayaProduct):
         return "Lighting"
 
     def get_shader(self):
+        """
+        Retrieve assigned shaders and shader engines (excluding casting) and return the result in a list
+        Assignation is also saved in an Extra Attribute for each shader listing the objects for which the material
+        is assigned.
+        """
         from smks_core.utils.maya.surfacing import shading
         import maya.cmds as cmds
         import logging
@@ -276,39 +281,35 @@ class MayaDisplayShader(MayaProduct):
         except IndexError as e:
             logger.error("Actor Render selection set is not initialised")
             return []
+
+        casting = list(self._asset.casting.get_casting_info().keys())
+
         cmds.select(clear = True)
         cmds.select(obj, hierarchy = True)
-        maya_objects = cmds.ls(selection = True, type = 'mesh')
 
-        shader_list = []
-        casting = list(self._asset.casting.get_casting_info().keys())
+        # exclude casting obj from research
+        for source in casting:
+            cmds.select(source + ':*', deselect = True)
+
+        maya_objects = cmds.ls(selection = True, type = 'mesh')
 
         if not obj:
             logger.error("Actor Render selection set is empty")
 
-        for obj in maya_objects:
-            # exclude casting meshes from processing
-            if obj.split(":")[0] in casting:
-                continue
+        # dict() with shader as key, and list of object with shader as assigned material
+        assignation = shading.get_shaders_assignations(maya_objects)[0]
 
-            try:
-                shader = shading.get_shaders_from_objects([obj])[0]
-            except IndexError:
-                logger.error("No shader detected on {}".format(obj))
-                continue
+        # assignation.keys() contains shader only (not SG)
+        shader_list = list(assignation.keys())
 
-            # add object to shader "shader_assignation" extra attribute
-            if not cmds.attributeQuery("shader_assignation", node = shader, exists = True):
-                cmds.addAttr(shader, ln = "shader_assignation", dt = "string")
-                cmds.setAttr(shader + ".shader_assignation", obj.split(":")[-1], type = "string")
-            else:
-                last_value = cmds.getAttr(shader + ".shader_assignation")
-                cmds.setAttr(shader + ".shader_assignation", last_value + "|" + obj.split(":")[-1], type = "string")
+        for shader, obj in assignation.items():
+            # extra attribute to save objects with the currently assigned shader
+            cmds.addAttr(shader, ln = "shader_assignation", dt = "string")
+            cmds.setAttr(shader + ".shader_assignation", ";".join(obj), type = "string")
 
-            # add shader and shadingEngine to export set
-            if shader not in shader_list:
-                shading_engine = cmds.listConnections(shader + ".outColor", d = True)
-                shader_list.append(shader)
+            # add shader engines to the export list
+            shading_engine = cmds.listConnections(shader + ".outColor", d = True)
+            if shading_engine not in shader_list:
                 shader_list.append(shading_engine[0])
 
         return shader_list
@@ -329,12 +330,11 @@ class MayaDisplayShader(MayaProduct):
             utils.import_file(main_source.get_direct_read_path())
 
         ### Remove link between SG and render shader
-        for shadingGroupe in cmds.ls(type = 'shadingEngine'):
-            connection = cmds.listConnections(shadingGroupe + ".aiSurfaceShader", source = True, plugs = True)
+        for shadingGroup in cmds.ls(type = 'shadingEngine'):
+            connection = cmds.listConnections(shadingGroup + ".aiSurfaceShader", source = True, plugs = True)
             if connection:
-                cmds.disconnectAttr(connection[0], shadingGroupe + ".aiSurfaceShader")
+                cmds.disconnectAttr(connection[0], shadingGroup + ".aiSurfaceShader")
 
-        ### get display shader
         shader_list = self.get_shader()
 
         utils.export_scene(self.file.path(), shader_list)

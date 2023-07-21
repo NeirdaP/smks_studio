@@ -558,48 +558,19 @@ class MayaLayoutActor(MayaActor):
 class MayaAnimActor(MayaActor):
     TYPENAME = "ActorAnim"
 
-    def build(self, job, worker):
+    def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-
-        super(MayaProduct, self).build(job, worker)
         main_source = self.main_source.get()
-        self.file.trash_local()
 
         job.set_progress(0, 100, "Initialize")
 
         utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager = worker.message)
+
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
             self.retrieve_shader()
 
-        self.pre_configure_scene(job, worker)
-
-        self.post_configure_scene(job, worker)
-        export_content = []
-        if self.export_set_name():
-            export_content = utils.filter_set_content(
-                self.export_set_name(),
-            )
-
-        if export_content:
-            utils.export_scene(
-                self.file.path(),
-                export_content
-            )
-        else:
-            utils.save_scene(self.file.path())
-
-        if job.do_publish.get():
-            try:
-                message = job.publish_message.get()
-            except AttributeError:
-                message = ""
-            if not message:
-                message = "Initialize Product From {}:{}".format(main_source, main_source.get_valid_versions())
-            self.file.do_publish(message, job.do_validate.get())
-            self.file.touch()
-
-        self.send_to_actorize_task()
+        super(MayaAnimActor, self).pre_configure_scene(job, worker)
 
 class MayaGPUActor(MayaActor):
     """

@@ -615,9 +615,9 @@ class MayaActor(MayaProduct):
         if not display_shader_product:  #DisplayShader product of shading taks
             return
 
-        file_path = display_shader_product.file_path()
+        file_path = display_shader_product.get_direct_read_path()
         print("Importing", file_path)
-        utils.import_file(file_path)
+        utils.import_file(file_path, namespace = 'MayaDisplayShader')
 
         list_shader = cmds.ls(type = "shadingEngine")
 
@@ -630,10 +630,13 @@ class MayaActor(MayaProduct):
                 continue
 
             assignation = cmds.getAttr(shader[0]+".shader_assignation")
-            for obj in assignation.split("|"):
-                shapes = cmds.ls("*" + "".join(obj), r = 1)
+
+            casting = list(self._asset.casting.get_casting_info().keys())
+
+            for obj in assignation.split(";"):
+                shapes = cmds.ls("*" + obj.split(":")[-1], recursive = 1)
+
                 for shape in shapes:
-                    casting = list(self._asset.casting.get_casting_info().keys())
                     if shape.split(":")[0] not in casting:  # exclude shapes from casting
                         relative = cmds.listRelatives(shape, parent = True, fullPath = True)
                         cmds.sets(relative, e = True, forceElement = shading_engine)
