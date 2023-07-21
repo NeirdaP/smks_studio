@@ -893,9 +893,9 @@ class ExportToPainterAction(SmksAction):
         self.path_to_fbx = None
         self.painter_plugin_path = None
 
-    def export_selection_to_fbx(self):
+    @classmethod
+    def get_object_selection(cls):
         import maya.cmds as cmds
-        import maya.mel as mel
 
         selection = set(cmds.ls(selection=True, long=True))
         intermediates = set(cmds.ls(cmds.listRelatives(selection, allDescendents=True, path=True),
@@ -905,37 +905,47 @@ class ExportToPainterAction(SmksAction):
         if selection:
             obj_to_export = []
             obj_to_raise = []
-            obj_by_type = {}
-            allowed_types = ["mesh", "transform"]
+            allowed_types = ("mesh", "transform")
 
             for item in obj_selected:
-                nodes = cmds.listRelatives(item, allDescendents=True, fullPath=True)
-                for mesh in nodes:
-                    obj_by_type[mesh] = cmds.nodeType(mesh)
-
-            for item_path, node_type in obj_by_type.items():
-                if node_type not in allowed_types:
-                    obj_to_raise.append(item_path)
+                node_full_path = cmds.listRelatives(item, fullPath=True) or []
+                if not node_full_path:
+                    obj_to_raise.append(item)
                 else:
-                    obj_to_export.append(item_path)
+                    for node in node_full_path:
+                        if cmds.nodeType(node) not in allowed_types:
+                            obj_to_raise.append(node)
+                        else:
+                            obj_to_export.append(node)
 
             if obj_to_raise:
                 cmds.select(obj_to_raise, replace=True)
-                cmds.error("The following objects cannot be exported :\n"
-                           "{}\n\n"
+                cmds.error("The following object{s} cannot be exported :\n"
+                           "{obj_list}\n\n"
                            "Please, select only valid objects !".format(
-                            " - " + "\n - ".join(obj_to_raise)))
+                                    s="" if len(obj_to_raise) < 2 else "s",
+                                    obj_list=" - " + "\n - ".join(obj_to_raise)))
             else:
                 cmds.select(obj_to_export, replace=True)
 
-            cmds.loadPlugin('fbxmaya.mll')
-            mel.eval('FBXExport -f "{}" -s'.format(self.path_to_fbx))
-            print("Object exported successfully at '{}' !".format(self.export_path))
-
-            cmds.select(selection, replace=True)
+            return selection
 
         else:
             cmds.error("Nothing selected.\nPlease, select at least one object.")
+
+    def export_selection_to_fbx(self):
+        import maya.cmds as cmds
+        import maya.mel as mel
+
+        cmds.loadPlugin('fbxmaya.mll')
+        mel.eval('FBXExport -f "{}" -s'.format(self.path_to_fbx))
+        print("Object exported successfully at '{}' !".format(self.export_path))
+
+    def generate_painter_plugin(self):
+        import shutil
+        from smks_studio.flow.common.dcc_scripts.substance_painter.plugins import save_painter_project
+
+        shutil.copy(save_painter_project.__file__, self.painter_plugin_path)
 
     def generate_painter_project(self):
         import subprocess
@@ -956,25 +966,17 @@ class ExportToPainterAction(SmksAction):
         else:
             self.texture_work.file.do_publish("", True)
 
-    def generate_painter_plugin(self):
-        import shutil
-        from smks_studio.flow.common.dcc_scripts.substance_painter.plugins import save_painter_project
-
-        shutil.copy(save_painter_project.__file__, self.painter_plugin_path)
-
     def run(self, button):
+        import maya.cmds as cmds
         from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
 
         self.task = self._work.get_task()
         self.asset = self.task.get_asset()
-
-        self.asset = self._work.get_task().get_asset()
         self.texturing = self.asset.get_task_of_type(TexturingTask, create=True)
         self.texture_work = self.texturing.get_default_work(create=True)
         self.edit_action = self.texture_work.edit._get_executable("")
 
         self.root_path = os.path.expanduser("~")
-
         self.export_path = "{root_path}/{asset_name}/{task_name}/".format(
             root_path=self.root_path,
             asset_name=self.asset.name(),
@@ -985,15 +987,18 @@ class ExportToPainterAction(SmksAction):
             asset_name=self.asset.name(),
             task_name=self.task.name()
         )
-
         self.painter_plugin_path = "{}/Adobe/Adobe Substance 3D Painter/python/plugins/" \
                                    "save_painter_project.py".format(self.root_path)
 
         os.makedirs(self.export_path, exist_ok=True)
 
+        base_selection = self.get_object_selection()
         self.export_selection_to_fbx()
         self.generate_painter_plugin()
         self.generate_painter_project()
+
+        # Select back the originally selected items.
+        cmds.select(base_selection, replace=True)
 
 
 class MayaContext(SmksObject):
