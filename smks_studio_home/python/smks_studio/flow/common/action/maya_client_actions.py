@@ -927,7 +927,7 @@ class ImportFacialMod(SmksAction):
             logging.getLogger('kabaret.smks_studio.maya').error("Facial Mod Product not generated")
             return
 
-        utils.import_file(facial_mod_output_product.file_path(), 'MOD_facial')
+        utils.import_file(facial_mod_output_product.get_direct_read_path(), 'MOD_facial')
 
 
 class ImportFacial(SmksAction):

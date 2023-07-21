@@ -386,16 +386,6 @@ class RigTask(AssetProductTask):
 
 
 class MayaFacialContext(MayaWorkContext):
-    #rig context
-    add_to_bake_output = flow.Child(AddToBakeOutputAction)
-    remove_from_bake_output = flow.Child(RemoveFromBakeOutputAction)
-    add_to_posing_output = flow.Child(AddToPosingOutputAction)
-    remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
-    add_to_additional_output = flow.Child(AddToAdditionalOutputAction)
-    remove_from_additional_output = flow.Child(RemoveFromAdditionalOutput)
-    sanity_checks_rig = flow.Child(SanityChecksRigAction)
-
-    #facial context
     import_facial_mod_output = flow.Child(ImportFacialMod)
     remove_facial_sources = flow.Child(RemoveFacialSources)
     sanity_checks_facial = flow.Child(SanityChecksFacialAction)
