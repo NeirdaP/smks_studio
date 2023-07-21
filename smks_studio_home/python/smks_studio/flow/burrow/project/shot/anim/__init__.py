@@ -112,17 +112,15 @@ class AnimProducts(Products):
         # no file_extension for Blast
         file_extension = "." + item.file.path_extension() if item.file.path_extension() else ""
 
-        subpart = item.name().split("_")
-
         product_name = self._task.get_default_product_name()  # ex: ProjectName_SEQ001_P001
 
-        if not re.search('^' + product_name + ".*", item.name()):
+        if not item.name().startswith(product_name):
             return
 
-        substring = re.sub('^' + product_name + "[-_]", "", item.name())
-        substring = re.sub("[-_]" + self._task.TASK_SHORT_TYPE + '$', "", substring)
+        substring = item.name()[len(product_name) + 1:]
+        substring = substring[:len(substring) - len(self._task.TASK_SHORT_TYPE) - 1] # ex: _task.TASK_SHORT_TYPE = ANIM
 
-        split_string = re.split(r'_|-', substring)
+        split_string = substring.replace("_", "-").split("-")
 
         if len(split_string) == 1:
             row["Name"] = split_string[0] + file_extension
