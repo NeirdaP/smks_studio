@@ -209,7 +209,7 @@ class VersaSystem(VersioningSystem):
         except OSError:
             pass
 
-        if self.is_versioned(file):
+        if self.is_versioned(file) and not os.path.isdir(file_path):
             if not os.path.exists(file_path) or file_size(file_path) < 100:
                 open(file_path, 'w').close()
             return
