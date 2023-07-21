@@ -1,6 +1,7 @@
 import json
 import logging
-from smks_studio.flow.common.action.sanity_check_output import *
+from smks_studio.flow.burrow.sanity_check.sanity_check_output import *
+
 try:
     import maya.cmds as cmds
     import pymel.core as pm
@@ -23,13 +24,6 @@ class SanityCheckModel:
         self.categories = []
         self.set_list = SetList(work, task)
         self.task_name = work.get_task().name()
-
-    def display(self):
-        """
-        Display sanity check list class by category
-        """
-        for item in self.categories:
-            item.display()
 
     def load(self, path_file):
         """
@@ -59,31 +53,24 @@ class SanityCheckModel:
                 sanity_check.initialization_from_json(item["name"], item["parent"],
                                                       item["priority"], item["functions"],
                                                       item["default_log"], item["set_output"],
-                                                      item["input"], item["selection_tool"],
-                                                      item["initial_state"])
-                if not self.add_sanity_check_by_category(sanity_check, item["category"]):
-                    print("Error : {name} doesn't match any category. "
-                          "Please check the source file.".format(name=item["name"]))
+                                                      item["selection_tool"], item["initial_state"])
+                self.add_sanity_check_by_category(sanity_check, item["category"])
 
     def add_sanity_check_by_category(self, sanity_check, category_name):
         """
         Add a new sanity check in the correct category
         :param obj sanity_check: sanity-check object
         :param str category_name: category name
-        :return:if the category already exists in the sanity check model
         """
         for item in self.categories:
             if item.name == category_name:
                 item.all_sanity.append(sanity_check)
-                return True
-        return False
 
     def run(self):
         """
         Launch all Sanity checks
         """
         for item in self.categories:
-            print(item.name)
             item.run(self.set_list)
 
 
@@ -113,19 +100,14 @@ class Category:
         self.input = set_input
         self.initial_state = initial_state
 
-    def display(self):
-        print(self.name)
-        for check in self.all_sanity:
-            print(" - {name}".format(name=check.name))
-
     def run(self, set_list):
         """
         Launch all sanity_check of this category
         """
+        log = ""
         for check in self.all_sanity:
-            print(" - {name}".format(name=check.name))
-            log = check.run(set_list)
-            print(log)
+            log = log + check.run_function(set_list)
+        return log
 
 
 class SanityCheck:
@@ -145,7 +127,7 @@ class SanityCheck:
         self.initial_state = None
 
     def initialization_from_json(self, name, check_parent, priority, functions, default_log,
-                                 set_output, input_set, selection_tool_set,
+                                 set_output, selection_tool_set,
                                  initial_state):
         """
         Is used to initialize all attributes from the json source file
@@ -156,7 +138,6 @@ class SanityCheck:
         self.functions = functions
         self.default_log = default_log
         self.set_output = set_output
-        self.input = input_set
         self.selection_tool_set = selection_tool_set
         self.initial_state = initial_state
 
@@ -167,7 +148,7 @@ class SanityCheck:
         """
         result = ""
         _locals = locals()
-        exec("result = "+self.functions["default"]+"(set_list)", globals(), _locals)
+        exec("result = " + self.functions["default"] + "(set_list)", globals(), _locals)
         return _locals['result']
 
     def run_fix_function(self):
@@ -176,7 +157,7 @@ class SanityCheck:
         """
         result = ""
         _locals = locals()
-        exec("result = "+self.functions["fix"], globals(), _locals)
+        exec("result = " + self.functions["fix"], globals(), _locals)
         return _locals['result']
 
 
