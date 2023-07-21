@@ -1,12 +1,12 @@
 import os
 
 
-SAVEPROJECT_PLUGIN = None
+SAVE_PROJECT_PLUGIN = None
 
 
 def start_plugin():
     import substance_painter.project as spp
-    global SAVEPROJECT_PLUGIN
+    global SAVE_PROJECT_PLUGIN
 
     class SaveProject:
 
@@ -29,12 +29,12 @@ def start_plugin():
                 import traceback
                 traceback.print_exc()
 
-    SAVEPROJECT_PLUGIN = SaveProject()
+    SAVE_PROJECT_PLUGIN = SaveProject()
 
 
 def close_plugin():
-    global SAVEPROJECT_PLUGIN
-    del SAVEPROJECT_PLUGIN
+    global SAVE_PROJECT_PLUGIN
+    del SAVE_PROJECT_PLUGIN
 
 
 if __name__ == "__main__":

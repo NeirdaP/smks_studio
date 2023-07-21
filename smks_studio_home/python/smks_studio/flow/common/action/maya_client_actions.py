@@ -914,10 +914,10 @@ class ExportToPainterAction(SmksAction):
                     obj_by_type[mesh] = cmds.nodeType(mesh)
 
             for item_path, node_type in obj_by_type.items():
-                if node_type in allowed_types:
-                    obj_to_export.append(item_path)
-                else:
+                if node_type not in allowed_types:
                     obj_to_raise.append(item_path)
+                else:
+                    obj_to_export.append(item_path)
 
             if obj_to_raise:
                 cmds.select(obj_to_raise, replace=True)
