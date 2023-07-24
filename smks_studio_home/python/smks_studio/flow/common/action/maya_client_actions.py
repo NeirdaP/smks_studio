@@ -856,8 +856,8 @@ class SanityChecksAction(SmksAction):
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
-        from smks_studio.flow.burrow.sanity_check import sanity_check_model as SCModel
-        from smks_studio.flow.burrow.sanity_check.sanity_check_model2 import SanityCheckModel
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model2 \
+            import SanityCheckModel, SetList
         from smks_studio.flow.burrow.sanity_check import sanity_check_view as SCView
 
         self.maya_window = find_main_window()
@@ -865,12 +865,7 @@ class SanityChecksAction(SmksAction):
         path = "smks_studio_home/python/smks_studio/resources/json/sanity_check.json"
         self.sanity_check_model = SanityCheckModel(self._work, self._task)
         self.sanity_check_model.load(path)
-        self.to_check = SCModel.filtered_check_list(self._work.get_sanity_check())
-        self.set_list = SCModel.SetList(self._work.mandatory_sets(),
-                                        self._work.optional_sets(),
-                                        self._work.root_group(),
-                                        self._task.inputs.mapped_items(),
-                                        self._work.get_task().name())
+        self.set_list = SetList(self._work, self._task)
 
         self.sanity_ui = SCView.SanityUI(self.to_check, self.set_list, self.maya_window)
         self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
