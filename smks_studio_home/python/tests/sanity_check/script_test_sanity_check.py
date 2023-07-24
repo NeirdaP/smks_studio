@@ -1,11 +1,10 @@
 """
 Launch all unit test in Maya
 """
-import unittest
 
 from tests.sanity_check.sanity_check_test_model import TestSanityCheckModel
-from tests.sanity_check.sanity_check_test_nomenclature import TestSanityCheckNomenclature
-from tests.sanity_check.sanity_check_test_output import TestSetOutput
+from tests.sanity_check.category.sanity_check_test_nomenclature import TestSanityCheckNomenclature
+from tests.sanity_check.category.sanity_check_test_output import TestSetOutput
 
 LOG_TEST = r"sanity_check_test_log.txt"
 

@@ -87,9 +87,35 @@ class TestSanityCheckNomenclature(CustomTestCase):
         self.assertEqual(shapes_names_fnc(set_list)[0], State.BLOCKING, "Blocking")
 
     def test_homonyms_fnc(self):
+        from smks_studio.flow.burrow.sanity_check.Script.sanity_check_nomenclature \
+            import homonyms_fnc
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model2 import State
+        import maya.cmds as cmds
         set_list = Mock()
-        set_list.mandatory_set = ["test_mandatory_group"]
-        set_list.optional_set = ["test_optional_group"]
+        set_list.mandatory_sets = ["test_mandatory_group"]
+        set_list.optional_sets = ["test_optional_group"]
+        self.assertEqual(homonyms_fnc(set_list)[0], State.ERROR, "No Set")
+
+        cmds.polyCube(n="cube_test")
+        cmds.sets('cube_test', n='test_optional_group')
+        self.assertEqual(homonyms_fnc(set_list)[0], State.ERROR, "No mandatory set")
+
+        clean_maya_scene()
+        cmds.polyCube(n="cube_test")
+        cmds.sets('cube_test', n='test_mandatory_group')
+        self.assertEqual(homonyms_fnc(set_list)[0], State.VALID, "Mandatory set ok")
+
+        cmds.polyCube(n="cube_test")
+        cmds.sets('cube_test', n='test_optional_group')
+        self.assertEqual(homonyms_fnc(set_list)[0], State.VALID, "Optional set ok")
+
+        clean_maya_scene()
+        cmds.polyCube(n="cube_test")
+        cmds.polyCube(n="cube_test2")
+        cmds.group('cube_test2', n='test_group')
+        cmds.sets('cube_test', 'test_group', n='test_mandatory_group')
+        cmds.rename('cube_test', 'cube_test2')
+        self.assertEqual(homonyms_fnc(set_list)[0], State.BLOCKING, "Mandatory set blocking")
 
 
 
