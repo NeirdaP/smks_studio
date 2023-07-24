@@ -391,6 +391,9 @@ class BifrostEnvironment(PluginEnvironment):
 
         self.add_environment_path("MAYA_PRESET_PATH", get_bifrost_path("bifrost/presets"))
 
+        for arnold_version in os.listdir(get_bifrost_path("bifrost")):
+            self.add_environment_path("ARNOLD_PLUGIN_PATH", get_bifrost_path(os.path.join("bifrost", arnold_version)))
+
         sys.path.append(get_bifrost_path("vnn/scripts"))
         sys.path.append(get_bifrost_path("bifrost/scripts"))
 
