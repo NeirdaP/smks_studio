@@ -1,5 +1,6 @@
 from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import get_set_output_content
-from smks_studio.flow.burrow.sanity_check.sanity_check_model2 import State, display_list
+from smks_studio.flow.burrow.sanity_check.sanity_check_model2 import State, display_list, \
+    display_dict
 
 try:
     import maya.cmds as cmds
@@ -69,9 +70,10 @@ def homonyms_fnc(set_list):
 
         return duplicated
 
-    if "Error" in mandatory_content:
-        return "Error : not set output find"
+    if mandatory_content[0] == State.ERROR:
+        return mandatory_content
     else:
+        mandatory_content = mandatory_content[1]
         get_mandatory_parents = get_obj_parent(mandatory_content)
         get_mandatory_child = set(get_child_path(get_mandatory_parents, mandatory_set))
         retrace_mandatory_parent = set(retrace_parents(get_mandatory_child))
@@ -80,9 +82,10 @@ def homonyms_fnc(set_list):
         duplicated_in_mandatory = parser(mandatory_obj_list)
 
     if optional_set:
-        if "Error" in optional_content:
-            return "Error : not optional set output find"
+        if optional_content[0] == State.ERROR:
+            return optional_content
         else:
+            optional_content = optional_content[1]
             get_optional_parents = get_obj_parent(optional_content)
             get_optional_child = set(get_child_path(get_optional_parents, optional_set))
             retrace_optional_parent = set(retrace_parents(get_optional_child))
@@ -91,7 +94,7 @@ def homonyms_fnc(set_list):
             duplicated_in_optional = parser(optional_obj_list)
 
     if not duplicated_in_mandatory and not duplicated_in_optional:
-        return "Valid !\n\nThere is no homonym in the set output."
+        return [State.VALID, "There is no homonym in the set output."]
     else:
         mandatory_name = "check_mandatory_homonyms"
         mandatory_homonyms_list = []
@@ -107,33 +110,25 @@ def homonyms_fnc(set_list):
                 optional_homonyms_list.append(item)
         set_list.add_a_set(optional_name, optional_homonyms_list)
 
-        mandatory_log = "Blocking !\n\n" \
-                        "Check the '{set_output}' selection set.\n\n" \
-                        "List of similar object name in the mandatory set :\n" \
-                        "{mandatory_list}\n\n".format(
-            set_output=mandatory_name,
-            mandatory_list=display_dict(duplicated_in_mandatory)
-        )
-        optional_log = "Blocking !\n\n" \
-                       "Check the '{set_output}' selection set.\n\n" \
-                       "List of similar object name in the mandatory set :\n" \
-                       "{optional_list}\n\n".format(
-            set_output=optional_name,
-            optional_list=display_dict(duplicated_in_optional)
-        )
+        result_log = "Check the '{set_output}' selection set.\n\n" \
+                     "List of similar object name in the mandatory set :\n" \
+                     "{mandatory_list}\n\n".format(
+                                set_output=mandatory_name,
+                                mandatory_list=display_dict(duplicated_in_mandatory)
+                     )
+        if result_log:
+            result_log = result_log + "\n\n"
+        result_log = result_log + "Check the '{set_output}' selection set.\n\n" \
+                                  "List of similar object name in the mandatory set :\n" \
+                                  "{optional_list}\n\n".format(
+                                        set_output=optional_name,
+                                        optional_list=display_dict(duplicated_in_optional)
+                                  )
 
-        if duplicated_in_mandatory and duplicated_in_optional:
-            return "{mandatory}\n\n" \
-                   "{optional}".format(
-                mandatory=mandatory_log,
-                optional=optional_log
-            )
-        elif duplicated_in_mandatory:
-            return mandatory_log
-        elif duplicated_in_optional:
-            return optional_log
+        if duplicated_in_mandatory or duplicated_in_optional:
+            return [State.BLOCKING, result_log]
         else:
-            return "Error : creation set"
+            return [State.ERROR, "Set was not created."]
 
 
 def shapes_names_fnc(set_list):
