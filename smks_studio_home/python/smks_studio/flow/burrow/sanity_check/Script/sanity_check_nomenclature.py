@@ -18,10 +18,54 @@ def homonyms_fnc(set_list):
     """
     Check for similar object name in the scene.
     """
+    set_name = "check_mandatory_homonyms"
+    mandatory_content = get_set_output_content(set_list, "transforms")
+    if mandatory_content[0] == State.ERROR:
+        return mandatory_content
+
+    # Create list of all children
+    children = cmds.sets(set_list.mandatory_sets, q=True)
+    children = children + cmds.listRelatives(set_list.mandatory_sets,
+                                           allDescendents=True, fullPath=True)
+
+    # Create a dict of all transforms key: full path value: name
+    all_transforms = dict()
+    for child in children:
+        if cmds.objectType(child, isType='transform'):
+            all_transforms[child] = child.split("|")[-1]
+
+    all_unique_name = list(set(all_transforms.values()))
+
+    dict_result = dict()
+    for item in all_unique_name:
+        # List all path(=key) with the same name(=value)
+        result = [path for (path, name) in all_transforms.items() if name == item]
+        if len(result) > 1:
+            dict_result[item] = result
+
+    if len(dict_result) == 0:
+        return [State.VALID, children, "There is no homonym in the set output."]
+    else:
+        result_log = "Check the '{set_output}' selection set.\n\n" \
+                     "List of similar object name in the mandatory set :\n" \
+                     "{mandatory_list}\n\n".format(
+            set_output=set_name,
+            mandatory_list=display_dict(dict_result)
+        )
+        return [State.BLOCKING, result_log]
+
+
+def homonyms_2_fnc(set_list):
+    """
+    Check for similar object name in the scene.
+    """
     mandatory_set = cmds.ls(set_list.mandatory_sets, sets=True)
     optional_sets = cmds.ls(set_list.optional_sets, sets=True)
     mandatory_content = get_set_output_content(set_list, "transforms")
     optional_content = get_set_output_content(set_list, "transforms", True)
+
+    if mandatory_content[0] == State.ERROR:
+        return mandatory_content
 
     duplicated_in_optional = {}
 
@@ -113,17 +157,17 @@ def homonyms_fnc(set_list):
         result_log = "Check the '{set_output}' selection set.\n\n" \
                      "List of similar object name in the mandatory set :\n" \
                      "{mandatory_list}\n\n".format(
-                                set_output=mandatory_name,
-                                mandatory_list=display_dict(duplicated_in_mandatory)
-                     )
+            set_output=mandatory_name,
+            mandatory_list=display_dict(duplicated_in_mandatory)
+        )
         if result_log:
             result_log = result_log + "\n\n"
         result_log = result_log + "Check the '{set_output}' selection set.\n\n" \
                                   "List of similar object name in the mandatory set :\n" \
                                   "{optional_list}\n\n".format(
-                                        set_output=optional_name,
-                                        optional_list=display_dict(duplicated_in_optional)
-                                  )
+            set_output=optional_name,
+            optional_list=display_dict(duplicated_in_optional)
+        )
 
         if duplicated_in_mandatory or duplicated_in_optional:
             return [State.BLOCKING, result_log]
