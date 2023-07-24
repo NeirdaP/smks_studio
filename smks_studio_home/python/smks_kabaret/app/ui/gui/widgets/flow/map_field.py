@@ -388,29 +388,47 @@ class SmksMapFieldInline(QtWidgets.QScrollArea):
     def resizeEvent(self, event):
         size = self.size()
         button_size = size.height() * 0.85
+        minimum_size = QtCore.QSize(button_size, button_size)
+
+        for item in self._items.values():
+            item.setMinimumSize(button_size, button_size)
+            minimum_size = minimum_size.expandedTo(item.sizeHint())
+
+        button_size = max(minimum_size.width(), minimum_size.height())
         for item in self._items.values():
             item.setFixedSize(button_size, button_size)
-        self._main_widget.setMinimumSize(len(self._items) * (button_size + 2 * self._main_layout.spacing()),
-                                         button_size)
+
+        self._main_widget.setMinimumSize(
+            len(self._items) * (button_size + 2 * self._main_layout.spacing()), button_size
+        )
         super(SmksMapFieldInline, self).resizeEvent(event)
 
     def set_items(self, items):
         size = self.size()
         button_size = size.height() * 0.85
+        minimum_size = QtCore.QSize(button_size, button_size)
+
         for item in items:
             oid, info = item
             if not oid or not info:
                 continue
             button = SmksMapInlineItem(oid, info, self)
-            button.setFixedSize(button_size, button_size)
+            button.setMinimumSize(button_size, button_size)
             button.clicked.connect(functools.partial(self.itemClick, button))
+            minimum_size = minimum_size.expandedTo(button.sizeHint())
 
             self._main_layout.addWidget(button)
             self._items[oid] = button
             yield button
 
-        self._main_widget.setMinimumSize(len(self._items) * (button_size + 2 * self._main_layout.spacing()),
-                                         button_size)
+        button_size = max(minimum_size.width(), minimum_size.height())
+        for item in self._items.values():
+            item.setFixedSize(button_size, button_size)
+
+        self._main_widget.setMinimumSize(
+            len(self._items) * (button_size + 2 * self._main_layout.spacing()),
+            button_size
+        )
 
     def itemClick(self, button):
         self.itemClicked.emit(button, 0)
@@ -686,8 +704,11 @@ class SmksMapField(MapField):
             self._map_tree.clear()
             self._map_tree.set_columns(self.session.cmds.Flow.get_mapped_columns(self.oid))
 
-            rows = self.session.cmds.Flow.get_mapped_rows(self.oid, filter=self._filter,
-                                                          page_size=self.ui_config.get("page_size"))
+            rows = self.session.cmds.Flow.get_mapped_rows(
+                self.oid, filter=self._filter, page_size=self.ui_config.get("page_size")
+            )
+
+
             self._children_builder = self._map_tree.set_items(rows)
             if self._children_builder:
                 try:
