@@ -1,0 +1,95 @@
+from unittest.mock import Mock
+
+from tests.sanity_check.CustomTestCase import CustomTestCase
+from tests.sanity_check.maya_script_help_to_test import clean_maya_scene
+
+
+class TestSanityCheckNomenclature(CustomTestCase):
+
+    def tearDown(self) -> None:
+        """
+        Clean the maya scene between every test
+        """
+        clean_maya_scene()
+
+    def test_list_camera(self):
+        from smks_studio.flow.burrow.sanity_check.Script.sanity_check_nomenclature \
+            import list_camera
+        self.assertEqual(list_camera(), ['front', 'persp', 'side', 'top'], "OK")
+
+    def test_list_root(self):
+        from smks_studio.flow.burrow.sanity_check.Script.sanity_check_nomenclature \
+            import list_root
+        import maya.cmds as cmds
+        self.assertEqual(list_root(), [], "OK")
+        cmds.group(em=True, n='test_group_1')
+        self.assertEqual(list_root(), ['test_group_1'], "OK")
+        cmds.group('test_group_1', n='test_group_2')
+        self.assertEqual(list_root(), ['test_group_2'], "OK")
+
+    def test_root_group_fnc(self):
+        from smks_studio.flow.burrow.sanity_check.Script.sanity_check_nomenclature \
+            import root_group_fnc
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model2 import State
+        import maya.cmds as cmds
+        set_list = Mock()
+        set_list.root_group = "test_root_group"
+        self.assertEqual(root_group_fnc(set_list)[0], State.BLOCKING, "root_group doesn't exist")
+
+        set_list.task_name = "Rig"
+        cmds.group(em=True, n='test_root_group')
+        self.assertEqual(root_group_fnc(set_list)[0], State.WARNING, "root_group empty Rig")
+        set_list.task_name = "Shadding"
+        self.assertEqual(root_group_fnc(set_list)[0], State.BLOCKING, "root_group empty not RIG")
+
+        clean_maya_scene()
+        cmds.sphere(n='sphere1')
+        cmds.group('sphere1', n='test_root_group')
+        cmds.sphere(n='sphere2')
+        cmds.group('sphere2', n='test_group')
+        set_list.task_name = "Rig"
+        self.assertEqual(root_group_fnc(set_list)[0], State.WARNING, "root_group not root RIG")
+        set_list.task_name = "Shadding"
+        self.assertEqual(root_group_fnc(set_list)[0], State.VALID,
+                         "root_group not only root not RIG")
+
+        clean_maya_scene()
+        cmds.sphere(n='sphere1')
+        cmds.group('sphere1', n='test_root_group')
+        set_list.task_name = "Rig"
+        self.assertEqual(root_group_fnc(set_list)[0], State.VALID, "ok RIG")
+        set_list.task_name = "Shadding"
+        self.assertEqual(root_group_fnc(set_list)[0], State.VALID, "ok not RIG")
+
+        clean_maya_scene()
+        cmds.sphere(n='sphere1')
+        cmds.group('sphere1', n='test_root_group')
+        cmds.group('test_root_group', n='test_group')
+        set_list.task_name = "Rig"
+        self.assertEqual(root_group_fnc(set_list)[0], State.BLOCKING, "not a root group RIG")
+        set_list.task_name = "Shadding"
+        self.assertEqual(root_group_fnc(set_list)[0], State.BLOCKING, "not a root group not RIG")
+
+    def test_shapes_names_fnc(self):
+        from smks_studio.flow.burrow.sanity_check.Script.sanity_check_nomenclature \
+            import shapes_names_fnc
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model2 import State
+        import maya.cmds as cmds
+        set_list = Mock()
+        set_list.mandatory_sets = ["test_output"]
+
+        self.assertEqual(shapes_names_fnc(set_list), [State.ERROR, "Set output is empty"],
+                         "No set output")
+        cmds.polyCube(n="cube_test")
+        cmds.sets('cube_test', n='test_output')
+        self.assertEqual(shapes_names_fnc(set_list)[0], State.VALID, "ok")
+        cmds.rename('cube_test', 'truc', ignoreShape=True)
+        self.assertEqual(shapes_names_fnc(set_list)[0], State.BLOCKING, "Blocking")
+
+    def test_homonyms_fnc(self):
+        set_list = Mock()
+        set_list.mandatory_set = ["test_mandatory_group"]
+        set_list.optional_set = ["test_optional_group"]
+
+
+

@@ -1,6 +1,6 @@
+import enum
 import json
 import logging
-from smks_studio.flow.burrow.sanity_check.sanity_check_output import *
 
 try:
     import maya.cmds as cmds
@@ -242,3 +242,31 @@ class SetList:
         if self.is_in_set_list_output(name):
             self.set_list_output.remove(name)
             pm.delete(name)
+
+
+class State(enum.Enum):
+    INIT = ""
+    VALID = "Valid !"
+    BLOCKING = "Blocking !"
+    WARNING = "Warning !"
+    ERROR = "Error !"
+
+
+def display_dict(dictionary):
+    """
+    Transform dict in str
+    """
+    result = ""
+    for key in dictionary:
+        paragraph = ">> " + str(key) + " :\n"
+        paragraph = paragraph + display_list(dictionary[key])
+        result = result + paragraph + "\n"
+    return result
+
+
+def display_list(list_of_items):
+    """
+    Transform list in str
+    """
+    list_of_items = [str(item) for item in list_of_items]
+    return " - " + "\n - ".join(list_of_items)

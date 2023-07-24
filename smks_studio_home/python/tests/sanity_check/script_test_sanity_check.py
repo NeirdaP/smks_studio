@@ -4,6 +4,7 @@ Launch all unit test in Maya
 import unittest
 
 from tests.sanity_check.sanity_check_test_model import TestSanityCheckModel
+from tests.sanity_check.sanity_check_test_nomenclature import TestSanityCheckNomenclature
 from tests.sanity_check.sanity_check_test_output import TestSetOutput
 
 LOG_TEST = r"sanity_check_test_log.txt"
@@ -28,5 +29,7 @@ if __name__ == '__main__':
     write_log(model.run_all_test("Initialization of sanity check model"))
     output = TestSetOutput()
     write_log(output.run_all_test("Category : Output"))
+    nomenclature = TestSanityCheckNomenclature()
+    write_log(nomenclature.run_all_test("Category : Nomenclature"))
     write_log("======       End     ======")
 
