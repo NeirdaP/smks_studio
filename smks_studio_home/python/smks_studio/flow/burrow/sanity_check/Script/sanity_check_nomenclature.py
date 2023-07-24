@@ -18,8 +18,8 @@ def homonyms_fnc(set_list):
     """
     Check for similar object name in the scene.
     """
-    mandatory_set = cmds.ls(set_list.mandatory_set, sets=True)
-    optional_set = cmds.ls(set_list.optional_set, sets=True)
+    mandatory_set = cmds.ls(set_list.mandatory_sets, sets=True)
+    optional_sets = cmds.ls(set_list.optional_sets, sets=True)
     mandatory_content = get_set_output_content(set_list, "transforms")
     optional_content = get_set_output_content(set_list, "transforms", True)
 
@@ -81,13 +81,13 @@ def homonyms_fnc(set_list):
 
         duplicated_in_mandatory = parser(mandatory_obj_list)
 
-    if optional_set:
+    if optional_sets:
         if optional_content[0] == State.ERROR:
             return optional_content
         else:
             optional_content = optional_content[1]
             get_optional_parents = get_obj_parent(optional_content)
-            get_optional_child = set(get_child_path(get_optional_parents, optional_set))
+            get_optional_child = set(get_child_path(get_optional_parents, optional_sets))
             retrace_optional_parent = set(retrace_parents(get_optional_child))
             optional_obj_list = get_optional_child | retrace_optional_parent
 
