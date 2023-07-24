@@ -115,7 +115,8 @@ class TestSanityCheckNomenclature(CustomTestCase):
         cmds.group('cube_test2', n='test_group')
         cmds.sets('cube_test', 'test_group', n='test_mandatory_group')
         cmds.rename('cube_test', 'cube_test2')
-        self.assertEqual(homonyms_fnc(set_list)[0], State.BLOCKING, "Mandatory set blocking")
+        result = homonyms_fnc(set_list)
+        self.assertEqual(result[0], State.BLOCKING, "Bloking")
 
 
 
