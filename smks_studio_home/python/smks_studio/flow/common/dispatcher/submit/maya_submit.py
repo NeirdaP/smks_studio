@@ -37,6 +37,7 @@ class RenderLayersChoices(flow.values.MultiChoiceValue):
     """
     _parent = flow.Parent()
 
+    DEFAULT_EDITOR = "smks_multichoice"
     STRICT_CHOICES = False
 
     def __init__(self, parent, name):
