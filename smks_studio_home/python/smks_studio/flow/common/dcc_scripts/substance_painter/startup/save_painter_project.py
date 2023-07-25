@@ -21,7 +21,7 @@ def start_plugin():
 
         def __init__(self):
             connections = {
-                spp.event.ProjectCreated: self.on_project_created,
+                spp.event.ProjectEditionEntered: self.on_project_created
             }
 
             for event, callback in connections.items():
