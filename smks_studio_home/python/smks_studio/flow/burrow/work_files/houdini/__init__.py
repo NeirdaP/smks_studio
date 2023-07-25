@@ -595,7 +595,7 @@ class HoudiniFXWork(HoudiniWork):
         # We set the range after all imports are done
         # as importing stuff in Houdini touches the frame range for some reason
 
-        montage = self._task.get_shot().montage
+        montage = self._task.get_shot().get_montage()
         start_frame, end_frame = montage.get_scene_range()
 
         utils.set_frame_range(start_frame, end_frame)

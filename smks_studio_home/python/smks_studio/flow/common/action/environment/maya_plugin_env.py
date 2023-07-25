@@ -1,5 +1,6 @@
 import logging
 import os
+import shutil
 import site
 import sys
 
@@ -189,6 +190,239 @@ class VrayEnvironment(PluginEnvironment):
         self.custom_plugins_path.set(other_env.custom_plugins_path.get())
 
 
+class ArnoldEnvironment(PluginEnvironment):
+    arnold_root = flow.Param(r'C:\software\Autodesk')  # type: flow.values.Value
+    local_arnold_root = flow.Param(r'C:\software\Autodesk')  # type: flow.values.Value
+    arnold_version = CustomizableParam("MtoA-5.3.2")  # type: CustomizableValue
+    custom_plugins_path = flow.Param("")  # type: flow.values.Value
+    old_path = flow.Param("").ui(editable=False)
+
+    def __init__(self, parent, item):
+        super(ArnoldEnvironment, self).__init__(parent, item)
+        arnold_path = self.old_path.get()
+        if arnold_path and os.path.isdir(arnold_path):
+            shutil.move(arnold_path, arnold_path.replace(".old", ""))
+
+    def get_arnold_dir(self, maya_version):
+        arnold_build = self.arnold_version.get()
+        arnold_dir = os.path.join(self.local_arnold_root.get(), '{}-{}'.format(arnold_build, maya_version))
+        if os.path.exists(arnold_dir):
+            return arnold_dir
+        arnold_dir = os.path.join(self.arnold_root.get(), '{}-{}'.format(arnold_build, maya_version))
+        return arnold_dir
+
+    def _install_plugin(self, maya_version):
+        import maya.utils
+
+        if self.arnold_version.has_been_overridden():
+            logging.getLogger('kabaret.smks_studio.maya').warning("/!\\ You overrode Arnold Environment/!\\ ")
+
+            maya.utils.executeDeferred(
+                "import maya.cmds as cmds\n"
+                "cmds.confirmDialog(title='Confirm', icon='warning',"
+                "message='/!\\\\ You overrode Arnold Environment/!\\\\')"
+            )
+
+        arnold_dir = self.get_arnold_dir(maya_version)
+
+        def get_arnold_path(arnold_filename):
+            path = os.path.join(arnold_dir, arnold_filename)
+            if not os.path.exists(path):
+                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
+                return ''
+            return str(path)
+
+        # remove integrated arnold
+        arnold_path = ""
+
+        for key, value in list(os.environ.items()):
+            if 'arnold' in value.lower():
+                if ';' in value:
+                    new_value = []
+                    for v in value.split(';'):
+                        if 'arnold' in v.lower() and os.path.isdir(v):
+                            arnold_path = v
+                        else:
+                            new_value.append(v)
+                    os.environ[key] = ';'.join(new_value)
+                else:
+                    del os.environ[key]
+
+        sys.path = [p for p in sys.path if 'arnold' not in p.lower()]
+
+        if arnold_path:
+            self.old_path.set(arnold_path + ".old")
+            # shutil.move(arnold_path, arnold_path + ".old")
+
+        self.add_environment_path("MAYA_RENDER_DESC_PATH", get_arnold_path(""))
+
+        self.add_environment_path("PATH", get_arnold_path("bin"))
+        self.add_environment_path("MAYA_PLUG_IN_PATH", get_arnold_path('plug-ins'))
+        self.add_environment_path("MAYA_SCRIPT_PATH", get_arnold_path("scripts/mtoa/mel"))
+        self.add_environment_path("MAYA_SCRIPT_PATH", get_arnold_path("scripts"))
+        self.add_environment_path("XBMLANGPATH", get_arnold_path("icons"))
+        self.add_environment_path("PYTHONPATH", get_arnold_path("scripts"))
+        self.add_environment_path("MAYA_PXR_PLUGINPATH_NAME", get_arnold_path("usd"))
+        self.add_environment_path("MAYA_PRESET_PATH", get_arnold_path("preset"))
+        self.add_environment_path("MAYA_PLUG_IN_RESOURCE_PATH", get_arnold_path("resources"))
+
+        os.environ["MAYA_CUSTOM_TEMPLATE_PATH"] = get_arnold_path("scripts/mtoa/ui/templates")
+        os.environ["ARNOLD_PLUGIN_PATH"] = get_arnold_path("shaders") + ';' + get_arnold_path("procedurals")
+        os.environ["MTOA_PATH"] = get_arnold_path("")
+
+        sys.path.append(get_arnold_path("scripts"))
+
+    def _load_plugin(self, maya_version):
+        self.load_plugin("mtoa")
+
+    def status(self, editor_version):
+        arnold_dir = self.get_arnold_dir(editor_version)
+
+        if not arnold_dir or not os.path.exists(arnold_dir):
+            return False, "Cannot find {}".format(arnold_dir)
+
+        def get_arnold_path(arnold_filename):
+            path = os.path.join(arnold_dir, arnold_filename)
+            if not os.path.exists(path):
+                return ''
+            return path
+
+        if not get_arnold_path("plug-ins"):
+            return False, "Cannot find {}".format(get_arnold_path("plug-ins"))
+        return True, "Ready (Directory: {})".format(arnold_dir)
+
+    def copy(self, other_env):
+        super(ArnoldEnvironment, self).copy(other_env)
+        self.arnold_root.set(other_env.arnold_root.get())
+        self.local_arnold_root.set(other_env.local_arnold_root.get())
+        self.arnold_version.set(other_env.arnold_version.get())
+        self.custom_plugins_path.set(other_env.custom_plugins_path.get())
+
+
+class BifrostEnvironment(PluginEnvironment):
+    bifrost_root = flow.Param(r"C:\Program Files\Autodesk\Bifrost")  # type: flow.values.Value
+    local_bifrost_root = flow.Param(r"C:\Program Files\Autodesk\Bifrost")  # type: flow.values.Value
+    bifrost_version = CustomizableParam("2.7.1.0")  # type: CustomizableValue
+    custom_plugins_path = flow.Param("")  # type: flow.values.Value
+
+    def get_bifrost_dir(self, maya_version):
+        bifrost_build = self.bifrost_version.get()
+        bifrost_dir = os.path.join(
+            str(self.local_bifrost_root.get()),
+            "Maya" + str(maya_version),
+            str(bifrost_build),
+        )
+        if os.path.exists(bifrost_dir):
+            return bifrost_dir
+
+    def _install_plugin(self, maya_version):
+        import maya.utils
+
+        if self.bifrost_version.has_been_overridden():
+            logging.getLogger('kabaret.smks_studio.maya').warning("/!\\ You overwrote Bifrost Environment/!\\ ")
+
+            maya.utils.executeDeferred(
+                "import maya.cmds as cmds\n"
+                "cmds.confirmDialog(title='Confirm', icon='warning',"
+                "message='/!\\\\ You overwrote Arnold Environment/!\\\\')"
+            )
+
+        bifrost_dir = self.get_bifrost_dir(maya_version)
+
+        def get_bifrost_path(bifrost_file_name):
+            path = os.path.join(bifrost_dir, bifrost_file_name)
+            if not os.path.exists(path):
+                logging.getLogger("kabaret.smks_studio.maya").debug("/!\\ The path %r does not exist /!\\ " % path)
+                return ""
+
+            return str(path)
+
+        # remove integrated bifrost
+        for key, value in list(os.environ.items()):
+            if "bifrost" in value.lower():
+                if ";" in value:
+                    new_value = []
+                    for v in value.split(";"):
+                        if "bifrost" not in v.lower():
+                            new_value.append(v)
+                    os.environ[key] = ";".join(new_value)
+                else:
+                    del os.environ[key]
+
+        sys.path = [p for p in sys.path if 'bifrost' not in p.lower()]
+        self.add_environment_path("MAYA_MODULE_PATH", get_bifrost_path(bifrost_dir))
+
+        self.add_environment_path("PATH", get_bifrost_path("vnn/bin"))
+        self.add_environment_path("PATH", get_bifrost_path("bifrost/bin"))
+        self.add_environment_path("PATH", get_bifrost_path("bifrost/thirdparty/bin"))
+        self.add_environment_path("PATH", get_bifrost_path("packs/usd_pack/0.21.11-ad1/thirdparty/bin"))
+
+        self.add_environment_path("MAYA_PLUG_IN_PATH", get_bifrost_path("vnn/plug-ins"))
+        self.add_environment_path("MAYA_PLUG_IN_PATH", get_bifrost_path("bifrost/plug-ins"))
+
+        self.add_environment_path("MAYA_SCRIPT_PATH", get_bifrost_path("vnn/scripts"))
+        self.add_environment_path("MAYA_SCRIPT_PATH", get_bifrost_path("bifrost/scripts"))
+
+        self.add_environment_path("MAYA_CONTENT_PATH", get_bifrost_path("bifrost/examples/Bifrost_Fluids"))
+
+        self.add_environment_path("XBMLANGPATH", get_bifrost_path("bifrost/icons"))
+        self.add_environment_path("XBMLANGPATH", get_bifrost_path("vnn/icons"))
+
+        self.add_environment_path("PYTHONPATH", get_bifrost_path("bifrost/scripts"))
+        self.add_environment_path("PYTHONPATH", get_bifrost_path("vnn/scripts"))
+        self.add_environment_path("PYTHONPATH", get_bifrost_path("bifrost/python/site-packages"))
+
+        self.add_environment_path("MAYA_PLUG_IN_RESOURCE_PATH", get_bifrost_path("bifrost/resources"))
+        self.add_environment_path("MAYA_PLUG_IN_RESOURCE_PATH", get_bifrost_path("vnn/resources"))
+
+        self.add_environment_path("MAYA_PRESET_PATH", get_bifrost_path("bifrost/presets"))
+        self.add_environment_path("MAYA_PRESET_PATH", get_bifrost_path("vnn/presets"))
+
+        self.add_environment_path("BIFROST_LIB_CONFIG_FILES", get_bifrost_path("bifrost/resources/plugin_config.json"))
+        self.add_environment_path("BIFROST_LIB_CONFIG_FILES", get_bifrost_path("bifrost/packs/packs_plugin_config.json"))
+
+        self.add_environment_path("BIFROST_LOCATION", get_bifrost_path("bifrost"))
+
+        self.add_environment_path("MAYA_MODULE_UI_WORKSPACE_PATH", get_bifrost_path("bifrost/resources/workspaces"))
+
+        self.add_environment_path("MAYA_TOOLCLIPS_PATH", get_bifrost_path("bifrost/resources/toolclips"))
+
+        self.add_environment_path("VNN_PLUGIN_LOCATION", get_bifrost_path("vnn"))
+
+        self.add_environment_path("MAYA_PRESET_PATH", get_bifrost_path("bifrost/presets"))
+
+        for arnold_version in os.listdir(get_bifrost_path("bifrost")):
+            self.add_environment_path("ARNOLD_PLUGIN_PATH", get_bifrost_path(os.path.join("bifrost", arnold_version)))
+
+        sys.path.append(get_bifrost_path("vnn/scripts"))
+        sys.path.append(get_bifrost_path("bifrost/scripts"))
+
+    def _load_plugin(self, maya_version):
+        self.load_plugin("bifrostGraph")
+
+    def status(self, editor_version):
+        bifrost_dir = self.get_bifrost_dir(editor_version)
+        if not bifrost_dir or not os.path.exists(bifrost_dir):
+            return False, "Cannot find {}".format(bifrost_dir)
+
+        def get_bifrost_path(bifrost_file_name):
+            path = os.path.join(bifrost_dir, bifrost_file_name)
+            if not os.path.exists(path):
+                return ''
+            return path
+
+        if not get_bifrost_path("bifrost/plug-ins"):
+            return False, "Cannot find {}".format(get_bifrost_path("bifrost/plug-ins"))
+        return True, "Ready (Directory: {})".format(bifrost_dir)
+
+    def copy(self, other_env):
+        super(BifrostEnvironment, self).copy(other_env)
+        self.bifrost_root.set(other_env.arnold_root.get())
+        self.local_bifrost_root.set(other_env.local_bifrost_root.get())
+        self.bifrost_version.set(other_env.bifrost_version.get())
+        self.custom_plugins_path.set(other_env.custom_plugins_path.get())
+
+
 class RenderManEnvironment(PluginEnvironment):
     """
     Plugin to load Pixar render engine RenderMan
@@ -364,7 +598,7 @@ class VrayNextEnvironment(VrayEnvironment):
 
 class BCSEnvironment(PluginEnvironment):
     bcs_root = flow.Param('T:/TOOLZ/SCRIPT/Maya/PLUGINS/DPK_BCS')
-    bcs_version = flow.Param('1.3.3')
+    bcs_version = CustomizableParam('1.3.3')
 
     def _install_plugin(self, maya_version):
         bcs_version = self.bcs_version.get()
@@ -373,7 +607,7 @@ class BCSEnvironment(PluginEnvironment):
         def get_bcs_path(filename):
             path = os.path.join(bcs_root, filename)
             if not os.path.exists(path):
-                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.smks_studio.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
@@ -633,6 +867,8 @@ class YetiEnvironment(PluginEnvironment):
 class PluginChoices(flow.values.ChoiceValue):
     CHOICES = {
         "Vray": VrayEnvironment,
+        "Arnold": ArnoldEnvironment,
+        "Bifrost": BifrostEnvironment,
         'Vray Next': VrayNextEnvironment,
         "RenderMan": RenderManEnvironment,
         "Golaem": GolaemEnvironment,

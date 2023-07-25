@@ -11,7 +11,7 @@ from smks_kabaret.flow import SmksObject, SmksAction
 from smks_kabaret.flow.user import UserType, AssignedUser
 from smks_kabaret.utils import find_attr_in_parents
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
-from smks_studio.flow.common.prod_trackers import ProdTrackerAction
+from smks_studio.flow.common.prod_trackers import ProdTrackerAction, InvalidIDError
 from .status import TrackedTask
 from ..file.path import FolderMixin
 
@@ -107,10 +107,12 @@ class TaskStatusValue(flow.values.ChoiceValue):
         if task_id:
             prod_tracker = self.root().project().production_tracker_client()
             try:
-                value = prod_tracker.get_tracked_task(task_id)
-            except Exception:
-                raise RuntimeError("Cannot update status of %s, cannot find corresponding info in prod tracker !"
-                                   % self.oid())
+                value = prod_tracker.get_task_status(task_id)
+            except InvalidIDError:
+                raise InvalidIDError(
+                    "Cannot update status of %s,"
+                    " cannot find corresponding info in prod tracker !" % self.oid()
+                )
             else:
                 if value != super(TaskStatusValue, self).get():
                     self.set(value)
@@ -290,6 +292,8 @@ class Task(SmksObject, FolderMixin):
     TYPENAME = "Standard"
     TASK_SHORT_TYPE = "STD"
 
+    _entity = flow.Parent(2)
+
     _thumbnail = flow.Child(TaskThumbnail)
 
     status = flow.Param(
@@ -316,14 +320,20 @@ class Task(SmksObject, FolderMixin):
     with flow.group("Tech"):
         change_type = flow.Child(ChangeTaskTypeAction)
 
+    def get_entity(self):
+        if isinstance(self._mng.parent, flow.Map):  # direct parent is a list of tasks
+            return self._mng.parent._mng.parent  # so take grandparent
+        return self._mng.parent
+
     def update_from_prod_tracker(self):
         """
         Disable until we remade UX Kabaret
         :return:
         """
-        # self.status.update_from_prod_tracker()
-        # self.assigned.update_from_prod_tracker()
-        pass
+        try:
+            self.status.update_from_prod_tracker()
+        except AttributeError as e:
+            self.logger.warning("Update Prod Tracker failed: {}".format(e))
 
     def get_environment_namespace(self):
         return 'Default'

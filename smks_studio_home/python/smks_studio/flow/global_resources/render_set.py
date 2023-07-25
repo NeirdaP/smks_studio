@@ -4,10 +4,14 @@ import os
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction, SmksMap, GenericRemoveFromMapAction
+from smks_studio.flow.common.action.maya_client_actions import MayaContext, AddToSelectionSetAction
 from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.file.maya import MayaScene
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.utils.python.string import titlelized
+
+
+SCALE_SELECTION_SET = "scene_scale"
 
 
 class AddRenderSetAction(SmksAction):
@@ -15,22 +19,18 @@ class AddRenderSetAction(SmksAction):
     Add a new render set
     Copy the file into the project global resources location
     """
-
     _render_sets = flow.Parent()
-    render_set_path = flow.StringParam("").ui(editor="path")
 
-    def needs_dialog(self):
-        return True
+    base_file_path = flow.SessionParam("").ui(editor="path")
 
-    def get_buttons(self):
-        self.message.set("Add a new render set.\nIt will copy the file and version it.")
-        return super(AddRenderSetAction, self).get_buttons()
+    DEFAULT_MESSAGE = "Add a new render set, you can use an existing file as base file"
+    OK = "Add"
 
     def run(self, button):
         if button == self.CANCEL:
             return
 
-        file_path = self.render_set_path.get()
+        file_path = self.base_file_path.get()
         filename = os.path.basename(file_path).split(".")[0]
         parent_path = self._render_sets.path()
 
@@ -101,8 +101,18 @@ class RenderSet(flow.Object):
 
     remove = flow.Child(GenericRemoveFromMapAction)
 
+    first_frame = flow.Param()
+    last_frame = flow.Param()
+    duration = flow.Computed()
+
     def get_environment_namespace(self):
         return "Lighting"
+
+    def compute_child_value(self, child_value):
+        if child_value is self.duration:
+            self.duration.set(self.last_frame.get() - self.first_frame.get() + 1)
+        else:
+            super(RenderSet, self).compute_child_value(child_value)
 
 
 class BlenderRenderSet(BlenderScene, RenderSet):
@@ -114,8 +124,42 @@ class BlenderRenderSetMap(RenderSetMap):
     ICON = "blender"
 
 
+class AddtoScaleSet(AddToSelectionSetAction):
+
+    def get_selection_set_name(self):
+        return SCALE_SELECTION_SET
+
+
+class MayaRenderContext(MayaContext):
+    _render_set = flow.Parent()
+    flag_scale_controller = flow.Child(AddtoScaleSet)
+
+    def on_maya_load(self):
+        super(MayaRenderContext, self).on_maya_load()
+        self._update_flow_data()
+
+    def on_maya_save(self):
+        super(MayaRenderContext, self).on_maya_save()
+        self._update_flow_data()
+
+    def _update_flow_data(self):
+        from smks_studio.flow.common.dcc_scripts.maya.rigging_anim import get_animation_keys_by_frames
+        from smks_studio.flow.common.dcc_scripts.maya.utils import get_range
+        keys = get_animation_keys_by_frames()
+        if keys:
+            self._render_set.first_frame.set(min(keys))
+            self._render_set.last_frame.set(max(keys))
+        else:
+            first, last = get_range()
+            self._render_set.first_frame.set(first)
+            self._render_set.last_frame.set(last)
+
+
 class MayaRenderSet(MayaScene, RenderSet):
-    pass
+    _context = flow.Child(MayaRenderContext)
+
+    def get_context_node(self):
+        return self._context
 
 
 class MayaRenderSetMap(RenderSetMap):

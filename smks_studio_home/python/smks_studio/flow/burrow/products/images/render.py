@@ -251,10 +251,10 @@ class RenderProduct(FolderProduct):
     def get_main_exr_layer(self):
         return ""
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_valid=True, version=""):
+    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_version=True, version=""):
         if not os.path.isdir(self.folder.path()) and os.path.isfile(self.movie.path()):
-            return self.movie.get_direct_read_path(revision_path, in_repo, ensure_valid, version=version)
-        return super(RenderProduct, self).get_direct_read_path(revision_path, in_repo, ensure_valid, version=version)
+            return self.movie.get_direct_read_path(revision_path, in_repo, ensure_version, version=version)
+        return super(RenderProduct, self).get_direct_read_path(revision_path, in_repo, ensure_version, version=version)
 
     def create_new_render_folder(self, also_validate=False):
         vs_system = self.root().project().versioning_system()
@@ -278,7 +278,7 @@ class SendLightingToProdTracker(SendShotToProdTracker):
     """
     _shot = flow.Parent(5)
 
-    def get_sounds(self):
+    def get_sounds(self, source_path="", start=1, duration=100):
         return [dict(path=sound) for sound in self._shot.get_sounds()]
 
 
@@ -286,9 +286,6 @@ class SendShadingRenderToProdTracker(SendAssetToProdTracker):
     """
     Override of SendAssetToProdTracker to remove sounds as shading does not have sound
     """
-
-    def get_sounds(self):
-        return
 
 
 class BlenderLightingRenderProduct(RenderProduct):

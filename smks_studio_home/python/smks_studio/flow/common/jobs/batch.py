@@ -6,10 +6,6 @@ Each script is launched in an OrganLocalJob process
 .. seealso:: smks_studio.flow.organ.jobs.local_job.OrganLocalJob
 """
 
-# """
-#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-# """
-
 import time
 import os
 

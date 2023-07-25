@@ -257,9 +257,9 @@ class Film(SmksObject, FolderMixin):
                     images = task.default_images_product()
                     if not images:
                         continue
-                    image_products = images.folder.products(update=False, ensure_valid=True)
+                    image_products = images.folder.products(update=False, ensure_version=True)
                     if not image_products:
-                        image_products = images.folder.products(update=True, ensure_valid=True)
+                        image_products = images.folder.products(update=True, ensure_version=True)
 
                     medias = []
                     for product_name, product in image_products.items():

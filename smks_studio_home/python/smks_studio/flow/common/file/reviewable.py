@@ -333,7 +333,10 @@ class ReviewableFolder(Folder):
         files = []
         for folder in sub_folders:
             if os.path.isdir(folder):
-                files += cls.list_folder(folder)
+                try:
+                    files += cls.list_folder(folder)
+                except OSError as e:
+                    logging.getLogger("kabaret.smks_studio.folder").warning("Cannot read {}: {}".format(folder, e))
         return files
 
     def invalid_frames(self, version='VALID'):
@@ -388,7 +391,7 @@ class ReviewableFolder(Folder):
                 invalid.append(j)
         return invalid
 
-    def update_products_list(self, version=None, ensure_valid=True):
+    def update_products_list(self, version=None, ensure_version=True):
         import math
         from smks_studio.utils.file import is_image, file_size
         from smks_studio.flow.common.file import seq_matcher
@@ -514,7 +517,7 @@ class ReviewableFolder(Folder):
                 print(e)
                 return []
 
-        default_layers = ('Render_RGB', 'rgb', 'rgba')
+        default_layers = ('Render_RGB', 'rgb', 'rgba', 'beauty')
         render_layer = ''
         render_layers = list(products.keys())
 
@@ -548,22 +551,22 @@ class ReviewableFolder(Folder):
                 product[1] = product[1].replace(root, revision_root)
         return product
 
-    def products(self, direct_path=False, update=False, ensure_valid=True):
+    def products(self, direct_path=False, update=False, ensure_version=True):
         """
         :return: dict of layer_name: [layer_name, first_frame_path, start, end, oid]
         """
         if not self._products_info.get() and update:
             try:
-                self.update_products_list(ensure_valid=ensure_valid)
+                self.update_products_list(ensure_version=ensure_version)
             except Exception as e:
                 print(e)
                 return dict()
 
         products = self._products_info.get()
         if direct_path:
-            valid_root = os.path.abspath(self.get_direct_read_path(ensure_valid=ensure_valid))
+            valid_root = os.path.abspath(self.get_direct_read_path(ensure_version=ensure_version))
             revision_root = os.path.abspath(self.get_direct_read_path(
-                revision_path=True, ensure_valid=ensure_valid)
+                revision_path=True, ensure_version=ensure_version)
             )
             for key in products:
                 product = products[key][1]

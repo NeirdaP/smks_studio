@@ -425,7 +425,7 @@ class RenderSubmitAction(dispatcher_submit.SubmitRenderAction):
         return self._dispatcher_group.render.shot
 
     def get_montage(self):
-        return self.get_shot().montage
+        return self.get_shot().get_montage()
 
     def reset(self):
         self.job_settings.reset()
