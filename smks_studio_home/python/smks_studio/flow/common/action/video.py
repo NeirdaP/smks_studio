@@ -1608,7 +1608,6 @@ class ConvertVideoAction(EditAction):
     conversion_preset = flow.Param("", ConversionPreset).watched()
     export_path = flow.Param("").ui(editor='path', mode='d')
     export_name = flow.Param("")
-    verbose = flow.BoolParam(True).ui(tooltip="disable it to hide process message")
     parameters = flow.Child(ConversionParameters)
 
     FAIL, CANCEL, OK = "Cancel", "Hmmm finally, Don't do that", "Time to Export !"
@@ -1765,7 +1764,7 @@ class ConvertVideoAction(EditAction):
             os.chmod(script_fp.name, 0o770)
             return [script_fp.name]
 
-        args = ConvertVideo.build_command_args(source, export_path, verbose=self.verbose.get(),
+        args = ConvertVideo.build_command_args(source, export_path, verbose=True,
                                                **parameters)
         logging.getLogger('kabaret.smks_studio.video').debug(repr(args))
         return args
@@ -1778,6 +1777,33 @@ class ConvertVideoAction(EditAction):
             )
         else:
             logger.info("Conversion succeed !")
+
+    def thread_ffmpeg(self, popen, logger):
+        def _parse_duration(line):
+            duration = line.split(',')[0].split(':')[1:]
+            duration = [float(d) for d in duration]
+            duration = duration[0] * 3600 + duration[1] * 60 + duration[2]
+            return duration
+
+        duration = None
+        frame_rate = self.parameters.get_parameters()['frame_rate']
+
+        while True:
+            line = popen.stdout.readline()
+            if not line:
+                break
+
+            line = line.decode().strip()
+
+            if line.startswith('Duration:'):
+                duration = _parse_duration(line)
+
+            if line.startswith('frame=') and duration:
+                frame = re.findall('\d+', line)
+                logger.info("Conversion in progress...\nprogress:%s" % (int(frame[0]) / (duration * frame_rate) * 100))
+
+        popen.wait()
+        logger.info("Conversion in progress...\nprogress:100")
 
     def run(self, button):
         import subprocess
@@ -1798,13 +1824,17 @@ class ConvertVideoAction(EditAction):
         command_args = self._get_command_args(button)
 
         # use /K instead of /C to keep shell open ?
-        command_args = ['start', 'cmd', '/K'] + command_args
+        # command_args = ['start', 'cmd', '/K'] + command_args
+        command_args = command_args + ['-progress', '-', '-nostats']
 
-        popen = subprocess.Popen(command_args, shell=True, env=os.environ)
-        # TODO: do not use "start cmd /K", use rather a watcher and a fake console or
-        # progress dialog
-        # watcher = threading.Thread(target=watch_process, args=[popen, self._on_conversion_end])
-        # watcher.start()
+        logger = logging.getLogger('kabaret.smks_studio.project')
+
+        popen = subprocess.Popen(command_args, stdout = subprocess.PIPE, stderr = subprocess.STDOUT,
+                                 env = os.environ)
+
+        x = threading.Thread(target = self.thread_ffmpeg, args = [popen, logger])
+        x.start()
+
         if self.TRACK_PROCESS:
             self.popen = popen
 
