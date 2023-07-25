@@ -956,22 +956,17 @@ class ExportToPainterAction(SmksAction):
         mel.eval('FBXExport -f "{}" -s'.format(self.path_to_fbx))
         print("Object exported successfully at '{}' !".format(self.export_path))
 
-    def generate_painter_plugin(self):
-        import shutil
-        from smks_studio.flow.common.dcc_scripts.substance_painter.plugins import save_painter_project
-
-        # Copy the Painter's plugin model into the plugin folder to run it at project creation.
-        shutil.copy(save_painter_project.__file__, self.painter_plugin_path)
-
     def generate_painter_project(self):
         import subprocess
         import time
+        from ..dcc_scripts import substance_painter
 
         environ = os.environ.copy()
         environ["SMKS_TEXTURING_PATH"] = self.texture_work.file_path()
+        environ["SUBSTANCE_PAINTER_PLUGINS_PATH"] = os.path.dirname(substance_painter.__file__)
 
         process = subprocess.Popen([
-            self.edit_action, "--mesh", self.path_to_fbx
+            self.edit_action, "--split-by-udim", "--mesh", self.path_to_fbx
         ], env=environ)
         print("Substance Painter project created successfully !")
         print("Opening project...")
@@ -1010,7 +1005,7 @@ class ExportToPainterAction(SmksAction):
 
         base_selection, warning_message = self.get_object_selection()
         self.export_selection_to_fbx()
-        self.generate_painter_plugin()
+        # self.generate_painter_plugin()
         self.generate_painter_project()
 
         if warning_message:
