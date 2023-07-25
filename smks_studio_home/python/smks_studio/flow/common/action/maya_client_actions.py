@@ -901,11 +901,10 @@ class ExportToPainterAction(SmksAction):
         import maya.cmds as cmds
 
         base_selection = set(cmds.ls(selection=True, long=True))
-        intermediates = set(cmds.ls(cmds.listRelatives(base_selection,
-                                                       allDescendents=True,
-                                                       shapes=True,
-                                                       path=True),
-                                    intermediateObjects=True))
+        intermediates = cmds.listRelatives(
+            base_selection, allDescendents=True, shapes=True, path=True
+        )
+        intermediates = set(cmds.ls(intermediates, intermediateObjects=True))
         obj_selected = base_selection - intermediates
 
         if base_selection:
@@ -913,20 +912,30 @@ class ExportToPainterAction(SmksAction):
             obj_to_raise = []
             warning_message = None
 
-            for item in obj_selected:
-                item_full_path = cmds.listRelatives(item, shapes=True, type='mesh', fullPath=True) or []
-                if not item_full_path:
-                    item_shape = cmds.listRelatives(item, shapes=True, fullPath=True) or []
-                    obj_to_raise.append(item_shape[0] if item_shape else item)
-                else:
-                    item_first_shape = item_full_path[0]
-                    obj_to_export.append(item_first_shape)
+            for node in obj_selected:
+                transform_list = set()
+                node_full_path = cmds.listRelatives(
+                    node, allDescendents=True, type='mesh', fullPath=True
+                    ) or []
+
+                if not node_full_path:
+                    item_shape = cmds.listRelatives(node, shapes=True, fullPath=True) or []
+                    obj_to_raise.append(item_shape[0] if item_shape else node)
+
+                for item in node_full_path:
+                    transform = cmds.listRelatives(item, parent=True, fullPath=True)
+                    transform_list.update(transform)
+
+                for transform in list(transform_list):
+                    shape = cmds.listRelatives(transform, shapes=True, fullPath=True)[0]
+                    obj_to_export.append(shape)
 
             if not obj_to_export:
                 # Stops the script and return a RuntimeError.
                 cmds.error("No object of type 'mesh' found.\n"
-                           "Please, select only valid objects !")
+                           "Please, select valid objects !")
             elif obj_to_raise:
+                # Allow the script to continue and trigger a warning dialog.
                 warning_message = "The following object{s} couldn't have been exported :\n" \
                                   "{obj_list}".format(
                                     s="" if len(obj_to_raise) < 2 else "s",
