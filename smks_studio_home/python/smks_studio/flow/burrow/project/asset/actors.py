@@ -634,7 +634,7 @@ class MayaActor(MayaProduct):
             casting = list(self._asset.casting.get_casting_info().keys())
 
             for obj in assignation.split(";"):
-                shapes = cmds.ls("*" + obj.split(":")[-1], recursive = 1)
+                shapes = cmds.ls("*" + obj.split(":")[-1], recursive = True)
 
                 for shape in shapes:
                     if shape.split(":")[0] not in casting:  # exclude shapes from casting
