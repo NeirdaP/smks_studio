@@ -467,6 +467,4 @@ class Films(SmksMap, FolderMixin):
         film.sequences.create_sequence.run(film.sequences.create_sequence.OK)
         # init new shot
         sequence = film.sequences.get_mapped("SEQ001")
-        sequence.shots.add_task.task_name.set("SH0010")
-        sequence.shots.add_task.connect_to_prod_tracker.set(False)
-        sequence.shots.add_task.run(sequence.shots.add_task.OK)
+        sequence.unit_test()
