@@ -905,14 +905,14 @@ class ExportToPainterAction(SmksAction):
             base_selection, allDescendents=True, shapes=True, path=True
         )
         intermediates = set(cmds.ls(intermediates, intermediateObjects=True))
-        obj_selected = base_selection - intermediates
+        filter_intermediates = base_selection - intermediates
 
         if base_selection:
             obj_to_export = []
             obj_to_raise = []
             warning_message = None
 
-            for node in obj_selected:
+            for node in filter_intermediates:
                 transform_list = set()
                 node_full_path = cmds.listRelatives(
                     node, allDescendents=True, type='mesh', fullPath=True
@@ -936,7 +936,7 @@ class ExportToPainterAction(SmksAction):
                            "Please, select valid objects !")
             elif obj_to_raise:
                 # Allow the script to continue and trigger a warning dialog.
-                warning_message = "The following object{s} couldn't have been exported :\n" \
+                warning_message = "The following object{s} couldn't have been exported :\n\n" \
                                   "{obj_list}".format(
                                     s="" if len(obj_to_raise) < 2 else "s",
                                     obj_list=" - " + "\n - ".join(obj_to_raise))
