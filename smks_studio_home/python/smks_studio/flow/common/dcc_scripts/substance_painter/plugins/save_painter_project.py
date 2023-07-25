@@ -1,3 +1,12 @@
+"""
+https://substance3d.adobe.com/documentation/ptpy/api/plugins
+
+This file will be copied into the Painter's plugin folder and initialized at startup.
+
+It save the current Painter project using the tasks file path of the edited asset.
+The file path is retrieved from the environment variable 'SMKS_TEXTURING_PATH'.
+"""
+
 import os
 
 
