@@ -26,7 +26,7 @@ from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_studio.flow.burrow.work_files.maya import MayaWork
-from smks_studio.flow.burrow.work_files.maya.anim import MayaAnimWork
+from smks_studio.flow.burrow.work_files.maya.anim import MayaAnimWork, BaseMayaAnimWork
 from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, ShowPlayBlastManager
 )
@@ -60,14 +60,12 @@ class SendBlastToProdTrackerValue(SendToProdTrackerValue):
 class BaseAnimTask(ShotProductTask):
     TYPENAME = 'Animation'
     TASK_SHORT_TYPE = "ANM"
+    DEFAULT_ENV = "Anim"
     ICON = 'anim'
 
     @classmethod
     def enabled_casting_actor_types(cls):
         return [MayaAnimActor, MayaLayoutActor, MayaGPUActor, MayaSetActor]
-
-    def get_environment_namespace(self):
-        return "Anim"
 
     def available_work_types(self):
         return [MayaAnimWork]
@@ -157,7 +155,9 @@ class AnimTask(BaseAnimTask):
         if isinstance(product, BABGroup):
             return
 
-        self.ensure_product_from_work(product, AdditionalAnimOutput)
+        if isinstance(product, BaseMayaAnimWork):
+            self.ensure_product_from_work(product, AdditionalAnimOutput)
+
         super(AnimTask, self).on_validate(product)
 
         self.touch()

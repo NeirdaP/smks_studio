@@ -15,6 +15,7 @@ class SmksChoiceEditor(ChoiceValueEditor):
 
     def __init__(self, parent, options):
         self._choice_colors = None
+        self._placeholder = ""
         super(SmksChoiceEditor, self).__init__(parent, options)
         self.setItemDelegate(ColoredItemDelegate(self))
         self.installEventFilter(self)
@@ -110,7 +111,12 @@ class SmksChoiceEditor(ChoiceValueEditor):
         super(SmksChoiceEditor, self).apply_options(options)
         self._choice_colors = options.get("choice_colors") or dict()
         if options.get("placeholder"):
-            self.setPlaceholderText(options.get("placeholder"))
+            try:
+                self.setPlaceholderText(options.get("placeholder"))
+            except AttributeError:  # Qt compatibility
+                self._placeholder = options.get("placeholder")
+        if options.get("tooltip"):
+            self.setToolTip(options.get("tooltip"))
 
     def _show_applied(self):
         super(SmksChoiceEditor, self)._show_applied()
@@ -134,17 +140,29 @@ class SmksChoiceEditor(ChoiceValueEditor):
             text_background_color = self.currentData(QtCore.Qt.BackgroundRole)
             draw_text(painter, option, option.currentText, text_background_color, text_margin)
         else:
-            placeholder = self.placeholderText()
+            try:
+                placeholder = self.placeholderText()
+            except AttributeError:  # Qt compatibility
+                placeholder = self._placeholder
             if placeholder:
                 text_color = option.palette.color(QtGui.QPalette.Text)
                 text_color.setAlpha(125)
                 painter.setPen(text_color)
-                rect = style.subElementRect(
-                    QtWidgets.QStyle.SE_LineEditContents, option, self
+                rect = style.subControlRect(
+                    style.CC_ComboBox, option, style.SC_ComboBoxEditField, self
                 )
                 painter.drawText(
                     rect, QtCore.Qt.AlignVCenter, placeholder
                 )
 
     def sizeHint(self):
-        return QtCore.QSize(100, 35)
+        style = self.style()
+        font_metrics = self.fontMetrics()
+
+        option = QtWidgets.QStyleOptionComboBox()
+        option.initFrom(self)
+        rect = style.subElementRect(
+            QtWidgets.QStyle.SE_LineEditContents, option, self
+        )
+        rect.setWidth(max(rect.width(), font_metrics.width(self._placeholder)))
+        return QtCore.QSize(rect.width()+rect.x(), rect.height())

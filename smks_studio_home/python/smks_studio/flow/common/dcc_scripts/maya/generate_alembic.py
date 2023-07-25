@@ -34,7 +34,8 @@ def export_alembic(alembic_filepath, objects_list, start=0, end=0, root=True, me
         os.makedirs(os.path.dirname(alembic_filepath))
     tmp_path = tempfile.NamedTemporaryFile(suffix='.abc', delete=False).name
 
-    cmd = "-file {} -frameRange {} {} -uvWrite -worldSpace -writeVisibility -dataFormat ogawa".format(tmp_path, start, end)
+    cmd = "-file {} -frameRange {} {} -uvWrite -writeUVSets -worldSpace -writeVisibility -dataFormat ogawa".format(
+        tmp_path, start, end)
     cmd += " -attrPrefix smks_ "
     selection = []
 
@@ -55,7 +56,7 @@ def export_alembic(alembic_filepath, objects_list, start=0, end=0, root=True, me
         cmd += "-selection "
 
     if not objects_list and not selection:
-        raise RuntimeError("Cannot find any objects to bake")
+        raise RuntimeError("Cannot find any objects to bake for {}".format(alembic_filepath))
 
     messenger("Bake of {} objects from frame {} to {}".format(len(objects_list), start, end))
 

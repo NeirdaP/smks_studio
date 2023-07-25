@@ -5,7 +5,7 @@ Synopsis:
     have a as_dict() method)
 
     Implement all the needed methods in your DispatcherSubmitGroup() subclass:
-        get_settings(), get_shot(), get_render_file_object(), get_output_folder_object(),
+        get_settings(), get_entity(), get_render_file_object(), get_output_folder_object(),
         get_dept(), and _submit_job()
     The _submit_job must use the dispatcher passed as argument to submit a job
     and return the jobId.
@@ -15,11 +15,14 @@ See an example in the Lighting Render task...
 
 import contextlib
 import getpass
+import logging
+
 import time
 
 from kabaret import flow as flow
 
 from smks_kabaret.flow import SmksAction, SmksObject
+from smks_kabaret.utils import copy_child, copy_param
 from smks_studio.flow.common.file.versioning import VersionChoice
 from smks_studio.utils.html_parse import warning_message
 
@@ -32,6 +35,10 @@ class UseDefaultValueAction(SmksAction):
 
     def __init__(self, *args, **kwargs):
         super(UseDefaultValueAction, self).__init__(*args, **kwargs)
+
+    # def allow_context(self, context):
+    #     allowed = super(UseDefaultValueAction, self).allow_context()
+    #     return allowed and self._value.has_default()
 
     def needs_dialog(self):
         return False
@@ -190,8 +197,8 @@ class MontageValue(SettingValue):
     def get_montage(self):
         return self.get_dispatcher_group().get_montage()
 
-    def get_shot_settings(self):
-        return self.get_dispatcher_group().get_shot_settings()
+    def get_entity_settings(self):
+        return self.get_dispatcher_group().get_entity_settings()
 
     def get_montage_value(self, montage):
         raise NotImplementedError()
@@ -203,25 +210,23 @@ class MontageValue(SettingValue):
 class FirstFrameValue(MontageValue):
 
     def get_montage_value(self, montage):
-        first_frame = self.get_shot_settings().global_settings.shots_start_frame.get()
-        if first_frame:
-            return first_frame
-        try:
-            return montage.first.get()
-        except:
+        if not montage:
             return 1
+        try:
+            return montage.get_render_range()[0]
+        except AttributeError:
+            return montage.first.get()
 
 
 class LastFrameValue(MontageValue):
 
     def get_montage_value(self, montage):
-        first_frame = self.get_shot_settings().global_settings.shots_start_frame.get()
-        if first_frame:
-            return first_frame + montage.last.get() - montage.first.get()
-        try:
-            return montage.last.get()
-        except:
+        if not montage:
             return 100
+        try:
+            return montage.get_render_range()[1]
+        except AttributeError:
+            return montage.last.get()
 
 
 class StepFrameValue(MontageValue):
@@ -245,7 +250,8 @@ class CustomFramesValue(MontageValue):
         return frames
 
 
-class UpdatePoolsAction(flow.Action):
+class UpdatePoolsAction(SmksAction):
+    ICON = "update"
     _pool_value = flow.Parent()
 
     def needs_dialog(self):
@@ -263,7 +269,7 @@ class PoolValue(flow.values.MultiChoiceValue):
     STRICT_CHOICES = False
     POOL_LIST = None
 
-    update = flow.Child(UpdatePoolsAction)
+    update = flow.Child(UpdatePoolsAction).ui(label="", tooltip="Update pools from dispatcher")
 
     def __init__(self, parent, value):
         from ..deadline import Deadline
@@ -272,6 +278,8 @@ class PoolValue(flow.values.MultiChoiceValue):
         dispatcher = self.root().project().dispatcher()
         if isinstance(dispatcher, Deadline):
             PoolValue.DEFAULT_EDITOR = "choice"
+        if not self.get() or self.get().lower() == "none":
+            self.set(self._default_value)
 
     def _fill_ui(self, ui):
         from ..deadline import Deadline
@@ -370,6 +378,12 @@ class DispatcherSettingsGroup(SmksObject):
         """
         return ""
 
+    def check_parameters(self):
+        """
+        raise an error if a parameters is not correctly filled
+        """
+        pass
+
     def as_dict(self, namespace=None):
         if not self._parameters:
             self._parameters = self.parameters()
@@ -436,7 +450,7 @@ class JobSettingsGroup(DispatcherSettingsGroup):
     Settings which indicate to the dispatcher how to manage the job
     """
 
-    pool = flow.Param(["SUPAFARM"], PoolValue)
+    pool = flow.Param(["ARNOLD"], PoolValue)
     priority = flow.Param(1, PriorityValue)
     packet_size = flow.Param(5, PacketSizeValue)
     paused = flow.Param(True, PausedValue).ui(editor="bool")
@@ -454,10 +468,22 @@ class JobSettingsGroup(DispatcherSettingsGroup):
 
 
 class RenderJobSettingsGroup(JobSettingsGroup):
+    pool = copy_param(JobSettingsGroup.pool, default_value=["ARNOLD"])
+
     check_frames_job = flow.Param(True, SettingValue).ui(
         editor="bool",
         tooltip="Create an additional job with only the first, middle and last frame with a high priority."
     )
+
+    def parameters(self):
+        return dict([
+            (self.pool.name(), self.pool),
+            (self.priority.name(), self.priority),
+            (self.packet_size.name(), self.packet_size),
+            (self.paused.name(), self.paused),
+            (self.check_frames_job.name(), self.check_frames_job)
+        ])
+
 
 
 class ResetAllSettingsAction(SmksAction):
@@ -502,18 +528,24 @@ class OpenDispatcher(SmksAction):
 
 class DoPublishValue(flow.values.BoolValue):
     _work = flow.Parent(3)
+    _submit_group = flow.Parent(2)  # type: DispatcherSubmitGroup
+
+    def get_render_file_object(self):
+        return self._submit_group.get_render_file_object()
 
     def get(self):
         vs_system = self.root().project().versioning_system()
-        if not self._work.file.can_publish()[0] and vs_system.is_validated(self._work.file):
+        render_file = self._submit_group.get_render_file_object()
+        if not render_file.can_publish()[0] and vs_system.is_validated(render_file):
             return False
-        return super().get()
+        return super(DoPublishValue, self).get()
 
     def _fill_ui(self, ui):
         vs_system = self.root().project().versioning_system()
-        ui["tooltip"] = "Publish and validate {} last save before submitting".format(
-            self._work.file.path_basename())
-        if not self._work.file.can_publish()[0] and vs_system.is_validated(self._work.file):
+        render_file = self._submit_group.get_render_file_object()
+
+        ui["tooltip"] = "Publish and validate {} last save before submitting".format(render_file.path_basename())
+        if not render_file.can_publish()[0] and vs_system.is_validated(render_file):
             ui["editable"] = False
             ui["tooltip"] += "\nIt's already published and validated"
 
@@ -538,9 +570,17 @@ class SubmitAction(Dispatcher_MIXIN, SmksAction):
         """
         return self._dispatcher_group
 
+    @property
+    def logger(self):
+        if not self._logger:
+            self._logger = logging.getLogger(
+                "kabaret.smks_studio.dispatcher"
+            )
+        return self._logger
+
     def get_buttons(self):
         self.message.set('Submit a render job to {}:'.format(self.get_dispatcher().name()))
-        return [self.CANCEL, self.DRAFT, self.OK]
+        return [self.CANCEL, self.OK]
 
     def reset(self):
         """
@@ -574,6 +614,45 @@ class SubmitAction(Dispatcher_MIXIN, SmksAction):
         """
         raise NotImplementedError()
 
+    def handle_submitted_job(self, jobs_id):
+        job_paths = self._dispatcher_group.get_dispatcher().get_jobs_paths(jobs_id)
+        dispatcher = self.root().project().dispatcher()
+        try:
+            open_dispatcher = dispatcher.open_monitor
+        except AttributeError:
+            open_dispatcher = dispatcher.open_console
+
+        self.logger.debug("Jobs submitted: {}".format(job_paths))
+        job_paths = [path.rsplit('/', 1)[-1] for path in job_paths]
+        if ')' in job_paths[0]:
+            job_paths = [
+                "{}) <font style=\"font-size:10pt;\"><b>{}</b></font>".format(*path.rsplit(')', 1))
+                for path in job_paths
+            ]
+        else:
+            job_paths = [
+                "<font style=\"font-size:10pt;\"><b>{}</b></font>".format(path)
+                for path in job_paths
+            ]
+        jobs_string = "<ul style=\"color: #a4e4bb;\">{}</ul>".format(
+            "".join("<li style=\"margin-bottom:20px;\">{}</li>".format(path) for path in job_paths)
+        )
+        self.logger.info(
+            "Following jobs has been submitted:\n{}\naction_oid:{}".format(
+                jobs_string, open_dispatcher.oid()
+            )
+        )
+
+        # update prod tracker status
+        try:
+            task = self.get_dispatcher_group().get_task()
+        except NotImplementedError:
+            task = None
+        tracker_task = task.task_tracker.get_tracked_tasks()[-1]
+        tracker_task.publish_status(
+            self.root().project().admin.task_statuses.to_render.get().upper()
+        )
+
     def process(self, button):
         try:
             if button == self.DRAFT:
@@ -588,37 +667,7 @@ class SubmitAction(Dispatcher_MIXIN, SmksAction):
             return
         self._dispatcher_group.jobs.touch()
         if job_ids:
-            job_paths = self._dispatcher_group.get_dispatcher().get_jobs_paths(job_ids)
-            job_paths = [path.rsplit('/', 1)[-1] for path in job_paths]
-            if ')' in job_paths[0]:
-                job_paths = [
-                    "{}) <font style=\"font-size:10pt;\"><b>{}</b></font>".format(*path.rsplit(')', 1))
-                    for path in job_paths
-                ]
-            else:
-                job_paths = [
-                    "<font style=\"font-size:10pt;\"><b>{}</b></font>".format(path)
-                    for path in job_paths
-                ]
-            self.logger.info(
-                "Following jobs has been submitted:\n"
-                "<ul style=\"color: #a4e4bb;\">"
-                "{}"
-                "</ul>".format(
-                    "".join("<li style=\"margin-bottom:20px;\">{}</li>".format(path)
-                            for path in job_paths)
-                )
-            )
-
-            # update prod tracker status
-            try:
-                task = self.get_dispatcher_group().get_task()
-            except NotImplementedError:
-                task = None
-            tracker_task = task.task_tracker.get_tracked_tasks()[-1]
-            tracker_task.publish_status(
-                self.root().project().admin.task_statuses.to_render.get().upper()
-            )
+            self.handle_submitted_job(job_ids)
         else:
             self.logger.info(
                 "Nothing submitted\nprogress:100"
@@ -631,11 +680,9 @@ class SubmitAction(Dispatcher_MIXIN, SmksAction):
             return
 
         threading.Thread(target=self.process, args=[button]).start()
-        time.sleep(2)
-        self._open_dispatcher.message.set("Would you open the Dispatcher ?")
-
-        return self.get_result(next_action=self._open_dispatcher.oid())
-
+        self.logger.info(
+            "Start submitting\nprogress:0"
+        )
 
 class SubmitRenderAction(SubmitAction):
     """
@@ -662,7 +709,23 @@ class SubmitRenderAction(SubmitAction):
         if render_object and self.publish_n_validate.get():
             render_object.do_publish("Auto Publish Before Rendering", True)
             render_object.touch()
-        return super().run(button)
+        try:
+            self.check_parameters()
+        except Exception as e:
+            self.set_error_message(str(e))
+            return self.get_result(close=False)
+        return super(SubmitRenderAction, self).run(button)
+
+    def check_parameters(self):
+        errors = []
+        for rel in self._mng.relations():
+            if isinstance(rel, flow.Child) and issubclass(rel.related_type, DispatcherSettingsGroup):
+                try:
+                    rel.get_related(self).check_parameters()
+                except Exception as e:
+                    errors.append(str(e))
+        if errors:
+            raise RuntimeError('\n'.join(errors))
 
     def as_dict(self):
         settings_dict = super().as_dict()
@@ -707,11 +770,11 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         """
         return []
 
-    def get_shot(self):
+    def get_entity(self):
         """
         Must return the instance of the Shot owning the task to render.
         """
-        raise NotImplementedError()
+        return self.get_task().get_entity()
 
     def get_task(self):
         """
@@ -720,10 +783,10 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         raise NotImplementedError()
 
     def get_montage(self):
-        return self.get_shot().montage
+        return self.get_entity().get_montage()
 
-    def get_shot_settings(self):
-        return self.get_shot().get_settings()
+    def get_entity_settings(self):
+        return self.get_entity().get_settings()
 
     def get_render_file_object(self):
         """
@@ -782,6 +845,13 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
             self.root().project().name()
         )
 
+    def get_job_path(self):
+        """
+        :return: list of string representing the job path in the dispatcher
+        for deadline, there is no hierarchy for know, so the path is concatenated
+        """
+        return []
+
     def do_submit(self):
         dispatcher = self.get_dispatcher()
         project_name = self.get_project_name()
@@ -789,8 +859,12 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         dept = self.get_dept()
         scene_object = self.get_render_file_object()
         render_folders = self.get_render_folders()
+        job_folder_path = self.get_job_path()
         settings = self.get_settings().as_dict()
         environment = self.get_environment(scene_object)
+
+        if isinstance(environment, list):
+            environment = environment[0]
 
         job_start_callback_oid = self.get_on_render_start_callback_oid()
         job_end_callback_oid = self.get_on_render_end_callback_oid()
@@ -798,18 +872,23 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         job_ids = self._submit_job(
             dispatcher, project_name, project_tools_path, dept,
             scene_object, render_folders, settings, environment,
-            job_start_callback_oid, job_end_callback_oid
+            job_start_callback_oid, job_end_callback_oid,
+            job_folder_path=job_folder_path
         )
 
         project = self.root().project()
-        render_task_id = self.get_task().get_prod_tracker_render_id()
-        prod_tracker = project.production_tracker_client()
-        task_statuses = project.admin.task_statuses
+        try:
+            render_task_id = self.get_task().get_prod_tracker_render_id()
+        except RuntimeError as e:
+            self.logger.warning("Cannot update prod tracker:\n{}".format(e))
+        else:
+            prod_tracker = project.production_tracker_client()
+            task_statuses = project.admin.task_statuses
 
-        prod_tracker.post_task_comment(
-            render_task_id, "Submit Render from {}".format(getpass.getuser()),
-            status=task_statuses.to_render.get()
-        )
+            prod_tracker.post_task_comment(
+                render_task_id, "Submit Render from {}".format(getpass.getuser()),
+                status=task_statuses.to_render.get()
+            )
 
         for job_id in job_ids:
             job = self.jobs.add(job_id)
@@ -819,7 +898,7 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
     def _submit_job(
             self, dispatcher, project_name, project_tools_path, dept,
             scene_object, render_folders, settings_dict, environment,
-            job_start_callback_oid, job_end_callback_oid
+            job_start_callback_oid, job_end_callback_oid, job_folder_path=None
     ):
         """
         main method called by SubmitAction to ask the dispatcher to create
@@ -839,7 +918,6 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         :param dict settings_dict:
         :param smks_studio.flow.common.action.environment.Environment environment:
         environment which will be used to configure the render environment
-        :param inherit_previous_render: if True, it will fill the render folder with
         previous version before rendering, useful to render only specific frames
         :param job_start_callback_oid: oid of the method which will be called when the
         job starts

@@ -64,11 +64,13 @@ class MayaAlembicBaked(MayaProduct):
 
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        super().pre_configure_scene(job, worker)
+        super(MayaAlembicBaked, self).pre_configure_scene(job, worker)
         # Reap references to allow renaming of object
         utils.reap_references(rmv_namespace=False)
         asset = self.get_asset()
-        utils.search_and_replace("_mshShape", "_msh")
+        renamed = utils.search_and_replace("_mshShape", "_msh")
+        if renamed:
+            worker.warning("These transforms has been renamed: {}".format(', '.join(renamed)))
 
         try:
             bake_output = asset.get_bake_output_set_name()
@@ -95,8 +97,6 @@ class MayaAlembicBaked(MayaProduct):
         worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
         self.pre_configure_scene(job, worker)
-        maya_utils.reap_references(worker.message)
-        self.pre_configure_scene(job, worker)
         worker.set_progress(1, 2, 'Baking Scene.')
 
         self.export()
@@ -113,7 +113,9 @@ class MayaAlembicBaked(MayaProduct):
         product_file = self.file.path()
 
         if objects:
-            generate_alembic.export_alembic(product_file, objects_list=objects, root=self.get_export_objects_as_root())
+            generate_alembic.export_alembic(
+                product_file, objects_list=objects, root=self.get_export_objects_as_root()
+            )
 
     def get_export_objects_as_root(self):
         """

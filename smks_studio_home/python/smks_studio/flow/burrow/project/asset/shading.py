@@ -13,7 +13,8 @@ from smks_studio.flow.burrow.products.blender import BlenderProduct
 from smks_studio.flow.burrow.products.blender.attributes_json import BlenderAttributesJsonProduct
 from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 from smks_studio.flow.burrow.products.blender.texturing import BlenderFBXforSubstance
-from smks_studio.flow.burrow.products.images.render import BlenderShadingRenderProduct
+from smks_studio.flow.burrow.products.images import SendShotToProdTracker, SendAssetToProdTracker
+from smks_studio.flow.burrow.products.images.render import BlenderShadingRenderProduct, RenderProduct
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.scene_description.blender import (
     BlenderSceneDescription,
@@ -85,17 +86,28 @@ class ShadingTaskTracker(TaskTracker):
     def tracked_task_names(self):
         prod_tracker = self.root().project().admin.production_tracker
         shading = prod_tracker.shading_task_name.get()
-
         return [shading]
+
+
+class SendShadingToProdTracker(SendAssetToProdTracker):
+    pass
+
+
+class MayaShadingRenderProduct(RenderProduct):
+    send_to_prod_tracker = flow.Child(SendShadingToProdTracker)
 
 
 class MayaShadingTask(AssetDispatcherTask):
     ICON = "shading"
     TYPENAME = "Shading"
+    DEFAULT_ENV = "Lighting"
     TASK_SHORT_TYPE = "SHD"
 
     _asset = flow.Parent(2)
     task_tracker = indexed_relation(flow.Child(ShadingTaskTracker), 1)
+
+    maya_camera_names = flow.Param([]).ui(editable=False).ui(hidden=True)
+    maya_render_layers = flow.Param(dict()).ui(editable=False).ui(hidden=True)
 
     def available_work_types(self):
         return [MayaShadingWork]
@@ -103,8 +115,18 @@ class MayaShadingTask(AssetDispatcherTask):
     def get_default_work_type(self, for_basename=''):
         return MayaShadingWork
 
+    def default_images_product(self):
+        return self.get_product_of_type(MayaShadingRenderProduct, create=True)
+
+    def get_shot(self):
+        """
+        Compatibility for dispatcher submit
+        TODO: make get_entity()
+        """
+        return self._asset
+
     def available_product_types(self):
-        return [MayaRenderActor, MayaBifrostActor, MayaDisplayShader]
+        return [MayaRenderActor, MayaBifrostActor, MayaShadingRenderProduct, MayaDisplayShader]
 
     def on_validate(self, validated):
         super(MayaShadingTask, self).on_validate(validated)
@@ -221,10 +243,6 @@ class BlenderShadingTask(AssetDispatcherTask):
         return basename
 
 
-class ShadingTask(BlenderShadingTask):
-    pass
-
-
 class MayaRenderActor(MayaActor):
     SET_SUFFIX = "_render_actor"
     TYPENAME = "ActorRender"
@@ -235,13 +253,8 @@ class MayaRenderActor(MayaActor):
     def export_set_name(self):
         return self.get_asset().get_render_actor_set_name()
 
-    def post_configure_scene(self, job, worker):
-        import os
+    def change_textures_to_tx(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        super().post_configure_scene(job, worker)
-        # Convert all textures to tx
-        from mtoa.txManager import lib
-        lib.updateAllTx(force=True)
 
         # Replace all texture files by tx
         files = utils.cmds.ls(type="file")
@@ -252,6 +265,39 @@ class MayaRenderActor(MayaActor):
             if extension != ".tx":
                 new_path = "{}.tx".format(file_name)
                 utils.cmds.setAttr(file_path_plug, new_path, type="string")
+
+    def post_configure_scene(self, job, worker):
+        from mtoa.txManager import lib
+        import re
+
+        super(MayaRenderActor, self).post_configure_scene(job, worker)
+        # Convert all textures to tx
+        try:
+            lib.updateAllTx(force=True)
+        except Exception as e:
+            worker.warning("Updating all Tx failed: {}".format(e))
+        # disable it, it does not change the colorspace and arnold will fix
+        # the auto generate normally
+        # self.change_textures_to_tx()
+    
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().build(job, worker)
+
+        self.get_asset().get_bifrost_actor_set_name()
+        bifrost_export_content = utils.list_set_content(self.get_asset().get_bifrost_actor_set_name())
+        if not bifrost_export_content:
+            return
+        maya_bifrost_actor = self.get_task().get_product_of_type(MayaBifrostActor)
+        if not maya_bifrost_actor:
+            maya_bifrost_actor = self.get_task().outputs.add_product(MayaBifrostActor)
+
+        utils.export_scene(
+            maya_bifrost_actor.file.path(),
+            bifrost_export_content
+        )
+        maya_bifrost_actor.do_publish("", True)
+
 
 class MayaDisplayShader(MayaProduct):
     SET_SUFFIX = "_display_shader"
@@ -363,46 +409,11 @@ class MayaBifrostActor(MayaActor):
     def export_all_when_no_content(self):
         return False
 
-    def build(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.flow.burrow.products.maya import MayaProduct
+    def pre_configure_scene(self, job, worker):
+        return
 
-        super(MayaProduct, self).build(job, worker)
-        main_source = self.main_source.get()
-        self.file.trash_local()
+    def post_configure_scene(self, job, worker):
+        return
 
-        job.set_progress(0, 100, "Initialize")
-        utils.open_scene(main_source.get_direct_read_path(), self.get_maya_settings(), messager=worker.message)
-
-        export_content = self.get_export_content()
-        basename = self.file.path_basename()
-        tmp_file = os.path.join(tempfile.gettempdir(), basename)
-        utils.export_scene(
-            tmp_file,
-            export_content
-        )
-
-        utils.open_scene(tmp_file)
-
-        self.pre_configure_scene(job, worker)
-        self.post_configure_scene(job, worker)
-
-        utils.save_scene(self.file_path())
-
-        try:
-            os.remove(tmp_file)
-        except FileNotFoundError:
-            pass
-
-        if job.do_publish.get():
-            try:
-                message = job.publish_message.get()
-            except AttributeError:
-                message = ""
-            if not message:
-                message = "Initialize Product From {}:{}".format(main_source, main_source.get_valid_versions())
-            self.file.do_publish(message, job.do_validate.get())
-            self.file.touch()
-
-        self.send_to_actorize_task()
-
+    def update_from_source(self, source, wait_timeout=0):
+        return

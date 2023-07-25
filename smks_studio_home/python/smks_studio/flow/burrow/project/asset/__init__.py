@@ -13,6 +13,7 @@ from smks_kabaret.utils import copy_child
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue, ConnectToProdTrackerAction
 from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.settings.montage import Montage
 from smks_studio.utils.file import copy_folder
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.settings.project_settings import Settings
@@ -21,7 +22,7 @@ from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_D
 from smks_studio.flow.common.task import UpdateFromProdTracker
 from smks_studio.flow.common.task.tasks import AddTask, TaskName
 from smks_studio.flow.common.task.tasks import Tasks, CopyAssetsAction
-from smks_studio.flow.common.entity import Entity
+from smks_studio.flow.common.entity import Entity, EntityWithMontage
 
 from smks_studio.utils.flow_utils import ActionMirror
 from .actors import ActorizationTask
@@ -29,9 +30,8 @@ from .asset_task import AssetProductTask
 from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .ingest import IngestTask
 from .shading import BlenderShadingTask, MayaShadingTask, MayaRenderActor
-from .shading import ShadingTask
 from .mod import ModTask
-from .role import AssetRoleValue, tooltip as role_tooltip
+from .role import AssetRoleValue
 from .rig import RigTask, FacialTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
 from .groom import GroomAssetTask
 from .texturing import TexturingTask
@@ -66,7 +66,7 @@ class AssetTasks(Tasks):
         FacialTask.TYPENAME: (69, 155, 69, 255),
         TexturingTask.TYPENAME: (69, 130, 155, 255),
         GroomAssetTask.TYPENAME: (91, 69, 155, 255),
-        ShadingTask.TYPENAME: (155, 69, 154, 255),
+        MayaShadingTask.TYPENAME: (155, 69, 154, 255),
         ActorizationTask.TYPENAME: (78, 78, 78, 255)
     }
 
@@ -197,7 +197,14 @@ class ChangePack(SmksAction):
             self._asset.root().project().assets.touch()
 
 
-class Asset(Entity):
+class AssetMontage(Montage):
+
+    def get_render_range(self):
+        # TODO: make it dynamics
+        return 1, 250
+
+
+class Asset(EntityWithMontage):
     """
     Asset Object
 
@@ -236,9 +243,10 @@ class Asset(Entity):
     ingest = flow.Child(IngestAction).ui(hidden=True)
     status = flow.Param("").ui(hidden=True)
     pack = flow.Param("").ui(hidden=True)
-    role = flow.Param("", AssetRoleValue).ui(tooltip=role_tooltip)
+    role = flow.Param("", AssetRoleValue)  # type: AssetRoleValue
 
     sources = flow.Child(AssetSourcesFolder)
+    montage = flow.Child(AssetMontage).ui(hidden=True)
     casting = flow.Child(Casting).ui(show_filter=True)
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
 
@@ -362,8 +370,8 @@ class Asset(Entity):
         return "{}{}".format(self.name(), MayaModAlembic.SET_SUFFIX)
 
     def get_substance_output_set_name(self):
-        from smks_studio.flow.burrow.project.asset.mod import MayaSmoothedModAlembic
-        return "{}{}".format(self.name(), MayaSmoothedModAlembic.SET_SUFFIX)
+        from smks_studio.flow.burrow.project.asset.mod import MayaSmoothedModFBX
+        return "{}{}".format(self.name(), MayaSmoothedModFBX.SET_SUFFIX)
 
     def get_posing_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.rig import MayaPosingOutputAlembic
@@ -484,23 +492,10 @@ class Asset(Entity):
     def get_settings_dict(self):
         return self._assets.get_settings().as_dict()
 
-    def get_turn_frames_from_role(self):
-        """Return the turn duration in frames from the Asset role"""
-        return getattr(self.root().project().settings.asset.roles, self.role.get()).turn_frames
-
-    def get_turn_duration(self):
+    def get_turn_frames_count(self):
         """Return the turn total duration based on asset type"""
-        project = self.root().project()
-        duration_settings = project.settings.asset.turn.duration
-        asset_type = self.ASSET_TYPE.lower()
-
-        if hasattr(duration_settings, asset_type):
-            return getattr(duration_settings, asset_type)
-
-        return duration_settings.default
-
-    def get_turn_step(self):
-        return int(self.get_turn_duration().get() / self.get_turn_frames_from_role().get())
+        settings = self.role.get_role_settings()
+        return settings.turn_frames_count.get()
 
     def get_render_actor(self):
         shading_task = self.get_task_of_type(MayaShadingTask, create=True)
@@ -860,16 +855,18 @@ class AddAsset(AddTask):
                                                                                   "and links it to the "
                                                                                   "corresponding asset in kabaret")
 
-    role = indexed_relation(flow.Param("", AssetRoleValue), 4).ui(tooltip=role_tooltip)
+    role = indexed_relation(flow.Param("", AssetRoleValue), 4).ui(
+        tooltip=AssetsSettings.__doc__
+    )
 
     def _add_task(self, connect_to_prod_tracker=False):
-        asset = super()._add_task(connect_to_prod_tracker)
+        asset = super(AddAsset, self)._add_task(connect_to_prod_tracker)
         if asset is not None:
             asset.role.set(self.role.get())
         return asset
 
     def _connect_task_to_prod_tracker(self, asset):
-        super()._connect_task_to_prod_tracker(asset)
+        super(AddAsset, self)._connect_task_to_prod_tracker(asset)
         asset.change_pack(self.pack.get())
 
 

@@ -425,7 +425,7 @@ class RenderSubmitAction(dispatcher_submit.SubmitRenderAction):
         return self._dispatcher_group.render.shot
 
     def get_montage(self):
-        return self.get_shot().montage
+        return self.get_shot().get_montage()
 
     def reset(self):
         self.job_settings.reset()
@@ -511,9 +511,11 @@ class LightingDispatcherSubmit(dispatcher_submit.DispatcherSubmitGroup):
     def get_environment(self, scene_object):
         return scene_object.maya_edit.get_environment()
 
-    def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
-                    render_folders, settings_dict, environment,
-                     job_start_callback_oid, job_end_callback_oid):
+    def _submit_job(
+            self, dispatcher, project_name, project_tools_path, dept, scene_object,
+            render_folders, settings_dict, environment,
+            job_start_callback_oid, job_end_callback_oid, job_folder_path=None
+    ):
         version = settings_dict['version']
         render_eids = settings_dict['render.vrak_render_eids']
         cam_names = settings_dict['render.cam_names'].split(' ')
@@ -541,8 +543,7 @@ class LightingDispatcherSubmit(dispatcher_submit.DispatcherSubmitGroup):
             image_width=image_width, image_height=image_height,
             environment=environment, pools=pools,
             priority=priority, packet_size=packet_size,
-            paused=paused,
-            inherit_previous_render=inherit_previous_render
+            paused=paused
         )
         return job_ids
 

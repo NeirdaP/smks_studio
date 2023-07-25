@@ -23,9 +23,9 @@ class SupaSaveClientAction(PublishWorkAction):
     # reflect all publish parameters
     message = indexed_relation(SmksRelative(default_type=flow.values.Value), 1)
     publish_message = indexed_relation(SmksRelative(default_type=flow.values.Value), 2)
-    validate = indexed_relation(SmksRelative(default_type=flow.values.Value), 3)
-    on_validate_options = indexed_relation(SmksRelative(default_type=flow.Object), 4)
-    status = indexed_relation(SmksRelative(default_type=flow.values.Value), 5)
+    validate = indexed_relation(SmksRelative(default_type=flow.values.Value), 4)
+    on_validate_options = indexed_relation(SmksRelative(default_type=flow.Object), 5)
+    status = indexed_relation(SmksRelative(default_type=flow.values.Value), 6)
 
     CANCEL, OK = 'Cancel', 'Publish'
 
@@ -94,7 +94,11 @@ class SupaSaveClientAction(PublishWorkAction):
             return self._task.publish
         except AttributeError:
             edited_object = self._context.get_edited_object()
-            return edited_object.publish if edited_object else None
+            try:
+                return edited_object.publish if edited_object else None
+            except AttributeError:
+                pass
+        return None
 
     def run(self, button):
         publish_action = self._get_publish_action()
