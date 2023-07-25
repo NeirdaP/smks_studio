@@ -3,6 +3,7 @@ import os
 
 from kabaret import flow
 from smks_kabaret.flow import indexed_relation, SmksRelative, SmksAction
+from smks_kabaret.utils import copy_child
 from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.burrow.products.maya import local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
@@ -713,6 +714,9 @@ class BaseMayaAnimWork(MayaWork):
 
 
 class MayaAnimContext(BaseMayaContextTools):
+
+    with flow.group("Publish"):
+        supa_save = copy_child(BaseMayaContextTools.supa_save, AnimSupaSave)
 
     with flow.group("Outputs"):
         add_to_additional = flow.Child(AddToAdditionalAnimOutputAction)
