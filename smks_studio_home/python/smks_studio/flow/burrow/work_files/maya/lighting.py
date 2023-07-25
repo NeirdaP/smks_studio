@@ -56,48 +56,6 @@ class MayaLightingContext(MayaRenderContext):
 
     import_bifrost = flow.Child(ImportBifrostAction)
 
-    def _update_flow_data(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        shot = self.get_task().get_shot()
-        pipe_cameras = shot.get_cameras()
-
-        cameras = maya_utils.get_cameras(pipe_cameras)
-        cameras += maya_utils.get_user_cameras()
-        self.get_task().maya_camera_names.set(
-            list(set(maya_utils.cmds.listRelatives(cameras, parent=True) or []))
-            + ["persp"]
-        )
-
-        layers = dict()
-        for layer in maya_utils.cmds.ls(type="renderLayer"):
-            layers[maya_utils.mel.eval("renderLayerDisplayName " + layer)] = layer
-
-        self.get_task().maya_render_layers.set(layers)
-
-    def on_maya_load(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        super(MayaRenderContext, self).on_maya_load()
-
-        maya_engine = self.root().project().settings.rendering.maya_engine
-        render_engine = maya_engine.get()
-
-        if render_engine == maya_engine.RENDERMAN:
-            from smks_studio.flow.common.dcc_scripts.maya import renderman
-            maya_utils.cmds.loadPlugin("RenderMan_for_Maya")
-            renderman.set_as_current_renderer()
-
-        elif render_engine == maya_engine.ARNOLD:
-            from smks_studio.flow.common.dcc_scripts.maya import arnold
-            maya_utils.cmds.loadPlugin("mtoa")
-            arnold.set_as_current_renderer()
-
-        self._update_flow_data()
-
-    def on_maya_save(self):
-        self._update_flow_data()
-
 
 class MayaPreLightingWork(MayaWork):
     """
@@ -154,7 +112,6 @@ class MayaPreLightingWork(MayaWork):
                 ipt.namespace.set(opt.namespace.get())
 
         # Add Fxs
-
         fx_task = self.get_task()._tasks.get_task_of_type(FXTask)
         if not fx_task:
             return
@@ -399,14 +356,20 @@ class MayaLightingRenderSubmitGroup(MayaRenderSubmitGroup):
         return "{}/on_render_end".format(self._task.oid())
 
     def get_job_prefix(self):
-        shot = self.get_shot()
-        return "{}_{}/".format(
-            shot.get_film().name(), shot.name()
-        )
+        return ""
+
+    def get_job_path(self):
+        shot = self.get_entity()
+        return [
+            shot.get_film().name(),
+            shot.get_sequence().name(),
+            shot.name(),
+            self.get_dept()
+        ]
 
 
 class MayaLightingWork(MayaPreLightingWork):
-    _shot = flow.Parent(4)
+    _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
     _task = flow.Parent(2)
 
     _maya_context = flow.Child(MayaLightingContext)
@@ -437,12 +400,7 @@ class MayaLightingWork(MayaPreLightingWork):
     def pre_build_work(self):
         from smks_studio.flow.burrow.project.shot.lighting import MayaPreLightingTask
         from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask, MayaBifrostActor
-        # Get pre lighting work
-        pre_lighting_task = self._shot.get_task_of_type(MayaPreLightingTask)
-        pre_lighting_work = pre_lighting_task.get_work_of_type(MayaPreLightingWork)
-        pre_lighting_input = self._task.inputs.add_input_from_work(pre_lighting_work)
-        pre_lighting_input.namespace.set(MayaPreLightingTask.TASK_SHORT_TYPE)
-        for item in self._shot.casting.mapped_items():
+        for item in self._shot.get_casting().mapped_items():
             casted = item.casted.get()
             if not casted:
                 continue
@@ -454,6 +412,19 @@ class MayaLightingWork(MayaPreLightingWork):
                 continue
             bifrost_input = self._task.inputs.add_input_from_product(bifrost_actor)
             bifrost_input.namespace.set(item.reference_id.get())
+
+        # Get pre lighting work
+        pre_lighting_task = self._shot.get_task_of_type(MayaPreLightingTask)
+        if not pre_lighting_task:
+            return
+
+        pre_lighting_work = pre_lighting_task.get_work_of_type(MayaPreLightingWork)
+        if not pre_lighting_work:
+            return
+
+        pre_lighting_input = self._task.inputs.add_input_from_work(pre_lighting_work)
+        pre_lighting_input.namespace.set(MayaPreLightingTask.TASK_SHORT_TYPE)
+
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -473,12 +444,18 @@ class MayaLightingWork(MayaPreLightingWork):
 
         default_aov = aov_map.get_default()
         if default_aov:
-            aov_path = aov_map.get_default().path()
-            maya_utils.import_aovs(aov_path)
+            aov_path = aov_map.get_default().get_direct_read_path()
+            if not os.path.exists(aov_path):
+                worker.warning("Cannot load AOV settings from {}".format(aov_path))
+            else:
+                maya_utils.import_aovs(aov_path)
         default_render_settings = render.get_default()
         if default_render_settings:
-            render_settings_path = render.get_default().path()
-            maya_utils.import_render_settings(render_settings_path)
+            render_settings_path = render.get_default().get_direct_read_path()
+            if not os.path.exists(render_settings_path):
+                worker.warning("Cannot load Render settings from {}".format(render_settings_path))
+            else:
+                maya_utils.import_render_settings(render_settings_path)
 
     def make_parent_object_from_product_input(self, ipt):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils

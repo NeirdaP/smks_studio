@@ -94,6 +94,7 @@ def __main__(*args):
     except OSError:
         rendered_frame_count = 0
 
+    print("OUTPUT:")
     print(message)
     print()
 

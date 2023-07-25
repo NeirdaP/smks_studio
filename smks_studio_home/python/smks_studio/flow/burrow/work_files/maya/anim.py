@@ -3,6 +3,7 @@ import os
 
 from kabaret import flow
 from smks_kabaret.flow import indexed_relation, SmksRelative, SmksAction
+from smks_kabaret.utils import copy_child
 from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.burrow.products.maya import local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
@@ -11,7 +12,7 @@ from smks_studio.flow.burrow.project.asset import MayaAnimActor, MayaGPUActor, M
 from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.work_files.maya import MayaWork
-from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClientAction, MayaContext, \
+from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClientAction, MayaWorkContext, \
     AddToAdditionalAnimOutputAction, RemoveFromAdditionalAnimOutputAction, ShowPlayBlastManager
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.file.versioning import PublishAll
@@ -48,6 +49,9 @@ class ShowAnimPlayBlastManager(ShowPlayBlastManager):
 
 
 class UpdateInputsAction(SmksAction):
+    """
+    Deprecated (apply_set_dress not relevent anymore), use UpdateInputAction in maya_client_action
+    """
     ICON = 'update_maya'
 
     _task = flow.Parent(4)
@@ -318,21 +322,25 @@ class AnimAssemblyController(controller.KabaretAssemblyController):
     }
 
 
-class BaseMayaContextTools(MayaContext):
+class BaseMayaContextTools(MayaWorkContext):
     ICON = 'maya_tools'
 
-    update_maya_range = flow.Child(UpdateRangeClientAction)
-    save_pipe_range = flow.Child(SaveRangeClientAction)
-    playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label="Supa Blast Manager")
-    update_inputs = flow.Child(UpdateInputsAction)
-    save_casting = flow.Child(SynchronizeCasting)
-    actors_manager = flow.Child(ShowActorsManager)
+    with flow.group("Anim"):
+        playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label="Supa Blast Manager")
+
+    with flow.group("Inputs"):
+        actors_manager = flow.Child(ShowActorsManager)
     # update_cameras = flow.Child(UpdateCamerasAction)
     # update_sounds = flow.Child(UpdateSoundsAction)
     # fix_refs_path = flow.Child(FixRefPathsAction)
     # import_board = flow.Child(ImportStoryboardAction)
     # import_previz = flow.Child(ImportPrevizAction)
-    edit_shot = flow.Child(ShowMayaEditShotAction)
+
+    with flow.group("Pipe"):
+        edit_shot = flow.Child(ShowMayaEditShotAction)
+        update_maya_range = flow.Child(UpdateRangeClientAction)
+        save_pipe_range = flow.Child(SaveRangeClientAction)
+        save_casting = flow.Child(SynchronizeCasting)
 
     def on_maya_load(self):
         """
@@ -706,11 +714,16 @@ class BaseMayaAnimWork(MayaWork):
 
 
 class MayaAnimContext(BaseMayaContextTools):
-    supa_save = indexed_relation(flow.Child(AnimSupaSave), 6)
-    add_to_additional = flow.Child(AddToAdditionalAnimOutputAction)
-    remove_from_additional = flow.Child(RemoveFromAdditionalAnimOutputAction)
+
+    with flow.group("Publish"):
+        supa_save = copy_child(BaseMayaContextTools.supa_save, AnimSupaSave)
+
+    with flow.group("Outputs"):
+        add_to_additional = flow.Child(AddToAdditionalAnimOutputAction)
+        remove_from_additional = flow.Child(RemoveFromAdditionalAnimOutputAction)
 
     def on_maya_save(self):
+        super(MayaAnimContext, self).on_maya_save()
         self.get_work().update_sets_inputs_casting_from_scene()
         self.get_work().update_actors_types_from_scene()
 

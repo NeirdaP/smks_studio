@@ -89,7 +89,7 @@ class AnimBakeDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
                     render_folders, settings_dict, environment,
-                    job_start_callback_oid, job_end_callback_oid):
+                    job_start_callback_oid, job_end_callback_oid, job_folder_path=None):
         job = self._task.export_anim_data_jobs.create_job(force=True)
         job.run_blast.set(settings_dict.get("run_blast", False))
 
@@ -140,9 +140,6 @@ class MayaAnimProduct(MayaProduct):
         # Clean Maya Actors
         self.fix_actors_paths(job, worker)
         self.post_configure_scene(job, worker)
-
-    def post_configure_scene(self, job, worker):
-        pass
 
 
 class MayaPreBakeProduct(MayaAnimProduct):

@@ -3,6 +3,7 @@ Utils to manipulate files and paths
 """
 
 import fnmatch
+import glob
 import logging
 import os
 import re
@@ -21,6 +22,7 @@ RENAME_IF_EXISTS = 3
 SKIP_IF_EXISTS = 4
 ENV_VAR_MATCHER = None  # type: None|re.Pattern
 PATH_MATCHER = None  # type: None|re.Pattern
+FFMPEG_PATTERN_MATCHER = None  # type: None|re.Pattern
 
 DRIVE_TO_SERVER = {
     "M:": "fs04",
@@ -74,8 +76,8 @@ def is_audio(file):
     return any(file[-6:].lower().endswith(ext) for ext in AUD_EXTS)
 
 
-def _void_progress_visitor(progress, message):
-    pass
+def _void_progress_visitor(progress, message, *args):
+    return True
 
 
 def _void_logger(message):
@@ -284,9 +286,12 @@ def list_files_for_copy(
     return to_copy
 
 
-def copy_folder(source, destination_folder, destination_name=None,
-                if_exists_behavior=REPLACE_IF_EXISTS,
-                logger=None, skip_pattern=None, update_date=True):
+def copy_folder(
+        source, destination_folder, destination_name=None,
+        if_exists_behavior=REPLACE_IF_EXISTS,
+        logger=None, include_pattern=None, skip_pattern=None, update_date=True,
+        copy_visitor=None, copied_result=None
+    ):
     """
     Copy a source folder with all its files to a destination folder
 
@@ -296,7 +301,12 @@ def copy_folder(source, destination_folder, destination_name=None,
     :param (int) if_exists_behavior: Behavior if the folder already exists
     :param update_date: if True the current date is set to the new files
     :param logger: Logger
-    :param skip_pattern: fnmatch pattern which will skip file copy
+    :param skip_pattern: (NOT IMPLEMENTED) fnmatch pattern which will skip file copy
+    :param (None|(float, str, str)->bool) copy_visitor: if not None, this function is called for each file to copy.
+    The function should take as parameter, a progression (between 0 and 1), the source file and the destination file.
+    this function should return a boolean, if it returns False, the given file will be skipped, you can use it to skip
+    files or to override copy behavior
+    :param (None|list) copied_result: if not None, this list is filled with copied files
     :return: Destination folder
     """
     import os
@@ -304,22 +314,39 @@ def copy_folder(source, destination_folder, destination_name=None,
     if logger is None:
         logger = _void_logger
 
+    if copy_visitor is None:
+        copy_visitor = _void_progress_visitor
+
     if destination_name is not None:
         destination_folder = os.path.join(destination_folder, destination_name)
 
-    to_copy = list_files_for_copy(source, destination_folder, if_exists_behavior=if_exists_behavior)
+    to_copy = sorted(list_files_for_copy(source, destination_folder, if_exists_behavior=if_exists_behavior))
     errors = []
+    include_matcher = None
 
-    for j, copy_files in enumerate(to_copy):
+    if include_pattern:
+        include_pattern = ffmpeg_pattern_matcher().sub(r"(\\d+)", re.escape(include_pattern))
+        include_pattern = re.sub(r"#+", r"(\\d+)", include_pattern)
+        include_pattern = include_pattern.replace(r"\*", r"\w*")
+        include_matcher = re.compile(include_pattern)
+
+    if copied_result is None:
+        copied_result = []
+
+    for j, copy_files in enumerate(sorted(to_copy, key=lambda x: x[0])):
         src_file, dest_file = copy_files
-        logger("Copy %s \nprogress:%s" % (src_file, str(100*(j+1)/len(to_copy))))
-        try:
-            copy_file(
-                src_file, dest_file, if_exists_behavior=if_exists_behavior,
-                update_date=update_date
-            )
-        except Exception as e:
-            errors.append((src_file, e))
+        if not include_matcher or include_matcher.match(os.path.basename(src_file)):
+            logger("Copy %s \nprogress:%s" % (src_file, str(100 * (j + 1) / len(to_copy))))
+            if copy_visitor((j + 1) / len(to_copy), src_file, dest_file):
+                try:
+                    copy_file(
+                        src_file, dest_file, if_exists_behavior=if_exists_behavior,
+                        update_date=update_date
+                    )
+                except Exception as e:
+                    errors.append((src_file, e))
+                else:
+                    copied_result.append(dest_file)
     shutil.copystat(source, destination_folder)
 
     if errors:
@@ -509,7 +536,6 @@ def get_ffmpeg_sequence_pattern(frame_path):
     return frame_path
 
 
-
 def get_resolve_sequence_path(frame_path, first_frame, last_frame):
     """
     This function make a pattern from a image path which can be used by ffmpeg
@@ -534,7 +560,8 @@ def ffmpeg_sequence_pattern_to_regex(ffmpeg_pattern):
     Converts a ffmpeg sequence pattern into a regular expression
     Ex: frame.%04d.exr -> frame.[0-9]{4}.exr
     """
-    return re.sub(r"%0(\d)d", r"[0-9]{\1}", ffmpeg_pattern)
+    return ffmpeg_pattern_matcher().sub(r"[0-9]{\1}", ffmpeg_pattern)
+
 
 def get_sequence_glob_pattern(frame_path):
     matcher = seq_matcher()
@@ -558,6 +585,33 @@ def get_frame_id_and_padding(frame_path):
     if match:
         return int(match.group(2)), len(match.group(2))
     raise ValueError("Cannot find frame id")
+
+
+def compute_frame_path(frame_pattern, frame_number):
+    if '%0' in frame_pattern:
+        return frame_pattern % int(frame_number)
+    frame_number = str(frame_number)
+    if '#' in frame_pattern:
+        return re.sub(r'#+', frame_number, frame_pattern)
+    if '*' in frame_pattern:
+        return frame_pattern.replace('*', frame_number)
+    raise ValueError("Cannot compute frame {} in pattern {}".format(frame_number, frame_pattern))
+
+
+def find_frame_file(frame_pattern):
+    directory = os.path.dirname(frame_pattern)
+    if not os.path.isdir(directory):
+        return None
+
+    frame_pattern = os.path.basename(frame_pattern)
+    if '%0' in frame_pattern:
+        frame_pattern = ffmpeg_pattern_matcher().sub("*", frame_pattern)
+    if '#' in frame_pattern:
+        frame_pattern = re.sub(r'#+', "*", frame_pattern)
+    for item in os.listdir(directory):
+        if fnmatch.fnmatch(item, frame_pattern):
+            return os.path.join(directory, item)
+    return None
 
 
 def get_app_data_folder(subfolder=''):
@@ -712,10 +766,18 @@ def path_matcher():
     global PATH_MATCHER
 
     if not PATH_MATCHER:
-        PATH_MATCHER = re.compile(r"([a-zA-Z]:([\\/]+)|\$)"  # disk or env variable C:/$(machin)
-                                  r"(\w[\w&=\-. \[\]]*[\\/]+)+"  # path parts loul/coucou
+        PATH_MATCHER = re.compile(r"((http)?[a-zA-Z]:([\\/]+)|\$)"  # disk or env variable C:/$(machin) or http
+                                  r"(\w[\w&=\-. \[\]~]*[\\/]+)+"  # path parts loul/coucou
                                   r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")  # filename VALID=coucou.txt
     return PATH_MATCHER
+
+
+def ffmpeg_pattern_matcher():
+    global FFMPEG_PATTERN_MATCHER
+
+    if not FFMPEG_PATTERN_MATCHER:
+        FFMPEG_PATTERN_MATCHER = re.compile(r"%0(\d+)d")
+    return FFMPEG_PATTERN_MATCHER
 
 
 def replace_path(text, replacement):

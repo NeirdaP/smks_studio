@@ -102,7 +102,12 @@ class ActorProductChoice(flow.values.ChoiceValue):
             self.compute_choices()
 
         for choice, product_type in self._choices.items():
+
             product = task.get_product_of_type(product_type)
+            if not product:
+                print("Task {} of asset {} has no product {}, skipping set actor type from path".format(
+                    task, asset, product_type))
+                return
             file = product.get_direct_read_path()
 
             if os.path.basename(file).replace(".VALID", "") == basename.replace(".VALID", ""):
@@ -153,11 +158,11 @@ class AssetActorInput(BaseInput):
             return actor.file
         return None
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False):
+    def get_direct_read_path(self, revision_path=False, in_repo=False, version=""):
         if not self.asset.get():
             return ""
         actor = self.actor.get_actor()
-        version = self.version.get()
+        version = version or self.version.get()
 
         if actor:
             if not version or version == "VALID":

@@ -1,54 +1,106 @@
-import logging
+import os.path
+
 from kabaret import flow
-from smks_kabaret.flow import SmksAction
 
+from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.burrow.work_files.maya import MayaWork
-from smks_studio.flow.common.action.maya_client_actions import AddToRenderActorAction, RemoveFromRenderActorAction, \
-    SanityChecksShadingAction, AddToBifrostOutputAction, RemoveFromBifrostOutputAction
+from smks_studio.flow.common.action.maya_client_actions import (
+    AddToRenderActorAction, RemoveFromRenderActorAction, SanityChecksShadingAction, AddToBifrostOutputAction,
+    RemoveFromBifrostOutputAction, UpdateInputsAction, ShapeRenamer,
+    AnimShaderMaker
+)
+from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
 from .render import MayaRenderContext
-
-
-class UpdateInputsAction(SmksAction):
-    ICON = "update"
-    _task = flow.Parent(4)
-    _work = flow.Parent(2)
-
-    DEFAULT_MESSAGE = "Import asset that are not in the scene and update all assets"
-
-    def needs_dialog(self):
-        return True
-
-    def run(self, button):
-        if button == self.CANCEL:
-            return
-
-        logger = logging.getLogger("kabaret.smks_studio.maya")
-
-        self._work.update(only_missing=True)
-
-        logger.info("Update Ended")
+from ...project.asset.turn.turn import CreateTurnAction
 
 
 class MayaShadingContext(MayaRenderContext):
-    add_to_render_actor = flow.Child(AddToRenderActorAction)
-    remove_from_render_actor = flow.Child(RemoveFromRenderActorAction)
-    add_to_bifrost_output = flow.Child(AddToBifrostOutputAction)
-    remove_from_bifrost_output = flow.Child(RemoveFromBifrostOutputAction)
-    update_inputs = flow.Child(UpdateInputsAction)
-    sanity_checks_shading = flow.Child(SanityChecksShadingAction)
+    with flow.group("Output"):
+        add_to_render_actor = flow.Child(AddToRenderActorAction)
+        remove_from_render_actor = flow.Child(RemoveFromRenderActorAction)
+        add_to_bifrost_output = flow.Child(AddToBifrostOutputAction)
+        remove_from_bifrost_output = flow.Child(RemoveFromBifrostOutputAction)
+
+    with flow.group("Turn"):
+        create_turn = flow.Child(CreateTurnAction)  # type: CreateTurnAction
+
+    with flow.group("Inputs"):
+        update_inputs = flow.Child(UpdateInputsAction)
+
+    with flow.group("Tools"):
+        sanity_checks_shading = flow.Child(SanityChecksShadingAction)
+        shape_renamer = flow.Child(ShapeRenamer)
+        anim_shader_maker = flow.Child(AnimShaderMaker)
+
+
+class MayaShadingRenderSubmitGroup(MayaRenderSubmitGroup):
+    _work = flow.Parent()
+
+    def get_render_file_object(self):
+        return self._work.file
+
+    def get_task(self):
+        return self._task
+
+    def get_render_folders(self):
+        """
+        :return: task, let's task manage render folders
+        """
+        return self._task
+
+    def get_dept(self):
+        return "Shading"
+
+    def get_default_extension(self):
+        return self.root().project().get_settings().rendering.extension.get()
+
+    def get_environment(self, scene_object):
+        return scene_object.maya_edit.get_environment()
+
+    def get_on_render_start_callback_oid(self):
+        return "{}/on_render_start".format(self._task.oid())
+
+    def get_on_render_end_callback_oid(self):
+        return "{}/on_render_end".format(self._task.oid())
+
+    def get_job_prefix(self):
+        return ""
+
+    def get_job_path(self):
+        shot = self.get_entity()
+        path = []
+        pack = shot.pack.get()
+        if pack:
+            path.append(pack)
+        else:
+            path.append(self.root().project().name())
+        return path + [
+            shot.name(),
+            self.get_dept()
+        ]
 
 
 class MayaShadingWork(MayaWork):
     asset = flow.Parent(4)
-    _maya_context = flow.Child(MayaShadingContext).ui(hidden=True)
+    _maya_context = flow.Child(MayaShadingContext) # type: MayaShadingContext
+    dispatcher = flow.Child(MayaShadingRenderSubmitGroup)
+    submit = SmksRelative(default_type=flow.Action)
 
-    def get_environment_namespace(self):
-        return "Lighting"
+    def get_child_relative_oid(self, relation):
+        """Used for SmksRelative to forward the submit action"""
+        if relation is MayaShadingWork.submit:
+            return self.dispatcher.submit.oid()
+        return super().get_child_relative_oid(relation)
 
     def get_valid_versions(self):
         return self.file.get_valid_versions()
 
-    def pre_configure_scene(self, job, worker):
+    @classmethod
+    def get_main_output_set_name_from_asset(cls, asset_name):
+        from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor
+        return "{}{}".format(asset_name, MayaRenderActor.SET_SUFFIX)
+
+    def pre_build_work(self):
         self.add_inputs_from_asset(self._asset, self._asset.name())
         # Also add inputs from asset's kit
         for asset in self._asset.casting.mapped_items():
@@ -58,17 +110,33 @@ class MayaShadingWork(MayaWork):
     def post_configure_scene(self, worker, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
+        maya_engine = self.root().project().settings.rendering.maya_engine
+        render_engine = maya_engine.get()
+        if render_engine == maya_engine.RENDERMAN:
+            from smks_studio.flow.common.dcc_scripts.maya import renderman
+            maya_utils.cmds.loadPlugin("RenderMan_for_Maya")
+            renderman.set_as_current_renderer()
+
+        elif render_engine == maya_engine.ARNOLD:
+            from smks_studio.flow.common.dcc_scripts.maya import arnold
+            maya_utils.cmds.loadPlugin("mtoa")
+            arnold.set_as_current_renderer()
+
         project = self.root().project()  # type: BurrowProject
         aov_map = project.common_resources.aov_library
         render = project.common_resources.render_settings
 
         aov = aov_map.get_default()
         if aov:
-            maya_utils.import_aovs(aov.path())
+            path = aov.get_direct_read_path()
+            if os.path.isfile(path):
+                maya_utils.import_aovs(aov.get_direct_read_path())
 
         render_settings = render.get_default()
         if render_settings:
-            maya_utils.import_render_settings(render_settings.get_direct_read_path())
+            path = render_settings.get_direct_read_path()
+            if os.path.isfile(path):
+                maya_utils.import_render_settings(path)
 
     def add_inputs_from_asset(self, asset, namespace=""):
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
@@ -133,3 +201,39 @@ class MayaShadingWork(MayaWork):
             group.append(asset.name())
 
         return maya_utils.make_transforms("|".join(group))
+
+    def on_validate(self, file):
+        super(MayaShadingWork, self).on_validate(file)
+        try:
+            import maya.cmds
+        except ImportError:
+            next_action = self.get_task().turns.get_default_turn().submit.oid()
+        else:
+            next_action = self._maya_context.create_turn.oid()
+        return dict(next_action=next_action)
+
+    def get_sanity_check(self):
+        """
+        List of all sanity check for Shadding
+        """
+        return ["Sets Output",
+                "Sets Output Content",
+                "Homonyms",
+                "Root Group",
+                "Reference Mod"]
+
+    def mandatory_sets(self):
+        """
+        Return mandatory set name for Shading
+        """
+        return [self.asset.get_render_actor_set_name()]
+
+    def optional_sets(self):
+        """
+        Return optional set name for Shading
+        """
+        # return [self.asset.get_bifrost_actor_set_name(), self.asset.get_substance_output_set_name()]
+        return ""
+
+    def root_group(self):
+        return "shad_root_grp"

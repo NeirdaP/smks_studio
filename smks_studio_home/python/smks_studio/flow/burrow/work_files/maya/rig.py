@@ -3,20 +3,29 @@
 # """
 
 from kabaret import flow
+from smks_studio.flow.burrow.project.asset.turn.turn import CreateTurnAction
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import AddToPosingOutputAction, AddToAdditionalOutputAction, \
     RemoveFromPosingOutputAction, RemoveFromAdditionalOutput, AddToBakeOutputAction, RemoveFromBakeOutputAction, \
-    MayaContext, SanityChecksRigAction
+    MayaWorkContext, SanityChecksRigAction, ShapeRenamer, SanityChecksAction
 
 
-class MayaRigContext(MayaContext):
-    add_to_bake_output = flow.Child(AddToBakeOutputAction)
-    remove_from_bake_output = flow.Child(RemoveFromBakeOutputAction)
-    add_to_posing_output = flow.Child(AddToPosingOutputAction)
-    remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
-    add_to_additional_output = flow.Child(AddToAdditionalOutputAction)
-    remove_from_additional_output = flow.Child(RemoveFromAdditionalOutput)
-    sanity_checks_rig = flow.Child(SanityChecksRigAction)
+class MayaRigContext(MayaWorkContext):
+
+    with flow.group("Output"):
+        add_to_bake_output = flow.Child(AddToBakeOutputAction)
+        remove_from_bake_output = flow.Child(RemoveFromBakeOutputAction)
+        add_to_posing_output = flow.Child(AddToPosingOutputAction)
+        remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
+        add_to_additional_output = flow.Child(AddToAdditionalOutputAction)
+        remove_from_additional_output = flow.Child(RemoveFromAdditionalOutput)
+
+    with flow.group("Turn"):
+        create_turn = flow.Child(CreateTurnAction)
+
+    with flow.group("Tools"):
+        sanity_checks_rig = flow.Child(SanityChecksRigAction)
+        shape_renamer = flow.Child(ShapeRenamer)
 
 
 class MayaRigWork(MayaWork):
@@ -25,6 +34,15 @@ class MayaRigWork(MayaWork):
 
     def get_valid_versions(self):
         return self.file.get_valid_versions()
+
+    @classmethod
+    def get_main_output_set_name_from_asset(cls, asset_name):
+        from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
+        return "{}{}".format(asset_name, MayaAlembicBaked.SET_SUFFIX)
+
+    def get_additional_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic
+        return "{}{}".format(self._task.get_entity().name(), MayaAdditionalOutputAlembic.SET_SUFFIX)
 
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
@@ -58,5 +76,32 @@ class MayaRigWork(MayaWork):
         group = ("rig_root_grp", "msh_grp")
         return maya_utils.make_transforms("|".join(group))
 
+    def get_sanity_check(self):
+        """
+        List of all sanity check for Rig
+        """
+        return ["Sets Output",
+                "Sets Output Content",
+                "Bake Output Content",
+                "Root Group",
+                "Homonyms",
+                # "Hierarchy",
+                # "Controllers",
+                "Rotate Order",
+                "Reference Mod"]
 
+    def mandatory_sets(self):
+        """
+        Return mandatory set name for Rig
+        """
+        return [self.asset.get_bake_output_set_name()]
+
+    def optional_sets(self):
+        """
+        Return optional set name for Rig
+        """
+        return [self.asset.get_posing_output_set_name(), self.asset.get_additional_output_set_name()]
+
+    def root_group(self):
+        return "rig_root_grp"
 

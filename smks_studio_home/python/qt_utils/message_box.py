@@ -1,10 +1,15 @@
 """
 .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 """
-from qtpy import QtWidgets, QtCore
+import functools
+import logging
+import traceback
+
+from kabaret.app import resources
+from qtpy import QtWidgets, QtCore, QtGui
 
 
-class MessageBox(QtWidgets.QDialog):
+class SmksMessageBox(QtWidgets.QDialog):
 
     def __init__(self, *args, **kwargs):
         parent = None
@@ -22,11 +27,13 @@ class MessageBox(QtWidgets.QDialog):
             buttons = kwargs.get('buttons', QtWidgets.QMessageBox.Ok)
         parent = kwargs.get('parent', parent)
 
-        super(MessageBox, self).__init__(parent)
+        super(SmksMessageBox, self).__init__(parent)
 
         self._original_pos = QtCore.QPoint()
         self._lock_move = True
         self._messages = []
+
+        self._close_timer = QtCore.QTimer(self)
 
         self.setWindowTitle(title)
         self._message_box = QtWidgets.QMessageBox(icon, title, text, buttons, None)
@@ -39,6 +46,9 @@ class MessageBox(QtWidgets.QDialog):
 
         self._detail_scroll_area = QtWidgets.QScrollArea(self)
         self._detail_scroll_area.setStyleSheet("QScrollArea { background: palette(window) }")
+
+        self._copy_messages_button = QtWidgets.QPushButton(self)
+        self._copy_messages_button.setIcon(resources.get_icon(('icons.gui', 'copy-document')))
 
         self.content_layout = QtWidgets.QHBoxLayout(self)
         self.icon_lbl = QtWidgets.QLabel()
@@ -83,8 +93,14 @@ class MessageBox(QtWidgets.QDialog):
         self.setStandardButtons(buttons)
         self.setText(text)
 
+        self._copy_messages_button.hide()
+
         self._message_box.accepted.connect(self.accept)
         self._message_box.rejected.connect(self.reject)
+
+        self._close_timer.timeout.connect(self.reject)
+
+        self._copy_messages_button.clicked.connect(self._copy_messages)
 
     def setIcon(self, message_box_icon):
         from smks_studio.utils.color import ERROR_COLOR, VALID_COLOR, WARNING_COLOR
@@ -98,6 +114,32 @@ class MessageBox(QtWidgets.QDialog):
         elif message_box_icon == self._message_box.Warning:
             self.setStyleSheet("QDialog {{ border: 3px solid {}; }}".format(WARNING_COLOR))
 
+    def getIcon(self):
+        return self._message_box.icon() if self.icon_lbl.pixmap() else 0
+
+    def size_from_text(self, text):
+        doc = QtGui.QTextDocument(self)
+        doc.setDefaultFont(self.message_lbl.font())
+        doc.setHtml(text)
+
+        layout = doc.documentLayout()
+        size = layout.documentSize()
+        size.setHeight(size.height() + doc.documentMargin() + 4 * self.message_lbl.frameWidth() + 5)
+        size.setWidth(
+            max(size.width(), doc.idealWidth()) + doc.documentMargin() + 4 * self.message_lbl.frameWidth() + 5
+        )
+        return size
+
+    def _copy_messages(self):
+        from smks_studio.utils import clipboard
+        doc = QtGui.QTextDocument()
+        doc.setHtml(self.message_lbl.text())
+        clipboard.copy(
+            doc.toMarkdown() + '\n```python\n' + self.detail.text() + '```'
+        )
+        self._copy_messages_button.setText("Copied !")
+        self._copy_messages_button.setIcon(QtGui.QIcon())
+
     def auto_size(self):
         try:
             screen = self.windowHandle().screen()
@@ -107,18 +149,38 @@ class MessageBox(QtWidgets.QDialog):
 
         self.setMinimumSize(200, 100)
         self.setMaximumSize(desktop_geometry.width()/2, desktop_geometry.height()/2)
-
         message = self.message_lbl.text()
-        self.message_lbl.setWordWrap(False)
-        detail_size = self.detail.sizeHint()
-        text_size = self.message_lbl.sizeHint()
+        detail_size = QtCore.QSize(0, 0)
+        text_size = QtCore.QSize(0, 0)
+        size = QtCore.QSize(20, 20)
 
-        size = QtCore.QSize()
-        size.setHeight(25 + detail_size.height() + text_size.height())
-        width = 25 + max(detail_size.width(), text_size.width())
-        if '<ul>' in message:
-            width += 50
-        size.setWidth(width)
+        for i in range(2):
+            detail_size = self.detail.sizeHint() if self._detail_scroll_area.isVisible() else QtCore.QSize(20, 20)
+            text_size = self.size_from_text(message)
+
+            width = 20 + max(detail_size.width(), text_size.width())
+            margins = self.main_layout.contentsMargins()
+            size.setWidth(
+                width+(margins.left()+margins.right())*2
+            )
+            self.resize(size)
+
+        height = detail_size.height() + text_size.height()
+        button_height = 0
+        for i in range(self.buttons_layout.count()):
+            try:
+                button = self.buttons_layout.itemAt(i).widget()
+            except (IndexError, AttributeError):
+                import traceback
+                logging.getLogger("kabaret.smks_studio.ui").debug(traceback.format_exc())
+            else:
+                if button:
+                    button_height = button.sizeHint().height() + 10
+                    break
+
+        size.setHeight(
+            height + button_height + margins.top()
+        )
 
         if self._original_pos.isNull() or self.pos() == self._original_pos:
             self._lock_move = True
@@ -131,24 +193,16 @@ class MessageBox(QtWidgets.QDialog):
         self.message_lbl.setWordWrap(True)
         self.detail.setWordWrap(True)
         self.message_lbl.adjustSize()
-        size.setHeight(max(
-            60+self.message_lbl.sizeHint().height(),
-            size.height()
-        ))
-        size.setWidth(max(
-            30+self.message_lbl.sizeHint().width(),
-            size.width()
-        ))
         self.resize(size)
 
     def resizeEvent(self, e):
-        super(MessageBox, self).resizeEvent(e)
+        super(SmksMessageBox, self).resizeEvent(e)
         #  30 is an arbitrary number for scrollbar with
         self.message_lbl.setMinimumWidth(self._scroll_area.width()-30)
         self.message_lbl.setMaximumWidth(self._scroll_area.width()*1.1)
 
     def moveEvent(self, event):
-        super(MessageBox, self).moveEvent(event)
+        super(SmksMessageBox, self).moveEvent(event)
 
     def update_text(self):
         message = "<style>" \
@@ -157,6 +211,9 @@ class MessageBox(QtWidgets.QDialog):
         self.message_lbl.setText(message)
         self.message_lbl.adjustSize()
         self.auto_size()
+
+    def activateCopyMessages(self):
+        self._copy_messages_button.show()
 
     def setText(self, message):
         self._messages = []
@@ -167,10 +224,13 @@ class MessageBox(QtWidgets.QDialog):
             self._messages.append(message)
         self.update_text()
 
+    def showDetails(self, visible=True):
+        self._detail_scroll_area.setVisible(visible)
+
     def setDetailedText(self, text):
         self.detail.setText(text)
         self.detail.adjustSize()
-        self._detail_scroll_area.setVisible(len(text) > 0)
+        # self._detail_scroll_area.setVisible(len(text) > 0)
         self.auto_size()
 
     def addDetailedText(self, message):
@@ -184,32 +244,58 @@ class MessageBox(QtWidgets.QDialog):
         return self.message_lbl.text()
 
     def showEvent(self, event):
-        super(MessageBox, self).showEvent(event)
-        self.auto_size()
+        super(SmksMessageBox, self).showEvent(event)
+        self.update_text()
+        self.update_buttons()
+
         self._original_pos = self.pos()
         self._lock_move = False
 
     def exec_(self):
         self.setResult(self.Rejected)
-        return super(MessageBox, self).exec_()
+        return super(SmksMessageBox, self).exec_()
 
-    def setStandardButtons(self, buttons):
-        self._message_box.setStandardButtons(buttons)
+    def _run_action(self, action):
+        action.trigger()
+        self._close_timer.stop()
+        self._close_timer.start(4000)
 
+    def update_buttons(self):
         while self.buttons_layout.count():
             item = self.buttons_layout.takeAt(0)
             widget = item.widget()
-            widget.setParent(None)
-            widget.deleteLater()
+            if widget and widget != self._copy_messages_button:
+                widget.setParent(None)
+                widget.deleteLater()
+
+        self.buttons_layout.addStretch(2)
+
+        self._copy_messages_button.setSizePolicy(QtWidgets.QSizePolicy.Maximum, QtWidgets.QSizePolicy.Maximum)
+        self.buttons_layout.addWidget(self._copy_messages_button, 2)
+
+        for action in self.actions():
+            btn = QtWidgets.QPushButton()
+            btn.setText(action.text())
+            btn.setIcon(action.icon())
+            btn.clicked.connect(functools.partial(self._run_action, action))
+            btn.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Maximum)
+            self.buttons_layout.addWidget(btn, 3)
 
         for _btn in self._message_box.buttons():
             btn = QtWidgets.QPushButton(_btn.text(), self)
-            self.buttons_layout.addWidget(btn)
+            btn.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Maximum)
+            self.buttons_layout.addWidget(btn, 3)
             role = self._message_box.buttonRole(_btn)
             if role == self._message_box.AcceptRole:
                 btn.clicked.connect(self.accept)
             if role == self._message_box.RejectRole:
                 btn.clicked.connect(self.reject)
+
+        self.auto_size()
+
+    def setStandardButtons(self, buttons):
+        self._message_box.setStandardButtons(buttons)
+        self.update_buttons()
 
 
 def show_confirm_dialogue(text, informative_text="", window_title="", parent=None):

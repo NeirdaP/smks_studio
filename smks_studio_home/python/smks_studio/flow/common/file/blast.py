@@ -125,7 +125,7 @@ class ColorChoice(flow.values.ChoiceValue):
 
 
 class JobSettingsGroup(dispatcher_submit.JobSettingsGroup):
-    pool = flow.Param(['SUPAFARM'], dispatcher_submit.PoolValue)
+    pool = flow.Param(['conversion'], dispatcher_submit.PoolValue)
     paused = flow.Param(False, dispatcher_submit.PausedValue).ui(editor='bool')
 
     def reset(self):
@@ -528,7 +528,7 @@ class BlastSubmitJobs(dispatcher_submit.DispatcherSubmitGroup):
 
     def _submit_job(self, dispatcher, project_name, project_tools_path, dept, scene_object,
                     render_folders, settings_dict, environment,
-                     job_start_callback_oid, job_end_callback_oid):
+                     job_start_callback_oid, job_end_callback_oid, job_folder_path=None):
 
         pools = settings_dict['job.pool']
         priority = settings_dict['job.priority']

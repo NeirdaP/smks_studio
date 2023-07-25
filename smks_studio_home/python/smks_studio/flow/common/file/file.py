@@ -1140,6 +1140,7 @@ class File(Versionable, FileMixin):
     filename = flow.Computed()
     _basename = flow.Param("")
     _overridden_path = flow.Param("")
+    _thumbnail_path = flow.Param("")
 
     local_file = flow.Computed(cached=True).ui(hidden=True)
     local_pulled_dependencies = flow.Child(LocalDependencyBrowser).ui(hidden=True)
@@ -1173,6 +1174,12 @@ class File(Versionable, FileMixin):
     def touch(self):
         self.sum_up.touch()
         return super(File, self).touch()
+
+    def _fill_ui(self, ui):
+        super(File, self)._fill_ui(ui)
+        thumbnail = self._thumbnail_path.get()
+        if thumbnail:
+            ui["thumbnail"] = thumbnail
 
     def get_description(self):
         """
@@ -1719,6 +1726,9 @@ class File(Versionable, FileMixin):
         self.touch()
         self.filename.touch()
 
+    def set_thumbnail(self, thumbnail_file):
+        self._thumbnail_path.set(thumbnail_file)
+
 
 class CreateFolderAction(SmksAction):
     """
@@ -1854,7 +1864,9 @@ class Folder(Versionable, FolderMixin):
             raise RuntimeError("Cannot use %r: %s" % (path, str(error)))
         return path
 
-    def create_new_versions(self, versions, also_validate, in_repo=False, inherit_previous_version=False, message=''):
+    def create_new_versions(
+            self, versions, also_validate, in_repo=False, inherit_previous_version=False, message=''
+    ):
         # TODO: remove also_validate option
         path = self.path()
         if not os.path.isdir(path):
@@ -1873,7 +1885,9 @@ class Folder(Versionable, FolderMixin):
             if valid_version:
                 old_version_path = vs_system.get_path(self, version=valid_version, in_repo=True)
 
-            vs_system.publish(self, message or "New Version", also_validate)
+            vs_system.publish(
+                self, message or "New Version", also_validate, version_name=versions[0]
+            )
 
             if inherit_previous_version and valid_version:
                 head_version_path = vs_system.get_path(self, version=head_version, in_repo=True)
@@ -1907,16 +1921,25 @@ class Folder(Versionable, FolderMixin):
         if not version:
             version = self.compute_new_version()
 
-        return self.create_new_versions([version], also_validate, in_repo,
-                                        inherit_previous_version=inherit_previous_version, message=message)
+        return self.create_new_versions(
+            [version], also_validate, in_repo,
+            inherit_previous_version=inherit_previous_version, message=message
+        )
 
-    def ensure_version_exists(self, version, in_repo=False, inherit_previous_version=False):
+    def ensure_version_exists(
+        self, version, in_repo=False, inherit_previous_version=False, message=""
+    ):
         vs_system = self.root().project().versioning_system()
         try:
-            versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
+            versioned_path = vs_system.get_path(
+                self, version=version, in_repo=in_repo
+            )
             self.ensure_folder_usable(versioned_path, max_time=0.75)
         except:
-            return self.create_new_version(version, False, in_repo, inherit_previous_version=inherit_previous_version)
+            return self.create_new_version(
+                version, False, in_repo, inherit_previous_version=inherit_previous_version,
+                message=message
+            )
         else:
             return versioned_path
 

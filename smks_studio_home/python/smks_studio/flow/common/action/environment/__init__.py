@@ -371,8 +371,8 @@ class Environment(flow.Object):
         if for_rendering:
             for key, value in list(new_env.items()):
                 if ';' in value:
-                    new_env[key] = ';'.join(path for path in value.split(';') if 'D:' not in path and 'C:' not in path)
-                elif 'D:' in value or 'C:' in value:
+                    new_env[key] = ';'.join(path for path in value.split(';') if 'D:' not in path)
+                elif 'D:' in value:
                     del new_env[key]
             if 'PYTHONPATH' in new_env:
                 del new_env['PYTHONPATH']
@@ -435,8 +435,12 @@ class Environment(flow.Object):
             self.setup_context_oid(context.oid())
         self.setup_smks_studio_home()
         self.setup_editor_variable(for_rendering)
+        print(self._env)
         if not for_rendering:  # set by the SMKS Template
-            self._env['KABARET_ENVIRONMENT_OID'] = str(self.oid())
+            env_oid = str(self.oid())
+            if 'KABARET_ENVIRONMENT_OID' in self._env:
+                env_oid = self._env['KABARET_ENVIRONMENT_OID'] + ";" + env_oid
+            self._env['KABARET_ENVIRONMENT_OID'] = env_oid
         else:
             try:
                 del self._env["KABARET_ENVIRONMENT_OID"]
