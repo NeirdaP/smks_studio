@@ -519,6 +519,11 @@ class Asset(Entity):
         mod_task = self.get_task_of_type(ModTask)
         return mod_task.get_product_of_type(MayaModAlembic)
 
+    def unit_test(self):
+        self.get_task_of_type(task_type=ModTask, create=True)
+        self.get_task_of_type(task_type=RigTask, create=True)
+        self.get_task_of_type(task_type=MayaShadingTask, create=True)
+
 
 class LibraryTask(Asset):
     ICON = "prop"
@@ -1018,6 +1023,4 @@ class Assets(Tasks):
         self.add_task.run(self.add_task.OK)
         # add tasks to the new asset
         asset = self.get_mapped("zzAssetDev")
-        asset.get_task_of_type(task_type=ModTask, create=True)
-        asset.get_task_of_type(task_type=RigTask, create=True)
-        asset.get_task_of_type(task_type=MayaShadingTask, create=True)
+        asset.unit_test()
