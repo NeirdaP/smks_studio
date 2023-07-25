@@ -642,6 +642,7 @@ def make_smart_path(path, environ=None, path_key_suffix="_PATH"):
     :return: Reformatted path
     :rtype: str
     """
+    import logging
     if environ is None:
         environ = os.environ
     path = path.replace('\\', '/')
@@ -653,6 +654,8 @@ def make_smart_path(path, environ=None, path_key_suffix="_PATH"):
 
     # for key, value in sorted(env_paths, key=lambda x: -len(x[1])):
     # path = path.replace(value.replace('\\', '/') + '/', "$%s/" % key)
+    logging.getLogger("kabaret.smks_studio.file").debug(
+        "WARNING: obsolete call of make_smart_path")
     return path
 
 
