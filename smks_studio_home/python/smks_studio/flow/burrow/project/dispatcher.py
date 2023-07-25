@@ -93,15 +93,23 @@ class DispatcherTaskMixin(object):
             "render_version": version
         }
 
+        try:
+            dept = self.TYPENAME
+        except AttributeError:
+            try:
+                dept = self.type_name()
+            except AttributeError:
+                dept = ""
+
         dispatcher = project.dispatcher()   # type: Dispatcher
         dispatcher.submit_kabaret_process(
             job_name,
-            dept=self.TYPENAME,
+            dept=dept,
             function_oid=function_oid,
             parameters_dict=parameters,
             environment=job_env,
             job_folder_path=["VideoConversion"],
-            pools="conversion",
+            pools="conversions",
             paused=False
         )
 

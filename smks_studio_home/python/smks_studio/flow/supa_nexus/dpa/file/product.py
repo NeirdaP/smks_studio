@@ -20,6 +20,9 @@ from smks_studio.flow.common.jobs.local_job import (
     PythonLocalJob,
     SingleRunningJobs,
 )
+
+from smks_kabaret import flow as smks_flow
+
 from smks_studio.utils.flow_utils import ActionMirror
 
 
@@ -88,7 +91,7 @@ class GenerateProductAction(SmksAction):
                 "The file %s already exists" % path, "Override it ?"
             )
             return [self.CANCEL, self.FORCE]
-        self.message.set("Initialize %r" % path)
+        self.message.set("Initialize {}".format(path))
         return [self.CANCEL, self.OK]
 
     def run(self, button):
@@ -207,9 +210,20 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     basename = flow.Param("").ui(hidden=True).watched()
     main_source = SmksConnection(flow.Object)
     file = flow.Child(Versionable).injectable(inherit_default=False).ui(expanded=True)
-    validate_last_version = SmksRelative(default_type=flow.Action)
+    edit = SmksRelative(default_type=flow.Action).ui(hidden=True)  # Hidden for non-contextual menu
+
     generate_action = flow.Child(GenerateProductAction)
-    copy_read_path = flow.Child(CopyReadPath)
+
+    with flow.group("File"):
+        explore = smks_flow.SmksRelative(default_type=flow.Action)
+        inject_file = smks_flow.SmksRelative(default_type=flow.Action)
+        copy_read_path = flow.Child(CopyReadPath)
+
+    with flow.group("Versioning"):
+        validate_last_version = smks_flow.SmksRelative(default_type=flow.Action)
+        steal_work = smks_flow.SmksRelative(default_type=flow.Action)
+        open_history = smks_flow.SmksRelative(default_type=flow.Action)
+        trash_work = smks_flow.SmksRelative(default_type=flow.Action)
 
     with flow.group("More Actions"):
         remove_product = flow.Child(RemoveProductAction)
@@ -229,8 +243,25 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
             pass
 
     def get_child_relative_oid(self, relation):
-        if relation is BaseProduct.validate_last_version:
+        if relation is BaseProduct.edit:
+            edit_action = self.file.get_edit_action()
+            return edit_action.oid() if edit_action else None
+        elif relation is BaseProduct.validate_last_version:
             return self.file.validate_last_version.oid()
+        elif relation is BaseProduct.steal_work:
+            return self.file.steal_work.oid()
+        elif relation is BaseProduct.open_history:
+            return self.file.open_history.oid()
+        elif relation is BaseProduct.trash_work:
+            return self.file.trash_work.oid()
+        elif relation is BaseProduct.explore:
+            return self.file.explore.oid()
+        elif relation is BaseProduct.inject_file:
+            try:
+                return self.file.inject_file.oid()
+            except AttributeError:
+                return None
+        return super(BaseProduct, self).get_child_relative_oid(relation)
 
     @classmethod
     def type_name(cls):
@@ -501,7 +532,7 @@ class Product(BaseProduct):
         from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
 
         if not when:
-            when = WhenToExecuteChoice.INIT
+            when = WhenToExecuteChoice.OPEN
         for hook in self.root().project().common_resources.hook_scripts.get_hooks(self, when):
             self.logger.debug("Applying Hook {}".format(hook.path()))
             try:
@@ -525,6 +556,10 @@ class Product(BaseProduct):
     def _apply_save_hooks(self, **kwargs):
         from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
         self._apply_hooks(WhenToExecuteChoice.SAVE, **kwargs)
+
+    def _apply_publish_hooks(self, **kwargs):
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+        self._apply_hooks(WhenToExecuteChoice.PUBLISH, **kwargs)
 
 
 class ExploreProductAction(ExploreEditAction):

@@ -3,6 +3,7 @@ Utils to manipulate files and paths
 """
 
 import fnmatch
+import glob
 import logging
 import os
 import re
@@ -21,6 +22,7 @@ RENAME_IF_EXISTS = 3
 SKIP_IF_EXISTS = 4
 ENV_VAR_MATCHER = None  # type: None|re.Pattern
 PATH_MATCHER = None  # type: None|re.Pattern
+FFMPEG_PATTERN_MATCHER = None  # type: None|re.Pattern
 
 DRIVE_TO_SERVER = {
     "M:": "fs04",
@@ -318,12 +320,12 @@ def copy_folder(
     if destination_name is not None:
         destination_folder = os.path.join(destination_folder, destination_name)
 
-    to_copy = list_files_for_copy(source, destination_folder, if_exists_behavior=if_exists_behavior)
+    to_copy = sorted(list_files_for_copy(source, destination_folder, if_exists_behavior=if_exists_behavior))
     errors = []
     include_matcher = None
 
     if include_pattern:
-        include_pattern = re.sub(r"%0\d+d", r"(\\d+)", re.escape(include_pattern))
+        include_pattern = ffmpeg_pattern_matcher().sub(r"(\\d+)", re.escape(include_pattern))
         include_pattern = re.sub(r"#+", r"(\\d+)", include_pattern)
         include_pattern = include_pattern.replace(r"\*", r"\w*")
         include_matcher = re.compile(include_pattern)
@@ -331,7 +333,7 @@ def copy_folder(
     if copied_result is None:
         copied_result = []
 
-    for j, copy_files in enumerate(to_copy):
+    for j, copy_files in enumerate(sorted(to_copy, key=lambda x: x[0])):
         src_file, dest_file = copy_files
         if not include_matcher or include_matcher.match(os.path.basename(src_file)):
             logger("Copy %s \nprogress:%s" % (src_file, str(100 * (j + 1) / len(to_copy))))
@@ -534,7 +536,6 @@ def get_ffmpeg_sequence_pattern(frame_path):
     return frame_path
 
 
-
 def get_resolve_sequence_path(frame_path, first_frame, last_frame):
     """
     This function make a pattern from a image path which can be used by ffmpeg
@@ -559,7 +560,8 @@ def ffmpeg_sequence_pattern_to_regex(ffmpeg_pattern):
     Converts a ffmpeg sequence pattern into a regular expression
     Ex: frame.%04d.exr -> frame.[0-9]{4}.exr
     """
-    return re.sub(r"%0(\d)d", r"[0-9]{\1}", ffmpeg_pattern)
+    return ffmpeg_pattern_matcher().sub(r"[0-9]{\1}", ffmpeg_pattern)
+
 
 def get_sequence_glob_pattern(frame_path):
     matcher = seq_matcher()
@@ -594,6 +596,22 @@ def compute_frame_path(frame_pattern, frame_number):
     if '*' in frame_pattern:
         return frame_pattern.replace('*', frame_number)
     raise ValueError("Cannot compute frame {} in pattern {}".format(frame_number, frame_pattern))
+
+
+def find_frame_file(frame_pattern):
+    directory = os.path.dirname(frame_pattern)
+    if not os.path.isdir(directory):
+        return None
+
+    frame_pattern = os.path.basename(frame_pattern)
+    if '%0' in frame_pattern:
+        frame_pattern = ffmpeg_pattern_matcher().sub("*", frame_pattern)
+    if '#' in frame_pattern:
+        frame_pattern = re.sub(r'#+', "*", frame_pattern)
+    for item in os.listdir(directory):
+        if fnmatch.fnmatch(item, frame_pattern):
+            return os.path.join(directory, item)
+    return None
 
 
 def get_app_data_folder(subfolder=''):
@@ -749,9 +767,17 @@ def path_matcher():
 
     if not PATH_MATCHER:
         PATH_MATCHER = re.compile(r"((http)?[a-zA-Z]:([\\/]+)|\$)"  # disk or env variable C:/$(machin) or http
-                                  r"(\w[\w&=\-. \[\]]*[\\/]+)+"  # path parts loul/coucou
+                                  r"(\w[\w&=\-. \[\]~]*[\\/]+)+"  # path parts loul/coucou
                                   r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")  # filename VALID=coucou.txt
     return PATH_MATCHER
+
+
+def ffmpeg_pattern_matcher():
+    global FFMPEG_PATTERN_MATCHER
+
+    if not FFMPEG_PATTERN_MATCHER:
+        FFMPEG_PATTERN_MATCHER = re.compile(r"%0(\d+)d")
+    return FFMPEG_PATTERN_MATCHER
 
 
 def replace_path(text, replacement):

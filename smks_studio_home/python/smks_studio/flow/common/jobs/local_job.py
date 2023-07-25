@@ -57,6 +57,10 @@ import datetime
 import logging
 import os
 import subprocess
+import sys
+import json
+import getpass
+
 import time
 
 import kabaret.flow as flow
@@ -167,10 +171,13 @@ class LocalJob(SmksObject):
     user = flow.Param().ui(editable=False)
     status = flow.Param(WAIT_STATUS).ui(editable=False)
     progress = flow.Param(0).ui(editor='percent').ui(editable=False)
+    sub_progress = flow.Param(0).ui(editor="percent").ui(editable=False)
     message = flow.Param('').ui(editor='textarea', wrap=False).ui(editable=False)
+    sub_message = flow.Param('').ui(editor='textarea', wrap=False).ui(editable=False)
     warnings = flow.OrderedStringSetParam()
     host = flow.Param('').ui(editable=False)
     pid = flow.Param(0).ui(editable=False)
+    origin_pid = flow.Param(0).ui(hidden=True, editable=False)  # process which made the job
 
     notify_end = flow.BoolParam(True)
 
@@ -189,6 +196,16 @@ class LocalJob(SmksObject):
     def __init__(self, parent, name):
         super(LocalJob, self).__init__(parent, name)
         self._process = None
+
+    @classmethod
+    def default_subprocess_options(cls):
+        popen_kwargs = dict()
+        if sys.platform == "win32":
+            # This hides the console window if pythonw.exe is used
+            startupinfo = subprocess.STARTUPINFO()
+            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            popen_kwargs["startupinfo"] = startupinfo
+        return popen_kwargs
 
     def title(self):
         from smks_studio.utils.python.string import titlelized
@@ -213,10 +230,16 @@ class LocalJob(SmksObject):
         env_namespace = self.get_environment_namespace()
         logger.debug("Using environment namespace: {}".format(env_namespace))
 
-        env = self.root().project().get_environment(env_namespace)
+        environments = self.root().project().get_environment(env_namespace)
         env_dict = os.environ.copy()
-        if env:
-            env_dict = env.get_env(self, base_environment=env_dict)
+
+        if not isinstance(environments, list):
+            environments = [environments]
+
+        for env in environments:
+            if env:
+                env_dict = env.get_env(self, base_environment=env_dict)
+
         python_path = []
 
         python_dir = os.path.dirname(re.__file__)
@@ -324,25 +347,49 @@ class LocalJob(SmksObject):
         self.warnings.add(message, 0)
         self.message.set(message)
 
-    def set_progress(self, step, nb_step, message):
-        '''
-        This will be called by the worker to show the progression.
-        '''
+    def _update_progress(self):
         import getpass
         import json
 
+        self.root().session().publish(message=json.dumps(dict(
+            user=getpass.getuser(),
+            namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
+            content="{}\nprogress:{}".format(
+                self.message.get() + self.sub_message.get(),
+                self.progress.get() + self.sub_progress.get()
+            )
+        )))
+
+    def set_progress(self, step, nb_step, message):
+        """
+        This will be called by the worker to show the progression.
+        """
         if self.should_stop():
             raise AbortedError(self)
 
         self.status.set(self.WIP_STATUS)
-        self.message.set('%s/%s %s' % (step, nb_step, message))
+        self.message.set("{}/{} {}".format(step, nb_step, message))
         progress = (step * 100.0) / nb_step
         self.progress.set(progress)
         self.root().session().publish(message=json.dumps(dict(
             user=getpass.getuser(),
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
-            content="%s\nprogress:%r" % (message, progress)
+            content="%s\nprogress:%r" % (message, progress),
+            origin_pid=self.origin_pid.get()
         )))
+
+    def set_sub_progress(self, step, nb_step, message):
+        """
+        This will be called by the worker to show the sub progression.
+        """
+
+        if self.should_stop():
+            raise self.AbortedError(self)
+        self.status.set(self.WIP_STATUS)
+        self.sub_message.set("{}/{} {}".format(step, nb_step, message))
+        progress = (step * 100.0) / nb_step
+        self.sub_progress.set(progress)
+        self._update_progress()
 
     def watch_progress(self, worker, progression, message):
         """
@@ -400,7 +447,8 @@ class LocalJob(SmksObject):
         self.root().session().publish(message=json.dumps(dict(
             user=getpass.getuser(),
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
-            content="progress:100"
+            content="Job Ended\nprogress:100",
+            origin_pid=self.origin_pid.get()
         )))
 
         message = self.message.get().split('\nInternal', 1)
@@ -438,7 +486,9 @@ class LocalJob(SmksObject):
             user=getpass.getuser(),
             type=type,
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
-            content=content
+            content=content,
+            details="See {} for more information".format(self.get_log_filename()),
+            origin_pid=self.origin_pid.get()
         )))
         self._parent.touch()
 
@@ -462,6 +512,7 @@ class LocalJob(SmksObject):
         import time
 
         logger = logging.getLogger("kabaret.smks_studio.%s" % self.__class__.__name__)
+        self.origin_pid.set(os.getpid())
 
         shell = False
         if self.show_console.get():
@@ -472,15 +523,20 @@ class LocalJob(SmksObject):
         env_dict = self.get_environment_dict()
 
         logger.debug('### LocalJob Command Line ###\n' + subprocess.list2cmdline(command_args))
-        logger.info("Running local job...\nprogress:0")
+        logger.info("Running local job {}...\nprogress:0".format(os.path.basename(command_args[0])))
 
-        self._process = subprocess.Popen(command_args, shell=shell, env=env_dict)
+        process_kwargs = self.default_subprocess_options()
+        process_kwargs.update(dict(
+            shell=shell, env=env_dict
+        ))
+
+        self._process = subprocess.Popen(command_args, **process_kwargs)
         time.sleep(1.5)
 
         if self._process.poll() is not None:
             logger.info("Process %s ended\nprogress:100" % command_args[0])
             if self._process.returncode < 0 or self.status.get() == self.WAIT_STATUS:
-                logger.error("Process \"%s\" failed" % ' '.join(command_args))
+                logger.error("Process {} failed".format(command_args[0]))
 
         return self
 
@@ -723,6 +779,8 @@ class MayaLocalJob(LocalJob):
         import smks_studio.flow.common.jobs.worker.maya_worker as maya_worker
 
         env = self.root().project().get_environment(self.get_environment_namespace())
+        if isinstance(env, list):
+            env = env[0]
         command_args = [env.get_mayapy(), '-m', maya_worker.__name__, self.oid()]
         return self._create_process(command_args)
 
@@ -747,6 +805,10 @@ class NukeLocalJob(LocalJob):
         import smks_studio.flow.common.jobs.worker.nuke_worker as worker
 
         env = self.root().project().get_environment(self.get_environment_namespace())
+
+        if isinstance(env, list):
+            env = env[0]
+
         command_args = [env.get_editor(), '-V', '2', '-t',
                         os.path.abspath(worker.__file__).replace('\\', '/').replace('.pyc', '.py'), self.oid()]
 
@@ -770,6 +832,10 @@ class HoudiniLocalJob(LocalJob):
     def submit(self):
         import smks_studio.flow.common.jobs.worker.houdini_worker as worker
         env = self.root().project().get_environment(self.get_environment_namespace())
+
+        if isinstance(env, list):
+            env = env[0]
+
         command_args = [env.get_hython(), "-m", worker.__name__, self.oid()]
         return self._create_process(command_args)
 
