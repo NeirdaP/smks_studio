@@ -184,7 +184,10 @@ class NewSmksParamField(FlowField):
         """
         editor_type = self.ui_config.get('editor_type', None)
         editor_type = self.find_editor_type(editor_type)
-        self._editor = editor_type(self)
+        try:
+            self._editor = editor_type(self, self.ui_config)
+        except Exception as e:
+            self._editor = editor_type(self.treeWidget(), self.ui_config)
 
     def apply_edit(self):
         if self._editor.is_edited():
@@ -392,7 +395,7 @@ class SmksFlowForm(FlowForm):
                 if not group:
                     group = self.NO_GROUP
                 else:
-                    group = group.title()
+                    group = group
                 if group not in grouped_relations:
                     grouped_relations[group] = []
                 grouped_relations[group].append(relation)
