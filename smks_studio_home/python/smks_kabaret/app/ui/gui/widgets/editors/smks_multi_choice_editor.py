@@ -79,6 +79,7 @@ class SmksMultiChoiceEditor(QtWidgets.QWidget, Editor_Interface):
         self._header_layout.addLayout(self._actions_layout)
         self._header_layout.addSpacing(10)
         self._header_layout.addWidget(self._clear_button)
+        self._header_layout.addSpacing(2)
         self._header_layout.addWidget(self._all_button)
 
         self._layout.setSpacing(0)

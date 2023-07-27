@@ -679,7 +679,6 @@ class SendToProdTracker(ProdTrackerAction):
             else:
                 render = ""
 
-            input_color = "\tInput Color: {}".format(input_color)
             output_color = " Output Color: sRGB"  # for now, it is hardcoded
 
             date = time.strftime(
@@ -692,7 +691,7 @@ class SendToProdTracker(ProdTrackerAction):
                 fps=fps,
                 start_frame=start,
                 end_frame=start + duration - 1,
-                input_color=input_color,
+                input_color="\tInput Color: {}".format(input_color),
                 output_color=output_color
             )
             parameters["supa_burnin"] = burnin
