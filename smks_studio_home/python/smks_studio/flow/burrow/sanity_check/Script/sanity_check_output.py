@@ -14,6 +14,28 @@ All functions use by sanity check in Output category
 """
 
 
+def selected_objects(set_list, optional=False):
+    """
+    List all object in a specific set
+    """
+    if optional:
+        selection = cmds.ls(set_list.optional_sets, sets=True)
+    else:
+        selection = cmds.ls(set_list.mandatory_sets, sets=True)
+    return selection
+
+
+def content_list(selection, mode="shapes"):
+    """
+    Return the shape (or transform) in a specific set
+    """
+    shapes = utils.get_shapes(utils.list_set_content(selection))
+    if mode == "transforms":
+        return utils.get_shapes_transforms(shapes)
+    else:
+        return shapes
+
+
 def get_set_output_content(set_list, mode="shapes", optional=False):
     """
     Return all the objects or shapes that are present in the mandatory set output.
@@ -24,18 +46,10 @@ def get_set_output_content(set_list, mode="shapes", optional=False):
     Return:
         [State, error_msg or list]
     """
+    list_items = content_list(selected_objects(set_list, optional), mode)
 
-    selection_set = cmds.ls(set_list.mandatory_sets, sets=True)
-
-    if optional:
-        selection_set = cmds.ls(set_list.optional_sets, sets=True)
-
-    if selection_set:
-        shapes = utils.get_shapes(utils.list_set_content(selection_set))
-        if mode == "transforms":
-            return [State.VALID, utils.get_shapes_transforms(shapes)]
-        elif mode == "shapes":
-            return [State.VALID, shapes]
+    if list_items:
+        return [State.VALID, list_items]
     else:
         return [State.ERROR, "Set output is empty"]
 

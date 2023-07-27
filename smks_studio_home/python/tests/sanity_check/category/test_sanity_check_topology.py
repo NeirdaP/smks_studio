@@ -64,4 +64,26 @@ class TestSanityCheckTopology(CustomTestCase):
         result = ghost_shapes_fnc(self.SET_LIST, [])
         self.assertEqual(result[0], State.VALID, "OK")
 
+    def test_mesh_without_uv(self):
+        from smks_studio.flow.burrow.sanity_check.Script.sanity_check_topology import \
+            mesh_without_uv_fnc
+        create_simple_set_output()
+        result = mesh_without_uv_fnc(self.SET_LIST, [])
+        self.assertEqual(result[0], State.VALID, "OK")
 
+    def test_check_uv_bounds_uv(self):
+        from smks_studio.flow.burrow.sanity_check.Script.sanity_check_topology import \
+            check_uv_bounds_fnc
+        create_simple_set_output()
+        result = check_uv_bounds_fnc(self.SET_LIST, [])
+        self.assertEqual(result[0], State.WARNING, "Warning")
+
+    def test_overlapping_uv_uv(self):
+        from smks_studio.flow.burrow.sanity_check.Script.sanity_check_topology import \
+            overlapping_uv_fnc
+        result = overlapping_uv_fnc(self.SET_LIST, [])
+        self.assertEqual(result[0], State.ERROR, "empty set")
+
+        create_simple_set_output()
+        result = overlapping_uv_fnc(self.SET_LIST, [])
+        self.assertEqual(result[0], State.WARNING, "Warning")
