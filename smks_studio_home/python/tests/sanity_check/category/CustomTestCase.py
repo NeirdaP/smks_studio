@@ -4,14 +4,19 @@ Redefine TestCase
 from unittest import TestCase
 
 import unittest
+from unittest.mock import Mock
 
 
 class CustomTestCase(TestCase):
 
+    SET_LIST = Mock()
+    SET_LIST.mandatory_sets = ["test_output"]
+    SET_LIST.optional_sets = ["test_optional_group"]
+
     def run_all_test(self, title):
         """
-           Launch all test and return log
-           """
+       Launch all test and return log
+       """
         log = title + "\n"
         test_result = unittest.TestResult()
         suite = unittest.TestSuite()

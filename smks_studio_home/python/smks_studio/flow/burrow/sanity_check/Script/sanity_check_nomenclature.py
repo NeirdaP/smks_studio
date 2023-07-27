@@ -44,7 +44,7 @@ def homonyms_fnc(set_list):
             dict_result[item] = result
 
     if len(dict_result) == 0:
-        return [State.VALID, children, "There is no homonym in the set output."]
+        return [State.VALID, "There is no homonym in the set output."]
     else:
         result_log = "Check the '{set_output}' selection set.\n\n" \
                      "List of similar object name in the mandatory set :\n" \
