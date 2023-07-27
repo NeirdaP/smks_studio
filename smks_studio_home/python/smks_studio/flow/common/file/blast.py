@@ -125,7 +125,7 @@ class ColorChoice(flow.values.ChoiceValue):
 
 
 class JobSettingsGroup(dispatcher_submit.JobSettingsGroup):
-    pool = flow.Param(['SUPAFARM'], dispatcher_submit.PoolValue)
+    pool = flow.Param(['conversion'], dispatcher_submit.PoolValue)
     paused = flow.Param(False, dispatcher_submit.PausedValue).ui(editor='bool')
 
     def reset(self):

@@ -16,7 +16,6 @@ from .video import QuickTime
 
 # lib imports
 
-
 def _do_add_selection_to_set(name):
     import sys
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
@@ -792,9 +791,29 @@ class OpenLibraryBrowserAction(flow.Action):
 
 class MayaSupaSaveClientAction(SupaSaveClientAction):
 
+    make_thumbnail = flow.BoolParam(False).ui(tooltip="Take an auto snapshot from viewport")
+
     def _save_before_publish(self):
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
+        modifications = maya_utils.cmds.dgmodified() or []
+        if modifications and len(modifications) > 1:
+            maya_utils.save_scene()
+
+    def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        maya_utils.save_scene()
+
+        if button == self.CANCEL:
+            return
+
+        if self.make_thumbnail.get():
+            scene_path = maya_utils.current_scene_path()
+            thumbnail_file = os.path.join(
+                os.path.dirname(scene_path),
+                ".thumbnail", os.path.basename(scene_path)
+            )
+            thumbnail_file = maya_utils.take_snapshot(thumbnail_file)
+            self._task.set_thumbnail(thumbnail_file)
+        return super(MayaSupaSaveClientAction, self).run(button)
 
 
 class SetStatusToWipAction(SmksAction):
@@ -808,6 +827,74 @@ class SetStatusToWipAction(SmksAction):
         if button == self.CANCEL:
             return
         self._context.status.set(self.root().project().admin.task_statuses.work_in_progress.get().upper())
+
+
+class SanityChecksAction(SmksAction):
+    ICON = "report"
+    _context = flow.Parent()
+    _work = flow.Parent(2)
+    _task = flow.Parent(4)
+
+    def __init__(self, parent, name):
+        super(SanityChecksAction, self).__init__(parent, name)
+        self.maya_window = None
+        self.to_check = None
+        self.set_list = None
+        self.sanity_ui = None
+
+    def reset(self):
+        self.set_list.delete_all_list()
+        self.sanity_ui.reset()
+
+    def check(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        with utils.temporary_context():
+            self.sanity_ui.check()
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
+        from smks_studio.flow.common.action import sanity_check_model as SCModel
+        from smks_studio.flow.common.action import sanity_check_view as SCView
+
+        self.maya_window = find_main_window()
+        self.to_check = SCModel.filtered_check_list(self._work.get_sanity_check())
+        self.set_list = SCModel.SetList(self._work.mandatory_sets(),
+                                        self._work.optional_sets(),
+                                        self._work.root_group(),
+                                        self._task.inputs.mapped_items(),
+                                        self._work.get_task().name())
+
+        self.sanity_ui = SCView.SanityUI(self.to_check, self.set_list, self.maya_window)
+        self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
+        self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
+        self.sanity_ui.run_checks.clicked.connect(self.check)
+        self.sanity_ui.reset_checks.clicked.connect(self.reset)
+
+        self.sanity_ui.refresh_log()
+        self.sanity_ui.show()
+
+
+class ShapeRenamer(SmksAction):
+    ICON = "shaper"
+
+    def run(self, button):
+        import sys
+        script_path = "T:/TOOLZ/SCRIPT/Maya/MAYA_2022/shapes_renamer/_script/"
+        sys.path.append(script_path)
+
+        import shapes_renamer_V01
+        shapes_renamer_V01.shapes_renamer()
+
+
+class AnimShaderMaker(SmksAction):
+
+    def run(self, button):
+        import sys
+        script_path = r"T:\TOOLZ\SCRIPT\Maya\MAYA_2022\anim_shader_maker\script"
+        sys.path.append(script_path)
+
+        import anim_shader_maker_V03
+        anim_shader_maker_V03.anim_shader_maker()
 
 
 class SanityChecksShadingAction(SmksAction):
@@ -841,7 +928,6 @@ class SanityChecksFacialAction(SmksAction):
 
 
 class SanityChecksModAction(SmksAction):
-    ICON = "safety_helmet"
     _context = flow.Parent()
 
     def run(self, button):
@@ -862,14 +948,26 @@ class UpdateInputsAction(SmksAction):
         return True
 
     def run(self, button):
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         import logging
 
         if button == self.CANCEL:
             return
 
         logger = logging.getLogger("kabaret.smks_studio.maya")
-
+        asset_actor_inputs = {}
+        inputs = self._task.inputs
+        for ipt in inputs.mapped_items():
+            if isinstance(ipt, AssetActorInput):
+                asset_actor_inputs[ipt.name()] = ipt.actor.get_actor_type()
         self._work.pre_build_work()
+        for ipt in inputs.mapped_items():
+            if isinstance(ipt, AssetActorInput):
+                actor_type = asset_actor_inputs.get(ipt.name())
+                if not actor_type:
+                    continue
+                ipt.actor.set_actor_type(actor_type)
+
         self._work.update(only_missing=True)
 
         logger.info("Update Ended")
@@ -886,7 +984,10 @@ class MayaContext(SmksObject):
     # init_settings = flow.Child(InitMayaSettings)
     library = flow.Child(MayaLibraryView).ui(hidden=True)
     # open_library = flow.Child(OpenLibraryBrowserAction)
-    supa_save = flow.Child(MayaSupaSaveClientAction)
+
+    with flow.group("Publish"):
+        sanity_checks = flow.Child(SanityChecksAction)
+        supa_save = flow.Child(MayaSupaSaveClientAction)
 
     def get_child_relative_oid(self, relation):
         if relation is MayaContext.status:
@@ -966,7 +1067,9 @@ class MayaContext(SmksObject):
 
 
 class MayaWorkContext(MayaContext):
-    update_inputs = flow.Child(UpdateInputsAction)
+
+    with flow.group("Inputs"):
+        update_inputs = flow.Child(UpdateInputsAction)
 
 
 class AddToSelectionSetAction(SmksAction):

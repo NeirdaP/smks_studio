@@ -31,7 +31,7 @@ from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .ingest import IngestTask
 from .shading import BlenderShadingTask, MayaShadingTask, MayaRenderActor
 from .mod import ModTask
-from .role import AssetRoleValue, tooltip as role_tooltip
+from .role import AssetRoleValue
 from .rig import RigTask, FacialTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
 from .groom import GroomAssetTask
 from .texturing import TexturingTask
@@ -243,7 +243,7 @@ class Asset(EntityWithMontage):
     ingest = flow.Child(IngestAction).ui(hidden=True)
     status = flow.Param("").ui(hidden=True)
     pack = flow.Param("").ui(hidden=True)
-    role = flow.Param("", AssetRoleValue).ui(tooltip=role_tooltip)
+    role = flow.Param("", AssetRoleValue)  # type: AssetRoleValue
 
     sources = flow.Child(AssetSourcesFolder)
     montage = flow.Child(AssetMontage).ui(hidden=True)
@@ -492,23 +492,10 @@ class Asset(EntityWithMontage):
     def get_settings_dict(self):
         return self._assets.get_settings().as_dict()
 
-    def get_turn_frames_from_role(self):
-        """Return the turn duration in frames from the Asset role"""
-        return getattr(self.root().project().settings.asset.roles, self.role.get()).turn_frames
-
-    def get_turn_duration(self):
+    def get_turn_frames_count(self):
         """Return the turn total duration based on asset type"""
-        project = self.root().project()
-        duration_settings = project.settings.asset.turn.duration
-        asset_type = self.ASSET_TYPE.lower()
-
-        if hasattr(duration_settings, asset_type):
-            return getattr(duration_settings, asset_type)
-
-        return duration_settings.default
-
-    def get_turn_step(self):
-        return int(self.get_turn_duration().get() / self.get_turn_frames_from_role().get())
+        settings = self.role.get_role_settings()
+        return settings.turn_frames_count.get()
 
     def get_render_actor(self):
         shading_task = self.get_task_of_type(MayaShadingTask, create=True)
@@ -868,16 +855,18 @@ class AddAsset(AddTask):
                                                                                   "and links it to the "
                                                                                   "corresponding asset in kabaret")
 
-    role = indexed_relation(flow.Param("", AssetRoleValue), 4).ui(tooltip=role_tooltip)
+    role = indexed_relation(flow.Param("", AssetRoleValue), 4).ui(
+        tooltip=AssetsSettings.__doc__
+    )
 
     def _add_task(self, connect_to_prod_tracker=False):
-        asset = super()._add_task(connect_to_prod_tracker)
+        asset = super(AddAsset, self)._add_task(connect_to_prod_tracker)
         if asset is not None:
             asset.role.set(self.role.get())
         return asset
 
     def _connect_task_to_prod_tracker(self, asset):
-        super()._connect_task_to_prod_tracker(asset)
+        super(AddAsset, self)._connect_task_to_prod_tracker(asset)
         asset.change_pack(self.pack.get())
 
 
