@@ -4,10 +4,14 @@ Nuke Work classes
 import os
 import contextlib
 import os
+import shutil
+import tempfile
+import time
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksRelative
+from smks_kabaret.flow import SmksRelative, SmksAction
+from smks_kabaret.utils import copy_child, copy_param
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
 from smks_studio.flow.common.dispatcher import submit as dispatcher_submit
@@ -15,7 +19,7 @@ from smks_studio.flow.common.file.nuke import NukeScript
 from smks_studio.flow.common.jobs.local_job import NukeLocalJob
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 from smks_studio.flow.common.settings.project_settings import CompExtensionValue
-from smks_studio.flow.supa_nexus.dpa.file.work_file import Work, InitializeAction
+from smks_studio.flow.supa_nexus.dpa.file.work_file import Work, InitializeWorkAction
 from smks_studio.utils.flow_utils import ActionMirror
 
 
@@ -45,11 +49,9 @@ class FakeNukeWorker(FakeWorker):
     pass
 
 
-class UpdateNukeRenderNodeNamesAction(flow.Action):
+class UpdateNukeRenderNodeNamesAction(SmksAction):
+    ICON = "update"
     _node_names_value = flow.Parent()
-
-    def needs_dialog(self):
-        return False
 
     def run(self, button):
         self._node_names_value.update_choices()
@@ -88,13 +90,12 @@ class AddNukeRenderNodeNameAction(flow.Action):
 
 
 class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
+    DEFAULT_EDITOR = "smks_multichoice"
     STRICT_CHOICES = False
 
     _work = flow.Parent(4)
 
-    update_list = flow.Child(UpdateNukeRenderNodeNamesAction)
-    reset_list = flow.Child(ResetNukeRenderNodeNamesAction).ui(label='Use Default')
-    add_node_name = flow.Child(AddNukeRenderNodeNameAction)
+    update_list = flow.Child(UpdateNukeRenderNodeNamesAction).ui(label="", tooltip="Update Write nodes from Nuke file")
 
     @classmethod
     def get_default(cls):
@@ -103,25 +104,26 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
     def __init__(self, *args, **kwargs):
         super(NukeRenderNodeNamesSettingsValue, self).__init__(*args, **kwargs)
         self._choices = None
+        self._last_update = 0
 
     def reset(self):
         self.set([])
 
-    def get(self):
-        value = super(NukeRenderNodeNamesSettingsValue, self).get()
-        if not value:
-            return self.choices()
-        return value
-
     def choices(self):
-        if self._choices is None:
-            self.update_choices()
+        self.update_choices()
         return self._choices
 
     def update_choices(self):
+        from smks_studio.utils.file import file_modification_date
+
         script = self._work.file_path()
+        if file_modification_date(script) < self._last_update:
+            return
+        self._last_update = time.time()
         if os.path.isfile(script):
-            with open(script, 'rb') as fh:
+            script_tmp = os.path.join(tempfile.gettempdir(), os.path.basename(script))
+            shutil.copy(script, script_tmp)  # I don't know why but the file is not always readable from nuke
+            with open(script_tmp, 'rb') as fh:
                 lines = fh.readlines()
             names = []
             store = False
@@ -136,6 +138,7 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
                         names.append(stripped.split(' ', 1)[-1].strip())
                     store = False
             self._choices = names
+            os.remove(script_tmp)
         else:
             self._choices = []
         self.touch()
@@ -155,16 +158,23 @@ class NukeRenderSettingsGroup(dispatcher_submit.DispatcherSettingsGroup):
         self.render_node_names.set(NukeRenderNodeNamesSettingsValue.get_default())
         self.all_in_one.set(False)
 
+    def check_parameters(self):
+        if not self.render_node_names.get():
+            raise RuntimeError("Please select at least one Render Node")
+
     def default_namespace(self):
         return "render"
 
 
 class NukeJobSettingsGroup(dispatcher_submit.JobSettingsGroup):
-    pool = flow.Param(['NUKE'], dispatcher_submit.PoolValue)
+    pool = copy_param(
+        dispatcher_submit.JobSettingsGroup.pool,
+        default_value=["nuke"]
+    )
     paused = flow.Param(False, dispatcher_submit.PausedValue).ui(editor="bool")
     
     def __init__(self, parent, name):
-        super().__init__(parent, name)
+        super(NukeJobSettingsGroup, self).__init__(parent, name)
         if self.pool.get() == "NONE" or self.pool.get() == "":
             self.pool.set("NUKE")
 
@@ -223,7 +233,7 @@ You can change the following Job parameters:
     """
 
     job_settings = flow.Child(NukeJobSettingsGroup)
-    render_settings = flow.Child(NukeRenderSettingsGroup)
+    render_settings = flow.Child(NukeRenderSettingsGroup).ui(expanded=True)
 
     sequence_settings = flow.Child(CompSequenceSettings)
     image_settings = flow.Child(ImageSettingsGroup)
@@ -232,7 +242,7 @@ You can change the following Job parameters:
         return self._dispatcher_group.render.shot
 
     def get_montage(self):
-        return self.get_shot().montage
+        return self.get_shot().get_montage()
 
     @contextlib.contextmanager
     def configure_draft(self):
@@ -270,7 +280,7 @@ class CompDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         return ""
 
     def get_job_path(self):
-        shot = self.get_shot()
+        shot = self.get_entity()
         return [
             shot.get_film().name(),
             shot.get_sequence().name(),
@@ -392,7 +402,7 @@ class TemplatesChoices(SmksMultiChoice):
         return [self._choices[template] for template in self.get()]
 
 
-class InitializeNukeAction(InitializeAction):
+class InitializeNukeAction(InitializeWorkAction):
     _task = flow.Parent(3)
 
     templates = flow.Param([], TemplatesChoices).ui(hidden=True)  # Maybe we need to implement it in another way
@@ -424,6 +434,19 @@ class NukeWork(Work):
 
     def get_nuke_context(self):
         return self.tools
+
+    def on_nuke_load(self):
+        """
+        Override this function to add start behavior when opening Maya
+        """
+        self._apply_open_hooks(work=self)
+
+    def on_nuke_save(self):
+        """
+        Override this function to add start behavior when opening Maya
+        """
+        print(self)
+        self._apply_save_hooks(work=self)
 
     def set_ocio_config(self, worker, nuke, image_settings):
         color_config = image_settings.get("ocio_config_file")
@@ -459,6 +482,7 @@ class NukeWork(Work):
 
     def on_validate(self, file):
         super(NukeWork, self).on_validate(file)
+        time.sleep(2)  # wait for script to be readable
         return dict(next_action=self.dispatcher.submit.oid())
 
     def pre_build_work(self):
@@ -514,11 +538,6 @@ class NukeWork(Work):
         y = backdrop.ypos() + backdrop['bdheight'].getValue() + margins[1]
         return x, y
 
-    def on_nuke_load(self):
-        """
-        Call by NukeContextTools
-        """
-        pass
 
     def get_image_settings(self):
         print(self._asset, self._asset.get_settings(), self._asset.get_settings().image)

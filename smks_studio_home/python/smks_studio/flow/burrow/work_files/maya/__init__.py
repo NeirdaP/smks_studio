@@ -199,8 +199,12 @@ class MayaContextForRevision(MayaContext):
 
     _revision = flow.Parent()
 
+    supa_save = flow.Child(flow.Action).ui(hidden=True)
     revision_date = flow.Computed().ui(editor="label", label="")
     use_this_version_as_work = flow.Child(TaskUseCurrentSceneAsWorkAction)
+
+    def get_edited_object(self):
+        return self._revision._file
 
     def compute_child_value(self, child_value):
         import time
@@ -216,7 +220,6 @@ class MayaContextForRevision(MayaContext):
 
 
 class ShotMayaVersionHistoryEntry(VersionHistoryEntry):
-
     _file = flow.Parent(3)
     _maya_context = flow.Child(MayaContextForRevision)
 
@@ -274,8 +277,13 @@ class MayaWork(Work):
     def get_environment_namespace(self):
         return self._task.get_environment_namespace()
 
-    with flow.group("Special"):
-        repath_jobs = flow.Child(RepathTexturesGroup)
+    @classmethod
+    def get_main_output_set_name_from_asset(cls, asset_name):
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
+        return "{}{}".format(asset_name, MayaModAlembic.SET_SUFFIX)
+
+    def get_main_output_set_name(self):
+        return self.get_main_output_set_name_from_asset(self._task.get_entity().name())
 
     def _injection_provider(self, slot_name, default_type):
         return _MayaWorkScene
@@ -284,7 +292,13 @@ class MayaWork(Work):
         """
         Override this function to add start behavior when opening Maya
         """
-        print("No custom load for type {}".format(self.__class__.__name__))
+        self._apply_open_hooks(work=self)
+
+    def on_maya_save(self):
+        """
+        Override this function to add start behavior when opening Maya
+        """
+        self._apply_save_hooks(work=self)
 
     def get_context_node(self):
         return self._maya_context
@@ -483,7 +497,8 @@ class MayaWork(Work):
             if isinstance(product, (MayaSetActorAnimBaked, MayaSetActorGPUBaked)):
                 set_baked = product._parent
                 set_asset = product._parent.asset_from.get()
-                group = ("ASSETS", set_asset.ASSET_SHORT_TYPE, set_asset.name(), "{}_grp".format(set_baked.namespace.get()))
+                group = (
+                "ASSETS", set_asset.ASSET_SHORT_TYPE, set_asset.name(), "{}_grp".format(set_baked.namespace.get()))
             elif isinstance(product, AssetRef):
                 return self.make_parent_object_from_actor_input(product.ref.get())
             else:
@@ -542,7 +557,6 @@ class MayaWork(Work):
                     )
                     new_objects = cmds.ls(new_nodes)
                     if ext in ('.abc', '.fbx'):
-
                         maya_utils.apply_pipeline_scale(new_objects, ext,
                                                         input.export_origin.get(),
                                                         input.scale_info.get())
@@ -601,6 +615,7 @@ class MayaWork(Work):
         :return:
         """
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.utils.file import file_size
 
         super(MayaWork, self).build(job, worker)
 
@@ -629,17 +644,30 @@ class MayaWork(Work):
 
         self.file.dependencies.clear()
         errors = []
+        warnings = []
         for i, input in enumerate(self._task.inputs.mapped_items()):
             worker.set_progress(1 + i, max, 'Ingest input {}'.format(input.name()))
+            path = input.get_direct_read_path()
             try:
                 self._ingest_input(worker, source_path, input, is_update)
             except Exception as e:
                 import traceback
                 traceback.print_exc()
+                if not path or not os.path.exists(path) or file_size(path) < 100:
+                    warnings.append(
+                        (input.name(), "The input {} is invalid".format(os.path.basename(path)))
+                    )
+                    continue
                 errors.append((input.name(), e, traceback.format_exc()))
-
+        if warnings:
+            warning = "\n".join(
+                "Warning when handling {}: {}".format(name, str(w)) for (name, w) in warnings
+            )
+            worker.warning(warning)
         if errors:
-            error = "\n".join("Error when handling {}: {}".format(name, str(error)) for (name, error, _) in errors)
+            error = "\n".join(
+                "Error when handling {}: {}".format(name, str(e)) for (name, e, _) in errors
+            )
             raise RuntimeError(error)
 
         self.file.dependencies.lock.set(True)
@@ -654,6 +682,44 @@ class MayaWork(Work):
 
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()
+
+    def get_sanity_check(self):
+        """
+        List of all sanity check
+        """
+        return ["Sets Output",
+                "Sets Output Content",
+                "Bake Output Content",
+                "Homonyms",
+                "Shapes Names",
+                "Root Group",
+                # "Hierarchy",
+                "Triangles",
+                "Ngons",
+                "Stars",
+                "Intermediate Shapes",
+                # "Ghost Shapes",
+                "UVs Exists",
+                "UVs Cross UDIM",
+                "Overlapping UV",
+                # "Controllers",
+                "Rotate Order",
+                "Reference Mod"]
+
+    def mandatory_sets(self):
+        """
+        Return mandatory set name
+        """
+        pass
+
+    def optional_sets(self):
+        """
+        Return optional set name
+        """
+        pass
+
+    def root_group(self):
+        return ""
 
 
 class MayaBinaryWork(MayaWork):

@@ -1,16 +1,12 @@
+import functools
 import logging
 
-from qtpy import QtWidgets, QtCore
+from qtpy import QtWidgets, QtCore, QtGui
 
 from kabaret.app.ui.gui.widgets.editors import editor_factory
 from kabaret.app.ui.gui.widgets.main_window import MainWindowManager, MainWindow
 from kabaret.app.ui.gui.styles import StylesManager
-
-from .editors.path_editor import PathEditor
-from .editors.smks_choice_editor import SmksChoiceEditor
-from .editors.smks_bool_editor import SmksBoolEditor
-from .editors.smks_python_value_editor import SmksPythonValueEditor
-from .editors.select_editor import SelectEditor
+from kabaret.app.session import KabaretSession
 
 from .subtitlebar import SmksTitleBar
 
@@ -22,6 +18,8 @@ class EmptyWidget(QtWidgets.QWidget):
 
 
 class SmksMainWindow(MainWindow):
+
+    window_closed = QtCore.Signal()
 
     def __init__(self, parent=None):
         super(MainWindow, self).__init__(parent)
@@ -35,6 +33,10 @@ class SmksMainWindow(MainWindow):
         self.setStatusBar(self._status_bar)
         self.setAttribute(QtCore.Qt.WA_QuitOnClose)
         # self._middle_space.setVisible(False)
+
+    def closeEvent(self, event):
+        super(SmksMainWindow, self).closeEvent(event)
+        self.window_closed.emit()
 
     def resizeEvent(self, event):
         super(MainWindow, self).resizeEvent(event)
@@ -61,6 +63,18 @@ class SmksWindowManager(MainWindowManager):
         return manager
 
     def __init__(self, session, main_window, embed_mode=False):
+        """
+        :param KabaretSession session:
+        :param SmksMainWindow main_window:
+        :param bool embed_mode:
+        """
+        from .editors.path_editor import PathEditor
+        from .editors.smks_choice_editor import SmksChoiceEditor
+        from .editors.smks_multi_choice_editor import SmksMultiChoiceEditor
+        from .editors.smks_bool_editor import SmksBoolEditor
+        from .editors.smks_python_value_editor import SmksPythonValueEditor
+        from .editors.select_editor import SelectEditor
+
         super(SmksWindowManager, self).__init__(session, main_window, embed_mode)
         self._tbs = []
 
@@ -76,10 +90,12 @@ class SmksWindowManager(MainWindowManager):
         self.dialogs = dict()
         self.progress_dialog = None
         self._messages = []
+        self.main_window = main_window  # type: SmksMainWindow
 
         editor_factory().register_editor_type(SmksPythonValueEditor)
         editor_factory().register_editor_type(PathEditor)
         editor_factory().register_editor_type(SmksChoiceEditor)
+        editor_factory().register_editor_type(SmksMultiChoiceEditor)
         editor_factory().register_editor_type(SmksBoolEditor)
         editor_factory().register_editor_type(SelectEditor)
 
@@ -92,10 +108,10 @@ class SmksWindowManager(MainWindowManager):
         return dock
 
     def make_message_box(self):
-        from qt_utils.message_box import MessageBox
+        from qt_utils.message_box import SmksMessageBox
 
-        dialog = MessageBox(self.main_window)
-        dialog.setStandardButtons(QtWidgets.QMessageBox.Ok)
+        dialog = SmksMessageBox(self.main_window)
+        dialog.setStandardButtons(QtWidgets.QMessageBox.Close)
         StylesManager.get().apply_default_style(dialog)
         return dialog
 
@@ -112,12 +128,15 @@ class SmksWindowManager(MainWindowManager):
 
         QtWidgets.QApplication.instance().processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
 
-    def message_box(self, msg, detail=None, progress=None, info_level=None, id="0"):
-        self._messages.append((msg, detail, progress, info_level, id))
+    def message_box(self, msg, detail=None, progress=None, info_level=None, id="0", action_oids=None):
+        action_oids = [] if action_oids is None else action_oids
+        self._messages.append((msg, detail, progress, info_level, id, action_oids))
 
-    def _message_box(self, msg, detail=None, progress=None, info_level=None, id="0"):
-        from qtpy import QtWidgets
-        icon = self.level_to_icon[info_level]
+    def _message_box(self, msg, detail=None, progress=None, info_level=None, id="0", action_oids=None):
+        from smks_kabaret.app.ui.gui.widgets.flow.flow_view import SmksFlowView
+        from smks_kabaret.app.ui.utils import _get_icon
+
+        action_oids = [] if action_oids is None else action_oids
 
         if progress is not None:
             self.update_progress(id, int(progress), msg)
@@ -134,8 +153,30 @@ class SmksWindowManager(MainWindowManager):
             if detail:
                 dialog.addDetailedText(detail)
             dialog.addText(msg)
+            icon = max(dialog.getIcon(), self.level_to_icon.get(info_level, 0))
             if icon:
                 dialog.setIcon(icon)
+
+            dialog.activateCopyMessages()
+
+        target_view = self.session.find_view(SmksFlowView.view_type_name())  # type: SmksFlowView
+
+        if target_view:
+            for oid in action_oids:
+                ui = self.session.cmds.Flow.get_object_ui(oid)
+                print(oid, ui)
+                action = QtWidgets.QAction(text=oid.rsplit('/', 1)[-1])
+                icon = ui.get("icon")
+
+                if icon:
+                    if isinstance(icon, str):
+                        icon = _get_icon(icon, "icons.flow", dialog)
+                    else:
+                        icon = _get_icon(icon[1], icon[0], dialog)
+                    action.setIcon(icon)
+                action.triggered.connect(functools.partial(target_view.flow_page.show_action_dialog, oid))
+                dialog.addAction(action)
+                dialog.update_buttons()
 
         if self.progress_dialog and self.dialogs:
             self.progress_dialog.move(self.progress_dialog.x(), self.main_window.y()+50)
@@ -146,7 +187,18 @@ class SmksWindowManager(MainWindowManager):
         dialog.raise_()
         return dialog
 
+    def clean(self):
+        for dialog_id in list(self.dialogs):
+            dialog = self.dialogs[dialog_id]
+            if not dialog.isVisible():
+                dialog.deleteLater()
+                del self.dialogs[dialog_id]
+        if self.progress_dialog and not self.progress_dialog.isVisible():
+            self.progress_dialog.deleteLater()
+            self.progress_dialog = None
+
     def show_messages(self):
         for message_args in self._messages:
             self._message_box(*message_args)
+        self.clean()
         self._messages = []

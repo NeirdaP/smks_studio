@@ -72,8 +72,9 @@ class HoudiniProduct(Product):
         worker.set_progress(2, STEPS, "Processing Scene.")
         self._process_scene(job, worker)
 
-        worker.set_progress(1, STEPS, "Apply Hooks.")
-        self._apply_hooks(job, worker)
+        worker.set_progress(2.5, STEPS, "Apply Hooks.")
+        self._apply_hooks()
+
         worker.set_progress(3, STEPS, "Publishing Scene.")
         houdini_utils.save_file(product_file, worker.message)
         if job.do_publish.get():

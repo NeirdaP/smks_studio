@@ -97,7 +97,11 @@ class JobStatusSoundPlayer(QMediaPlayer):
                     "error": [sound_paths])
         """
         status_sounds = defaultdict(list)
-        theme_folder = self.toolbar.get_theme_folder_path()
+        if self.toolbar:
+            theme_folder = self.toolbar.get_theme_folder_path()
+        else:
+            theme_folder = os.path.join(os.path.dirname(sounds.__file__), "kabaret")
+
         logger = logging.getLogger("kabaret.smks_studio")
 
         for status in (self.VALID, self.WARNING, self.ERROR):

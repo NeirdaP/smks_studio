@@ -11,7 +11,7 @@ from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
-from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, SanityChecksFacialAction
+from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, SanityChecksFacialAction, ShapeRenamer
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
@@ -300,6 +300,7 @@ class RigTaskTracker(TaskTracker):
 class RigTask(AssetProductTask):
     TYPENAME = 'Rig'
     TASK_SHORT_TYPE = "RIG"
+    DEFAULT_ENV = "Anim"
     ICON = 'rig'
     task_tracker = indexed_relation(flow.Child(RigTaskTracker), 1)
 
@@ -316,9 +317,6 @@ class RigTask(AssetProductTask):
             MayaAnimActor, MayaGeoActor,
             MayaLayoutActor, MayaGPUActor
         ]
-
-    def get_environment_namespace(self):
-        return "Anim"
 
     def available_work_types(self):
         return [MayaRigWork]
@@ -382,16 +380,39 @@ class RigTask(AssetProductTask):
 
 class MayaFacialContext(MayaRigContext):
     sanity_checks_facial = flow.Child(SanityChecksFacialAction)
-
+    shape_renamer = flow.Child(ShapeRenamer)
 
 class MayaFacialWork(MayaRigWork):
     TYPENAME = 'Facial'
     _maya_context = flow.Child(MayaFacialContext)
 
+    def get_sanity_check(self):
+        """
+        List of all sanity check for Facial
+        """
+        return ["Sets Output",
+                "Homonyms"]
+
+    def mandatory_sets(self):
+        """
+        Return mandatory set name for Rig
+        """
+        return [self.asset.get_bake_output_set_name()]
+
+    def optional_sets(self):
+        """
+        Return optional set name for Rig
+        """
+        return [self.asset.get_posing_output_set_name(), self.asset.get_additional_output_set_name()]
+
+    def root_group(self):
+        return "rig_root_grp"
+
 
 class FacialTask(AssetProductTask):
     TYPENAME = 'Facial'
     TASK_SHORT_TYPE = 'FAC'
+    DEFAULT_ENV = "Anim"
     ICON = 'facial'
 
     @classmethod
@@ -402,9 +423,6 @@ class FacialTask(AssetProductTask):
         return [
             MayaAnimActor, MayaGeoActor, MayaLayoutActor, MayaGPUActor
         ]
-
-    def get_environment_namespace(self):
-        return "Anim"
 
     def available_work_types(self):
         return [MayaFacialWork]
@@ -558,6 +576,19 @@ class MayaLayoutActor(MayaActor):
 class MayaAnimActor(MayaActor):
     TYPENAME = "ActorAnim"
 
+    def pre_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        main_source = self.main_source.get()
+
+        job.set_progress(0, 100, "Initialize")
+
+        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager = worker.message)
+
+        if main_source:
+            utils.import_file(main_source.get_direct_read_path())
+            self.retrieve_shader()
+
+        super(MayaAnimActor, self).pre_configure_scene(job, worker)
 
 class MayaGPUActor(MayaActor):
     """
@@ -710,6 +741,7 @@ class MayaGPUCacheActor(MayaActor):
         worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene('', self.get_maya_settings(), worker.message)
         maya_utils.import_file(source.get_direct_read_path())
+        self.retrieve_shader()
         self.pre_configure_scene(job, worker)
         self.post_configure_scene(job, worker)
         worker.set_progress(1, 2, 'Baking Scene.')
