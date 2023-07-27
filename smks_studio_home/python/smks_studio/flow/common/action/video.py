@@ -1758,6 +1758,7 @@ class ConvertVideoAction(EditAction):
 
         duration = None
         frame_rate = self.parameters.get_parameters()['frame_rate']
+        output_file = ""
 
         while True:
             line = popen.stdout.readline()
@@ -1773,8 +1774,12 @@ class ConvertVideoAction(EditAction):
                 frame = re.findall('\d+', line)
                 logger.info("Conversion in progress...\nprogress:%s" % (int(frame[0]) / (duration * frame_rate) * 100))
 
+            if line.startswith('Output #0'):
+                output_file = line.split(' ')[4].strip(':\'')
+
         popen.wait()
         logger.info("Conversion in progress...\nprogress:100")
+        logger.info("Conversion done!\nGenerated file: {}".format(output_file))
 
     def run(self, button):
 
