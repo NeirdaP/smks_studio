@@ -517,7 +517,7 @@ class AssignedTasks(SmksDynamicMap):
         return ['Title', 'Type', 'Status']
 
     def _fill_row_cells(self, row, item):
-        from .task import Task
+        from smks_studio.flow.common.task import Task
         if isinstance(item, Task):
             row.update(dict(
                 Title=item.title(),
