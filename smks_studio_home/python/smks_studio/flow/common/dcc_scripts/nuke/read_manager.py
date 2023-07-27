@@ -406,6 +406,7 @@ class Delegate(QtWidgets.QStyledItemDelegate):
 
     def eventFilter(self, obj, event):
         if event.type() == QtCore.QEvent.KeyPress:
+            # https://stackoverflow.com/questions/25637171/qt-key-pressevent-enter
             if event.key() == QtCore.Qt.Key_Return or event.key() == QtCore.Qt.Key_Enter:
                 self.parent.itemChanged.emit(self.parent.itemFromIndex(self.index), self.index.column())
         return super().eventFilter(obj, event)
