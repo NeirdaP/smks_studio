@@ -472,7 +472,7 @@ class SendToProdTracker(ProdTrackerAction):
     FILL_MISSING_FRAMES = True
     DEFAULT_MESSAGE = "Do you want to send a preview to the production tracker ?"
 
-    _product = flow.Parent()  # type: FolderProduct
+    _product = flow.Parent()  # type: 'RenderProduct'
     _task = flow.Parent(3)  # type: ProductTask
     _tasks = flow.Parent(4)
 
@@ -576,8 +576,7 @@ class SendToProdTracker(ProdTrackerAction):
         import json
         import tempfile
         from smks_studio.utils.file import copy_file
-        from time import strftime
-        from time import gmtime
+        from smks_studio.flow.common.file.image import ImageConverter
 
         render_folder = self.get_render_folder()
         logger = logging.getLogger("kabaret.smks_studio.images")
@@ -636,6 +635,18 @@ class SendToProdTracker(ProdTrackerAction):
         if not parameters.get("resolution", (0, 0))[0]:
             parameters["resolution"] = self.get_resolution()
 
+        try:
+            input_color = self._product.get_color_space()
+        except (AttributeError, NotImplementedError):
+            input_color = ""
+
+        if not input_color:
+            try:
+                input_color = ImageConverter.get_color_space(first_frame)
+            except Exception as e:
+                self.logger.debug(e)
+                input_color = "sRGB"
+
         if supa_burnin:
             logger.info("Generating Burn'in\nprogress:15")
 
@@ -668,14 +679,6 @@ class SendToProdTracker(ProdTrackerAction):
             else:
                 render = ""
 
-            try:
-                from smks_studio.flow.common.file.image import ImageConverter
-                input_color = ImageConverter.get_color_space(first_frame)
-            except Exception as e:
-                self.logger.debug(e)
-                input_color = "\tInput Color: sRGB"
-            else:
-                input_color = "\tInput Color: {}".format(input_color)
             output_color = " Output Color: sRGB"  # for now, it is hardcoded
 
             date = time.strftime(
@@ -688,7 +691,7 @@ class SendToProdTracker(ProdTrackerAction):
                 fps=fps,
                 start_frame=start,
                 end_frame=start + duration - 1,
-                input_color=input_color,
+                input_color="\tInput Color: {}".format(input_color),
                 output_color=output_color
             )
             parameters["supa_burnin"] = burnin
@@ -696,6 +699,7 @@ class SendToProdTracker(ProdTrackerAction):
             parameters["resolution"] = (resolution[0]+extra_w, resolution[1]+extra_h)
 
         parameters["duration"] = duration
+        parameters["input_color"] = input_color
 
         logger.info("Make Video from image...\nprogress:45")
         try:
@@ -1325,3 +1329,6 @@ class SendShotToProdTracker(SendToProdTracker):
         # Here we intentionaly remove the ouput to permit to choose the name after
         filter += ",[logo]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
         return filter, 0, 0
+
+
+from smks_studio.flow.burrow.products.images.render import RenderProduct

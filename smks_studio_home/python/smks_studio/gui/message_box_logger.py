@@ -1,5 +1,6 @@
 import logging
 
+
 class MessageBoxLogger(logging.Handler):
 
     def __init__(self, window_manager=None):
@@ -37,7 +38,7 @@ class MessageBoxLogger(logging.Handler):
             msg = msg.replace(match.group(), "")
             sub_progress = float(sub_match.group(1))
         else:
-            sub_progress=None
+            sub_progress = None
 
         msg = basic_markdown_to_html(msg)
 

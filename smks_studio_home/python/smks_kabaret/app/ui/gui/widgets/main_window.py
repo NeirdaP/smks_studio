@@ -164,7 +164,6 @@ class SmksWindowManager(MainWindowManager):
         if target_view:
             for oid in action_oids:
                 ui = self.session.cmds.Flow.get_object_ui(oid)
-                print(oid, ui)
                 action = QtWidgets.QAction(text=oid.rsplit('/', 1)[-1])
                 icon = ui.get("icon")
 
