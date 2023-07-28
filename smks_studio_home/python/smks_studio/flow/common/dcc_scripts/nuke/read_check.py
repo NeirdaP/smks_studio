@@ -44,7 +44,7 @@ class Log(object):
     def set_progress(self, title, step, nb_step):
         if self._progress:
             self._progress.setMessage(title)
-            self._progress.setProgress((step*100)/nb_step)
+            self._progress.setProgress(int((step*100)/nb_step))
 
     def Info(self, *args):
         txt = ' '.join([ str(i) for i in args ])
@@ -143,6 +143,7 @@ def _check_frames(path, start, end, log):
                 rl.append('%i-%i' % (s,e))
         log.Info('Smedge range to re-submit:\n    ', ', '.join(rl))
 
+
 def _check_read(read, log):
     log.title = read.name()
     path = read['file'].getValue()
@@ -150,13 +151,15 @@ def _check_read(read, log):
     _check_path(path, log)
     _check_version(path, log)
     _check_frames(path, read['first'].getValue(), read['last'].getValue(), log)
-    
+
+
 def _check_input(node, log):
     read = node.input(0)
     if not read.Class() == 'Read':
         log.Error("The node %r is not a Read node"%(read.name(),))
     _check_read(read, log)
-    
+
+
 def check_input(node):
     log = Log('Check')
     progress = nuke.ProgressTask("SMKS Read Check")
