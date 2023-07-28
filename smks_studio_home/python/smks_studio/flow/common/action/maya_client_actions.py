@@ -973,6 +973,10 @@ class UpdateInputsAction(SmksAction):
 
 
 class ExportToPainterAction(SmksAction):
+    """
+    Convert the selection to fbx format and create a Substance Painter project with it.
+    """
+
     ICON = "substance_painter"
     _context = flow.Parent()
     _work = flow.Parent(2)
@@ -981,7 +985,6 @@ class ExportToPainterAction(SmksAction):
         super().__init__(self, name)
 
         self.task = None
-        self.asset = None
         self.asset = None
         self.texturing = None
         self.texture_work = None
@@ -995,38 +998,50 @@ class ExportToPainterAction(SmksAction):
     def get_object_selection(cls):
         import maya.cmds as cmds
 
-        selection = set(cmds.ls(selection=True, long=True))
-        intermediates = set(cmds.ls(cmds.listRelatives(selection, allDescendents=True, path=True),
-                                    intermediateObjects=True))
-        obj_selected = selection - intermediates
+        base_selection = set(cmds.ls(selection=True, long=True))
+        intermediates = cmds.listRelatives(
+            base_selection, allDescendents=True, shapes=True, path=True
+        )
+        intermediates = set(cmds.ls(intermediates, intermediateObjects=True))
+        filter_intermediates = base_selection - intermediates
 
-        if selection:
+        if base_selection:
             obj_to_export = []
             obj_to_raise = []
-            allowed_types = ("mesh", "transform")
+            warning_message = None
 
-            for item in obj_selected:
-                node_full_path = cmds.listRelatives(item, fullPath=True) or []
+            for node in filter_intermediates:
+                transform_list = set()
+                node_full_path = cmds.listRelatives(
+                    node, allDescendents=True, type='mesh', fullPath=True
+                    ) or []
+
                 if not node_full_path:
-                    obj_to_raise.append(item)
-                else:
-                    for node in node_full_path:
-                        if cmds.nodeType(node) not in allowed_types:
-                            obj_to_raise.append(node)
-                        else:
-                            obj_to_export.append(node)
+                    item_shape = cmds.listRelatives(node, shapes=True, fullPath=True) or []
+                    obj_to_raise.append(item_shape[0] if item_shape else node)
 
-            if obj_to_raise:
-                cmds.select(obj_to_raise, replace=True)
-                cmds.error("The following object{s} cannot be exported :\n"
-                           "{obj_list}\n\n"
-                           "Please, select only valid objects !".format(
+                for item in node_full_path:
+                    transform = cmds.listRelatives(item, parent=True, fullPath=True)
+                    transform_list.update(transform)
+
+                for transform in list(transform_list):
+                    shape = cmds.listRelatives(transform, shapes=True, fullPath=True)[0]
+                    obj_to_export.append(shape)
+
+            if not obj_to_export:
+                # Stops the script and return a RuntimeError.
+                cmds.error("No object of type 'mesh' found.\n"
+                           "Please, select valid objects !")
+            elif obj_to_raise:
+                # Allow the script to continue and trigger a warning dialog.
+                warning_message = "The following object{s} couldn't have been exported :\n\n" \
+                                  "{obj_list}".format(
                                     s="" if len(obj_to_raise) < 2 else "s",
-                                    obj_list=" - " + "\n - ".join(obj_to_raise)))
-            else:
+                                    obj_list=" - " + "\n - ".join(obj_to_raise))
+
                 cmds.select(obj_to_export, replace=True)
 
-            return selection
+            return base_selection, warning_message
 
         else:
             cmds.error("Nothing selected.\nPlease, select at least one object.")
@@ -1039,21 +1054,17 @@ class ExportToPainterAction(SmksAction):
         mel.eval('FBXExport -f "{}" -s'.format(self.path_to_fbx))
         print("Object exported successfully at '{}' !".format(self.export_path))
 
-    def generate_painter_plugin(self):
-        import shutil
-        from smks_studio.flow.common.dcc_scripts.substance_painter.plugins import save_painter_project
-
-        shutil.copy(save_painter_project.__file__, self.painter_plugin_path)
-
     def generate_painter_project(self):
         import subprocess
         import time
+        from ..dcc_scripts import substance_painter
 
         environ = os.environ.copy()
         environ["SMKS_TEXTURING_PATH"] = self.texture_work.file_path()
+        environ["SUBSTANCE_PAINTER_PLUGINS_PATH"] = os.path.dirname(substance_painter.__file__)
 
         process = subprocess.Popen([
-            self.edit_action, "--mesh", self.path_to_fbx
+            self.edit_action, "--split-by-udim", "--mesh", self.path_to_fbx
         ], env=environ)
         print("Substance Painter project created successfully !")
         print("Opening project...")
@@ -1090,10 +1101,14 @@ class ExportToPainterAction(SmksAction):
 
         os.makedirs(self.export_path, exist_ok=True)
 
-        base_selection = self.get_object_selection()
+        base_selection, warning_message = self.get_object_selection()
         self.export_selection_to_fbx()
-        self.generate_painter_plugin()
+        # self.generate_painter_plugin()
         self.generate_painter_project()
+
+        if warning_message:
+            cmds.confirmDialog(title='Warning !', message=warning_message, button=['Ok'],
+                               defaultButton='Ok', icon='warning')
 
         # Select back the originally selected items.
         cmds.select(base_selection, replace=True)
