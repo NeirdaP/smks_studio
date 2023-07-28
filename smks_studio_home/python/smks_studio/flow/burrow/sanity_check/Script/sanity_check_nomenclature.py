@@ -1,5 +1,5 @@
 from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import get_set_output_content
-from smks_studio.flow.burrow.sanity_check.sanity_check_model2 import State, display_list, \
+from smks_studio.flow.burrow.sanity_check.sanity_check_model import State, display_list, \
     display_dict
 
 try:

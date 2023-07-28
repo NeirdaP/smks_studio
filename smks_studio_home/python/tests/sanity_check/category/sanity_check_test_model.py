@@ -4,7 +4,7 @@ Test all functions use in sanity_check_model
 import os
 from unittest.mock import Mock
 
-from smks_studio.flow.burrow.sanity_check.sanity_check_model2 import SanityCheckModel
+from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckModel
 from tests.sanity_check.category.CustomTestCase import CustomTestCase
 
 

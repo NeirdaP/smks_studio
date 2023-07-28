@@ -34,7 +34,7 @@ class TestSanityCheckNomenclature(CustomTestCase):
     def test_root_group_fnc(self):
         from smks_studio.flow.burrow.sanity_check.Script.sanity_check_nomenclature \
             import root_group_fnc
-        from smks_studio.flow.burrow.sanity_check.sanity_check_model2 import State
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model import State
         import maya.cmds as cmds
         set_list = Mock()
         set_list.root_group = "test_root_group"
@@ -77,7 +77,7 @@ class TestSanityCheckNomenclature(CustomTestCase):
     def test_shapes_names_fnc(self):
         from smks_studio.flow.burrow.sanity_check.Script.sanity_check_nomenclature \
             import shapes_names_fnc
-        from smks_studio.flow.burrow.sanity_check.sanity_check_model2 import State
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model import State
         import maya.cmds as cmds
         set_list = Mock()
         set_list.mandatory_sets = ["test_output"]
@@ -92,7 +92,7 @@ class TestSanityCheckNomenclature(CustomTestCase):
     def test_homonyms_fnc(self):
         from smks_studio.flow.burrow.sanity_check.Script.sanity_check_nomenclature \
             import homonyms_fnc
-        from smks_studio.flow.burrow.sanity_check.sanity_check_model2 import State
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model import State
         import maya.cmds as cmds
         self.assertEqual(homonyms_fnc(self.SET_LIST)[0], State.ERROR, "No Set")
 

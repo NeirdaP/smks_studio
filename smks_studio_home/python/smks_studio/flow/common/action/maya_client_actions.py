@@ -856,7 +856,7 @@ class SanityChecksAction(SmksAction):
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
-        from smks_studio.flow.burrow.sanity_check.sanity_check_model2 \
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model \
             import SanityCheckModel, SetList
         from smks_studio.flow.burrow.sanity_check import sanity_check_view as SCView
 

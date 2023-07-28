@@ -20,7 +20,7 @@ class TestSanityCheckOutput(CustomTestCase):
         Test set_out_put_fnc : 2 cas
         """
         from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import sets_output_fnc
-        from smks_studio.flow.burrow.sanity_check.sanity_check_model2 import State
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model import State
         import maya.cmds as cmds
 
         cmds.sets(n='test_output')
@@ -38,7 +38,7 @@ class TestSanityCheckOutput(CustomTestCase):
         """
         from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import \
             sets_output_content_fnc
-        from smks_studio.flow.burrow.sanity_check.sanity_check_model2 import State
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model import State
         import pymel.core as pm
 
         self.assertEquals(sets_output_content_fnc(self.SET_LIST)[0], State.ERROR,
@@ -64,7 +64,7 @@ class TestSanityCheckOutput(CustomTestCase):
         """
         from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import \
             bake_output_content_fnc
-        from smks_studio.flow.burrow.sanity_check.sanity_check_model2 import State
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model import State
         import pymel.core as pm
         self.assertEquals(bake_output_content_fnc(self.SET_LIST)[0], State.ERROR,
                           "Test : The bake output doesn't exist")
@@ -99,7 +99,7 @@ class TestSanityCheckOutput(CustomTestCase):
         """
         from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import \
             get_set_output_content
-        from smks_studio.flow.burrow.sanity_check.sanity_check_model2 import State
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model import State
         self.assertEquals(get_set_output_content(self.SET_LIST)[0], State.ERROR, "Set output empty")
 
         create_simple_set_output()

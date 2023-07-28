@@ -1,6 +1,6 @@
 from unittest.mock import Mock
 
-from smks_studio.flow.burrow.sanity_check.sanity_check_model2 import State
+from smks_studio.flow.burrow.sanity_check.sanity_check_model import State
 from tests.sanity_check.category.CustomTestCase import CustomTestCase
 from tests.sanity_check.category.maya_script_help_to_test import *
 

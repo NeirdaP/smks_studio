@@ -1,4 +1,4 @@
-from smks_studio.flow.burrow.sanity_check.sanity_check_model2 import State
+from smks_studio.flow.burrow.sanity_check.sanity_check_model import State
 from smks_studio.flow.common.dcc_scripts.maya import utils
 
 try:

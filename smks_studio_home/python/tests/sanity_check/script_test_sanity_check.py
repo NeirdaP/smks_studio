@@ -5,6 +5,7 @@ Launch all unit test in Maya
 from tests.sanity_check.category.sanity_check_test_model import TestSanityCheckModel
 from tests.sanity_check.category.test_sanity_check_nomenclature import TestSanityCheckNomenclature
 from tests.sanity_check.category.test_sanity_check_output import TestSanityCheckOutput
+from tests.sanity_check.category.test_sanity_check_rig import TestSanityCheckRig
 from tests.sanity_check.category.test_sanity_check_topology import TestSanityCheckTopology
 
 LOG_TEST = r"sanity_check_test_log.txt"
@@ -33,5 +34,7 @@ if __name__ == '__main__':
     write_log(nomenclature.run_all_test("Category : Nomenclature"))
     topology = TestSanityCheckTopology()
     write_log(topology.run_all_test("Category : Topology"))
+    rig = TestSanityCheckRig()
+    write_log(rig.run_all_test("Category : Rig"))
     write_log("======       End     ======")
 
