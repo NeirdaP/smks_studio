@@ -23,7 +23,6 @@ def _do_add_selection_to_set(name):
 
 
 def _do_remove_selection_from_set(name):
-    import sys
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
     maya_assets_module.remove_selection_from_set(name)
 
@@ -971,6 +970,133 @@ class UpdateInputsAction(SmksAction):
         self._work.update(only_missing=True)
 
         logger.info("Update Ended")
+
+
+class ExportToPainterAction(SmksAction):
+    ICON = "substance_painter"
+    _context = flow.Parent()
+    _work = flow.Parent(2)
+
+    def __init__(self, parent, name):
+        super().__init__(self, name)
+
+        self.task = None
+        self.asset = None
+        self.asset = None
+        self.texturing = None
+        self.texture_work = None
+        self.edit_action = None
+        self.root_path = None
+        self.export_path = None
+        self.path_to_fbx = None
+        self.painter_plugin_path = None
+
+    @classmethod
+    def get_object_selection(cls):
+        import maya.cmds as cmds
+
+        selection = set(cmds.ls(selection=True, long=True))
+        intermediates = set(cmds.ls(cmds.listRelatives(selection, allDescendents=True, path=True),
+                                    intermediateObjects=True))
+        obj_selected = selection - intermediates
+
+        if selection:
+            obj_to_export = []
+            obj_to_raise = []
+            allowed_types = ("mesh", "transform")
+
+            for item in obj_selected:
+                node_full_path = cmds.listRelatives(item, fullPath=True) or []
+                if not node_full_path:
+                    obj_to_raise.append(item)
+                else:
+                    for node in node_full_path:
+                        if cmds.nodeType(node) not in allowed_types:
+                            obj_to_raise.append(node)
+                        else:
+                            obj_to_export.append(node)
+
+            if obj_to_raise:
+                cmds.select(obj_to_raise, replace=True)
+                cmds.error("The following object{s} cannot be exported :\n"
+                           "{obj_list}\n\n"
+                           "Please, select only valid objects !".format(
+                                    s="" if len(obj_to_raise) < 2 else "s",
+                                    obj_list=" - " + "\n - ".join(obj_to_raise)))
+            else:
+                cmds.select(obj_to_export, replace=True)
+
+            return selection
+
+        else:
+            cmds.error("Nothing selected.\nPlease, select at least one object.")
+
+    def export_selection_to_fbx(self):
+        import maya.cmds as cmds
+        import maya.mel as mel
+
+        cmds.loadPlugin('fbxmaya.mll')
+        mel.eval('FBXExport -f "{}" -s'.format(self.path_to_fbx))
+        print("Object exported successfully at '{}' !".format(self.export_path))
+
+    def generate_painter_plugin(self):
+        import shutil
+        from smks_studio.flow.common.dcc_scripts.substance_painter.plugins import save_painter_project
+
+        shutil.copy(save_painter_project.__file__, self.painter_plugin_path)
+
+    def generate_painter_project(self):
+        import subprocess
+        import time
+
+        environ = os.environ.copy()
+        environ["SMKS_TEXTURING_PATH"] = self.texture_work.file_path()
+
+        process = subprocess.Popen([
+            self.edit_action, "--mesh", self.path_to_fbx
+        ], env=environ)
+        print("Substance Painter project created successfully !")
+        print("Opening project...")
+
+        time.sleep(2)
+        if process.poll() is not None:
+            print("The program ended with code", process.poll())
+        else:
+            self.texture_work.file.do_publish("", True)
+
+    def run(self, button):
+        import maya.cmds as cmds
+        from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
+
+        self.task = self._work.get_task()
+        self.asset = self.task.get_asset()
+        self.texturing = self.asset.get_task_of_type(TexturingTask, create=True)
+        self.texture_work = self.texturing.get_default_work(create=True)
+        self.edit_action = self.texture_work.edit._get_executable("")
+
+        self.root_path = os.path.expanduser("~")
+        self.export_path = "{root_path}/{asset_name}/{task_name}/".format(
+            root_path=self.root_path,
+            asset_name=self.asset.name(),
+            task_name=self.task.name()
+        )
+        self.path_to_fbx = "{export_path}/{asset_name}_{task_name}.fbx".format(
+            export_path=self.export_path,
+            asset_name=self.asset.name(),
+            task_name=self.task.name()
+        )
+        self.painter_plugin_path = "{}/Adobe/Adobe Substance 3D Painter/python/plugins/" \
+                                   "save_painter_project.py".format(self.root_path)
+
+        os.makedirs(self.export_path, exist_ok=True)
+
+        base_selection = self.get_object_selection()
+        self.export_selection_to_fbx()
+        self.generate_painter_plugin()
+        self.generate_painter_project()
+
+        # Select back the originally selected items.
+        cmds.select(base_selection, replace=True)
 
 
 class MayaContext(SmksObject):

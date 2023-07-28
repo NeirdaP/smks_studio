@@ -130,15 +130,6 @@ class InitializeWorkAction(SmksAction):
             force=True, do_publish=self.publish.get(), do_validate=self.validate.get()
         )
 
-
-class EditFile(ActionMirror):
-    _work = flow.Parent()
-
-    def __init__(self, parent, name):
-        super(EditFile, self).__init__(parent, name)
-        self.set_mirrored_action()
-
-
 class InitWorkJob(PythonLocalJob):
     _work = flow.Parent(2)  # type: BaseWork
 
@@ -306,6 +297,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         expanded=True)
 
     initialize_action = flow.Child(InitializeWorkAction).ui(label="Initialize...")  # type: InitializeWorkAction
+    edit = smks_flow.SmksRelative(default_type=flow.Action)  # Hidden for non-contextual menu
 
     edit = SmksRelative(default_type=flow.Action).ui(hidden=True)  # Hidden for non-contextual menu
 
@@ -373,6 +365,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
             return self.file.explore.oid()
         elif relation is BaseWork.inject_file:
             return self.file.inject_file.oid()
+        elif relation is BaseWork.edit:
+            return self.file.get_edit_action().oid()
         return super(BaseWork, self).get_child_relative_oid(relation)
 
     def get_direct_read_path(self, revision_path=False, in_repo=False, version=""):
