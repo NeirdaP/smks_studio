@@ -95,13 +95,12 @@ def controllers_in_set_fnc(set_list):
 
 
 @decorator
-def rotate_order_fnc(set_list):
+def rotate_order_fnc(set_list, name_set):
     """
     Check for all controllers if it's not keyable or locked but visible in channel box.
     Controllers are curves with name contains "_anim".
     """
     valid_log = "All the controllers meets the requirements."
-    name = "check_rotate_order"
     result = []
 
     for ctrl in get_controllers():
@@ -113,20 +112,19 @@ def rotate_order_fnc(set_list):
         if key or lock or not channel_box:
             result.append(ctrl)
 
-    return {"list of result": result, "valid log": valid_log, "name of set": name,
+    return {"list of result": result, "valid log": valid_log, "name of set": name_set,
             "type of error": State.BLOCKING}
 
 
 @decorator
-def reference_mod_fnc(set_list):
+def reference_mod_fnc(set_list, name_set):
     valid_log = "All input references have a parent."
-    name = "check_reference_mod"
     if set_list.task_name == "Rig":
         return {"list of result": reference_mod_rig_fnc(set_list), "valid log": valid_log,
-                "name of set": name, "type of error": State.WARNING}
+                "name of set": name_set, "type of error": State.WARNING}
     else:
         return {"list of result": reference_mod_shadding_fnc(set_list), "valid log": valid_log,
-                "name of set": name, "type of error": State.BLOCKING}
+                "name of set": name_set, "type of error": State.BLOCKING}
 
 
 def reference_mod_shadding_fnc(set_list):

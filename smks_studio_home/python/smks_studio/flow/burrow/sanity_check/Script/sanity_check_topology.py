@@ -58,7 +58,7 @@ def decorator(function):
 
 
 @decorator
-def triangle_fnc(set_list):
+def triangle_fnc(set_list, name_set):
     """
     Check all faces of a mesh and add in set which are triangles.
     """
@@ -74,11 +74,11 @@ def triangle_fnc(set_list):
                 triangle_set.append(face)
 
     return {"list of result": triangle_set, "valid log": no_present_log("triangle"),
-            "name of set": "check_triangle", "type of error": State.WARNING, "show list": False}
+            "name of set": name_set, "type of error": State.WARNING, "show list": False}
 
 
 @decorator
-def ngon_fnc(set_list):
+def ngon_fnc(set_list, name_set):
     """
     Check all faces of a mesh and add in set which are ngons (more than 4 edges).
     """
@@ -94,11 +94,11 @@ def ngon_fnc(set_list):
                 ngon_set.append(face)
 
     return {"list of result": ngon_set, "valid log": no_present_log("n_gon"),
-            "name of set": "check_ngon", "type of error": State.WARNING, "show list": False}
+            "name of set": name_set, "type of error": State.WARNING, "show list": False}
 
 
 @decorator
-def stars_fnc(set_list):
+def stars_fnc(set_list, name_set):
     """
     List of all vertices bind to at least 5 edges.
     """
@@ -114,11 +114,11 @@ def stars_fnc(set_list):
                 stars_set.append(vertex)
 
     return {"list of result": stars_set, "valid log": no_present_log("star"),
-            "name of set": "check_star", "type of error": State.WARNING, "show list": False}
+            "name of set": name_set, "type of error": State.WARNING, "show list": False}
 
 
 @decorator
-def intermediate_shape_fnc(set_list):
+def intermediate_shape_fnc(set_list, name_set):
     """
     Check existence of intermediate shape.
     """
@@ -131,20 +131,18 @@ def intermediate_shape_fnc(set_list):
             result.append(item)
 
     return {"list of result": result, "valid log": no_present_log("intermediate shape"),
-            "name of set": "check_intermediate_shape", "type of error": State.WARNING,
-            "show list": True}
+            "name of set": name_set, "type of error": State.WARNING, "show list": True}
 
 
 @decorator
-def ghost_shapes_fnc(set_list):
+def ghost_shapes_fnc(set_list, name_set):
     """
     Check for shape nodes that doesn't have any connections.
     """
-    name = "check_ghost_shape"
     ghost_shapes_list = []
     obj_in_set = content_list(selected_objects(set_list), mode="transforms")
 
-    set_list.delete_set(name)
+    set_list.delete_set(name_set)
 
     for obj in obj_in_set:
         shapes = cmds.listRelatives(obj, shapes=True, path=True)
@@ -159,11 +157,11 @@ def ghost_shapes_fnc(set_list):
                     ghost_shapes_list.append(shape)
 
     return {"list of result": ghost_shapes_list, "valid log": no_present_log("ghost shape"),
-            "name of set": name, "type of error": State.BLOCKING, "show list": True}
+            "name of set": name_set, "type of error": State.BLOCKING, "show list": True}
 
 
 @decorator
-def mesh_without_uv_fnc(set_list):
+def mesh_without_uv_fnc(set_list, name_set):
     """
     Check all mesh and return whose has not UV.
     """
@@ -178,11 +176,11 @@ def mesh_without_uv_fnc(set_list):
     #
     return {"list of result": mesh_without_uv_list,
             "valid log": "All the meshes in the set output have UVs.",
-            "name of set": "check_no_UVs", "type of error": State.BLOCKING, "show list": True}
+            "name of set": name_set, "type of error": State.BLOCKING, "show list": True}
 
 
 @decorator
-def check_uv_bounds_fnc(set_list):
+def check_uv_bounds_fnc(set_list, name_set):
     """
     Check if each UV are in UDIM bounds.
     source: https://gist.github.com/SEVEZ/3fb1c14a0dd5d48d8bdcfd6e45ed07ee
@@ -213,24 +211,21 @@ def check_uv_bounds_fnc(set_list):
             # browse data
             for index, n in enumerate(uv_shell_ids):
                 if u_array[index] < 0. or u_array[index] > 10. or v_array[index] < 0.:
-                    result_logger = "Warning :"
-                    print("UV of" + mesh + " are out of bounds.")
                     result.append(mesh)
                     break
                 else:
-                    if int(u_array[index]) is not int(u_array[0]) or int(v_array[index]) is not int(
-                            v_array[0]):
-                        print("UV of" + mesh + " are out of UDIM bounds")
+                    if int(u_array[index]) is not int(u_array[0]) \
+                            or int(v_array[index]) is not int(v_array[0]):
                         result.append(mesh)
                         break
 
     return {"list of result": result,
             "valid log": "All UVs present in the set output are in UDIM bounds.",
-            "name of set": "check_bad_UVs", "type of error": State.WARNING, "show list": True}
+            "name of set": name_set, "type of error": State.WARNING, "show list": True}
 
 
 @decorator
-def overlapping_uv_fnc(set_list):
+def overlapping_uv_fnc(set_list, name_set):
     """
     Check all mesh and return whose has overlapping uv.
     """
@@ -247,5 +242,4 @@ def overlapping_uv_fnc(set_list):
             result.append(mesh)
 
     return {"list of result": result, "valid log": no_present_log("overlapping UVs"),
-            "name of set": "check_overlapping_UVs", "type of error": State.WARNING,
-            "show list": True}
+            "name of set": name_set, "type of error": State.WARNING, "show list": True}

@@ -36,7 +36,7 @@ def content_list(selection, mode="shapes"):
         return shapes
 
 
-def get_set_output_content(set_list, mode="shapes", optional=False):
+def get_set_output_content(set_list, name_set, mode="shapes", optional=False):
     """
     Return all the objects or shapes that are present in the mandatory set output.
     Args:
@@ -54,7 +54,7 @@ def get_set_output_content(set_list, mode="shapes", optional=False):
         return [State.ERROR, "Set output is empty"]
 
 
-def sets_output_fnc(set_list):
+def sets_output_fnc(set_list, name_set):
     """
     Check for existing sets output.
     """
@@ -76,7 +76,7 @@ def is_a_mesh(name):
     return len(cmds.ls(name, type="mesh")) > 0
 
 
-def sets_output_content_fnc(set_list):
+def sets_output_content_fnc(set_list, name_set):
     """
     Check that the existing set output have content.
     """
@@ -110,7 +110,7 @@ def sets_output_content_fnc(set_list):
         return [State.ERROR, "None set output find."]
 
 
-def bake_output_content_fnc(set_list):
+def bake_output_content_fnc(set_list, name_set):
     """
     Check that the bake output have no joint.
     """
@@ -133,7 +133,7 @@ def bake_output_content_fnc(set_list):
             return [State.VALID,
                     "Bake output contains 0 joint."]
         else:
-            there_are_joints = set_list.add_a_set("joint_in_bake_output", joint_set)
+            there_are_joints = set_list.add_a_set(name_set, joint_set)
             if there_are_joints:
                 return [State.WARNING,
                         "Check the 'joint_in_bake_output' selection set.\n\n" \

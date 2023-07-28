@@ -14,11 +14,10 @@ All functions use by sanity check in Nomenclature category
 """
 
 
-def homonyms_fnc(set_list):
+def homonyms_fnc(set_list, set_name):
     """
     Check for similar object name in the scene.
     """
-    set_name = "check_mandatory_homonyms"
     mandatory_content = get_set_output_content(set_list, "transforms")
     if mandatory_content[0] == State.ERROR:
         return mandatory_content
@@ -175,7 +174,7 @@ def homonyms_2_fnc(set_list):
             return [State.ERROR, "Set was not created."]
 
 
-def shapes_names_fnc(set_list):
+def shapes_names_fnc(set_list, name_set):
     """
     Checks for shapes that doesn't match the direct parent's name.
     """
@@ -207,14 +206,13 @@ def shapes_names_fnc(set_list):
         return [State.VALID,
                 "All shape's names correspond to their parent transform in the set output."]
     else:
-        name = "check_shapes_names"
-        shapes_names_set = set_list.add_a_set(name, different)
+        shapes_names_set = set_list.add_a_set(name_set, different)
         if shapes_names_set:
             return [State.BLOCKING,
                     "Check the '{set}' selection set.\n\n"
                     "List of objects whose shape names doesn't match :\n"
                     "{list}".format(
-                        set=name,
+                        set=name_set,
                         list=display_list(different)
                     )]
         else:
@@ -245,7 +243,7 @@ def list_root():
     return result
 
 
-def root_group_fnc(set_list):
+def root_group_fnc(set_list, name):
     """
     Check existence of a unique root group.
     Group must be not empty and correctly named.

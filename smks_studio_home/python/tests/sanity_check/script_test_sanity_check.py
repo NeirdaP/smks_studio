@@ -3,6 +3,7 @@ Launch all unit test in Maya
 """
 
 from tests.sanity_check.category.sanity_check_test_model import TestSanityCheckModel
+from tests.sanity_check.category.sanity_check_test_model2 import TestSanityCheckModel2
 from tests.sanity_check.category.test_sanity_check_nomenclature import TestSanityCheckNomenclature
 from tests.sanity_check.category.test_sanity_check_output import TestSanityCheckOutput
 from tests.sanity_check.category.test_sanity_check_rig import TestSanityCheckRig
@@ -36,5 +37,8 @@ if __name__ == '__main__':
     write_log(topology.run_all_test("Category : Topology"))
     rig = TestSanityCheckRig()
     write_log(rig.run_all_test("Category : Rig"))
+    write_log("-----------------------------------------------")
+    model2 = TestSanityCheckModel2()
+    write_log(model2.run_all_test("Test JSON"))
     write_log("======       End     ======")
 

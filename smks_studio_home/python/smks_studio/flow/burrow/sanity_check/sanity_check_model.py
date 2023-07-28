@@ -148,7 +148,8 @@ class SanityCheck:
         """
         result = ""
         _locals = locals()
-        exec("result = " + self.functions["default"] + "(set_list)", globals(), _locals)
+        exec("result = " + self.functions["default"] + "(set_list, "+self.set_output+")",
+             globals(), _locals)
         return _locals['result']
 
     def run_fix_function(self):
