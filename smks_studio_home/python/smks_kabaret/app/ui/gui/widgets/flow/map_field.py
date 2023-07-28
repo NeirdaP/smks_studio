@@ -703,6 +703,7 @@ class SmksMapField(MapField):
         lo.addWidget(self._map_tree)
 
         self.addChild(_SmksMapField(self, main_widget))
+        self.addChild(SmksSpaceField(self, 5))
         if self._filter_edit:
             self._filter_edit.show()
         self.update_content()

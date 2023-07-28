@@ -318,7 +318,7 @@ class Task(SmksObject, FolderMixin):
         remove_task = flow.Child(RemoveTask).ui(hidden=True)
 
     with flow.group("Tech"):
-        change_type = flow.Child(ChangeTaskTypeAction)
+        change_type = flow.Child(ChangeTaskTypeAction).ui(hidden=True)
 
     def get_entity(self):
         if isinstance(self._mng.parent, flow.Map):  # direct parent is a list of tasks

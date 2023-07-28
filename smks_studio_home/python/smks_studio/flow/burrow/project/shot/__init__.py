@@ -723,6 +723,7 @@ class Shot(EntityWithMontage):
         super(Shot, self).update_from_prod_tracker()
         self.status.set(self.get_task("Shot_Status").status.get())
         self.reset_tasks_types()
+        self.tasks.reset_task_order()
 
     def find_casting_camera(self):
         """

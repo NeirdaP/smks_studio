@@ -1145,6 +1145,25 @@ class AddSubstanceOutputAction(AddToSelectionSetAction):
         else:
             return set_name
 
+class RemoveFromSetAction(SmksAction):
+    ICON = 'selection_set_remove'
+
+    _scene = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if self.get_selection_set_name():
+            _do_remove_selection_from_set(self.get_selection_set_name())
+        else:
+            self.message.set("This asset is not bakable")
+            return self.get_result(close=False)
+        return self.get_result(close=True)
+
+    def get_selection_set_name(self):
+        raise NotImplementedError()
+
 
 class AddToBakeOutputAction(AddToSelectionSetAction):
     def get_selection_set_name(self):
@@ -1175,24 +1194,14 @@ class AddToAdditionalAnimOutputAction(AddToSelectionSetAction):
         return AdditionalAnimOutput.SET_NAME
 
 
-class RemoveFromSetAction(SmksAction):
-    ICON = 'selection_set_remove'
-
-    _scene = flow.Parent(2)
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        if self.get_selection_set_name():
-            _do_remove_selection_from_set(self.get_selection_set_name())
-        else:
-            self.message.set("This asset is not bakable")
-            return self.get_result(close=False)
-        return self.get_result(close=True)
-
+class AddToGPUControllerOutputAction(AddToSelectionSetAction):
     def get_selection_set_name(self):
-        raise NotImplementedError()
+        return self._scene.asset.get_gpu_controller_set_name()
+
+
+class RemoveFromGPUControllerOutputAction(AddToSelectionSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_gpu_controller_set_name()
 
 
 class RemoveFromAdditionalAnimOutputAction(RemoveFromSetAction):
