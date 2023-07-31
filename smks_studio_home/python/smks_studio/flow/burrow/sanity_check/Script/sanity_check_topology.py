@@ -1,8 +1,8 @@
 from functools import wraps
 
-from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import get_set_output_content, \
-    content_list, selected_objects
-from smks_studio.flow.burrow.sanity_check.sanity_check_model import State, display_list
+from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output \
+    import get_set_output_content, content_list, selected_objects
+from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State, display_list
 
 try:
     import maya.cmds as cmds
@@ -19,12 +19,12 @@ def no_present_log(name):
 
 def decorator(function):
     @wraps(function)  # essential to conserve the doc
-    def check_input(set_list, option=""):
+    def check_input(set_list, set_name, option=""):
         output_content = get_set_output_content(set_list, option)
         if output_content[0] == State.ERROR:
             return output_content
         else:
-            return make_log(set_list, function(set_list))
+            return make_log(set_list, function(set_list,set_name))
 
     def make_log(set_list, result_dict):
         """

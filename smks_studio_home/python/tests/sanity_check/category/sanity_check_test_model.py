@@ -18,7 +18,6 @@ def initialize_model():
 
 
 class TestSanityCheckModel(CustomTestCase):
-
     SRC_PATH = os.path.dirname(__file__) + "/resources/sanity_check_test.json"
 
     def test_initialization(self):
@@ -50,3 +49,13 @@ class TestSanityCheckModel(CustomTestCase):
         self.assertEqual(check.set_output, "", "Check set output")
         self.assertEqual(check.selection_tool_set, False, "Check selection tool")
         self.assertEqual(check.initial_state, True, "Check initial state")
+
+    def test_set_list(self):
+        import maya.cmds as cmds
+        model = initialize_model()
+        model.set_list.create_root()
+
+        self.assertEqual(len(cmds.ls(model.set_list.root_set_name)), 1, "Root group create")
+        cmds.sphere(n='sphere1')
+        model.set_list.add_a_set("test", ['sphere1'])
+        self.assertEqual(model.set_list.is_already_exist("test"), True, "Check creation of a set")

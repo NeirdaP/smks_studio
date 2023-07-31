@@ -148,8 +148,11 @@ class SanityCheck:
         """
         result = ""
         _locals = locals()
-        exec("result = " + self.functions["default"] + "(set_list, "+self.set_output+")",
-             globals(), _locals)
+        if self.set_output != "":
+            exec("result = " + self.functions["default"] + "(set_list, " + self.set_output + ")",
+                 globals(), _locals)
+        else:
+            exec("result = " + self.functions["default"] + "(set_list)", globals(), _locals)
         return _locals['result']
 
     def run_fix_function(self):
@@ -175,74 +178,36 @@ class SetList:
         self.task_name = work.get_task().name()
         self.root_set_name = "SANITY_CHECK"
 
-        self.set_list_output = []
-        self.init_set_list_output()
-
-    def init_set_list_output(self):
+    def is_already_exist(self, name):
         """
-        Initialize the set_list_output (list of all set create by sanity check)
+        Check if name is in the set name root_set_name
         """
         if len(cmds.ls(self.root_set_name)) > 0:
-            self.set_list_output = cmds.listConnections(self.root_set_name)
-
-    def is_in_set_list_output(self, name):
-        """
-        Check if name is in the set_list_output
-        """
-        return name in self.set_list_output
-
-    def has_no_set(self):
-        """
-        Return if there is a set name in set_list_output
-        """
-        return len(self.set_list_output) == 0
+            child = cmds.sets(self.root_set_name, q=True) or []
+            return name in child
 
     def create_root(self):
         """
         Create the root set in maya with root_set_name like name
         """
-        if self.has_no_set() or len(cmds.ls(self.root_set_name)) == 0:
+        if len(cmds.ls(self.root_set_name)) == 0:
             pm.sets(name=self.root_set_name, empty=True)
-
-    def reset_a_set(self, name):
-        """
-        Reset or create an empty set
-        """
-        if name not in self.set_list_output:
-            self.set_list_output.append(name)
-        if pm.objExists(name):
-            pm.delete(name)
-        self.create_root()
-        neo_set = pm.sets(name=name, empty=True)
-        pm.sets(self.root_set_name, add=name)
-        return neo_set
 
     def add_a_set(self, name, elem_list):
         """
-        Add a set with elements content in a list
+        Create or crush a set with elements content in a list
         """
         if len(elem_list) > 0:
-            neo_set = self.reset_a_set(name)
+            if self.is_already_exist(name):
+                cmds.delete(name)
+                self.create_root()
+            neo_set = pm.sets(name=name, empty=True)
+            pm.sets(self.root_set_name, add=name)
             for elem in elem_list:
                 neo_set.add(elem)
             return True
         else:
             return False
-
-    def delete_all_list(self):
-        """
-        Delete all set
-        """
-        if len(self.set_list_output) > 0:
-            for elem in self.set_list_output:
-                if len(cmds.ls(elem)) > 0:
-                    pm.delete(elem)
-            self.set_list_output = []
-
-    def delete_set(self, name):
-        if self.is_in_set_list_output(name):
-            self.set_list_output.remove(name)
-            pm.delete(name)
 
 
 class State(enum.Enum):
@@ -253,21 +218,3 @@ class State(enum.Enum):
     ERROR = "Error !"
 
 
-def display_dict(dictionary):
-    """
-    Transform dict in str
-    """
-    result = ""
-    for key in dictionary:
-        paragraph = ">> " + str(key) + " :\n"
-        paragraph = paragraph + display_list(dictionary[key])
-        result = result + paragraph + "\n"
-    return result
-
-
-def display_list(list_of_items):
-    """
-    Transform list in str
-    """
-    list_of_items = [str(item) for item in list_of_items]
-    return " - " + "\n - ".join(list_of_items)

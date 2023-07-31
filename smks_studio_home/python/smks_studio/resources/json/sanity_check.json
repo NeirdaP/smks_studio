@@ -35,19 +35,17 @@
       "functions": {"default":"bake_output_content_fnc", "fix":""},
       "default_log": "Check that the bake output have no joint.",
       "set_output": "joint_in_bake_output",
-      "fix_function": "",
       "selection_tool": false,
       "initial_state": true
     },{
       "name": "Homonyms",
-      "tasks": ["Mod","Rig","Shading","Facing"],
+      "tasks": ["Mod","Rig","Shading","Facial"],
       "category": "Nomenclature",
       "parent": ["Sets Output"],
       "priority": 0,
       "functions": {"default":"homonyms_fnc", "fix":""},
       "default_log": "Check for similar named object in the set output.",
       "set_output": "check_mandatory_homonyms",
-      "fix_function": "",
       "selection_tool": false,
       "initial_state": true
     },{
@@ -59,7 +57,6 @@
       "functions": {"default":"shapes_names_fnc", "fix":""},
       "default_log": "Check that the shape names correspond to their parent transforms.",
       "set_output": "check_shapes_names",
-      "fix_function": "",
       "selection_tool": false,
       "initial_state": true
     },{
@@ -71,7 +68,6 @@
       "functions": {"default":"root_group_fnc", "fix":""},
       "default_log": "Check that the shape names correspond to their parent transforms.",
       "set_output": "",
-      "fix_function": "",
       "selection_tool": false,
       "initial_state": true
     },{
@@ -83,7 +79,6 @@
       "functions": {"default":"triangle_fnc", "fix":""},
       "default_log": "Check for any triangles in the objects in the set output.",
       "set_output": "check_triangle",
-      "fix_function": "",
       "selection_tool": false,
       "initial_state": false
     },{
@@ -95,7 +90,6 @@
       "functions": {"default":"ngon_fnc", "fix":""},
       "default_log": "Check all faces of a mesh and add in set which are ngons (more than 4 edges).",
       "set_output": "check_ngon",
-      "fix_function": "",
       "selection_tool": false,
       "initial_state": false
     },{
@@ -107,7 +101,6 @@
       "functions": {"default":"stars_fnc", "fix":""},
       "default_log": "List of all vertices bind to at least 5 edges.",
       "set_output": "check_star",
-      "fix_function": "",
       "selection_tool": false,
       "initial_state": false
     },{
@@ -119,7 +112,6 @@
       "functions": {"default":"intermediate_shape_fnc", "fix":""},
       "default_log": "Check existence of intermediate shapes in the set output.",
       "set_output": "check_intermediate_shape",
-      "fix_function": "",
       "selection_tool": false,
       "initial_state": true
     },{
@@ -131,7 +123,6 @@
       "functions": {"default":"mesh_without_uv_fnc", "fix":""},
       "default_log": "Check for meshes that doesn't have any UVs in the set output.",
       "set_output": "check_no_UVs",
-      "fix_function": "",
       "selection_tool": false,
       "initial_state": true
     },{
@@ -143,7 +134,6 @@
       "functions": {"default":"check_uv_bounds_fnc", "fix":""},
       "default_log": "Check if each UV are in UDIM bounds.",
       "set_output": "check_bad_UVs",
-      "fix_function": "",
       "selection_tool": false,
       "initial_state": true
     },{
@@ -155,7 +145,6 @@
       "functions": {"default":"overlapping_uv_fnc", "fix":""},
       "default_log": "Check all mesh and return whose has overlapping uv.",
       "set_output": "check_overlapping_UVs",
-      "fix_function": "",
       "selection_tool": false,
       "initial_state": false
     },{
@@ -167,7 +156,6 @@
       "functions": {"default":"controllers_in_set_fnc", "fix":""},
       "default_log": "Check if all controllers are contained in a selection set except the set output.",
       "set_output": "check_controllers",
-      "fix_function": "",
       "selection_tool": false,
       "initial_state": true
     },{
@@ -177,9 +165,8 @@
       "parent": ["Sets Output"],
       "priority": 0,
       "functions": {"default":"rotate_order_fnc", "fix":""},
-      "default_log": "Check for all controllers if it\'s not keyable or locked but visible in channel box. Controllers are curves with name contains \'_anim\'.",
+      "default_log": "Check for all controllers if it/'s not keyable or locked but visible in channel box. Controllers are curves with name contains /'_anim/'.",
       "set_output": "check_rotate_order",
-      "fix_function": "",
       "selection_tool": false,
       "initial_state": true
     },{
@@ -191,7 +178,6 @@
       "functions": {"default":"reference_mod_fnc", "fix":""},
       "default_log": "Check that all input references have parent.",
       "set_output": "check_reference_mod",
-      "fix_function": "",
       "selection_tool": false,
       "initial_state": true
     }
@@ -223,7 +209,7 @@
           "initial_state": true
       },{
           "name": "Rig",
-          "tasks": ["Rig"],
+          "tasks": ["Rig", "Shading"],
           "priority": 0,
           "default_log": "",
           "set_output": "",

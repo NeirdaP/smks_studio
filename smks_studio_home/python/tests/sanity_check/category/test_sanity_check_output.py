@@ -5,6 +5,7 @@ from unittest.mock import Mock
 
 from tests.sanity_check.category.CustomTestCase import CustomTestCase
 from tests.sanity_check.category.maya_script_help_to_test import *
+from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
 
 
 class TestSanityCheckOutput(CustomTestCase):
@@ -20,7 +21,6 @@ class TestSanityCheckOutput(CustomTestCase):
         Test set_out_put_fnc : 2 cas
         """
         from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import sets_output_fnc
-        from smks_studio.flow.burrow.sanity_check.sanity_check_model import State
         import maya.cmds as cmds
 
         cmds.sets(n='test_output')
@@ -38,7 +38,6 @@ class TestSanityCheckOutput(CustomTestCase):
         """
         from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import \
             sets_output_content_fnc
-        from smks_studio.flow.burrow.sanity_check.sanity_check_model import State
         import pymel.core as pm
 
         self.assertEquals(sets_output_content_fnc(self.SET_LIST)[0], State.ERROR,
@@ -64,24 +63,23 @@ class TestSanityCheckOutput(CustomTestCase):
         """
         from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import \
             bake_output_content_fnc
-        from smks_studio.flow.burrow.sanity_check.sanity_check_model import State
         import pymel.core as pm
-        self.assertEquals(bake_output_content_fnc(self.SET_LIST)[0], State.ERROR,
-                          "Test : The bake output doesn't exist")
+        self.assertEquals(bake_output_content_fnc(self.SET_LIST, self.SET_OUTPUT_NAME)[0],
+                          State.ERROR, "Test : The bake output doesn't exist")
 
         test_set = pm.sets(n='test_output')
-        self.assertEquals(bake_output_content_fnc(self.SET_LIST)[0], State.VALID,
-                          "Test : The bake output doesn't contain joint")
+        self.assertEquals(bake_output_content_fnc(self.SET_LIST, self.SET_OUTPUT_NAME)[0],
+                          State.VALID, "Test : The bake output doesn't contain joint")
 
         test_joint = pm.joint()
         pm.sets(test_set, add=test_joint)
-        self.assertEquals(bake_output_content_fnc(self.SET_LIST)[0], State.WARNING,
-                          "Test : The bake output exist and contains a joint")
+        self.assertEquals(bake_output_content_fnc(self.SET_LIST, self.SET_OUTPUT_NAME)[0],
+                          State.WARNING, "Test : The bake output exist and contains a joint")
 
         clean_maya_scene()
         create_set_with_a_joint()
-        self.assertEquals(bake_output_content_fnc(self.SET_LIST)[0], State.WARNING,
-                          "Test : The bake output exist and contains a joint")
+        self.assertEquals(bake_output_content_fnc(self.SET_LIST, self.SET_OUTPUT_NAME)[0],
+                          State.WARNING, "Test : The bake output exist and contains a joint")
 
     def test_is_a_mesh(self):
         """
@@ -99,7 +97,6 @@ class TestSanityCheckOutput(CustomTestCase):
         """
         from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import \
             get_set_output_content
-        from smks_studio.flow.burrow.sanity_check.sanity_check_model import State
         self.assertEquals(get_set_output_content(self.SET_LIST)[0], State.ERROR, "Set output empty")
 
         create_simple_set_output()

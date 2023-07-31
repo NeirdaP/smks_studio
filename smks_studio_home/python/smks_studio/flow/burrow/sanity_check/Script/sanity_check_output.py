@@ -1,4 +1,4 @@
-from smks_studio.flow.burrow.sanity_check.sanity_check_model import State
+from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
 from smks_studio.flow.common.dcc_scripts.maya import utils
 
 try:
@@ -36,7 +36,7 @@ def content_list(selection, mode="shapes"):
         return shapes
 
 
-def get_set_output_content(set_list, name_set, mode="shapes", optional=False):
+def get_set_output_content(set_list, mode="shapes", optional=False):
     """
     Return all the objects or shapes that are present in the mandatory set output.
     Args:
@@ -54,7 +54,7 @@ def get_set_output_content(set_list, name_set, mode="shapes", optional=False):
         return [State.ERROR, "Set output is empty"]
 
 
-def sets_output_fnc(set_list, name_set):
+def sets_output_fnc(set_list):
     """
     Check for existing sets output.
     """
@@ -69,14 +69,7 @@ def sets_output_fnc(set_list, name_set):
                 "Set output '{set}' doesn't exists.".format(set=str(set_output_name).strip("[]'"))]
 
 
-def is_a_mesh(name):
-    """
-    Check if name corresponding to a mesh
-    """
-    return len(cmds.ls(name, type="mesh")) > 0
-
-
-def sets_output_content_fnc(set_list, name_set):
+def sets_output_content_fnc(set_list):
     """
     Check that the existing set output have content.
     """
