@@ -877,6 +877,22 @@ class SanityChecksAction(SmksAction):
         self.sanity_ui.show()
 
 
+class SanityCheckV2(SmksAction):
+    ICON = "report"
+    _context = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(SanityCheckV2, self).__init__(parent, name)
+
+        self.sanity_ui = self.maya_main_window = None
+
+    def run(self, button):
+        from smks_studio.flow.burrow.sanity_check.view.sanity_check_application import MainWindow
+
+        self.sanity_ui = MainWindow()
+        self.sanity_ui.show(dockable=True)
+
+
 class ShapeRenamer(SmksAction):
     ICON = "shaper"
 
@@ -978,6 +994,7 @@ class MayaContext(SmksObject):
     library = flow.Child(MayaLibraryView).ui(hidden=True)
     # open_library = flow.Child(OpenLibraryBrowserAction)
     sanity_checks = flow.Child(SanityChecksAction)
+    sanity_checks_v2 = flow.Child(SanityCheckV2)
     supa_save = flow.Child(MayaSupaSaveClientAction)
 
     def get_child_relative_oid(self, relation):
