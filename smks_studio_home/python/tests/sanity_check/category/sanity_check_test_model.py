@@ -36,7 +36,6 @@ class TestSanityCheckModel(CustomTestCase):
         self.assertEqual(len(category.all_sanity), 1, "Check length of category all sanity")
         self.assertEqual(category.default_log, "Lorem ipsum dolor ", "Check category default_log")
         self.assertEqual(category.input, "", "Check category input")
-        self.assertEqual(category.initial_state, True, "Check category initial_state")
         self.assertEqual(check.name, "Test 1", "Check name")
         self.assertEqual(check.parent, [], "Check parent")
         self.assertEqual(check.priority, 0, "Check priority")

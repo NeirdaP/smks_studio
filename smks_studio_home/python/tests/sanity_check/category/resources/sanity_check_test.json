@@ -19,8 +19,7 @@
           "tasks": ["Mod", "Rig", "Shading", "Facial"],
           "priority": 0,
           "default_log": "Lorem ipsum dolor ",
-          "input": "",
-          "initial_state": true
+          "input": ""
       }
    ]
 }

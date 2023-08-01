@@ -42,8 +42,7 @@ class SanityCheckModel:
             if self.task_name in item["tasks"]:
                 category = Category()
                 category.initialization_from_json(item["name"], item["priority"],
-                                                  item["default_log"], item["input"],
-                                                  item["initial_state"])
+                                                  item["default_log"], item["input"])
                 self.categories.append(category)
         # Fill categories with sanity check
         for item in content.get('sanity_checks', []):
@@ -84,9 +83,8 @@ class Category:
         self.priority = None
         self.default_log = None
         self.input = None
-        self.initial_state = None
 
-    def initialization_from_json(self, name, priority, default_log, set_input, initial_state):
+    def initialization_from_json(self, name, priority, default_log, set_input):
         """
         Is used to initialize all attributes from the json source file
         """
@@ -94,7 +92,6 @@ class Category:
         self.priority = priority
         self.default_log = default_log
         self.input = set_input
-        self.initial_state = initial_state
 
     def run(self, set_list):
         """

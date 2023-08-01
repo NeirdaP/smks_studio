@@ -172,29 +172,25 @@
           "tasks": ["Mod", "Rig", "Shading", "Facial"],
           "priority": 0,
           "default_log": "",
-          "input": "",
-          "initial_state": true
+          "input": ""
       },{
           "name": "Nomenclature",
           "tasks": ["Mod", "Rig", "Shading", "Facial"],
           "priority": 0,
           "default_log": "",
-          "input": "",
-          "initial_state": true
+          "input": ""
       },{
           "name": "Topology",
           "tasks": ["Mod"],
           "priority": 0,
           "default_log": "",
-          "input": "",
-          "initial_state": true
+          "input": ""
       },{
           "name": "Rig",
           "tasks": ["Rig", "Shading"],
           "priority": 0,
           "default_log": "",
-          "input": "",
-          "initial_state": true
+          "input": ""
       }
    ]
 }
