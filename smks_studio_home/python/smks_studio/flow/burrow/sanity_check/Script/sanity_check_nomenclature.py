@@ -2,6 +2,7 @@ from functools import wraps
 
 from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import get_set_output_content
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
+from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
 
 try:
     import maya.cmds as cmds
@@ -17,18 +18,18 @@ All functions use by sanity check in Nomenclature category
 
 def decorator(function):
     @wraps(function)  # essential to conserve the doc
-    def check_input(set_list, set_name, option=""):
+    def check_input(set_list, option=""):
         output_content = get_set_output_content(set_list, option)
-        if output_content[0] == State.ERROR:
+        if output_content.state == State.ERROR:
             return output_content
         else:
-            return function(set_list, set_name)
+            return function(set_list)
 
     return check_input
 
 
 @decorator
-def homonyms_fnc(set_list, set_name):
+def homonyms_fnc(set_list):
     """
     Check for similar object name in the scene.
     """
@@ -53,26 +54,18 @@ def homonyms_fnc(set_list, set_name):
             dict_result[item] = result
 
     if len(dict_result) == 0:
-        return [State.VALID, "There is no homonym in the set output."]
+        return SanityCheckResult(State.VALID, "There is no homonym in the set output.", [])
     else:
-        if set_list.add_a_set(set_name, dict_result):
-            result_log = "Check the '{set_output}' selection set.\n\n" \
-                         "List of similar object name in the mandatory set :\n" \
-                         "{mandatory_list}\n\n".format(
-                            set_output=set_name,
-                            mandatory_list=display_dict(dict_result)
-                         )
-            return [State.BLOCKING, result_log]
-        else:
-            return [State.ERROR, "Set was not created."]
+        result_log = "List of similar object name in the mandatory set :\n"
+        return SanityCheckResult(State.BLOCKING, result_log, dict_result)
 
 
 @decorator
-def shapes_names_fnc(set_list, name_set):
+def shapes_names_fnc(set_list):
     """
     Checks for shapes that doesn't match the direct parent's name.
     """
-    obj_in_set = get_set_output_content(set_list)[1]
+    obj_in_set = get_set_output_content(set_list).found_items
     store_transforms = []
     different = []
 
@@ -92,20 +85,11 @@ def shapes_names_fnc(set_list, name_set):
             store_transforms.append(transform)
 
     if not different:
-        return [State.VALID,
-                "All shape's names correspond to their parent transform in the set output."]
+        message = "All shape's names correspond to their parent transform in the set output."
+        return SanityCheckResult(State.VALID, message, [])
     else:
-        shapes_names_set = set_list.add_a_set(name_set, different)
-        if shapes_names_set:
-            return [State.BLOCKING,
-                    "Check the '{set}' selection set.\n\n"
-                    "List of objects whose shape names doesn't match :\n"
-                    "{list}".format(
-                        set=name_set,
-                        list=display_list(different)
-                    )]
-        else:
-            return [State.ERROR, "Set was not created."]
+        return SanityCheckResult(State.BLOCKING,
+                                 "List of objects whose shape names doesn't match :\n", different)
 
 
 def root_group_fnc(set_list):
@@ -117,23 +101,27 @@ def root_group_fnc(set_list):
     selection = cmds.ls(root_group_name)
     roots = list_root()
     if selection is not None and not selection:
-        return [State.BLOCKING, "{} doesn't exist.".format(root_group_name)]
+        return SanityCheckResult(State.BLOCKING, "{} doesn't exist.".format(root_group_name), [])
     else:
         node = cmds.listRelatives(selection[0], children=True)
         if not node:
             if set_list.task_name == "Rig":
-                return [State.WARNING, "{} is empty.".format(root_group_name)]
+                return SanityCheckResult(State.WARNING, "{} is empty.".format(root_group_name), [])
             else:
-                return [State.BLOCKING, "{} is empty.".format(root_group_name)]
+                return SanityCheckResult(State.BLOCKING, "{} is empty.".format(root_group_name), [])
         else:
             if root_group_name in roots:
                 if set_list.task_name == "Rig":
                     if len(roots) != 1:
-                        return [State.WARNING,
-                                "{} isn't the only root group.".format(root_group_name)]
+                        return SanityCheckResult(State.WARNING,
+                                                 "{} isn't the only root group.".format(
+                                                     root_group_name), [])
                     else:
-                        return [State.VALID, "{} is the only root group.".format(root_group_name)]
+                        return SanityCheckResult(State.VALID, "{} is the only root group.".format(
+                                                                root_group_name), [])
                 else:
-                    return [State.VALID, "{} is the root group.".format(root_group_name)]
+                    return SanityCheckResult(State.VALID, "{} is the root group.".format(
+                                                    root_group_name), [])
             else:
-                return [State.BLOCKING, "{} isn't a root group.".format(root_group_name)]
+                return SanityCheckResult(State.BLOCKING, "{} isn't a root group.".format(
+                    root_group_name), [])

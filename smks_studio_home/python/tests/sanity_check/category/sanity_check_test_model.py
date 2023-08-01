@@ -24,7 +24,6 @@ class TestSanityCheckModel(CustomTestCase):
         model = initialize_model()
         self.assertEqual(model.categories, [], "Check categories")
         self.assertEqual(str(model.task_name), "Mod", "Check Task name")
-        self.assertEqual(model.set_list.root_set_name, "SANITY_CHECK", "Check root set name")
 
     def test_load(self):
         model = initialize_model()
@@ -36,7 +35,6 @@ class TestSanityCheckModel(CustomTestCase):
         self.assertEqual(category.name, "Output", "Check category name")
         self.assertEqual(len(category.all_sanity), 1, "Check length of category all sanity")
         self.assertEqual(category.default_log, "Lorem ipsum dolor ", "Check category default_log")
-        self.assertEqual(category.set_output, "", "Check category set_output")
         self.assertEqual(category.input, "", "Check category input")
         self.assertEqual(category.initial_state, True, "Check category initial_state")
         self.assertEqual(check.name, "Test 1", "Check name")
@@ -46,16 +44,6 @@ class TestSanityCheckModel(CustomTestCase):
         self.assertEqual(check.functions["fix"], "fix_fnc", "Check fix function")
         self.assertEqual(check.default_log, "Lorem ipsum dolor sit amet, consectetur adipiscing.",
                          "Check default log")
-        self.assertEqual(check.set_output, "", "Check set output")
         self.assertEqual(check.selection_tool_set, False, "Check selection tool")
         self.assertEqual(check.initial_state, True, "Check initial state")
 
-    def test_set_list(self):
-        import maya.cmds as cmds
-        model = initialize_model()
-        model.set_list.create_root()
-
-        self.assertEqual(len(cmds.ls(model.set_list.root_set_name)), 1, "Root group create")
-        cmds.sphere(n='sphere1')
-        model.set_list.add_a_set("test", ['sphere1'])
-        self.assertEqual(model.set_list.is_already_exist("test"), True, "Check creation of a set")

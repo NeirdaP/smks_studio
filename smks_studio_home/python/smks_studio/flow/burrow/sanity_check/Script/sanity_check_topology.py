@@ -2,7 +2,8 @@ from functools import wraps
 
 from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output \
     import get_set_output_content, content_list, selected_objects
-from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State, display_list
+from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
+from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
 
 try:
     import maya.cmds as cmds
@@ -19,46 +20,38 @@ def no_present_log(name):
 
 def decorator(function):
     @wraps(function)  # essential to conserve the doc
-    def check_input(set_list, set_name, option=""):
+    def check_input(set_list, option=""):
         output_content = get_set_output_content(set_list, option)
-        if output_content[0] == State.ERROR:
+        if output_content.state == State.ERROR:
             return output_content
         else:
-            return make_log(set_list, function(set_list,set_name))
+            return make_log(function(set_list))
 
-    def make_log(set_list, result_dict):
+    def make_log(result_dict):
         """
         Format the log message
-        :param set_list: SetList
         :param result_dict: list of elements retrieve by the function
-        :return: the state and the message
-        :rtype: [State, str]
+        :return: the state, the message, the list
+        :rtype: SanityCheckResult
         """
         result_list = result_dict["list of result"]
-        option = "."
-        if result_dict["show list"]:
-            option = ":\n" + display_list(result_list)
 
         len_set = len(result_list)
         if len_set == 0:
-            return [State.VALID, result_dict["valid log"]]
+            return SanityCheckResult(State.VALID, result_dict["valid log"], result_list)
         else:
-            if set_list.add_a_set(result_dict["name of set"], result_list):
-                return [result_dict["type of error"], "Check the '{set}' selection set.\n\n" +
-                        "There {is_are} {len} problematic element{s} in the set output".format(
-                            set=result_dict["name of set"],
-                            is_are="are" if len_set > 1 else "is",
-                            len=len_set,
-                            s="s" if len_set > 1 else ""
-                        ) + option]
-            else:
-                return [State.ERROR, "Set was not created."]
+            message = "There {is_are} {len} problematic element{s} in the set output".format(
+                                         is_are="are" if len_set > 1 else "is",
+                                         len=len_set,
+                                         s="s" if len_set > 1 else ""
+                                     )
+            return SanityCheckResult(result_dict["type of error"], message, result_list)
 
     return check_input
 
 
 @decorator
-def triangle_fnc(set_list, name_set):
+def triangle_fnc(set_list):
     """
     Check all faces of a mesh and add in set which are triangles.
     """
@@ -74,11 +67,11 @@ def triangle_fnc(set_list, name_set):
                 triangle_set.append(face)
 
     return {"list of result": triangle_set, "valid log": no_present_log("triangle"),
-            "name of set": name_set, "type of error": State.WARNING, "show list": False}
+            "type of error": State.WARNING}
 
 
 @decorator
-def ngon_fnc(set_list, name_set):
+def ngon_fnc(set_list):
     """
     Check all faces of a mesh and add in set which are ngons (more than 4 edges).
     """
@@ -94,11 +87,11 @@ def ngon_fnc(set_list, name_set):
                 ngon_set.append(face)
 
     return {"list of result": ngon_set, "valid log": no_present_log("n_gon"),
-            "name of set": name_set, "type of error": State.WARNING, "show list": False}
+            "type of error": State.WARNING}
 
 
 @decorator
-def stars_fnc(set_list, name_set):
+def stars_fnc(set_list):
     """
     List of all vertices bind to at least 5 edges.
     """
@@ -114,11 +107,11 @@ def stars_fnc(set_list, name_set):
                 stars_set.append(vertex)
 
     return {"list of result": stars_set, "valid log": no_present_log("star"),
-            "name of set": name_set, "type of error": State.WARNING, "show list": False}
+            "type of error": State.WARNING}
 
 
 @decorator
-def intermediate_shape_fnc(set_list, name_set):
+def intermediate_shape_fnc(set_list):
     """
     Check existence of intermediate shape.
     """
@@ -131,18 +124,16 @@ def intermediate_shape_fnc(set_list, name_set):
             result.append(item)
 
     return {"list of result": result, "valid log": no_present_log("intermediate shape"),
-            "name of set": name_set, "type of error": State.WARNING, "show list": True}
+            "type of error": State.WARNING}
 
 
 @decorator
-def ghost_shapes_fnc(set_list, name_set):
+def ghost_shapes_fnc(set_list):
     """
     Check for shape nodes that doesn't have any connections.
     """
     ghost_shapes_list = []
     obj_in_set = content_list(selected_objects(set_list), mode="transforms")
-
-    set_list.delete_set(name_set)
 
     for obj in obj_in_set:
         shapes = cmds.listRelatives(obj, shapes=True, path=True)
@@ -157,11 +148,11 @@ def ghost_shapes_fnc(set_list, name_set):
                     ghost_shapes_list.append(shape)
 
     return {"list of result": ghost_shapes_list, "valid log": no_present_log("ghost shape"),
-            "name of set": name_set, "type of error": State.BLOCKING, "show list": True}
+            "type of error": State.BLOCKING}
 
 
 @decorator
-def mesh_without_uv_fnc(set_list, name_set):
+def mesh_without_uv_fnc(set_list):
     """
     Check all mesh and return whose has not UV.
     """
@@ -176,11 +167,11 @@ def mesh_without_uv_fnc(set_list, name_set):
     #
     return {"list of result": mesh_without_uv_list,
             "valid log": "All the meshes in the set output have UVs.",
-            "name of set": name_set, "type of error": State.BLOCKING, "show list": True}
+            "type of error": State.BLOCKING}
 
 
 @decorator
-def check_uv_bounds_fnc(set_list, name_set):
+def check_uv_bounds_fnc(set_list):
     """
     Check if each UV are in UDIM bounds.
     source: https://gist.github.com/SEVEZ/3fb1c14a0dd5d48d8bdcfd6e45ed07ee
@@ -221,11 +212,11 @@ def check_uv_bounds_fnc(set_list, name_set):
 
     return {"list of result": result,
             "valid log": "All UVs present in the set output are in UDIM bounds.",
-            "name of set": name_set, "type of error": State.WARNING, "show list": True}
+            "type of error": State.WARNING}
 
 
 @decorator
-def overlapping_uv_fnc(set_list, name_set):
+def overlapping_uv_fnc(set_list):
     """
     Check all mesh and return whose has overlapping uv.
     """
@@ -242,4 +233,4 @@ def overlapping_uv_fnc(set_list, name_set):
             result.append(mesh)
 
     return {"list of result": result, "valid log": no_present_log("overlapping UVs"),
-            "name of set": name_set, "type of error": State.WARNING, "show list": True}
+            "type of error": State.WARNING}

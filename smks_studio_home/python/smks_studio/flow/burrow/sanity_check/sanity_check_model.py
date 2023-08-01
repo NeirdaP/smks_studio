@@ -1,4 +1,3 @@
-import enum
 import json
 import logging
 
@@ -43,8 +42,8 @@ class SanityCheckModel:
             if self.task_name in item["tasks"]:
                 category = Category()
                 category.initialization_from_json(item["name"], item["priority"],
-                                                  item["default_log"], item["set_output"],
-                                                  item["input"], item["initial_state"])
+                                                  item["default_log"], item["input"],
+                                                  item["initial_state"])
                 self.categories.append(category)
         # Fill categories with sanity check
         for item in content.get('sanity_checks', []):
@@ -52,8 +51,8 @@ class SanityCheckModel:
                 sanity_check = SanityCheck()
                 sanity_check.initialization_from_json(item["name"], item["parent"],
                                                       item["priority"], item["functions"],
-                                                      item["default_log"], item["set_output"],
-                                                      item["selection_tool"], item["initial_state"])
+                                                      item["default_log"], item["selection_tool"],
+                                                      item["initial_state"])
                 self.add_sanity_check_by_category(sanity_check, item["category"])
 
     def add_sanity_check_by_category(self, sanity_check, category_name):
@@ -84,19 +83,16 @@ class Category:
         self.all_sanity = []
         self.priority = None
         self.default_log = None
-        self.set_output = None
         self.input = None
         self.initial_state = None
 
-    def initialization_from_json(self, name, priority, default_log, set_output,
-                                 set_input, initial_state):
+    def initialization_from_json(self, name, priority, default_log, set_input, initial_state):
         """
         Is used to initialize all attributes from the json source file
         """
         self.name = name
         self.priority = priority
         self.default_log = default_log
-        self.set_output = set_output
         self.input = set_input
         self.initial_state = initial_state
 
@@ -121,14 +117,12 @@ class SanityCheck:
         self.priority = None
         self.functions = dict()
         self.default_log = None
-        self.set_output = None
         self.input = None
         self.selection_tool_set = None
         self.initial_state = None
 
     def initialization_from_json(self, name, check_parent, priority, functions, default_log,
-                                 set_output, selection_tool_set,
-                                 initial_state):
+                                 selection_tool_set, initial_state):
         """
         Is used to initialize all attributes from the json source file
         """
@@ -137,7 +131,6 @@ class SanityCheck:
         self.priority = priority
         self.functions = functions
         self.default_log = default_log
-        self.set_output = set_output
         self.selection_tool_set = selection_tool_set
         self.initial_state = initial_state
 
@@ -148,11 +141,7 @@ class SanityCheck:
         """
         result = ""
         _locals = locals()
-        if self.set_output != "":
-            exec("result = " + self.functions["default"] + "(set_list, " + self.set_output + ")",
-                 globals(), _locals)
-        else:
-            exec("result = " + self.functions["default"] + "(set_list)", globals(), _locals)
+        exec("result = " + self.functions["default"] + "(set_list)", globals(), _locals)
         return _locals['result']
 
     def run_fix_function(self):
@@ -176,45 +165,17 @@ class SetList:
         self.root_group = work.root_group()
         self.inputs = task.inputs.mapped_items()
         self.task_name = work.get_task().name()
-        self.root_set_name = "SANITY_CHECK"
-
-    def is_already_exist(self, name):
-        """
-        Check if name is in the set name root_set_name
-        """
-        if len(cmds.ls(self.root_set_name)) > 0:
-            child = cmds.sets(self.root_set_name, q=True) or []
-            return name in child
-
-    def create_root(self):
-        """
-        Create the root set in maya with root_set_name like name
-        """
-        if len(cmds.ls(self.root_set_name)) == 0:
-            pm.sets(name=self.root_set_name, empty=True)
-
-    def add_a_set(self, name, elem_list):
-        """
-        Create or crush a set with elements content in a list
-        """
-        if len(elem_list) > 0:
-            if self.is_already_exist(name):
-                cmds.delete(name)
-                self.create_root()
-            neo_set = pm.sets(name=name, empty=True)
-            pm.sets(self.root_set_name, add=name)
-            for elem in elem_list:
-                neo_set.add(elem)
-            return True
-        else:
-            return False
 
 
-class State(enum.Enum):
-    INIT = ""
-    VALID = "Valid !"
-    BLOCKING = "Blocking !"
-    WARNING = "Warning !"
-    ERROR = "Error !"
+class SanityCheckResult:
 
+    def __init__(self, state, message, found_items):
+        """
+        :param State state:
+        :param str message:
+        :param list found_items:
+        """
+        self.state = state
+        self.message = message
+        self.found_items = found_items
 

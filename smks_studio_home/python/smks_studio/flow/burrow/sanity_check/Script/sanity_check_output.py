@@ -1,4 +1,5 @@
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
+from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
 from smks_studio.flow.common.dcc_scripts.maya import utils
 
 try:
@@ -49,9 +50,9 @@ def get_set_output_content(set_list, mode="shapes", optional=False):
     list_items = content_list(selected_objects(set_list, optional), mode)
 
     if list_items:
-        return [State.VALID, list_items]
+        return SanityCheckResult(State.VALID, "", list_items)
     else:
-        return [State.ERROR, "Set output is empty"]
+        return SanityCheckResult(State.ERROR, "Set output is empty", [])
 
 
 def sets_output_fnc(set_list):
@@ -62,11 +63,11 @@ def sets_output_fnc(set_list):
     set_output = cmds.ls(set_output_name)
 
     if set_output:
-        return [State.VALID,
-                "Set output '{set}' exists.".format(set=str(set_output_name).strip("[]'"))]
+        message = "Set output '{set}' exists.".format(set=str(set_output_name).strip("[]'"))
+        return SanityCheckResult(State.VALID, message, [])
     else:
-        return [State.BLOCKING,
-                "Set output '{set}' doesn't exists.".format(set=str(set_output_name).strip("[]'"))]
+        message = "Set output '{set}' doesn't exists.".format(set=str(set_output_name).strip("[]'"))
+        return SanityCheckResult(State.BLOCKING, message, [])
 
 
 def sets_output_content_fnc(set_list):
@@ -92,18 +93,18 @@ def sets_output_content_fnc(set_list):
 
         if set_size >= 1:
             if at_least_one_mesh:
-                return [State.VALID,
-                        "Set output contain at least one object of type 'mesh'."]
+                message = "Set output contain at least one object of type 'mesh'."
+                return SanityCheckResult(State.VALID, message, [])
             else:
-                return [State.WARNING,
-                        "No object of type 'mesh' was found in the set output."]
+                message = "No object of type 'mesh' was found in the set output."
+                return SanityCheckResult(State.WARNING, message, [])
         else:
-            return [State.BLOCKING, "{} set output is empty.".format(sets_obj)]
+            return SanityCheckResult(State.BLOCKING, "{} set output is empty.".format(sets_obj), [])
     else:
-        return [State.ERROR, "None set output find."]
+        return SanityCheckResult(State.ERROR, "None set output find.", [])
 
 
-def bake_output_content_fnc(set_list, name_set):
+def bake_output_content_fnc(set_list):
     """
     Check that the bake output have no joint.
     """
@@ -123,19 +124,15 @@ def bake_output_content_fnc(set_list, name_set):
 
         set_size = len(joint_set)
         if set_size == 0:
-            return [State.VALID,
-                    "Bake output contains 0 joint."]
+            return SanityCheckResult(State.VALID, "Bake output contains 0 joint.", [])
+
         else:
-            there_are_joints = set_list.add_a_set(name_set, joint_set)
-            if there_are_joints:
-                return [State.WARNING,
-                        "Check the 'joint_in_bake_output' selection set.\n\n" \
-                        "There {is_are} {joint} joint{s} in the bake output.".format(
-                            is_are="are" if set_size > 1 else "is",
-                            joint=set_size,
-                            s="s" if set_size > 1 else ""
-                        )]
-            else:
-                return [State.ERROR, "Set was not created."]
+            return SanityCheckResult(State.WARNING,
+                                     "Check the 'joint_in_bake_output' selection set.\n\n" 
+                                     "There {is_are} {joint} joint{s} in the bake output.".format(
+                                         is_are="are" if set_size > 1 else "is",
+                                         joint=set_size,
+                                         s="s" if set_size > 1 else ""
+                                     ), joint_set)
     else:
-        return [State.ERROR, "None bake output find."]
+        return SanityCheckResult(State.ERROR, "None bake output find.", [])
