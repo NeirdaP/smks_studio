@@ -880,16 +880,27 @@ class SanityChecksAction(SmksAction):
 class SanityCheckV2(SmksAction):
     ICON = "report"
     _context = flow.Parent()
+    _work = flow.Parent(2)
+    _task = flow.Parent(4)
 
     def __init__(self, parent, name):
-        super(SanityCheckV2, self).__init__(parent, name)
+        super().__init__(parent, name)
 
-        self.sanity_ui = self.maya_main_window = None
+        self.sanity_ui = self.sanity_check_model = self.set_list = None
 
     def run(self, button):
-        from smks_studio.flow.burrow.sanity_check.view.sanity_check_application import MainWindow
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model import (SanityCheckModel,
+                                                                             SetList)
+        from smks_studio.flow.burrow.sanity_check.view.main_window import MainWindow
 
-        self.sanity_ui = MainWindow()
+        sanity_check_datas = "smks_studio_home/python/smks_studio/resources/json/sanity_check.json"
+
+        self.sanity_check_model = SanityCheckModel(self._work, self._task)
+        self.sanity_check_model.load(sanity_check_datas)
+
+        self.set_list = SetList(self._work, self._task)
+
+        self.sanity_ui = MainWindow(self.sanity_check_model)
         self.sanity_ui.show(dockable=True)
 
 

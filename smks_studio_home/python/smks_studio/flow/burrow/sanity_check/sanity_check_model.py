@@ -42,15 +42,15 @@ class SanityCheckModel:
             if self.task_name in item["tasks"]:
                 category = Category()
                 category.initialization_from_json(item["name"], item["priority"],
-                                                  item["default_log"], item["input"])
+                                                  item["description"], item["input"])
                 self.categories.append(category)
         # Fill categories with sanity check
         for item in content.get('sanity_checks', []):
             if self.task_name in item["tasks"]:
                 sanity_check = SanityCheck()
-                sanity_check.initialization_from_json(item["name"], item["parent"],
+                sanity_check.initialization_from_json(item["name"], item["parents"],
                                                       item["priority"], item["functions"],
-                                                      item["default_log"], item["selection_tool"],
+                                                      item["description"], item["selection_tool"],
                                                       item["initial_state"])
                 self.add_sanity_check_by_category(sanity_check, item["category"])
 
@@ -81,16 +81,16 @@ class Category:
         self.name = None
         self.all_sanity = []
         self.priority = None
-        self.default_log = None
+        self.description = None
         self.input = None
 
-    def initialization_from_json(self, name, priority, default_log, set_input):
+    def initialization_from_json(self, name, priority, description, set_input):
         """
         Is used to initialize all attributes from the json source file
         """
         self.name = name
         self.priority = priority
-        self.default_log = default_log
+        self.description = description
         self.input = set_input
 
     def run(self, set_list):
@@ -110,24 +110,24 @@ class SanityCheck:
 
     def __init__(self):
         self.name = None
-        self.parent = None
+        self.parents = None
         self.priority = None
         self.functions = dict()
-        self.default_log = None
+        self.description = None
         self.input = None
         self.selection_tool_set = None
         self.initial_state = None
 
-    def initialization_from_json(self, name, check_parent, priority, functions, default_log,
+    def initialization_from_json(self, name, checks_parent, priority, functions, description,
                                  selection_tool_set, initial_state):
         """
         Is used to initialize all attributes from the json source file
         """
         self.name = name
-        self.parent = check_parent
+        self.parents = checks_parent
         self.priority = priority
         self.functions = functions
-        self.default_log = default_log
+        self.description = description
         self.selection_tool_set = selection_tool_set
         self.initial_state = initial_state
 

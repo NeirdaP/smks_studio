@@ -4,10 +4,10 @@
       "name": "Sets Output",
       "tasks": ["Mod", "Rig", "Shading", "Facial"],
       "category": "Output",
-      "parent": [""],
+      "parents": [""],
       "priority": 0,
       "functions": {"default":"sets_output_fnc", "fix":""},
-      "default_log": "Check for any existing set output in the scene.",
+      "description": "Check for any existing set output in the scene.",
       "input": "",
       "selection_tool": false,
       "initial_state": true
@@ -16,10 +16,10 @@
       "name": "Sets Output Content",
       "tasks": ["Mod", "Rig", "Shading"],
       "category": "Output",
-      "parent": ["Sets Output"],
+      "parents": ["Sets Output"],
       "priority": 0,
       "functions": {"default":"sets_output_content_fnc", "fix":""},
-      "default_log": "Check that the existing sets output have content.",
+      "description": "Check that the existing sets output have content.",
       "input": "",
       "selection_tool": false,
       "initial_state": true
@@ -28,168 +28,184 @@
       "name": "Bake Output Content",
       "tasks": ["Rig"],
       "category": "Output",
-      "parent": ["Sets Output"],
+      "parents": ["Sets Output"],
       "priority": 0,
       "functions": {"default":"bake_output_content_fnc", "fix":""},
-      "default_log": "Check that the bake output have no joint.",
+      "description": "Check that the bake output have no joint.",
       "selection_tool": false,
       "initial_state": true
-    },{
+    },
+    {
       "name": "Homonyms",
       "tasks": ["Mod","Rig","Shading","Facial"],
       "category": "Nomenclature",
-      "parent": ["Sets Output"],
+      "parents": ["Sets Output"],
       "priority": 0,
       "functions": {"default":"homonyms_fnc", "fix":""},
-      "default_log": "Check for similar named object in the set output.",
+      "description": "Check for similar named object in the set output.",
       "selection_tool": false,
       "initial_state": true
-    },{
+    },
+    {
       "name": "Shapes Names",
       "tasks": ["Mod"],
       "category": "Nomenclature",
-      "parent": ["Sets Output"],
-      "priority": 0,
+      "parents": ["Sets Output", "Homonyms"],
+      "priority": 1,
       "functions": {"default":"shapes_names_fnc", "fix":""},
-      "default_log": "Check that the shape names correspond to their parent transforms.",
+      "description": "Check that the shape names correspond to their parent transforms.",
       "selection_tool": false,
       "initial_state": true
-    },{
+    },
+    {
       "name": "Root Group",
       "tasks": ["Rig", "Shading"],
       "category": "Nomenclature",
-      "parent": ["Sets Output"],
+      "parents": ["Sets Output"],
       "priority": 0,
       "functions": {"default":"root_group_fnc", "fix":""},
-      "default_log": "Check that the shape names correspond to their parent transforms.",
+      "description": "Check that the shape names correspond to their parent transforms.",
       "selection_tool": false,
       "initial_state": true
-    },{
+    },
+    {
       "name": "Triangles",
       "tasks": ["Mod"],
       "category": "Topology",
-      "parent": ["Sets Output"],
+      "parents": ["Sets Output"],
       "priority": 0,
       "functions": {"default":"triangle_fnc", "fix":""},
-      "default_log": "Check for any triangles in the objects in the set output.",
+      "description": "Check for any triangles in the objects in the set output.",
       "selection_tool": false,
       "initial_state": false
-    },{
+    },
+    {
       "name": "N-Gons",
       "tasks": ["Mod"],
       "category": "Topology",
-      "parent": ["Sets Output"],
+      "parents": ["Sets Output"],
       "priority": 0,
       "functions": {"default":"ngon_fnc", "fix":""},
-      "default_log": "Check all faces of a mesh and add in set which are ngons (more than 4 edges).",
+      "description": "Check all faces of a mesh and add in set which are ngons (more than 4 edges).",
       "selection_tool": false,
       "initial_state": false
-    },{
+    },
+    {
       "name": "Stars",
       "tasks": ["Mod"],
       "category": "Topology",
-      "parent": ["Sets Output"],
+      "parents": ["Sets Output"],
       "priority": 0,
       "functions": {"default":"stars_fnc", "fix":""},
-      "default_log": "List of all vertices bind to at least 5 edges.",
+      "description": "List of all vertices bind to at least 5 edges.",
       "selection_tool": false,
       "initial_state": false
-    },{
+    },
+    {
       "name": "Intermediate Shapes",
       "tasks": ["Mod"],
       "category": "Topology",
-      "parent": ["Sets Output"],
+      "parents": ["Sets Output"],
       "priority": 0,
       "functions": {"default":"intermediate_shape_fnc", "fix":""},
-      "default_log": "Check existence of intermediate shapes in the set output.",
+      "description": "Check existence of intermediate shapes in the set output.",
       "selection_tool": false,
       "initial_state": true
-    },{
+    },
+    {
       "name": "UVs Exists",
       "tasks": ["Mod"],
       "category": "Topology",
-      "parent": ["Sets Output"],
+      "parents": ["Sets Output"],
       "priority": 0,
       "functions": {"default":"mesh_without_uv_fnc", "fix":""},
-      "default_log": "Check for meshes that doesn't have any UVs in the set output.",
+      "description": "Check for meshes that doesn't have any UVs in the set output.",
       "selection_tool": false,
       "initial_state": true
-    },{
+    },
+    {
       "name": "UVs Cross UDIM",
       "tasks": ["Mod"],
       "category": "Topology",
-      "parent": ["Sets Output"],
+      "parents": ["Sets Output"],
       "priority": 0,
       "functions": {"default":"check_uv_bounds_fnc", "fix":""},
-      "default_log": "Check if each UV are in UDIM bounds.",
+      "description": "Check if each UV are in UDIM bounds.",
       "selection_tool": false,
       "initial_state": true
-    },{
+    },
+    {
       "name": "Overlapping UV",
       "tasks": ["Mod"],
       "category": "Topology",
-      "parent": ["Sets Output"],
+      "parents": ["Sets Output"],
       "priority": 0,
       "functions": {"default":"overlapping_uv_fnc", "fix":""},
-      "default_log": "Check all mesh and return whose has overlapping uv.",
+      "description": "Check all mesh and return whose has overlapping uv.",
       "selection_tool": false,
       "initial_state": false
-    },{
+    },
+    {
       "name": "Controllers",
       "tasks": ["Rig"],
       "category": "Rig",
-      "parent": ["Sets Output"],
+      "parents": ["Sets Output"],
       "priority": 0,
       "functions": {"default":"controllers_in_set_fnc", "fix":""},
-      "default_log": "Check if all controllers are contained in a selection set except the set output.",
+      "description": "Check if all controllers are contained in a selection set except the set output.",
       "selection_tool": false,
       "initial_state": true
-    },{
+    },
+    {
       "name": "Rotate Order",
       "tasks": ["Rig"],
       "category": "Rig",
-      "parent": ["Sets Output"],
+      "parents": ["Sets Output"],
       "priority": 0,
       "functions": {"default":"rotate_order_fnc", "fix":""},
-      "default_log": "Check for all controllers if it/'s not keyable or locked but visible in channel box. Controllers are curves with name contains /'_anim/'.",
+      "description": "Check for all controllers if it/'s not keyable or locked but visible in channel box. Controllers are curves with name contains /'_anim/'.",
       "selection_tool": false,
       "initial_state": true
-    },{
+    },
+    {
       "name": "Reference Mod",
       "tasks": ["Rig", "Shading"],
       "category": "Rig",
-      "parent": ["Sets Output"],
+      "parents": ["Sets Output"],
       "priority": 0,
       "functions": {"default":"reference_mod_fnc", "fix":""},
-      "default_log": "Check that all input references have parent.",
+      "description": "Check that all input references have parent.",
       "selection_tool": false,
       "initial_state": true
     }
   ],
-   "category" : [
+   "category": [
       {
           "name": "Output",
           "tasks": ["Mod", "Rig", "Shading", "Facial"],
           "priority": 0,
-          "default_log": "",
+          "description": "",
           "input": ""
-      },{
+      },
+     {
           "name": "Nomenclature",
           "tasks": ["Mod", "Rig", "Shading", "Facial"],
           "priority": 0,
-          "default_log": "",
+          "description": "",
           "input": ""
-      },{
+      },
+     {
           "name": "Topology",
           "tasks": ["Mod"],
           "priority": 0,
-          "default_log": "",
+          "description": "",
           "input": ""
-      },{
+      },
+     {
           "name": "Rig",
           "tasks": ["Rig", "Shading"],
           "priority": 0,
-          "default_log": "",
+          "description": "",
           "input": ""
       }
    ]
