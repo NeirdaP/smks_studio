@@ -20,7 +20,7 @@ class TestSanityCheckOutput(CustomTestCase):
         """
         Test set_out_put_fnc : 2 cas
         """
-        from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import sets_output_fnc
+        from smks_studio.flow.burrow.sanity_check.Script.functions_output import sets_output_fnc
         import maya.cmds as cmds
 
         cmds.sets(n='test_output')
@@ -36,7 +36,7 @@ class TestSanityCheckOutput(CustomTestCase):
         """
         Test sets_output_content_fnc : 4 cas
         """
-        from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import \
+        from smks_studio.flow.burrow.sanity_check.Script.functions_output import \
             sets_output_content_fnc
         import pymel.core as pm
 
@@ -61,7 +61,7 @@ class TestSanityCheckOutput(CustomTestCase):
         """
         Test bake_output_content_fnc : 4 cas
         """
-        from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import \
+        from smks_studio.flow.burrow.sanity_check.Script.functions_output import \
             bake_output_content_fnc
         import pymel.core as pm
         self.assertEquals(bake_output_content_fnc(self.SET_LIST).state,
@@ -85,7 +85,7 @@ class TestSanityCheckOutput(CustomTestCase):
         """
         Test is_a_mesh : 2 cas
         """
-        from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import is_a_mesh
+        from smks_studio.flow.burrow.sanity_check.Script.functions_output import is_a_mesh
         import maya.cmds as cmds
         cmds.polyCube(n="cube_test")
         self.assertFalse(is_a_mesh("cube_test"), "It's not a mesh")
@@ -95,7 +95,7 @@ class TestSanityCheckOutput(CustomTestCase):
         """
         Test get_set_output_content : 4 cas
         """
-        from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import \
+        from smks_studio.flow.burrow.sanity_check.Script.functions_output import \
             get_set_output_content
         self.assertEquals(get_set_output_content(self.SET_LIST).state, State.ERROR,
                           "Set output empty")
