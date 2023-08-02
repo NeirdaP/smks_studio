@@ -1,6 +1,6 @@
 from functools import wraps
 
-from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output \
+from smks_studio.flow.burrow.sanity_check.Script.functions_output \
     import get_set_output_content, content_list, selected_objects
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult

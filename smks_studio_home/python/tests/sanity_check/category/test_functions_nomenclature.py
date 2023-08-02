@@ -15,12 +15,12 @@ class TestSanityCheckNomenclature(CustomTestCase):
         clean_maya_scene()
 
     def test_list_camera(self):
-        from smks_studio.flow.burrow.sanity_check.Script.sanity_check_nomenclature \
+        from smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature \
             import list_camera
         self.assertEqual(list_camera(), ['front', 'persp', 'side', 'top'], "OK")
 
     def test_list_root(self):
-        from smks_studio.flow.burrow.sanity_check.Script.sanity_check_nomenclature \
+        from smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature \
             import list_root
         import maya.cmds as cmds
         self.assertEqual(list_root(), [], "OK")
@@ -33,7 +33,7 @@ class TestSanityCheckNomenclature(CustomTestCase):
         # Todo : check why is |test_group_1 and not test_group_1
 
     def test_root_group_fnc(self):
-        from smks_studio.flow.burrow.sanity_check.Script.sanity_check_nomenclature \
+        from smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature \
             import root_group_fnc
         import maya.cmds as cmds
         set_list = Mock()
@@ -75,7 +75,7 @@ class TestSanityCheckNomenclature(CustomTestCase):
         self.assertEqual(root_group_fnc(set_list).state, State.BLOCKING, "not a root group not RIG")
 
     def test_shapes_names_fnc(self):
-        from smks_studio.flow.burrow.sanity_check.Script.sanity_check_nomenclature \
+        from smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature \
             import shapes_names_fnc
         import maya.cmds as cmds
         set_list = Mock()
@@ -90,7 +90,7 @@ class TestSanityCheckNomenclature(CustomTestCase):
                          "Blocking")
 
     def test_homonyms_fnc(self):
-        from smks_studio.flow.burrow.sanity_check.Script.sanity_check_nomenclature \
+        from smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature \
             import homonyms_fnc
         import maya.cmds as cmds
         self.assertEqual(homonyms_fnc(self.SET_LIST).state, State.ERROR,
