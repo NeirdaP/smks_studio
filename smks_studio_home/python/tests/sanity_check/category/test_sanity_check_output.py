@@ -5,6 +5,7 @@ from unittest.mock import Mock
 
 from tests.sanity_check.category.CustomTestCase import CustomTestCase
 from tests.sanity_check.category.maya_script_help_to_test import *
+from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
 
 
 class TestSanityCheckOutput(CustomTestCase):
@@ -20,15 +21,14 @@ class TestSanityCheckOutput(CustomTestCase):
         Test set_out_put_fnc : 2 cas
         """
         from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import sets_output_fnc
-        from smks_studio.flow.burrow.sanity_check.sanity_check_model import State
         import maya.cmds as cmds
 
         cmds.sets(n='test_output')
-        self.assertEqual(sets_output_fnc(self.SET_LIST)[0], State.VALID,
+        self.assertEqual(sets_output_fnc(self.SET_LIST).state, State.VALID,
                          "The set output is not find")
 
         self.SET_LIST.mandatory_sets = ["test"]
-        self.assertEquals(sets_output_fnc(self.SET_LIST)[0], State.BLOCKING,
+        self.assertEquals(sets_output_fnc(self.SET_LIST).state, State.BLOCKING,
                           "The wrong set output doesn't return blocking message")
         self.SET_LIST.mandatory_sets = ["test_output"]
 
@@ -38,24 +38,23 @@ class TestSanityCheckOutput(CustomTestCase):
         """
         from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import \
             sets_output_content_fnc
-        from smks_studio.flow.burrow.sanity_check.sanity_check_model import State
         import pymel.core as pm
 
-        self.assertEquals(sets_output_content_fnc(self.SET_LIST)[0], State.ERROR,
+        self.assertEquals(sets_output_content_fnc(self.SET_LIST).state, State.ERROR,
                           "Test : The set output doesn't exist")
 
         test_set = pm.sets(n='test_output')
-        self.assertEquals(sets_output_content_fnc(self.SET_LIST)[0], State.BLOCKING,
+        self.assertEquals(sets_output_content_fnc(self.SET_LIST).state, State.BLOCKING,
                           "Test : The set output is empty")
 
         curve = pm.nurbsSquare()
         pm.sets(test_set, add=curve)
-        self.assertEquals(sets_output_content_fnc(self.SET_LIST)[0], State.WARNING,
+        self.assertEquals(sets_output_content_fnc(self.SET_LIST).state, State.WARNING,
                           "Test : The set output exist and doesn't contain a mesh")
 
         cube = pm.polyCube()[0]
         pm.sets(test_set, add=cube)
-        self.assertEquals(sets_output_content_fnc(self.SET_LIST)[0], State.VALID,
+        self.assertEquals(sets_output_content_fnc(self.SET_LIST).state, State.VALID,
                           "Test : The set output exist and contains at least one mesh")
 
     def test_bake_output_content_fnc(self):
@@ -64,24 +63,23 @@ class TestSanityCheckOutput(CustomTestCase):
         """
         from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import \
             bake_output_content_fnc
-        from smks_studio.flow.burrow.sanity_check.sanity_check_model import State
         import pymel.core as pm
-        self.assertEquals(bake_output_content_fnc(self.SET_LIST)[0], State.ERROR,
-                          "Test : The bake output doesn't exist")
+        self.assertEquals(bake_output_content_fnc(self.SET_LIST).state,
+                          State.ERROR, "Test : The bake output doesn't exist")
 
         test_set = pm.sets(n='test_output')
-        self.assertEquals(bake_output_content_fnc(self.SET_LIST)[0], State.VALID,
-                          "Test : The bake output doesn't contain joint")
+        self.assertEquals(bake_output_content_fnc(self.SET_LIST).state,
+                          State.VALID, "Test : The bake output doesn't contain joint")
 
         test_joint = pm.joint()
         pm.sets(test_set, add=test_joint)
-        self.assertEquals(bake_output_content_fnc(self.SET_LIST)[0], State.WARNING,
-                          "Test : The bake output exist and contains a joint")
+        self.assertEquals(bake_output_content_fnc(self.SET_LIST).state,
+                          State.WARNING, "Test : The bake output exist and contains a joint")
 
         clean_maya_scene()
         create_set_with_a_joint()
-        self.assertEquals(bake_output_content_fnc(self.SET_LIST)[0], State.WARNING,
-                          "Test : The bake output exist and contains a joint")
+        self.assertEquals(bake_output_content_fnc(self.SET_LIST).state,
+                          State.WARNING, "Test : The bake output exist and contains a joint")
 
     def test_is_a_mesh(self):
         """
@@ -99,18 +97,19 @@ class TestSanityCheckOutput(CustomTestCase):
         """
         from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import \
             get_set_output_content
-        from smks_studio.flow.burrow.sanity_check.sanity_check_model import State
-        self.assertEquals(get_set_output_content(self.SET_LIST)[0], State.ERROR, "Set output empty")
+        self.assertEquals(get_set_output_content(self.SET_LIST).state, State.ERROR,
+                          "Set output empty")
 
         create_simple_set_output()
-        self.assertEquals(get_set_output_content(self.SET_LIST)[0], State.VALID,
+        self.assertEquals(get_set_output_content(self.SET_LIST).state, State.VALID,
                           "There is one shape")
-        self.assertEquals(len(get_set_output_content(self.SET_LIST)[1]), 1, "There is one shape")
-        self.assertEquals(get_set_output_content(self.SET_LIST, mode="shapes")[0], State.VALID,
+        self.assertEquals(len(get_set_output_content(self.SET_LIST).found_items), 1,
                           "There is one shape")
-        self.assertEquals(len(get_set_output_content(self.SET_LIST, mode="shapes")[1]), 1,
+        self.assertEquals(get_set_output_content(self.SET_LIST, mode="shapes").state, State.VALID,
                           "There is one shape")
-        self.assertEquals(get_set_output_content(self.SET_LIST, mode="transforms")[0], State.VALID,
+        self.assertEquals(len(get_set_output_content(self.SET_LIST, mode="shapes").found_items), 1,
+                          "There is one shape")
+        self.assertEquals(get_set_output_content(self.SET_LIST, mode="transforms").state, State.VALID,
                           "There is one transform")
-        self.assertEquals(len(get_set_output_content(self.SET_LIST, mode="transforms")[1]), 1,
+        self.assertEquals(len(get_set_output_content(self.SET_LIST, mode="transforms").found_items), 1,
                           "There is one transform")

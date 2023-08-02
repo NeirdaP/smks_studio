@@ -1,8 +1,7 @@
 from functools import wraps
 
-from smks_studio.flow.burrow.sanity_check.Script.sanity_check_output import get_set_output_content, \
-    content_list, selected_objects
-from smks_studio.flow.burrow.sanity_check.sanity_check_model import State, display_list
+from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
+from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
 
 try:
     import maya.cmds as cmds
@@ -17,32 +16,29 @@ def decorator(function):
     @wraps(function)  # essential to conserve the doc
     def check_controller(set_list):
         if len(get_controllers()) == 0:
-            return [State.ERROR, "No controller find."]
+            return SanityCheckResult(State.ERROR, "No controller find.", [])
         else:
-            return make_log(set_list, function(set_list))
+            return make_log(function(set_list))
 
-    def make_log(set_list, result_dict):
+    def make_log(result_dict):
         """
         Format the log message
-        :param set_list: SetList
         :param result_dict: list of elements retrieve by the function
-        :return: the state and the message
-        :rtype: [State, str]
+        :return: the state the message and the list
+        :rtype: SanityCheckResult
         """
         len_set = len(result_dict["list of result"])
         if len_set == 0:
-            return [State.VALID, result_dict["valid log"]]
+            return SanityCheckResult(State.VALID, result_dict["valid log"],
+                                     result_dict["list of result"])
         else:
-            if set_list.add_a_set(result_dict["name of set"], result_dict["list of result"]):
-                return [result_dict["type of error"], "Check the '{set}' selection set.\n\n" +
-                        "There {is_are} {len} problematic element{s} :\n".format(
-                            set=result_dict["name of set"],
-                            is_are="are" if len_set > 1 else "is",
-                            len=len_set,
-                            s="s" if len_set > 1 else ""
-                        ) + display_list(result_dict["list of result"])]
-            else:
-                return [State.ERROR, "Set was not created."]
+            message = "There {is_are} {len} problematic element{s} :\n".format(
+                is_are="are" if len_set > 1 else "is",
+                len=len_set,
+                s="s" if len_set > 1 else ""
+            )
+            return SanityCheckResult(result_dict["type of error"], message,
+                                     result_dict["list of result"])
 
     return check_controller
 
@@ -82,20 +78,19 @@ def controllers_in_set_fnc(set_list):
 
     if len(setless_controllers) is not 0:
         # Some controller haven't set
-        return {"list of result": setless_controllers, "valid log": valid_log, "name of set": name,
+        return {"list of result": setless_controllers, "valid log": valid_log,
                 "type of error": State.BLOCKING}
     else:
         if len(controller_in_set_output) is not 0:
             # Some controller is in set output
             return {"list of result": controller_in_set_output, "valid log": valid_log,
-                    "name of set": name, "type of error": State.WARNING}
+                    "type of error": State.WARNING}
         else:
-            return {"list of result": [], "valid log": valid_log, "name of set": name,
-                    "type of error": State.VALID}
+            return {"list of result": [], "valid log": valid_log, "type of error": State.VALID}
 
 
 @decorator
-def rotate_order_fnc(set_list, name_set):
+def rotate_order_fnc(set_list):
     """
     Check for all controllers if it's not keyable or locked but visible in channel box.
     Controllers are curves with name contains "_anim".
@@ -112,19 +107,29 @@ def rotate_order_fnc(set_list, name_set):
         if key or lock or not channel_box:
             result.append(ctrl)
 
-    return {"list of result": result, "valid log": valid_log, "name of set": name_set,
-            "type of error": State.BLOCKING}
+    return {"list of result": result, "valid log": valid_log, "type of error": State.BLOCKING}
+
+
+def fix_rotate_order(problematic_items):
+    """
+    Fix rotateOrder of all controller in problematic_items
+    """
+    for item in problematic_items:
+        attr = item + ".rotateOrder"
+        pm.setAttr(attr, keyable=False)
+        pm.setAttr(attr, lock=False)
+        pm.setAttr(attr, channelBox=True)
 
 
 @decorator
-def reference_mod_fnc(set_list, name_set):
+def reference_mod_fnc(set_list):
     valid_log = "All input references have a parent."
     if set_list.task_name == "Rig":
         return {"list of result": reference_mod_rig_fnc(set_list), "valid log": valid_log,
-                "name of set": name_set, "type of error": State.WARNING}
+                "type of error": State.WARNING}
     else:
         return {"list of result": reference_mod_shadding_fnc(set_list), "valid log": valid_log,
-                "name of set": name_set, "type of error": State.BLOCKING}
+                "type of error": State.BLOCKING}
 
 
 def reference_mod_shadding_fnc(set_list):

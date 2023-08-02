@@ -1,6 +1,6 @@
-from smks_studio.flow.burrow.sanity_check.sanity_check_model import State
 from tests.sanity_check.category.CustomTestCase import CustomTestCase
 from tests.sanity_check.category.maya_script_help_to_test import *
+from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
 
 
 class TestSanityCheckRig(CustomTestCase):
@@ -15,16 +15,16 @@ class TestSanityCheckRig(CustomTestCase):
         from smks_studio.flow.burrow.sanity_check.Script.sanity_check_rig import \
             controllers_in_set_fnc
 
-        self.assertEqual(controllers_in_set_fnc(self.SET_LIST)[0], State.ERROR, "Empty scene")
+        self.assertEqual(controllers_in_set_fnc(self.SET_LIST).state, State.ERROR, "Empty scene")
 
     def test_rotate_order_fnc(self):
         from smks_studio.flow.burrow.sanity_check.Script.sanity_check_rig import \
             rotate_order_fnc
 
-        self.assertEqual(rotate_order_fnc(self.SET_LIST)[0], State.ERROR, "Empty scene")
+        self.assertEqual(rotate_order_fnc(self.SET_LIST).state, State.ERROR, "Empty scene")
 
     def test_reference_mod_fnc(self):
         from smks_studio.flow.burrow.sanity_check.Script.sanity_check_rig import \
             reference_mod_fnc
 
-        self.assertEqual(reference_mod_fnc(self.SET_LIST)[0], State.ERROR, "Empty scene")
+        self.assertEqual(reference_mod_fnc(self.SET_LIST).state, State.ERROR, "Empty scene")

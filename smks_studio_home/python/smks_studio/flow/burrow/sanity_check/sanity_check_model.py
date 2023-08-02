@@ -1,4 +1,3 @@
-import enum
 import json
 import logging
 
@@ -43,8 +42,7 @@ class SanityCheckModel:
             if self.task_name in item["tasks"]:
                 category = Category()
                 category.initialization_from_json(item["name"], item["priority"],
-                                                  item["default_log"], item["set_output"],
-                                                  item["input"], item["initial_state"])
+                                                  item["default_log"], item["input"])
                 self.categories.append(category)
         # Fill categories with sanity check
         for item in content.get('sanity_checks', []):
@@ -52,8 +50,8 @@ class SanityCheckModel:
                 sanity_check = SanityCheck()
                 sanity_check.initialization_from_json(item["name"], item["parent"],
                                                       item["priority"], item["functions"],
-                                                      item["default_log"], item["set_output"],
-                                                      item["selection_tool"], item["initial_state"])
+                                                      item["default_log"], item["selection_tool"],
+                                                      item["initial_state"])
                 self.add_sanity_check_by_category(sanity_check, item["category"])
 
     def add_sanity_check_by_category(self, sanity_check, category_name):
@@ -84,21 +82,16 @@ class Category:
         self.all_sanity = []
         self.priority = None
         self.default_log = None
-        self.set_output = None
         self.input = None
-        self.initial_state = None
 
-    def initialization_from_json(self, name, priority, default_log, set_output,
-                                 set_input, initial_state):
+    def initialization_from_json(self, name, priority, default_log, set_input):
         """
         Is used to initialize all attributes from the json source file
         """
         self.name = name
         self.priority = priority
         self.default_log = default_log
-        self.set_output = set_output
         self.input = set_input
-        self.initial_state = initial_state
 
     def run(self, set_list):
         """
@@ -121,14 +114,12 @@ class SanityCheck:
         self.priority = None
         self.functions = dict()
         self.default_log = None
-        self.set_output = None
         self.input = None
         self.selection_tool_set = None
         self.initial_state = None
 
     def initialization_from_json(self, name, check_parent, priority, functions, default_log,
-                                 set_output, selection_tool_set,
-                                 initial_state):
+                                 selection_tool_set, initial_state):
         """
         Is used to initialize all attributes from the json source file
         """
@@ -137,7 +128,6 @@ class SanityCheck:
         self.priority = priority
         self.functions = functions
         self.default_log = default_log
-        self.set_output = set_output
         self.selection_tool_set = selection_tool_set
         self.initial_state = initial_state
 
@@ -148,8 +138,7 @@ class SanityCheck:
         """
         result = ""
         _locals = locals()
-        exec("result = " + self.functions["default"] + "(set_list, "+self.set_output+")",
-             globals(), _locals)
+        exec("result = " + self.functions["default"] + "(set_list)", globals(), _locals)
         return _locals['result']
 
     def run_fix_function(self):
@@ -173,101 +162,17 @@ class SetList:
         self.root_group = work.root_group()
         self.inputs = task.inputs.mapped_items()
         self.task_name = work.get_task().name()
-        self.root_set_name = "SANITY_CHECK"
 
-        self.set_list_output = []
-        self.init_set_list_output()
 
-    def init_set_list_output(self):
+class SanityCheckResult:
+
+    def __init__(self, state, message, found_items):
         """
-        Initialize the set_list_output (list of all set create by sanity check)
+        :param State state:
+        :param str message:
+        :param list found_items:
         """
-        if len(cmds.ls(self.root_set_name)) > 0:
-            self.set_list_output = cmds.listConnections(self.root_set_name)
+        self.state = state
+        self.message = message
+        self.found_items = found_items
 
-    def is_in_set_list_output(self, name):
-        """
-        Check if name is in the set_list_output
-        """
-        return name in self.set_list_output
-
-    def has_no_set(self):
-        """
-        Return if there is a set name in set_list_output
-        """
-        return len(self.set_list_output) == 0
-
-    def create_root(self):
-        """
-        Create the root set in maya with root_set_name like name
-        """
-        if self.has_no_set() or len(cmds.ls(self.root_set_name)) == 0:
-            pm.sets(name=self.root_set_name, empty=True)
-
-    def reset_a_set(self, name):
-        """
-        Reset or create an empty set
-        """
-        if name not in self.set_list_output:
-            self.set_list_output.append(name)
-        if pm.objExists(name):
-            pm.delete(name)
-        self.create_root()
-        neo_set = pm.sets(name=name, empty=True)
-        pm.sets(self.root_set_name, add=name)
-        return neo_set
-
-    def add_a_set(self, name, elem_list):
-        """
-        Add a set with elements content in a list
-        """
-        if len(elem_list) > 0:
-            neo_set = self.reset_a_set(name)
-            for elem in elem_list:
-                neo_set.add(elem)
-            return True
-        else:
-            return False
-
-    def delete_all_list(self):
-        """
-        Delete all set
-        """
-        if len(self.set_list_output) > 0:
-            for elem in self.set_list_output:
-                if len(cmds.ls(elem)) > 0:
-                    pm.delete(elem)
-            self.set_list_output = []
-
-    def delete_set(self, name):
-        if self.is_in_set_list_output(name):
-            self.set_list_output.remove(name)
-            pm.delete(name)
-
-
-class State(enum.Enum):
-    INIT = ""
-    VALID = "Valid !"
-    BLOCKING = "Blocking !"
-    WARNING = "Warning !"
-    ERROR = "Error !"
-
-
-def display_dict(dictionary):
-    """
-    Transform dict in str
-    """
-    result = ""
-    for key in dictionary:
-        paragraph = ">> " + str(key) + " :\n"
-        paragraph = paragraph + display_list(dictionary[key])
-        result = result + paragraph + "\n"
-    return result
-
-
-def display_list(list_of_items):
-    """
-    Transform list in str
-    """
-    list_of_items = [str(item) for item in list_of_items]
-    return " - " + "\n - ".join(list_of_items)

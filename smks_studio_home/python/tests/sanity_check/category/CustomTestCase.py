@@ -12,6 +12,7 @@ class CustomTestCase(TestCase):
     SET_LIST = Mock()
     SET_LIST.mandatory_sets = ["test_output"]
     SET_LIST.optional_sets = ["test_optional_group"]
+    SET_OUTPUT_NAME = "set output"
 
     def run_all_test(self, title):
         """
