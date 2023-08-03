@@ -55,6 +55,8 @@ class TreeModel(QtWidgets.QTreeWidget):
 
         self.sanity_check_model = sanity_check_model
 
+        self.objects_by_parents = {}
+
         self._init_widgets()
         self._build_ui()
 
@@ -62,9 +64,6 @@ class TreeModel(QtWidgets.QTreeWidget):
         pass
 
     def _populate_model(self):
-        checked = QtCore.Qt.CheckState.Checked
-        unchecked = QtCore.Qt.CheckState.Unchecked
-
         for category in self.sanity_check_model.categories:
             category_object = QtWidgets.QTreeWidgetItem(self, [category.name])
             category_object.setExpanded(True)
@@ -72,8 +71,26 @@ class TreeModel(QtWidgets.QTreeWidget):
 
             for check in category.all_sanity:
                 check_object = QtWidgets.QTreeWidgetItem(category_object, [check.name])
-                initial_state = checked if check.initial_state else unchecked
-                check_object.setCheckState(0, initial_state)
+                self.objects_by_parents[check.name] = [check, check_object]
+
+        self._set_states()
+
+    def _set_states(self):
+        checked = QtCore.Qt.CheckState.Checked
+        unchecked = QtCore.Qt.CheckState.Unchecked
+
+        for pyobject in self.objects_by_parents.values():
+            states_by_parents = {}
+
+            for parent in pyobject[0].parents:
+                if parent in self.objects_by_parents.keys():
+                    states_by_parents[parent] = self.objects_by_parents[parent][0].initial_state
+
+            initial_state = pyobject[0].initial_state
+            parents_states = all(states_by_parents.values())
+
+            pyobject[1].setCheckState(0, checked if initial_state and parents_states else unchecked)
+            pyobject[1].setDisabled(False if parents_states else True)
 
     def _build_ui(self):
         self.setHeaderHidden(True)

@@ -22,6 +22,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
         self.setObjectName(self.TOOL_NAME)
         self.setWindowTitle(self.TOOL_NAME)
+        self.setMinimumSize(500, 500)
 
         self._init_widgets()
         self._build_ui()
