@@ -72,6 +72,13 @@ class SanityCheckModel:
         for item in self.categories:
             item.run(self.set_list)
 
+    def get_a_sanity_check(self, name):
+        result = None
+        for cat in self.categories:
+            if cat.get_a_sanity_check(name):
+                result = cat.get_a_sanity_check(name)
+        return result
+
 
 class Category:
     """
@@ -103,6 +110,13 @@ class Category:
             log = log + check.run_function(set_list)
         return log
 
+    def get_a_sanity_check(self, name):
+        result = None
+        for check in self.all_sanity:
+            if check.name == name:
+                result = check
+        return result
+
 
 class SanityCheck:
     """
@@ -119,6 +133,7 @@ class SanityCheck:
         self.set_input = None
         self.selection_tool_set = None
         self.initial_state = None
+        self.problematic_items = []
 
     def initialization_from_json(self, name, parents, priority, functions, description,
                                  set_name, set_input, selection_tool_set, initial_state):
@@ -140,19 +155,23 @@ class SanityCheck:
         Launch the default function
         :param SetList set_list: useful to get mandatory set
         """
-        result = ""
+        from smks_studio.flow.burrow.sanity_check.Script.functions_topology import triangle_fnc
+        code = 'result = '+self.functions["default"]+'(set_list)'
         _locals = locals()
-        exec("result = " + self.functions["default"] + "(set_list)", globals(), _locals)
+        exec(code, globals(), _locals)
+        self.problematic_items = _locals['result'].found_items
+        # A tester avec l'interface
+        if self.set_name != "":
+            set_list.add_a_set(self.set_name, self.problematic_items)
         return _locals['result']
 
     def run_fix_function(self):
         """
         Launch the fix function
         """
-        result = ""
-        _locals = locals()
-        exec("result = " + self.functions["fix"], globals(), _locals)
-        return _locals['result']
+        code = 'result = '+self.functions["fix"]+'('+self.problematic_items+')'
+        exec(code, globals(), locals())
+        return locals()['result']
 
 
 class SetList:
