@@ -89,6 +89,16 @@ def controllers_in_set_fnc(set_list):
             return {"list of result": [], "valid log": valid_log, "type of error": State.VALID}
 
 
+def fix_controllers_in_set(result):
+    if result.state == State.BLOCKING:
+        cmds.sets(result.found_items, n="all_anim_set")
+    else:
+        cmds.delete(result.found_items)
+
+
+
+
+
 @decorator
 def rotate_order_fnc(set_list):
     """
@@ -110,11 +120,11 @@ def rotate_order_fnc(set_list):
     return {"list of result": result, "valid log": valid_log, "type of error": State.BLOCKING}
 
 
-def fix_rotate_order(problematic_items):
+def fix_rotate_order(result):
     """
     Fix rotateOrder of all controller in problematic_items
     """
-    for item in problematic_items:
+    for item in result.found_items:
         attr = item + ".rotateOrder"
         pm.setAttr(attr, keyable=False)
         pm.setAttr(attr, lock=False)

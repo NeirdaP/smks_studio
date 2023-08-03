@@ -1,6 +1,8 @@
 import json
 import logging
 
+from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
+
 try:
     import maya.cmds as cmds
     import pymel.core as pm
@@ -72,6 +74,13 @@ class SanityCheckModel:
         for item in self.categories:
             item.run(self.set_list)
 
+    def get_a_sanity_check(self, name):
+        result = None
+        for cat in self.categories:
+            if cat.get_a_sanity_check(name):
+                result = cat.get_a_sanity_check(name)
+        return result
+
 
 class Category:
     """
@@ -103,6 +112,13 @@ class Category:
             log = log + check.run_function(set_list)
         return log
 
+    def get_a_sanity_check(self, name):
+        result = None
+        for check in self.all_sanity:
+            if check.name == name:
+                result = check
+        return result
+
 
 class SanityCheck:
     """
@@ -119,6 +135,7 @@ class SanityCheck:
         self.set_input = None
         self.selection_tool_set = None
         self.initial_state = None
+        self.result = SanityCheckResult(State.INIT, "", [])
 
     def initialization_from_json(self, name, parents, priority, functions, description,
                                  set_name, set_input, selection_tool_set, initial_state):
@@ -140,19 +157,22 @@ class SanityCheck:
         Launch the default function
         :param SetList set_list: useful to get mandatory set
         """
-        result = ""
+        from smks_studio.flow.burrow.sanity_check.Script.functions_topology import triangle_fnc
+        code = 'result = ' + self.functions["default"] + '(set_list)'
         _locals = locals()
-        exec("result = " + self.functions["default"] + "(set_list)", globals(), _locals)
-        return _locals['result']
+        exec(code, globals(), _locals)
+        self.result = _locals['result']
+        # A tester avec l'interface
+        if self.set_name != "":
+            set_list.add_a_set(self.set_name, self.result.found_items)
 
-    def run_fix_function(self):
+    def run_fix_function(self, set_list):
         """
         Launch the fix function
         """
-        result = ""
-        _locals = locals()
-        exec("result = " + self.functions["fix"], globals(), _locals)
-        return _locals['result']
+        code = 'result = ' + self.functions["fix"] + '(' + self.result + ')'
+        exec(code, globals(), locals())
+        set_list.remove_a_set(self.set_name)
 
 
 class SetList:
@@ -199,6 +219,10 @@ class SetList:
         else:
             return False
 
+    def remove_a_set(self, name):
+        if self.is_already_exist(name):
+            cmds.delete(name)
+
 
 class SanityCheckResult:
 
@@ -211,4 +235,3 @@ class SanityCheckResult:
         self.state = state
         self.message = message
         self.found_items = found_items
-
