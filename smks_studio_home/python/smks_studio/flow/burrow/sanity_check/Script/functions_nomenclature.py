@@ -11,8 +11,9 @@ try:
     import maya.mel as mel
 except ImportError:
     cmds = pm = om = mel = None
+
 """
-All functions use by sanity check in Nomenclature category
+All the functions present in the 'Nomenclature' category.
 """
 
 

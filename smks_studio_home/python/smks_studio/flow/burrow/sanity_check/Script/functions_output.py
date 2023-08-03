@@ -11,7 +11,7 @@ except ImportError:
     cmds = pm = om = mel = None
 
 """
-All functions use by sanity check in Output category
+All the functions present in 'Output' category.
 """
 
 

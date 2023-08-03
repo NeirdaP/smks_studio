@@ -48,7 +48,7 @@ class SanityCheckModel:
         for item in content.get('sanity_checks', []):
             if self.task_name in item["tasks"]:
                 sanity_check = SanityCheck()
-                sanity_check.initialization_from_json(item["name"], item["parent"],
+                sanity_check.initialization_from_json(item["name"], item["parents"],
                                                       item["priority"], item["functions"],
                                                       item["description"], item["set_name"],
                                                       item["input"], item["selection_tool"],
@@ -111,7 +111,7 @@ class SanityCheck:
 
     def __init__(self):
         self.name = None
-        self.parent = None
+        self.parents = None
         self.priority = None
         self.functions = dict()
         self.description = None
@@ -126,7 +126,7 @@ class SanityCheck:
         Is used to initialize all attributes from the json source file
         """
         self.name = name
-        self.parent = check_parent
+        self.parents = checks_parent
         self.priority = priority
         self.functions = functions
         self.description = description
