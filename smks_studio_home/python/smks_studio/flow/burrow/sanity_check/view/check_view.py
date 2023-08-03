@@ -55,7 +55,7 @@ class TreeModel(QtWidgets.QTreeWidget):
 
         self.sanity_check_model = sanity_check_model
 
-        self.objects_by_parents = {}
+        self.objects_by_checks = {}
 
         self._init_widgets()
         self._build_ui()
@@ -65,13 +65,13 @@ class TreeModel(QtWidgets.QTreeWidget):
 
     def _populate_model(self):
         for category in self.sanity_check_model.categories:
-            category_object = QtWidgets.QTreeWidgetItem(self, [category.name])
-            category_object.setExpanded(True)
-            category_object.setFlags(category_object.flags() | QtCore.Qt.ItemIsTristate)
+            category_widget = QtWidgets.QTreeWidgetItem(self, [category.name])
+            category_widget.setExpanded(True)
+            category_widget.setFlags(category_widget.flags() | QtCore.Qt.ItemIsTristate)
 
             for check in category.all_sanity:
-                check_object = QtWidgets.QTreeWidgetItem(category_object, [check.name])
-                self.objects_by_parents[check.name] = [check, check_object]
+                check_widget = QtWidgets.QTreeWidgetItem(category_widget, [check.name])
+                self.objects_by_checks[check.name] = [check, check_widget]
 
         self._set_states()
 
@@ -79,18 +79,18 @@ class TreeModel(QtWidgets.QTreeWidget):
         checked = QtCore.Qt.CheckState.Checked
         unchecked = QtCore.Qt.CheckState.Unchecked
 
-        for pyobject in self.objects_by_parents.values():
-            states_by_parents = {}
+        for check_objects in self.objects_by_checks.values():
+            parents_states_list = []
 
-            for parent in pyobject[0].parents:
-                if parent in self.objects_by_parents.keys():
-                    states_by_parents[parent] = self.objects_by_parents[parent][0].initial_state
+            for parent in check_objects[0].parents:
+                if parent in self.objects_by_checks.keys():
+                    parents_states_list.append(self.objects_by_checks[parent][0].initial_state)
 
-            initial_state = pyobject[0].initial_state
-            parents_states = all(states_by_parents.values())
+            initial_state = check_objects[0].initial_state
+            parents_state = all(parents_states_list)
 
-            pyobject[1].setCheckState(0, checked if initial_state and parents_states else unchecked)
-            pyobject[1].setDisabled(False if parents_states else True)
+            check_objects[1].setCheckState(0, checked if initial_state and parents_state else unchecked)
+            check_objects[1].setDisabled(False if parents_state else True)
 
     def _build_ui(self):
         self.setHeaderHidden(True)
