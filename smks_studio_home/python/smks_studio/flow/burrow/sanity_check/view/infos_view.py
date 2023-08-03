@@ -58,6 +58,11 @@ class InfosView(QtWidgets.QWidget):
 class TitleModel(QtWidgets.QLabel):
 
     def __init__(self, text, parent=None):
+        """Define the title of the visualized check.
+
+        :param text: Define the actual text to display as the title
+        :type text: str
+        """
         super().__init__(parent=parent)
 
         self.setText(text)
@@ -66,6 +71,11 @@ class TitleModel(QtWidgets.QLabel):
 class DescriptionModel(QtWidgets.QLabel):
 
     def __init__(self, text, parent=None):
+        """Define the description of the visualized check.
+
+        :param text: Define the actual text to display as the description
+        :type text: str
+        """
         super().__init__(parent=parent)
 
         self.setText(text)

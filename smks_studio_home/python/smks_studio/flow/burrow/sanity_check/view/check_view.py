@@ -22,8 +22,12 @@ class CheckView(QtWidgets.QWidget):
 
         self.check_all_button = mutual_widgets.ButtonModel("Check All")
         self.uncheck_all_button = mutual_widgets.ButtonModel("Uncheck All")
+        self.expand_all_button = mutual_widgets.ButtonModel("Expand All")
+        self.collapse_all_button = mutual_widgets.ButtonModel("Collapse All")
         self.reset_all_button = mutual_widgets.ButtonModel("Reset All")
         self.run_all_button = mutual_widgets.ButtonModel("Run Check(s)")
+
+        self.separator_header = mutual_widgets.LineModel()
 
         self.header_widget = QtWidgets.QWidget()
         self.footer_widget = QtWidgets.QWidget()
@@ -35,6 +39,9 @@ class CheckView(QtWidgets.QWidget):
     def _build_ui(self):
         self.header_layout.addWidget(self.check_all_button)
         self.header_layout.addWidget(self.uncheck_all_button)
+        self.header_layout.addWidget(self.separator_header)
+        self.header_layout.addWidget(self.expand_all_button)
+        self.header_layout.addWidget(self.collapse_all_button)
 
         self.header_widget.setLayout(self.header_layout)
 
