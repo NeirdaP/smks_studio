@@ -380,6 +380,9 @@ class MayaDisplayShader(MayaProduct):
             connection = cmds.listConnections(shadingGroup + ".aiSurfaceShader", source = True, plugs = True)
             if connection:
                 cmds.disconnectAttr(connection[0], shadingGroup + ".aiSurfaceShader")
+            connection = cmds.listConnections(shadingGroup + ".displacementShader", source = True, plugs = True)
+            if connection:
+                cmds.disconnectAttr(connection[0], shadingGroup + ".displacementShader")
 
         shader_list = self.get_shader()
 
