@@ -504,9 +504,14 @@ class MayaLayoutActor(MayaActor):
             utils.lock_transforms(new_meshes)
         else:
             dimension = self.process_actor_dimension(meshes, worker)
-            world_ctrl = actorize(meshes, size=max(dimension[0], dimension[2]),
-                                  add_anim_grp=False, add_setup_root_grp=True,
-                                  add_vray_attr=False, add_bksn=False, add_fly=True)
+            world_ctrl = actorize(
+                meshes,
+                size=max(dimension[0], dimension[2]),
+                add_anim_grp=False,
+                add_rig_root_grp=True,
+                add_bake_output_set=False,
+                add_fly=True
+            )
             world_ctrl = [str(ctrl) for ctrl in world_ctrl]
             new_meshes = cmds.listRelatives(world_ctrl, allDescendents=True, f=True)
         return world_ctrl, new_meshes
@@ -643,9 +648,14 @@ class MayaGPUActor(MayaActor):
         else:
             worker.message("Cannot find controllers, use SMKS Core Actorization")
             dimension = self.process_actor_dimension(source_path, worker)
-            world_ctrl = actorize([cache_node], size=max(dimension[0], dimension[2]),
-                                  add_anim_grp=False, add_setup_root_grp=True,
-                                  add_vray_attr=False, add_bksn=False, add_fly=True)
+            world_ctrl = actorize(
+                [cache_node],
+                size=max(dimension[0], dimension[2]),
+                add_anim_grp=False,
+                add_rig_root_grp=True,
+                add_bake_output_set=False,
+                add_fly=True
+            )
             world_ctrl = [str(ctrl) for ctrl in world_ctrl]
         utils.lock_transforms(cache_node)
         return world_ctrl
