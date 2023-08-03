@@ -41,10 +41,10 @@ def decorator(function):
             return SanityCheckResult(State.VALID, result_dict["valid log"], result_list)
         else:
             message = "There {is_are} {len} problematic element{s} in the set output".format(
-                                         is_are="are" if len_set > 1 else "is",
-                                         len=len_set,
-                                         s="s" if len_set > 1 else ""
-                                     )
+                is_are="are" if len_set > 1 else "is",
+                len=len_set,
+                s="s" if len_set > 1 else ""
+            )
             return SanityCheckResult(result_dict["type of error"], message, result_list)
 
     return check_input
@@ -125,6 +125,11 @@ def intermediate_shape_fnc(set_list):
 
     return {"list of result": result, "valid log": no_present_log("intermediate shape"),
             "type of error": State.WARNING}
+
+
+def fix_intermediate_shape(problematic_items):
+    for item in problematic_items:
+        cmds.delete(item)
 
 
 @decorator
