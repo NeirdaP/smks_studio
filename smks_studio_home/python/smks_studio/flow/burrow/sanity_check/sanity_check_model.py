@@ -120,13 +120,13 @@ class SanityCheck:
         self.selection_tool_set = None
         self.initial_state = None
 
-    def initialization_from_json(self, name, check_parent, priority, functions, description,
+    def initialization_from_json(self, name, parents, priority, functions, description,
                                  set_name, set_input, selection_tool_set, initial_state):
         """
         Is used to initialize all attributes from the json source file
         """
         self.name = name
-        self.parents = checks_parent
+        self.parents = parents
         self.priority = priority
         self.functions = functions
         self.description = description
