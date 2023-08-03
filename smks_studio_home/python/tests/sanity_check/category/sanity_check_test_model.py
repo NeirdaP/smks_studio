@@ -23,6 +23,12 @@ def initialize_model(type):
 class TestSanityCheckModel(CustomTestCase):
     SRC_PATH = os.path.dirname(__file__) + "/resources/sanity_check.json"
 
+    def tearDown(self) -> None:
+        """
+        Clean the maya scene between every test
+        """
+        clean_maya_scene()
+
     def test_Mod(self):
         model = initialize_model("Mod")
         model.load(self.SRC_PATH)
@@ -72,12 +78,11 @@ class TestSanityCheckModel(CustomTestCase):
         from smks_studio.flow.burrow.sanity_check.Script.functions_topology import triangle_fnc
         model = initialize_model("Mod")
         model.load(self.SRC_PATH)
-        clean_maya_scene()
         create_sphere_set_output()
         triangle = model.get_a_sanity_check("Triangles")
-        result = triangle.run_function(self.SET_LIST)
-        self.assertEqual(result.state, State.WARNING, result.state)
-        self.assertEqual(len(result.found_items), 40, result.found_items)
+        triangle.run_function(self.SET_LIST)
+        self.assertEqual(triangle.result.state, State.WARNING, triangle.result.state)
+        self.assertEqual(len(triangle.result.found_items), 40, triangle.result.found_items)
 
         # result = cmds.ls()
         # name = model.set_list.root_set_name

@@ -127,9 +127,8 @@ def intermediate_shape_fnc(set_list):
             "type of error": State.WARNING}
 
 
-def fix_intermediate_shape(problematic_items):
-    for item in problematic_items:
-        cmds.delete(item)
+def fix_intermediate_shape(result):
+    cmds.delete(result.found_items)
 
 
 @decorator
