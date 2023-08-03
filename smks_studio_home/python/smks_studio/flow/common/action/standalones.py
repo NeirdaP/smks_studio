@@ -449,7 +449,6 @@ class OpenVideoConverter(ConvertVideoAction):
     conversion_preset = copy_param(ConvertVideoAction.conversion_preset, keep_order=False)
     export_path = copy_param(ConvertVideoAction.export_path, keep_order=False)
     export_name = copy_param(ConvertVideoAction.export_name, keep_order=False)
-    verbose = copy_param(ConvertVideoAction.verbose, keep_order=False)
     parameters = copy_child(ConvertVideoAction.parameters, keep_order=False)
 
     def allow_context(self, context):
