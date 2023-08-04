@@ -62,45 +62,62 @@ class TreeModel(QtWidgets.QTreeWidget):
 
         self.sanity_check_model = sanity_check_model
 
-        self.objects_by_checks = {}
+        self.checks_objects = {}
+        self.categories_objects = {}
 
+        self._init_signals()
         self._init_widgets()
         self._build_ui()
 
+    def _init_signals(self):
+        self.itemChanged.connect(self._item_activated)
+
+    @classmethod
+    def _item_activated(cls, item):
+        if item.isDisabled():
+            item.setCheckState(0, QtCore.Qt.Unchecked)
+
     def _init_widgets(self):
         pass
-
-    def _populate_model(self):
-        for category in self.sanity_check_model.categories:
-            category_widget = QtWidgets.QTreeWidgetItem(self, [category.name])
-            category_widget.setExpanded(True)
-            category_widget.setFlags(category_widget.flags() | QtCore.Qt.ItemIsTristate)
-
-            for check in category.all_sanity:
-                check_widget = QtWidgets.QTreeWidgetItem(category_widget, [check.name])
-                self.objects_by_checks[check.name] = [check, check_widget]
-
-        self._set_states()
-
-    def _set_states(self):
-        checked = QtCore.Qt.CheckState.Checked
-        unchecked = QtCore.Qt.CheckState.Unchecked
-
-        for check_objects in self.objects_by_checks.values():
-            parents_states_list = []
-
-            for parent in check_objects[0].parents:
-                if parent in self.objects_by_checks.keys():
-                    parents_states_list.append(self.objects_by_checks[parent][0].initial_state)
-
-            initial_state = check_objects[0].initial_state
-            parents_state = all(parents_states_list)
-
-            check_objects[1].setCheckState(0, checked if initial_state and parents_state else unchecked)
-            check_objects[1].setDisabled(False if parents_state else True)
 
     def _build_ui(self):
         self.setHeaderHidden(True)
         self.setFocusPolicy(QtCore.Qt.NoFocus)
 
         self._populate_model()
+
+    def _populate_model(self):
+        for category in self.sanity_check_model.categories:
+            category_widget = QtWidgets.QTreeWidgetItem(self, [category.name])
+            category_widget.setExpanded(True)
+            category_widget.setFlags(category_widget.flags() | QtCore.Qt.ItemIsTristate)
+            self.categories_objects[category.name] = [category, category_widget]
+
+            for check in category.all_sanity:
+                parents_states = self.sanity_check_model.parent_initial_state(check.name)
+                check_widget = QtWidgets.QTreeWidgetItem(category_widget, [check.name])
+                self.checks_objects[check.name] = [check, check_widget, parents_states]
+
+        self._set_checks_states()
+        self._set_categories_states()
+
+    def _set_checks_states(self):
+        checked = QtCore.Qt.CheckState.Checked
+        unchecked = QtCore.Qt.CheckState.Unchecked
+
+        for objects in self.checks_objects.values():
+            initial_state = objects[0].initial_state
+            parents_states = objects[2]
+
+            objects[1].setCheckState(0, checked if initial_state and parents_states else unchecked)
+            objects[1].setDisabled(False if parents_states else True)
+
+    def _set_categories_states(self):
+        for objects in self.categories_objects.values():
+            children_states_list = []
+
+            for check in objects[0].all_sanity:
+                if check.name in self.checks_objects.keys():
+                    children_states_list.append(self.checks_objects[check.name][1].isDisabled())
+
+            objects[1].setDisabled(True if all(children_states_list) else False)

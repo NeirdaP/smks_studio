@@ -14,7 +14,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
     TOOL_NAME = "Sanity Check"
 
     def __init__(self, sanity_check_model, parent=None):
-        self.delete_workspace_control(self.TOOL_NAME + 'WorkspaceControl')
+        self.delete_workspace_control(self.TOOL_NAME + "WorkspaceControl")
 
         super().__init__(parent=parent)
 

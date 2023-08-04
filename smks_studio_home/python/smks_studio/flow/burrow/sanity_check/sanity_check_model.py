@@ -67,13 +67,6 @@ class SanityCheckModel:
             if item.name == category_name:
                 item.all_sanity.append(sanity_check)
 
-    def run(self):
-        """
-        Launch all Sanity checks
-        """
-        for item in self.categories:
-            item.run(self.set_list)
-
     def get_a_sanity_check(self, name):
         result = None
         for cat in self.categories:
@@ -92,6 +85,13 @@ class SanityCheckModel:
             if parent:
                 result.append(parent.initial_state)
         return all(result)
+
+    def run(self):
+        """
+        Launch all Sanity checks
+        """
+        for item in self.categories:
+            item.run(self.set_list)
 
 
 class Category:
@@ -130,15 +130,6 @@ class Category:
             if check.name == name:
                 result = check
         return result
-
-    def child_initial_state(self):
-        """
-        Return initial state of all sanity
-        """
-        result = []
-        for sanity in self.all_sanity:
-            result.append(sanity.initial_state)
-        return all(result)
 
 
 class SanityCheck:
