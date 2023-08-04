@@ -360,6 +360,26 @@ class MayaDisplayShader(MayaProduct):
 
         return shader_list
 
+    def update_rig_actors(self):
+        """
+        Regenerate ActorAnim, MayaGPUCacheActor and MayaGPUActor if they already exist.
+        """
+        from .rig import RigTask
+        from .rig import MayaAnimActor, MayaGPUCacheActor
+
+        rig = self._asset.get_task_of_type(RigTask, create=False)
+
+        if not rig:
+            return
+
+        anim_actor_product = rig.get_product_of_type(MayaAnimActor, create=False)
+        gpu_cache_actor_product = rig.get_product_of_type(MayaGPUCacheActor, create=False)
+
+        if gpu_cache_actor_product:
+            gpu_cache_actor_product.generate(do_publish=True, do_validate=True)
+        if anim_actor_product:
+            anim_actor_product.generate(do_publish=True, do_validate=True)
+
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         import maya.cmds as cmds
@@ -375,7 +395,7 @@ class MayaDisplayShader(MayaProduct):
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
 
-        ### Remove link between SG and render shader
+        # Remove link between SG and render shader
         for shadingGroup in cmds.ls(type = 'shadingEngine'):
             connection = cmds.listConnections(shadingGroup + ".aiSurfaceShader", source = True, plugs = True)
             if connection:
@@ -397,6 +417,8 @@ class MayaDisplayShader(MayaProduct):
                 message = "Initialize Product From {}:{}".format(main_source, main_source.get_valid_versions())
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
+
+        self.update_rig_actors()
 
 
 class MayaBifrostActor(MayaActor):
