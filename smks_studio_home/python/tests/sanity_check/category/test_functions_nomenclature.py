@@ -76,24 +76,31 @@ class TestSanityCheckNomenclature(CustomTestCase):
 
     def test_shapes_names_fnc(self):
         from smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature \
-            import shapes_names_fnc
+            import shapes_names_fnc, fix_shapes_names
         import maya.cmds as cmds
         set_list = Mock()
         set_list.mandatory_sets = ["test_output"]
 
         self.assertEqual(shapes_names_fnc(set_list).state, State.ERROR, "No set output")
         self.assertEqual(shapes_names_fnc(set_list).message, "Set output is empty", "No set output")
-        create_simple_set_output()
-        self.assertEqual(shapes_names_fnc(set_list).state, State.VALID, "ok")
-        cmds.rename('cube_test', 'truc', ignoreShape=True)
-        self.assertEqual(shapes_names_fnc(set_list).state, State.BLOCKING,
-                         "Blocking")
+
+        names = ['test_cube', 'test56cube', 'test598']
+        for name in names:
+            self.shape_name_scenario(name, set_list)
+
+    def shape_name_scenario(self, name, set_list):
+        from smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature import \
+            shapes_names_fnc, fix_shapes_names
         clean_maya_scene()
-        create_simple_set_output()
-        cmds.rename('cube_test', 'cube52test')
-        self.assertEqual(shapes_names_fnc(set_list).state, State.VALID, "ok")
-        cmds.rename('cube52test', 'cube52test63')
-        self.assertEqual(shapes_names_fnc(set_list).state, State.VALID, "ok")
+        create_simple_set_output(name)
+        result = shapes_names_fnc(set_list)
+        self.assertEqual(result.state, State.VALID, result.found_items)
+        cmds.rename(name, 'truc', ignoreShape=True)
+        result = shapes_names_fnc(set_list)
+        self.assertEqual(result.state, State.BLOCKING, "Blocking")
+        fix_shapes_names(result.found_items)
+        result = shapes_names_fnc(set_list)
+        self.assertEqual(result.state, State.VALID, "test fix")
 
     def test_homonyms_fnc(self):
         from smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature \
