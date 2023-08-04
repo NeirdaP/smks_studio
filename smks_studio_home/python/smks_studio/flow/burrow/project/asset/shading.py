@@ -360,6 +360,23 @@ class MayaDisplayShader(MayaProduct):
 
         return shader_list
 
+    def regenerate_actor_products(self):
+        from .rig import RigTask
+        from .rig import MayaAnimActor, MayaGPUCacheActor
+
+        rig = self._asset.get_task_of_type(RigTask, create = False)
+
+        if not rig:
+            return
+
+        anim_actor_product = rig.get_product_of_type(MayaAnimActor, create = False)
+        gpu_cache_actor_product = rig.get_product_of_type(MayaGPUCacheActor, create = False)
+
+        if gpu_cache_actor_product:
+            gpu_cache_actor_product.generate(do_publish=True, do_validate=True)
+        if anim_actor_product:
+            anim_actor_product.generate(do_publish=True, do_validate=True)
+
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         import maya.cmds as cmds
@@ -397,6 +414,8 @@ class MayaDisplayShader(MayaProduct):
                 message = "Initialize Product From {}:{}".format(main_source, main_source.get_valid_versions())
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
+
+        self.regenerate_actor_products()
 
 
 class MayaBifrostActor(MayaActor):
