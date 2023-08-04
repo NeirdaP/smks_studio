@@ -88,6 +88,12 @@ class TestSanityCheckNomenclature(CustomTestCase):
         cmds.rename('cube_test', 'truc', ignoreShape=True)
         self.assertEqual(shapes_names_fnc(set_list).state, State.BLOCKING,
                          "Blocking")
+        clean_maya_scene()
+        create_simple_set_output()
+        cmds.rename('cube_test', 'cube52test')
+        self.assertEqual(shapes_names_fnc(set_list).state, State.VALID, "ok")
+        cmds.rename('cube52test', 'cube52test63')
+        self.assertEqual(shapes_names_fnc(set_list).state, State.VALID, "ok")
 
     def test_homonyms_fnc(self):
         from smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature \
