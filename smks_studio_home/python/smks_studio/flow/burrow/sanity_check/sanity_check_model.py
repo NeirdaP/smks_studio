@@ -89,7 +89,8 @@ class SanityCheckModel:
         child = self.get_a_sanity_check(child_name)
         for parent_name in child.parents:
             parent = self.get_a_sanity_check(parent_name)
-            result.append(parent.initial_state)
+            if parent:
+                result.append(parent.initial_state)
         return all(result)
 
 
