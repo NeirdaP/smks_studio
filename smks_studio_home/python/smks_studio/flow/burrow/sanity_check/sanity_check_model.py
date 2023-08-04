@@ -81,6 +81,17 @@ class SanityCheckModel:
                 result = cat.get_a_sanity_check(name)
         return result
 
+    def parent_initial_state(self, child_name):
+        """
+        Return initial state of all parent
+        """
+        result = []
+        child = self.get_a_sanity_check(child_name)
+        for parent_name in child.parents:
+            parent = self.get_a_sanity_check(parent_name)
+            result.append(parent.initial_state)
+        return all(result)
+
 
 class Category:
     """
