@@ -130,6 +130,15 @@ class Category:
                 result = check
         return result
 
+    def child_initial_state(self):
+        """
+        Return initial state of all sanity
+        """
+        result = []
+        for sanity in self.all_sanity:
+            result.append(sanity.initial_state)
+        return all(result)
+
 
 class SanityCheck:
     """
