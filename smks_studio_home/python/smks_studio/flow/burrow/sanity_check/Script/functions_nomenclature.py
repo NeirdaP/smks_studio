@@ -69,20 +69,15 @@ def shapes_names_fnc(set_list):
     import re
     obj_in_set = get_set_output_content(set_list).found_items
     result = []
+
     for obj in obj_in_set:
         parent_name = obj.split("|")[-2]
         shape_name = obj.split("|")[-1]
 
-        # research = re.search('[0-9]+$', parent_name)
-        #
-        # if research:
-        #     new_name = "{}Shape{}".format(parent_name[:research.start()],
-        #                                   parent_name[research.start():])
-        # else:
-        #     new_name = "{}Shape".format(parent_name)
-        new_name = "{}Shape".format(parent_name)
+        # Delete last occurrence of Shape, then join all in a string
+        create_parent_name = "".join(shape_name.rsplit('Shape', 1))
 
-        if shape_name != new_name:
+        if parent_name != create_parent_name:
             result.append(obj)
 
     if not result:
@@ -97,17 +92,8 @@ def fix_shapes_names(result):
     """
     Checks for shapes that doesn't match the direct parent's name.
     """
-    import re
-
     for obj in result:
         parent_name = obj.split("|")[-2]
-        # research = re.search('[0-9]+$', parent_name)
-        #
-        # if research:
-        #     new_name = "{}Shape{}".format(parent_name[:research.start()],
-        #                                   parent_name[research.start():])
-        # else:
-        #     new_name = "{}Shape".format(parent_name)
         new_name = "{}Shape".format(parent_name)
 
         cmds.rename(obj, new_name)
