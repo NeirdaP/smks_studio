@@ -504,9 +504,14 @@ class MayaLayoutActor(MayaActor):
             utils.lock_transforms(new_meshes)
         else:
             dimension = self.process_actor_dimension(meshes, worker)
-            world_ctrl = actorize(meshes, size=max(dimension[0], dimension[2]),
-                                  add_anim_grp=False, add_setup_root_grp=True,
-                                  add_vray_attr=False, add_bksn=False, add_fly=True)
+            world_ctrl = actorize(
+                meshes,
+                size=max(dimension[0], dimension[2]),
+                add_anim_grp=False,
+                add_rig_root_grp=True,
+                add_bake_output_set=False,
+                add_fly=True
+            )
             world_ctrl = [str(ctrl) for ctrl in world_ctrl]
             new_meshes = cmds.listRelatives(world_ctrl, allDescendents=True, f=True)
         return world_ctrl, new_meshes
@@ -576,6 +581,19 @@ class MayaLayoutActor(MayaActor):
 class MayaAnimActor(MayaActor):
     TYPENAME = "ActorAnim"
 
+    def pre_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        main_source = self.main_source.get()
+
+        job.set_progress(0, 100, "Initialize")
+
+        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager = worker.message)
+
+        if main_source:
+            utils.import_file(main_source.get_direct_read_path())
+            self.retrieve_shader()
+
+        super(MayaAnimActor, self).pre_configure_scene(job, worker)
 
 class MayaGPUActor(MayaActor):
     """
@@ -728,6 +746,7 @@ class MayaGPUCacheActor(MayaActor):
         worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene('', self.get_maya_settings(), worker.message)
         maya_utils.import_file(source.get_direct_read_path())
+        self.retrieve_shader()
         self.pre_configure_scene(job, worker)
         self.post_configure_scene(job, worker)
         worker.set_progress(1, 2, 'Baking Scene.')
