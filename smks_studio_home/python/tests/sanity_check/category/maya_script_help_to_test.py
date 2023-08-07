@@ -23,13 +23,13 @@ def create_set_with_a_joint():
     pm.sets(test_set, add=group_test)
 
 
-def create_simple_set_output():
+def create_simple_set_output(name="cube_test"):
     """
     Create a set "test_output" with a cube "cube_test" inside
     """
     import maya.cmds as cmds
-    cmds.polyCube(n="cube_test")
-    cmds.sets('cube_test', n='test_output')
+    cmds.polyCube(n=name)
+    cmds.sets(name, n='test_output')
 
 
 def create_platonic_set_output():

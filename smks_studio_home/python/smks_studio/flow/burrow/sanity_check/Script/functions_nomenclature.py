@@ -66,31 +66,37 @@ def shapes_names_fnc(set_list):
     """
     Checks for shapes that doesn't match the direct parent's name.
     """
+    import re
     obj_in_set = get_set_output_content(set_list).found_items
-    store_transforms = []
-    different = []
+    result = []
 
-    short_name_transforms = [node.split("|")[-2] for node in obj_in_set]
-    short_name_shapes = [node.split("|")[-1] for node in obj_in_set]
+    for obj in obj_in_set:
+        parent_name = obj.split("|")[-2]
+        shape_name = obj.split("|")[-1]
 
-    for transform in short_name_transforms:
-        transform_to_shape = "{}Shape".format(transform)
-        if transform not in store_transforms:
-            if short_name_shapes[short_name_transforms.index(transform)] != transform_to_shape:
-                if cmds.listConnections(obj_in_set[short_name_transforms.index(transform)],
-                                        connections=True) \
-                        and cmds.ls(obj_in_set[short_name_transforms.index(transform)],
-                                    noIntermediate=True):
-                    different.append(obj_in_set[short_name_transforms.index(transform)])
+        # Delete last occurrence of Shape, then join all in a string
+        create_parent_name = "".join(shape_name.rsplit('Shape', 1))
 
-            store_transforms.append(transform)
+        if parent_name != create_parent_name:
+            result.append(obj)
 
-    if not different:
+    if not result:
         message = "All shape's names correspond to their parent transform in the set output."
         return SanityCheckResult(State.VALID, message, [])
     else:
         return SanityCheckResult(State.BLOCKING,
-                                 "List of objects whose shape names doesn't match :\n", different)
+                                 "List of objects whose shape names doesn't match :\n", result)
+
+
+def fix_shapes_names(result):
+    """
+    Checks for shapes that doesn't match the direct parent's name.
+    """
+    for obj in result:
+        parent_name = obj.split("|")[-2]
+        new_name = "{}Shape".format(parent_name)
+
+        cmds.rename(obj, new_name)
 
 
 def root_group_fnc(set_list):
@@ -119,10 +125,10 @@ def root_group_fnc(set_list):
                                                      root_group_name), [])
                     else:
                         return SanityCheckResult(State.VALID, "{} is the only root group.".format(
-                                                                root_group_name), [])
+                            root_group_name), [])
                 else:
                     return SanityCheckResult(State.VALID, "{} is the root group.".format(
-                                                    root_group_name), [])
+                        root_group_name), [])
             else:
                 return SanityCheckResult(State.BLOCKING, "{} isn't a root group.".format(
                     root_group_name), [])
