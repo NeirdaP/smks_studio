@@ -790,7 +790,7 @@ class OpenLibraryBrowserAction(flow.Action):
 
 
 class MayaSupaSaveClientAction(SupaSaveClientAction):
-
+    _task = flow.Parent(4)
     make_thumbnail = flow.BoolParam(False).ui(tooltip="Take an auto snapshot from viewport")
 
     def _save_before_publish(self):
@@ -812,6 +812,7 @@ class MayaSupaSaveClientAction(SupaSaveClientAction):
                 ".thumbnail", os.path.basename(scene_path)
             )
             thumbnail_file = maya_utils.take_snapshot(thumbnail_file)
+            self._work.set_thumbnail(thumbnail_file)
             self._task.set_thumbnail(thumbnail_file)
         return super(MayaSupaSaveClientAction, self).run(button)
 

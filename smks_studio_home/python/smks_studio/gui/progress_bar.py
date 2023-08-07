@@ -13,7 +13,7 @@ class SmksProgressBar(QtWidgets.QProgressBar):
 
     ended = QtCore.Signal()
 
-    def __init__(self, window=None, name="Progress", speed=1, fast_speed=5, auto_close=True):
+    def __init__(self, window=None, name="Progress", smooth=True, speed=1, fast_speed=5, auto_close=True):
         """
         :param window: main window to attach the progress bar to
         :param str name: title name of the progress bar
@@ -24,14 +24,19 @@ class SmksProgressBar(QtWidgets.QProgressBar):
         if window:
             self.setParent(window, QtCore.Qt.Window)
         self.setWindowTitle(name)
+        self.smooth = smooth
         self.speed = speed
         self.fast_speed = fast_speed
         self.current_progress = 0
         self.goal_progress = 0
         self.auto_close = auto_close
-        self.update_timer = QtCore.QTimer(self)
-        self.update_timer.timeout.connect(self._update_progress)
-        self.start()
+
+        if smooth:
+            self.update_timer = QtCore.QTimer(self)
+            self.update_timer.timeout.connect(self._update_progress)
+            self.start()
+        else:
+            self.show()
 
     def start(self):
         self.show()
@@ -51,13 +56,18 @@ class SmksProgressBar(QtWidgets.QProgressBar):
                 self.current_progress += self.speed
 
         self.setValue(self.current_progress)
+        QtWidgets.QApplication.processEvents()
 
         if self.current_progress >= 100 and self.auto_close:
             self.ended.emit()
             self.close()
 
     def set_progress(self, step, max_step):
-        self.goal_progress = int(step/max_step * 100)
+        value = int(step/max_step * 100)
+        if self.smooth:
+            self.goal_progress = value
+        else:
+            self.setValue(value)
 
 
 class ProgressSection(QtWidgets.QWidget):
@@ -65,12 +75,12 @@ class ProgressSection(QtWidgets.QWidget):
     LOADING_MOVIE = None
     OPENED_INSTANCES = set()
 
-    def __init__(self, parent=None, auto_close=True):
+    def __init__(self, parent=None, auto_close=True, smooth=True):
         from kabaret.app import resources
         super(ProgressSection, self).__init__(parent)
 
         self.message_lbl = QtWidgets.QLabel()
-        self.progress_bar = SmksProgressBar(auto_close=auto_close)
+        self.progress_bar = SmksProgressBar(auto_close=auto_close, smooth=smooth)
         self.progress_idle_lbl = QtWidgets.QLabel()
         self._auto_close = True
 
@@ -150,7 +160,7 @@ class ProgressSection(QtWidgets.QWidget):
 
 class SmksProgressDialog(QtWidgets.QDialog):
 
-    def __init__(self, parent=None, auto_close=True):
+    def __init__(self, parent=None, auto_close=True, title="Progress"):
         super(SmksProgressDialog, self).__init__(parent)
         self._progress = dict()  # type: dict[str, ProgressSection]
         self._auto_close = auto_close
@@ -158,10 +168,11 @@ class SmksProgressDialog(QtWidgets.QDialog):
         self.setLayout(self._layout)
         self._original_pos = QtCore.QPoint()
         self._lock_move = True
+        self.setWindowTitle(title)
 
-    def add_progress_section(self, section_id):
+    def add_progress_section(self, section_id, smooth=True):
         if section_id not in self._progress:
-            progress = ProgressSection(self, auto_close=self._auto_close)
+            progress = ProgressSection(self, auto_close=self._auto_close, smooth=smooth)
             self._progress[section_id] = progress
             self._layout.addWidget(progress)
             if self._auto_close:
@@ -188,10 +199,12 @@ class SmksProgressDialog(QtWidgets.QDialog):
         self.auto_size()
         self.auto_move()
 
-    def set_progress(self, section_id, progress_value):
+    def set_progress(self, section_id, progress_value, force_update_gui=False):
         self._progress[section_id].set_progress(progress_value)
         self.auto_size()
         self.auto_move()
+        if force_update_gui:
+            QtWidgets.QApplication.processEvents()
 
     def set_step(self, section_id, step, step_max):
         self._progress[section_id].set_step(step, step_max)

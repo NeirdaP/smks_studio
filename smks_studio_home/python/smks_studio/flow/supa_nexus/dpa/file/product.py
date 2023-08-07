@@ -260,7 +260,10 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
     def get_child_relative_oid(self, relation):
         if relation is BaseProduct.edit:
-            edit_action = self.file.get_edit_action()
+            try:
+                edit_action = self.file.get_edit_action()
+            except AttributeError:
+                return None
             return edit_action.oid() if edit_action else None
         elif relation is BaseProduct.validate_last_version:
             return self.file.validate_last_version.oid()
@@ -277,6 +280,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
                 return self.file.inject_file.oid()
             except AttributeError:
                 return None
+
         return super(BaseProduct, self).get_child_relative_oid(relation)
 
     @classmethod

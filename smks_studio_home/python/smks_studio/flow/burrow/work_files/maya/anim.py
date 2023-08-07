@@ -200,7 +200,7 @@ class ImportPrevizAction(SmksAction):
                     print(e)
 
             parent = cmds.ls("UBI_PREVIZ|Cache") or utils.make_transforms("UBI_PREVIZ|Cache")
-            node = bake.import_gpu_cache(previz.get_direct_read_path(), namespace='UbiPreviz')
+            node = bake.import_gpu_cache(previz.get_direct_read_path(), prefix='UbiPreviz')
             cmds.parent(node, parent)
             parent = cmds.ls("UBI_PREVIZ|Cameras") or utils.make_transforms("UBI_PREVIZ|Cameras")
             shot_list = self._asset.get_sequence_shots()

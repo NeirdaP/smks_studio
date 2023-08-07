@@ -611,7 +611,7 @@ def export_scene(file_path, objects=None, keep_reference=True, messager=None):
     attempt = 0
     while attempt < 3:
         cmds.select(objects, r=True, ne=True)
-        messager("Exporting {}".format(cmds.ls(sl=True)))
+        messager("Exporting {}".format(objects))
         try:
             messager('Export {} scene {}'.format(file_type, file_path))
             cmds.file(
@@ -869,34 +869,6 @@ def delete_all_leaves(to_keep=None, clean_transforms=True):
         deleted = to_delete
         if clean_transforms:
             clean_unsed_transforms(list(parents), to_keep)
-
-
-def delete_others(to_keep, messager=None):
-    import maya.cmds as cmds
-
-    messager = messager or print_message
-
-    to_keep = set(
-        cmds.ls(to_keep, l=True) +
-        cmds.listRelatives(to_keep, shapes=True, f=True) +
-        cmds.listConnections(to_keep, d=True, s=False)
-    )
-
-    messager("Deleting all except {}".format(to_keep))
-
-    all_objects = cmds.ls("::*", l=True, transforms=True)
-    for existing in sorted(all_objects, key=lambda x: len(x), reverse=True):
-        if not cmds.objExists(existing):
-            continue
-        if all(existing not in tk for tk in to_keep):
-            try:
-                unlock_nodes(existing)
-            except (ValueError, RuntimeError) as e:
-                pass
-            try:
-                cmds.delete(existing)
-            except (ValueError, RuntimeError) as e:
-                messager("Deleting {}:".format(existing), e)
 
 
 def clean_unsed_transforms(transforms=None, to_keep=None):
@@ -1279,16 +1251,12 @@ def filter_objects(content, all_descendants=True, object_types=None):
     if not object_types:
         return content
 
-    result = []
-    for obj in content:
-        if not cmds.listRelatives(obj, s=True):
-            continue
-        sub_type = cmds.objectType(cmds.listRelatives(obj, s=True, fullPath=True)[0])
-        type = cmds.objectType(obj)
-        if type in object_types or sub_type in object_types:
-            result.append(obj)
+    content = [obj for obj in content if
+               cmds.objectType(obj) == "transform"
+               and cmds.listRelatives(obj, s=True)
+               and cmds.objectType(cmds.listRelatives(obj, s=True, fullPath=True)[0]) in object_types]
 
-    return result
+    return content
 
 
 def ensure_group_exists(group_path, messenger=None):
@@ -1912,8 +1880,8 @@ def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload
                 cmds.lockNode(root, lock=False)
                 cmds.parent(root, parent)
                 cmds.lockNode(root, lock=locked)
-            except RuntimeError:
-                pass
+            except RuntimeError as e:
+                print(e)
     return cmds.referenceQuery(node, nodes=True, dagPath=True)
 
 
@@ -2216,6 +2184,43 @@ def import_file(file_path, namespace='', preserve_references=True, parent=None, 
                 pass
         return parented + ls(new_nodes, transforms=False, l=True)
     return new_nodes
+
+
+def find_center_position_of_meshes(meshes):
+    """
+    Finds the center position of the bounding box of given meshes
+    :param list[str] meshes: list of meshes
+    :return: center position
+    :rtype: list[float, float, float]
+    """
+    # Get the bounding box values for the first selected object
+    first_object = meshes[0]
+    bbox_min = cmds.getAttr(first_object + ".boundingBoxMin")[0]
+    bbox_max = cmds.getAttr(first_object + ".boundingBoxMax")[0]
+
+    # Initialize the total bounding box min and max values
+    total_bbox_min = list(bbox_min)
+    total_bbox_max = list(bbox_max)
+
+    # Calculate the total bounding box by iterating over all selected objects
+    for obj in meshes[1:]:
+        bbox_min = cmds.getAttr(obj + ".boundingBoxMin")[0]
+        bbox_max = cmds.getAttr(obj + ".boundingBoxMax")[0]
+
+        for i in range(3):
+            total_bbox_min[i] = min(total_bbox_min[i], bbox_min[i])
+            total_bbox_max[i] = max(total_bbox_max[i], bbox_max[i])
+
+    # Calculate the center position based on the total bounding box
+    center_position = [(total_bbox_min[0] + total_bbox_max[0]) / 2.0,
+                       (total_bbox_min[1] + total_bbox_max[1]) / 2.0,
+                       (total_bbox_min[2] + total_bbox_max[2]) / 2.0]
+
+    return center_position
+
+
+def get_object_name_from_path(path):
+    return path.split("|")[-1]
 
 
 def handle_baked_assignations(messager):
@@ -3010,6 +3015,39 @@ def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame
     return filepath
 
 
+def assign_lambert(objects_to_assign, shader_name, color=None):
+    shader = cmds.shadingNode(
+        "lambert",
+        n=shader_name,
+        asShader=True
+    )
+    shader_engine = cmds.sets(
+        n="{}SG".format(shader_name),
+        em=True, noSurfaceShader=True,
+        renderable=True
+    )
+    cmds.connectAttr(
+        "{}.outColor".format(shader),
+        "{}.surfaceShader".format(shader_engine),
+        force=True
+    )
+    cmds.sets(
+        objects_to_assign,
+        e=True,
+        forceElement=shader_engine
+    )
+    if color:
+        cmds.setAttr(
+            "{}.color".format(shader),
+            color[0], color[1], color[2],
+            type="double3"
+        )
+    cmds.sets(
+        objects_to_assign,
+        e=True,
+        forceElement=shader_engine
+    )
+
 def fix_broken_shader(messager=None):
     import maya.cmds as cmds
 
@@ -3637,3 +3675,44 @@ def show_only(patterns):
     cmds.showHidden()
     cmds.select(cmds.ls(type="transform"), toggle=True)
     cmds.hide()
+
+
+def dock(widget, width=300, height=650, title=""):
+    from qtpy import QtWidgets, QtCore
+    import shiboken2
+    from maya import OpenMayaUI as omui
+    """
+    Creates a workspaceControl based on the given object name, that will make the widget dockable
+    The workspaceControl will save it's position and where it's docked automatically.
+    :param QtWidgets.QWidget widget: widget to dock
+    :param int width: initial width of dock window
+    :param int height: initial height of dock window
+    :param str title: dock window title
+    """
+    control_name = widget.windowTitle() + "WorkspaceControl"
+    if not title:
+        title = widget.windowTitle()
+    if cmds.workspaceControl(control_name, q=True, exists=True):
+        cmds.workspaceControl(control_name, e=True, close=True)
+        cmds.deleteUI(control_name, control=True)
+
+    dock_control = cmds.workspaceControl(
+        control_name,
+        initialWidth=width,
+        initialHeight=height,
+        label=title
+    )
+
+    control_pointer = omui.MQtUtil.findControl(dock_control)
+    control_widget = shiboken2.wrapInstance(int(control_pointer), QtWidgets.QWidget)
+    control_widget.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+    widget.setParent(control_widget)
+
+    control_widget.layout().addWidget(widget)
+
+    # Set dock window icon
+    dock_window_pointer = omui.MQtUtil.findWindow(control_name)
+    if not dock_window_pointer:
+        return
+    dock_window_widget = shiboken2.wrapInstance(int(dock_window_pointer), QtWidgets.QWidget)
+    dock_window_widget.setWindowIcon(widget.windowIcon())

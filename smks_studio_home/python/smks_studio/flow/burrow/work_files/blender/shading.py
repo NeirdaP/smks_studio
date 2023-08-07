@@ -188,7 +188,7 @@ class SynchronizeCasting(flow.Action):
             main_asset.casting.notify_modification(removed, 'remove')
         if added:
             main_asset.casting.notify_modification(added, 'add')
-        self._work._task.inputs.update_from_casting()
+        self._work._work.inputs.update_from_casting()
 
         logger.info("Synchronize Ended")
         print("\nSynchronize Ended\n\n")

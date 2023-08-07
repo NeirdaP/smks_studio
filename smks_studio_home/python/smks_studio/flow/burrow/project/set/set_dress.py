@@ -123,6 +123,8 @@ class SetDressTask(SetProductTask):
     TASK_SHORT_TYPE = "SDR"
     ICON = "set"
 
+    asset = flow.Parent(2)
+
     with flow.group("Export Stuff"):
         export_set_dress_data = flow.Child(ExportData)
         actors_to_bake = flow.Child(BakeGroup)

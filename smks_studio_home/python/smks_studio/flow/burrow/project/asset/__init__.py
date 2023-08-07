@@ -519,6 +519,18 @@ class Asset(EntityWithMontage):
         mod_task = self.get_task_of_type(ModTask)
         return mod_task.get_product_of_type(MayaModAlembic)
 
+    def get_thumbnail_path(self):
+        tasks = self.get_tasks().mapped_items()
+        sorted_tasks = sorted(tasks, key=lambda task: self.TASKS_ORDER.get(type(task)) or 0, reverse=True)
+
+        for task in sorted_tasks:
+            thumbnail_path = task.get_thumbnail_path()
+            print(task)
+            print(thumbnail_path)
+            if not thumbnail_path:
+                continue
+            return thumbnail_path
+
 
 class LibraryTask(Asset):
     ICON = "prop"
@@ -863,6 +875,9 @@ class AddAsset(AddTask):
     role = indexed_relation(flow.Param("", AssetRoleValue), 4).ui(
         tooltip=AssetsSettings.__doc__
     )
+
+    def get_label(self):
+        return "asset"
 
     def _add_task(self, connect_to_prod_tracker=False):
         asset = super(AddAsset, self)._add_task(connect_to_prod_tracker)

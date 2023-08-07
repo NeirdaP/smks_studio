@@ -308,7 +308,7 @@ def install_kabaret_ui_client():
             from smks_kabaret.flow.actors import MessageHandlerActor
 
             SmksFlow(self)
-            MessageHandlerActor(self)
+            # MessageHandlerActor(self)
 
         def log(self, context, *words):
             if 'cluster' in context.lower():

@@ -99,6 +99,9 @@ class AddSet(AddTask):
     task_type = flow.Param("").ui(hidden=True)
     task_name = flow.Param("beach").ui(label="Set Name")
 
+    def get_label(self):
+        return "set"
+
     def get_buttons(self):
         self.message.set("Create a new set")
         return [self.CANCEL, self.OK, self.OK_N_KEEP_GOING]

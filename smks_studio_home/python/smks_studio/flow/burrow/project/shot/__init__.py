@@ -1950,6 +1950,9 @@ class AddShot(AddTask):
         """
         return self._shots
 
+    def get_label(self):
+        return "shot"
+
     def run(self, button):
         if button is self.CANCEL:
             return

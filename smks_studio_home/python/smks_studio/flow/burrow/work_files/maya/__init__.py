@@ -587,6 +587,15 @@ class MayaWork(Work):
     def post_configure_scene(self, worker, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         utils.remove_smooth_preview()
+        scene_path = utils.current_scene_path()
+        thumbnail_file = os.path.join(
+            os.path.dirname(scene_path),
+            ".thumbnail", os.path.basename(scene_path)
+        )
+        thumbnail_file = utils.take_snapshot(thumbnail_file)
+        self.set_thumbnail(thumbnail_file)
+        self._task.set_thumbnail(thumbnail_file)
+
 
     def update(self, **kwargs):
         try:

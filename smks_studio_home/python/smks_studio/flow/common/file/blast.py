@@ -560,7 +560,7 @@ class BlastFolder(ReviewableFolder):
     blast = flow.Parent()
 
     def path_basename(self):
-        film, seq, shot, dept = self.blast._task.get_film_seq_shot_dept()
+        film, seq, shot, dept = self.blast._work.get_film_seq_shot_dept()
         if shot is None:
             return film + '_' + seq + '-' + dept + '-Blast'
         else:
