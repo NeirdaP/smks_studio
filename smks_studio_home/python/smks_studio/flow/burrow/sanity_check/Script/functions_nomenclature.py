@@ -66,7 +66,6 @@ def shapes_names_fnc(set_list):
     """
     Checks for shapes that doesn't match the direct parent's name.
     """
-    import re
     obj_in_set = get_set_output_content(set_list).found_items
     result = []
 
@@ -74,10 +73,7 @@ def shapes_names_fnc(set_list):
         parent_name = obj.split("|")[-2]
         shape_name = obj.split("|")[-1]
 
-        # Delete last occurrence of Shape, then join all in a string
-        create_parent_name = "".join(shape_name.rsplit('Shape', 1))
-
-        if parent_name != create_parent_name:
+        if shape_name != "{}Shape".format(parent_name):
             result.append(obj)
 
     if not result:
