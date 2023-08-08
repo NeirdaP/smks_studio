@@ -67,7 +67,10 @@ def sets_output_fnc(set_list):
         return SanityCheckResult(State.VALID, message, [])
     else:
         message = "Set output '{set}' doesn't exists.".format(set=str(set_output_name).strip("[]'"))
-        return SanityCheckResult(State.BLOCKING, message, [])
+        if set_list.is_compound_asset:
+            return SanityCheckResult(State.WARNING, message, [])
+        else:
+            return SanityCheckResult(State.BLOCKING, message, [])
 
 
 def sets_output_content_fnc(set_list):
