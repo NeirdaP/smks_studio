@@ -15,7 +15,7 @@ except ImportError:
 def decorator(function):
     @wraps(function)  # essential to conserve the doc
     def check_controller(set_list):
-        if len(get_controllers()) == 0:
+        if len(get_controllers(set_list.controller_names)) == 0:
             return SanityCheckResult(State.ERROR, "No controller find.", [])
         else:
             return make_log(function(set_list))
@@ -43,12 +43,14 @@ def decorator(function):
     return check_controller
 
 
-def get_controllers():
+def get_controllers(names):
     """
     Return all controllers in the scene
     """
     result = []
-    controllers = pm.ls('*_anim', type=('transform', 'joint'))
+    controllers = []
+    for name in names:
+        controllers = controllers + pm.ls(name, type=('transform', 'joint'))
     for ctrl in controllers:
         if ctrl.getShapes(type='nurbsCurve'):
             result.append(ctrl)
@@ -66,14 +68,14 @@ def controllers_in_set_fnc(set_list):
     controller_in_set_output = []
     name = "check_controllers"
 
-    for ctrl in get_controllers():
+    for ctrl in get_controllers(set_list.controller_names):
         connected_sets = pm.listConnections(ctrl, type='objectSet')
         connected_sets = [set_grp for set_grp in connected_sets if set_grp.getName() != name]
         if not connected_sets:
             setless_controllers.append(ctrl)
         else:
             for set_grp in connected_sets:
-                if set_grp.getName() == set_list.mandatory_set[0]:
+                if set_grp.getName() in set_list.mandatory_sets:
                     controller_in_set_output.append(ctrl)
 
     if len(setless_controllers) is not 0:
@@ -98,7 +100,6 @@ def fix_controllers_in_set(result):
 
 
 
-
 @decorator
 def rotate_order_fnc(set_list):
     """
@@ -108,7 +109,7 @@ def rotate_order_fnc(set_list):
     valid_log = "All the controllers meets the requirements."
     result = []
 
-    for ctrl in get_controllers():
+    for ctrl in get_controllers(set_list.controller_names):
         # filter only transform (ctrl with a shape child)
         attr = ctrl + ".rotateOrder"
         key = pm.getAttr(attr, keyable=True)
@@ -148,7 +149,7 @@ def reference_mod_shadding_fnc(set_list):
     """
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
     # retrieve useful references
-    filter_ref = maya_utils.get_reference_of(maya_utils.filter_set_content(set_list.mandatory_set))
+    filter_ref = maya_utils.get_reference_of(maya_utils.filter_set_content(set_list.mandatory_sets))
     references = []
     inputs = []
     for item in set_list.inputs:
