@@ -81,7 +81,7 @@ class TestSanityCheckModel(CustomTestCase):
         create_sphere_set_output()
         triangle = model.get_a_sanity_check("Triangles")
         triangle.run_function(self.SET_LIST)
-        self.assertEqual(triangle.result.state, State.WARNING, triangle.result.state)
+        self.assertEqual(triangle.result.state, State.WARNING, triangle.result)
         self.assertEqual(len(triangle.result.found_items), 40, triangle.result.found_items)
 
         # result = cmds.ls()
