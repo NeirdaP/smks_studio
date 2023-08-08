@@ -4,7 +4,7 @@
       "name": "Sets Output",
       "tasks": ["Mod", "Rig", "Shading", "Facial"],
       "category": "Output",
-      "parents": [""],
+      "parents": [],
       "priority": 0,
       "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.sets_output_fnc", "fix":""},
       "description": "Check for any existing set output in the scene.",

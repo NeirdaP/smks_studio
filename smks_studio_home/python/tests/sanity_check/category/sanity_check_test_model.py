@@ -15,6 +15,7 @@ def initialize_model(type):
     work = Mock()
     work.return_value = None
     work.get_task().name.return_value = type
+    work.asset.casting = []
     task = Mock()
     task.return_value = None
     return SanityCheckModel(work, task)
@@ -39,6 +40,7 @@ class TestSanityCheckModel(CustomTestCase):
             somme = somme + len(cat.all_sanity)
         self.assertEqual(len(names), 3, names)
         self.assertEqual(somme, 11, somme)
+        # self.assertTrue(len(model.family_tree) == 566, model.family_tree)
 
     def test_Rig(self):
         model = initialize_model("Rig")
@@ -50,6 +52,7 @@ class TestSanityCheckModel(CustomTestCase):
             somme = somme + len(cat.all_sanity)
         self.assertEqual(len(names), 3, names)
         self.assertEqual(somme, 8, somme)
+        # self.assertTrue(len(model.family_tree) == 566, model.family_tree)
 
     def test_Shading(self):
         model = initialize_model("Shading")
@@ -61,6 +64,7 @@ class TestSanityCheckModel(CustomTestCase):
             somme = somme + len(cat.all_sanity)
         self.assertEqual(len(names), 3, names)
         self.assertEqual(somme, 5, somme)
+        # self.assertTrue(len(model.family_tree) == 566, model.family_tree)
 
     def test_Facial(self):
         model = initialize_model("Facial")
@@ -72,6 +76,7 @@ class TestSanityCheckModel(CustomTestCase):
             somme = somme + len(cat.all_sanity)
         self.assertEqual(len(names), 2, names)
         self.assertEqual(somme, 2, somme)
+        # self.assertTrue(len(model.family_tree) == 566, model.family_tree)
 
     def test_run_function(self):
         import maya.cmds as cmds

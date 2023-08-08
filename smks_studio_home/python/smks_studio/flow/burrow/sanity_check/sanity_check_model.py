@@ -25,6 +25,7 @@ class SanityCheckModel:
         self.categories = []
         self.set_list = SetList(work, task)
         self.task_name = work.get_task().name()
+        self.family_tree = {}
 
     def load(self, path_file):
         """
@@ -56,6 +57,7 @@ class SanityCheckModel:
                                                       item["input"], item["selection_tool"],
                                                       item["initial_state"])
                 self.add_sanity_check_by_category(sanity_check, item["category"])
+        self.create_family_tree()
 
     def add_sanity_check_by_category(self, sanity_check, category_name):
         """
@@ -66,6 +68,19 @@ class SanityCheckModel:
         for item in self.categories:
             if item.name == category_name:
                 item.all_sanity.append(sanity_check)
+
+    def create_family_tree(self):
+        for cat in self.categories:
+            for check in cat.all_sanity:
+                if check.parents:
+                    for parent in check.parents:
+                        if self.get_a_sanity_check(parent) in self.family_tree.keys():
+                            if self.family_tree.get(parent):
+                                self.family_tree[self.get_a_sanity_check(parent)].append(check)
+                            else:
+                                self.family_tree[self.get_a_sanity_check(parent)] = [check]
+                        else:
+                            self.family_tree[self.get_a_sanity_check(parent)] = [check]
 
     def get_a_sanity_check(self, name):
         result = None
