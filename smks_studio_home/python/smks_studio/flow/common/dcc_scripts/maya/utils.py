@@ -1974,7 +1974,7 @@ def reference_roots(ref):
             parents.append(parent[:-1])
             parent = t + '|'
 
-    if parents[-1] != parent[:-1]:
+    if not parents or parents[-1] != parent[:-1]:
         parents.append(parent[:-1])
 
     return parents
