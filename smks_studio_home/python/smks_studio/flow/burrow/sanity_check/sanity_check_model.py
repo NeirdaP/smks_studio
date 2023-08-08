@@ -164,26 +164,34 @@ class SanityCheck:
         self.selection_tool_set = selection_tool_set
         self.initial_state = initial_state
 
+    def launch_function(self, name, set_list):
+        """
+        Launch and execute a function
+        :param name: str define which function was use
+        :param set_list: SetList useful to execute the function
+        """
+        import importlib
+        line = self.functions[name]
+        mod_name, func_name = line.rsplit(".", 1)
+        mod = importlib.import_module(mod_name)
+        func = getattr(mod, func_name)
+        self.result = func(set_list)
+
     def run_function(self, set_list):
         """
-        Launch the default function
+        Run the default function and do additional treatment
         :param SetList set_list: useful to get mandatory set
         """
-        from smks_studio.flow.burrow.sanity_check.Script.functions_topology import triangle_fnc
-        code = 'result = ' + self.functions["default"] + '(set_list)'
-        _locals = locals()
-        exec(code, globals(), _locals)
-        self.result = _locals['result']
-        # A tester avec l'interface
+        self.launch_function("default", set_list)
         if self.set_name != "":
             set_list.add_a_set(self.set_name, self.result.found_items)
 
     def run_fix_function(self, set_list):
         """
-        Launch the fix function
+        Run the fix function and do additional treatment
+        :param SetList set_list: useful to get mandatory set
         """
-        code = 'result = ' + self.functions["fix"] + '(' + self.result + ')'
-        exec(code, globals(), locals())
+        self.launch_function("fix", set_list)
         set_list.remove_a_set(self.set_name)
 
 
@@ -199,6 +207,7 @@ class SetList:
         self.inputs = task.inputs.mapped_items()
         self.task_name = work.get_task().name()
         self.root_set_name = "SANITY_CHECK"
+        self.controller_names = ['*_anim']
 
     def is_already_exist(self, name):
         """
