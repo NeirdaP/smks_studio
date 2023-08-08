@@ -49,6 +49,7 @@ def create_sphere_set_output():
     cmds.polySphere(n='sphere_test')
     cmds.sets('sphere_test', n='test_output')
 
+
 def create_cone_set_output():
     """
     Create a set "test_output" with a polygone "platonic_test" inside
@@ -56,3 +57,9 @@ def create_cone_set_output():
     import maya.cmds as cmds
     cmds.polyCone(n='cone_test')
     cmds.sets('cone_test', n='test_output')
+
+
+def create_joint():
+    import maya.cmds as cmds
+    cmds.circle(n="test_anim")
+    cmds.sets('test_anim', n='test_output')

@@ -76,8 +76,7 @@ class TestSanityCheckNomenclature(CustomTestCase):
 
     def test_shapes_names_fnc(self):
         from smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature \
-            import shapes_names_fnc, fix_shapes_names
-        import maya.cmds as cmds
+            import shapes_names_fnc
         set_list = Mock()
         set_list.mandatory_sets = ["test_output"]
 
