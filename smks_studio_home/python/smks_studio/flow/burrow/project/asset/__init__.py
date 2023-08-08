@@ -248,21 +248,21 @@ class Asset(EntityWithMontage):
     sources = flow.Child(AssetSourcesFolder)
     montage = flow.Child(AssetMontage).ui(hidden=True)
     casting = flow.Child(Casting).ui(show_filter=True)
-    tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
+    tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=100, expanded=True)
 
     change_pack_action = flow.Child(ChangePack).ui(label="Change Pack")
     connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
-    open_mod = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Mod")
-    open_texturing = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Texturing")
-    open_shading = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Shading")
-    open_rig = smks_flow.SmksRelative(default_type=flow.Action).ui(label="Open Rig")
+    open_mod = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
+    open_texturing = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
+    open_shading = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
+    open_rig = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenAssetProdTracker)
         _sync_from_prod_tracker = flow.Child(UpdateFromProdTracker)
 
     with flow.group("Tech"):
-        change_type = flow.Child(ChangeAssetTypeAction)
+        change_type = flow.Child(ChangeAssetTypeAction).ui(hidden=True)
 
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
@@ -362,6 +362,10 @@ class Asset(EntityWithMontage):
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
         return "{}{}".format(self.name(), MayaAlembicBaked.SET_SUFFIX)
 
+    def get_gpu_controller_set_name(self):
+        from smks_studio.flow.burrow.project.asset.rig import MayaGPUActor
+        return "{}{}".format(self.name(), MayaGPUActor.CONTROLLER_SET_SUFFIX)
+
     def get_bksn_set_name(self):
         return "{}_BKSN".format(self.name())
 
@@ -434,6 +438,7 @@ class Asset(EntityWithMontage):
                 self._prod_tracker_id.set(task_id)
         super(Asset, self).update_from_prod_tracker()
         self.reset_tasks_types()
+        self.tasks.reset_task_order()
 
     def update_casting_from_prod_tracker(self):
         from smks_studio.flow.common.prod_trackers import InvalidIDError

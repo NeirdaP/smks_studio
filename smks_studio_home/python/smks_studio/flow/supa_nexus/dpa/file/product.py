@@ -198,6 +198,21 @@ class ChangeTypeAction(flow.Action):
         self._map.touch()
 
 
+class OpenLastJobLogAction(SmksAction):
+
+    _product = flow.Parent()
+
+    def run(self, button):
+        try:
+            job_name = self._product.make_product_jobs.mapped_names()[-1]
+        except IndexError:
+            pass
+        else:
+            return self.get_result(
+                next_action=self._product.make_product_jobs.get_mapped(job_name).open_log.oid()
+            )
+
+
 class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     # defines when this product should be handled in a build, a higher value makes it handled later
     INGEST_PRIORITY = 100
@@ -227,9 +242,10 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
     with flow.group("More Actions"):
         remove_product = flow.Child(RemoveProductAction)
-        change_type = flow.Child(ChangeTypeAction)
+        change_type = flow.Child(ChangeTypeAction).ui(hidden=True)
 
     with flow.group("Pipe Stuff"):
+        open_last_log = flow.Child(OpenLastJobLogAction)
         make_product_jobs = flow.Child(MakeProductJobs)
 
     def __init__(self, parent, name):

@@ -87,7 +87,7 @@ class Entity(Task):
         for task in tasks:
             task_name = task['type']['name']
             if not self.tasks.has_mapped_name(task_name):
-                task_object = self.tasks.add(task_name, ProductTask)
+                continue  # do not add all kitsu tasks
             else:
                 task_object = self.tasks.get_mapped(task_name)
             task_object._prod_tracker_id.set(task['id'])

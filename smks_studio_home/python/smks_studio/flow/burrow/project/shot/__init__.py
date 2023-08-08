@@ -439,7 +439,7 @@ class Shot(EntityWithMontage):
     sources = flow.Child(ShotSourcesFolder)
     montage = flow.Child(Montage)  # type: Montage
     casting = flow.Child(ShotCasting).ui(show_filter=True)
-    tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
+    tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=100, expanded=True)
     explore = flow.Child(ExploreEditAction)
     connect = flow.Child(ConnectToProdTrackerAction)
     update_all_inputs = flow.Child(UpdateAllInputs)
@@ -723,6 +723,7 @@ class Shot(EntityWithMontage):
         super(Shot, self).update_from_prod_tracker()
         self.status.set(self.get_task("Shot_Status").status.get())
         self.reset_tasks_types()
+        self.tasks.reset_task_order()
 
     def find_casting_camera(self):
         """

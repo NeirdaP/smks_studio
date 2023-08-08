@@ -1282,7 +1282,7 @@ class ConvertVideo(object):
         cls, sequences, destination_path, output_video_format, duration=0,
         resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="",
         output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
-        output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
+        output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0, input_color="",
         double_audio=False, sounds=None, layer=None, gamma=None, supa_burnin=None, verbose=False
     ):
         """
@@ -1313,6 +1313,8 @@ class ConvertVideo(object):
           "source_start": first frame of sound to take, "source_end": last frame of sound to take)
         :param layer: in case of multi-layer images, specify which layer will be taken for the
             conversion
+        :param str input_color: if filled, force the input color space, otherwise it will be
+        determined from image metadata and extension
         :param gamma: specify gamma transformation.
             https://www.cambridgeincolour.com/tutorials/gamma-correction.htm
         :param str working_directory: if defined, it will return command line with paths relative to
@@ -1331,7 +1333,6 @@ class ConvertVideo(object):
             pass
         count = len(sequences)
         one_step = 80/count
-        input_color = ""
 
         for i, sequence in enumerate(sequences):
             current_step = i*one_step
@@ -1376,7 +1377,7 @@ class ConvertVideo(object):
                 ))
                 try:
                     ImageConverter.convert_color(
-                        file_pattern, file_pattern + '.png', "", "Output - sRGB",
+                        file_pattern, file_pattern + '.png', input_color, "Output - sRGB",
                         frames=(sequence["sequence_start"], sequence["sequence_start"] + sequence["duration"] - 1)
                     )
                 except RuntimeError as e:

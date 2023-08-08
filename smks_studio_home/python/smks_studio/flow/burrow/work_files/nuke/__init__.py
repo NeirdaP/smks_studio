@@ -440,14 +440,24 @@ class NukeWork(Work):
         Override this function to add start behavior when opening Maya
         """
         self._apply_open_hooks(work=self)
+        try:
+            self.get_task().update_flow_data_from_dcc()
+        except AttributeError:
+            self.logger.debug(
+                "{} does not have update_flow_data_flow_dcc()".format(self.get_task())
+            )
 
     def on_nuke_save(self):
         """
         Override this function to add start behavior when opening Maya
         """
-        print(self)
         self._apply_save_hooks(work=self)
-
+        try:
+            self.get_task().update_flow_data_from_dcc()
+        except AttributeError:
+            self.logger.debug(
+                "{} does not have update_flow_data_flow_dcc()".format(self.get_task())
+            )
     def set_ocio_config(self, worker, nuke, image_settings):
         color_config = image_settings.get("ocio_config_file")
         print(image_settings)

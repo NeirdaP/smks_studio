@@ -5,9 +5,13 @@
 from kabaret import flow
 from smks_studio.flow.burrow.project.asset.turn.turn import CreateTurnAction
 from smks_studio.flow.burrow.work_files.maya import MayaWork
-from smks_studio.flow.common.action.maya_client_actions import AddToPosingOutputAction, AddToAdditionalOutputAction, \
-    RemoveFromPosingOutputAction, RemoveFromAdditionalOutput, AddToBakeOutputAction, RemoveFromBakeOutputAction, \
+from smks_studio.flow.common.action.maya_client_actions import (
+    AddToPosingOutputAction, AddToAdditionalOutputAction,
+    RemoveFromPosingOutputAction, RemoveFromAdditionalOutput,
+    AddToBakeOutputAction, RemoveFromBakeOutputAction,
+    AddToGPUControllerOutputAction, RemoveFromGPUControllerOutputAction,
     MayaWorkContext, SanityChecksRigAction, ShapeRenamer, SanityChecksAction
+)
 
 
 class MayaRigContext(MayaWorkContext):
@@ -15,6 +19,12 @@ class MayaRigContext(MayaWorkContext):
     with flow.group("Output"):
         add_to_bake_output = flow.Child(AddToBakeOutputAction)
         remove_from_bake_output = flow.Child(RemoveFromBakeOutputAction)
+
+    with flow.group("GPU Output"):
+        add_to_gpu_controllers = flow.Child(AddToGPUControllerOutputAction)
+        remove_from_gpu_controllers = flow.Child(RemoveFromGPUControllerOutputAction)
+
+    with flow.group("Shading Output"):
         add_to_posing_output = flow.Child(AddToPosingOutputAction)
         remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
         add_to_additional_output = flow.Child(AddToAdditionalOutputAction)
