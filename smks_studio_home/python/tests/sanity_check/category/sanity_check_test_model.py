@@ -84,8 +84,7 @@ class TestSanityCheckModel(CustomTestCase):
         self.assertEqual(triangle.result.state, State.WARNING, triangle.result)
         self.assertEqual(len(triangle.result.found_items), 40, triangle.result.found_items)
 
-        # result = cmds.ls()
-        # name = model.set_list.root_set_name
-        name = triangle.set_name
-        children = cmds.ls(name)
-        # self.assertTrue("triangles" in children, children)
+        for cat in model.categories:
+            for check in cat.all_sanity:
+                check.run_function(self.SET_LIST)
+                self.assertTrue(check.result.state is not State.INIT, check.result.state)
