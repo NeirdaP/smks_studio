@@ -74,13 +74,11 @@ class SanityCheckModel:
             for check in cat.all_sanity:
                 if check.parents:
                     for parent in check.parents:
-                        if self.get_a_sanity_check(parent) in self.family_tree.keys():
-                            if self.family_tree.get(parent):
-                                self.family_tree[self.get_a_sanity_check(parent)].append(check)
-                            else:
-                                self.family_tree[self.get_a_sanity_check(parent)] = [check]
+                        parent_obj = self.get_a_sanity_check(parent)
+                        if parent_obj in self.family_tree.keys():
+                            self.family_tree[parent_obj].append(check)
                         else:
-                            self.family_tree[self.get_a_sanity_check(parent)] = [check]
+                            self.family_tree[parent_obj] = [check]
 
     def get_a_sanity_check(self, name):
         result = None
@@ -224,7 +222,7 @@ class SetList:
         self.root_set_name = "SANITY_CHECK"
         self.controller_names = ['*_anim']
         self.is_compound_asset = False
-        if len(work.asset.casting) == 0 and self.task_name == "Mod":
+        if len(work.asset.casting) > 0 and self.task_name == "Mod":
             self.is_compound_asset = True
 
     def is_already_exist(self, name):
