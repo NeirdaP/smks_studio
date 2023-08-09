@@ -17,6 +17,29 @@ class State(enum.Enum):
     ERROR = "Error !"
 
 
+def make_log(result_dict):
+    """
+    Format the log message
+    :param result_dict: list of elements retrieve by the function
+    :return: the state, the message and the list
+    :rtype: SanityCheckResult
+    """
+    from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
+    result_list = result_dict["list of result"]
+
+    len_set = len(result_list)
+    if len_set == 0:
+        return SanityCheckResult(State.VALID, result_dict["valid log"], result_list)
+
+    else:
+        message = "There {is_are} {len} problematic element{s}".format(
+            is_are="are" if len_set > 1 else "is",
+            len=len_set,
+            s="s" if len_set > 1 else ""
+        )
+        return SanityCheckResult(result_dict["type of error"], message, result_list)
+
+
 def display_dict(dictionary):
     """
     Transform dict in str
@@ -66,3 +89,9 @@ def is_a_mesh(name):
     Check if name corresponding to a mesh
     """
     return len(cmds.ls(name, type="mesh")) > 0
+
+
+def all_item_in_a_set(name):
+    children = cmds.sets(name, q=True)
+    children = children + cmds.listRelatives(name, allDescendents=True, fullPath=True)
+    return children

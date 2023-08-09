@@ -2,8 +2,7 @@ from functools import wraps
 
 from smks_studio.flow.burrow.sanity_check.Script.functions_output \
     import get_set_output_content, content_list, selected_objects
-from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
-from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
+from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
 
 try:
     import maya.cmds as cmds
@@ -26,26 +25,6 @@ def decorator(function):
             return output_content
         else:
             return make_log(function(set_list))
-
-    def make_log(result_dict):
-        """
-        Format the log message
-        :param result_dict: list of elements retrieve by the function
-        :return: the state, the message, the list
-        :rtype: SanityCheckResult
-        """
-        result_list = result_dict["list of result"]
-
-        len_set = len(result_list)
-        if len_set == 0:
-            return SanityCheckResult(State.VALID, result_dict["valid log"], result_list)
-        else:
-            message = "There {is_are} {len} problematic element{s} in the set output".format(
-                is_are="are" if len_set > 1 else "is",
-                len=len_set,
-                s="s" if len_set > 1 else ""
-            )
-            return SanityCheckResult(result_dict["type of error"], message, result_list)
 
     return check_input
 

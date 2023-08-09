@@ -1,6 +1,6 @@
 from functools import wraps
 
-from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
+from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
 
 try:
@@ -19,26 +19,6 @@ def decorator(function):
             return SanityCheckResult(State.ERROR, "No controller find.", [])
         else:
             return make_log(function(set_list))
-
-    def make_log(result_dict):
-        """
-        Format the log message
-        :param result_dict: list of elements retrieve by the function
-        :return: the state the message and the list
-        :rtype: SanityCheckResult
-        """
-        len_set = len(result_dict["list of result"])
-        if len_set == 0:
-            return SanityCheckResult(State.VALID, result_dict["valid log"],
-                                     result_dict["list of result"])
-        else:
-            message = "There {is_are} {len} problematic element{s} :\n".format(
-                is_are="are" if len_set > 1 else "is",
-                len=len_set,
-                s="s" if len_set > 1 else ""
-            )
-            return SanityCheckResult(result_dict["type of error"], message,
-                                     result_dict["list of result"])
 
     return check_controller
 
@@ -178,3 +158,15 @@ def reference_mod_rig_fnc(set_list):
             if parent == '|' or not parent:
                 result.append(root)
     return result
+
+
+def rendering_mesh_fnc(set_list):
+    result = []
+    all_mesh = all_item_in_a_set(set_list.mandatory_sets)
+    for mesh in all_mesh:
+        if is_a_mesh(mesh) and not mesh.endwith("_mshShape"):
+            result.append(mesh)
+
+    make_log({"list of result": result, "valid log": "All rendering mesh are good.",
+              "type of error": State.WARNING})
+

@@ -35,9 +35,7 @@ def homonyms_fnc(set_list):
     Check for similar object name in the scene.
     """
     # Create list of all children
-    children = cmds.sets(set_list.mandatory_sets, q=True)
-    children = children + cmds.listRelatives(set_list.mandatory_sets,
-                                             allDescendents=True, fullPath=True)
+    children = all_item_in_a_set(set_list.mandatory_sets)
 
     # Create a dict of all transforms key: full path value: name
     all_transforms = dict()
