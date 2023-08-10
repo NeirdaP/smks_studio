@@ -860,21 +860,25 @@ class SanityChecksAction(SmksAction):
             import SanityCheckModel, SetList
         from smks_studio.flow.burrow.sanity_check import sanity_check_view as SCView
 
-        self.maya_window = find_main_window()
+        # self.maya_window = find_main_window()
 
         path = "smks_studio_home/python/smks_studio/resources/json/sanity_check.json"
         self.sanity_check_model = SanityCheckModel(self._work, self._task)
+        print(self.sanity_check_model.set_list.is_compound_asset)
         self.sanity_check_model.load(path)
         self.set_list = SetList(self._work, self._task)
+        from smks_studio.flow.burrow.sanity_check.Script.functions_rig import rendering_mesh_fnc
+        rendering_mesh_fnc(self.set_list)
 
-        self.sanity_ui = SCView.SanityUI(self.to_check, self.set_list, self.maya_window)
-        self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
-        self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
-        self.sanity_ui.run_checks.clicked.connect(self.check)
-        self.sanity_ui.reset_checks.clicked.connect(self.reset)
 
-        self.sanity_ui.refresh_log()
-        self.sanity_ui.show()
+        # self.sanity_ui = SCView.SanityUI(self.to_check, self.set_list, self.maya_window)
+        # self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
+        # self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
+        # self.sanity_ui.run_checks.clicked.connect(self.check)
+        # self.sanity_ui.reset_checks.clicked.connect(self.reset)
+        #
+        # self.sanity_ui.refresh_log()
+        # self.sanity_ui.show()
 
 
 class SanityCheckV2(SmksAction):

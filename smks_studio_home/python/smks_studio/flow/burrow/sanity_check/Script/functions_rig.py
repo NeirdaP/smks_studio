@@ -2,6 +2,7 @@ from functools import wraps
 
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
+from smks_studio.flow.common.dcc_scripts.maya.utils import list_set_content
 
 try:
     import maya.cmds as cmds
@@ -76,8 +77,6 @@ def fix_controllers_in_set(result):
         cmds.sets(result.found_items, n="all_anim_set")
     else:
         cmds.delete(result.found_items)
-
-
 
 
 @decorator
@@ -158,15 +157,3 @@ def reference_mod_rig_fnc(set_list):
             if parent == '|' or not parent:
                 result.append(root)
     return result
-
-
-def rendering_mesh_fnc(set_list):
-    result = []
-    all_mesh = all_item_in_a_set(set_list.mandatory_sets)
-    for mesh in all_mesh:
-        if is_a_mesh(mesh) and not mesh.endwith("_mshShape"):
-            result.append(mesh)
-
-    make_log({"list of result": result, "valid log": "All rendering mesh are good.",
-              "type of error": State.WARNING})
-

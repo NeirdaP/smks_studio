@@ -91,7 +91,25 @@ def is_a_mesh(name):
     return len(cmds.ls(name, type="mesh")) > 0
 
 
-def all_item_in_a_set(name):
-    children = cmds.sets(name, q=True)
-    children = children + cmds.listRelatives(name, allDescendents=True, fullPath=True)
-    return children
+def list_all_no_end_with_suffix(name_list, suffix):
+    """
+    Check if each element of the list is a rendering mesh (is mesh and ends with "_msh")
+    :return List: a list of all wrong element
+    """
+    result = []
+    for name in name_list:
+        if is_a_mesh(name) and name.endwith(suffix):
+            result.append(name)
+    return result
+
+
+def diff(list1, list2):
+    return [i for i in list1 + list2 if i not in list1 or i not in list2]
+
+
+def that_is_only_in_list1(list1, list2):
+    return [i for i in list1 if i not in list2]
+
+
+def intersection(list1, list2):
+    return [i for i in list1 if i in list2]

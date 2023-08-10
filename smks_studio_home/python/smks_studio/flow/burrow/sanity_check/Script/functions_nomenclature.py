@@ -3,6 +3,7 @@ from functools import wraps
 from smks_studio.flow.burrow.sanity_check.Script.functions_output import get_set_output_content
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
+from smks_studio.flow.common.dcc_scripts.maya.utils import list_set_content
 
 try:
     import maya.cmds as cmds
@@ -35,7 +36,7 @@ def homonyms_fnc(set_list):
     Check for similar object name in the scene.
     """
     # Create list of all children
-    children = all_item_in_a_set(set_list.mandatory_sets)
+    children = list_set_content(set_list.mandatory_sets, True)
 
     # Create a dict of all transforms key: full path value: name
     all_transforms = dict()

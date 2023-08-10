@@ -131,7 +131,7 @@ def bake_output_content_fnc(set_list):
 
         else:
             return SanityCheckResult(State.WARNING,
-                                     "Check the 'joint_in_bake_output' selection set.\n\n" 
+                                     "Check the 'joint_in_bake_output' selection set.\n\n"
                                      "There {is_are} {joint} joint{s} in the bake output.".format(
                                          is_are="are" if set_size > 1 else "is",
                                          joint=set_size,
@@ -139,3 +139,50 @@ def bake_output_content_fnc(set_list):
                                      ), joint_set)
     else:
         return SanityCheckResult(State.ERROR, "None bake output find.", [])
+
+
+def rendering_mesh_fnc(set_list):
+    """
+    check that all the rendering meshes are in the right place
+    """
+    valid_log = "All rendering mesh are good."
+    all_transform = cmds.ls(transform=True)
+    all_obj_in_bake_output = list_set_content(set_list.mandatory_sets, True)
+    transform_in_bake_output = intersection(all_obj_in_bake_output, all_transform)
+    result = list_all_no_end_with_suffix(transform_in_bake_output, "_msh")
+
+    if len(result) > 0:
+        return make_log({"list of result": result, "valid log": valid_log,
+                         "type of error": State.WARNING})
+    else:
+        other_transform = that_is_only_in_list1(all_transform, all_obj_in_bake_output)
+        result = list_all_no_end_with_suffix(other_transform, "_msh")
+        return make_log({"list of result": result, "valid log": valid_log,
+                         "type of error": State.WARNING})
+
+
+def other_mesh_fnc(set_list):
+    """
+    check that all the no rendering meshes are in the right place
+    """
+    valid_log = "No rendering mesh in bake output."
+    all_transform = cmds.ls(transform=True)
+    all_obj_in_bake_output = list_set_content(set_list.mandatory_sets, True)
+    transform_in_bake_output = intersection(all_obj_in_bake_output, all_transform)
+    result = list_all_no_end_with_suffix(transform_in_bake_output, "_geo")
+
+    return make_log({"list of result": result, "valid log": valid_log,
+                     "type of error": State.WARNING})
+
+
+def mesh_fnc(set_list):
+    result = []
+    valid_log = "All mesh have good name."
+    all_transform = cmds.ls(transform=True)
+    for transform in all_transform:
+        if is_a_mesh(transform):
+            if not transform.endwith("_grp") or not transform.endwith("_msh"):
+                result.append(transform)
+
+    return make_log({"list of result": result, "valid log": valid_log,
+                     "type of error": State.WARNING})
