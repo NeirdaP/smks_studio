@@ -62,23 +62,20 @@ class TreeModel(QtWidgets.QTreeWidget):
 
         self.sanity_check_model = sanity_check_model
 
-        self.checks_objects = {}
         self.categories_objects = {}
+        self.checks_objects = {}
 
-        self._init_signals()
-        self._init_widgets()
+        self.init = False
+
         self._build_ui()
+        self._init_signals()
 
     def _init_signals(self):
-        self.itemChanged.connect(self._item_activated)
+        self.itemChanged.connect(self._update_tree)
 
-    @classmethod
-    def _item_activated(cls, item):
-        if item.isDisabled():
-            item.setCheckState(0, QtCore.Qt.Unchecked)
-
-    def _init_widgets(self):
-        pass
+    def _update_tree(self):
+        self._set_checks_states()
+        # self._set_categories_states()
 
     def _build_ui(self):
         self.setHeaderHidden(True)
@@ -91,33 +88,62 @@ class TreeModel(QtWidgets.QTreeWidget):
             category_widget = QtWidgets.QTreeWidgetItem(self, [category.name])
             category_widget.setExpanded(True)
             category_widget.setFlags(category_widget.flags() | QtCore.Qt.ItemIsTristate)
-            self.categories_objects[category.name] = [category, category_widget]
+
+            self.categories_objects[category] = category_widget
 
             for check in category.all_sanity:
-                parents_states = self.sanity_check_model.parent_initial_state(check.name)
                 check_widget = QtWidgets.QTreeWidgetItem(category_widget, [check.name])
-                self.checks_objects[check.name] = [check, check_widget, parents_states]
+
+                self.checks_objects[check] = check_widget
 
         self._set_checks_states()
         self._set_categories_states()
 
     def _set_checks_states(self):
+        self.blockSignals(True)
+
         checked = QtCore.Qt.CheckState.Checked
         unchecked = QtCore.Qt.CheckState.Unchecked
 
-        for objects in self.checks_objects.values():
-            initial_state = objects[0].initial_state
-            parents_states = objects[2]
+        for check_object, check_widget in self.checks_objects.items():
+            parents_states = True
+            state_condition = None
+            parents_states_list = []
 
-            objects[1].setCheckState(0, checked if initial_state and parents_states else unchecked)
-            objects[1].setDisabled(False if parents_states else True)
+            if not self.init:
+                current_state = check_object.initial_state
+                parents_states = self.sanity_check_model.parent_initial_state(check_object.name)
+            else:
+                current_state = check_widget.checkState(0) == checked
+
+            if check_object.parents:
+                for parent in self.sanity_check_model.family_tree.keys():
+                    if parent.name in check_object.parents:
+                        parents_states_list.append(self.checks_objects[parent].checkState(0) == checked)
+
+                        parents_states = all(parents_states_list)
+                        state_condition = current_state and parents_states
+            else:
+                state_condition = current_state
+
+            check_state = checked if state_condition else unchecked
+
+            check_widget.setCheckState(0, check_state)
+            check_widget.setDisabled(not parents_states)
+
+        self.init = True
+
+        self.blockSignals(False)
 
     def _set_categories_states(self):
-        for objects in self.categories_objects.values():
-            children_states_list = []
+        self.blockSignals(True)
 
-            for check in objects[0].all_sanity:
-                if check.name in self.checks_objects.keys():
-                    children_states_list.append(self.checks_objects[check.name][1].isDisabled())
+        for category_object, category_widget in self.categories_objects.items():
+            disable_condition = []
 
-            objects[1].setDisabled(True if all(children_states_list) else False)
+            for check in category_object.all_sanity:
+                disable_condition.append(self.checks_objects[check].isDisabled())
+
+            category_widget.setDisabled(all(disable_condition))
+
+        self.blockSignals(False)

@@ -154,7 +154,7 @@ class SanityCheck:
         self.name = None
         self.parents = None
         self.priority = None
-        self.functions = dict()
+        self.functions = {}
         self.description = None
         self.set_name = None
         self.set_input = None
