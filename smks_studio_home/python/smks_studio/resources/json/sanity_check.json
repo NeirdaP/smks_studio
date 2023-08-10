@@ -207,6 +207,45 @@
       "input": "",
       "selection_tool": false,
       "initial_state": true
+    },
+    {
+      "name": "Rendering Mesh",
+      "tasks": ["Rig"],
+      "category": "Output",
+      "parents": ["Homonyms"],
+      "priority": 0,
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.rendering_mesh_fnc", "fix":""},
+      "description": "Check that all input references have parent.",
+      "set_name": "rendering_mesh",
+      "input": "",
+      "selection_tool": false,
+      "initial_state": true
+    },
+	{
+      "name": "Other Mesh",
+      "tasks": ["Rig"],
+      "category": "Output",
+      "parents": ["Homonyms"],
+      "priority": 0,
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.other_mesh_fnc", "fix":""},
+      "description": "Check that all input references have parent.",
+      "set_name": "other_mesh",
+      "input": "",
+      "selection_tool": false,
+      "initial_state": true
+    },
+	{
+      "name": "Mesh",
+      "tasks": ["Mod"],
+      "category": "Output",
+      "parents": ["Homonyms"],
+      "priority": 0,
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.mesh_fnc", "fix":""},
+      "description": "Check that all input references have parent.",
+      "set_name": "mesh",
+      "input": "",
+      "selection_tool": false,
+      "initial_state": true
     }
   ],
    "category": [

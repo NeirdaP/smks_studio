@@ -40,7 +40,7 @@ class TestSanityCheckModel(CustomTestCase):
             somme = somme + len(cat.all_sanity)
         self.assertEqual(len(names), 3, names)
         self.assertEqual(somme, 11, somme)
-        # self.assertTrue(len(model.family_tree) == 566, model.family_tree)
+        self.assertTrue(len(model.family_tree) > 0, model.family_tree)
 
     def test_Rig(self):
         model = initialize_model("Rig")

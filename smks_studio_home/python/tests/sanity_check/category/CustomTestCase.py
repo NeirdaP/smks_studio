@@ -14,6 +14,7 @@ class CustomTestCase(TestCase):
     SET_LIST.optional_sets = ["test_optional_group"]
     SET_LIST.controller_names = ['*_anim']
     SET_LIST.inputs = []
+    SET_LIST.is_compound_asset = False
     SET_OUTPUT_NAME = "set output"
 
     def run_all_test(self, title):
