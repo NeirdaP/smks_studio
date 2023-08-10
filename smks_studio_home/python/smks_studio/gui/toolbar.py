@@ -57,7 +57,7 @@ class SmksSessionToolBar(SessionToolBar):
         self.connect_btn = QtWidgets.QPushButton(self)
 
         # Licence menu
-        self.licence_btn = QtWidgets.QPushButton(self)
+        # self.licence_btn = QtWidgets.QPushButton(self)
 
         # Volume panel
         self.mute_btn = MuteButton(self)
@@ -65,15 +65,16 @@ class SmksSessionToolBar(SessionToolBar):
         self.volume_slider = VolumeSlider(self)
         self.sound_themes = SoundThemeComboBox(self)
 
-        self.buttons = [self.message_btn,
-                        self.launcher_btn,
-                        self.supa_network_btn,
-                        self.supa_newsletter_btn,
-                        self.supa_help_btn,
-                        self.supa_ticket_support_btn,
-                        self.supa_discord_btn,
-                        self.connect_btn,
-                        self.licence_btn]
+        self.buttons = [
+            self.message_btn,
+            self.launcher_btn,
+            self.supa_network_btn,
+            self.supa_newsletter_btn,
+            self.supa_help_btn,
+            self.supa_ticket_support_btn,
+            self.supa_discord_btn,
+            self.connect_btn
+        ]
 
         self.show_color_dialog_action = QtWidgets.QAction(self)
         self.change_profile_action = QtWidgets.QAction(self)
@@ -183,10 +184,10 @@ class SmksSessionToolBar(SessionToolBar):
         self.connect_btn.setIcon(icon)
         self.connect_btn.clicked.connect(self.change_user_dialog)
 
-        icon = resources.get_icon(('icons.gui', 'key_licence'))
-        self.licence_btn.setIcon(icon)
-        self.licence_btn.clicked.connect(self.user_licence_dialog)
-        self.licence_btn.setToolTip("User's licence info")
+        # icon = resources.get_icon(('icons.gui', 'key_licence'))
+        # self.licence_btn.setIcon(icon)
+        # self.licence_btn.clicked.connect(self.user_licence_dialog)
+        # self.licence_btn.setToolTip("User's licence info")
 
         icon = resources.get_icon(('icons.flow', 'volume'))
 
