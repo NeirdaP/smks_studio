@@ -72,7 +72,10 @@ class MayaRigWork(MayaWork):
         meshes = generate_alembic.list_all_msh()
         maya_utils.add_objects_to_set(meshes, self.asset.get_bake_output_set_name(),
                                       worker.message)
-        self.actorize_meshes(meshes, worker)
+
+        # Actorize and add gpu set output for default gpu actor
+        controllers, meshes = self.actorize_meshes(meshes, worker)
+        maya_utils.cmds.sets([controllers[-1]], name=self.asset.get_gpu_controller_set_name())
 
     def make_parent_object_from_actor_input(self, ipt):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -171,7 +174,8 @@ class MayaRigWork(MayaWork):
                     new_meshes.append(mesh)
             utils.lock_transforms(new_meshes)
         else:
-            dimension = self.process_actor_dimension(meshes, worker)
+            meshes_shapes = cmds.listRelatives(meshes, s=True, f=True)
+            dimension = self.process_actor_dimension(meshes_shapes, worker)
             world_ctrl = actorize(
                 meshes,
                 size=max(dimension[0], dimension[2]),
@@ -181,6 +185,6 @@ class MayaRigWork(MayaWork):
                 add_fly=True
             )
             world_ctrl = [str(ctrl) for ctrl in world_ctrl]
-            new_meshes = cmds.listRelatives(world_ctrl, allDescendents=True, f=True)
+            new_meshes = cmds.listRelatives(world_ctrl[-1], allDescendents=True, f=True)
         return world_ctrl, new_meshes
 

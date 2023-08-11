@@ -1,6 +1,8 @@
 import logging
+import threading
 import time
 import os
+import functools
 from qtpy import QtWidgets, QtCore, QtGui
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
@@ -719,7 +721,7 @@ class NameItem(QtWidgets.QTableWidgetItem):
         self.setTextAlignment(QtCore.Qt.AlignCenter)
 
 
-class SceneSection(QtWidgets.QWidget):
+class OldSceneSection(QtWidgets.QWidget):
     def __init__(self, manager, assets, casting, inputs, parent=None):
         super().__init__(parent)
 
@@ -736,7 +738,7 @@ class SceneSection(QtWidgets.QWidget):
         splitter.addWidget(self.references_table)
         splitter.addWidget(self.reference_infos)
         splitter.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
-
+        splitter.setSizes([500, 100])
         self.layout().addWidget(splitter)
 
     def update_view(self):
@@ -751,7 +753,7 @@ class ReferencesTable(QtWidgets.QTableWidget):
         self.casting = casting
         self.setColumnCount(2)
         self.verticalHeader().hide()
-        self.setHorizontalHeaderLabels(["Reference", "Actor"])
+
         self.setShowGrid(False)
         self.horizontalHeader().setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
         self.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
@@ -759,6 +761,9 @@ class ReferencesTable(QtWidgets.QTableWidget):
 
     def update_view(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
+        self.clear()
+        self.setHorizontalHeaderLabels(["Reference", "Actor"])
+
         references = utils.get_all_references()
         valid_color = "#28a745"
         not_in_casting_color = "#6c757d"
@@ -821,6 +826,38 @@ class ReferencesTable(QtWidgets.QTableWidget):
         return references
 
 
+class SceneSection(QtWidgets.QWidget):
+    def __init__(self, casting, parent=None):
+        super().__init__(parent=parent)
+        self.casting = casting
+        self.setLayout(QtWidgets.QVBoxLayout())
+        self.scene_table = ReferencesTable(self.casting)
+        self.casting_table = CastingTable(self.casting)
+        scene_widget = QtWidgets.QWidget()
+        scene_widget.setLayout(QtWidgets.QVBoxLayout())
+        scene_label = QtWidgets.QLabel("Scene")
+        scene_label.setAlignment(QtCore.Qt.AlignCenter)
+        scene_widget.layout().addWidget(scene_label)
+        scene_widget.layout().addWidget(self.scene_table)
+
+        casting_widget = QtWidgets.QWidget()
+        casting_widget.setLayout(QtWidgets.QVBoxLayout())
+        casting_label = QtWidgets.QLabel("Casting")
+        casting_label.setAlignment(QtCore.Qt.AlignCenter)
+        casting_widget.layout().addWidget(casting_label)
+        casting_widget.layout().addWidget(self.casting_table)
+
+        splitter = QtWidgets.QSplitter(QtCore.Qt.Vertical)
+        splitter.addWidget(scene_widget)
+        splitter.addWidget(casting_widget)
+
+        self.layout().addWidget(splitter)
+
+    def update_view(self):
+        for widget in [self.scene_table, self.casting_table]:
+            widget.update_view()
+
+
 class AssetsSection(QtWidgets.QWidget):
     def __init__(self, manager, assets, casting, inputs, parent=None):
         super().__init__(parent)
@@ -835,11 +872,17 @@ class AssetsSection(QtWidgets.QWidget):
 
         self.assets_table_section = AssetsTableWithFilter(self.assets)
         self.assets_table_section.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+
         self.asset_infos = AssetInfos(self.assets, self.assets_table_section.assets_table)
+        self.scene_section = SceneSection(self.casting)
+
+        tab = QtWidgets.QTabWidget()
+        tab.addTab(self.asset_infos, "Assets Infos")
+        #tab.addTab(self.scene_section, "Scene")
 
         self.splitter = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
         self.splitter.addWidget(self.assets_table_section)
-        self.splitter.addWidget(self.asset_infos)
+        self.splitter.addWidget(tab)
         self.splitter.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
 
         self.layout().addWidget(self.splitter)
@@ -866,6 +909,13 @@ class AssetsSection(QtWidgets.QWidget):
 
         self.update()
         self.splitter.splitterMoved.connect(self._on_splitter_moved)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        settings = QtCore.QSettings("Supamonks", "Asset Manager")
+        state = settings.value("assets/splitter/savedState")
+        if state:
+            self.splitter.restoreState(state)
 
     def _show_create_asset_window(self):
         self.create_asset_window.show()
@@ -922,16 +972,49 @@ class AssetsSection(QtWidgets.QWidget):
             except ValueError:
                 MessageBox(
                     title="Apply Changes",
-                    text="Namespace '{}' not handled by the pipe, skipping".format(namespace),
+                    text="<font color='orange'>Namespace '{}' not handled by the pipe</font>".format(namespace),
+                    parent=self
+                ).show()
+                continue
+            casted = self.casting.find(asset_name, asset_id)
+            if not casted:
+                MessageBox(
+                    title="Apply Changes",
+                    text="<font color='orange'>'{}' was not found in casting</font>".format(namespace),
                     parent=self
                 ).show()
                 continue
 
-            asset = self.assets.get_mapped(asset_name)
-            # Center objects
-            children = utils.cmds.listRelatives(edit_group, c=True, f=True)
-            center_group = self.manager.group_in_world_center(children)
-            children = utils.cmds.listRelatives(center_group, c=True, f=True)
+            try:
+                asset = self.assets.get_mapped(asset_name)
+            except flow.MappedNameError:
+                MessageBox(
+                    title="Apply Changes",
+                    text="<font color='orange'>Asset '{}' does not exist</font>".format(asset_name),
+                    parent=self
+                ).show()
+                continue
+
+            objects = utils.cmds.listRelatives(edit_group, c=True, f=True)
+
+            # Check for forbidden names
+            forbidden_names = []
+            for obj in objects:
+                if obj == "msh_grp":
+                    forbidden_names.append(obj)
+
+            if forbidden_names:
+                forbidden_names_str = forbidden_names.join(", ")
+                MessageBox(
+                    title="Apply Changes",
+                    text="<font color='orange'>Can't apply changes, following names are forbidden:</font><br>"
+                         "{}".format(forbidden_names_str),
+                    parent=self
+                ).show()
+                continue
+
+            # Prepare asset
+            objects, center_pos = self.manager.prepare_asset(objects)
 
             # Remove edit shader
             try:
@@ -939,19 +1022,31 @@ class AssetsSection(QtWidgets.QWidget):
             except ValueError:
                 pass
 
-            self.manager.make_gpu_actor(asset, list(children))
-            self.manager.make_anim_actor(asset, list(children))
+            # assign default shader
+            utils.assign_lambert(objects, "lambert1")
+
+            # Make actors
+            self.manager.make_gpu_actor(asset, list(objects))
+            self.manager.make_anim_actor(asset, list(objects))
 
             # Reload it back in scene
-            path = self.get_ref_path_from_namespace(namespace)
-            utils.load_reference(path, namespace)
+            utils.load_reference(namespace)
 
-            # Inject asset
-            self.manager.inject_asset(asset_name=asset_name, objects=children)
+            casted.enabled.set(True)
+
+            # Set asset pos
+            self.set_asset_position(namespace, center_pos)
+
+            # Inject mod
+            self.manager.inject_mod(asset_name=asset_name, objects=objects)
 
             # Remove edited asset
             utils.cmds.delete([edit_group])
-            utils.cmds.delete([center_group])
+            utils.cmds.delete(objects)
+
+            # Make asset go through pipeline
+            thread = threading.Thread(target=self.manager.process_asset, args=[asset_name])
+            thread.start()
 
     def get_ref_path_from_namespace(self, namespace):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -959,8 +1054,6 @@ class AssetsSection(QtWidgets.QWidget):
 
     def import_asset(self, asset_name, position=None):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_core.naming_conventions import DEFAULT_NAMING_CONVENTION
-        from smks_core.rigging.elements import RigElements
 
         asset = self.assets.get_mapped(asset_name)
         rig_task = asset.get_task_of_type(RigTask)
@@ -970,7 +1063,6 @@ class AssetsSection(QtWidgets.QWidget):
             return
 
         gpu_actor = rig_task.get_product_of_type(MayaGPUActor)
-        gpu_actor.make_product_jobs.last_job().wait()
         gpu_actor_path = gpu_actor.file.get_direct_read_path()
 
         # Add asset to casting
@@ -991,15 +1083,22 @@ class AssetsSection(QtWidgets.QWidget):
         utils.add_reference(gpu_actor_path, namespace=namespace, parent=parent_path)
 
         if position:
-            # Set asset position
-            naming_convention = DEFAULT_NAMING_CONVENTION
-            core_name = naming_convention.get_first_controller_name()
-
-            first_controller_name = naming_convention.get_name(core_name=core_name, item_type=RigElements.CONTROLLER,
-                                                               side=None, extra_part='')
-            utils.cmds.xform("{}:{}".format(namespace, first_controller_name), t=position, ws=True)
+            self.set_asset_position(namespace, position)
 
         self.manager.update_view()
+
+    def set_asset_position(self, namespace, position):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_core.naming_conventions import DEFAULT_NAMING_CONVENTION
+        from smks_core.rigging.elements import RigElements
+
+        # Set asset position
+        naming_convention = DEFAULT_NAMING_CONVENTION
+        core_name = naming_convention.get_first_controller_name()
+
+        first_controller_name = naming_convention.get_name(core_name=core_name, item_type=RigElements.CONTROLLER,
+                                                           side=None, extra_part='')
+        utils.cmds.xform("{}:{}".format(namespace, first_controller_name), t=position, ws=True)
 
     def edit_asset(self):
         from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import maya_functions
@@ -1038,6 +1137,8 @@ class AssetsSection(QtWidgets.QWidget):
                     parent=self
                 )
                 continue
+
+            casted.enabled.set(False)
 
             meshes = utils.filter_objects(ref, object_types=["mesh"])
             if meshes:
@@ -1114,6 +1215,31 @@ class CreateAssetWindow(QtWidgets.QDialog):
     def create_asset(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
+        selected_objects = utils.cmds.ls(sl=True, l=True, type="transform")
+        if not selected_objects:
+            MessageBox(
+                title="Create Asset Error",
+                text="<font color='orange'>Select at least one mesh</font>",
+                parent=self
+            ).show()
+            return
+
+        # Check for forbidden names
+        forbidden_names = []
+        for obj in selected_objects:
+            if obj.endswith("|msh_grp"):
+                forbidden_names.append("mesh_grp")
+
+        if forbidden_names:
+            forbidden_names_str = ", ".join(forbidden_names)
+            MessageBox(
+                title="Apply Changes",
+                text="<font color='orange'>Can't create asset, following names are forbidden:</font><br>"
+                     "{}".format(forbidden_names_str),
+                parent=self
+            ).show()
+            return
+
         # Create asset in Kabaret, connect to kitsu etc... (what the add asset button normally do)
         self.add_asset_action.task_type.set(self.asset_type.currentText())
         self.add_asset_action.role.set(self.role.currentText())
@@ -1128,31 +1254,54 @@ class CreateAssetWindow(QtWidgets.QDialog):
             return
         else:
             self.warning_label.setText("")
-        selected_objects = utils.cmds.ls(sl=True, l=True, type="transform")
-        if not selected_objects:
-            return
+
         asset_name = self.asset_name.text()
         asset = self.assets.get_mapped(asset_name)
 
-        # Store center pos of bounding box of objects
-        asset_pos = self.get_center_position(selected_objects)
+        # Prepare asset
+        objects, center_pos = self.prepare_asset(selected_objects)
 
-        # Place objects in center
-        center_group = self.group_in_world_center(selected_objects)
-        selected_objects = utils.cmds.listRelatives(center_group, c=True, f=True)
+        # Inject mod
+        self.inject_mod(asset_name, list(objects))
 
         # Make rig actors first so we can import them right away in the scene,
         # so that artists don't wait the whole process
-        self.make_gpu_actor(asset, list(selected_objects))
-        self.make_anim_actor(asset, list(selected_objects))
+        self.make_gpu_actor(asset, list(objects))
+        self.make_anim_actor(asset, list(objects))
 
         # Import asset in scene
-        self.manager.import_asset(asset_name, asset_pos)
+        self.manager.import_asset(asset_name, center_pos)
 
-        # Inject in pipeline
-        # self.inject_asset(asset_name, selected_objects)
+        utils.cmds.delete(objects)
 
-        utils.cmds.delete([center_group])
+        # Make asset go through pipeline
+        thread = threading.Thread(target=self.process_asset, args=[asset_name])
+        thread.start()
+
+    def prepare_asset(self, objects):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        """
+        Prepares asset to inject in pipeline
+        """
+        world_objects = []
+        for obj in objects:
+            try:
+                obj = utils.cmds.parent(objects, w=True)
+            except RuntimeError:
+                pass
+            if isinstance(obj, list):
+                obj = obj[0]
+            world_objects.append(obj)
+
+        # Freeze tranforms and delete history
+        utils.cmds.makeIdentity(world_objects, apply=True)
+        utils.cmds.delete(world_objects, ch=True)
+
+        # Place objects in center
+        base_pos = self.get_base_position(world_objects)
+        objects = self.center_objects(world_objects)
+
+        return objects, base_pos
 
     def get_center_position(self, objects):
         """
@@ -1166,24 +1315,44 @@ class CreateAssetWindow(QtWidgets.QDialog):
         center_pos = utils.find_center_position_of_meshes(meshes)
         return center_pos
 
-    def group_in_world_center(self, objects):
+    def get_base_position(self, objects):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        center_position = self.get_center_position(objects)
+        meshes = utils.filter_objects(objects, object_types=["mesh"])
+        meshes_shapes = utils.cmds.listRelatives(meshes, s=True, f=True)
+        dimensions = self.get_dimensions(meshes_shapes)
+
+        y_pos = center_position[1] - dimensions[1]/2.0
+        base_position = (center_position[0], y_pos, center_position[2])
+
+        return base_position
+
+    def center_objects(self, objects):
         """
         Moves given objects at world center based on the meshes bouding boxes contained in given objects
+        Meshes transforms must be frozen first and be parented to world to be accurate
         :param objects: list of dag objects
         """
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        objects_center = self.get_center_position(objects)
-        mesh_grp = utils.cmds.group(w=True, em=True)
-        utils.cmds.xform(mesh_grp, t=objects_center, ws=True)
-        utils.cmds.parent(objects, mesh_grp)
-        utils.cmds.xform(mesh_grp, t=(0, 0, 0), ws=True)
+        base_position = self.get_base_position(objects)
 
-        return mesh_grp
+        mesh_grp = utils.cmds.group(w=True, em=True)
+
+        utils.cmds.xform(mesh_grp, t=base_position, ws=True)
+        objects = utils.cmds.parent(objects, mesh_grp)
+        utils.cmds.xform(mesh_grp, t=(0, 0, 0), ws=True)
+        objects = utils.cmds.parent(objects, w=True)
+        objects = ["|" + obj if not obj.startswith("|") else obj for obj in objects]
+        utils.cmds.makeIdentity(objects, apply=True)
+        utils.cmds.delete(mesh_grp)
+        return objects
 
     def make_anim_actor(self, asset, objects):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_core.rigging.actor import actorize
-        dimensions = self.get_dimensions(objects)
+        meshes = utils.filter_objects(objects, object_types=["mesh"])
+        meshes_shapes = utils.cmds.listRelatives(meshes, s=True, f=True)
+        dimensions = self.get_dimensions(meshes_shapes)
 
         rig_task = asset.get_task_of_type(RigTask, create=True)
         anim_actor = rig_task.get_product_of_type(MayaAnimActor, create=True)
@@ -1213,14 +1382,14 @@ class CreateAssetWindow(QtWidgets.QDialog):
         rig_task = asset.get_task_of_type(RigTask, create=True)
         gpu_cache_actor = rig_task.get_product_of_type(MayaGPUCacheActor, create=True)
         bake.export_gpu_cache(
-            gpu_cache_actor.file.local_path(),
+            gpu_cache_actor.file.local_path().replace("\\", "/"),
             objects=objects,
             start=1, end=1
         )
 
         gpu_cache_actor.file.push_to_remote(True)
 
-        gpu_cache_actor.do_publish("", True)
+        gpu_cache_actor.do_publish("", True, False)  # Don't validate otherwise he will make gpu actor himself
 
     def make_gpu_actor(self, asset, objects):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -1233,7 +1402,8 @@ class CreateAssetWindow(QtWidgets.QDialog):
         self.make_gpu_cache(asset, objects)
         cache_node = self.import_gpu_cache(asset, asset.name())
 
-        dimensions = self.get_dimensions(cache_node)
+        dimensions = self.get_dimensions(objects)
+
         world_ctrl = actorize(
             [cache_node],
             size=max(dimensions[0], dimensions[2]),
@@ -1242,9 +1412,10 @@ class CreateAssetWindow(QtWidgets.QDialog):
             add_bake_output_set=False,
             add_fly=True
         )
-
         world_ctrl = [str(ctrl) for ctrl in world_ctrl]
-        parent = utils.cmds.listRelatives(world_ctrl[0], p=True)
+        cache_node = utils.cmds.listRelatives(world_ctrl[-1], c=True, f=True)
+
+        parent = utils.cmds.listRelatives(world_ctrl[0], p=True, f=True)
 
         utils.lock_transforms(cache_node)
 
@@ -1262,24 +1433,27 @@ class CreateAssetWindow(QtWidgets.QDialog):
         cache_node = bake.import_gpu_cache(gpu_cache.file.get_direct_read_path(), prefix)
         return cache_node
 
-    def get_dimensions(self, objects):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
+    def get_dimensions(self, meshes):
+        import maya.cmds as cmds
         from smks_core.utils.maya.bounding_boxes import get_node_dimensions
 
         dimension = [1, 1, 1]
-        for shape in utils.cmds.ls(objects, shapes=True, long=True):
+        for shape in cmds.ls(meshes, shapes=True, long=True):
             parent_node = shape[1:].split('|')[0]
             parent_node = ('|' + parent_node) if parent_node else shape
             try:
                 dimension = get_node_dimensions(parent_node)
-            except Exception:
-                pass
+            except Exception as e:
+                print("Cannot process dimension of %s (%s): %r" % (parent_node, shape, e))
             else:
+                print("Dimension of {}: {}".format(parent_node, dimension))
                 break
         return dimension
 
-    def inject_asset(self, asset_name, objects):
+    def inject_mod(self, asset_name, objects):
         from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
+
         # Create Mod Task, Work, and outputs
 
         asset = self.assets.get_mapped(asset_name)
@@ -1297,8 +1471,25 @@ class CreateAssetWindow(QtWidgets.QDialog):
         work_path = work.file.path()
         utils.export_scene(work_path, objects=objects)
 
-        work.do_publish("Created from {}".format(work.name()), True)
+        work.do_publish("Created from {}".format(work.name()), True, trigger_on_validate=False)
 
+        # Inject alembic in mod alembic
+        mod_alembic = mod_task.get_product_of_type(MayaModAlembic, create=True)
+        mod_alembic_path = mod_alembic.file.path()
+        generate_alembic.export_alembic(mod_alembic_path, objects)
+        mod_alembic.do_publish("Created from {}".format(work.name()), True)
+
+    def process_asset(self, asset_name):
+
+        asset = self.assets.get_mapped(asset_name)
+        mod_task = asset.get_task_of_type(ModTask, create=True)
+        work = mod_task.get_default_work()
+        work.file.do_validate_last_version()
+
+        # Wait for mod alembic to be created
+
+        mod_alembic = mod_task.get_product_of_type(MayaModAlembic, strict=True)
+        mod_alembic.make_product_jobs.wait_current_job()
         # Create rig task and outputs
 
         rig_task = asset.get_task_of_type(RigTask, create=True)
@@ -1325,97 +1516,191 @@ class AssetsTableWithFilter(QtWidgets.QWidget):
     def __init__(self, assets, parent=None):
         super().__init__(parent)
         self.setLayout(QtWidgets.QVBoxLayout())
+
         self.filter_line_edit = QtWidgets.QLineEdit()
         self.filter_line_edit.setPlaceholderText("Filter name")
+
         self.assets_table = AssetsTable(assets)
+
+        self.filter_header = FilterHeader(self, [1], parent=self)
+
+        self.assets_table.setHorizontalHeader(self.filter_header)
+        self.filter_header.setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
+
+        self.filter_header.filter_changed.connect(self._filter_changed)
+        self.filters = {}
+
         self.layout().addWidget(self.filter_line_edit)
         self.layout().addWidget(self.assets_table)
-        self.filter_line_edit.textChanged.connect(self._apply_filter)
+        self.filter_line_edit.textChanged.connect(self.name_filter_changed)
 
-    def _apply_filter(self):
-        text_filter = self.filter_line_edit.text()
+        self.update_view()
+
+    def _filter_changed(self, column_index, text):
+        self.filters[column_index] = text
+        self.apply_filter()
+
+    def name_filter_changed(self):
+        self._filter_changed(0, self.filter_line_edit.text())
+
+    def apply_filter(self):
         [self.assets_table.setRowHidden(row_index, False) for row_index in range(self.assets_table.rowCount())]
-        if not text_filter:
-            return
 
-        for row_index in range(self.assets_table.rowCount()):
-            item = self.assets_table.item(row_index, 0)
-            name = item.text()
-            if text_filter.lower() not in name.lower():
-                self.assets_table.setRowHidden(row_index, True)
+        for column_index in range(self.assets_table.columnCount()):
+            filter_text = self.filters.get(column_index)
+            if not filter_text or filter_text == self.filter_header.no_filter_choice:
+                self.assets_table.model().setHeaderData(
+                    column_index,
+                    QtCore.Qt.Horizontal,
+                   self.assets_table.headers_labels[column_index]
+                )
+                continue
+            self.assets_table.model().setHeaderData(
+                column_index,
+                QtCore.Qt.Horizontal,
+                "{}({})".format(self.assets_table.headers_labels[column_index], filter_text)
+            )
+            for row_index in range(self.assets_table.rowCount()):
+                item = self.assets_table.item(row_index, column_index)
+                name = item.text()
+                if filter_text.lower() not in name.lower():
+                    self.assets_table.setRowHidden(row_index, True)
 
     def get_selected_assets(self):
         return self.assets_table.get_selected_assets()
 
     def update_view(self):
         self.assets_table.update_view()
+        # Update filter header data
+        for column_index in range(self.assets_table.columnCount()):
+            column_filter_choices = set()
+            # Skip first column as it is filtered by the filter edit line
+            if column_index == 0:
+                continue
+            for row_index in range(self.assets_table.rowCount()):
+                item = self.assets_table.item(row_index, column_index)
+                if not item:
+                    continue
+                text = item.text()
+                if not text:
+                    continue
+                column_filter_choices.update([text])
+
+            self.filter_header.set_filter_choices(column_index, list(column_filter_choices))
+        self.apply_filter()
 
 
 class FilterHeader(QtWidgets.QHeaderView):
-    def __init__(self, orientation=QtCore.Qt.Horizontal, parent=None):
+    filter_changed = QtCore.Signal(int, str)
+
+    def __init__(self, table, filter_indices, orientation=QtCore.Qt.Horizontal, parent=None):
+        """
+        :param QtWidgets.QTableWidget table: table widget
+        :param orientation: Qt orientation
+        :param parent: parent widget
+        """
         super().__init__(orientation, parent)
-        self.filter_buttons_rects = {}
-        self.active_combo_box_indices = []
+        self.table = table
+        self.filter_indices = filter_indices
+        self.tool_buttons = []
+        self.sectionCountChanged.connect(self.section_count_changed)
+        self.no_filter_choice = "None"
+        palette = QtGui.QPalette()
+        self.setStyleSheet(
+            """
+            QToolButton
+            {
+                border: none;
+                  
+            }
+            
+            QToolButton::menu-arrow
+            {
+                image:none;
+            } 
+            
+            QToolButton:pressed 
+            {
+                background-color: """ + palette.mid().color().name() + """;
+                border: none;
+            }
+            """
+        )
 
-    def paintSection(self, painter, rect, index):
+    def set_filter_choices(self, index, choices):
+        tool_button = self.tool_buttons[index]
+        menu = QtWidgets.QMenu(self)
+        if self.no_filter_choice not in choices:
+            choices.insert(0, self.no_filter_choice)
+        for choice in choices:
+            action = QtWidgets.QAction(choice, parent=self)
+            action.setIconVisibleInMenu(False)
+            action.triggered.connect(functools.partial(self._filter_changed, index, choice))
+            menu.addAction(action)
+        tool_button.setMenu(menu)
+        tool_button.clicked.connect(tool_button.showMenu)
+
+    def _filter_changed(self, index, choice):
+        self.filter_changed.emit(index, choice)
+        tool_button = self.tool_buttons[index]
+        if choice == self.no_filter_choice:
+            icon = resources.get_icon(("icons.flow", "filter"))
+        else:
+            icon = resources.get_icon(("icons.flow", "blue_filter"))
+        tool_button.setIcon(icon)
+
+    def section_count_changed(self, old_count, new_count):
+        self.tool_buttons = []
         filter_icon = resources.get_icon(("icons.flow", "filter"))
-        style_painter = QtWidgets.QStylePainter(self)
-        style = self.style()
+        for i in range(new_count):
+            tool_button = QtWidgets.QToolButton(self)
+            menu = QtWidgets.QMenu()
+            tool_button.setToolButtonStyle(QtCore.Qt.ToolButtonIconOnly)
+            tool_button.setPopupMode(QtWidgets.QToolButton.MenuButtonPopup)
+            tool_button.setIcon(filter_icon)
+            tool_button.setMenu(menu)
+            self.tool_buttons.append(tool_button)
 
-        filter_button_rect = QtCore.QRect(rect.x(), rect.y(), rect.height(), rect.height())
-        combo_box_option = QtWidgets.QStyleOptionComboBox()
-
-        combo_box_option.initFrom(self)
-        combo_box_option.rect = filter_button_rect
-        combo_box_option.currentIcon = filter_icon
-        combo_box_option.iconSize = QtCore.QSize(rect.height(), rect.height())
-        #combo_box_option.editable = True
-        # button_option = QtWidgets.QStyleOptionButton()
-        # button_option.rect = filter_button_rect
-        # button_option.icon = filter_icon
-        #
-        # button_option.state = QtWidgets.QStyle.State_On
-        style.drawComplexControl(QtWidgets.QStyle.CC_ComboBox, combo_box_option, painter)
-        self.filter_buttons_rects[index] = filter_button_rect
-        text = self.model().headerData(index, self.orientation(), QtCore.Qt.DisplayRole)
-        painter.drawText(rect, QtCore.Qt.AlignCenter, text)
-
-    # def mousePressEvent(self, event):
-    #     self.active_combo_box_indices = []
-    #     mouse_pos = event.pos()
-    #     for index, rect in self.filter_buttons_rects.items():
-    #         if rect.contains(mouse_pos):
-    #             self.active_combo_box_indices.append(index)
-    #     super().mousePressEvent(event)
-    #
-    # def mouseMoveEvent(self, event):
-    #     mouse_pos = event.pos()
-    #     super().mouseMoveEvent(event)
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        for i in range(self.count()):
+            tool_button = self.tool_buttons[i]
+            menu = tool_button.menu()
+            if not menu:
+                tool_button.setParent(None)
+                continue
+            actions = menu.actions()
+            if not actions:
+                tool_button.setParent(None)
+                continue
+            tool_button.setParent(self)
+            pos = self.sectionPosition(i)
+            tool_button.move(pos, 0)
 
 
 class AssetsTable(QtWidgets.QTableWidget):
     def __init__(self, assets, parent=None):
         super().__init__(parent)
         self.assets = assets
+        self.headers_labels = ["Asset", "Type"]
         self.setColumnCount(2)
         self.verticalHeader().hide()
-        self.setHorizontalHeaderLabels(["Asset", "Type"])
-        #self.setHorizontalHeader(FilterHeader(parent=self))
 
         self.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectRows)
 
         self.horizontalHeader().setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
 
         self.setShowGrid(False)
-        self.update_view()
 
     def update_view(self):
+        self.setRowCount(0)
+        self.setHorizontalHeaderLabels(self.headers_labels)
+        # Update table data
         for asset in self.assets.mapped_items():
             row_index = self.rowCount()
             self.insertRow(row_index)
             name_item = NameItem(asset.name())
             type_item = NameItem(asset.TYPENAME)
-
             self.setItem(row_index, 0, name_item)
             self.setItem(row_index, 1, type_item)
 
@@ -1453,6 +1738,36 @@ class RefInfos(SettingsWidget):
         self.namespace.setText(selected_reference)
 
 
+class PreviewImage(QtWidgets.QWidget):
+    def __init__(self, parent=None, pixmap=None):
+        super().__init__(parent=parent)
+        self._pixmap = QtGui.QPixmap()
+        if pixmap:
+            self._pixmap = pixmap
+        self.setMinimumSize(100, 100)
+
+    def set_pixmap(self, pixmap):
+        self._pixmap = pixmap
+        self.repaint()
+
+    def paintEvent(self, event):
+        painter = QtGui.QPainter(self)
+        pixmap = self._pixmap.scaled(
+            QtCore.QSize(event.rect().width(), event.rect().height()),
+            QtCore.Qt.KeepAspectRatio
+        )
+        pixmap_rect = pixmap.rect()
+        pixmap_rect.moveCenter(event.rect().center())
+        painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
+        painter.setRenderHint(QtGui.QPainter.SmoothPixmapTransform, True)
+        painter.drawPixmap(pixmap_rect, pixmap)
+
+
+class AssetInfosSection(QtWidgets.QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+
+
 class AssetInfos(QtWidgets.QWidget):
     def __init__(self, assets, assets_table, parent=None):
         super().__init__(parent)
@@ -1460,10 +1775,12 @@ class AssetInfos(QtWidgets.QWidget):
         self.assets_table = assets_table
         self.setLayout(QtWidgets.QVBoxLayout())
 
-        self._pixmap = QtGui.QPixmap()
-        self.preview_image = QtWidgets.QLabel()
-        self.preview_image.setAlignment(QtCore.Qt.AlignCenter)
+        self.preview_image = PreviewImage()
         self.infos = SettingsWidget()
+        self.infos_widget = QtWidgets.QWidget()
+        self.infos_widget.setLayout(QtWidgets.QVBoxLayout())
+        self.infos_widget.layout().addWidget(self.infos)
+        self.infos_scroll = self.make_scroll_widget(self.infos_widget)
 
         self.asset_infos_group = self.infos.add_collapsible_group("Asset")
         self.asset_name = self.asset_infos_group.add_label("<b>Name</b>")
@@ -1477,11 +1794,20 @@ class AssetInfos(QtWidgets.QWidget):
         self.gpu_actor = self.actors_group.add_label("<b>Gpu</b>")
         self.render_actor = self.actors_group.add_label("<b>Render</b>")
 
-        self.layout().addWidget(self.preview_image)
-        self.layout().addWidget(self.infos)
-        self.set_no_preview_icon()
+        self.preview_image.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Preferred)
+        self.infos_scroll.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Preferred)
 
+        self.layout().addWidget(self.preview_image)
+        self.layout().addWidget(self.infos_scroll)
+
+        self.set_no_preview_icon()
         self.assets_table.itemSelectionChanged.connect(self.update_view)
+
+    def make_scroll_widget(self, widget):
+        scroll_widget = QtWidgets.QScrollArea()
+        scroll_widget.setWidgetResizable(True)
+        scroll_widget.setWidget(widget)
+        return scroll_widget
 
     def update_view(self):
         selected_assets = self.assets_table.get_selected_assets()
@@ -1555,19 +1881,12 @@ class AssetInfos(QtWidgets.QWidget):
         height = self.preview_image.height()
         pixmap = QtGui.QPixmap(width, height)
         pixmap.load(path)
-        scaled_pixmap = pixmap.scaled(width, height, QtCore.Qt.KeepAspectRatio)
-        self.preview_image.setPixmap(scaled_pixmap)
-        self._pixmap = pixmap
+        self.preview_image.set_pixmap(pixmap)
 
     def set_no_preview_icon(self):
 
-        pixmap = resources.get_icon(("icons.flow", "no_image")).pixmap(self.preview_image.width(), self.preview_image.height())
-        self.preview_image.setPixmap(pixmap)
-        self._pixmap = pixmap
-
-    def resizeEvent(self, event):
-        pixmap = self._pixmap.scaled(self.preview_image.width(), self.preview_image.height(), QtCore.Qt.KeepAspectRatio)
-        self.preview_image.setPixmap(pixmap)
+        pixmap = resources.get_pixmap("icons.flow", "no_image")
+        self.preview_image.set_pixmap(pixmap)
 
 
 class CastingTable(QtWidgets.QTableWidget):
@@ -1575,13 +1894,16 @@ class CastingTable(QtWidgets.QTableWidget):
         super().__init__(parent)
         self.casting = casting
         self.setColumnCount(2)
+        self.horizontalHeader().setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
         self.verticalHeader().hide()
-        self.setHorizontalHeaderLabels(["Asset", "Namespace"])
+
         self.setShowGrid(False)
 
         self.update_view()
 
     def update_view(self):
+        self.clear()
+        self.setHorizontalHeaderLabels(["Asset", "Namespace"])
         for asset in self.casting.mapped_items():
             row_index = self.rowCount()
             self.insertRow(row_index)
@@ -1597,23 +1919,31 @@ class AssetManager(QtWidgets.QWidget):
         self.casting_parent = casting_parent
         self.setLayout(QtWidgets.QVBoxLayout())
 
-        self.tab_widget = QtWidgets.QTabWidget()
+        #self.tab_widget = QtWidgets.QTabWidget()
         self.assets_section = AssetsSection(self, project.assets, casting_parent.casting, task.inputs)
-        self.scene_section = SceneSection(self, project.assets, casting_parent.casting, task.inputs)
+        #self.scene_section = SceneSection(self, project.assets, casting_parent.casting, task.inputs)
         self.casting_table = CastingTable(casting_parent.casting)
 
-        self.tab_widget.addTab(self.assets_section, "Assets")
-        self.tab_widget.addTab(self.scene_section, "Scene")
-        self.tab_widget.addTab(self.casting_table, "Casting")
+        #self.tab_widget.addTab(self.assets_section, "Assets")
+        #self.tab_widget.addTab(self.scene_section, "Scene")
+        #self.tab_widget.addTab(self.casting_table, "Casting")
 
         settings = QtCore.QSettings("Supamonks", "Asset Manager")
-        saved_tab_index = settings.value("current_tab")
-        if saved_tab_index:
-            self.tab_widget.setCurrentIndex(saved_tab_index)
+        # saved_tab_index = settings.value("current_tab")
+        #
+        # if saved_tab_index:
+        #     self.tab_widget.setCurrentIndex(saved_tab_index)
 
-        self.layout().addWidget(self.tab_widget)
+        self.layout().addWidget(self.assets_section)
 
-        self.tab_widget.currentChanged.connect(self._on_tab_changed)
+        # self.tab_widget.currentChanged.connect(self._on_tab_changed)
+
+        # Disable Kabaret dialogs
+
+        try:
+            project.root().session().disable_message_box()
+        except AttributeError:
+            pass
 
     def _on_tab_changed(self):
         settings = QtCore.QSettings("Supamonks", "Asset Manager")
@@ -1622,8 +1952,11 @@ class AssetManager(QtWidgets.QWidget):
     def import_asset(self, asset, asset_pos=None):
         self.assets_section.import_asset(asset, asset_pos)
 
-    def inject_asset(self, asset_name, objects):
-        self.assets_section.create_asset_window.inject_asset(asset_name, objects)
+    def process_asset(self, asset_name):
+        self.assets_section.create_asset_window.process_asset(asset_name)
+
+    def inject_mod(self, asset_name, objects):
+        self.assets_section.create_asset_window.inject_mod(asset_name, objects)
 
     def make_gpu_actor(self, asset, objects):
         self.assets_section.create_asset_window.make_gpu_actor(asset, objects)
@@ -1632,15 +1965,16 @@ class AssetManager(QtWidgets.QWidget):
         self.assets_section.create_asset_window.make_anim_actor(asset, objects)
 
     def group_in_world_center(self, objects):
-        return self.assets_section.create_asset_window.group_in_world_center(objects)
+        return self.assets_section.create_asset_window.center_objects(objects)
+
+    def prepare_asset(self, objects):
+        return self.assets_section.create_asset_window.prepare_asset(objects)
 
     def update_view(self):
-        for widget in [self.assets_section, self.scene_section, self.casting_table]:
-            widget.update_view()
+        self.assets_section.update_view()
 
 
 class AssetManagerAction(SmksAction):
-
     casting_parent = flow.Parent(6)
     task = flow.Parent(4)
     work = flow.Parent(2)
@@ -1651,7 +1985,7 @@ class AssetManagerAction(SmksAction):
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         asset_manager = AssetManager(self.root().project(), self.casting_parent, self.task, self.work)
-        utils.dock(asset_manager, title="Asset Manager")
+        utils.dock(asset_manager, title="Asset Manager", width=840, height=710)
 
 
 class MayaSetDressContext(MayaWorkContext):

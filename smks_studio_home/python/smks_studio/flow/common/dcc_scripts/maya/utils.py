@@ -871,6 +871,34 @@ def delete_all_leaves(to_keep=None, clean_transforms=True):
             clean_unsed_transforms(list(parents), to_keep)
 
 
+def delete_others(to_keep, messager=None):
+    import maya.cmds as cmds
+
+    messager = messager or print_message
+
+    to_keep = set(
+        cmds.ls(to_keep, l=True) +
+        cmds.listRelatives(to_keep, shapes=True, f=True) +
+        cmds.listConnections(to_keep, d=True, s=False)
+    )
+
+    messager("Deleting all except {}".format(to_keep))
+
+    all_objects = cmds.ls("::*", l=True, transforms=True)
+    for existing in sorted(all_objects, key=lambda x: len(x), reverse=True):
+        if not cmds.objExists(existing):
+            continue
+        if all(existing not in tk for tk in to_keep):
+            try:
+                unlock_nodes(existing)
+            except (ValueError, RuntimeError) as e:
+                pass
+            try:
+                cmds.delete(existing)
+            except (ValueError, RuntimeError) as e:
+                messager("Deleting {}:".format(existing), e)
+
+
 def clean_unsed_transforms(transforms=None, to_keep=None):
     if not transforms:
         transforms = cmds.ls(leaf=True, transforms=True, l=True)
@@ -3019,37 +3047,50 @@ def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame
 
 
 def assign_lambert(objects_to_assign, shader_name, color=None):
-    shader = cmds.shadingNode(
-        "lambert",
-        n=shader_name,
-        asShader=True
-    )
-    shader_engine = cmds.sets(
-        n="{}SG".format(shader_name),
-        em=True, noSurfaceShader=True,
-        renderable=True
-    )
-    cmds.connectAttr(
-        "{}.outColor".format(shader),
-        "{}.surfaceShader".format(shader_engine),
-        force=True
-    )
-    cmds.sets(
-        objects_to_assign,
-        e=True,
-        forceElement=shader_engine
-    )
-    if color:
-        cmds.setAttr(
-            "{}.color".format(shader),
-            color[0], color[1], color[2],
-            type="double3"
+    """
+    Assigns a lambert to given objects
+    If the shader does not already exist, creates it
+    :param objects_to_assign: objects to assign the shader to
+    :param shader_name: name of shader
+    :param color: color (optional)
+    :return: shader
+    """
+    shader = shader_name
+    if not cmds.objExists(shader_name):
+        shader = cmds.shadingNode(
+            "lambert",
+            n=shader_name,
+            asShader=True
         )
+        if color:
+            cmds.setAttr(
+                "{}.color".format(shader),
+                color[0], color[1], color[2],
+                type="double3"
+            )
+    shader_engine = cmds.listConnections("{}.outColor".format(shader))
+    if not shader_engine:
+        shader_engine = cmds.sets(
+            n="{}SG".format(shader_name),
+            em=True, noSurfaceShader=True,
+            renderable=True
+        )
+        cmds.connectAttr(
+            "{}.outColor".format(shader),
+            "{}.surfaceShader".format(shader_engine),
+            force=True
+        )
+    else:
+        shader_engine = shader_engine[0]
+
     cmds.sets(
         objects_to_assign,
         e=True,
         forceElement=shader_engine
     )
+
+    return shader_name
+
 
 def fix_broken_shader(messager=None):
     import maya.cmds as cmds
@@ -3592,7 +3633,7 @@ def clean_maya_covid():
                 fp.writelines(user_content)
 
 
-def take_snapshot(file_path):
+def take_snapshot(file_path, width=512, height=512):
     frame = cmds.currentTime(q=True)
     path = cmds.playblast(
         format="image",
@@ -3603,7 +3644,7 @@ def take_snapshot(file_path):
         showOrnaments=0,
         offScreen=True,
         fp=4,
-        w=910, h=512,
+        w=width, h=height,
         percent=100,
         compression="png",
         quality=100
@@ -3681,9 +3722,6 @@ def show_only(patterns):
 
 
 def dock(widget, width=300, height=650, title=""):
-    from qtpy import QtWidgets, QtCore
-    import shiboken2
-    from maya import OpenMayaUI as omui
     """
     Creates a workspaceControl based on the given object name, that will make the widget dockable
     The workspaceControl will save it's position and where it's docked automatically.
@@ -3692,9 +3730,16 @@ def dock(widget, width=300, height=650, title=""):
     :param int height: initial height of dock window
     :param str title: dock window title
     """
-    control_name = widget.windowTitle() + "WorkspaceControl"
+
+    from qtpy import QtWidgets, QtCore
+    import shiboken2
+    from maya import OpenMayaUI as omui
+
     if not title:
         title = widget.windowTitle()
+
+    control_name = title + "WorkspaceControl"
+
     if cmds.workspaceControl(control_name, q=True, exists=True):
         cmds.workspaceControl(control_name, e=True, close=True)
         cmds.deleteUI(control_name, control=True)

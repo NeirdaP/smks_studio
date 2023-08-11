@@ -117,7 +117,7 @@ class TexturesFolder(ReviewableFolder):
                         if_exists_behavior=REPLACE_IF_EXISTS)
             logger.debug('Copied folder : {} to {}'.format(old_work_version, new_work_path))
 
-    def do_publish(self, publish_message, also_validate=False):
+    def do_publish(self, publish_message, also_validate=False, trigger_on_validate=True):
         """
         Publish and get the current textures into the new work folder
         :return: an action result which define what to do after publishing
@@ -144,7 +144,7 @@ class TexturesFolder(ReviewableFolder):
                         skip_pattern='.*')
             logger.debug('Copied folder : {} to {}'.format(old_work_path, new_work_path))
 
-        if also_validate:
+        if also_validate and trigger_on_validate:
             return self.trigger_on_validate()
         return dict()
 

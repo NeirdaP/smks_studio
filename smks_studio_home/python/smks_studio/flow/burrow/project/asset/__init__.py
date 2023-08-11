@@ -525,8 +525,6 @@ class Asset(EntityWithMontage):
 
         for task in sorted_tasks:
             thumbnail_path = task.get_thumbnail_path()
-            print(task)
-            print(thumbnail_path)
             if not thumbnail_path:
                 continue
             return thumbnail_path

@@ -290,9 +290,58 @@ class MayaWork(Work):
 
     def on_maya_load(self):
         """
-        Override this function to add start behavior when opening Maya
+        Here we make sure the type of actors are correctly set,
+        as reference of reference replacement can't be saved by maya,
+        so we switch manually to the stored type in inputs on scene startup
         """
+
+        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.burrow.work_files.maya.anim import AnimAssemblyController
+
+        for casted in self.get_casting().mapped_items():
+            if not casted.enabled.get():
+                continue
+            namespace = casted.namespace.get()
+            if len(utils.cmds.ls("{}:*".format(namespace), transforms=True)) > 2:
+                continue
+            try:
+                utils.load_reference(namespace)
+            except Exception as e:
+                print(casted.name(), e)
+        utils.set_range(*self.get_scene_range())
+
+        set_inputs = [i for i in self.get_task().inputs.mapped_items() if isinstance(i, SetActorInput)]
+        actors_manager = AnimAssemblyController(self.get_task(), self.get_task().get_default_work())
+
+        for set_input in set_inputs:
+            set_namespace = set_input.namespace.get()
+            for actor in set_input.actors.mapped_items():
+                if not actor.enabled.get():
+                    continue
+                actor_namespace = "{}:{}".format(set_namespace, actor.namespace.get())
+                ref_node = "{}RN".format(actor_namespace)
+
+                try:
+                    actors_manager.update_actor_ref_path(ref_node, actor_namespace)
+                except Exception as e:
+                    print("\tError when changing actor {}: {}".format(actor_namespace, e))
+                else:
+                    try:
+                        utils.load_reference(ref_node)
+                    except Exception as e:
+                        self.logger.warning("\tError when loading {}: {}".format(ref_node, e))
+
         self._apply_open_hooks(work=self)
+
+    def get_scene_range(self):
+        try:
+            return self._asset.montage.get_scene_range()
+        except AttributeError:
+            return 1, 200
+
+    def get_casting(self):
+        return self._asset.casting
 
     def on_maya_save(self):
         """
@@ -587,6 +636,12 @@ class MayaWork(Work):
     def post_configure_scene(self, worker, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         utils.remove_smooth_preview()
+
+        # Fit perspective camera to objects in scene
+        utils.cmds.select(utils.cmds.ls(type="mesh"))
+        utils.cmds.viewFit("perspShape", fitFactor=100)
+
+        # Take a snapshot
         scene_path = utils.current_scene_path()
         thumbnail_file = os.path.join(
             os.path.dirname(scene_path),
@@ -595,7 +650,6 @@ class MayaWork(Work):
         thumbnail_file = utils.take_snapshot(thumbnail_file)
         self.set_thumbnail(thumbnail_file)
         self._task.set_thumbnail(thumbnail_file)
-
 
     def update(self, **kwargs):
         try:

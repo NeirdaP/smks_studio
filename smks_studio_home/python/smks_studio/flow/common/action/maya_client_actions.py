@@ -1044,7 +1044,7 @@ class MayaContext(SmksObject):
                 file_path = work.path()
 
             if self.__class__.PARTIAL_LOAD:
-                maya_utils.open_scene(file_path, loadReferenceDepth="topOnly")
+                maya_utils.open_scene(file_path, loadReferenceDepth="none")
             else:
                 maya_utils.open_scene(file_path)
 

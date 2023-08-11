@@ -311,8 +311,8 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         """
         return self.file.get_direct_read_path(revision_path, in_repo, version=version)
 
-    def do_publish(self, message, also_validate=False):
-        self.file.do_publish(message, also_validate)
+    def do_publish(self, message, also_validate=False, trigger_on_validate=True):
+        self.file.do_publish(message, also_validate, trigger_on_validate)
 
     def do_validate_last_version(self):
         return self.file.do_validate_last_version()
