@@ -107,9 +107,6 @@ class TreeModel(QtWidgets.QTreeWidget):
     def _set_checks_states(self):
         self.blockSignals(True)
 
-        # checked = QtCore.Qt.CheckState.Checked
-        # unchecked = QtCore.Qt.CheckState.Unchecked
-
         for check_object, check_widget in self.checks_objects.items():
             parent_state = True
             state_condition = True
