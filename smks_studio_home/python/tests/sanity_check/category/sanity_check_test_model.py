@@ -39,7 +39,7 @@ class TestSanityCheckModel(CustomTestCase):
             names.append(cat.name)
             somme = somme + len(cat.all_sanity)
         self.assertEqual(len(names), 3, names)
-        self.assertEqual(somme, 11, somme)
+        self.assertEqual(somme, 12, somme)
         self.assertTrue(len(model.family_tree) > 0, model.family_tree)
 
     def test_Rig(self):
@@ -51,8 +51,7 @@ class TestSanityCheckModel(CustomTestCase):
             names.append(cat.name)
             somme = somme + len(cat.all_sanity)
         self.assertEqual(len(names), 3, names)
-        self.assertEqual(somme, 8, somme)
-        # self.assertTrue(len(model.family_tree) == 566, model.family_tree)
+        self.assertEqual(somme, 10, somme)
 
     def test_Shading(self):
         model = initialize_model("Shading")
@@ -64,7 +63,6 @@ class TestSanityCheckModel(CustomTestCase):
             somme = somme + len(cat.all_sanity)
         self.assertEqual(len(names), 3, names)
         self.assertEqual(somme, 5, somme)
-        # self.assertTrue(len(model.family_tree) == 566, model.family_tree)
 
     def test_Facial(self):
         model = initialize_model("Facial")
@@ -76,11 +74,8 @@ class TestSanityCheckModel(CustomTestCase):
             somme = somme + len(cat.all_sanity)
         self.assertEqual(len(names), 2, names)
         self.assertEqual(somme, 2, somme)
-        # self.assertTrue(len(model.family_tree) == 566, model.family_tree)
 
     def test_run_function(self):
-        import maya.cmds as cmds
-        from smks_studio.flow.burrow.sanity_check.Script.functions_topology import triangle_fnc
         model = initialize_model("Mod")
         model.load(self.SRC_PATH)
         create_sphere_set_output()
