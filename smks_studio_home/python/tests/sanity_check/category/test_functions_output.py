@@ -109,7 +109,61 @@ class TestSanityCheckOutput(CustomTestCase):
                           "There is one shape")
         self.assertEquals(len(get_set_output_content(self.SET_LIST, mode="shapes").found_items), 1,
                           "There is one shape")
-        self.assertEquals(get_set_output_content(self.SET_LIST, mode="transforms").state, State.VALID,
+        self.assertEquals(get_set_output_content(self.SET_LIST, mode="transforms").state,
+                          State.VALID,
                           "There is one transform")
-        self.assertEquals(len(get_set_output_content(self.SET_LIST, mode="transforms").found_items), 1,
+        self.assertEquals(len(get_set_output_content(self.SET_LIST, mode="transforms").found_items),
+                          1,
                           "There is one transform")
+
+    def test_rendering_mesh(self):
+        from smks_studio.flow.burrow.sanity_check.Script.functions_output import rendering_mesh_fnc
+        create_simple_set_output("cube_msh")
+        result = rendering_mesh_fnc(self.SET_LIST)
+        self.assertEquals(result.state, State.VALID, result.found_items)
+
+        clean_maya_scene()
+        cmds.polyCube(n="tree")
+        cmds.polyCube(n="cube_msh")
+        cmds.sets("tree", n='test_output')
+        cmds.sets("cube_msh", n='test_output')
+        result = rendering_mesh_fnc(self.SET_LIST)
+        self.assertEquals(result.state, State.WARNING, result.found_items)
+
+        clean_maya_scene()
+        cmds.polyCube(n="name_msh")
+        result = rendering_mesh_fnc(self.SET_LIST)
+        self.assertEquals(result.state, State.WARNING, result.message)
+
+    def test_other_mesh(self):
+        from smks_studio.flow.burrow.sanity_check.Script.functions_output import other_mesh_fnc
+        create_simple_set_output("cube")
+        result = other_mesh_fnc(self.SET_LIST)
+        self.assertEquals(result.state, State.VALID, result.found_items)
+        cmds.polyCube(n="cube_geo")
+        result = other_mesh_fnc(self.SET_LIST)
+        self.assertEquals(result.state, State.VALID, result.found_items)
+
+        clean_maya_scene()
+        create_simple_set_output("cube_geo")
+        result = other_mesh_fnc(self.SET_LIST)
+        self.assertEquals(result.state, State.WARNING, result.found_items)
+
+        clean_maya_scene()
+        cmds.polyCube(n="name_geo")
+        result = other_mesh_fnc(self.SET_LIST)
+        self.assertEquals(result.state, State.VALID, result.message)
+
+    def test_mesh(self):
+        from smks_studio.flow.burrow.sanity_check.Script.functions_output import mesh_fnc
+        cmds.polyCube(n="cube_msh")
+        result = mesh_fnc(self.SET_LIST)
+        self.assertEquals(result.state, State.VALID, result.found_items)
+        cmds.polyCube(n="tree")
+        result = mesh_fnc(self.SET_LIST)
+        self.assertEquals(result.state, State.WARNING, result.found_items)
+        clean_maya_scene()
+        cmds.polyCube(n="cube_grp")
+        result = mesh_fnc(self.SET_LIST)
+        self.assertEquals(result.state, State.VALID, result.found_items)
+

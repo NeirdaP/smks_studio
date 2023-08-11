@@ -98,7 +98,7 @@ def list_all_no_end_with_suffix(name_list, suffix):
     """
     result = []
     for name in name_list:
-        if is_a_mesh(name) and name.endwith(suffix):
+        if is_a_mesh(name) and name.endswith(suffix):
             result.append(name)
     return result
 
