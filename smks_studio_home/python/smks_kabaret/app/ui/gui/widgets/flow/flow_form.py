@@ -210,12 +210,14 @@ class SmksParamField(ParamField):
         icon = self._get_config_icon()
         if icon:
             self.setIcon(0, icon)
+        pixel_metrics = QtGui.QFontMetrics(self.font(0))
 
         if self._label_w:
             size = self._label_w.sizeHint()
             self.setSizeHint(1, self._editor.sizeHint())
         else:
             size = self._editor.sizeHint()
+        size.setWidth(size.width() + pixel_metrics.maxWidth()*2)  # margin
         if icon:
             size.setWidth(size.width()+icon.actualSize(size).width())
         if self.level() <= 1:

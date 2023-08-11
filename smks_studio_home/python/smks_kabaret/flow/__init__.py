@@ -169,19 +169,36 @@ class SmksObjectType(flow.object.ObjectType):
                 relations_by_type[type].append(o)
 
         for type, rels in relations_by_type.items():
-            relations_doc.append("\n{}s:".format(type))
+            documented_relations = []
             for rel in rels:
+                doc = ""
                 try:
-                    rel.__doc__ = '{}\n:py:class:`{}.{}`'.format(rel.__doc__ or "",
-                                                                 rel.related_type.__module__,
-                                                                 rel.related_type.__name__)
+                    doc = rel._ui.get("tooltip") or ""
                 except AttributeError:
                     pass
-                # relations_doc.append("\t- {}: Yolo".format(rel.name))
+                try:
+                    doc = ':py:class:`{}.{}`\n\n{}'.format(
+                        rel.related_type.__module__, rel.related_type.__name__, doc
+                    )
+                except AttributeError:
+                    pass
+                if doc and rel.name:
+                    rel.__doc__ = "type: :py:class:`{}`".format(rel.related_type.__name__)
+                    rel_full_name = "{}.{}.{}".format(
+                        class_dict.get("__module__", ""), class_name, rel.name
+                    )
+                    documented_relations.append(
+                        ":py:attr:`{} <{}>`".format(rel.name, rel_full_name)
+                    )
+            if documented_relations:
+                relations_doc.append(
+                    "\n\t**{}s** {}".format(type, ", ".join(documented_relations))
+                )
 
-        doc = class_dict.get("__doc__", '').strip()
+        doc = class_dict.get("__doc__", '')
         if relations_doc:
-            doc = "{}\nRelations:\n-----------\n{}".format(doc, "\n".join(relations_doc))
+            doc = "Relations\n---------\n{}\n\n" \
+                  "Docs\n-----\n{}\n".format("\n".join(relations_doc), doc)
         class_dict["__doc__"] = doc
 
         instance = super(SmksObjectType, cls).__new__(cls, class_name, bases, class_dict)
@@ -535,6 +552,14 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         setattr(self, name, types.MethodType(function, self))
 
     def get_child_relative_oid(self, relation):
+        """
+        Used in combination with :py:class:`smks_kabaret.flow.SmksRelative`, it allows to
+        reference another existing flow object as a child of this one
+
+        :param relation: the relation which will reference to the object
+        :return: the oid of the referenced object
+        :rtype: None|str
+        """
         raise NotImplementedError()
 
     def get_report(self):
@@ -804,7 +829,6 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         set a formatted string to the `message` param
         """
         from smks_studio.utils.html_parse import error_message
-        print(message)
         self._post_action_message.set(error_message(message) if message else "")
         return self.get_result(close=False)
 
@@ -814,7 +838,6 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         you can set a second parameter to indicate how to tackle the warning
         """
         from smks_studio.utils.html_parse import warning_message
-        print(message)
         if message:
             message = "%s<br/><b>%s</b>" % (warning_message(message), solution)
         self._post_action_message.set(message)
@@ -825,7 +848,6 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         you can set a second parameter to indicate how to tackle the warning
         """
         from smks_studio.utils.html_parse import success_message
-        print(message)
         if message:
             message = "%s<br/><b>%s</b>" % (success_message(message), solution)
         self._post_action_message.set(message)
@@ -1051,7 +1073,11 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         new public method to get an item type and keep this method for compatibility with flow.Map
         To change its behavior, override the get_mapped_type method rather than this one
         """
-        object_qualified_type_name = self._mapped_types.get_key(mapped_name)
+        try:
+            object_qualified_type_name = self._mapped_types.get_key(mapped_name)
+        except KeyError:
+            self.logger.debug("Cannot find {} type".format(mapped_name))
+            object_qualified_type_name = None
         if not object_qualified_type_name:
             return self.mapped_type()
         try:
@@ -1159,7 +1185,11 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
                 pass  # not yet instanced
             else:
                 continue
-            object_type = self._get_mapped_item_type(name)
+            try:
+                object_type = self._get_mapped_item_type(name)
+            except KeyError:
+                self.logger.debug("Cannot find {} type".format(name))
+                continue
             ret.append(self._create_child(name, object_type))
         return ret
 

@@ -1275,8 +1275,16 @@ class PublishAll(smks_flow.SmksAction):
                                         tooltip="Comment added to your publish"
                                         )
     status = flow.Param("", PublishTrackedTask)
-    validate = flow.BoolParam(False).ui(tooltip="Validates your work and sends it to next task")
+    validate = flow.BoolParam(False).ui(
+        tooltip="Validates your work and sends it to next task", icon="validate"
+    )
     on_validate_options = smks_flow.SmksRelative("")
+
+    thumbnail = flow.SessionParam("").ui(hidden=True)
+    """can be filled programmatically to update pipe and prod tracker thumbnail"""
+    additional_message = flow.SessionParam("").ui(hidden=True)
+    """can be filled programmatically to add some additional message in versioning
+     and prod tracker"""
 
     _PUBLISH_BUTTON = 'Publish'
     _CANCEL_BUTTON = 'Cancel'
@@ -1316,6 +1324,9 @@ class PublishAll(smks_flow.SmksAction):
                         self._files_to_publish.append(getattr(self._parent, child.name))
 
     def allow_context(self, context):
+        self.thumbnail.set("")
+        self.additional_message.set("")
+
         if not super(PublishAll, self).allow_context(context):
             return False
         self.update_targets()
@@ -1348,38 +1359,76 @@ class PublishAll(smks_flow.SmksAction):
         self.message.set("Publish:")
         return [PublishWorkAction.CANCEL, PublishWorkAction.OK]
 
+    def get_task(self):
+        return self._parent.get_task()
+
+    def apply_status(self):
+        task = self._parent.get_task()
+        task_status = task.task_tracker.get_tracked_tasks()[0]
+        task_status.set(self.status.get())
+
+    def update_prod_tracker(self, message, attachments=None):
+        prod_tracker = self.root().project().production_tracker_client()
+        # type: smks_studio.flow.common.prod_trackers.kitsu.KitsuClient
+        task = self._parent.get_task()
+
+        task_status = task.task_tracker.get_tracked_tasks()[0]
+        self.apply_status()
+        task_id = task_status.get_prod_tracker_id()
+
+        if not task_id:
+            self.logger.debug(
+                "Can't find task {} from prod tracker, "
+                "skipping status send".format(self.oid())
+            )
+            return
+        prod_tracker.post_task_comment(
+            task_id, message, status=task_status.get_status(),
+            attachments=attachments
+        )
+
     def run(self, button):
         if button == self.CANCEL:
             return
         self.update_targets()
 
         result = self.get_result(refresh=True)
+
+        also_validate = self.validate.get()
+        message = self.publish_message.get()
+        additional_message = self.additional_message.get()
+        if additional_message:
+            message = "{}\n\n{}".format(message, additional_message)
+
+        try:
+            task_info = self._parent.get_additional_publish_message()
+        except AttributeError as e:
+            print(e)
+        else:
+            if task_info:
+                message = "{}\n\n---\n\n{}".format(message, task_info.replace("\n", "\n> "))
+
         for file in self._files_to_publish:
             if not file.can_publish()[0]:
                 continue
             try:
-                sub_result = file.do_publish(self.publish_message.get(), self.validate.get(), allow_hooks=True)
+                sub_result = file.do_publish(message, also_validate, allow_hooks=True)
             except TypeError as e:
-                if "argument" not in str(e):  # handle case where allow_hooks is not a valid arguments
+                # handle case where allow_hooks is not a valid arguments
+                if "argument" not in str(e):
                     raise
-                sub_result = file.do_publish(self.publish_message.get(), self.validate.get())
+                sub_result = file.do_publish(message, also_validate)
             if sub_result:
                 for key, value in sub_result.items():
                     if value is not None:
                         result[key] = value
             file.touch()
 
-        self.apply_status()
+        attachments = [self.thumbnail.get()]
+        self.update_prod_tracker(
+            message, attachments if attachments[0] and os.path.isfile(attachments[0]) else []
+        )
         return result
-
-    def get_task(self):
-        return self._parent.get_task()
-
-    def apply_status(self):
-
-        task = self._parent.get_task()
-        task_status = task.task_tracker.get_tracked_tasks()[0]
-        task_status.publish_status(self.status.get(), self.publish_message.get())
 
 
 class VersionChoice(flow.values.ChoiceValue):
@@ -1423,7 +1472,7 @@ class VersionChoice(flow.values.ChoiceValue):
     def choices(self):
         """
         get work file versions and return it with an additional option for sending a new version.
-        It store the choices in a cache (because getting versions is slow),
+        It stores the choices in a cache (because getting versions is slow),
         but if the work file has changed between the last cache and now,
         it will refresh the choices.
         """
@@ -1607,6 +1656,17 @@ class Versionable(smks_flow.SmksObject):
             return True, ""
         return vs_system.can_publish(self)
 
+    def on_before_publish(self):
+        """
+        callback which should be called before published, it can be used to store information
+        or run sanity checks. If this callback raise an exception (except NotImplementedError),
+        the publishing should not be run.
+
+        NOTE: in practice, we use this callback before opening the publish dialog rather
+        than just before publishing
+        """
+        raise NotImplementedError()
+
     def do_publish(self, publish_message, also_validate=False):
         """
         Publish the work (make a public version)
@@ -1620,6 +1680,7 @@ class Versionable(smks_flow.SmksObject):
 
         if not vs_system.is_versioned(self):
             vs_system.add_to_versioning(self)
+            self.do_validate_last_version()
         else:
             vs_system.publish(self, publish_message, also_validate)
 

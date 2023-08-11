@@ -116,6 +116,14 @@ def install_kabaret_ui_client():
             self._end_callback_id = None
             self._save_callback_id = None
 
+        def show_action_dialog(self, action_oid):
+            """
+            run the action dialog of the given oid
+            :param str action_oid:
+            """
+            view = self.find_view(MayaFlowContextView.view_type_name(), create=True)
+            view.flow_page.show_action_dialog(action_oid)
+
         def disable_message_box(self):
             """
             disable message box triggered by logger.info (including progress bar)

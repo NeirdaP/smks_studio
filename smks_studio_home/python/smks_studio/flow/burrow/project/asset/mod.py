@@ -459,18 +459,20 @@ class MayaModWork(MayaWork):
         """
         List of all sanity check for Mod
         """
-        return ["Sets Output",
-                "Sets Output Content",
-                "Homonyms",
-                "Shapes Names",
-                "Triangles",
-                "N-Gons",
-                "Stars",
-                "Intermediate Shapes",
-                # "Ghost Shapes",
-                "UVs Exists",
-                "UVs Cross UDIM",
-                "Overlapping UV"]
+        return [
+            "Sets Output",
+            "Sets Output Content",
+            "Homonyms",
+            "Shapes Names",
+            "Triangles",
+            "N-Gons",
+            "Stars",
+            "Intermediate Shapes",
+            # "Ghost Shapes",
+            "UVs Exists",
+            "UVs Cross UDIM",
+            "Overlapping UV"
+        ]
 
     def mandatory_sets(self):
         """

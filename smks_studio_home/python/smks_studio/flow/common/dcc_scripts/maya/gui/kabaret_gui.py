@@ -277,7 +277,10 @@ class MayaFlowPage(QtWidgets.QWidget):
 
         next_oid = result.get('next_action')
         if next_oid is not None:
-            self.goto(next_oid)
+            if self.current_oid() == action_oid:
+                self.goto(next_oid)
+            else:
+                self.show_action_dialog(next_oid)
             return
 
         if action_oid == self.current_oid() and result.get('close', True):

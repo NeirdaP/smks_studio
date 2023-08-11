@@ -13,12 +13,15 @@ class SupaSaveClientAction(PublishWorkAction):
     """
     Supa Save Action, it reflects the task publish action to allow publishing in
     the dcc
+
+    .. seealso: :py:class:`smks_studio.flow.common.file.versioning.PublishAll`
     """
 
     ICON = 'rvs_publish'
 
     _task = flow.Parent(2)
     _context = flow.Parent()
+    # type: "smks_studio.flow.common.action.maya_client_actions.MayaContext"
 
     # reflect all publish parameters
     message = indexed_relation(SmksRelative(default_type=flow.values.Value), 1)
@@ -87,7 +90,10 @@ class SupaSaveClientAction(PublishWorkAction):
                                      "%s\n\nPublish aborted. " % err)
             return [self.CANCEL]
         publish_action = self._get_publish_action()
-        return publish_action.get_buttons()
+        buttons = publish_action.get_buttons()
+        self.message.set(publish_action.message.get())
+        self._post_action_message.set(publish_action._post_action_message.get())
+        return buttons
 
     def _get_publish_action(self):
         try:
@@ -103,4 +109,3 @@ class SupaSaveClientAction(PublishWorkAction):
     def run(self, button):
         publish_action = self._get_publish_action()
         return publish_action.run(button)
-
