@@ -50,7 +50,7 @@
       "set_name": "homonyms",
       "input": "",
       "mandatory": true,
-	  "initial_state": false
+	  "initial_state": true
     },
     {
       "name": "Shapes Names",
