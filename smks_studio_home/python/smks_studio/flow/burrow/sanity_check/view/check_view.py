@@ -75,7 +75,6 @@ class TreeModel(QtWidgets.QTreeWidget):
 
     def _update_tree(self):
         self._set_checks_states()
-        # self._set_categories_states()
 
     def _build_ui(self):
         self.setHeaderHidden(True)
@@ -97,7 +96,6 @@ class TreeModel(QtWidgets.QTreeWidget):
                 self.checks_objects[check] = check_widget
 
         self._set_checks_states()
-        self._set_categories_states()
 
     def _set_checks_states(self):
         self.blockSignals(True)
@@ -106,44 +104,35 @@ class TreeModel(QtWidgets.QTreeWidget):
         unchecked = QtCore.Qt.CheckState.Unchecked
 
         for check_object, check_widget in self.checks_objects.items():
-            parents_states = True
-            state_condition = None
-            parents_states_list = []
+            parent_state = True
+            state_condition = True
 
             if not self.init:
                 current_state = check_object.initial_state
-                parents_states = self.sanity_check_model.parent_initial_state(check_object.name)
+
+                if check_object.parent:
+                    for parent in self.sanity_check_model.family_tree.keys():
+                        if parent.name in check_object.parent:
+                            parent_state = self.checks_objects[parent].checkState(0) == checked
+                            state_condition = current_state and parent_state
+                else:
+                    state_condition = current_state
             else:
                 current_state = check_widget.checkState(0) == checked
 
-            if check_object.parents:
-                for parent in self.sanity_check_model.family_tree.keys():
-                    if parent.name in check_object.parents:
-                        parents_states_list.append(self.checks_objects[parent].checkState(0) == checked)
-
-                        parents_states = all(parents_states_list)
-                        state_condition = current_state and parents_states
-            else:
-                state_condition = current_state
+                if check_object.parent:
+                    for parent in self.sanity_check_model.family_tree.keys():
+                        if parent.name in check_object.parent:
+                            parent_state = self.checks_objects[parent].checkState(0) == checked
+                            state_condition = current_state and parent_state
+                else:
+                    state_condition = current_state
 
             check_state = checked if state_condition else unchecked
 
             check_widget.setCheckState(0, check_state)
-            check_widget.setDisabled(not parents_states)
+            check_widget.setDisabled(not parent_state)
 
         self.init = True
-
-        self.blockSignals(False)
-
-    def _set_categories_states(self):
-        self.blockSignals(True)
-
-        for category_object, category_widget in self.categories_objects.items():
-            disable_condition = []
-
-            for check in category_object.all_sanity:
-                disable_condition.append(self.checks_objects[check].isDisabled())
-
-            category_widget.setDisabled(all(disable_condition))
 
         self.blockSignals(False)

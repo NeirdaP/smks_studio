@@ -44,18 +44,24 @@ class SanityCheckModel:
         for item in content.get('category', []):
             if self.task_name in item["tasks"]:
                 category = Category()
-                category.initialization_from_json(item["name"], item["priority"],
-                                                  item["description"], item["input"])
+                category.initialization_from_json(item["name"],
+                                                  item["priority"],
+                                                  item["description"],
+                                                  item["input"])
                 self.categories.append(category)
         # Fill categories with sanity check
         for item in content.get('sanity_checks', []):
             if self.task_name in item["tasks"]:
                 sanity_check = SanityCheck()
-                sanity_check.initialization_from_json(item["name"], item["parents"],
-                                                      item["priority"], item["functions"],
-                                                      item["description"], item["set_name"],
-                                                      item["input"], item["selection_tool"],
-                                                      item["mandatory"], item["initial_state"])
+                sanity_check.initialization_from_json(item["name"],
+                                                      item["parent"],
+                                                      item["priority"],
+                                                      item["functions"],
+                                                      item["description"],
+                                                      item["set_name"],
+                                                      item["input"],
+                                                      item["mandatory"],
+                                                      item["initial_state"])
                 self.add_sanity_check_by_category(sanity_check, item["category"])
         self.create_family_tree()
 
@@ -72,13 +78,12 @@ class SanityCheckModel:
     def create_family_tree(self):
         for cat in self.categories:
             for check in cat.all_sanity:
-                if check.parents:
-                    for parent in check.parents:
-                        parent_obj = self.get_a_sanity_check(parent)
-                        if parent_obj in self.family_tree.keys():
-                            self.family_tree[parent_obj].append(check)
-                        else:
-                            self.family_tree[parent_obj] = [check]
+                if check.parent:
+                    parent_obj = self.get_a_sanity_check(check.parent)
+                    if parent_obj in self.family_tree.keys():
+                        self.family_tree[parent_obj].append(check)
+                    else:
+                        self.family_tree[parent_obj] = [check]
 
     def get_a_sanity_check(self, name):
         result = None
@@ -89,15 +94,12 @@ class SanityCheckModel:
 
     def parent_initial_state(self, child_name):
         """
-        Return initial state of all parent
+        Return the initial state of the check's parent
         """
-        result = []
         child = self.get_a_sanity_check(child_name)
-        for parent_name in child.parents:
-            parent = self.get_a_sanity_check(parent_name)
-            if parent:
-                result.append(parent.initial_state)
-        return all(result)
+        parent = self.get_a_sanity_check(child.parent)
+        if parent:
+            return parent.initial_state
 
     def run(self):
         """
@@ -152,30 +154,28 @@ class SanityCheck:
 
     def __init__(self):
         self.name = None
-        self.parents = None
+        self.parent = None
         self.priority = None
         self.functions = {}
         self.description = None
         self.set_name = None
         self.set_input = None
-        self.selection_tool_set = None
         self.mandatory = None
         self.initial_state = None
         self.result = SanityCheckResult(State.INIT, "", [])
 
-    def initialization_from_json(self, name, parents, priority, functions, description,
-                                 set_name, set_input, selection_tool_set, mandatory, initial_state):
+    def initialization_from_json(self, name, parent, priority, functions, description,
+                                 set_name, set_input, mandatory, initial_state):
         """
         Is used to initialize all attributes from the json source file
         """
         self.name = name
-        self.parents = parents
+        self.parent = parent
         self.priority = priority
         self.functions = functions
         self.description = description
         self.set_name = set_name
         self.set_input = set_input
-        self.selection_tool_set = selection_tool_set
         self.mandatory = mandatory
         self.initial_state = initial_state
 
