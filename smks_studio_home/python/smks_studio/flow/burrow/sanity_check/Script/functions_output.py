@@ -1,6 +1,7 @@
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
 from smks_studio.flow.common.dcc_scripts.maya import utils
+from smks_studio.flow.common.dcc_scripts.maya.utils import list_set_content
 
 try:
     import maya.cmds as cmds
@@ -146,19 +147,19 @@ def rendering_mesh_fnc(set_list):
     check that all the rendering meshes are in the right place
     """
     valid_log = "All rendering mesh are good."
-    all_transform = cmds.ls(transform=True)
+    all_geometry = cmds.ls(geometry=True, long=True)
     all_obj_in_bake_output = list_set_content(set_list.mandatory_sets, True)
-    transform_in_bake_output = intersection(all_obj_in_bake_output, all_transform)
-    result = list_all_no_end_with_suffix(transform_in_bake_output, "_msh")
+    result = []
+    for name in all_geometry:
+        if name in all_obj_in_bake_output:
+            if not name.endswith("_mshShape"):
+                result.append(name)
+        else:
+            if name.endswith("_mshShape"):
+                result.append(name)
 
-    if len(result) > 0:
-        return make_log({"list of result": result, "valid log": valid_log,
-                         "type of error": State.WARNING})
-    else:
-        other_transform = that_is_only_in_list1(all_transform, all_obj_in_bake_output)
-        result = list_all_no_end_with_suffix(other_transform, "_msh")
-        return make_log({"list of result": result, "valid log": valid_log,
-                         "type of error": State.WARNING})
+    return make_log({"list of result": result, "valid log": valid_log,
+                     "type of error": State.WARNING})
 
 
 def other_mesh_fnc(set_list):
@@ -166,10 +167,12 @@ def other_mesh_fnc(set_list):
     check that all the no rendering meshes are in the right place
     """
     valid_log = "No rendering mesh in bake output."
-    all_transform = cmds.ls(transform=True)
+    all_geometry = cmds.ls(geometry=True, long=True)
     all_obj_in_bake_output = list_set_content(set_list.mandatory_sets, True)
-    transform_in_bake_output = intersection(all_obj_in_bake_output, all_transform)
-    result = list_all_no_end_with_suffix(transform_in_bake_output, "_geo")
+    result = []
+    for name in all_obj_in_bake_output:
+        if name in all_geometry and name.endswith("_geoShape"):
+            result.append(name)
 
     return make_log({"list of result": result, "valid log": valid_log,
                      "type of error": State.WARNING})
@@ -178,11 +181,10 @@ def other_mesh_fnc(set_list):
 def mesh_fnc(set_list):
     result = []
     valid_log = "All mesh have good name."
-    all_transform = cmds.ls(transform=True)
-    for transform in all_transform:
-        if is_a_mesh(transform):
-            if not transform.endwith("_grp") or not transform.endwith("_msh"):
-                result.append(transform)
+    all_geometry = cmds.ls(geometry=True, long=True)
+    for item in all_geometry:
+        if not item.endswith("_grpShape") and not item.endswith("_mshShape"):
+            result.append(item)
 
     return make_log({"list of result": result, "valid log": valid_log,
                      "type of error": State.WARNING})
