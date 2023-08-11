@@ -16,6 +16,13 @@ class CheckView(QtWidgets.QWidget):
 
         self._init_widgets()
         self._build_ui()
+        self._init_signals()
+
+    def _init_signals(self):
+        self.check_all_button.clicked.connect(self.tree.check_all_action)
+        self.uncheck_all_button.clicked.connect(self.tree.uncheck_all_action)
+        self.expand_all_button.clicked.connect(self.tree.expand_all_action)
+        self.collapse_all_button.clicked.connect(self.tree.collapse_all_action)
 
     def _init_widgets(self):
         self.tree = TreeModel(self.sanity_check_model)
@@ -65,16 +72,16 @@ class TreeModel(QtWidgets.QTreeWidget):
         self.categories_objects = {}
         self.checks_objects = {}
 
+        self.checked = QtCore.Qt.CheckState.Checked
+        self.unchecked = QtCore.Qt.CheckState.Unchecked
+
         self.init = False
 
         self._build_ui()
         self._init_signals()
 
     def _init_signals(self):
-        self.itemChanged.connect(self._update_tree)
-
-    def _update_tree(self):
-        self._set_checks_states()
+        self.itemChanged.connect(self._set_checks_states)
 
     def _build_ui(self):
         self.setHeaderHidden(True)
@@ -100,8 +107,8 @@ class TreeModel(QtWidgets.QTreeWidget):
     def _set_checks_states(self):
         self.blockSignals(True)
 
-        checked = QtCore.Qt.CheckState.Checked
-        unchecked = QtCore.Qt.CheckState.Unchecked
+        # checked = QtCore.Qt.CheckState.Checked
+        # unchecked = QtCore.Qt.CheckState.Unchecked
 
         for check_object, check_widget in self.checks_objects.items():
             parent_state = True
@@ -113,22 +120,22 @@ class TreeModel(QtWidgets.QTreeWidget):
                 if check_object.parent:
                     for parent in self.sanity_check_model.family_tree.keys():
                         if parent.name in check_object.parent:
-                            parent_state = self.checks_objects[parent].checkState(0) == checked
+                            parent_state = self.checks_objects[parent].checkState(0) == self.checked
                             state_condition = current_state and parent_state
                 else:
                     state_condition = current_state
             else:
-                current_state = check_widget.checkState(0) == checked
+                current_state = check_widget.checkState(0) == self.checked
 
                 if check_object.parent:
                     for parent in self.sanity_check_model.family_tree.keys():
                         if parent.name in check_object.parent:
-                            parent_state = self.checks_objects[parent].checkState(0) == checked
+                            parent_state = self.checks_objects[parent].checkState(0) == self.checked
                             state_condition = current_state and parent_state
                 else:
                     state_condition = current_state
 
-            check_state = checked if state_condition else unchecked
+            check_state = self.checked if state_condition else self.unchecked
 
             check_widget.setCheckState(0, check_state)
             check_widget.setDisabled(not parent_state)
@@ -136,3 +143,19 @@ class TreeModel(QtWidgets.QTreeWidget):
         self.init = True
 
         self.blockSignals(False)
+
+    def check_all_action(self):
+        for check_widget in self.checks_objects.values():
+            check_widget.setCheckState(0, self.checked)
+
+    def uncheck_all_action(self):
+        for check_widget in self.checks_objects.values():
+            check_widget.setCheckState(0, self.unchecked)
+
+    def expand_all_action(self):
+        for category_widget in self.categories_objects.values():
+            category_widget.setExpanded(True)
+
+    def collapse_all_action(self):
+        for category_widget in self.categories_objects.values():
+            category_widget.setExpanded(False)
