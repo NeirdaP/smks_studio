@@ -11,7 +11,8 @@
       "set_name": "",
       "input": "",
       "selection_tool": false,
-      "initial_state": true
+	  "mandatory": true,
+	  "initial_state": true
     },
     {
       "name": "Sets Output Content",
@@ -24,7 +25,8 @@
       "set_name": "",
       "input": "",
       "selection_tool": false,
-      "initial_state": true
+      "mandatory": true,
+	  "initial_state": true
     },
     {
       "name": "Bake Output Content",
@@ -37,7 +39,8 @@
       "set_name": "joint_in_bake_output",
       "input": "",
       "selection_tool": false,
-      "initial_state": true
+      "mandatory": true,
+	  "initial_state": true
     },
     {
       "name": "Homonyms",
@@ -50,7 +53,8 @@
       "set_name": "homonyms",
       "input": "",
       "selection_tool": false,
-      "initial_state": true
+      "mandatory": true,
+	  "initial_state": true
     },
     {
       "name": "Shapes Names",
@@ -63,7 +67,8 @@
       "set_name": "shapes_names",
       "input": "",
       "selection_tool": false,
-      "initial_state": true
+      "mandatory": true,
+	  "initial_state": true
     },
     {
       "name": "Root Group",
@@ -76,7 +81,8 @@
       "set_name": "",
       "input": "",
       "selection_tool": false,
-      "initial_state": true
+      "mandatory": true,
+	  "initial_state": true
     },
     {
       "name": "Triangles",
@@ -89,7 +95,8 @@
       "set_name": "triangles",
       "input": "",
       "selection_tool": false,
-      "initial_state": false
+      "mandatory": false,
+	  "initial_state": false
     },
     {
       "name": "N-Gons",
@@ -102,7 +109,8 @@
       "set_name": "ngons",
       "input": "",
       "selection_tool": false,
-      "initial_state": false
+      "mandatory": false,
+	  "initial_state": false
     },
     {
       "name": "Stars",
@@ -115,7 +123,8 @@
       "set_name": "stars",
       "input": "",
       "selection_tool": false,
-      "initial_state": false
+      "mandatory": false,
+	  "initial_state": false
     },
     {
       "name": "Intermediate Shapes",
@@ -128,7 +137,8 @@
       "set_name": "intermediate_shape",
       "input": "",
       "selection_tool": false,
-      "initial_state": true
+      "mandatory": false,
+	  "initial_state": true
     },
     {
       "name": "UVs Exists",
@@ -141,7 +151,8 @@
       "set_name": "no_UVs",
       "input": "",
       "selection_tool": false,
-      "initial_state": true
+      "mandatory": true,
+	  "initial_state": true
     },
     {
       "name": "UVs Cross UDIM",
@@ -154,7 +165,8 @@
       "set_name": "UVs_cross_UDIM",
       "input": "",
       "selection_tool": false,
-      "initial_state": true
+      "mandatory": false,
+	  "initial_state": true
     },
     {
       "name": "Overlapping UV",
@@ -167,7 +179,8 @@
       "set_name": "overlapping_UVs",
       "input": "",
       "selection_tool": false,
-      "initial_state": false
+      "mandatory": false,
+	  "initial_state": false
     },
     {
       "name": "Controllers",
@@ -180,7 +193,8 @@
       "set_name": "controllers",
       "input": "",
       "selection_tool": false,
-      "initial_state": true
+      "mandatory": true,
+	  "initial_state": true
     },
     {
       "name": "Rotate Order",
@@ -193,7 +207,8 @@
       "set_name": "rotate_order",
       "input": "",
       "selection_tool": false,
-      "initial_state": true
+      "mandatory": true,
+	  "initial_state": true
     },
     {
       "name": "Reference Mod",
@@ -206,7 +221,50 @@
       "set_name": "reference_mod",
       "input": "",
       "selection_tool": false,
-      "initial_state": true
+      "mandatory": true,
+	  "initial_state": true
+    },
+    {
+      "name": "Rendering Mesh",
+      "tasks": ["Rig"],
+      "category": "Output",
+      "parents": ["Homonyms"],
+      "priority": 0,
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.rendering_mesh_fnc", "fix":""},
+      "description": "Check that all input references have parent.",
+      "set_name": "rendering_mesh",
+      "input": "",
+      "selection_tool": false,
+      "mandatory": false,
+	  "initial_state": true
+    },
+	{
+      "name": "Other Mesh",
+      "tasks": ["Rig"],
+      "category": "Output",
+      "parents": ["Homonyms"],
+      "priority": 0,
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.other_mesh_fnc", "fix":""},
+      "description": "Check that all input references have parent.",
+      "set_name": "other_mesh",
+      "input": "",
+      "selection_tool": false,
+      "mandatory": false,
+	  "initial_state": true
+    },
+	{
+      "name": "Mesh",
+      "tasks": ["Mod"],
+      "category": "Output",
+      "parents": ["Homonyms"],
+      "priority": 0,
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.mesh_fnc", "fix":""},
+      "description": "Check that all input references have parent.",
+      "set_name": "mesh",
+      "input": "",
+      "selection_tool": false,
+      "mandatory": false,
+	  "initial_state": true
     }
   ],
    "category": [

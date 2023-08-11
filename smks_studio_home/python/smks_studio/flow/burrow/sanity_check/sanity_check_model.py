@@ -55,7 +55,7 @@ class SanityCheckModel:
                                                       item["priority"], item["functions"],
                                                       item["description"], item["set_name"],
                                                       item["input"], item["selection_tool"],
-                                                      item["initial_state"])
+                                                      item["mandatory"], item["initial_state"])
                 self.add_sanity_check_by_category(sanity_check, item["category"])
         self.create_family_tree()
 
@@ -159,11 +159,12 @@ class SanityCheck:
         self.set_name = None
         self.set_input = None
         self.selection_tool_set = None
+        self.mandatory = None
         self.initial_state = None
         self.result = SanityCheckResult(State.INIT, "", [])
 
     def initialization_from_json(self, name, parents, priority, functions, description,
-                                 set_name, set_input, selection_tool_set, initial_state):
+                                 set_name, set_input, selection_tool_set, mandatory, initial_state):
         """
         Is used to initialize all attributes from the json source file
         """
@@ -175,6 +176,7 @@ class SanityCheck:
         self.set_name = set_name
         self.set_input = set_input
         self.selection_tool_set = selection_tool_set
+        self.mandatory = mandatory
         self.initial_state = initial_state
 
     def launch_function(self, name, set_list):
