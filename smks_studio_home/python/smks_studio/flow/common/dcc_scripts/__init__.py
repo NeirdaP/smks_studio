@@ -1,4 +1,5 @@
-# """
-#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-# """
+"""
+Modules which contains some tools for DCC: batch runner,
+startup scripts, in-dcc function, ...
+"""
 
