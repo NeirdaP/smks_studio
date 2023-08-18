@@ -401,6 +401,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         # Redis store json format and it does not manage int key, so we convert logging levels
         # to make the reading easier
         result = self.last_sanity_check_result.get()
+        if not result:
+            return dict()
         for key, value in list(result.items()):
             try:
                 result[int(key)] = value
