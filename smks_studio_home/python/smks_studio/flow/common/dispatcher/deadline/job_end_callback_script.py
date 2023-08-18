@@ -29,7 +29,7 @@ def __main__(job_plugin, *args):
     python_env = os.environ.copy()
     python_env["PYTHONPATH"] = smks_path
     cluster_args = job_plugin.GetPluginInfoEntryWithDefault(
-        "KabaretClusterArgs", '["192.168.1.215", "6379", "SMKS", "0"]'
+        "KabaretClusterArgs", '["", "", "", ""]'
     )
     cluster_args = json.loads(cluster_args)
 
