@@ -675,7 +675,7 @@ class Users(flow.Map):
         return User
 
     def reset_current_user(self):
-        self.current_user = getpass.getuser()
+        self.current_user = getpass.getuser().replace(".", "_").replace("-", "_")
 
         # some services don't have related user
         # and return the machine name with a '$'
