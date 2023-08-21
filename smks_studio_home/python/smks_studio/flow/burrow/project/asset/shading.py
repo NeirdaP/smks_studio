@@ -285,48 +285,37 @@ class MayaDisplayShader(MayaProduct):
         is assigned.
         """
         from smks_core.utils.maya.surfacing import shading
+        from smks_studio.flow.common.dcc_scripts.maya import utils
         import maya.cmds as cmds
         import logging
 
         logger = logging.getLogger("kabaret.smks_studio.shading")
 
-        # get Actor Render selection set
-        selection_set = cmds.ls(self._asset.name() + "_render_actor", type = 'objectSet')
+        casting = self._asset.casting.mapped_items()
 
-        # get meshes associated with items contained in selection set (all hierarchy)
-        try:
-            obj = cmds.sets(selection_set[0], q = True)
-        except IndexError as e:
-            logger.error("Actor Render selection set is not initialised")
-            return []
-
-        casting = list(self._asset.casting.get_casting_info().keys())
-
-        cmds.select(clear = True)
-        cmds.select(obj, hierarchy = True)
+        output_set = self.get_asset().get_render_actor_set_name()
+        maya_objects = utils.filter_set_content(output_set)
 
         # exclude casting obj from research
         for source in casting:
-            cmds.select(source + ':*', deselect = True)
-
-        maya_objects = cmds.ls(selection = True, type = 'mesh')
-
-        if not obj:
-            logger.error("Actor Render selection set is empty")
+            namespace = source.namespace.get() + ':'
+            maya_objects = [o for o in maya_objects if namespace not in o]
 
         # dict() with shader as key, and list of object with shader as assigned material
         assignation = shading.get_shaders_assignations(maya_objects)[0]
 
         # assignation.keys() contains shader only (not SG)
         shader_list = list(assignation.keys())
+        maya_objects = set(cmds.listRelatives(maya_objects, shapes=True, fullPath=True) or [])
 
-        for shader, obj in assignation.items():
+        for shader, assigned in assignation.items():
             # extra attribute to save objects with the currently assigned shader
-            cmds.addAttr(shader, ln = "shader_assignation", dt = "string")
-            cmds.setAttr(shader + ".shader_assignation", ";".join(obj), type = "string")
+            cmds.addAttr(shader, ln="shader_assignation", dt="string")
+            assigned = set(cmds.ls(assigned, l=True)).intersection(maya_objects)
+            cmds.setAttr(shader + ".shader_assignation", ";".join(assigned), type="string")
 
             # add shader engines to the export list
-            shading_engine = cmds.listConnections(shader + ".outColor", d = True)
+            shading_engine = cmds.listConnections(shader + ".outColor", d=True)
             if shading_engine not in shader_list:
                 shader_list.append(shading_engine[0])
 

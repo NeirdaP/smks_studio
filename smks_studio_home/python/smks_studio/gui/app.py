@@ -508,7 +508,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
 
 def configuration_from_preset(preset_name):
-    host = "192.168.1.215"
+    host = "supa-redis.supamonks.lan"
     port = "6379"
     cluster = "SMKS"
     session = "Supamonks"
