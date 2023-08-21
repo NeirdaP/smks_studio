@@ -126,7 +126,11 @@ class MayaShadingTask(AssetDispatcherTask):
         return self._asset
 
     def available_product_types(self):
+<<<<<<<<< Temporary merge branch 1
         return [MayaRenderActor, MayaBifrostActor, MayaDisplayShader]
+=========
+        return [MayaRenderActor, MayaBifrostActor, MayaShadingRenderProduct]
+>>>>>>>>> Temporary merge branch 2
 
     def on_validate(self, validated):
         super(MayaShadingTask, self).on_validate(validated)
@@ -266,39 +270,7 @@ class MayaRenderActor(MayaActor):
                 new_path = "{}.tx".format(file_name)
                 utils.cmds.setAttr(file_path_plug, new_path, type="string")
 
-    def post_configure_scene(self, job, worker):
-        from mtoa.txManager import lib
-        import re
-
-        super(MayaRenderActor, self).post_configure_scene(job, worker)
-        # Convert all textures to tx
-        try:
-            lib.updateAllTx(force=True)
-        except Exception as e:
-            worker.warning("Updating all Tx failed: {}".format(e))
-        # disable it, it does not change the colorspace and arnold will fix
-        # the auto generate normally
-        # self.change_textures_to_tx()
-    
-    def build(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        super().build(job, worker)
-
-        self.get_asset().get_bifrost_actor_set_name()
-        bifrost_export_content = utils.list_set_content(self.get_asset().get_bifrost_actor_set_name())
-        if not bifrost_export_content:
-            return
-        maya_bifrost_actor = self.get_task().get_product_of_type(MayaBifrostActor)
-        if not maya_bifrost_actor:
-            maya_bifrost_actor = self.get_task().outputs.add_product(MayaBifrostActor)
-
-        utils.export_scene(
-            maya_bifrost_actor.file.path(),
-            bifrost_export_content
-        )
-        maya_bifrost_actor.do_publish("", True)
-
-
+<<<<<<<<< Temporary merge branch 1
 class MayaDisplayShader(MayaProduct):
     SET_SUFFIX = "_display_shader"
     TYPENAME = "DisplayShader"
@@ -394,6 +366,39 @@ class MayaDisplayShader(MayaProduct):
                 message = "Initialize Product From {}:{}".format(main_source, main_source.get_valid_versions())
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
+=========
+    def post_configure_scene(self, job, worker):
+        from mtoa.txManager import lib
+        import re
+
+        super(MayaRenderActor, self).post_configure_scene(job, worker)
+        # Convert all textures to tx
+        try:
+            lib.updateAllTx(force=True)
+        except Exception as e:
+            worker.warning("Updating all Tx failed: {}".format(e))
+        # disable it, it does not change the colorspace and arnold will fix
+        # the auto generate normally
+        # self.change_textures_to_tx()
+    
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().build(job, worker)
+
+        self.get_asset().get_bifrost_actor_set_name()
+        bifrost_export_content = utils.list_set_content(self.get_asset().get_bifrost_actor_set_name())
+        if not bifrost_export_content:
+            return
+        maya_bifrost_actor = self.get_task().get_product_of_type(MayaBifrostActor)
+        if not maya_bifrost_actor:
+            maya_bifrost_actor = self.get_task().outputs.add_product(MayaBifrostActor)
+
+        utils.export_scene(
+            maya_bifrost_actor.file.path(),
+            bifrost_export_content
+        )
+        maya_bifrost_actor.do_publish("", True)
+>>>>>>>>> Temporary merge branch 2
 
 
 class MayaBifrostActor(MayaActor):
