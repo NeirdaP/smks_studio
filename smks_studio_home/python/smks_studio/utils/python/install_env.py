@@ -1,5 +1,8 @@
 from __future__ import print_function
 
+import os
+import subprocess
+
 import sys
 
 SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
@@ -108,6 +111,62 @@ def install_python_environment(env_name=QT_ENV):
         big_print("WARNING:", e)
 
 
+def remove_existing_site_packages():
+    for module in ("gazu", "kabaret", "kabaret.flow_button_pages"):
+        try:
+            del sys.modules[module]
+        except KeyError:
+            pass
+
+    for existing_path in list(sys.path):
+        if os.path.join("lib", "site-packages") in existing_path.lower():
+            sys.path.remove(existing_path)
+
+
+def install_standalone_python_environment(gui=True):
+    python_dir = get_effective_python_dir()
+
+    remove_existing_site_packages()
+
+    attempt = 0
+
+    while attempt < 3:
+        attempt += 1
+
+
+
+        try:
+            install_environment(python_dir, CORE_ENV)
+            install_environment(python_dir, IMAGES_ENV)
+            if gui:
+                install_environment(python_dir, GUI_ENV)
+        except RuntimeError as e:
+            big_print("WARNING:", e)
+
+        try:
+            import gazu
+            import kabaret
+            import smks_studio.flow.common.project
+            if gui:
+                from qtpy import QtWidgets
+        except ImportError:
+            import smks_studio
+            smks_root = os.path.abspath(os.path.join(
+                smks_studio.__file__, "..", "..", "..", ".."
+            ))
+            env = os.environ.copy()
+            env["SMKS_STUDIO_ROOT"] = smks_root
+
+            if not os.path.isdir(env.get("PYTHONDIR", "")):
+                env["PYTHONDIR"] = os.path.dirname(sys.executable)
+
+            subprocess.check_call([
+                os.path.join(smks_root, "install", "install_standalone_env.bat")
+            ], shell=True, env=env)
+            continue
+        break
+
+
 def install_maya_python_environment():
     try:
         import shiboken2
@@ -119,6 +178,7 @@ def install_maya_python_environment():
         # typing modules which involve troubles
         sys.modules["typing"] = typing27
     python_dir = get_effective_python_dir()
+    remove_existing_site_packages()
 
     try:
         install_environment(python_dir, CORE_ENV)
@@ -130,6 +190,8 @@ def install_maya_python_environment():
 
 
 def install_blender_environment():
+    remove_existing_site_packages()
+
     python_dir = get_effective_python_dir()
     try:
         install_environment(python_dir, CORE_ENV)
@@ -141,6 +203,8 @@ def install_blender_environment():
 
 
 def install_houdini_python_environment():
+    remove_existing_site_packages()
+
     python_dir = get_effective_python_dir()
     try:
         install_environment(python_dir, CORE_ENV)

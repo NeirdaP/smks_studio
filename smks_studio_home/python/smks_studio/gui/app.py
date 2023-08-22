@@ -13,6 +13,16 @@ from logging.handlers import SMTPHandler
 import cProfile
 import pstats
 import io
+from smks_studio.utils.python.install_env import install_standalone_python_environment
+
+
+try:
+    import gazu
+    from kabaret.flow_button_pages import button_home
+    import kabaret
+except ImportError:
+    install_standalone_python_environment()
+
 
 from six import text_type
 
