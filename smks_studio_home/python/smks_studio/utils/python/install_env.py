@@ -183,7 +183,7 @@ def install_maya_python_environment():
         # typing modules which involve troubles
         sys.modules["typing"] = typing27
     python_dir = get_effective_python_dir()
-    remove_existing_site_packages(["maya"])
+    remove_existing_site_packages(["maya", "autodesk"])
 
     try:
         install_environment(python_dir, CORE_ENV)
