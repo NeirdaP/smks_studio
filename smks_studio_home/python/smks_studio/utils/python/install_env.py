@@ -111,14 +111,21 @@ def install_python_environment(env_name=QT_ENV):
         big_print("WARNING:", e)
 
 
-def remove_existing_site_packages():
+def remove_existing_site_packages(filters=None):
     for module in ("gazu", "kabaret", "kabaret.flow_button_pages"):
         try:
             del sys.modules[module]
         except KeyError:
             pass
 
+    if filters is None:
+        filters = []
+    else:
+        filters = [f.lower() for f in filters]
+
     for existing_path in list(sys.path):
+        if any(f in existing_path.lower() for f in filters):
+            continue
         if os.path.join("lib", "site-packages") in existing_path.lower():
             sys.path.remove(existing_path)
 
@@ -133,8 +140,6 @@ def install_standalone_python_environment(gui=True):
     while attempt < 3:
         attempt += 1
 
-
-
         try:
             install_environment(python_dir, CORE_ENV)
             install_environment(python_dir, IMAGES_ENV)
@@ -144,9 +149,9 @@ def install_standalone_python_environment(gui=True):
             big_print("WARNING:", e)
 
         try:
+            import smks_studio.flow.common.project
             import gazu
             import kabaret
-            import smks_studio.flow.common.project
             if gui:
                 from qtpy import QtWidgets
         except ImportError:
@@ -178,7 +183,7 @@ def install_maya_python_environment():
         # typing modules which involve troubles
         sys.modules["typing"] = typing27
     python_dir = get_effective_python_dir()
-    remove_existing_site_packages()
+    remove_existing_site_packages(["maya"])
 
     try:
         install_environment(python_dir, CORE_ENV)

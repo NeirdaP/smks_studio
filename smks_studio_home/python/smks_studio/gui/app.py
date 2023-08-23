@@ -18,11 +18,9 @@ from smks_studio.utils.python.install_env import install_standalone_python_envir
 
 try:
     import gazu
-    from kabaret.flow_button_pages import button_home
     import kabaret
 except ImportError:
     install_standalone_python_environment()
-
 
 from six import text_type
 
@@ -44,9 +42,6 @@ from .toolbar import SmksSessionToolBar
 from .smks_news_feed import SmksNewsFeed
 from .message_box_logger import MessageBoxLogger
 
-from smks_studio.resources import gui as _  # Import resources, Do not remove
-from smks_studio.resources import flow as _
-from smks_studio.resources import status as _
 
 try:
     from kabaret.script_view import ScriptView
@@ -286,6 +281,10 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         return SmksWindowManager.create_window(self)
 
     def start(self, window_width_ratio=0.7, window_height_ratio=0.75):
+        from smks_studio.resources import gui as _  # Import resources, Do not remove
+        from smks_studio.resources import flow as _
+        from smks_studio.resources import status as _
+
         import third_party
         from smks_kabaret.flow.actors import Run_Action
         import logging

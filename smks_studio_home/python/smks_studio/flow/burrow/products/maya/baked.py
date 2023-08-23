@@ -231,8 +231,9 @@ class AssetsRefMap(SmksMap):
         if not name:
             name = ref.name()
 
+        name = name.replace(' ', '_').replace(".", "_")
         self._check_name(name)
-        item = super(SmksMap, self).add(name.replace(' ', '_'), AssetRef)
+        item = super(SmksMap, self).add(name, AssetRef)
         item.ref.set(ref)
         item.namespace.set(namespace)
 
