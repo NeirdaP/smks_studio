@@ -112,6 +112,11 @@ def install_python_environment(env_name=QT_ENV):
 
 
 def remove_existing_site_packages(filters=None):
+    """
+    clean the current sys modules to force the packages of virtual env
+    :param list[str] filters: list of filters, if some modules contains these words,
+    it will not be removed (ex: ["maya"] -> keep Maya2022/lib/site-packages)
+    """
     for module in ("gazu", "kabaret", "kabaret.flow_button_pages"):
         try:
             del sys.modules[module]
@@ -131,13 +136,17 @@ def remove_existing_site_packages(filters=None):
 
 
 def install_standalone_python_environment(gui=True):
+    """
+    load virtual envs to run smks_studio
+    :param gui: if True, install PySide2, otherwise qt will not be loaded
+    """
     python_dir = get_effective_python_dir()
 
     remove_existing_site_packages()
 
     attempt = 0
 
-    while attempt < 3:
+    while attempt < 3:  # if it does not work, reinstall virtual envs, then retry
         attempt += 1
 
         try:
@@ -173,6 +182,10 @@ def install_standalone_python_environment(gui=True):
 
 
 def install_maya_python_environment():
+    """
+    load virtual envs to run smks_studio in maya
+    it loads packages without PySide cause maya already bring its Qt
+    """
     try:
         import shiboken2
         import shibokensupport.typing27 as typing27
@@ -195,6 +208,10 @@ def install_maya_python_environment():
 
 
 def install_blender_environment():
+    """
+    load virtual envs to run smks_studio in Blender
+    it loads packages without PySide cause blender does not support Qt
+    """
     remove_existing_site_packages()
 
     python_dir = get_effective_python_dir()
@@ -208,6 +225,10 @@ def install_blender_environment():
 
 
 def install_houdini_python_environment():
+    """
+    load virtual envs to run smks_studio in Houdini
+    it loads packages without PySide cause houdini already bring its Qt
+    """
     remove_existing_site_packages()
 
     python_dir = get_effective_python_dir()

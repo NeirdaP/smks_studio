@@ -17,8 +17,8 @@ from smks_studio.utils.python.install_env import install_standalone_python_envir
 
 
 try:
-    import gazu
-    import kabaret
+    import gazu  # check if we can import smks_studio dependencies, otherwise, auto install
+    import kabaret  # the packages
 except ImportError:
     install_standalone_python_environment()
 

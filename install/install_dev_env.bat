@@ -1,6 +1,8 @@
-echo ---------------------
+:: This bat install a virtual env "smks_env" which contains all packages needed for the development
+:: it uses a package directory to install dependencies rather using pypi
+:: TODO: the path I:\python_packages\dists should referenced in a variable
+
 echo --- PYTHON SETUP ----
-echo ---------------------
 
 if '%SMKS_STUDIO_ROOT%'=='' (set SMKS_STUDIO_ROOT=%~dp0..)
 
