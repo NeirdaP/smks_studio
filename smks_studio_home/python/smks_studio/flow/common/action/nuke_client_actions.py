@@ -14,7 +14,7 @@ from smks_studio.utils.python import get_call_script
 
 from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
     ShadersList, ImagesList, ImportFileAction
-from smks_kabaret.flow import SmksRelative, SmksAction, SmksObject
+from smks_kabaret.flow import SmksRelative, SmksObject, SmksAction
 
 
 def nuke_supa_save(publish_action, publish_message_value, also_validate):

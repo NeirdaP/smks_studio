@@ -16,6 +16,8 @@ from qtpy import QtGui, QtCore, QtWidgets
 from . import read_check
 from nukescripts import panels
 
+from kabaret.app.resources import get_icon
+
 _THE_PANEL = None
 
 
@@ -66,9 +68,14 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
         self.node = node
         self.parent = parent
 
-        self.QComboVersion = None
-        self.QComboLocalize = None
-        self.QComboMissing = None
+        # re compilation
+        # self.version_matcher = re.compile(r"\.(\w+)?(V[0-9]+)$")
+        self.version_matcher = re.compile(r"\.(\w+)?(V[0-9]+)$")
+        self.split_matcher = re.compile(r"^(.+\D)(\d+)$")
+
+        self.version_cmb = None
+        self.localize_cmb = None
+        self.missing_cmb = None
         self.add_combo()
 
         self.setFlags(self.flags() | QtCore.Qt.ItemIsEditable)
@@ -87,7 +94,7 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
 
         def split_nums(t):
             t = str(t).casefold()
-            m = re.match('^(.+\D)(\d+)$', t)
+            m = self.split_matcher.match(t)
             if m is not None:
                 return m.group(1).casefold(), int(m.group(2))
             return t,
@@ -95,8 +102,10 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
         column_name = self.treeWidget().headerItem().text(column)
 
         # numerical order for column with numerical value only
-        if (column_name == self.parent.column_last_label) or (column_name == self.parent.column_first_label)\
+        if (column_name == self.parent.column_last_label)\
+                or (column_name == self.parent.column_first_label)\
                 or (column_name == self.parent.column_static_label):
+
             me = int(self.labels()[column])
             other = int(other.labels()[column])
             return me < other
@@ -107,50 +116,72 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
 
     def add_combo(self):
         # combobox versions
-        if self.labels()[1]:
-            self.QComboVersion = QComboBoxTreeWidget(self.treeWidget())
-            self.QComboVersion.onclick.connect(self.refresh_versions)
-            self.QComboVersion.activated.connect(lambda index: self.update_combo(index, "version", self.QComboVersion))
-            self.QComboVersion.setMinimumWidth(50)
-            self.parent.setItemWidget(self, 1, self.QComboVersion)
+        if self.get_version():
+            self.version_cmb = QComboBoxTreeWidget(self.treeWidget())
+            self.version_cmb.onclick.connect(self.refresh_versions)
+            self.version_cmb.activated.connect(lambda index: self.update_combo_version(index, self.version_cmb))
+            self.version_cmb.setMinimumWidth(50)
+            self.parent.setItemWidget(self, 1, self.version_cmb)
 
         # combobox localize
-        self.QComboLocalize = QComboBoxTreeWidget(self.treeWidget())
+        self.localize_cmb = QComboBoxTreeWidget(self.treeWidget())
         for localize_policy in ['on', 'auto', 'on demand', 'off']:
-            self.QComboLocalize.addItem(localize_policy)
-        self.QComboLocalize.setCurrentText(self.get_localize_policy())
-        self.QComboLocalize.activated.connect(lambda index: self.update_combo(index, "localize", self.QComboLocalize))
-        self.QComboLocalize.setMinimumWidth(50)
-        self.QComboLocalize.setFocusPolicy(QtCore.Qt.NoFocus)
-        self.parent.setItemWidget(self, 4, self.QComboLocalize)
+            self.localize_cmb.addItem(localize_policy)
+        self.localize_cmb.setCurrentText(self.get_localize_policy())
+        self.localize_cmb.activated.connect(lambda index: self.update_combo_localize(index, self.localize_cmb))
+        self.localize_cmb.setMinimumWidth(50)
+        self.parent.setItemWidget(self, 4, self.localize_cmb)
 
         # combobox missing frames
-        self.QComboMissing = QComboBoxTreeWidget(self.treeWidget())
+        self.missing_cmb = QComboBoxTreeWidget(self.treeWidget())
         for localize_policy in ['error', 'black', 'checkerboard', 'nearest frame']:
-            self.QComboMissing.addItem(localize_policy)
-        self.QComboMissing.setCurrentText(self.get_localize_policy())
-        self.QComboMissing.activated.connect(lambda index: self.update_combo(index, "missing", self.QComboMissing))
-        self.QComboMissing.setMinimumWidth(50)
-        self.parent.setItemWidget(self, 6, self.QComboMissing)
+            self.missing_cmb.addItem(localize_policy)
+        self.missing_cmb.setCurrentText(self.get_localize_policy())
+        self.missing_cmb.activated.connect(lambda index: self.update_combo_missing(index, self.missing_cmb))
+        self.missing_cmb.setMinimumWidth(50)
+        self.parent.setItemWidget(self, 6, self.missing_cmb)
 
-    def update_combo(self, index, combo_type, sender):
+    def update_combo_localize(self, index, sender):
         # sender -> QComboBox sending signal
         sender_value = sender.itemText(index)
 
-        if combo_type == "localize":
-            self.set_localization_policy(sender_value)
-        if combo_type == "version":
-            self.set_item(sender_value)
-        if combo_type == "missing":
-            self.set_on_missing_frame(sender_value)
+        self.set_localization_policy(sender_value)
 
+        items = self.update_combo(index, sender)
+
+        # ask for QComboBox update for remaining items
+        self.treeWidget().on_combo_change.emit("localize", items, sender_value)
+
+    def update_combo_version(self, index, sender):
+        # sender -> QComboBox sending signal
+        sender_value = sender.itemText(index)
+
+        self.set_item(sender_value)
+
+        items = self.update_combo(index, sender)
+
+        # ask for QComboBox update for remaining items
+        self.treeWidget().on_combo_change.emit("version", items, sender_value)
+
+    def update_combo_missing(self, index, sender):
+        # sender -> QComboBox sending signal
+        sender_value = sender.itemText(index)
+
+        self.set_on_missing_frame(sender_value)
+
+        items = self.update_combo(index, sender)
+
+        # ask for QComboBox update for remaining items
+        self.treeWidget().on_combo_change.emit("missing", items, sender_value)
+
+    def update_combo(self, index, sender):
         # remove already processed item
         items = self.treeWidget().selected_items
+
         if self in items:
             items.remove(self)
 
-        # ask for QComboBox update for remaining items
-        self.treeWidget().on_combo_change.emit(combo_type, items, sender_value)
+        return items
 
     def fix(self):
         path = self.get_path()
@@ -214,12 +245,12 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
         self.refresh()
 
     def set_item(self, value):
-        if not self.QComboVersion:
+        if not self.version_cmb:
             return
-        path = self.get_new_path(value)
+        path = self.get_new_path(value) or self.get_new_path("Render_of_" + value)
         if path:
             self.set_path(path)
-            self.QComboVersion.setCurrentText(value)
+            self.version_cmb.setCurrentText(value)
 
     def dir_name(self):
         return os.path.dirname(self.get_path())
@@ -254,12 +285,12 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
         path = self.get_path()
 
         root = os.path.dirname(os.path.dirname(path))
-        folder = os.path.dirname(path).split('/')[-1]
+        folder = os.path.basename(os.path.dirname(path))
         leaf = os.path.basename(path)
 
-        base, v = folder.split('.')
+        base, v = folder.rsplit('.', 1)
         for name in sorted(os.listdir(root)):
-            if re.search(base + "." + version, name):
+            if base + "." + version == name:
                 return root + '/' + name + '/' + leaf
 
     def set_path(self, path):
@@ -273,20 +304,20 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
 
     def refresh(self):
         for col, text in enumerate(self.labels()):
-            if col == 1 and self.labels()[1]:  # version
-                self.QComboVersion.addItem(text)
+            if col == 1 and self.get_version():  # version
+                self.version_cmb.addItem(text)
             elif col == 4:  # localize
-                self.QComboLocalize.setCurrentText(text)
+                self.localize_cmb.setCurrentText(text)
             elif col == 6:  # on missing frame
-                self.QComboMissing.setCurrentText(text)
+                self.missing_cmb.setCurrentText(text)
             else:
                 self.setText(col, str(text))
 
     def get_version(self):
         path = self.get_path()
         folder = os.path.dirname(path).split('/')[-1]
-        if re.search(".V[0-9]*.$", folder) or re.search(".VALID*.$", folder):
-            return folder.split('.')[-1]
+        if folder.endswith(".VALID") or self.version_matcher.search(folder):
+            return folder.split('.')[-1].split('_')[-1]
         return ''
 
     def list_versions(self):
@@ -295,47 +326,49 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
         root = os.path.dirname(os.path.dirname(path))
         folder = os.path.dirname(path).split('/')[-1]
 
-        if not re.search(".V[0-9]*.$", folder) and not re.search(".VALID*.$", folder):
+        if not self.version_matcher.search(folder) and not folder.endswith(".VALID"):
             print('No other version')
             return []
         base, version = folder.split('.')
         ret = []
         for name in sorted(os.listdir(root)):
-            if re.search(base + ".VALID*.$", name):
-                v = name.split('.')[-1]
+            if name == base + ".VALID":
+                v = "VALID"
+                # v = name.split('.')[-1]
                 if v == version:
                     v = '[' + v + ']'
                 ret.append(v)
-            if re.search(base + ".V[0-9]*.$", name):
-                v = name.split('.')[-1]
-                if v == version:
+            match = re.search("^"+base+"\.(\w+)?(V[0-9]+)$", name)
+            if match:
+                v = match.group(2)
+                if (match.group(1) or "") + v == version:
                     v = '[' + v + ']'
                 ret.append(v)
 
+        ret.sort(key=lambda x: x.strip('[]'))
         return ret
 
     def refresh_versions(self):
-        self.QComboVersion.activated.disconnect()
-        if self.labels()[2]:
-            self.QComboVersion.clear()
-            for version in self.list_versions():
-                if version.startswith("["):
-                    version = version[1:-1]
-                    self.QComboVersion.addItem(version)
-                    self.QComboVersion.setCurrentText(version)
-                else:
-                    self.QComboVersion.addItem(version)
+        self.version_cmb.activated.disconnect()
+        self.version_cmb.clear()
+        for version in self.list_versions():
+            if version.startswith("["):
+                version = version[1:-1]
+                self.version_cmb.addItem(version)
+                self.version_cmb.setCurrentText(version)
+            else:
+                self.version_cmb.addItem(version)
 
-        self.QComboVersion.activated.connect(lambda index: self.update_combo(index, "version", self.QComboVersion))
+        self.version_cmb.activated.connect(lambda index: self.update_combo_version(index, self.version_cmb))
 
     def set_version(self, version):
         path = self.get_path()
 
         root = os.path.dirname(os.path.dirname(path))
-        folder = os.path.dirname(path).split('/')[-1]
+        folder = os.path.basename(os.path.dirname(path))
         leaf = os.path.basename(path)
 
-        if not re.search(".V[0-9]*.$", folder) or re.search(".VALID*.$", folder):
+        if not self.version_matcher.search(folder) and not folder.endswith(".VALID"):
             return []
         base = folder.split('.')[0]
 
@@ -360,12 +393,9 @@ class Delegate(QtWidgets.QStyledItemDelegate):
         column = self.parent.headerItem().text(index.column())
         if (column == self.parent.column_first_label) | (column == self.parent.column_last_label) |\
                                                         (column == self.parent.column_static_label):
-            pattern = '^[0-9-]*$'
-            reg = QtCore.QRegExp(pattern)
-            reg_validator = QtGui.QRegExpValidator(reg)
-            editor.setValidator(reg_validator)
+            editor.setValidator(QtGui.QIntValidator())
         if column == self.parent.column_name_label:
-            pattern = '^[0-9A-Za-z_]*$'
+            pattern = r'\w+'
             reg = QtCore.QRegExp(pattern)
             reg_validator = QtGui.QRegExpValidator(reg)
             editor.setValidator(reg_validator)
@@ -377,7 +407,8 @@ class Delegate(QtWidgets.QStyledItemDelegate):
 
     def eventFilter(self, obj, event):
         if event.type() == QtCore.QEvent.KeyPress:
-            if event.key() == 16777220:
+            # https://stackoverflow.com/questions/25637171/qt-key-pressevent-enter
+            if event.key() == QtCore.Qt.Key_Return or event.key() == QtCore.Qt.Key_Enter:
                 self.parent.itemChanged.emit(self.parent.itemFromIndex(self.index), self.index.column())
         return super().eventFilter(obj, event)
 
@@ -471,9 +502,9 @@ class ReadManagerPanel(QtWidgets.QWidget):
 
     def menu_toolbar_init(self):
         base_path = os.path.dirname(__file__)
-        icon_refresh = QtGui.QIcon(os.path.join(base_path, ".\\nukeReader_icon\\refresh.png"))
 
-        add_sequence = QtGui.QIcon(os.path.join(base_path, ".\\nukeReader_icon\\add_sequence.png"))
+        icon_refresh = QtGui.QIcon(get_icon(('icons.gui', 'refresh'), self))
+        add_sequence = QtGui.QIcon(get_icon(('icons.gui', 'add_sequence'), self))
 
         menu_reload = self.menu_bar.addMenu("Reload")
         a = menu_reload.addAction('Reload selection')
@@ -529,7 +560,7 @@ class ReadManagerPanel(QtWidgets.QWidget):
     def refresh(self):
         self.tree.clear()
         self.nodelist = []
-        for node in [n for n in nuke.allNodes() if n.Class() == 'Read']:
+        for node in nuke.allNodes("Read"):
             self.nodelist.append(node)
             self.tree.blockSignals(True)
             item = self._add_item(node)
@@ -587,8 +618,12 @@ class ReadManagerPanel(QtWidgets.QWidget):
             item = self._add_item(read)
             item.setSelected(True)
 
-        [node['selected'].setValue(False) for node in nuke.selectedNodes()]
-        [node['selected'].setValue(True) for node in created]
+        for node in nuke.selectedNodes():
+            node['selected'].setValue(False)
+
+        for node in created:
+            node['selected'].setValue(True)
+
         nuke.zoom(-1) # fit selection
 
     def _add_item(self, node):
@@ -657,10 +692,10 @@ class ReadManagerPanel(QtWidgets.QWidget):
                 default = False
             else:
                 default = True
-            if item.QComboVersion:
-                item.QComboVersion.set_background(default)
-            item.QComboLocalize.set_background(default)
-            item.QComboMissing.set_background(default)
+            if item.version_cmb:
+                item.version_cmb.set_background(default)
+            item.localize_cmb.set_background(default)
+            item.missing_cmb.set_background(default)
 
     def update_combo(self, combo_type, items, sender_value):
         for item in items:
@@ -682,9 +717,9 @@ class ReadManagerPanel(QtWidgets.QWidget):
     def _on_dble_click(self, item, column):
         header = self.tree.headerItem()
         if (header.text(column) == self.tree.column_first_label)\
-                | (header.text(column) == self.tree.column_last_label)\
-                | (header.text(column) == self.tree.column_name_label)\
-                | (header.text(column) == self.tree.column_static_label):
+                or (header.text(column) == self.tree.column_last_label)\
+                or (header.text(column) == self.tree.column_name_label)\
+                or (header.text(column) == self.tree.column_static_label):
             self._double_clicked = True
             self.set_editable(True)
             self.tree.editItem(item, column)
