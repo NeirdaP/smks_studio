@@ -322,6 +322,42 @@ class AnimAssemblyController(controller.KabaretAssemblyController):
     }
 
 
+class CreateTexturePreviewAction(SmksAction):
+
+    ICON = "image"
+
+    def run(self, button):
+        import sys
+        from importlib import reload
+
+        script_path = r"T:\TOOLZ\SCRIPT\Maya\MAYA_2022\create_textures_preview\script"
+        sys.path.append(script_path)
+
+        do_reload = "create_textures_preview_V01" in sys.modules
+
+        import create_textures_preview_V01
+        if do_reload:
+            reload(create_textures_preview_V01)
+
+
+class ReloadAllGPUCacheAction(SmksAction):
+
+    ICON = "update"
+
+    def run(self, button):
+        import sys
+        from importlib import reload
+
+        script_path = r"T:\TOOLZ\SCRIPT\Maya\MAYA_2022\reload_all_gpuCache\_script"
+        sys.path.append(script_path)
+
+        do_reload = "reload_all_gpuCache_V01" in sys.modules
+
+        import reload_all_gpuCache_V01
+        if do_reload:
+            reload(reload_all_gpuCache_V01)
+
+
 class BaseMayaContextTools(MayaWorkContext):
     ICON = 'maya_tools'
 
@@ -341,6 +377,10 @@ class BaseMayaContextTools(MayaWorkContext):
         update_maya_range = flow.Child(UpdateRangeClientAction)
         save_pipe_range = flow.Child(SaveRangeClientAction)
         save_casting = flow.Child(SynchronizeCasting)
+
+    with flow.group("Tools"):
+        create_texture_previews = flow.Child(CreateTexturePreviewAction)
+        reload_all_gpu = flow.Child(ReloadAllGPUCacheAction)
 
     def on_maya_load(self):
         """
