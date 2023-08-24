@@ -247,7 +247,7 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
     def set_item(self, value):
         if not self.version_cmb:
             return
-        path = self.get_new_path(value)
+        path = self.get_new_path(value) or self.get_new_path("Render_of_" + value)
         if path:
             self.set_path(path)
             self.version_cmb.setCurrentText(value)
@@ -317,7 +317,7 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
         path = self.get_path()
         folder = os.path.dirname(path).split('/')[-1]
         if folder.endswith(".VALID") or self.version_matcher.search(folder):
-            return folder.split('.')[-1]
+            return folder.split('.')[-1].split('_')[-1]
         return ''
 
     def list_versions(self):
@@ -341,10 +341,11 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
             match = re.search("^"+base+"\.(\w+)?(V[0-9]+)$", name)
             if match:
                 v = match.group(2)
-                if v == version:
+                if (match.group(1) or "") + v == version:
                     v = '[' + v + ']'
                 ret.append(v)
 
+        ret.sort(key=lambda x: x.strip('[]'))
         return ret
 
     def refresh_versions(self):
