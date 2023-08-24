@@ -324,7 +324,7 @@ class AnimAssemblyController(controller.KabaretAssemblyController):
 
 class CreateTexturePreviewAction(SmksAction):
 
-    ICON = "update"
+    ICON = "image"
 
     def run(self, button):
         import sys
@@ -342,7 +342,7 @@ class CreateTexturePreviewAction(SmksAction):
 
 class ReloadAllGPUCacheAction(SmksAction):
 
-    ICON = "refresh"
+    ICON = "update"
 
     def run(self, button):
         import sys
