@@ -1,5 +1,5 @@
 """
-This module give several functions to manipulate Maya scene. These functions are specific to the Organ pipe
+This module give several functions to manipulate Maya scene.
 """
 import contextlib
 import datetime
@@ -878,8 +878,8 @@ def delete_others(to_keep, messager=None):
 
     to_keep = set(
         cmds.ls(to_keep, l=True) +
-        cmds.listRelatives(to_keep, shapes=True, f=True) +
-        cmds.listConnections(to_keep, d=True, s=False)
+        cmds.listRelatives(to_keep, shapes=True, f=True) or [] +
+        cmds.listConnections(to_keep, d=True, s=False) or []
     )
 
     messager("Deleting all except {}".format(to_keep))
@@ -1999,13 +1999,16 @@ def reference_roots(ref):
         print_message("There is no objects in reference {}".format(ref))
         return []
 
-    parent = transforms[0]
+    parent = transforms[0] + '|'
     parents = []
-    for t in transforms:
+    for t in transforms[1:]:
         if not t.startswith(parent):
-            parents.append(parent)
-            parent = t
-    parents.append(parent)
+            parents.append(parent[:-1])
+            parent = t + '|'
+
+    if not parents or parents[-1] != parent[:-1]:
+        parents.append(parent[:-1])
+
     return parents
 
 

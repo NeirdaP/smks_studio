@@ -49,7 +49,7 @@ class Deadline(Dispatcher):
 
     ICON = "deadline"
 
-    repository_path = flow.Param(r"\\supa-dispatch\deadlinerepository10")
+    repository_path = flow.Param(r"\\supa-dispatch.supamonks.lan\deadlinerepository10")
     client_path = flow.Computed()
     open_monitor = flow.Child(OpenMonitor).ui(label="Open Deadline Monitor")
 

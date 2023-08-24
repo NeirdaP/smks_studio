@@ -10,7 +10,7 @@ from smks_kabaret.flow import indexed_relation
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
-from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
+from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob, MayaWork
 from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, SanityChecksFacialAction, ShapeRenamer
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
@@ -504,9 +504,14 @@ class MayaLayoutActor(MayaActor):
             utils.lock_transforms(new_meshes)
         else:
             dimension = self.process_actor_dimension(meshes, worker)
-            world_ctrl = actorize(meshes, size=max(dimension[0], dimension[2]),
-                                  add_anim_grp=False, add_setup_root_grp=True,
-                                  add_vray_attr=False, add_bksn=False, add_fly=True)
+            world_ctrl = actorize(
+                meshes,
+                size=max(dimension[0], dimension[2]),
+                add_anim_grp=False,
+                add_rig_root_grp=True,
+                add_bake_output_set=False,
+                add_fly=True
+            )
             world_ctrl = [str(ctrl) for ctrl in world_ctrl]
             new_meshes = cmds.listRelatives(world_ctrl, allDescendents=True, f=True)
         return world_ctrl, new_meshes
@@ -646,11 +651,11 @@ class MayaGPUActor(MayaActor):
             all_descendants=False
         )
 
-        if not world_ctrl:
-            worker.warning("Cannot find controllers from {}".format(gpu_controller_set))
-            # TODO: Use a projet parameters to define naming convention
-            for ctrl in get_convention("Supamonks").get_core_controllers().values():
-                world_ctrl += cmds.ls(ctrl, l=True)
+        # if not world_ctrl:
+        #     worker.warning("Cannot find controllers from {}".format(gpu_controller_set))
+        #     # TODO: Use a projet parameters to define naming convention
+        #     for ctrl in get_convention("Supamonks").get_core_controllers().values():
+        #         world_ctrl += cmds.ls(ctrl, l=True)
 
         if world_ctrl:
             worker.message("Use controllers {}".format(world_ctrl[0]))
@@ -679,13 +684,18 @@ class MayaGPUActor(MayaActor):
         self.file.trash_local()
         export_path = self.file.path()
 
-        rig_work = self.get_task().default_work()
+        if not isinstance(main_source, Product):
+            raise RuntimeError("Expected a gpu product as main source")
+
+        rig_work = main_source.main_source.get()
+        if not isinstance(rig_work, MayaWork):
+            raise RuntimeError("Expected a maya work as {} source".format(main_source))
 
         worker.set_progress(1, 10, "Init scene")
 
         utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
 
-        worker.set_progress(3, 10, "Import Cache")
+        worker.set_progress(3, 10, "Import Cache {}".format(main_source))
         node = bake.import_gpu_cache(source_path, "{}Cache".format(self._asset.name(), messager=worker.message))
         cmds.setAttr("%s.overrideEnabled" % node, False)
         cmds.setAttr("%s.overrideDisplayType" % node, 2)

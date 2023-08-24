@@ -1,6 +1,9 @@
 gazu<0.9
 importlib-metadata; python_version >= '3.6'
 
+zipp<3.16
+redis<4
+
 kabaret.flow_button_pages
 kabaret==2.2.16
 

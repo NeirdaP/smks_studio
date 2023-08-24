@@ -126,7 +126,7 @@ class MayaShadingTask(AssetDispatcherTask):
         return self._asset
 
     def available_product_types(self):
-        return [MayaRenderActor, MayaBifrostActor, MayaDisplayShader]
+        return [MayaRenderActor, MayaBifrostActor, MayaShadingRenderProduct, MayaDisplayShader]
 
     def on_validate(self, validated):
         super(MayaShadingTask, self).on_validate(validated)
@@ -275,6 +275,8 @@ class MayaRenderActor(MayaActor):
         try:
             lib.updateAllTx(force=True)
         except Exception as e:
+            import traceback
+            traceback.print_exc()
             worker.warning("Updating all Tx failed: {}".format(e))
         # disable it, it does not change the colorspace and arnold will fix
         # the auto generate normally
@@ -313,52 +315,61 @@ class MayaDisplayShader(MayaProduct):
         is assigned.
         """
         from smks_core.utils.maya.surfacing import shading
+        from smks_studio.flow.common.dcc_scripts.maya import utils
         import maya.cmds as cmds
         import logging
 
         logger = logging.getLogger("kabaret.smks_studio.shading")
 
-        # get Actor Render selection set
-        selection_set = cmds.ls(self._asset.name() + "_render_actor", type = 'objectSet')
+        casting = self._asset.casting.mapped_items()
 
-        # get meshes associated with items contained in selection set (all hierarchy)
-        try:
-            obj = cmds.sets(selection_set[0], q = True)
-        except IndexError as e:
-            logger.error("Actor Render selection set is not initialised")
-            return []
-
-        casting = list(self._asset.casting.get_casting_info().keys())
-
-        cmds.select(clear = True)
-        cmds.select(obj, hierarchy = True)
+        output_set = self.get_asset().get_render_actor_set_name()
+        maya_objects = utils.filter_set_content(output_set)
 
         # exclude casting obj from research
         for source in casting:
-            cmds.select(source + ':*', deselect = True)
-
-        maya_objects = cmds.ls(selection = True, type = 'mesh')
-
-        if not obj:
-            logger.error("Actor Render selection set is empty")
+            namespace = source.namespace.get() + ':'
+            maya_objects = [o for o in maya_objects if namespace not in o]
 
         # dict() with shader as key, and list of object with shader as assigned material
         assignation = shading.get_shaders_assignations(maya_objects)[0]
 
         # assignation.keys() contains shader only (not SG)
         shader_list = list(assignation.keys())
+        maya_objects = set(cmds.listRelatives(maya_objects, shapes=True, fullPath=True) or [])
 
-        for shader, obj in assignation.items():
+        for shader, assigned in assignation.items():
             # extra attribute to save objects with the currently assigned shader
-            cmds.addAttr(shader, ln = "shader_assignation", dt = "string")
-            cmds.setAttr(shader + ".shader_assignation", ";".join(obj), type = "string")
+            cmds.addAttr(shader, ln="shader_assignation", dt="string")
+            assigned = set(cmds.ls(assigned, l=True)).intersection(maya_objects)
+            cmds.setAttr(shader + ".shader_assignation", ";".join(assigned), type="string")
 
             # add shader engines to the export list
-            shading_engine = cmds.listConnections(shader + ".outColor", d = True)
+            shading_engine = cmds.listConnections(shader + ".outColor", d=True)
             if shading_engine not in shader_list:
                 shader_list.append(shading_engine[0])
 
         return shader_list
+
+    def update_rig_actors(self):
+        """
+        Regenerate ActorAnim, MayaGPUCacheActor and MayaGPUActor if they already exist.
+        """
+        from .rig import RigTask
+        from .rig import MayaAnimActor, MayaGPUCacheActor
+
+        rig = self._asset.get_task_of_type(RigTask, create=False)
+
+        if not rig:
+            return
+
+        anim_actor_product = rig.get_product_of_type(MayaAnimActor, create=False)
+        gpu_cache_actor_product = rig.get_product_of_type(MayaGPUCacheActor, create=False)
+
+        if gpu_cache_actor_product:
+            gpu_cache_actor_product.generate(do_publish=True, do_validate=True)
+        if anim_actor_product:
+            anim_actor_product.generate(do_publish=True, do_validate=True)
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -375,11 +386,14 @@ class MayaDisplayShader(MayaProduct):
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
 
-        ### Remove link between SG and render shader
+        # Remove link between SG and render shader
         for shadingGroup in cmds.ls(type = 'shadingEngine'):
             connection = cmds.listConnections(shadingGroup + ".aiSurfaceShader", source = True, plugs = True)
             if connection:
                 cmds.disconnectAttr(connection[0], shadingGroup + ".aiSurfaceShader")
+            connection = cmds.listConnections(shadingGroup + ".displacementShader", source = True, plugs = True)
+            if connection:
+                cmds.disconnectAttr(connection[0], shadingGroup + ".displacementShader")
 
         shader_list = self.get_shader()
 
@@ -394,6 +408,8 @@ class MayaDisplayShader(MayaProduct):
                 message = "Initialize Product From {}:{}".format(main_source, main_source.get_valid_versions())
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
+
+        self.update_rig_actors()
 
 
 class MayaBifrostActor(MayaActor):

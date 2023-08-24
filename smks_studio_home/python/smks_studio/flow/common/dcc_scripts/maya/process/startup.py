@@ -26,7 +26,27 @@ def install_kabaret_ui_client():
     global _SESSION
 
     class MayaMessageBoxLogger(MessageBoxLogger):
-        pass
+
+        def __init__(self, window_manager=None):
+            super(MayaMessageBoxLogger, self).__init__(window_manager)
+            self._enabled = True
+
+        def disable(self):
+            """
+            disable this handler (the record sent by the logger will not produce message box)
+            """
+            self._enabled = False
+
+        def enable(self):
+            """
+            enable this handler
+            """
+            self._enabled = True
+
+        def emit(self, record):
+            if not self._enabled:
+                return
+            return super(MayaMessageBoxLogger, self).emit(record)
 
     class SmksMayaSession(KabaretSession):
 
@@ -91,10 +111,22 @@ def install_kabaret_ui_client():
             self.last_save = time.time()
             self.last_reminder_time = time.time()
             self.kabaret_context = None
-            self._message_box_handler = None
+            self._message_box_handler = None  # type: None|MayaMessageBoxLogger
             self._session_timer = None
             self._end_callback_id = None
             self._save_callback_id = None
+
+        def disable_message_box(self):
+            """
+            disable message box triggered by logger.info (including progress bar)
+            """
+            self._message_box_handler.disable()
+
+        def enable_message_box(self):
+            """
+            enable message box triggered by logger.info (including progress bar)
+            """
+            self._message_box_handler.enable()
 
         def save_reminder(self, delay, message, next_reminder):
             import maya.cmds as cmds
