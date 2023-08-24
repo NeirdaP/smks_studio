@@ -25,8 +25,6 @@ if __name__ == '__main__':
         install_standalone_python_environment(gui=False)
 
     from kabaret.app.session import KabaretSession
-    from qtpy import QtCore
-
 
     class BashKabaretSession(KabaretSession):
 
@@ -51,7 +49,6 @@ if __name__ == '__main__':
 
     session = BashKabaretSession()
     session.cmds.Cluster.connect_from_env()
-    app = QtCore.QCoreApplication(sys.argv)
 
     oid, method = oid.rsplit('/', 1)
 
