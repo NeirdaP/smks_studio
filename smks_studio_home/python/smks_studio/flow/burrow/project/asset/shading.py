@@ -126,7 +126,9 @@ class MayaShadingTask(AssetDispatcherTask):
         return self._asset
 
     def available_product_types(self):
-        return [MayaRenderActor, MayaBifrostActor, MayaShadingRenderProduct, MayaDisplayShader]
+        return [
+            MayaRenderActor, MayaBifrostActor, MayaDisplayShader, MayaShadingRenderProduct
+        ]
 
     def on_validate(self, validated):
         super(MayaShadingTask, self).on_validate(validated)
@@ -281,13 +283,14 @@ class MayaRenderActor(MayaActor):
         # disable it, it does not change the colorspace and arnold will fix
         # the auto generate normally
         # self.change_textures_to_tx()
-    
+
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         super().build(job, worker)
 
         self.get_asset().get_bifrost_actor_set_name()
-        bifrost_export_content = utils.list_set_content(self.get_asset().get_bifrost_actor_set_name())
+        bifrost_export_content = utils.list_set_content(
+            self.get_asset().get_bifrost_actor_set_name())
         if not bifrost_export_content:
             return
         maya_bifrost_actor = self.get_task().get_product_of_type(MayaBifrostActor)
@@ -410,7 +413,6 @@ class MayaDisplayShader(MayaProduct):
             self.file.touch()
 
         self.update_rig_actors()
-
 
 class MayaBifrostActor(MayaActor):
     SET_SUFFIX = "_bifrost_output"
