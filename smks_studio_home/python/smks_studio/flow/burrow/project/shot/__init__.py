@@ -1015,7 +1015,12 @@ class ConnectShotsToProdTracker(ProdTrackerAction):
             return
 
         for shot in self._shots.mapped_items():
-            shot.connect_to_prod_tracker()
+            try:
+                shot.connect_to_prod_tracker()
+            except Exception:
+                import traceback
+                self.logger.debug(traceback.format_exc())
+                self.logger.warning("Cannot update shot {} in kitsu".format(shot.name()))
 
         self._shots.touch()
 
