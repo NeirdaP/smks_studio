@@ -16,7 +16,6 @@ echo Update CORE Env
 pushd %PYTHONDIR%\core_env
 cd /D %PYTHONDIR%\core_env
 call Scripts\activate.bat
-python -m pip install --no-index --find-links="I:\python_packages\dists" kabaret
 python -m pip install --no-index --find-links="I:\python_packages\dists" -U -r %SMKS_STUDIO_ROOT%\requirements_core.txt
 if %ErrorLevel% equ 1 (
     echo ERROR: INSTALL FAILED
