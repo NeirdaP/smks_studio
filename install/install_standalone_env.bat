@@ -17,7 +17,7 @@ pushd %PYTHONDIR%\core_env
 cd /D %PYTHONDIR%\core_env
 call Scripts\activate.bat
 python -m pip install --no-index --find-links="I:\python_packages\dists" kabaret
-python -m pip install --find-links="I:\python_packages\dists" -U -r %SMKS_STUDIO_ROOT%\requirements_core.txt
+python -m pip install --no-index --find-links="I:\python_packages\dists" -U -r %SMKS_STUDIO_ROOT%\requirements_core.txt
 if %ErrorLevel% equ 1 (
     echo ERROR: INSTALL FAILED
     exit 1
@@ -32,7 +32,7 @@ echo Update IMAGES Env
 pushd %PYTHONDIR%\images_env
 cd /D %PYTHONDIR%\images_env
 call Scripts\activate.bat
-python -m pip install --find-links="I:\python_packages\dists" -U -r %SMKS_STUDIO_ROOT%\requirements_images.txt
+python -m pip install --no-index --find-links="I:\python_packages\dists" -U -r %SMKS_STUDIO_ROOT%\requirements_images.txt
 if %ErrorLevel% equ 1 (
     echo ERROR: INSTALL FAILED
     exit 1
