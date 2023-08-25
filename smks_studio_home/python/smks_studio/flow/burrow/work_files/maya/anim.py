@@ -333,11 +333,11 @@ class CreateTexturePreviewAction(SmksAction):
         script_path = r"T:\TOOLZ\SCRIPT\Maya\MAYA_2022\create_textures_preview\script"
         sys.path.append(script_path)
 
-        do_reload = "create_textures_preview_V01" in sys.modules
+        do_reload = "create_textures_preview_V02" in sys.modules
 
-        import create_textures_preview_V01
+        import create_textures_preview_V02
         if do_reload:
-            reload(create_textures_preview_V01)
+            reload(create_textures_preview_V02)
 
 
 class ReloadAllGPUCacheAction(SmksAction):
