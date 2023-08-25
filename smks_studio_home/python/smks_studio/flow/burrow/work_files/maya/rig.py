@@ -3,6 +3,8 @@
 # """
 
 from kabaret import flow
+
+from smks_kabaret.flow import SmksAction
 from smks_studio.flow.burrow.project.asset.turn.turn import CreateTurnAction
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import (
@@ -12,6 +14,24 @@ from smks_studio.flow.common.action.maya_client_actions import (
     AddToGPUControllerOutputAction, RemoveFromGPUControllerOutputAction,
     MayaWorkContext, SanityChecksRigAction, ShapeRenamer, SanityChecksAction
 )
+
+
+class CreateTexturePreviewAction(SmksAction):
+
+    ICON = "image"
+
+    def run(self, button):
+        import sys
+        from importlib import reload
+
+        script_path = r"T:\TOOLZ\SCRIPT\Maya\MAYA_2022\create_textures_preview\script"
+        sys.path.append(script_path)
+
+        do_reload = "create_textures_preview_V02" in sys.modules
+
+        import create_textures_preview_V02
+        if do_reload:
+            reload(create_textures_preview_V02)
 
 
 class MayaRigContext(MayaWorkContext):
@@ -35,6 +55,7 @@ class MayaRigContext(MayaWorkContext):
 
     with flow.group("Tools"):
         sanity_checks_rig = flow.Child(SanityChecksRigAction)
+        create_texture_previews = flow.Child(CreateTexturePreviewAction)
         shape_renamer = flow.Child(ShapeRenamer)
 
 
