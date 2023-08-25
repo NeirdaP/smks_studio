@@ -82,7 +82,7 @@ def temporary_context():
 
 
 @contextlib.contextmanager
-def temporary_context():
+def undoable():
     """
     Makes all instructions within the context (in the "with" instruction) temporary
     --> It stores these instructions in an undo context and undo it at the end
