@@ -361,7 +361,7 @@ class SmksProject(SmksObject, FolderMixin):
 
         branch = subprocess.check_output(
             ["git", "rev-parse", "--symbolic-full-name", "@{upstream}"],
-            cwd=repo_path, stderr=subprocess.PIPE
+            cwd=repo_path
         )
         logger.info("Cleaning before init\nprogress:50")
 
@@ -392,7 +392,7 @@ class SmksProject(SmksObject, FolderMixin):
             attempt += 1
 
         logger.info("Download smks code\nprogress:60")
-        subprocess.check_call(
+        subprocess.check_output(
             ["git", "clone", repo_url, "--branch", branch, new_repo_path]
         )
 

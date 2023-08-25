@@ -102,11 +102,12 @@ class InitRumbaSceneJob(PythonLocalJob):
         result = []
         for input in _inputs:
             input = os.path.realpath(input)
-            for key, value in environment.items():
-                if os.path.isdir(value):
-                    value = os.path.realpath(value)
-                    if value in input:
-                        input = input.replace(value, "$(%s)" % key)
+            # if we need relatif path with variables :
+            # for key, value in environment.items():
+            #     if os.path.isdir(value):
+            #         value = os.path.realpath(value)
+            #           if value in input:
+            #               input = input.replace(value, "$(%s)" % key)
             result.append(input)
         return result
 
@@ -126,11 +127,12 @@ class InitRumbaSceneJob(PythonLocalJob):
                 continue
             input = casting_item.asset.get().shad_anim.rumba_node.get_valid_filename()
             input = os.path.realpath(input)
-            for key, value in environment.items():
-                if os.path.isdir(value):
-                    value = os.path.realpath(value)
-                    if value in input:
-                        input = input.replace(value, "$(%s)" % key)
+            # if we need relatif path with variables:
+            # for key, value in environment.items():
+            #     if os.path.isdir(value):
+            #         value = os.path.realpath(value)
+            #         if value in input:
+            #             input = input.replace(value, "$(%s)" % key)
             result.append(list(casting_item.get_anim_casting_info()) + [input])
         return result
 

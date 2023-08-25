@@ -453,6 +453,11 @@ class Sequence(Entity):
         for task in self.tasks.mapped_items():
             task.connect_to_prod_tracker()
 
+    def unit_test(self):
+        self.shots.add_task.task_name.set("SH0010")
+        self.shots.add_task.connect_to_prod_tracker.set(False)
+        self.shots.add_task.run(self.shots.add_task.OK)
+
 
 class CreateSequenceAction(SmksAction):
     ICON = 'add'
@@ -537,3 +542,4 @@ class Sequences(SmksMap, FolderMixin):
 
     def get_film(self):
         return self.film
+

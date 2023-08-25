@@ -1015,7 +1015,12 @@ class ConnectShotsToProdTracker(ProdTrackerAction):
             return
 
         for shot in self._shots.mapped_items():
-            shot.connect_to_prod_tracker()
+            try:
+                shot.connect_to_prod_tracker()
+            except Exception:
+                import traceback
+                self.logger.debug(traceback.format_exc())
+                self.logger.warning("Cannot update shot {} in kitsu".format(shot.name()))
 
         self._shots.touch()
 
@@ -1988,8 +1993,8 @@ class AddMultiShots(AddShot):
     first_frame = flow.Param(1).watched()
     duration = flow.Param(100).watched()
     step = flow.Param(1).watched()
-    prefix = flow.Param('P').watched()
-    padding = flow.Param(3).watched()
+    prefix = flow.Param('SH').watched()
+    padding = flow.Param(4).watched()
 
     shot_names = flow.Computed()
 

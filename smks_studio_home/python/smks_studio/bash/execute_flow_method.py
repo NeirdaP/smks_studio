@@ -7,7 +7,7 @@ import sys
 if __name__ == '__main__':
     import json
     import smks_studio
-    from smks_studio.utils.python.install_env import install_python_environment
+    from smks_studio.utils.python.install_env import install_standalone_python_environment
 
     print(smks_studio)
 
@@ -20,12 +20,11 @@ if __name__ == '__main__':
 
     try:
         import gazu  # check if we can import smks_studio dependencies
+        import kabaret.flow_button_pages
     except ImportError:  # if not install virtual env smks_env
-        install_python_environment()
+        install_standalone_python_environment(gui=False)
 
     from kabaret.app.session import KabaretSession
-    from qtpy import QtCore
-
 
     class BashKabaretSession(KabaretSession):
 
@@ -50,7 +49,6 @@ if __name__ == '__main__':
 
     session = BashKabaretSession()
     session.cmds.Cluster.connect_from_env()
-    app = QtCore.QCoreApplication(sys.argv)
 
     oid, method = oid.rsplit('/', 1)
 

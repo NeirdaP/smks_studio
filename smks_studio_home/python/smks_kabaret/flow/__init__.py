@@ -443,7 +443,11 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         """
         Should be implemented in subclasses to check the efficiency of the object
         """
-        raise NotImplementedError()
+        logger = logging.getLogger("kabaret.smks_studio.project")
+        logger.info("Creation new asset\nprogress:70")
+        self.assets.unit_test()
+        logger.info("Creation new film\nprogress:80")
+        self.films.unit_test()
 
     def find_closest_parent_of_type(self, parent_type):
         """
