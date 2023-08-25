@@ -16,7 +16,6 @@ from .video import QuickTime
 
 # lib imports
 
-
 def _do_add_selection_to_set(name):
     import sys
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
@@ -24,7 +23,6 @@ def _do_add_selection_to_set(name):
 
 
 def _do_remove_selection_from_set(name):
-    import sys
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
     maya_assets_module.remove_selection_from_set(name)
 
@@ -792,9 +790,29 @@ class OpenLibraryBrowserAction(flow.Action):
 
 class MayaSupaSaveClientAction(SupaSaveClientAction):
 
+    make_thumbnail = flow.BoolParam(False).ui(tooltip="Take an auto snapshot from viewport")
+
     def _save_before_publish(self):
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
+        modifications = maya_utils.cmds.dgmodified() or []
+        if modifications and len(modifications) > 1:
+            maya_utils.save_scene()
+
+    def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        maya_utils.save_scene()
+
+        if button == self.CANCEL:
+            return
+
+        if self.make_thumbnail.get():
+            scene_path = maya_utils.current_scene_path()
+            thumbnail_file = os.path.join(
+                os.path.dirname(scene_path),
+                ".thumbnail", os.path.basename(scene_path)
+            )
+            thumbnail_file = maya_utils.take_snapshot(thumbnail_file)
+            self._task.set_thumbnail(thumbnail_file)
+        return super(MayaSupaSaveClientAction, self).run(button)
 
 
 class SetStatusToWipAction(SmksAction):
@@ -808,6 +826,74 @@ class SetStatusToWipAction(SmksAction):
         if button == self.CANCEL:
             return
         self._context.status.set(self.root().project().admin.task_statuses.work_in_progress.get().upper())
+
+
+class SanityChecksAction(SmksAction):
+    ICON = "report"
+    _context = flow.Parent()
+    _work = flow.Parent(2)
+    _task = flow.Parent(4)
+
+    def __init__(self, parent, name):
+        super(SanityChecksAction, self).__init__(parent, name)
+        self.maya_window = None
+        self.to_check = None
+        self.set_list = None
+        self.sanity_ui = None
+
+    def reset(self):
+        self.set_list.delete_all_list()
+        self.sanity_ui.reset()
+
+    def check(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        with utils.temporary_context():
+            self.sanity_ui.check()
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
+        from smks_studio.flow.common.action import sanity_check_model as SCModel
+        from smks_studio.flow.common.action import sanity_check_view as SCView
+
+        self.maya_window = find_main_window()
+        self.to_check = SCModel.filtered_check_list(self._work.get_sanity_check())
+        self.set_list = SCModel.SetList(self._work.mandatory_sets(),
+                                        self._work.optional_sets(),
+                                        self._work.root_group(),
+                                        self._task.inputs.mapped_items(),
+                                        self._work.get_task().name())
+
+        self.sanity_ui = SCView.SanityUI(self.to_check, self.set_list, self.maya_window)
+        self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
+        self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
+        self.sanity_ui.run_checks.clicked.connect(self.check)
+        self.sanity_ui.reset_checks.clicked.connect(self.reset)
+
+        self.sanity_ui.refresh_log()
+        self.sanity_ui.show()
+
+
+class ShapeRenamer(SmksAction):
+    ICON = "shaper"
+
+    def run(self, button):
+        import sys
+        script_path = "T:/TOOLZ/SCRIPT/Maya/MAYA_2022/shapes_renamer/_script/"
+        sys.path.append(script_path)
+
+        import shapes_renamer_V01
+        shapes_renamer_V01.shapes_renamer()
+
+
+class AnimShaderMaker(SmksAction):
+
+    def run(self, button):
+        import sys
+        script_path = r"T:\TOOLZ\SCRIPT\Maya\MAYA_2022\anim_shader_maker\script"
+        sys.path.append(script_path)
+
+        import anim_shader_maker_V03
+        anim_shader_maker_V03.anim_shader_maker()
 
 
 class SanityChecksShadingAction(SmksAction):
@@ -841,7 +927,6 @@ class SanityChecksFacialAction(SmksAction):
 
 
 class SanityChecksModAction(SmksAction):
-    ICON = "safety_helmet"
     _context = flow.Parent()
 
     def run(self, button):
@@ -862,17 +947,171 @@ class UpdateInputsAction(SmksAction):
         return True
 
     def run(self, button):
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         import logging
 
         if button == self.CANCEL:
             return
 
         logger = logging.getLogger("kabaret.smks_studio.maya")
+        asset_actor_inputs = {}
+        inputs = self._task.inputs
+        for ipt in inputs.mapped_items():
+            if isinstance(ipt, AssetActorInput):
+                asset_actor_inputs[ipt.name()] = ipt.actor.get_actor_type()
+        self._work.pre_build_work()
+        for ipt in inputs.mapped_items():
+            if isinstance(ipt, AssetActorInput):
+                actor_type = asset_actor_inputs.get(ipt.name())
+                if not actor_type:
+                    continue
+                ipt.actor.set_actor_type(actor_type)
 
-        self._task.inputs.update_from_casting()
         self._work.update(only_missing=True)
 
         logger.info("Update Ended")
+
+
+class ExportToPainterAction(SmksAction):
+    """
+    Convert the selection to fbx format and create a Substance Painter project with it.
+    """
+
+    ICON = "substance_painter"
+    _context = flow.Parent()
+    _work = flow.Parent(2)
+
+    def __init__(self, parent, name):
+        super().__init__(self, name)
+
+        self.task = None
+        self.asset = None
+        self.texturing = None
+        self.texture_work = None
+        self.edit_action = None
+        self.root_path = None
+        self.export_path = None
+        self.path_to_fbx = None
+        self.painter_plugin_path = None
+
+    @classmethod
+    def get_object_selection(cls):
+        import maya.cmds as cmds
+
+        base_selection = set(cmds.ls(selection=True, long=True))
+        intermediates = cmds.listRelatives(
+            base_selection, allDescendents=True, shapes=True, path=True
+        )
+        intermediates = set(cmds.ls(intermediates, intermediateObjects=True))
+        filter_intermediates = base_selection - intermediates
+
+        if base_selection:
+            obj_to_export = []
+            obj_to_raise = []
+            warning_message = None
+
+            for node in filter_intermediates:
+                transform_list = set()
+                node_full_path = cmds.listRelatives(
+                    node, allDescendents=True, type='mesh', fullPath=True
+                    ) or []
+
+                if not node_full_path:
+                    item_shape = cmds.listRelatives(node, shapes=True, fullPath=True) or []
+                    obj_to_raise.append(item_shape[0] if item_shape else node)
+
+                for item in node_full_path:
+                    transform = cmds.listRelatives(item, parent=True, fullPath=True)
+                    transform_list.update(transform)
+
+                for transform in list(transform_list):
+                    shape = cmds.listRelatives(transform, shapes=True, fullPath=True)[0]
+                    obj_to_export.append(shape)
+
+            if not obj_to_export:
+                # Stops the script and return a RuntimeError.
+                cmds.error("No object of type 'mesh' found.\n"
+                           "Please, select valid objects !")
+            elif obj_to_raise:
+                # Allow the script to continue and trigger a warning dialog.
+                warning_message = "The following object{s} couldn't have been exported :\n\n" \
+                                  "{obj_list}".format(
+                                    s="" if len(obj_to_raise) < 2 else "s",
+                                    obj_list=" - " + "\n - ".join(obj_to_raise))
+
+                cmds.select(obj_to_export, replace=True)
+
+            return base_selection, warning_message
+
+        else:
+            cmds.error("Nothing selected.\nPlease, select at least one object.")
+
+    def export_selection_to_fbx(self):
+        import maya.cmds as cmds
+        import maya.mel as mel
+
+        cmds.loadPlugin('fbxmaya.mll')
+        mel.eval('FBXExport -f "{}" -s'.format(self.path_to_fbx))
+        print("Object exported successfully at '{}' !".format(self.export_path))
+
+    def generate_painter_project(self):
+        import subprocess
+        import time
+        from ..dcc_scripts import substance_painter
+
+        environ = os.environ.copy()
+        environ["SMKS_TEXTURING_PATH"] = self.texture_work.file_path()
+        environ["SUBSTANCE_PAINTER_PLUGINS_PATH"] = os.path.dirname(substance_painter.__file__)
+
+        process = subprocess.Popen([
+            self.edit_action, "--split-by-udim", "--mesh", self.path_to_fbx
+        ], env=environ)
+        print("Substance Painter project created successfully !")
+        print("Opening project...")
+
+        time.sleep(2)
+        if process.poll() is not None:
+            print("The program ended with code", process.poll())
+        else:
+            self.texture_work.file.do_publish("", True)
+
+    def run(self, button):
+        import maya.cmds as cmds
+        from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
+
+        self.task = self._work.get_task()
+        self.asset = self.task.get_asset()
+        self.texturing = self.asset.get_task_of_type(TexturingTask, create=True)
+        self.texture_work = self.texturing.get_default_work(create=True)
+        self.edit_action = self.texture_work.edit._get_executable("")
+
+        self.root_path = os.path.expanduser("~")
+        self.export_path = "{root_path}/{asset_name}/{task_name}/".format(
+            root_path=self.root_path,
+            asset_name=self.asset.name(),
+            task_name=self.task.name()
+        )
+        self.path_to_fbx = "{export_path}/{asset_name}_{task_name}.fbx".format(
+            export_path=self.export_path,
+            asset_name=self.asset.name(),
+            task_name=self.task.name()
+        )
+        self.painter_plugin_path = "{}/Adobe/Adobe Substance 3D Painter/python/plugins/" \
+                                   "save_painter_project.py".format(self.root_path)
+
+        os.makedirs(self.export_path, exist_ok=True)
+
+        base_selection, warning_message = self.get_object_selection()
+        self.export_selection_to_fbx()
+        # self.generate_painter_plugin()
+        self.generate_painter_project()
+
+        if warning_message:
+            cmds.confirmDialog(title='Warning !', message=warning_message, button=['Ok'],
+                               defaultButton='Ok', icon='warning')
+
+        # Select back the originally selected items.
+        cmds.select(base_selection, replace=True)
 
 
 class MayaContext(SmksObject):
@@ -886,7 +1125,10 @@ class MayaContext(SmksObject):
     # init_settings = flow.Child(InitMayaSettings)
     library = flow.Child(MayaLibraryView).ui(hidden=True)
     # open_library = flow.Child(OpenLibraryBrowserAction)
-    supa_save = flow.Child(MayaSupaSaveClientAction)
+
+    with flow.group("Publish"):
+        sanity_checks = flow.Child(SanityChecksAction)
+        supa_save = flow.Child(MayaSupaSaveClientAction)
 
     def get_child_relative_oid(self, relation):
         if relation is MayaContext.status:
@@ -917,7 +1159,19 @@ class MayaContext(SmksObject):
         """
         return True, "No Sanity Check"
 
+    def on_maya_save(self):
+        """
+        Called before maya save
+        """
+        try:
+            self._parent.on_maya_save()
+        except AttributeError:
+            pass
+
     def on_maya_load(self):
+        """
+        Called after maya is opened
+        """
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         work = self.get_work()
@@ -933,7 +1187,6 @@ class MayaContext(SmksObject):
                 maya_utils.open_scene(file_path, loadReferenceDepth="topOnly")
             else:
                 maya_utils.open_scene(file_path)
-
 
         try:
             self._parent.on_maya_load()
@@ -955,7 +1208,9 @@ class MayaContext(SmksObject):
 
 
 class MayaWorkContext(MayaContext):
-    update_inputs = flow.Child(UpdateInputsAction)
+
+    with flow.group("Inputs"):
+        update_inputs = flow.Child(UpdateInputsAction)
 
 
 class AddToSelectionSetAction(SmksAction):
@@ -1021,15 +1276,34 @@ class AddSubstanceOutputAction(AddToSelectionSetAction):
             pass
 
     def find_available_set_name(self, prefix, start_index):
-        from smks_studio.flow.burrow.project.asset.mod import MayaSubstanceAlembic
+        from smks_studio.flow.burrow.project.asset.mod import MayaSubstanceFBX
         from smks_studio.flow.common.dcc_scripts.maya import utils
         index = start_index
-        set_name = "{}{}{}".format(prefix, start_index, MayaSubstanceAlembic.SET_SUFFIX)
+        set_name = "{}{}{}".format(prefix, start_index, MayaSubstanceFBX.SET_SUFFIX)
         if utils.cmds.objExists(set_name):
             index += 1
             return self.find_available_set_name(prefix, index)
         else:
             return set_name
+
+class RemoveFromSetAction(SmksAction):
+    ICON = 'selection_set_remove'
+
+    _scene = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if self.get_selection_set_name():
+            _do_remove_selection_from_set(self.get_selection_set_name())
+        else:
+            self.message.set("This asset is not bakable")
+            return self.get_result(close=False)
+        return self.get_result(close=True)
+
+    def get_selection_set_name(self):
+        raise NotImplementedError()
 
 
 class AddToBakeOutputAction(AddToSelectionSetAction):
@@ -1061,24 +1335,14 @@ class AddToAdditionalAnimOutputAction(AddToSelectionSetAction):
         return AdditionalAnimOutput.SET_NAME
 
 
-class RemoveFromSetAction(SmksAction):
-    ICON = 'selection_set_remove'
-
-    _scene = flow.Parent(2)
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        if self.get_selection_set_name():
-            _do_remove_selection_from_set(self.get_selection_set_name())
-        else:
-            self.message.set("This asset is not bakable")
-            return self.get_result(close=False)
-        return self.get_result(close=True)
-
+class AddToGPUControllerOutputAction(AddToSelectionSetAction):
     def get_selection_set_name(self):
-        raise NotImplementedError()
+        return self._scene.asset.get_gpu_controller_set_name()
+
+
+class RemoveFromGPUControllerOutputAction(AddToSelectionSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_gpu_controller_set_name()
 
 
 class RemoveFromAdditionalAnimOutputAction(RemoveFromSetAction):

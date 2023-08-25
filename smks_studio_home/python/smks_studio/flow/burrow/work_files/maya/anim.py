@@ -3,6 +3,7 @@ import os
 
 from kabaret import flow
 from smks_kabaret.flow import indexed_relation, SmksRelative, SmksAction
+from smks_kabaret.utils import copy_child
 from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.burrow.products.maya import local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
@@ -321,20 +322,65 @@ class AnimAssemblyController(controller.KabaretAssemblyController):
     }
 
 
+class CreateTexturePreviewAction(SmksAction):
+
+    ICON = "image"
+
+    def run(self, button):
+        import sys
+        from importlib import reload
+
+        script_path = r"T:\TOOLZ\SCRIPT\Maya\MAYA_2022\create_textures_preview\script"
+        sys.path.append(script_path)
+
+        do_reload = "create_textures_preview_V01" in sys.modules
+
+        import create_textures_preview_V01
+        if do_reload:
+            reload(create_textures_preview_V01)
+
+
+class ReloadAllGPUCacheAction(SmksAction):
+
+    ICON = "update"
+
+    def run(self, button):
+        import sys
+        from importlib import reload
+
+        script_path = r"T:\TOOLZ\SCRIPT\Maya\MAYA_2022\reload_all_gpuCache\_script"
+        sys.path.append(script_path)
+
+        do_reload = "reload_all_gpuCache_V01" in sys.modules
+
+        import reload_all_gpuCache_V01
+        if do_reload:
+            reload(reload_all_gpuCache_V01)
+
+
 class BaseMayaContextTools(MayaWorkContext):
     ICON = 'maya_tools'
 
-    update_maya_range = flow.Child(UpdateRangeClientAction)
-    save_pipe_range = flow.Child(SaveRangeClientAction)
-    playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label="Supa Blast Manager")
-    save_casting = flow.Child(SynchronizeCasting)
-    actors_manager = flow.Child(ShowActorsManager)
+    with flow.group("Anim"):
+        playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label="Supa Blast Manager")
+
+    with flow.group("Inputs"):
+        actors_manager = flow.Child(ShowActorsManager)
     # update_cameras = flow.Child(UpdateCamerasAction)
     # update_sounds = flow.Child(UpdateSoundsAction)
     # fix_refs_path = flow.Child(FixRefPathsAction)
     # import_board = flow.Child(ImportStoryboardAction)
     # import_previz = flow.Child(ImportPrevizAction)
-    edit_shot = flow.Child(ShowMayaEditShotAction)
+
+    with flow.group("Pipe"):
+        edit_shot = flow.Child(ShowMayaEditShotAction)
+        update_maya_range = flow.Child(UpdateRangeClientAction)
+        save_pipe_range = flow.Child(SaveRangeClientAction)
+        save_casting = flow.Child(SynchronizeCasting)
+
+    with flow.group("Tools"):
+        create_texture_previews = flow.Child(CreateTexturePreviewAction)
+        reload_all_gpu = flow.Child(ReloadAllGPUCacheAction)
 
     def on_maya_load(self):
         """
@@ -708,11 +754,16 @@ class BaseMayaAnimWork(MayaWork):
 
 
 class MayaAnimContext(BaseMayaContextTools):
-    supa_save = indexed_relation(flow.Child(AnimSupaSave), 6)
-    add_to_additional = flow.Child(AddToAdditionalAnimOutputAction)
-    remove_from_additional = flow.Child(RemoveFromAdditionalAnimOutputAction)
+
+    with flow.group("Publish"):
+        supa_save = copy_child(BaseMayaContextTools.supa_save, AnimSupaSave)
+
+    with flow.group("Outputs"):
+        add_to_additional = flow.Child(AddToAdditionalAnimOutputAction)
+        remove_from_additional = flow.Child(RemoveFromAdditionalAnimOutputAction)
 
     def on_maya_save(self):
+        super(MayaAnimContext, self).on_maya_save()
         self.get_work().update_sets_inputs_casting_from_scene()
         self.get_work().update_actors_types_from_scene()
 

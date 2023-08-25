@@ -173,7 +173,7 @@ class Dispatcher(SmksObject):
         destination_folder = render_folder.ensure_version_exists(previous, in_repo=True)
         return destination_folder, previous
 
-    def get_versioned_path(self, render_folder, version):
+    def get_versioned_path(self, render_folder, version, message=""):
         """
         Return the path of the version, if version is empty, create a new version
         and return the path this new version
@@ -196,7 +196,9 @@ class Dispatcher(SmksObject):
         else:
             actual_version = render_folder.compute_new_version()
 
-        destination_folder = render_folder.ensure_version_exists(actual_version, in_repo=True)
+        destination_folder = render_folder.ensure_version_exists(
+            actual_version, in_repo=True, message=message
+        )
         return destination_folder, actual_version
 
     def submit_vray_job(

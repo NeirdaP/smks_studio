@@ -444,7 +444,7 @@ class VersioningSystem(smks_flow.SmksObject):
         return '%s%03d' % (prefix, last + 1)
 
     def get_direct_read_path(
-        self, file, revision_path=False, in_repo=True, ensure_valid=False, version=""
+        self, file, revision_path=False, in_repo=True, ensure_version=False, version=""
     ):
         """
         return the read path of the file
@@ -452,7 +452,7 @@ class VersioningSystem(smks_flow.SmksObject):
         :param revision_path: if True, should return the revision path rather than the version symlink
         :param in_repo: if True, return the repo path, especially for RVS, it returns the real
         physical path which is faster to read because it does go through the FUSE system
-        :param ensure_valid: In current supa systems, read version is named "VALID", if ensure_valid
+        :param ensure_version: In current supa systems, read version is named "VALID", if ensure_version
         is True, ensure to get "VALID" version and if not exists it raise an error, otherwise it
         returns the last available version
         :param str version: get the path for the specified version, if empty or None,
@@ -464,8 +464,8 @@ class VersioningSystem(smks_flow.SmksObject):
         else:
             path = self.get_path(file, version=version, in_repo=in_repo)
         if not path or not os.path.exists(path):
-            if ensure_valid:
-                raise RuntimeError("Cannot find any \"VALID\" version of {}".format(file))
+            if ensure_version:
+                raise RuntimeError("Cannot find any \"{}\" version of {}".format(version, file))
             path = self.get_path(file, version=self.get_head_version(), in_repo=in_repo)
         return path
 
@@ -757,6 +757,7 @@ class ToggleRevisions(flow.Action):
         self._history._show_revisions = not self._history._show_revisions
         self._history.refresh_cache()
         self._history.touch()
+        return self.get_result(refresh=True)
 
     def _fill_ui(self, ui):
         ui["label"] = "Show Revisions" if not self._history._show_revisions else "Hide Revisions"
@@ -781,14 +782,6 @@ class FileHistory(flow.DynamicMap):
     def columns(self):
         return ['Time', 'Versions', 'Owner', 'Message']
 
-    def drop_children(self):
-        for name in self._entries.keys():
-            try:
-                self._mng.destroy_child(name)
-            except flow.MissingChildError:
-                # was not yet instantiated, nothing to destroy
-                pass
-
     def get_valid_version_history_entry(self):
         """
         Gets the valid VersionHistoryEntry
@@ -805,17 +798,14 @@ class FileHistory(flow.DynamicMap):
         '''
         Remove all Objects from the Map.
         '''
-        if self._entries:
-            self.drop_children()
-            self._entries = OrderedDict()
+        self._entries = OrderedDict()
 
     def refresh_cache(self):
-        self.clear_cache()
-
         if not self._vs_system.is_versioned(self._file):
             return
 
         rows = self._vs_system.get_history(self._file, with_revisions=self._show_revisions)
+        self._entries = dict()
 
         for index, row in enumerate(rows):
             entry_name = 'H_%04d' % index
@@ -1002,6 +992,7 @@ class StealWorkAction(VersioningAction):
 
         self._file.touch()
         self._file._mng.parent.touch()
+        return self.get_result(refresh=True)
 
 
 class TrashWorkAction(VersioningAction):
@@ -1055,6 +1046,8 @@ class TrashWorkAction(VersioningAction):
             return self.get_result(close=False)
 
         self._file.touch()
+        self._file._mng.parent.touch()
+        return self.get_result(refresh=True)
 
 
 class OpenHistoryAction(VersioningAction):
@@ -1128,6 +1121,8 @@ class PublishWorkAction(VersioningAction):
         if not ok:
             self.set_error_message('Sorry, you cannot publish this.\n%s' % why)
             return [self._CANCEL_BUTTON]
+        else:
+            self.set_error_message("")
 
         return super(PublishWorkAction, self).get_buttons()
 
@@ -1348,6 +1343,8 @@ class PublishAll(smks_flow.SmksAction):
         if not can_publish:
             self.set_error_message('Sorry, you cannot publish this.<br/>%s' % '<br/>'.join(messages))
             return [PublishWorkAction.CANCEL]
+        else:
+            self.set_error_message("")
         self.message.set("Publish:")
         return [PublishWorkAction.CANCEL, PublishWorkAction.OK]
 
@@ -1356,11 +1353,16 @@ class PublishAll(smks_flow.SmksAction):
             return
         self.update_targets()
 
-        result = {}
+        result = self.get_result(refresh=True)
         for file in self._files_to_publish:
             if not file.can_publish()[0]:
                 continue
-            sub_result = file.do_publish(self.publish_message.get(), self.validate.get())
+            try:
+                sub_result = file.do_publish(self.publish_message.get(), self.validate.get(), allow_hooks=True)
+            except TypeError as e:
+                if "argument" not in str(e):  # handle case where allow_hooks is not a valid arguments
+                    raise
+                sub_result = file.do_publish(self.publish_message.get(), self.validate.get())
             if sub_result:
                 for key, value in sub_result.items():
                     if value is not None:
@@ -1368,7 +1370,6 @@ class PublishAll(smks_flow.SmksAction):
             file.touch()
 
         self.apply_status()
-
         return result
 
     def get_task(self):
@@ -1703,9 +1704,9 @@ class Versionable(smks_flow.SmksObject):
                                                                                revision_path=revision_path,
                                                                                in_repo=in_repo)
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_valid=False, version=""):
+    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_version=False, version=""):
         vs_system = self.root().project().versioning_system()
-        return vs_system.get_direct_read_path(self, revision_path, in_repo, ensure_valid, version=version)
+        return vs_system.get_direct_read_path(self, revision_path, in_repo, ensure_version, version=version)
 
     def get_valid_versions(self):
         """
@@ -1729,6 +1730,15 @@ class Versionable(smks_flow.SmksObject):
         valid_version = vs_system.get_valid_version()
         valid_revision = vs_system.get_version_revision(self, valid_version)
         return vs_system.get_revision_entry(self, valid_revision)
+
+    def get_version_entry(self, version):
+        """
+        return revision info
+        :return: tuple (id: variant, timestamp: str, author: str, message: str, versions: list, path: str)
+        """
+        vs_system = self.root().project().versioning_system()
+        revision = vs_system.get_version_revision(self, version)
+        return vs_system.get_revision_entry(self, revision)
 
     def get_lock_info(self):
         vs_system = self.root().project().versioning_system()

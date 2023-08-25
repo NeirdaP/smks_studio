@@ -20,6 +20,9 @@ from smks_studio.flow.common.jobs.local_job import (
     PythonLocalJob,
     SingleRunningJobs,
 )
+
+from smks_kabaret import flow as smks_flow
+
 from smks_studio.utils.flow_utils import ActionMirror
 
 
@@ -88,7 +91,7 @@ class GenerateProductAction(SmksAction):
                 "The file %s already exists" % path, "Override it ?"
             )
             return [self.CANCEL, self.FORCE]
-        self.message.set("Initialize %r" % path)
+        self.message.set("Initialize {}".format(path))
         return [self.CANCEL, self.OK]
 
     def run(self, button):
@@ -195,6 +198,21 @@ class ChangeTypeAction(flow.Action):
         self._map.touch()
 
 
+class OpenLastJobLogAction(SmksAction):
+
+    _product = flow.Parent()
+
+    def run(self, button):
+        try:
+            job_name = self._product.make_product_jobs.mapped_names()[-1]
+        except IndexError:
+            pass
+        else:
+            return self.get_result(
+                next_action=self._product.make_product_jobs.get_mapped(job_name).open_log.oid()
+            )
+
+
 class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     # defines when this product should be handled in a build, a higher value makes it handled later
     INGEST_PRIORITY = 100
@@ -207,15 +225,27 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     basename = flow.Param("").ui(hidden=True).watched()
     main_source = SmksConnection(flow.Object)
     file = flow.Child(Versionable).injectable(inherit_default=False).ui(expanded=True)
-    validate_last_version = SmksRelative(default_type=flow.Action)
+    edit = SmksRelative(default_type=flow.Action).ui(hidden=True)  # Hidden for non-contextual menu
+
     generate_action = flow.Child(GenerateProductAction)
-    copy_read_path = flow.Child(CopyReadPath)
+
+    with flow.group("File"):
+        explore = smks_flow.SmksRelative(default_type=flow.Action)
+        inject_file = smks_flow.SmksRelative(default_type=flow.Action)
+        copy_read_path = flow.Child(CopyReadPath)
+
+    with flow.group("Versioning"):
+        validate_last_version = smks_flow.SmksRelative(default_type=flow.Action)
+        steal_work = smks_flow.SmksRelative(default_type=flow.Action)
+        open_history = smks_flow.SmksRelative(default_type=flow.Action)
+        trash_work = smks_flow.SmksRelative(default_type=flow.Action)
 
     with flow.group("More Actions"):
         remove_product = flow.Child(RemoveProductAction)
-        change_type = flow.Child(ChangeTypeAction)
+        change_type = flow.Child(ChangeTypeAction).ui(hidden=True)
 
     with flow.group("Pipe Stuff"):
+        open_last_log = flow.Child(OpenLastJobLogAction)
         make_product_jobs = flow.Child(MakeProductJobs)
 
     def __init__(self, parent, name):
@@ -229,8 +259,25 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
             pass
 
     def get_child_relative_oid(self, relation):
-        if relation is BaseProduct.validate_last_version:
+        if relation is BaseProduct.edit:
+            edit_action = self.file.get_edit_action()
+            return edit_action.oid() if edit_action else None
+        elif relation is BaseProduct.validate_last_version:
             return self.file.validate_last_version.oid()
+        elif relation is BaseProduct.steal_work:
+            return self.file.steal_work.oid()
+        elif relation is BaseProduct.open_history:
+            return self.file.open_history.oid()
+        elif relation is BaseProduct.trash_work:
+            return self.file.trash_work.oid()
+        elif relation is BaseProduct.explore:
+            return self.file.explore.oid()
+        elif relation is BaseProduct.inject_file:
+            try:
+                return self.file.inject_file.oid()
+            except AttributeError:
+                return None
+        return super(BaseProduct, self).get_child_relative_oid(relation)
 
     @classmethod
     def type_name(cls):
@@ -244,7 +291,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     def path(self):
         return self._products.path()
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_valid=False, version=""):
+    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_version=False, version=""):
         """
         return path to use when using the product for reading (usage only and no writing).
         It returns the "VALID" version
@@ -253,7 +300,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         :param in_repo: this parameter is actually relevant only for Reversion system which
         has a mirrored folder which is connected to the actual repo (it is faster to read from the
         actual repo)
-        :param ensure_valid: In current supa systems, read version is named "VALID", if ensure_valid
+        :param ensure_version: In current supa systems, read version is named "VALID", if ensure_version
         is True, ensure to get "VALID" version and if not exists it raise an error, otherwise it
         returns the last available version
         :rtype: str
@@ -268,6 +315,13 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
     def get_version_path(self, version, in_repo=True):
         return self.file.get_version_path(version, in_repo=in_repo)
+
+    def get_version_entry(self, version):
+        """
+        return revision info
+        :return: tuple (id: variant, timestamp: str, author: str, message: str, versions: list, path: str)
+        """
+        return self.file.get_version_entry(version)
 
     def get_valid_versions(self):
         return self.file.get_valid_versions()
@@ -483,18 +537,45 @@ class Product(BaseProduct):
             return File
         return super(Product, self)._injection_provider(slot_name, default_type)
 
-    def _apply_hooks(self, job, worker):
+    def get_entity(self):
+        return self.get_task().get_entity()
+
+    def _apply_hooks(self, when=None, **kwargs):
         """
         Apply custom hooks from common resources
+        :param str when: the step when the hook should be executed, see WhenToExecuteChoice
         """
-        for hook in self.root().project().common_resources.hook_scripts.get_hooks(self):
-            worker.message("Applying Hook {}".format(hook.path()))
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+
+        if not when:
+            when = WhenToExecuteChoice.OPEN
+        for hook in self.root().project().common_resources.hook_scripts.get_hooks(self, when):
+            self.logger.debug("Applying Hook {}".format(hook.path()))
             try:
-                hook.apply(self, task=self.get_task(), asset=self.get_asset())
+                hook.apply(
+                    self, task=self.get_task(), asset=self.get_entity(), entity=self.get_entity(),
+                    **kwargs
+                )
             except Exception:
                 import traceback
-                worker.warning("Execution of Hook {} failed !".format(hook.name()))
-                worker.message(traceback.format_exc())
+                self.logger.warning("Execution of Hook {} failed !".format(hook.name()))
+                self.logger.debug(traceback.format_exc())
+
+    def _apply_init_hooks(self, **kwargs):
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+        self._apply_hooks(WhenToExecuteChoice.INIT, **kwargs)
+
+    def _apply_open_hooks(self, **kwargs):
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+        self._apply_hooks(WhenToExecuteChoice.OPEN, **kwargs)
+
+    def _apply_save_hooks(self, **kwargs):
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+        self._apply_hooks(WhenToExecuteChoice.SAVE, **kwargs)
+
+    def _apply_publish_hooks(self, **kwargs):
+        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
+        self._apply_hooks(WhenToExecuteChoice.PUBLISH, **kwargs)
 
 
 class ExploreProductAction(ExploreEditAction):
@@ -660,18 +741,25 @@ class Products(SmksMap, FolderMixin):
         like add method but without name process or other shits
         """
         try:
-            new_entry = super(Products, self).add(
-                basename.replace("-", "_"), object_type
-            )
-        except (ValueError, TypeError) as e:
-            print(e)
             return self.get_mapped(basename.replace("-", "_"))
+        except flow.MappedNameError:
+            pass
+
+        new_entry = super(Products, self).add(
+            basename.replace("-", "_"), object_type
+        )
+
         new_entry.basename.set(basename)
         new_entry.file._basename.set(new_entry.basename.get())
         return new_entry
 
     def _fill_row_style(self, style, item, row):
+        from smks_studio.utils.color import WARNING_DARK_COLOR
+
         item.file._fill_ui(style)
+        if not any(isinstance(item, product_type) for product_type in self._task.available_product_types()):
+            style["background_color"] = WARNING_DARK_COLOR
+            style["icon"] = ('icons.status', "WARN")
 
     def get_product_of_type(self, product_type, create=False, strict=False):
         for item in self.mapped_items():
@@ -685,13 +773,4 @@ class Products(SmksMap, FolderMixin):
             return self.add("", product_type)
         return None
 
-    def mapped_names(self, page_num=0, page_size=None):
-        names = super(Products, self).mapped_names(page_num, page_size)
-        filtered = list()
-        for name in names:
-            object_type = self._get_mapped_item_type(name)
-            if object_type in self._task.available_product_types():
-                filtered.append(name)
-
-        return filtered
 

@@ -21,11 +21,15 @@ def __main__(job_plugin, *args):
         return
 
     smks_path = __file__.rsplit("smks_studio", 1)[0]
+    try:
+        smks_path = job.GetJobPluginInfoKeyValue("SmksPythonPath")
+    except Exception as e:
+        print(e)
 
     python_env = os.environ.copy()
     python_env["PYTHONPATH"] = smks_path
     cluster_args = job_plugin.GetPluginInfoEntryWithDefault(
-        "KabaretClusterArgs", '["192.168.1.215", "6379", "SMKS", "0"]'
+        "KabaretClusterArgs", '["", "", "", ""]'
     )
     cluster_args = json.loads(cluster_args)
 
@@ -46,4 +50,9 @@ def __main__(job_plugin, *args):
         "smks_studio.bash.execute_flow_method",
         end_callback, json.dumps([job.JobId])
     ]
-    subprocess.check_call(args, env=python_env, cwd=os.path.expanduser("~"))
+
+    try:
+        subprocess.check_call(args, env=python_env, cwd=os.path.expanduser("~"))
+    except Exception as e:
+        print(e)
+        job_plugin.LogWarning(str(e))

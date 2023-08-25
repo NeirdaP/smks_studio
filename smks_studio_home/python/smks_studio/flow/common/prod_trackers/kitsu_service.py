@@ -601,6 +601,8 @@ class KitsuService(KabaretSession):
             except Exception as e:
                 if "Could not create project" in str(e):
                     continue
+                elif "No module named" in str(e):
+                    continue
                 else:
                     raise Exception(e)
             try:

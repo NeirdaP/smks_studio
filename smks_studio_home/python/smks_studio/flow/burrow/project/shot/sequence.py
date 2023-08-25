@@ -250,7 +250,7 @@ class Sequence(Entity):
     status = flow.Child(ShotStatus).ui(hidden=True)
 
     casting = flow.Child(ShotCasting).ui(show_filter=True)
-    tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
+    tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=100, expanded=True)
     shots = flow.Child(Shots).ui(expanded=True, default_height=300)
 
     explore = flow.Child(ExploreEditAction)

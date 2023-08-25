@@ -3,25 +3,29 @@
 # """
 import logging
 import os
+import threading
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_kabaret.flow import indexed_relation
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import AddToModOutputAction, RemoveFromModOutputAction, \
-    SanityChecksModAction, AddSubstanceOutputAction, RemoveFromSmoothedModOutput
+    SanityChecksModAction, AddSubstanceOutputAction, RemoveFromSmoothedModOutput, ExportToPainterAction, ShapeRenamer
 from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext
+from smks_studio.flow.common.dispatcher.submit.maya_submit import SubmitMayaRenderAction, MayaRenderSubmitGroup
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
-from .asset_task import AssetProductTask, AssetInputs
+from .asset_task import AssetProductTask, AssetInputs, AssetDispatcherTask
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_kabaret.values.choices import SmksMultiChoice
+from .turn.turn import CreateTurnAction
+from ...work_files.shading import MayaRenderSetChoice
 
 
 class ModProduct(MayaProduct):
@@ -279,15 +283,19 @@ class MayaModAlembic(MayaAlembicBaked):
         bksn_set_name = self._asset.get_bksn_set_name()
         mod_output_set_name = self.get_export_set_name()
         objects = maya_utils.list_set_content(bksn_set_name) + \
-            maya_utils.list_set_content(mod_output_set_name)
+                  maya_utils.list_set_content(mod_output_set_name)
         return objects
 
     def get_export_set_name(self):
         return self.get_asset().get_mod_output_set_name()
 
 
-class MayaSmoothedModAlembic(MayaModAlembic):
+class MayaSmoothedModFBX(MayaModAlembic):
     TYPENAME = "SmoothedModOutput"
+
+    def _injection_provider(self, slot_name, default_type):
+        from smks_studio.flow.common.file.fbx import FBXScene
+        return FBXScene
 
     def pre_configure_scene(self, job, worker):
         super().pre_configure_scene(job, worker)
@@ -307,8 +315,21 @@ class MayaSmoothedModAlembic(MayaModAlembic):
                 c=1, kb=1, ksb=1, khe=1, kt=1, kmb=1, suv=1, peh=0, sl=1, dpe=1,
                 ps=0.1, ro=1, ch=1)
 
+    def export(self):
+        import maya.cmds as cmds
+        import maya.mel as mel
 
-class MayaSubstanceAlembic(MayaSmoothedModAlembic):
+        cmds.loadPlugin("fbxmaya.dll", quiet=True)
+
+        objects = self.get_objects_to_export()
+        product_file = self.file.path().replace("\\", "/")
+
+        if objects:
+            cmds.select(objects, replace=True)
+            mel.eval('FBXExport -f "{}" -s'.format(product_file))
+
+
+class MayaSubstanceFBX(MayaSmoothedModFBX):
     TYPENAME = "SubstanceOutput"
     SET_SUFFIX = "_substance_output"
 
@@ -342,7 +363,7 @@ class UpdateInputsAction(SmksAction):
 class SubstanceOutputChoices(SmksMultiChoice):
     def unfiltered_choices(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        choices = maya_utils.ls("*{}".format(MayaSubstanceAlembic.SET_SUFFIX), type="objectSet")
+        choices = maya_utils.ls("*{}".format(MayaSubstanceFBX.SET_SUFFIX), type="objectSet")
         return choices
 
 
@@ -361,11 +382,11 @@ class ExportSubstanceOutputsAction(SmksAction):
             return
         maya_utils.cmds.undoInfo(openChunk=True)
         for selection_set_name in self.substance_outputs.get():
-            output_name = selection_set_name[:-len(MayaSubstanceAlembic.SET_SUFFIX)]
+            output_name = selection_set_name[:-len(MayaSubstanceFBX.SET_SUFFIX)]
             if outputs.has_mapped_name(output_name):
                 output = outputs.get_mapped(output_name)
             else:
-                output = outputs.add(output_name, object_type=MayaSubstanceAlembic)
+                output = outputs.add(output_name, object_type=MayaSubstanceFBX)
             output.selection_set_name.set(selection_set_name)
             output.file.add_to_versioning()
             output.apply_smooth()
@@ -376,11 +397,31 @@ class ExportSubstanceOutputsAction(SmksAction):
 
 
 class MayaModContext(MayaWorkContext):
-    add_to_mod_output = flow.Child(AddToModOutputAction)
-    remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
-    add_substance_output = flow.Child(AddSubstanceOutputAction)
-    export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
-    sanity_checks_mod = flow.Child(SanityChecksModAction)
+    export_to_painter = flow.Child(ExportToPainterAction)
+
+    with flow.group("Outputs"):
+        add_to_mod_output = flow.Child(AddToModOutputAction)
+        remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
+        add_substance_output = flow.Child(AddSubstanceOutputAction)
+        export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
+    # submit_group = flow.Child(MayaTurnRenderSubmitGroup).ui(hidden=True)
+    # submit = SmksRelative(default_type=flow.Action)
+
+    with flow.group("Turn"):
+        create_turn = flow.Child(CreateTurnAction)
+
+    with flow.group("Tools"):
+        sanity_checks_mod = flow.Child(SanityChecksModAction)
+        shape_renamer = flow.Child(ShapeRenamer)
+
+    # def get_child_relative_oid(self, relation):
+    #     if relation is MayaModContext.submit:
+    #         return self.submit_group.submit.oid()
+    #     return super(MayaModContext, self).get_child_relative_oid(relation)
+
+
+    def get_turn(self):
+        return self.get_task().turns.get_mapped("intern")
 
 
 class MayaModWork(MayaWork):
@@ -415,6 +456,35 @@ class MayaModWork(MayaWork):
     def get_valid_versions(self):
         return self.file.get_valid_versions()
 
+    def get_sanity_check(self):
+        """
+        List of all sanity check for Mod
+        """
+        return ["Sets Output",
+                "Sets Output Content",
+                "Homonyms",
+                "Shapes Names",
+                "Triangles",
+                "N-Gons",
+                "Stars",
+                "Intermediate Shapes",
+                # "Ghost Shapes",
+                "UVs Exists",
+                "UVs Cross UDIM",
+                "Overlapping UV"]
+
+    def mandatory_sets(self):
+        """
+        Return mandatory set name for Mod
+        """
+        return [self.asset.get_mod_output_set_name()]
+
+    def optional_sets(self):
+        """
+        Return optional set name for Mod
+        """
+        return ""#self.asset.get_substance_output_set_name()
+
 
 class ModTaskTracker(TaskTracker):
     def tracked_task_names(self):
@@ -424,12 +494,12 @@ class ModTaskTracker(TaskTracker):
         return [mod]
 
 
-class ModTask(AssetProductTask):
+class ModTask(AssetDispatcherTask):
     TYPENAME = "Mod"
     TASK_SHORT_TYPE = "MOD"
     ICON = "mod"
     task_tracker = indexed_relation(flow.Child(ModTaskTracker), 1)
-    inputs = copy_child(AssetProductTask.inputs, ModInputs)
+    inputs = copy_child(AssetDispatcherTask.inputs, ModInputs)
 
     @classmethod
     def enabled_casting_actor_types(cls):
@@ -443,9 +513,6 @@ class ModTask(AssetProductTask):
             MayaAnimActor, MayaGeoActor, MayaLayoutActor, MayaGPUActor
         ]
 
-    def get_environment_namespace(self):
-        return "Mod"
-
     def available_work_types(self):
         return [MayaModWork]
 
@@ -453,7 +520,7 @@ class ModTask(AssetProductTask):
         return MayaModWork
 
     def available_product_types(self):
-        return [MayaModAlembic, MayaSmoothedModAlembic, MayaSubstanceAlembic]
+        return [MayaModAlembic, MayaSmoothedModFBX, MayaSubstanceFBX]
 
     def get_default_product_type(self):
         return MayaModAlembic
@@ -463,5 +530,5 @@ class ModTask(AssetProductTask):
 
         if isinstance(product, MayaWork) or isinstance(product, BlenderWork):
             self.ensure_product_from_work(product, MayaModAlembic, strict=True)
-            self.ensure_product_from_work(product, MayaSmoothedModAlembic, strict=True)
+            self.ensure_product_from_work(product, MayaSmoothedModFBX, strict=True)
 

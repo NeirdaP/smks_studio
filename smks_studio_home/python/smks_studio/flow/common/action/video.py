@@ -10,12 +10,19 @@ import shutil
 import subprocess
 import tempfile
 import time
+import threading
+import subprocess
+import re
 from datetime import datetime
 
 from kabaret import flow
 from kabaret.app import resources
 
+from smks_studio.utils.file import is_image, get_ffmpeg_sequence_pattern
 from .edit_action import EditAction
+
+
+LOGGER = logging.getLogger("kabaret.smks_studio.video")
 
 
 class _Player(EditAction):
@@ -439,8 +446,12 @@ class ConvertVideo(object):
                     # like %04d
                     pattern_base = pattern.split('%', 1)[0]
                 if file.startswith(pattern_base):
-                    frame = get_frame_id(file)
-                    start = min(start, frame) if start >= 0 else frame
+                    try:
+                        frame = get_frame_id(file)
+                    except ValueError as e:
+                        print(e)
+                    else:
+                        start = min(start, frame) if start >= 0 else frame
         return start, os.path.join(source_path, pattern)
 
     @classmethod
@@ -460,7 +471,7 @@ class ConvertVideo(object):
                                    stderr=subprocess.PIPE)
         output = process.communicate()
         output = (output[0].decode('latin-1'), output[1].decode('latin-1'))
-        match = re.search("Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
+        match = re.search(r"Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
         if match:
             result["hours"] = match.group(1)
             result["minutes"] = match.group(2)
@@ -468,7 +479,7 @@ class ConvertVideo(object):
             result["mseconds"] = match.group(4)
         match = re.search("Video:(.| )+\n", output[1])
         if match:
-            match = re.search("(\d+)x(\d+),", match.group())
+            match = re.search(r"(\d+)x(\d+),", match.group())
             if match:
                 result["width"] = match.group(1)
                 result["height"] = match.group(2)
@@ -1271,7 +1282,7 @@ class ConvertVideo(object):
         cls, sequences, destination_path, output_video_format, duration=0,
         resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="",
         output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
-        output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
+        output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0, input_color="",
         double_audio=False, sounds=None, layer=None, gamma=None, supa_burnin=None, verbose=False
     ):
         """
@@ -1302,6 +1313,8 @@ class ConvertVideo(object):
           "source_start": first frame of sound to take, "source_end": last frame of sound to take)
         :param layer: in case of multi-layer images, specify which layer will be taken for the
             conversion
+        :param str input_color: if filled, force the input color space, otherwise it will be
+        determined from image metadata and extension
         :param gamma: specify gamma transformation.
             https://www.cambridgeincolour.com/tutorials/gamma-correction.htm
         :param str working_directory: if defined, it will return command line with paths relative to
@@ -1320,6 +1333,7 @@ class ConvertVideo(object):
             pass
         count = len(sequences)
         one_step = 80/count
+
         for i, sequence in enumerate(sequences):
             current_step = i*one_step
             logger.info("Downloading images {}...\nprogress:{}".format(sequence['path'], current_step))
@@ -1344,16 +1358,48 @@ class ConvertVideo(object):
             current_step = current_step + one_step/2
             logger.info("Converting color {}...\nprogress:{}".format(sequence['path'], current_step))
             file_counts = len(copied)
-            to_exr = False
+
+            to_convert = dict()
             for j, file in enumerate(copied):
-                if file.endswith(".exr") and os.path.basename(file).startswith(pattern):
-                    logger.info("Converting color {}...\nprogress:{}".format(
-                        os.path.basename(file), current_step + (1+j/file_counts) * one_step / 2
-                    ))
-                    ImageConverter.convert_color(file, file + '.png', "", "Output - sRGB")
-                    to_exr = True
-            if to_exr:
-                sequence['path'] = os.path.basename(sequence['path']) + '.png'
+                if os.path.basename(file).startswith(pattern) and is_image(file):
+                    file_pattern = get_ffmpeg_sequence_pattern(file)
+                    if file_pattern not in to_convert:
+                        to_convert[file_pattern] = []
+                    to_convert[file_pattern].append(file)
+
+            count = 0
+            for file_pattern, files in to_convert.items():
+                logger.info("Converting color {}:{} -> {}...\nprogress:{}".format(
+                    os.path.basename(file_pattern),
+                    sequence["sequence_start"],
+                    sequence["sequence_start"] + sequence["duration"] - 1,
+                    current_step
+                ))
+                try:
+                    ImageConverter.convert_color(
+                        file_pattern, file_pattern + '.png', input_color, "Output - sRGB",
+                        frames=(sequence["sequence_start"], sequence["sequence_start"] + sequence["duration"] - 1)
+                    )
+                except RuntimeError as e:
+                    LOGGER.warning("Cannot convert multi frames: {}".format(e))
+                    for file in files:
+                        logger.info("Converting color {}...\nprogress:{}".format(
+                            os.path.basename(file), current_step + (count/file_counts) * one_step / 2
+                        ))
+                        try:
+                            ImageConverter.convert_color(file, file + '.png', "", "Output - sRGB")
+                        except RuntimeError as e:
+                            LOGGER.debug(e)
+                            try:
+                                ImageConverter.convert_image(file, file + '.png')
+                            except RuntimeError as e:  # not a good image
+                                LOGGER.debug(e)
+                                os.remove(file)
+                                sequence["duration"] = count
+                                break
+                        count += 1
+
+            sequence['path'] = os.path.basename(sequence['path']) + '.png'
 
         count = len(sounds)
         for i, sound in enumerate(sounds):
@@ -1378,6 +1424,7 @@ class ConvertVideo(object):
             layer=layer, gamma=gamma, supa_burnin=supa_burnin, verbose=verbose
         )
 
+        logger.debug(cwd)
         logger.debug(repr(command_args))
         subprocess.check_call(command_args, cwd=cwd)
 
@@ -1538,10 +1585,10 @@ class ConversionPreset(flow.values.ChoiceValue):
         try:
             admin = self.root().project().admin
             return admin.conversion_presets.get_mapped(self.get())
-        except AttributeError:
+        except (AttributeError, flow.MappedNameError):
             try:
                 return self.root().project().conversion_presets.get_mapped(self.get())
-            except AttributeError:
+            except (AttributeError, flow.MappedNameError):
                 pass
         return None
 
@@ -1562,7 +1609,6 @@ class ConvertVideoAction(EditAction):
     conversion_preset = flow.Param("", ConversionPreset).watched()
     export_path = flow.Param("").ui(editor='path', mode='d')
     export_name = flow.Param("")
-    verbose = flow.BoolParam(True).ui(tooltip="disable it to hide process message")
     parameters = flow.Child(ConversionParameters)
 
     FAIL, CANCEL, OK = "Cancel", "Hmmm finally, Don't do that", "Time to Export !"
@@ -1719,7 +1765,7 @@ class ConvertVideoAction(EditAction):
             os.chmod(script_fp.name, 0o770)
             return [script_fp.name]
 
-        args = ConvertVideo.build_command_args(source, export_path, verbose=self.verbose.get(),
+        args = ConvertVideo.build_command_args(source, export_path, verbose=True,
                                                **parameters)
         logging.getLogger('kabaret.smks_studio.video').debug(repr(args))
         return args
@@ -1732,6 +1778,33 @@ class ConvertVideoAction(EditAction):
             )
         else:
             logger.info("Conversion succeed !")
+
+    def thread_ffmpeg(self, popen, logger):
+        def _parse_duration(line):
+            duration = line.split(',')[0].split(':')[1:]
+            duration = [float(d) for d in duration]
+            duration = duration[0] * 3600 + duration[1] * 60 + duration[2]
+            return duration
+
+        duration = None
+        frame_rate = self.parameters.get_parameters()['frame_rate']
+
+        while True:
+            line = popen.stdout.readline()
+            if not line:
+                break
+
+            line = line.decode().strip()
+
+            if line.startswith('Duration:'):
+                duration = _parse_duration(line)
+
+            if line.startswith('frame=') and duration:
+                frame = re.findall('\d+', line)
+                logger.info("Conversion in progress...\nprogress:%s" % (int(frame[0]) / (duration * frame_rate) * 100))
+
+        popen.wait()
+        logger.info("Conversion in progress...\nprogress:100")
 
     def run(self, button):
         import subprocess
@@ -1752,13 +1825,17 @@ class ConvertVideoAction(EditAction):
         command_args = self._get_command_args(button)
 
         # use /K instead of /C to keep shell open ?
-        command_args = ['start', 'cmd', '/K'] + command_args
+        # command_args = ['start', 'cmd', '/K'] + command_args
+        command_args = command_args + ['-progress', '-', '-nostats']
 
-        popen = subprocess.Popen(command_args, shell=True, env=os.environ)
-        # TODO: do not use "start cmd /K", use rather a watcher and a fake console or
-        # progress dialog
-        # watcher = threading.Thread(target=watch_process, args=[popen, self._on_conversion_end])
-        # watcher.start()
+        logger = logging.getLogger('kabaret.smks_studio.project')
+
+        popen = subprocess.Popen(command_args, stdout = subprocess.PIPE, stderr = subprocess.STDOUT,
+                                 env = os.environ)
+
+        x = threading.Thread(target = self.thread_ffmpeg, args = [popen, logger])
+        x.start()
+
         if self.TRACK_PROCESS:
             self.popen = popen
 

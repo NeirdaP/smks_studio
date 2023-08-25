@@ -16,59 +16,37 @@ def install_kabaret_ui_client():
     from kabaret.app.session import KabaretSession
     from smks_kabaret.flow.actors import SmksFlow  # ugly should have its own package
 
-    from smks_studio.flow.common.dcc_scripts.maya.gui.kabaret_gui import MayaFlowContextView, MayaWindowManager
+    from smks_studio.flow.common.dcc_scripts.maya.gui.kabaret_gui import (
+        MayaFlowContextView, MayaWindowManager
+    )
+    from smks_studio.gui.message_box_logger import MessageBoxLogger
+
     from smks_kabaret.flow.user import UserType
 
     global _SESSION
 
-    class MayaMessageBoxLogger(logging.Handler):
+    class MayaMessageBoxLogger(MessageBoxLogger):
 
         def __init__(self, window_manager=None):
-            import re
+            super(MayaMessageBoxLogger, self).__init__(window_manager)
+            self._enabled = True
 
-            super(MayaMessageBoxLogger, self).__init__()
-            self.window_parent = window_manager
-            self.progress_finder = re.compile(r"progress:(\d*\.?\d+)")
+        def disable(self):
+            """
+            disable this handler (the record sent by the logger will not produce message box)
+            """
+            self._enabled = False
 
-        def set_window_manager(self, manager):
-            self.window_parent = manager
-
-        def message_box(self, msg, info_level, namespace):
-            import datetime
-            match = self.progress_finder.search(msg)
-            if match:
-                return
-
-            else:
-                progress = None
-
-            msg = "%s:<br/>%s" % (datetime.datetime.now().strftime('%b %d %Hh%M'), msg)
-            if self.window_parent:
-                self.window_parent.message_box(msg.replace('\n', '<br/>'), None, progress, info_level, id=namespace)
+        def enable(self):
+            """
+            enable this handler
+            """
+            self._enabled = True
 
         def emit(self, record):
-            import threading
-            """
-            Emit a record.
-            """
-            try:
-                try:
-                    msg = record.message % record.args
-                except:
-                    try:
-                        msg = record.message
-                    except:
-                        msg = self.format(record)
-
-                if record.threadName != threading.current_thread().name:
-                    return
-                self.message_box(msg, record.levelno, record.name)
-
-            except (KeyboardInterrupt, SystemExit):
-                raise
-            except:
-                self.handleError(record)
-                raise
+            if not self._enabled:
+                return
+            return super(MayaMessageBoxLogger, self).emit(record)
 
     class SmksMayaSession(KabaretSession):
 
@@ -133,10 +111,22 @@ def install_kabaret_ui_client():
             self.last_save = time.time()
             self.last_reminder_time = time.time()
             self.kabaret_context = None
-            self._message_box_handler = None
+            self._message_box_handler = None  # type: None|MayaMessageBoxLogger
             self._session_timer = None
             self._end_callback_id = None
             self._save_callback_id = None
+
+        def disable_message_box(self):
+            """
+            disable message box triggered by logger.info (including progress bar)
+            """
+            self._message_box_handler.disable()
+
+        def enable_message_box(self):
+            """
+            enable message box triggered by logger.info (including progress bar)
+            """
+            self._message_box_handler.enable()
 
         def save_reminder(self, delay, message, next_reminder):
             import maya.cmds as cmds
@@ -256,6 +246,11 @@ def install_kabaret_ui_client():
         def start_log(self, debug):
             import logging
 
+            loggers = [logging.getLogger(name) for name in logging.root.manager.loggerDict]
+            for logger in loggers:
+                for handler in logger.handlers:
+                    logger.removeHandler(handler)
+
             smks_logger = logging.getLogger('kabaret.smks_studio')
 
             self._message_box_handler = MayaMessageBoxLogger(self.main_window_manager)
@@ -342,7 +337,10 @@ def install_kabaret_ui_client():
             Subclasses can override this to install customs actors or
             replace default ones.
             '''
+            from smks_kabaret.flow.actors import MessageHandlerActor
+
             SmksFlow(self)
+            MessageHandlerActor(self)
 
         def log(self, context, *words):
             if 'cluster' in context.lower():
@@ -397,12 +395,15 @@ def install_env():
         logging.getLogger('kabaret.smks_studio.maya').warning("No Kabaret session found !")
         return
 
-    print("Install environment: %r" % os.environ['KABARET_ENVIRONMENT_OID'])
-    try:
-        _SESSION.cmds.Flow.call(os.environ['KABARET_ENVIRONMENT_OID'], 'install', (), {})
-    except:
-        import traceback
-        traceback.print_exc()
+    environ = os.environ['KABARET_ENVIRONMENT_OID']
+    environs = environ.split(';')
+    for environ in environs:
+        print("Install environment: %r" % environ)
+        try:
+            _SESSION.cmds.Flow.call(environ, 'install', (), {})
+        except:
+            import traceback
+            traceback.print_exc()
 
 
 def generic_init():
@@ -442,7 +443,9 @@ def show_kabaret_context(*args):
     session = _SESSION
     if not _SESSION:
         install_kabaret_ui_client()
-    _SESSION.cmds.Flow.ls(os.environ['KABARET_ENVIRONMENT_OID'], context='Flow.details')
+
+    oid = os.environ.get('KABARET_CONTEXT_OID') or "/Home"
+    _SESSION.cmds.Flow.ls(oid, context='Flow.details')
     view = session.find_view(FlowView.view_type_name(), create=True)
     if view:
         view.show()
@@ -471,6 +474,6 @@ def restart_and_show_kabaret(*args):
         del _SESSION
         _SESSION = None
 
-        rreload(smks_studio.flow)
+        rreload(smks_studio.flow, exclude_pattern="*process*")
 
     return show_kabaret_context()

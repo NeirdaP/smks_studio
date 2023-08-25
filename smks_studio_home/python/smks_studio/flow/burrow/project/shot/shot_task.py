@@ -463,7 +463,7 @@ class ShotProductTask(ProductTask):
         return self.get_shot().set_shots_info(info)
 
     def get_montage(self):
-        return self.get_shot().montage
+        return self.get_shot().get_montage()
 
     def get_casting(self):
         return self.get_shot().get_casting()
@@ -527,7 +527,7 @@ class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
 
     def get_folder_from_scene_name_and_render_name(self, scene_basename, render_name, create=False):
         """
-        For Dispatcher, get the render folder for the the scene name and render name
+        For Dispatcher, get the render folder for the scene name and render name
         :param scene_basename:
         :param render_name:
         :param create: if True creates the render folder
@@ -547,3 +547,10 @@ class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
             # get the original render folder name
             return "{}-Rendered".format(self._shot.name())
         return "{}-Rendered_{}".format(self._shot.name(), render_name)
+
+    def render_name_from_folder_name(self, folder_name):
+        if folder_name == "{}-Rendered".format(self._shot.name()):
+            # default layer for blender, to get retro compatibility, we
+            # get the original render folder name
+            return "All"
+        return folder_name.split("{}-Rendered_".format(self._shot.name()), 1)[-1]

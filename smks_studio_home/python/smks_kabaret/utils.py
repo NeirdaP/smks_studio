@@ -1,5 +1,6 @@
 import logging
 import os
+from typing import Iterable, Type, TypeVar
 
 from kabaret import flow
 
@@ -14,7 +15,7 @@ def copy_child(relation, override_type=None, keep_order=True):
     return clone
 
 
-def copy_param(relation, override_type=None, keep_order=True):
+def copy_param(relation, override_type=None, keep_order=True, default_value=None):
     """
     :param flow.Param relation:
     :param flow.Object override_type:
@@ -22,7 +23,10 @@ def copy_param(relation, override_type=None, keep_order=True):
     """
     if not override_type:
         override_type = relation.related_type
-    clone = flow.Param(relation.get_default_value(), override_type).ui(**relation._ui)
+    value = default_value
+    if value is None:
+        value = relation.get_default_value()
+    clone = flow.Param(value, override_type).ui(**relation._ui)
     if keep_order:
         clone.id = relation.id
         clone.index = relation.index
@@ -59,14 +63,18 @@ def find_attr_in_parents(start_object, attribute_name, level=-1):
     return None
 
 
-def find_closest_parent_of_type(current, object_types):
+def find_closest_parent_of_type(child, object_types):
     """
     Recursively finds the closest parent of the specified type in the flow hierarchy
     Useful to reuse components in different depth so that you can still get the same parent
 
     object_types can be a single type or a tuple of types
+    
+    :param flow.Object child:
+    :param Iterable[T]|type[T] object_types:
+    :rtype: T
     """
-    parent = current._mng.parent
+    parent = child._mng.parent
 
     if parent:
         if isinstance(parent, object_types):
