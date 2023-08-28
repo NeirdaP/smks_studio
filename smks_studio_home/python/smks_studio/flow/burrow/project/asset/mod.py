@@ -13,10 +13,12 @@ from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
-from smks_studio.flow.common.action.maya_client_actions import AddToModOutputAction, RemoveFromModOutputAction, \
-    SanityChecksModAction, AddSubstanceOutputAction, ShapeRenamer
+from smks_studio.flow.common.action.maya_client_actions import (
+    AddToModOutputAction, RemoveFromModOutputAction, SanityChecksModAction,
+    AddSubstanceOutputAction, ShapeRenamer, RemoveFromSetAction, AddToSelectionSetAction
+)
+
 from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext
-from smks_studio.flow.common.dispatcher.submit.maya_submit import SubmitMayaRenderAction, MayaRenderSubmitGroup
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
@@ -25,7 +27,6 @@ from .asset_task import AssetProductTask, AssetInputs, AssetDispatcherTask
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_kabaret.values.choices import SmksMultiChoice
 from .turn.turn import CreateTurnAction
-from ...work_files.shading import MayaRenderSetChoice
 
 
 class ModProduct(MayaProduct):
@@ -290,6 +291,23 @@ class MayaModAlembic(MayaAlembicBaked):
         return self.get_asset().get_mod_output_set_name()
 
 
+class MayaModAlembicFacial(MayaAlembicBaked):
+    TYPENAME = "ModFacialOutput"
+    SET_SUFFIX = "_mod_facial_output"
+
+    def get_objects_to_export(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        bksn_set_name = self._asset.get_bksn_set_name()
+        mod_output_set_name = self.get_export_set_name()
+        objects = maya_utils.list_set_content(bksn_set_name) + \
+            maya_utils.list_set_content(mod_output_set_name)
+        return objects
+
+    def get_export_set_name(self):
+        return self.get_asset().get_mod_facial_output_set_name()
+
+
 class MayaSmoothedModFBX(MayaModAlembic):
     TYPENAME = "SmoothedModOutput"
 
@@ -396,11 +414,45 @@ class ExportSubstanceOutputsAction(SmksAction):
         maya_utils.cmds.undo()
 
 
+class AddToModFacialOutputAction(AddToSelectionSetAction):
+    ICON = "facial"
+
+    _context = flow.Parent()
+
+    def get_selection_set_name(self):
+        return self._scene.asset.get_mod_facial_output_set_name()
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        super(AddToModFacialOutputAction, self).run(button)
+        try:  # TODO: see with @Raphou if needed for facial
+            utils.cmds.addAttr(
+                self.get_selection_set_name(), ln="smooth", at="long", min=1, max=4, dv=1, k=1
+            )
+        except RuntimeError:
+            # Attribute already exists
+            pass
+
+        work = self._context.get_work()
+        task = work.get_task()
+        task.ensure_product_from_work(work, MayaModAlembicFacial, strict=True, generate=False)
+
+
+class RemoveFromModFacialOutputAction(RemoveFromSetAction):
+
+    ICON = "facial"
+
+    def get_selection_set_name(self):
+        return self._scene.asset.get_mod_facial_output_set_name()
+
+
 class MayaModContext(MayaWorkContext):
 
     with flow.group("Outputs"):
         add_to_mod_output = flow.Child(AddToModOutputAction)
         remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
+        add_to_mod_facial_output = flow.Child(AddToModFacialOutputAction)
+        remove_from_mod_facial_output = flow.Child(RemoveFromModFacialOutputAction)
         add_substance_output = flow.Child(AddSubstanceOutputAction)
         export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
     # submit_group = flow.Child(MayaTurnRenderSubmitGroup).ui(hidden=True)
@@ -519,7 +571,7 @@ class ModTask(AssetDispatcherTask):
         return MayaModWork
 
     def available_product_types(self):
-        return [MayaModAlembic, MayaSmoothedModFBX, MayaSubstanceFBX]
+        return [MayaModAlembic, MayaModAlembicFacial, MayaSmoothedModFBX, MayaSubstanceFBX]
 
     def get_default_product_type(self):
         return MayaModAlembic
@@ -530,4 +582,3 @@ class ModTask(AssetDispatcherTask):
         if isinstance(product, MayaWork) or isinstance(product, BlenderWork):
             self.ensure_product_from_work(product, MayaModAlembic, strict=True)
             self.ensure_product_from_work(product, MayaSmoothedModFBX, strict=True)
-

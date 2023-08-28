@@ -261,10 +261,14 @@ class MayaEnvironment(Environment):
 
         import supa_tools_install  # @UnresolvedImport
 
-        if os.getenv(self.SMKS_RENDER_ENV) or maya.cmds.about(batch=True):
-            supa_tools_install.install_env(["render"])
-        else:
-            supa_tools_install.install_env()
+        try:
+            if os.getenv(self.SMKS_RENDER_ENV) or maya.cmds.about(batch=True):
+                supa_tools_install.install_env(["render"])
+            else:
+                supa_tools_install.install_env()
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
 
     def install(self):
         import maya.utils  # @UnresolvedImport
