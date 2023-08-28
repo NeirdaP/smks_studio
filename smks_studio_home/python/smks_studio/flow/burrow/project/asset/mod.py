@@ -15,7 +15,8 @@ from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import (
     AddToModOutputAction, RemoveFromModOutputAction, SanityChecksModAction,
-    AddSubstanceOutputAction, ShapeRenamer, RemoveFromSetAction, AddToSelectionSetAction
+    AddSubstanceOutputAction, ShapeRenamer, RemoveFromSetAction, AddToSelectionSetAction,
+    ExportToPainterAction
 )
 
 from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext
