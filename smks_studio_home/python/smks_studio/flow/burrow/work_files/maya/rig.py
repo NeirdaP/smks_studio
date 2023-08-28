@@ -1,91 +1,23 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-import logging
-import os
 
 from kabaret import flow
-
-from smks_kabaret.flow import SmksAction
-from smks_studio.flow.burrow.project.asset.turn.turn import CreateTurnAction
 from smks_studio.flow.burrow.work_files.maya import MayaWork
-from smks_studio.flow.common.action.maya_client_actions import (
-    AddToPosingOutputAction, AddToAdditionalOutputAction,
-    RemoveFromPosingOutputAction, RemoveFromAdditionalOutput,
-    AddToBakeOutputAction, RemoveFromBakeOutputAction,
-    AddToGPUControllerOutputAction, RemoveFromGPUControllerOutputAction,
+from smks_studio.flow.common.action.maya_client_actions import AddToPosingOutputAction, AddToAdditionalOutputAction, \
+    RemoveFromPosingOutputAction, RemoveFromAdditionalOutput, AddToBakeOutputAction, RemoveFromBakeOutputAction, \
     MayaWorkContext, SanityChecksRigAction, ShapeRenamer, SanityChecksAction
-)
-
-
-class CreateTexturePreviewAction(SmksAction):
-
-    ICON = "image"
-
-    def run(self, button):
-        import sys
-        from importlib import reload
-
-        script_path = r"T:\TOOLZ\SCRIPT\Maya\MAYA_2022\create_textures_preview\script"
-        sys.path.append(script_path)
-
-        do_reload = "create_textures_preview_V02" in sys.modules
-
-        import create_textures_preview_V02
-        if do_reload:
-            reload(create_textures_preview_V02)
-
-
-class ImportFacial(SmksAction):
-    ICON = "facial"
-
-    _scene = flow.Parent(2)
-
-    def run(self, button):
-        import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.flow.burrow.project.asset import FacialTask
-        from smks_studio.flow.burrow.project.asset.facial import MayaFacialWork
-
-        facial = self._scene.asset.get_task_of_type(FacialTask, create=False)
-        if not facial:
-            logging.getLogger('kabaret.smks_studio.maya').error("Facial Task not initialised")
-            return
-
-        facial_work = facial.get_work_of_type(MayaFacialWork, create=False)
-        if not facial_work:
-            logging.getLogger('kabaret.smks_studio.maya').error("Facial Work not initialised")
-            return
-
-        if not cmds.namespace(exists=":facial"):
-            utils.add_reference(facial_work.get_direct_read_path(), namespace='facial')
 
 
 class MayaRigContext(MayaWorkContext):
-    with flow.group("Inputs"):
-        import_facial_output = flow.Child(ImportFacial)
-
-    with flow.group("Outputs"):
-        add_to_bake_output = flow.Child(AddToBakeOutputAction)
-        remove_from_bake_output = flow.Child(RemoveFromBakeOutputAction)
-
-    with flow.group("GPU Outputs"):
-        add_to_gpu_controllers = flow.Child(AddToGPUControllerOutputAction)
-        remove_from_gpu_controllers = flow.Child(RemoveFromGPUControllerOutputAction)
-
-    with flow.group("Shading Outputs"):
-        add_to_posing_output = flow.Child(AddToPosingOutputAction)
-        remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
-        add_to_additional_output = flow.Child(AddToAdditionalOutputAction)
-        remove_from_additional_output = flow.Child(RemoveFromAdditionalOutput)
-
-    with flow.group("Turn"):
-        create_turn = flow.Child(CreateTurnAction)
-
-    with flow.group("Tools"):
-        sanity_checks_rig = flow.Child(SanityChecksRigAction)
-        create_texture_previews = flow.Child(CreateTexturePreviewAction)
-        shape_renamer = flow.Child(ShapeRenamer)
+    add_to_bake_output = flow.Child(AddToBakeOutputAction)
+    remove_from_bake_output = flow.Child(RemoveFromBakeOutputAction)
+    add_to_posing_output = flow.Child(AddToPosingOutputAction)
+    remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
+    add_to_additional_output = flow.Child(AddToAdditionalOutputAction)
+    remove_from_additional_output = flow.Child(RemoveFromAdditionalOutput)
+    sanity_checks_rig = flow.Child(SanityChecksRigAction)
+    shape_renamer = flow.Child(ShapeRenamer)
 
 
 class MayaRigWork(MayaWork):
@@ -94,15 +26,6 @@ class MayaRigWork(MayaWork):
 
     def get_valid_versions(self):
         return self.file.get_valid_versions()
-
-    @classmethod
-    def get_main_output_set_name_from_asset(cls, asset_name):
-        from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
-        return "{}{}".format(asset_name, MayaAlembicBaked.SET_SUFFIX)
-
-    def get_additional_output_set_name(self):
-        from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic
-        return "{}{}".format(self._task.get_entity().name(), MayaAdditionalOutputAlembic.SET_SUFFIX)
 
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
@@ -146,7 +69,7 @@ class MayaRigWork(MayaWork):
                 "Root Group",
                 "Homonyms",
                 # "Hierarchy",
-                # "Controllers",
+                "Controllers",
                 "Rotate Order",
                 "Reference Mod"]
 
