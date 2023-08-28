@@ -1,5 +1,8 @@
 from __future__ import print_function
 
+import os
+import subprocess
+
 import sys
 
 SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
@@ -51,7 +54,11 @@ def activate_env(activate_script):
     import os
     import sys
     import site
-    import pkg_resources.extern  # get original pkg_resources
+    try:
+        import pkg_resources  # get original pkg_resources
+        import pkg_resources.extern  # get original pkg_resources
+    except ImportError:
+        pass
 
     bin_dir = os.path.abspath(os.path.join(activate_script, "..", ".."))
     # strip away the bin part from the __file__, plus the path separator
@@ -104,7 +111,81 @@ def install_python_environment(env_name=QT_ENV):
         big_print("WARNING:", e)
 
 
+def remove_existing_site_packages(filters=None):
+    """
+    clean the current sys modules to force the packages of virtual env
+    :param list[str] filters: list of filters, if some modules contains these words,
+    it will not be removed (ex: ["maya"] -> keep Maya2022/lib/site-packages)
+    """
+    for module in ("gazu", "kabaret", "kabaret.flow_button_pages"):
+        try:
+            del sys.modules[module]
+        except KeyError:
+            pass
+
+    if filters is None:
+        filters = []
+    else:
+        filters = [f.lower() for f in filters]
+
+    for existing_path in list(sys.path):
+        if any(f in existing_path.lower() for f in filters):
+            continue
+        if os.path.join("lib", "site-packages") in existing_path.lower():
+            sys.path.remove(existing_path)
+
+
+def install_standalone_python_environment(gui=True):
+    """
+    load virtual envs to run smks_studio
+    :param gui: if True, install PySide2, otherwise qt will not be loaded
+    """
+    python_dir = get_effective_python_dir()
+
+    remove_existing_site_packages()
+
+    attempt = 0
+
+    while attempt < 3:  # if it does not work, reinstall virtual envs, then retry
+        attempt += 1
+
+        try:
+            install_environment(python_dir, CORE_ENV)
+            install_environment(python_dir, IMAGES_ENV)
+            if gui:
+                install_environment(python_dir, GUI_ENV)
+        except RuntimeError as e:
+            big_print("WARNING:", e)
+
+        try:
+            import smks_studio.flow.common.project
+            import gazu
+            import kabaret
+            if gui:
+                from qtpy import QtWidgets
+        except ImportError:
+            import smks_studio
+            smks_root = os.path.abspath(os.path.join(
+                smks_studio.__file__, "..", "..", "..", ".."
+            ))
+            env = os.environ.copy()
+            env["SMKS_STUDIO_ROOT"] = smks_root
+
+            if not os.path.isdir(env.get("PYTHONDIR", "")):
+                env["PYTHONDIR"] = os.path.dirname(sys.executable)
+
+            subprocess.check_call([
+                os.path.join(smks_root, "install", "install_standalone_env.bat")
+            ], shell=True, env=env)
+            continue
+        break
+
+
 def install_maya_python_environment():
+    """
+    load virtual envs to run smks_studio in maya
+    it loads packages without PySide cause maya already bring its Qt
+    """
     try:
         import shiboken2
         import shibokensupport.typing27 as typing27
@@ -115,6 +196,7 @@ def install_maya_python_environment():
         # typing modules which involve troubles
         sys.modules["typing"] = typing27
     python_dir = get_effective_python_dir()
+    remove_existing_site_packages(["maya", "autodesk"])
 
     try:
         install_environment(python_dir, CORE_ENV)
@@ -126,6 +208,12 @@ def install_maya_python_environment():
 
 
 def install_blender_environment():
+    """
+    load virtual envs to run smks_studio in Blender
+    it loads packages without PySide cause blender does not support Qt
+    """
+    remove_existing_site_packages()
+
     python_dir = get_effective_python_dir()
     try:
         install_environment(python_dir, CORE_ENV)
@@ -137,6 +225,12 @@ def install_blender_environment():
 
 
 def install_houdini_python_environment():
+    """
+    load virtual envs to run smks_studio in Houdini
+    it loads packages without PySide cause houdini already bring its Qt
+    """
+    remove_existing_site_packages()
+
     python_dir = get_effective_python_dir()
     try:
         install_environment(python_dir, CORE_ENV)

@@ -417,6 +417,7 @@ class PublishWindow(QtWidgets.QDialog):
             # Status selector (not for layout)
             self.grid_layout.addWidget(status_label, 3, 0)
             self.status_combo_box = ColoredComboBox(self.status_choices, self.color_choices)
+            self.status_combo_box.setCurrentText(self.work.publish.status.get())
             self.grid_layout.addWidget(self.status_combo_box, 3, 1)
 
         button_layout.addWidget(self.cancel_button)

@@ -3,10 +3,11 @@
 # """
 import logging
 import os
+import threading
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_kabaret.flow import indexed_relation
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
@@ -15,13 +16,16 @@ from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import AddToModOutputAction, RemoveFromModOutputAction, \
     SanityChecksModAction, AddSubstanceOutputAction, ShapeRenamer
 from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext
+from smks_studio.flow.common.dispatcher.submit.maya_submit import SubmitMayaRenderAction, MayaRenderSubmitGroup
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
-from .asset_task import AssetProductTask, AssetInputs
+from .asset_task import AssetProductTask, AssetInputs, AssetDispatcherTask
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_kabaret.values.choices import SmksMultiChoice
+from .turn.turn import CreateTurnAction
+from ...work_files.shading import MayaRenderSetChoice
 
 
 class ModProduct(MayaProduct):
@@ -393,12 +397,31 @@ class ExportSubstanceOutputsAction(SmksAction):
 
 
 class MayaModContext(MayaWorkContext):
-    add_to_mod_output = flow.Child(AddToModOutputAction)
-    remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
-    add_substance_output = flow.Child(AddSubstanceOutputAction)
-    export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
-    sanity_checks_mod = flow.Child(SanityChecksModAction)
-    shape_renamer = flow.Child(ShapeRenamer)
+
+    with flow.group("Outputs"):
+        add_to_mod_output = flow.Child(AddToModOutputAction)
+        remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
+        add_substance_output = flow.Child(AddSubstanceOutputAction)
+        export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
+    # submit_group = flow.Child(MayaTurnRenderSubmitGroup).ui(hidden=True)
+    # submit = SmksRelative(default_type=flow.Action)
+
+    with flow.group("Turn"):
+        create_turn = flow.Child(CreateTurnAction)
+
+    with flow.group("Tools"):
+        sanity_checks_mod = flow.Child(SanityChecksModAction)
+        shape_renamer = flow.Child(ShapeRenamer)
+
+    # def get_child_relative_oid(self, relation):
+    #     if relation is MayaModContext.submit:
+    #         return self.submit_group.submit.oid()
+    #     return super(MayaModContext, self).get_child_relative_oid(relation)
+
+
+    def get_turn(self):
+        return self.get_task().turns.get_mapped("intern")
+
 
 class MayaModWork(MayaWork):
     _maya_context = flow.Child(MayaModContext)
@@ -470,12 +493,12 @@ class ModTaskTracker(TaskTracker):
         return [mod]
 
 
-class ModTask(AssetProductTask):
+class ModTask(AssetDispatcherTask):
     TYPENAME = "Mod"
     TASK_SHORT_TYPE = "MOD"
     ICON = "mod"
     task_tracker = indexed_relation(flow.Child(ModTaskTracker), 1)
-    inputs = copy_child(AssetProductTask.inputs, ModInputs)
+    inputs = copy_child(AssetDispatcherTask.inputs, ModInputs)
 
     @classmethod
     def enabled_casting_actor_types(cls):
@@ -488,9 +511,6 @@ class ModTask(AssetProductTask):
         return [
             MayaAnimActor, MayaGeoActor, MayaLayoutActor, MayaGPUActor
         ]
-
-    def get_environment_namespace(self):
-        return "Mod"
 
     def available_work_types(self):
         return [MayaModWork]

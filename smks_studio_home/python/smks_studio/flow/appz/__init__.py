@@ -150,14 +150,10 @@ class Launchers(flow.Map):
 class Applications(flow.Object):
     maya = flow.Child(OpenEmptyMayaAction).ui(group='3D')
     rumba = flow.Child(OpenEmptyRumbaAction).ui(group='3D')
-    guerilla = flow.Child(OpenGuerillaAction).ui(group='3D',
-                                                 hidden=OpenGuerillaAction.get_default_executable('') is None)
-    z_brush = flow.Child(OpenZbrushAction).ui(group='3D',
-                                              hidden=OpenZbrushAction.get_default_executable('') is None)
-    substance = flow.Child(OpenSubstanceAction).ui(group='3D',
-                                                   hidden=OpenSubstanceAction.get_default_executable('') is None)
-    blender = flow.Child(OpenBlenderAction).ui(group='3D',
-                                               hidden=OpenBlenderAction.get_default_executable('') is None)
+    guerilla = flow.Child(OpenGuerillaAction).ui(group='3D')
+    z_brush = flow.Child(OpenZbrushAction).ui(group='3D')
+    substance = flow.Child(OpenSubstanceAction).ui(group='3D')
+    blender = flow.Child(OpenBlenderAction).ui(group='3D')
     mari = flow.Child(OpenMariAction).ui(group='3D')
     mush3d = flow.Child(OpenMush3DAction).ui(group='3D')
 
@@ -169,19 +165,14 @@ class Applications(flow.Object):
 
     pd_player = flow.Child(OpenEmptyPDPlayer).ui(group='2D')
     djv_player = flow.Child(OpenEmptyDJV).ui(group='2D')
-    photoshop = flow.Child(OpenPhotoshopAction).ui(group='2D',
-                                                   hidden=OpenPhotoshopAction.get_default_executable('') is None)
-    krita = flow.Child(OpenKritaAction).ui(group='2D', hidden=OpenKritaAction.get_default_executable('') is None)
-    open_toonz = flow.Child(OpenToonzAction).ui(group='2D',
-                                                hidden=OpenToonzAction.get_default_executable('') is None)
+    photoshop = flow.Child(OpenPhotoshopAction).ui(group='2D')
+    krita = flow.Child(OpenKritaAction).ui(group='2D')
+    open_toonz = flow.Child(OpenToonzAction).ui(group='2D')
 
     kabaret = flow.Child(OpenKabaretAction).ui(group='Others')
     vrak = flow.Child(OpenEmptyVrakAction).ui(group='Others')
-    houdini = flow.Child(OpenEmptyHoudiniAction).ui(group='Others',
-                                                    hidden=OpenEmptyHoudiniAction.get_default_executable('') is None)
-    houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='Others',
-                                                        hidden=OpenHoudiniCoreAction.get_default_executable(
-                                                            '') is None)
+    houdini = flow.Child(OpenEmptyHoudiniAction).ui(group='Others')
+    houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='Others')
     video_converter = flow.Child(OpenVideoConverter).ui(group='Others')
     color_space_converter = flow.Child(ColorSpaceConvertAction).ui(group='Others')
     make_tx = flow.Child(MakeTXAction).ui(group='Others')

@@ -125,7 +125,6 @@ class BaseLightingTask(ShotDispatcherTask):
                 input.namespace.set(product.assets_linked.get())
 
 
-
 class ConfoAnimTask(BaseLightingTask):
     TYPENAME = 'Confo Anim'
     TASK_SHORT_TYPE = "CFA"

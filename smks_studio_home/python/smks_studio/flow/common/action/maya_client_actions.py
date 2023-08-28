@@ -3,7 +3,6 @@ from __future__ import absolute_import
 import os
 
 import kabaret.flow as flow
-from qtpy import QtCore
 
 import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
 from smks_kabaret.flow import SmksAction, SmksObject
@@ -16,7 +15,6 @@ from .video import QuickTime
 
 
 # lib imports
-
 
 def _do_add_selection_to_set(name):
     import sys
@@ -811,9 +809,29 @@ class OpenLibraryBrowserAction(flow.Action):
 
 class MayaSupaSaveClientAction(SupaSaveClientAction):
 
+    make_thumbnail = flow.BoolParam(False).ui(tooltip="Take an auto snapshot from viewport")
+
     def _save_before_publish(self):
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
+        modifications = maya_utils.cmds.dgmodified() or []
+        if modifications and len(modifications) > 1:
+            maya_utils.save_scene()
+
+    def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        maya_utils.save_scene()
+
+        if button == self.CANCEL:
+            return
+
+        if self.make_thumbnail.get():
+            scene_path = maya_utils.current_scene_path()
+            thumbnail_file = os.path.join(
+                os.path.dirname(scene_path),
+                ".thumbnail", os.path.basename(scene_path)
+            )
+            thumbnail_file = maya_utils.take_snapshot(thumbnail_file)
+            self._task.set_thumbnail(thumbnail_file)
+        return super(MayaSupaSaveClientAction, self).run(button)
 
 
 class SetStatusToWipAction(SmksAction):
@@ -920,6 +938,17 @@ class ShapeRenamer(SmksAction):
         shapes_renamer_V01.shapes_renamer()
 
 
+class AnimShaderMaker(SmksAction):
+
+    def run(self, button):
+        import sys
+        script_path = r"T:\TOOLZ\SCRIPT\Maya\MAYA_2022\anim_shader_maker\script"
+        sys.path.append(script_path)
+
+        import anim_shader_maker_V03
+        anim_shader_maker_V03.anim_shader_maker()
+
+
 class SanityChecksShadingAction(SmksAction):
     ICON = "safety_helmet"
     _context = flow.Parent()
@@ -951,7 +980,6 @@ class SanityChecksFacialAction(SmksAction):
 
 
 class SanityChecksModAction(SmksAction):
-    ICON = "safety_helmet"
     _context = flow.Parent()
 
     def run(self, button):
@@ -1008,9 +1036,11 @@ class MayaContext(SmksObject):
     # init_settings = flow.Child(InitMayaSettings)
     library = flow.Child(MayaLibraryView).ui(hidden=True)
     # open_library = flow.Child(OpenLibraryBrowserAction)
-    sanity_checks = flow.Child(SanityChecksAction)
-    sanity_checks_v2 = flow.Child(SanityCheckV2)
-    supa_save = flow.Child(MayaSupaSaveClientAction)
+
+    with flow.group("Publish"):
+        sanity_checks = flow.Child(SanityChecksAction)
+        sanity_checks_v2 = flow.Child(SanityCheckV2)
+        supa_save = flow.Child(MayaSupaSaveClientAction)
 
     def get_child_relative_oid(self, relation):
         if relation is MayaContext.status:
@@ -1045,6 +1075,16 @@ class MayaContext(SmksObject):
         """
         Called before maya save
         """
+        import maya.cmds as cmds
+
+        # clean the scene from useless plugin
+        for plugin in (cmds.unknownPlugin(q=True, l=True) or []):
+            print(plugin, cmds.unknownPlugin(plugin, q=True, nodeTypes=True))
+            cmds.unknownPlugin(plugin, remove=True)
+
+        for object in cmds.ls(type="unknown"):
+            print("Unknown Object", object, cmds.unknownNode(object, q=True, plugin=True))
+
         try:
             self._parent.on_maya_save()
         except AttributeError:
@@ -1090,7 +1130,9 @@ class MayaContext(SmksObject):
 
 
 class MayaWorkContext(MayaContext):
-    update_inputs = flow.Child(UpdateInputsAction)
+
+    with flow.group("Inputs"):
+        update_inputs = flow.Child(UpdateInputsAction)
 
 
 class AddToSelectionSetAction(SmksAction):
@@ -1168,6 +1210,25 @@ class AddSubstanceOutputAction(AddToSelectionSetAction):
         else:
             return set_name
 
+class RemoveFromSetAction(SmksAction):
+    ICON = 'selection_set_remove'
+
+    _scene = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if self.get_selection_set_name():
+            _do_remove_selection_from_set(self.get_selection_set_name())
+        else:
+            self.message.set("This asset is not bakable")
+            return self.get_result(close=False)
+        return self.get_result(close=True)
+
+    def get_selection_set_name(self):
+        raise NotImplementedError()
+
 
 class AddToBakeOutputAction(AddToSelectionSetAction):
     def get_selection_set_name(self):
@@ -1198,24 +1259,14 @@ class AddToAdditionalAnimOutputAction(AddToSelectionSetAction):
         return AdditionalAnimOutput.SET_NAME
 
 
-class RemoveFromSetAction(SmksAction):
-    ICON = 'selection_set_remove'
-
-    _scene = flow.Parent(2)
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        if self.get_selection_set_name():
-            _do_remove_selection_from_set(self.get_selection_set_name())
-        else:
-            self.message.set("This asset is not bakable")
-            return self.get_result(close=False)
-        return self.get_result(close=True)
-
+class AddToGPUControllerOutputAction(AddToSelectionSetAction):
     def get_selection_set_name(self):
-        raise NotImplementedError()
+        return self._scene.asset.get_gpu_controller_set_name()
+
+
+class RemoveFromGPUControllerOutputAction(AddToSelectionSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_gpu_controller_set_name()
 
 
 class RemoveFromAdditionalAnimOutputAction(RemoveFromSetAction):
