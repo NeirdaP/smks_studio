@@ -81,6 +81,19 @@ def temporary_context():
             raise e
 
 
+@contextlib.contextmanager
+def undoable():
+    """
+    Makes all instructions within the context (in the "with" instruction) temporary
+    --> It stores these instructions in an undo context and undo it at the end
+    """
+    cmds.undoInfo(stateWithoutFlush=False)
+    try:
+        yield
+    finally:
+        cmds.undoInfo(stateWithoutFlush=True)
+
+
 def remove_transforms(objects):
     for object in objects:
         for attr in AXES_TRANSFORM_ATTRS:

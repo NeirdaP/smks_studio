@@ -847,7 +847,7 @@ class SanityChecksAction(SmksAction):
 
     def check(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        with utils.temporary_context():
+        with utils.undoable():
             self.sanity_ui.check()
 
     def run(self, button):
