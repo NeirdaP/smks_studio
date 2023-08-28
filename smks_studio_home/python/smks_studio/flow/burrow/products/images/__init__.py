@@ -12,7 +12,6 @@ from kabaret import flow
 from kabaret.app import resources
 
 from smks_studio.flow.common.task.product_task import ProductTask
-from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
@@ -22,6 +21,9 @@ from smks_studio.flow.common.file.versioning import Versionable, PublishWorkActi
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct, BaseProduct
 from smks_studio.utils.file import ffmpeg_sequence_pattern_to_regex, file_modification_date, compute_frame_path
+
+from smks_studio.resources import font as _  # Do not remove this, mandatory
+from smks_studio.resources import flow as _  # for bash processes to work
 
 
 class GenerateMultiResolutions(SmksAction):
@@ -461,10 +463,10 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
 class RenderVersionChoice(VersionChoice):
     ALLOW_NEW_VERSION = False
 
-    _product = flow.Parent(2)
+    _send_to_prod_tracker = flow.Parent()  # type: SendToProdTracker
 
     def get_versionable(self):
-        return self._product.file
+        return self._send_to_prod_tracker.get_render_folder()
 
 
 class SendToProdTracker(ProdTrackerAction):
@@ -472,7 +474,7 @@ class SendToProdTracker(ProdTrackerAction):
     FILL_MISSING_FRAMES = True
     DEFAULT_MESSAGE = "Do you want to send a preview to the production tracker ?"
 
-    _product = flow.Parent()  # type: BaseProduct
+    _product = flow.Parent()  # type: 'RenderProduct'
     _task = flow.Parent(3)  # type: ProductTask
     _tasks = flow.Parent(4)
 
@@ -492,6 +494,12 @@ class SendToProdTracker(ProdTrackerAction):
         prod_tracker = project.production_tracker_client()
         ui["icon"] = prod_tracker.ICON
         ui["hidden"] = True
+
+    def get_render_folder(self):
+        return self._product.folder
+
+    def get_render_movie(self):
+        return self._product.movie
 
     def allow_context(self, context):
         return self._task.get_prod_tracker_id() != 0
@@ -570,12 +578,12 @@ class SendToProdTracker(ProdTrackerAction):
         import json
         import tempfile
         from smks_studio.utils.file import copy_file
-        from time import strftime
-        from time import gmtime
+        from smks_studio.flow.common.file.image import ImageConverter
 
+        render_folder = self.get_render_folder()
         logger = logging.getLogger("kabaret.smks_studio.images")
         logger.info("Sending movie from {}.{} to Kitsu\nprogress:0".format(
-            self._product.file_path(), render_version
+            render_folder.path(), render_version
         ))
 
         source_pattern, start, images_count = self.get_product_images_info(render_version)
@@ -614,7 +622,10 @@ class SendToProdTracker(ProdTrackerAction):
 
         ext = os.path.splitext(source_pattern)[-1]
         if ext == ".exr":
-            parameters["layer"] = self._product.get_main_exr_layer()
+            try:
+                parameters["layer"] = self._product.get_main_exr_layer()
+            except AttributeError:
+                pass
             parameters["gamma"] = 2.2
 
         movie_path = tempfile.NamedTemporaryFile(suffix=".{}".format(movie_format, delete=False)).name
@@ -626,18 +637,30 @@ class SendToProdTracker(ProdTrackerAction):
         if not parameters.get("resolution", (0, 0))[0]:
             parameters["resolution"] = self.get_resolution()
 
+        try:
+            input_color = self._product.get_color_space()
+        except (AttributeError, NotImplementedError):
+            input_color = ""
+
+        if not input_color:
+            try:
+                input_color = ImageConverter.get_color_space(first_frame)
+            except Exception as e:
+                self.logger.debug(e)
+                input_color = "sRGB"
+
         if supa_burnin:
             logger.info("Generating Burn'in\nprogress:15")
 
             try:
-                self._product.get_version_path(version=render_version)[0]
+                render_folder.get_version_path(version=render_version)[0]
             except IndexError:
-                versions = self._product.get_valid_versions()
+                versions = render_folder.get_valid_versions()
                 version = versions[0] if versions else "?"
             else:
                 version = render_version
 
-            version_entry = self._product.get_version_entry(version)
+            version_entry = render_folder.get_version_entry(version)
             try:
                 user = self.root().session().cmds.Flow.find_user(login=version_entry[2])
             except Exception:
@@ -652,20 +675,12 @@ class SendToProdTracker(ProdTrackerAction):
             else:
                 version = version.replace('\n', ' ').split(' ', 1)[0].rsplit('.', 1)[-1]
 
-            render = self._product.name().replace("Rendered_", "Render_").rsplit("Render_", 1)
+            render = render_folder.path_basename().replace("Rendered_", "Render_").rsplit("Render_", 1)
             if len(render) > 1:
                 render = "\tRender: {}".format(render[-1])
             else:
                 render = ""
 
-            try:
-                from smks_studio.flow.common.file.image import ImageConverter
-                input_color = ImageConverter.get_color_space(first_frame)
-            except Exception as e:
-                self.logger.debug(e)
-                input_color = "\tInput Color: sRGB"
-            else:
-                input_color = "\tInput Color: {}".format(input_color)
             output_color = " Output Color: sRGB"  # for now, it is hardcoded
 
             date = time.strftime(
@@ -678,7 +693,7 @@ class SendToProdTracker(ProdTrackerAction):
                 fps=fps,
                 start_frame=start,
                 end_frame=start + duration - 1,
-                input_color=input_color,
+                input_color="\tInput Color: {}".format(input_color),
                 output_color=output_color
             )
             parameters["supa_burnin"] = burnin
@@ -686,8 +701,9 @@ class SendToProdTracker(ProdTrackerAction):
             parameters["resolution"] = (resolution[0]+extra_w, resolution[1]+extra_h)
 
         parameters["duration"] = duration
+        parameters["input_color"] = input_color
 
-        logger.info("Converting Video\nprogress:20")
+        logger.info("Make Video from image...\nprogress:45")
         try:
             ConvertVideo.convert_multi_sequences(
                 sources_info, movie_path, movie_format,
@@ -701,7 +717,7 @@ class SendToProdTracker(ProdTrackerAction):
 
         logger.info("Copy to Server\nprogress:75")
         try:
-            copy_file(movie_path, self._product.movie.path())
+            copy_file(movie_path, self.get_render_movie().path())
         except AttributeError as e:
             # import traceback
             # traceback.print_exc()
@@ -713,8 +729,8 @@ class SendToProdTracker(ProdTrackerAction):
             except OSError as e:
                 logger.warning(e)
             logger.info("Sending to Prod Tracker\nprogress:90")
-            self._product.movie.do_publish("Created preview movie to send to production tracker", also_validate=True)
-            movie_path = self._product.movie.path()
+            self.get_render_movie().do_publish("Created preview movie to send to production tracker", also_validate=True)
+            movie_path = self.get_render_movie().path()
 
         logger.info("Movie sent !\nprogress:100")
         return movie_path
@@ -864,7 +880,7 @@ class SendToProdTracker(ProdTrackerAction):
         """
         from smks_studio.utils.file import get_ffmpeg_sequence_pattern
 
-        folder = self._product.folder
+        folder = self.get_render_folder()
         product = folder.default_product(force_update=True, version=render_version)
         if not product:
             product = folder.products(True, True)
@@ -876,16 +892,19 @@ class SendToProdTracker(ProdTrackerAction):
             try:
                 product = next(iter(product))
             except StopIteration:
-                raise RuntimeError("Cannot find images !")
+                raise RuntimeError("Cannot find images in {}.{}!".format(folder, render_version))
 
         # Copy images to a temp folder to not create placeholders in the render folder
         # in case there are missing frames
 
         vs_system = self.root().project().versioning_system()
-        source = vs_system.get_path(folder, version=render_version, in_repo=True)
+        source_dir = vs_system.get_path(folder, version=render_version, in_repo=True)
 
         product_basename = os.path.basename(product[1])
-        source = os.path.join(source, product_basename)
+        source = os.path.join(source_dir, product_basename)
+        if not os.path.isfile(source):
+            if os.path.isdir(os.path.join(source_dir, "beauty")):
+                source = os.path.join(source_dir, "beauty", product_basename)
         source_pattern = get_ffmpeg_sequence_pattern(source)
 
         start = product[2]
@@ -949,7 +968,7 @@ class SendToProdTracker(ProdTrackerAction):
                 "Error happened when sending to Kitsu: {}".format(e)
             )
         else:
-            source_path = self._product.get_direct_read_path(version=self.version.get_version())
+            source_path = self.get_render_folder().get_direct_read_path(version=self.version.get_version())
             logging.getLogger("kabaret.smks_studio.image").info(
                 "{}:{}\nhas been sent to prod tracker into !\nlink: {}".format(
                     self._task.name(), source_path, prod_tracker.get_task_link(prod_tracker_id)
@@ -965,7 +984,6 @@ class SendToProdTracker(ProdTrackerAction):
 
 class SendAssetToProdTracker(SendToProdTracker):
     _asset = flow.Parent(5)
-    _project = flow.Parent(7)
 
     def generate_supa_burnin_command(
         self, date, version, user, fps,
@@ -987,7 +1005,7 @@ class SendAssetToProdTracker(SendToProdTracker):
         """
         from kabaret.app import resources
         asset_name = self._asset.name()
-        project_name = self._project.name()
+        project_name = self.root().project().name()
         task_name = self._task.name()
 
         # Replace "\\" by "/" and ":" by "\:" for FFMPEG syntax
@@ -1069,7 +1087,7 @@ class SendAssetToProdTracker(SendToProdTracker):
         filter += "," + ConvertVideo.generate_frame_drawtext_filter(
             start_number=start_frame,
             font=font_bold,
-            x="w-tw-40",
+            x="w-tw-40-{}*w/h".format(half_burnin_height),
             y="h-56",
             font_size=24,
             font_color="white",
@@ -1077,7 +1095,7 @@ class SendAssetToProdTracker(SendToProdTracker):
         # Start-End frame
         filter += "," + ConvertVideo.generate_drawtext_filter(
             font=font_bold,
-            x="w-tw-40",
+            x="w-tw-40-{}*w/h".format(half_burnin_height),
             y="h-35",
             font_size=18,
             font_color="white",
@@ -1313,3 +1331,6 @@ class SendShotToProdTracker(SendToProdTracker):
         # Here we intentionaly remove the ouput to permit to choose the name after
         filter += ",[logo]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
         return filter, 0, 0
+
+
+from smks_studio.flow.burrow.products.images.render import RenderProduct

@@ -166,7 +166,12 @@ class SplitJob(MayaLocalJob):
         for i, shot in enumerate(shots):
             destination_task = shot.get_task_of_type(task_type, create=True)
             if sequence.is_connected_to_prod_tracker():
-                shot.connect_to_prod_tracker()
+                try:
+                    shot.connect_to_prod_tracker()
+                except Exception:
+                    import traceback
+                    self.logger.debug(traceback.format_exc())
+                    self.logger.warning("Cannot update shot {} in kitsu".format(shot.name()))
             work = destination_task.default_work()
             destination_task.inputs.add_input_from_product(product)
             first, last = shot.montage.get_range()

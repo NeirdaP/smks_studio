@@ -58,6 +58,33 @@ class SmksFlowPage(FlowPage):
         self._load_last_page = False
         self.destroyed.connect(self.store_current_oid)
 
+    def refresh(self):
+        from smks_studio.gui.map_browser_widget import MapBrowserPage
+        oid = self.current_oid()
+        view_title = self.session.cmds.Flow.get_source_display(oid)
+        self.view.set_view_title(view_title)
+
+        self.clear()
+
+        self.nav_oid.update_controls()
+        self.nav_ctrl.update_controls()
+
+        ui = self.session.cmds.Flow.get_object_ui(oid)
+        self.view.set_show_navigation_bar(ui.get('navigation_bar', True))
+        custom_page = ui.get('custom_page')
+        if custom_page:
+            self.custom_page_host.host(oid, custom_page)
+            self.form.hide()
+        elif self.session.cmds.Flow.is_map(oid):
+            custom_page = MapBrowserPage.__module__ + '.' + MapBrowserPage.__name__
+            self.custom_page_host.host(oid, custom_page)
+            self.form.hide()
+        else:
+            self.custom_page_host.unhost()
+            self.form.show()
+            self.form.build_roots(oid)
+
+
     def store_current_oid(self):
         self.settings.setValue("page.oid", self.current_oid())
 
@@ -94,6 +121,48 @@ class SmksFlowPage(FlowPage):
         )
 
         dialog.show()
+
+    def run_action(self, action_oid, button):
+
+        result = self.session.cmds.Flow.run_action(action_oid, button)
+        result = result or {}
+
+        if result.get('refresh', False):
+            self.refresh()
+
+        default_view_type = 'Flow'
+        goto_oid = result.get('goto')
+        if goto_oid is not None:
+            target = result.get('goto_target', self._source_view_id)
+            if target is None:
+                target = self.view.view_id()
+            view_type_name = result.get('goto_target_type', default_view_type)
+            view = self.session.find_view(
+                view_type_name=view_type_name,
+                view_id=target
+            )
+            if view is None:
+                new_view_id = None
+                if target != '_NEW_':
+                    new_view_id = target
+                view = self.session.add_view(
+                    view_type_name=view_type_name,
+                    view_id=new_view_id
+                )
+            else:
+                view.ensure_visible()
+            view.goto_request(goto_oid)
+
+        next_oid = result.get('next_action')
+        if next_oid is not None:
+            if self.current_oid() == action_oid:
+                self.goto(next_oid)
+            else:
+                self.show_action_dialog(next_oid)
+            return
+
+        if action_oid == self.current_oid() and result.get('close', True):
+            self.view.on_action_result_close()
 
     def activate_load_last_page(self, active=True):
         """
@@ -136,19 +205,29 @@ class DialogForm(SmksFlowForm):
     def __init__(self, page, parent):
         super(DialogForm, self).__init__(page, parent)
         self.setIndentation(5)
+        self.setAlternatingRowColors(False)
 
     def create_field(self, parent_item, related_oid, name,
                      relation_type, is_action, is_map, ui_config):
+        from smks_kabaret.app.ui.gui.widgets.flow.flow_field import SmksSpaceField
+
         if name == "message":
             return None
 
         if relation_type == 'Child':
             self.setIndentation(15)
+            SmksSpaceField(parent_item, 5)
 
-        return super(DialogForm, self).create_field(
+        field = super(DialogForm, self).create_field(
             parent_item, related_oid, name,
             relation_type, is_action, is_map, ui_config
         )
+
+        for i in range(self.columnCount()):
+            if relation_type == 'Child':
+                field.setBackground(i, self.palette().color(QtGui.QPalette.Window).lighter(125))
+            else:
+                field.setBackground(i, self.palette().color(QtGui.QPalette.Window))
 
 
 class SmksDialogPage(SmksFlowPage):
@@ -241,6 +320,30 @@ class SmksDialogPage(SmksFlowPage):
             view.ensure_visible()
             view.goto_request(oid)
 
+    def handle_error(self, exception, oid):
+        """
+        function called when the action failed
+        :param Exception exception: exception thrown by the action execution
+        """
+        import traceback
+        import logging
+        import sys
+        import socket
+
+        exc_type, exc_value, exc_traceback = sys.exc_info()
+        d = {
+            'traceback': ''.join(traceback.format_exception(exc_type, exc_value, exc_traceback)),
+            'oid': oid,
+            'executable': sys.executable,
+            'machine': socket.gethostname(),
+        }
+        d = "\n".join("{}:\n{}\n".format(key, value) for key, value in d.items())
+        exception_content = [str(arg) for arg in exception.args]
+        logging.getLogger('kabaret.smks_studio').error("Error when running {}:\n\n<b>{}</b>".format(
+            oid, ' '.join(exception_content)
+        ), extra=dict(details=d))
+        traceback.print_exc()
+
     def run_action_method(self, action_oid, method_name, button_text):
         """
         Callback for dialog buttons triggering
@@ -248,9 +351,7 @@ class SmksDialogPage(SmksFlowPage):
         try:
             result = self.session.cmds.Flow.call(action_oid, method_name, [button_text], dict())
         except Exception as e:
-            import traceback
-            traceback.print_exc()
-            logging.getLogger("kabaret.smks_studio.action").error(str(e))
+            self.handle_error(e, action_oid)
             return
         result = result or {}
 
@@ -278,7 +379,7 @@ class SmksDialogPage(SmksFlowPage):
             self.update_content()
 
     def minimumSizeHint(self):
-        return super().minimumSizeHint() * 1.1
+        return super(SmksDialogPage, self).minimumSizeHint() * 1.1
 
     def _on_custom_button(self, object_oid, method_name, button):
         self.form.apply_all_edits()
@@ -343,7 +444,7 @@ class SmksDialogPage(SmksFlowPage):
             else:
                 run_oid = button.get('run_oid')
                 btn_widget = QtWidgets.QPushButton(
-                    button['text'].title(),
+                    button['text'].title().replace("&", "&&"),
                 )
                 if run_oid:
                     if '/' not in run_oid:

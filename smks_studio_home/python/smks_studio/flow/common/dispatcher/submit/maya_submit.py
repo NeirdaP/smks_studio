@@ -1,3 +1,5 @@
+import logging
+
 from kabaret import flow
 
 from ..jobs import RenderJobs
@@ -14,7 +16,7 @@ class CameraValue(SettingChoiceValue):
     """
 
     def choices(self):
-        cameras = self.get_dispatcher_group().get_task().maya_camera_names.get()
+        cameras = self.get_dispatcher_group().get_maya_camera_names()
         if cameras:
             if not isinstance(cameras, list):
                 cameras = [cameras]
@@ -35,31 +37,37 @@ class RenderLayersChoices(flow.values.MultiChoiceValue):
     """
     _parent = flow.Parent()
 
+    DEFAULT_EDITOR = "smks_multichoice"
     STRICT_CHOICES = False
 
     def __init__(self, parent, name):
         super(RenderLayersChoices, self).__init__(parent, name)
-        self.render_layers = None
+        self.render_layers = dict()
 
     def get_dispatcher_group(self):
         return self._parent.get_dispatcher_group()
 
+    def reset_choices(self):
+        try:
+            self.render_layers = self.get_dispatcher_group().get_maya_render_layers()
+        except AttributeError as e:
+            logging.getLogger("kabaret.smks_studio.submit").warning(
+                "Cannot find render layers: {}".format(e)
+            )
+
     def choices(self):
-        if self.render_layers is None:
-            try:
-                self.render_layers = self.get_dispatcher_group().get_task().maya_render_layers.get()
-            except AttributeError:
-                pass
-            if not self.get():
-                self.set(self.render_layers)
-        return list(self.render_layers.keys())
+        self.reset_choices()
+        choices = list(self.render_layers.keys())
+        if self.render_layers and not self.get():
+            self.set(choices)
+        return choices
     
     def get(self):
-        return list(super().get())
+        return super(RenderLayersChoices, self).get() or []
 
     def resolved(self):
-        if self.render_layers is None:
-            self.choices()
+        if not self.render_layers:
+            self.reset_choices()
         return [self.render_layers.get(layer, "") for layer in self.get()]
 
 
@@ -97,17 +105,23 @@ class MayaRenderSubmitGroup(DispatcherSubmitGroup):
     def get_dispatcher_group(self):
         return self
 
+    def get_maya_render_layers(self):
+        return self.get_task().maya_render_layers.get()
+
+    def get_maya_camera_names(self):
+        return self.get_task().maya_camera_names.get()
+
     def get_settings(self):
         return self.submit
 
-    def get_shot_settings(self):
-        return self.get_shot().get_settings()
+    def get_entity_settings(self):
+        return self.get_entity().get_settings()
 
     def get_image_settings(self):
-        return self.get_shot().get_settings().image
+        return self.get_entity().get_settings().image
 
-    def get_shot(self):
-        return self.get_task().get_shot()
+    def get_entity(self):
+        return self.get_task().get_entity()
 
     def _submit_job(
             self, dispatcher, project_name, project_tools_path, dept, scene_object,
@@ -131,10 +145,10 @@ class MayaRenderSubmitGroup(DispatcherSubmitGroup):
         layers = settings_dict['render.render_layers']
         file_format = settings_dict['render.file_format']
 
-        inherit_previous_render = settings_dict["inherit_previous_render"]
+        inherit_previous_render = settings_dict.get("inherit_previous_render", False)
 
         render_basename = render_folders.path_basename() + ".####"
-        submit_check_frame = self.submit.job_settings.check_frames_job.get()
+        submit_check_frame = settings_dict.get("job.check_frames_job", False)
 
         jobs_ids = []
 
