@@ -22,7 +22,7 @@ class HoudiniEnvironment(Environment):
         super(HoudiniEnvironment, self).__init__(parent, name)
 
     def install_folder_name(self):
-        return "SideEffectsSoftware/houdini"
+        return ["SideEffectsSoftware/houdini", "Side Effects Software/Houdini"]
 
     def executable_name(self):
         return 'houdinifx.exe'
