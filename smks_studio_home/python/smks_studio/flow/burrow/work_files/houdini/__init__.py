@@ -374,7 +374,7 @@ class HoudiniFxCache(Folder):
     def path_basename(self):
         return os.path.splitext(self._work.get_work_file().path_basename())[0]
 
-    def do_publish(self, publish_message, also_validate=False):
+    def do_publish(self, publish_message, also_validate=False, trigger_on_validate=True):
         """
         Skipping this as supa save tries to publish this folder, but it is not versioned
         """

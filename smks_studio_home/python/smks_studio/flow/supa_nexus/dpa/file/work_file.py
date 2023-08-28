@@ -403,13 +403,13 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     def get_settings(self):
         return self._task.get_settings()
 
-    def do_publish(self, message, also_validate, allow_hooks=False):
+    def do_publish(self, message, also_validate, allow_hooks=False, trigger_on_validate=True):
         if allow_hooks:
             try:
                 self._apply_publish_hooks(work=self)
             except Exception as e:
                 self.logger.warning("Cannot apply hooks: {}".format(e))
-        return self.file.do_publish(message, also_validate)
+        return self.file.do_publish(message, also_validate, trigger_on_validate=trigger_on_validate)
 
     def pull_valid(self, pull_dependencies=False, progress_visitor=None, force_local=False):
         return self.file.pull_valid(pull_dependencies, progress_visitor, force_local)
