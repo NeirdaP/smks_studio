@@ -82,7 +82,7 @@ def temporary_context():
 
 
 @contextlib.contextmanager
-def temporary_context():
+def undoable():
     """
     Makes all instructions within the context (in the "with" instruction) temporary
     --> It stores these instructions in an undo context and undo it at the end
@@ -878,8 +878,8 @@ def delete_others(to_keep, messager=None):
 
     to_keep = set(
         cmds.ls(to_keep, l=True) +
-        cmds.listRelatives(to_keep, shapes=True, f=True) +
-        cmds.listConnections(to_keep, d=True, s=False)
+        cmds.listRelatives(to_keep, shapes=True, f=True) or [] +
+        cmds.listConnections(to_keep, d=True, s=False) or []
     )
 
     messager("Deleting all except {}".format(to_keep))
@@ -1912,7 +1912,7 @@ def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload
                 cmds.lockNode(root, lock=False)
                 cmds.parent(root, parent)
                 cmds.lockNode(root, lock=locked)
-            except RuntimeError:
+            except (RuntimeError, ValueError):
                 pass
     return cmds.referenceQuery(node, nodes=True, dagPath=True)
 

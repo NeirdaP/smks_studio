@@ -14,7 +14,7 @@ from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import AddToModOutputAction, RemoveFromModOutputAction, \
-    SanityChecksModAction, AddSubstanceOutputAction, ShapeRenamer
+    SanityChecksModAction, AddSubstanceOutputAction, RemoveFromSmoothedModOutput, ExportToPainterAction, ShapeRenamer
 from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext
 from smks_studio.flow.common.dispatcher.submit.maya_submit import SubmitMayaRenderAction, MayaRenderSubmitGroup
 from smks_studio.flow.common.file.maya import MayaBinaryScene
@@ -397,6 +397,7 @@ class ExportSubstanceOutputsAction(SmksAction):
 
 
 class MayaModContext(MayaWorkContext):
+    export_to_painter = flow.Child(ExportToPainterAction)
 
     with flow.group("Outputs"):
         add_to_mod_output = flow.Child(AddToModOutputAction)

@@ -471,7 +471,7 @@ class ConvertVideo(object):
                                    stderr=subprocess.PIPE)
         output = process.communicate()
         output = (output[0].decode('latin-1'), output[1].decode('latin-1'))
-        match = re.search("Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
+        match = re.search(r"Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
         if match:
             result["hours"] = match.group(1)
             result["minutes"] = match.group(2)
@@ -479,7 +479,7 @@ class ConvertVideo(object):
             result["mseconds"] = match.group(4)
         match = re.search("Video:(.| )+\n", output[1])
         if match:
-            match = re.search("(\d+)x(\d+),", match.group())
+            match = re.search(r"(\d+)x(\d+),", match.group())
             if match:
                 result["width"] = match.group(1)
                 result["height"] = match.group(2)

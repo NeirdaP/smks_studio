@@ -687,26 +687,11 @@ class MayaWork(Work):
 
     def get_sanity_check(self):
         """
-        List of all sanity check
+        List of all sanity check which should be executed for this work
+
+        .. seealso:: smks_studio.flow.common.action.sanity_check_model.filtered_check_list
         """
-        return ["Sets Output",
-                "Sets Output Content",
-                "Bake Output Content",
-                "Homonyms",
-                "Shapes Names",
-                "Root Group",
-                # "Hierarchy",
-                "Triangles",
-                "Ngons",
-                "Stars",
-                "Intermediate Shapes",
-                # "Ghost Shapes",
-                "UVs Exists",
-                "UVs Cross UDIM",
-                "Overlapping UV",
-                # "Controllers",
-                "Rotate Order",
-                "Reference Mod"]
+        return []
 
     def mandatory_sets(self):
         """

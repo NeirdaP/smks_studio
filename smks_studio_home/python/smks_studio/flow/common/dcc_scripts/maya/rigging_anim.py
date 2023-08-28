@@ -401,7 +401,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
             to_keep += cmds.referenceQuery(ref_node, nodes=True)[:2]
 
     messager("Set new range...")
-    with utils.tempory_context():
+    with utils.temporary_context():
         if shots_start_frame:
             # destination - start
             offset_value = shots_start_frame - first

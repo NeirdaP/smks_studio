@@ -332,7 +332,7 @@ class ConnectToProdTrackerAction(SmksAction):
 
         prod_tracker = self.root().project().production_tracker_client()
 
-        ui["hidden"] = True
+        # ui["hidden"] = True
         ui["icon"] = prod_tracker.ICON
 
         if self._parent.is_connected():

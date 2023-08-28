@@ -137,15 +137,6 @@ class InitializeWorkAction(SmksAction):
             force=True, do_publish=self.publish.get(), do_validate=self.validate.get()
         )
 
-
-class EditFile(ActionMirror):
-    _work = flow.Parent()
-
-    def __init__(self, parent, name):
-        super(EditFile, self).__init__(parent, name)
-        self.set_mirrored_action()
-
-
 class InitWorkJob(PythonLocalJob):
     _work = flow.Parent(2)  # type: BaseWork
 
@@ -327,6 +318,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     file = indexed_relation(flow.Child(Versionable), 50).injectable(inherit_default=False).ui(
         expanded=True)
     initialize_action = flow.Child(InitializeWorkAction).ui(label="Initialize...")  # type: InitializeWorkAction
+    edit = smks_flow.SmksRelative(default_type=flow.Action)  # Hidden for non-contextual menu
 
     last_sanity_check_result = flow.Param(None).ui(hidden=True)  # type: flow.values.Value
     """
@@ -449,6 +441,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
             return self.file.explore.oid()
         elif relation is BaseWork.inject_file:
             return self.file.inject_file.oid()
+        elif relation is BaseWork.edit:
+            return self.file.get_edit_action().oid()
         return super(BaseWork, self).get_child_relative_oid(relation)
 
     def get_direct_read_path(self, revision_path=False, in_repo=False, version=""):
@@ -513,6 +507,9 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         Can especially be used to give the last sanity check result.
         """
         from smks_studio.utils.file import file_modification_date
+
+        if not self.sanity_checks():
+            return
 
         sanity_result = self.get_sanity_result()
         message = "⛔ No Sanity Check result found ⛔️"
@@ -775,6 +772,14 @@ class Work(BaseWork):
         if default_type == Versionable:
             return File
         return super(Work, self)._injection_provider(slot_name, default_type)
+
+    def get_sanity_check(self):
+        """
+        List of all sanity check which should be executed for this work
+
+        .. seealso:: smks_studio.flow.common.action.sanity_check_model.filtered_check_list
+        """
+        return []
 
 
 class CopyInputsIntoWorks(SmksAction):

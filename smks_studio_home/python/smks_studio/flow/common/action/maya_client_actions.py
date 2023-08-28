@@ -30,7 +30,6 @@ def _do_add_selection_to_set(name):
 
 
 def _do_remove_selection_from_set(name):
-    import sys
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
     maya_assets_module.remove_selection_from_set(name)
 
@@ -892,7 +891,7 @@ class SanityChecksAction(SmksAction):
 
     def check(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        with utils.temporary_context():
+        with utils.undoable():
             self.sanity_ui.check()
 
     def result_per_status(self):
@@ -937,8 +936,10 @@ class SanityChecksAction(SmksAction):
         from smks_studio.flow.common.action import sanity_check_model as SCModel
         from smks_studio.flow.common.action import sanity_check_view as SCView
 
+        sanity_checks = self._work.get_sanity_check()
+
         self.maya_window = find_main_window()
-        self.to_check = SCModel.filtered_check_list(self._work.get_sanity_check())
+        self.to_check = SCModel.filtered_check_list(sanity_checks)
         self.set_list = SCModel.SetList(self._work.mandatory_sets(),
                                         self._work.optional_sets(),
                                         self._work.root_group(),
@@ -1057,6 +1058,148 @@ class UpdateInputsAction(SmksAction):
         logger.info("Update Ended")
 
 
+class ExportToPainterAction(SmksAction):
+    """
+    Convert the selection to fbx format and create a Substance Painter project with it.
+    """
+
+    ICON = "substance_painter"
+    _context = flow.Parent()
+    _work = flow.Parent(2)
+
+    def __init__(self, parent, name):
+        super().__init__(self, name)
+
+        self.task = None
+        self.asset = None
+        self.texturing = None
+        self.texture_work = None
+        self.edit_action = None
+        self.root_path = None
+        self.export_path = None
+        self.path_to_fbx = None
+        self.painter_plugin_path = None
+
+    @classmethod
+    def get_object_selection(cls):
+        import maya.cmds as cmds
+
+        base_selection = set(cmds.ls(selection=True, long=True))
+        intermediates = cmds.listRelatives(
+            base_selection, allDescendents=True, shapes=True, path=True
+        )
+        intermediates = set(cmds.ls(intermediates, intermediateObjects=True))
+        filter_intermediates = base_selection - intermediates
+
+        if base_selection:
+            obj_to_export = []
+            obj_to_raise = []
+            warning_message = None
+
+            for node in filter_intermediates:
+                transform_list = set()
+                node_full_path = cmds.listRelatives(
+                    node, allDescendents=True, type='mesh', fullPath=True
+                    ) or []
+
+                if not node_full_path:
+                    item_shape = cmds.listRelatives(node, shapes=True, fullPath=True) or []
+                    obj_to_raise.append(item_shape[0] if item_shape else node)
+
+                for item in node_full_path:
+                    transform = cmds.listRelatives(item, parent=True, fullPath=True)
+                    transform_list.update(transform)
+
+                for transform in list(transform_list):
+                    shape = cmds.listRelatives(transform, shapes=True, fullPath=True)[0]
+                    obj_to_export.append(shape)
+
+            if not obj_to_export:
+                # Stops the script and return a RuntimeError.
+                cmds.error("No object of type 'mesh' found.\n"
+                           "Please, select valid objects !")
+            elif obj_to_raise:
+                # Allow the script to continue and trigger a warning dialog.
+                warning_message = "The following object{s} couldn't have been exported :\n\n" \
+                                  "{obj_list}".format(
+                                    s="" if len(obj_to_raise) < 2 else "s",
+                                    obj_list=" - " + "\n - ".join(obj_to_raise))
+
+                cmds.select(obj_to_export, replace=True)
+
+            return base_selection, warning_message
+
+        else:
+            cmds.error("Nothing selected.\nPlease, select at least one object.")
+
+    def export_selection_to_fbx(self):
+        import maya.cmds as cmds
+        import maya.mel as mel
+
+        cmds.loadPlugin('fbxmaya.mll')
+        mel.eval('FBXExport -f "{}" -s'.format(self.path_to_fbx))
+        print("Object exported successfully at '{}' !".format(self.export_path))
+
+    def generate_painter_project(self):
+        import subprocess
+        import time
+        from ..dcc_scripts import substance_painter
+
+        environ = os.environ.copy()
+        environ["SMKS_TEXTURING_PATH"] = self.texture_work.file_path()
+        environ["SUBSTANCE_PAINTER_PLUGINS_PATH"] = os.path.dirname(substance_painter.__file__)
+
+        process = subprocess.Popen([
+            self.edit_action, "--split-by-udim", "--mesh", self.path_to_fbx
+        ], env=environ)
+        print("Substance Painter project created successfully !")
+        print("Opening project...")
+
+        time.sleep(2)
+        if process.poll() is not None:
+            print("The program ended with code", process.poll())
+        else:
+            self.texture_work.file.do_publish("", True)
+
+    def run(self, button):
+        import maya.cmds as cmds
+        from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
+
+        self.task = self._work.get_task()
+        self.asset = self.task.get_asset()
+        self.texturing = self.asset.get_task_of_type(TexturingTask, create=True)
+        self.texture_work = self.texturing.get_default_work(create=True)
+        self.edit_action = self.texture_work.edit._get_executable("")
+
+        self.root_path = os.path.expanduser("~")
+        self.export_path = "{root_path}/{asset_name}/{task_name}/".format(
+            root_path=self.root_path,
+            asset_name=self.asset.name(),
+            task_name=self.task.name()
+        )
+        self.path_to_fbx = "{export_path}/{asset_name}_{task_name}.fbx".format(
+            export_path=self.export_path,
+            asset_name=self.asset.name(),
+            task_name=self.task.name()
+        )
+        self.painter_plugin_path = "{}/Adobe/Adobe Substance 3D Painter/python/plugins/" \
+                                   "save_painter_project.py".format(self.root_path)
+
+        os.makedirs(self.export_path, exist_ok=True)
+
+        base_selection, warning_message = self.get_object_selection()
+        self.export_selection_to_fbx()
+        # self.generate_painter_plugin()
+        self.generate_painter_project()
+
+        if warning_message:
+            cmds.confirmDialog(title='Warning !', message=warning_message, button=['Ok'],
+                               defaultButton='Ok', icon='warning')
+
+        # Select back the originally selected items.
+        cmds.select(base_selection, replace=True)
+
+
 class MayaCheckAndPublish(SmksAction):
 
     ICON = "publish"
@@ -1156,7 +1299,7 @@ class MayaCheckAndPublish(SmksAction):
 
     def check(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        with utils.temporary_context():
+        with utils.undoable():
             self.sanity_ui.check()
 
     def _set_validate_button_color(self, background, border="#000"):
@@ -1206,6 +1349,7 @@ class MayaCheckAndPublish(SmksAction):
         from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
         from smks_studio.flow.common.action import sanity_check_model
         from smks_studio.flow.common.action import sanity_check_view
+        from smks_studio.flow.common.action.sanity_check_view import UIColors
 
         from kabaret.app import resources
 
@@ -1231,6 +1375,7 @@ class MayaCheckAndPublish(SmksAction):
         icon_size = int(style.pixelMetric(style.PM_LargeIconSize) / 1.5)
         self._validate_btn.setIcon(resources.get_icon(("icons.flow", self.get_ui_icon())))
         self._validate_btn.setIconSize(QtCore.QSize(icon_size, icon_size))
+        self._validate_btn.setToolTip("Please run sanity check before publishing !")
 
         self._force_btn = QtWidgets.QPushButton("Force Publish")
         self._force_btn.setIcon(resources.get_icon(("icons.flow", "supa_kick")))
@@ -1239,8 +1384,9 @@ class MayaCheckAndPublish(SmksAction):
             QPushButton:!hover:!pressed {{
             border: 1px solid {};
             background-color: palette(button);
+            color: {};
             font-weight: normal;
-            }}""".format(LIGHT_ORANGE_BUTTON_COLOR)
+            }}""".format(LIGHT_ORANGE_BUTTON_COLOR, LIGHT_ORANGE_BUTTON_COLOR)
         )
 
         main_layout = self.sanity_ui.layout()
@@ -1260,6 +1406,10 @@ class MayaCheckAndPublish(SmksAction):
         self._validate_btn.clicked.connect(self._run_publish)
         self._force_btn.clicked.connect(self._run_publish)
 
+        self.sanity_ui.run_checks.setStyleSheet(
+            "border: 1px solid {}; font-weight: bold;".format(GREEN_BUTTON_COLOR)
+        )
+
         self.sanity_ui.check_ended.connect(self._update_flow_data)
         self.sanity_ui.check_ended.connect(self._update_validate_button)
 
@@ -1273,6 +1423,27 @@ class MayaCheckAndPublish(SmksAction):
         self.sanity_ui.show()
         self._update_validate_button()
 
+        self.sanity_ui.setStyleSheet(
+            """
+            QPushButton {{
+                background-color: palette(button);
+                border-radius: 5px;
+                padding: 5px;
+                border: 1px solid {border_color};
+            }}
+            QPushButton:hover {{
+                background-color: {hover_color};
+            }}
+            QPushButton:pressed {{
+                background-color: {pressed_color};
+            }}
+            """.format(
+                border_color=UIColors.dark_gray,
+                hover_color=UIColors.light_gray,
+                pressed_color=UIColors.mid_gray
+            )
+        )
+
     def _run_publish(self):
         if self.sanity_ui:
             try:
@@ -1283,30 +1454,41 @@ class MayaCheckAndPublish(SmksAction):
         self.root().session().show_action_dialog(self._context.supa_save.oid())
 
     def check_and_publish(self):
-        from qtpy import QtWidgets
+        from qtpy import QtWidgets, QtCore, QtGui
         from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
         from smks_studio.utils.color import (
             GREEN_BUTTON_COLOR, GRAY_BUTTON_COLOR, ORANGE_BUTTON_COLOR
         )
 
+        work = self._context._work
+        sanity_checks = work.get_sanity_check()
+        if not sanity_checks:
+            return self._run_publish()
+
         message = QtWidgets.QMessageBox(
             QtWidgets.QMessageBox.Information, "Sanity Check",
-            "No check has been made since the last modification, run the sanity check ?",
+            "No check has been made since the last modification.\n\n"
+            "**Run the Sanity Check** ?",
             QtWidgets.QMessageBox.NoButton, find_main_window()
         )
+        message.setTextFormat(QtCore.Qt.MarkdownText)
 
+        # NoRole to force order
         cancel_btn = message.addButton("Cancel", QtWidgets.QMessageBox.NoRole)
         force_btn = message.addButton("Force Publish", QtWidgets.QMessageBox.NoRole)
         ok_btn = message.addButton("Yes", QtWidgets.QMessageBox.NoRole)
 
         cancel_btn.setStyleSheet(
-            "background-color: {}; font-weight: bold; color: white;".format(GRAY_BUTTON_COLOR)
+            "background-color: {}; font-weight: bold; color: #eeeeee;".format(GRAY_BUTTON_COLOR)
         )
         force_btn.setStyleSheet(
-            "background-color: {}; font-weight: bold; color: white;".format(LIGHT_ORANGE_BUTTON_COLOR)
+            "background-color: {}; font-weight: bold; color: #eeeeee;".format(LIGHT_ORANGE_BUTTON_COLOR)
         )
         ok_btn.setStyleSheet(
-            "background-color: {}; font-weight: bold; color: white;".format(GREEN_BUTTON_COLOR)
+            "background-color: {}; font-weight: bold; color: #eeeeee;".format(GREEN_BUTTON_COLOR)
+        )
+        message.setStyleSheet(
+            "color: #dddddd;"
         )
 
         ok_btn.setIcon(resources.get_icon(("icons.flow", self.get_ui_icon())))
@@ -1318,6 +1500,8 @@ class MayaCheckAndPublish(SmksAction):
 
         if result is cancel_btn:
             return
+
+        message.deleteLater()
 
         if result is ok_btn:
             self.run_sanity_check()
