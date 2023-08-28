@@ -7,7 +7,7 @@ import sys
 if __name__ == '__main__':
     import json
     import smks_studio
-    from smks_studio.utils.python.install_env import install_python_environment
+    from smks_studio.utils.python.install_env import install_standalone_python_environment
 
     print(smks_studio)
 
@@ -20,17 +20,16 @@ if __name__ == '__main__':
 
     try:
         import gazu  # check if we can import smks_studio dependencies
+        import kabaret.flow_button_pages
     except ImportError:  # if not install virtual env smks_env
-        install_python_environment()
+        install_standalone_python_environment(gui=False)
 
     from kabaret.app.session import KabaretSession
-    from qtpy import QtCore
-
 
     class BashKabaretSession(KabaretSession):
 
         def __init__(self):
-            super(BashKabaretSession, self).__init__("Bash Session [{}]".format(oid), True)
+            super(BashKabaretSession, self).__init__("Bash_Session_[{}]".format(oid), True)
 
         def start(self):
             smks_logger = logging.getLogger('kabaret.smks_studio')
@@ -41,21 +40,23 @@ if __name__ == '__main__':
             log_handler.setFormatter(time_formatter)
             smks_logger.addHandler(self.default_log_handler)
 
-            session.cmds.Flow.call(oid, method, args, kwargs)
+            return session.cmds.Flow.call(oid, method, args, kwargs)
 
         def _create_actors(self):
             from smks_kabaret.flow.actors import SmksFlow
             SmksFlow(self)
 
 
-    session = BashKabaretSession("Kabaret_Executor")
+    session = BashKabaretSession()
     session.cmds.Cluster.connect_from_env()
-    app = QtCore.QCoreApplication(sys.argv)
 
     oid, method = oid.rsplit('/', 1)
 
-    print("smks_studio.bash.execute_flow_method - INFO: Flow.call {}.{} (args: {}, kwargs: {})".format(
+    session.logger.info("Flow.call {}.{} (args: {}, kwargs: {})".format(
         oid, method, args, kwargs
     ))
 
-
+    result = session.start()
+    session.logger.info("Flow.call {}.{} ENDED with result: ".format(
+        oid, method, result
+    ))

@@ -117,7 +117,7 @@ class NukeEnvironment(Environment):
             self.td_tools_script_path.set("T:/TOOLZ/SCRIPT/_NUKE")
 
     def install_folder_name(self):
-        return "TheFoundry/Nuke"
+        return ["TheFoundry/Nuke", "Nuke"]
 
     def executable_name(self):
         version = str(self.version.get())

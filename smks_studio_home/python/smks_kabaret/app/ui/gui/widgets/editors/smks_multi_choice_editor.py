@@ -3,12 +3,8 @@ import logging
 import six
 from kabaret.app import resources
 from kabaret.app.ui.gui.widgets.editors.interface import Editor_Interface
-from kabaret.app.ui.gui.widgets.editors.multichoice_value import MultiChoiceValueEditor
 from kabaret.app.ui.gui.widgets.flow.flow_field import FlowField
 from qtpy import QtWidgets, QtCore, QtGui
-
-from qt_utils.item_delegate import ColoredItemDelegate
-from qt_utils.utils import draw_text
 
 
 class SmksMultiChoiceEditor(QtWidgets.QWidget, Editor_Interface):
@@ -34,7 +30,7 @@ class SmksMultiChoiceEditor(QtWidgets.QWidget, Editor_Interface):
         '''
         return editor_type_name == "smks_multichoice"
 
-    def __init__(self, field_parent):
+    def __init__(self, field_parent, options):
         """
         :param FlowField field_parent:
         """
@@ -83,6 +79,7 @@ class SmksMultiChoiceEditor(QtWidgets.QWidget, Editor_Interface):
         self._header_layout.addLayout(self._actions_layout)
         self._header_layout.addSpacing(10)
         self._header_layout.addWidget(self._clear_button)
+        self._header_layout.addSpacing(2)
         self._header_layout.addWidget(self._all_button)
 
         self._layout.setSpacing(0)

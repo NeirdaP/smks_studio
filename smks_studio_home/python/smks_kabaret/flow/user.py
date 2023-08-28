@@ -222,7 +222,10 @@ class WorkingProjects(flow.Map):
 
     def row(self, item):
         _oid, row = super(WorkingProjects, self).row(item)
-        return item.get().oid(), row
+        try:
+            return item.get().oid(), row
+        except (AttributeError, ImportError):
+            return None, row
 
     def add(self, name, type=None):
         if not type:
@@ -514,7 +517,7 @@ class AssignedTasks(SmksDynamicMap):
         return ['Title', 'Type', 'Status']
 
     def _fill_row_cells(self, row, item):
-        from .task import Task
+        from smks_studio.flow.common.task import Task
         if isinstance(item, Task):
             row.update(dict(
                 Title=item.title(),
@@ -574,6 +577,7 @@ class User(flow.Object):
     _profile_picture = flow.Param("")
     _full_name = flow.Param("")
     _email = flow.Param("")
+    _current_machine = flow.Param("Unknown")
 
     edit_info = flow.Child(EditUserInfoAction)
     remove_user = flow.Child(RemoveUser)
@@ -612,10 +616,10 @@ class User(flow.Object):
 
     def compute_child_value(self, child_value):
         if child_value is self.sum_up:
-            global_settings = self.root().session().cmds.Flow.get_global_settings()
-            maya_license_info = '<br/>'.join(global_settings.get("maya_license_info"))
-            hostname = os.getenv("HOSTNAME") or os.getenv("COMPUTERNAME", '')
-            user_info = "<h3>%s</h3><h4>%s</h4>%s" % (self._full_name.get(), hostname, maya_license_info)
+            if self.is_current_user():
+                self._current_machine.set(os.getenv("HOSTNAME") or os.getenv("COMPUTERNAME", ''))
+            user_info = "<h3>%s</h3>" \
+                        "<h4>Machine: %s</h4>" % (self._full_name.get(), self._current_machine.get())
             sum_up = [
                 '<table><tr>',
                 '<td valign=\"middle\"><img src="%s" height="80"/></td>' % self.picture(),
@@ -672,7 +676,7 @@ class Users(flow.Map):
         return User
 
     def reset_current_user(self):
-        self.current_user = getpass.getuser()
+        self.current_user = getpass.getuser().replace(".", "_").replace("-", "_")
 
         # some services don't have related user
         # and return the machine name with a '$'
