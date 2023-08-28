@@ -29,8 +29,10 @@ class GroomAssetTask(AssetProductTask):
     TYPENAME = 'Groom'
     TASK_SHORT_TYPE = "GRM"
     ICON = 'mustache'
-    DEFAULT_ENV = "Groom"
     task_tracker = indexed_relation(flow.Child(GroomAssetTaskTracker), 1)
+
+    def get_environment_namespace(self):
+        return "Groom"
 
     def available_work_types(self):
         return [HoudiniGroomAssetWork]

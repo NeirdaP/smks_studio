@@ -15,35 +15,6 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
         filters: extension filters ('*' by default)
     """
 
-    def __init__(self, parent, options):
-        QtWidgets.QWidget.__init__(self, parent)
-        Editor_Interface.__init__(self, parent)
-
-        self._filter = '*'
-        self._mode = 'r'
-        self._multi = False
-
-        self._path_line_edit = QtWidgets.QLineEdit()
-        self._path_browse_btn = QtWidgets.QPushButton()
-        self._path_browse_btn.setIcon(self.get_icon_by_ref(("icons.gui", "open_folder")))
-
-        layout = QtWidgets.QHBoxLayout()
-        self.setLayout(layout)
-        layout.addWidget(self._path_line_edit, 9)
-        layout.addWidget(self._path_browse_btn, 1)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setAlignment(QtCore.Qt.AlignLeft)
-
-        self._path_browse_btn.setMaximumWidth(64)
-
-        self.setAcceptDrops(True)
-
-        self._path_browse_btn.clicked.connect(self._browse_path)
-        self._path_line_edit.returnPressed.connect(self.apply)
-        self._path_line_edit.textEdited.connect(self.apply)
-
-        self.apply_options(options)
-
     @classmethod
     def can_edit(cls, editor_type_name):
         return editor_type_name in ('path',)
@@ -84,6 +55,35 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
             self.session.log_debug("WARNING: RESOURCE NOT FOUND: %r" % (err,))
             return None
         return icon
+
+    def __init__(self, parent, options):
+        QtWidgets.QWidget.__init__(self, parent)
+        Editor_Interface.__init__(self, parent)
+
+        self._filter = '*'
+        self._mode = 'r'
+        self._multi = False
+
+        self._path_line_edit = QtWidgets.QLineEdit()
+        self._path_browse_btn = QtWidgets.QPushButton()
+        self._path_browse_btn.setIcon(self.get_icon_by_ref(("icons.gui", "open_folder")))
+
+        layout = QtWidgets.QHBoxLayout()
+        self.setLayout(layout)
+        layout.addWidget(self._path_line_edit, 9)
+        layout.addWidget(self._path_browse_btn, 1)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setAlignment(QtCore.Qt.AlignLeft)
+
+        self._path_browse_btn.setMaximumWidth(64)
+
+        self.setAcceptDrops(True)
+
+        self._path_browse_btn.clicked.connect(self._browse_path)
+        self._path_line_edit.returnPressed.connect(self.apply)
+        self._path_line_edit.textEdited.connect(self.apply)
+
+        self.apply_options(options)
 
     def _browse_path(self):
         dialog = QtWidgets.QFileDialog(self, "", self._path_line_edit.text())

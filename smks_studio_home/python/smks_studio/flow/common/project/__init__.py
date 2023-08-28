@@ -10,9 +10,8 @@ import tempfile
 
 import kabaret.flow as flow
 from kabaret.app.actors.flow import Flow
-from kabaret.flow.object import _Relation
 
-from smks_kabaret.flow import SmksObject, SmksAction, indexed_relation
+from smks_kabaret.flow import SmksObject, SmksAction
 from smks_kabaret.values import UserValue
 
 from smks_studio.flow.supalib.browser import LibraryView, OpenLibraryBrowserAction
@@ -26,9 +25,6 @@ from ..file.path import FolderMixin
 from ..browsing.browser import Browser
 from .environment_manager import EnvironmentManager
 from smks_kabaret.flow.user import ReferencedUsers
-
-
-_Relation.MAX_INDEX = 200
 
 
 class Supalib(SmksObject):
@@ -169,10 +165,6 @@ class InitializeProject(SmksAction):
                       "Are you sure to do that ?"
     OK = "Initialize !"
 
-    def _fill_ui(self, ui):
-        if ui.get("hidden", None) is None:
-            ui["hidden"] = len(os.listdir(self._project.path())) > 1
-
     def run(self, button):
         import threading
 
@@ -191,23 +183,22 @@ class SmksProject(SmksObject, FolderMixin):
     supalib = flow.Child(Supalib).ui(hidden=True)
     custom_browser = flow.Child(CustomBrowser).ui(hidden=True)
 
-    with flow.group("Admin"):
-        initialize_project_action = flow.Child(InitializeProject).ui(label="Initialize Project").ordered(99)
-        environments = flow.Child(EnvironmentManager).ordered(99)
-
-        change_store = flow.Child(ChangeStoreAction).ui(hidden=True).ordered(100)
-        activate_push_pull_mode = flow.Child(ActivatePushPullModeAction)\
-            .ui(label="Push Pull Mode...", hidden=True).ordered(100)
-        store = flow.Param(r'M:\KABARET_PROJECTS').ui(editable=False, hidden=True).ordered(100)
-        push_pull_mode = flow.BoolParam(False).ui(editable=False, hidden=True).ordered(100)
-        local_store = flow.Param(None, UserValue).ui(hidden=True).ordered(100)
-
-        # monkey_patch = flow.Child(MonkeyPatch)
-        smks_repo_path = flow.Param(r"P:\DEV\dev\smks_studio").ui(hidden=True).ordered(100)
-        remove_project = flow.Child(RemoveProject).ordered(100)
-
     with flow.group("Management"):
-        team = flow.Child(ProjectTeam).ordered(120)
+        team = flow.Child(ProjectTeam)
+
+    with flow.group("Properties"):
+        change_store = flow.Child(ChangeStoreAction)
+        activate_push_pull_mode = flow.Child(ActivatePushPullModeAction).ui(label="Push Pull Mode...")
+        store = flow.Param(r'M:\KABARET_PROJECTS').ui(editable=False, hidden=True)
+        push_pull_mode = flow.BoolParam(False).ui(editable=False, hidden=True)
+        local_store = flow.Param(None, UserValue).ui(hidden=True)
+
+    with flow.group("Tech"):
+        initialize_project_action = flow.Child(InitializeProject).ui(label="Initialize Project")
+        # monkey_patch = flow.Child(MonkeyPatch)
+        environments = flow.Child(EnvironmentManager)
+        smks_repo_path = flow.Param(r"P:\DEV\dev\smks_studio").ui(hidden=True)
+        remove_project = flow.Child(RemoveProject)
 
     def production_tracker_client(self, auto_connect=False):
         """
@@ -279,8 +270,7 @@ class SmksProject(SmksObject, FolderMixin):
             os.makedirs(store_path)
         except:
             pass
-
-        if os.path.exists(store_path):
+        else:
             return store_path
 
         try:
@@ -361,7 +351,7 @@ class SmksProject(SmksObject, FolderMixin):
 
         branch = subprocess.check_output(
             ["git", "rev-parse", "--symbolic-full-name", "@{upstream}"],
-            cwd=repo_path
+            cwd=repo_path, stderr=subprocess.PIPE
         )
         logger.info("Cleaning before init\nprogress:50")
 
@@ -392,7 +382,7 @@ class SmksProject(SmksObject, FolderMixin):
             attempt += 1
 
         logger.info("Download smks code\nprogress:60")
-        subprocess.check_output(
+        subprocess.check_call(
             ["git", "clone", repo_url, "--branch", branch, new_repo_path]
         )
 

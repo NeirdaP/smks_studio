@@ -263,7 +263,6 @@ class ProductTask(Task):
     AVAILABLE_PRODUCT_TYPES = set()
 
     TYPENAME = "Product Creation"
-    DEFAULT_ENV = "Default"
 
     _tasks = flow.Parent()
     _group = flow.Parent(2)
@@ -302,7 +301,7 @@ class ProductTask(Task):
         cls.AVAILABLE_PRODUCT_TYPES.add(product_file_class)
 
     def get_environment_namespace(self):
-        return self.DEFAULT_ENV
+        return self.TYPENAME
 
     def get_child_relative_oid(self, relation):
         if relation is ProductTask.open_work:

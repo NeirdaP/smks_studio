@@ -10,7 +10,7 @@ from smks_kabaret.flow import indexed_relation
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
-from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob, MayaWork
+from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, SanityChecksFacialAction, ShapeRenamer
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
@@ -300,7 +300,6 @@ class RigTaskTracker(TaskTracker):
 class RigTask(AssetProductTask):
     TYPENAME = 'Rig'
     TASK_SHORT_TYPE = "RIG"
-    DEFAULT_ENV = "Anim"
     ICON = 'rig'
     task_tracker = indexed_relation(flow.Child(RigTaskTracker), 1)
 
@@ -317,6 +316,9 @@ class RigTask(AssetProductTask):
             MayaAnimActor, MayaGeoActor,
             MayaLayoutActor, MayaGPUActor
         ]
+
+    def get_environment_namespace(self):
+        return "Anim"
 
     def available_work_types(self):
         return [MayaRigWork]
@@ -412,7 +414,6 @@ class MayaFacialWork(MayaRigWork):
 class FacialTask(AssetProductTask):
     TYPENAME = 'Facial'
     TASK_SHORT_TYPE = 'FAC'
-    DEFAULT_ENV = "Anim"
     ICON = 'facial'
 
     @classmethod
@@ -423,6 +424,9 @@ class FacialTask(AssetProductTask):
         return [
             MayaAnimActor, MayaGeoActor, MayaLayoutActor, MayaGPUActor
         ]
+
+    def get_environment_namespace(self):
+        return "Anim"
 
     def available_work_types(self):
         return [MayaFacialWork]
@@ -504,14 +508,9 @@ class MayaLayoutActor(MayaActor):
             utils.lock_transforms(new_meshes)
         else:
             dimension = self.process_actor_dimension(meshes, worker)
-            world_ctrl = actorize(
-                meshes,
-                size=max(dimension[0], dimension[2]),
-                add_anim_grp=False,
-                add_rig_root_grp=True,
-                add_bake_output_set=False,
-                add_fly=True
-            )
+            world_ctrl = actorize(meshes, size=max(dimension[0], dimension[2]),
+                                  add_anim_grp=False, add_setup_root_grp=True,
+                                  add_vray_attr=False, add_bksn=False, add_fly=True)
             world_ctrl = [str(ctrl) for ctrl in world_ctrl]
             new_meshes = cmds.listRelatives(world_ctrl, allDescendents=True, f=True)
         return world_ctrl, new_meshes
@@ -581,19 +580,6 @@ class MayaLayoutActor(MayaActor):
 class MayaAnimActor(MayaActor):
     TYPENAME = "ActorAnim"
 
-    def pre_configure_scene(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        main_source = self.main_source.get()
-
-        job.set_progress(0, 100, "Initialize")
-
-        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager = worker.message)
-
-        if main_source:
-            utils.import_file(main_source.get_direct_read_path())
-            self.retrieve_shader()
-
-        super(MayaAnimActor, self).pre_configure_scene(job, worker)
 
 class MayaGPUActor(MayaActor):
     """
@@ -601,7 +587,6 @@ class MayaGPUActor(MayaActor):
     """
     TYPENAME = 'ActorGPU'
     products = flow.Parent()
-    CONTROLLER_SET_SUFFIX = "_gpu_controller"
 
     @classmethod
     def type_name(cls):
@@ -644,21 +629,14 @@ class MayaGPUActor(MayaActor):
             from smks_core.naming import get_convention
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
-        gpu_controller_set = self.get_asset().get_gpu_controller_set_name()
-        world_ctrl = utils.filter_set_content(
-            gpu_controller_set,
-            object_types=["transform"],
-            all_descendants=False
-        )
+        world_ctrl = []
 
-        # if not world_ctrl:
-        #     worker.warning("Cannot find controllers from {}".format(gpu_controller_set))
-        #     # TODO: Use a projet parameters to define naming convention
-        #     for ctrl in get_convention("Supamonks").get_core_controllers().values():
-        #         world_ctrl += cmds.ls(ctrl, l=True)
+        # TODO: Use a projet parameters to define naming convention
+        for ctrl in get_convention("Supamonks").get_core_controllers().values():
+            world_ctrl += cmds.ls(ctrl, l=True)
 
         if world_ctrl:
-            worker.message("Use controllers {}".format(world_ctrl[0]))
+            worker.message("Use found controllers {}".format(world_ctrl[0]))
             for ctrl in world_ctrl:
                 try:
                     cmds.setAttr("%s.visibility" % ctrl, 1)
@@ -667,10 +645,27 @@ class MayaGPUActor(MayaActor):
             parent = world_ctrl[-1]
             cmds.parent(cache_node, parent)
         else:
-            worker.cancel("Cannot find GPU controllers")
-            return None
+            worker.message("Cannot find controllers, use SMKS Core Actorization")
+            dimension = self.process_actor_dimension(source_path, worker)
+            world_ctrl = actorize([cache_node], size=max(dimension[0], dimension[2]),
+                                  add_anim_grp=False, add_setup_root_grp=True,
+                                  add_vray_attr=False, add_bksn=False, add_fly=True)
+            world_ctrl = [str(ctrl) for ctrl in world_ctrl]
         utils.lock_transforms(cache_node)
         return world_ctrl
+
+    def delete_others(self, to_keep, cache_node):
+        import maya.cmds as cmds
+        to_keep = set(cmds.listRelatives(to_keep, shapes=True, f=True) +
+                      cmds.listRelatives(cache_node, allDescendents=True, f=True) +
+                      cmds.listConnections(to_keep, d=True, s=False))
+
+        for existing in cmds.ls("::*", l=True):
+            if all(existing not in tk for tk in to_keep):
+                try:
+                    cmds.delete(existing)
+                except (ValueError, RuntimeError):
+                    pass
 
     def build(self, job, worker):
         import maya.cmds as cmds
@@ -684,33 +679,19 @@ class MayaGPUActor(MayaActor):
         self.file.trash_local()
         export_path = self.file.path()
 
-        if not isinstance(main_source, Product):
-            raise RuntimeError("Expected a gpu product as main source")
-
-        rig_work = main_source.main_source.get()
-        if not isinstance(rig_work, MayaWork):
-            raise RuntimeError("Expected a maya work as {} source".format(main_source))
-
         worker.set_progress(1, 10, "Init scene")
 
         utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
 
-        worker.set_progress(3, 10, "Import Cache {}".format(main_source))
+        worker.set_progress(3, 10, "Import Cache")
         node = bake.import_gpu_cache(source_path, "{}Cache".format(self._asset.name(), messager=worker.message))
         cmds.setAttr("%s.overrideEnabled" % node, False)
         cmds.setAttr("%s.overrideDisplayType" % node, 2)
 
         worker.set_progress(7, 10, "Actorize Cache")
-        utils.import_file(
-            rig_work.get_direct_read_path(), messager=worker.message,
-            namespace="", preserve_references=False
-        )
         world_ctrls = self.actorize_cache(source_path, node, worker)
         worker.set_progress(8, 10, "Cleanup")
-
-        to_keep = world_ctrls + utils.cmds.listRelatives(node, allDescendents=True, f=True)
-        utils.delete_others(to_keep)
-        utils.clean_unsed_transforms()
+        self.delete_others(world_ctrls, node)
 
         self.post_configure_scene(job, worker)
 
@@ -751,21 +732,15 @@ class MayaGPUCacheActor(MayaActor):
         worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene('', self.get_maya_settings(), worker.message)
         maya_utils.import_file(source.get_direct_read_path())
-        self.retrieve_shader()
         self.pre_configure_scene(job, worker)
         self.post_configure_scene(job, worker)
         worker.set_progress(1, 2, 'Baking Scene.')
 
-        objects = utils.filter_set_content(self._asset.get_bake_output_set_name())
-        objects = utils.ls(objects, visible=True)
+        asset_name = self._asset.name()
 
-        utils.delete_others(objects)
-
-        bake.export_gpu_cache(
-            self.file.local_path(),
-            objects=utils.ls("|::*", transforms=True),
-            start=1, end=1, messager=worker.message
-        )
+        bake.export_gpu_cache(self.file.local_path(),
+                              objects=utils.filter_set_content(bake.get_bksn_name(asset_name)),
+                              start=1, end=1, messager=worker.message)
 
         self.file.push_to_remote(True)
 

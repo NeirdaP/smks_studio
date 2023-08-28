@@ -23,10 +23,6 @@ class BlenderJob(LocalJob):
         from .worker import worker
 
         env = self.root().project().get_environment(self.get_environment_namespace())
-
-        if isinstance(env, list):
-            env = env[0]
-
         env_dict = os.environ.copy()
         if env:
             env_dict = env.get_env(self, base_environment=env_dict)
@@ -40,10 +36,6 @@ class BlenderJob(LocalJob):
 
     def get_blender_exe(self):
         env = self.root().project().get_environment(self.get_environment_namespace())
-
-        if isinstance(env, list):
-            env = env[0]
-
         try:
             return env.get_editor()
         except Exception:

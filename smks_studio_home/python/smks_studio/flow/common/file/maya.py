@@ -5,7 +5,6 @@
 from __future__ import absolute_import
 
 import kabaret.flow as flow
-from smks_kabaret.flow import indexed_relation
 
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 # smks_studio.flow.organ imports
@@ -18,7 +17,7 @@ class MayaScene(File):
     IS_TEXT_FILE = True
 
     binary = flow.BoolParam(False).ui(hidden=True)
-    maya_edit = indexed_relation(flow.Child(MayaEdit).ui(label='Open in Maya'), 1)
+    maya_edit = flow.Child(MayaEdit).ui(label='Open in Maya')
 
     def path_extension(self):
         if self.binary.get():

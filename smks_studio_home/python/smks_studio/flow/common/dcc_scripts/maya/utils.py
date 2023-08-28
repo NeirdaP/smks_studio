@@ -1,18 +1,12 @@
 """
-This module give several functions to manipulate Maya scene.
+This module give several functions to manipulate Maya scene. These functions are specific to the Organ pipe
 """
 import contextlib
 import datetime
-import fnmatch
-import glob
 import logging
 import os
 import re
 import tempfile
-
-import six
-from six import string_types as basestring
-
 from math import floor
 from collections import defaultdict
 
@@ -51,15 +45,8 @@ def print_message(*args):
     logger.debug(' '.join(str(a) for a in args))
 
 
-def get_logger():
-    global logger
-    if logger is None:
-        logger = logging.getLogger('kabaret.smks_studio.maya')
-    return logger
-
-
 @contextlib.contextmanager
-def temporary_context():
+def tempory_context():
     """
     Makes all instructions within the context (in the "with" instruction) temporary
     --> It stores these instructions in an undo context and undo it at the end
@@ -79,6 +66,19 @@ def temporary_context():
             pass
         if e:
             raise e
+
+
+@contextlib.contextmanager
+def temporary_context():
+    """
+    Makes all instructions within the context (in the "with" instruction) temporary
+    --> It stores these instructions in an undo context and undo it at the end
+    """
+    cmds.undoInfo(stateWithoutFlush=False)
+    try:
+        yield
+    finally:
+        cmds.undoInfo(stateWithoutFlush=True)
 
 
 def remove_transforms(objects):
@@ -467,10 +467,6 @@ def current_scene_name():
     return os.path.basename(cmds.file(q=True, sn=True))
 
 
-def current_scene_path():
-    return cmds.file(q=True, sn=True)
-
-
 def save_scene(scene_filename='', messager=None):
     import shutil
 
@@ -509,12 +505,8 @@ def save_scene(scene_filename='', messager=None):
     if attempt >= 3:
         cmds.file(save=True, force=True)
 
-    with open(file_path, "w"):
-        pass
-
-    shutil.move(tmp_local_file, file_path)
     cmds.file(rename=file_path)
-
+    shutil.move(tmp_local_file, file_path)
     messager("End save !")
 
 
@@ -856,34 +848,6 @@ def delete_all_leaves(to_keep=None, clean_transforms=True):
         deleted = to_delete
         if clean_transforms:
             clean_unsed_transforms(list(parents), to_keep)
-
-
-def delete_others(to_keep, messager=None):
-    import maya.cmds as cmds
-
-    messager = messager or print_message
-
-    to_keep = set(
-        cmds.ls(to_keep, l=True) +
-        cmds.listRelatives(to_keep, shapes=True, f=True) or [] +
-        cmds.listConnections(to_keep, d=True, s=False) or []
-    )
-
-    messager("Deleting all except {}".format(to_keep))
-
-    all_objects = cmds.ls("::*", l=True, transforms=True)
-    for existing in sorted(all_objects, key=lambda x: len(x), reverse=True):
-        if not cmds.objExists(existing):
-            continue
-        if all(existing not in tk for tk in to_keep):
-            try:
-                unlock_nodes(existing)
-            except (ValueError, RuntimeError) as e:
-                pass
-            try:
-                cmds.delete(existing)
-            except (ValueError, RuntimeError) as e:
-                messager("Deleting {}:".format(existing), e)
 
 
 def clean_unsed_transforms(transforms=None, to_keep=None):
@@ -1263,19 +1227,12 @@ def filter_objects(content, all_descendants=True, object_types=None):
     content = cmds.ls(content, l=True)
     if all_descendants:
         content = content + (cmds.listRelatives(content, allDescendents=True, fullPath=True) or [])
-    if not object_types:
-        return content
+    if object_types:
+        content = [obj for obj in content if
+                   cmds.listRelatives(obj, s=True)
+                   and cmds.objectType(cmds.listRelatives(obj, s=True, fullPath=True)[0]) in object_types]
 
-    result = []
-    for obj in content:
-        if not cmds.listRelatives(obj, s=True):
-            continue
-        sub_type = cmds.objectType(cmds.listRelatives(obj, s=True, fullPath=True)[0])
-        type = cmds.objectType(obj)
-        if type in object_types or sub_type in object_types:
-            result.append(obj)
-
-    return result
+    return content
 
 
 def ensure_group_exists(group_path, messenger=None):
@@ -1434,10 +1391,10 @@ def clean_shape_names():
 
     for shape_deformed in cmds.ls("*Deformed", type="mesh", recursive=True):
         original_name = shape_deformed[:-len("Deformed")]
-        for shape in cmds.ls(original_name, type="mesh"):
+        if cmds.objExists(original_name) and cmds.objectType(original_name) == "mesh":
             # If there is another shape with the original name, rename it
-            orig_name = shape + "Orig"
-            cmds.rename(shape, orig_name.split("|")[-1])
+            orig_name = original_name + "Orig"
+            cmds.rename(original_name, orig_name.split("|")[-1])
 
         cmds.rename(shape_deformed, original_name.split("|")[-1])
 
@@ -1569,10 +1526,6 @@ def merge_alembic(alembic_path, merge_list, worker=None):
             source_shape_name = source
             destination_shape_name = destination
 
-            if not cmds.ls(source_shape_name, v=True):
-                get_logger().debug("SKIP {}, as it is not visible".format(source_shape_name))
-                continue
-
             source_sel_list = om.MSelectionList()
             om.MGlobal.getSelectionListByName(source_shape_name, source_sel_list)
             source_dag_path = om.MDagPath()
@@ -1604,13 +1557,14 @@ def merge_alembic(alembic_path, merge_list, worker=None):
             except RuntimeError as e:
                 worker.log_error("Error occurred with {} when copying vertices: {}".format(obj, e))
             else:
-                get_logger().debug("Successfully copied vertices of '{}'".format(obj))
+                print("Successfully copied vertices of '{}'".format(obj))
             try:
                 destination_mesh_fn.setNormals(source_normal_array, om.MSpace.kObject)
             except RuntimeError as e:
                 worker.log_error("Error occurred with {} when copying normals: {}".format(obj, e))
-            # else:
-            #     get_logger().debug("Successfully copied normals of '{}'".format(obj))
+
+            else:
+                print("Successfully copied normals of '{}'".format(obj))
 
     # Get all transforms data
     for transform in transforms:
@@ -1643,6 +1597,7 @@ def merge_alembic(alembic_path, merge_list, worker=None):
         found = False
         # Apply transforms
         if data_dict["transforms"].get(obj):
+            print(data_dict["transforms"].get(obj))
             for attr, value in data_dict["transforms"][obj].items():
                 try:
                     cmds.setAttr(attr, value)
@@ -1986,63 +1941,14 @@ def reference_roots(ref):
         print_message("There is no objects in reference {}".format(ref))
         return []
 
-    parent = transforms[0] + '|'
+    parent = transforms[0]
     parents = []
-    for t in transforms[1:]:
+    for t in transforms:
         if not t.startswith(parent):
-            parents.append(parent[:-1])
-            parent = t + '|'
-
-    if not parents or parents[-1] != parent[:-1]:
-        parents.append(parent[:-1])
-
+            parents.append(parent)
+            parent = t
+    parents.append(parent)
     return parents
-
-
-def remove_ref_edits(ref_node, edit_command="setAttr", edit_filter="", recursive=True):
-    """
-    Remove reference edits of the given type
-    :param edit_filter: word to find in the edits to remove
-    :param ref_node: reference node
-    :param edit_command: editCommand option of
-    https://help.autodesk.com/cloudhelp/2023/ENU/Maya-Tech-Docs/CommandsPython/referenceEdit.html#flageditCommand
-    :param recursive: also remove in sub ref
-    """
-
-    if not ref_node.endswith('RN'):
-        ref_node += 'RN'
-
-    print_message("Remove edits from {}".format(ref_node))
-
-    if recursive:
-        for sub_ref in cmds.ls(cmds.referenceQuery(ref_node, nodes=True), rf=True):
-            try:
-                remove_ref_edits(sub_ref, edit_command, edit_filter, recursive)
-            except RuntimeError as e:
-                print_message(e)
-
-    try:
-        loaded = cmds.referenceQuery(ref_node, isLoaded=True)
-    except RuntimeError:
-        loaded = False
-
-    if loaded:
-        unload_reference(ref_node)
-
-    edits = cmds.referenceQuery(
-        ref_node, editCommand=edit_command, editNodes=True, editAttrs=True
-    )
-
-    for edit in edits:
-        if edit_filter and edit_filter not in edit:
-            continue
-        cmds.referenceEdit(
-            edit, failedEdits=True, successfulEdits=True,
-            removeEdits=True, editCommand=edit_command
-        )
-
-    if loaded:
-        load_reference(ref_node)
 
 
 def export_fbx_file(file_path, messager=None):
@@ -2607,7 +2513,7 @@ def all_parents(objects):
         for part in ctrl.split('|')[1:][:-1]:
             parent += '|' + part
             parents.add(parent)
-    return list(parents)
+    return parents
 
 
 def convert_mp4_to_mov(path):
@@ -3070,7 +2976,7 @@ def get_cameras(name, type="camera"):
 
 
 def get_user_cameras():
-    cameras = cmds.ls(cameras=True)
+    cameras = cmds.ls("::*", type="camera")
     return [camera for camera in cameras
             if cmds.listRelatives(camera, p=True)[0] not in ('front', 'persp', 'side', 'top')]
 
@@ -3331,6 +3237,8 @@ def list_objects_in_camera_frustum(cam):
         obj = transform_dag_path.fullPathName()
         if cmds.objExists(obj):
             frustum_objs.append(obj)
+        else:
+            print(obj)
 
     return frustum_objs
 
@@ -3541,30 +3449,6 @@ def clean_maya_covid():
                 fp.writelines(user_content)
 
 
-def take_snapshot(file_path):
-    frame = cmds.currentTime(q=True)
-    path = cmds.playblast(
-        format="image",
-        filename=file_path,
-        clearCache=1,
-        startTime=frame, endTime=frame,
-        viewer=0,
-        showOrnaments=0,
-        offScreen=True,
-        fp=4,
-        w=910, h=512,
-        percent=100,
-        compression="png",
-        quality=100
-    )
-    basename = os.path.basename(file_path)
-    matcher = re.compile(r"{}.\w+.png".format(basename))
-    for p in os.listdir(os.path.dirname(path)):
-        if matcher.match(p):
-            return os.path.join(os.path.dirname(file_path), p)
-    raise RuntimeError("Cannot find the created blast")
-
-
 def check_histories(objects=None):
     cleaned = []
     if objects:
@@ -3614,16 +3498,3 @@ def find_homonyms(objects=None):
         if '|' in transform:
             homonyms.append(transform)
     return homonyms
-
-
-def show_only(patterns):
-    if isinstance(patterns, basestring):
-        patterns = [patterns]
-
-    objects = cmds.ls(patterns, long=True)
-    connected = cmds.listHistory(objects, allConnections=True) + all_parents(objects)
-
-    cmds.select(cmds.ls(connected + objects, type="transform"), r=True)
-    cmds.showHidden()
-    cmds.select(cmds.ls(type="transform"), toggle=True)
-    cmds.hide()

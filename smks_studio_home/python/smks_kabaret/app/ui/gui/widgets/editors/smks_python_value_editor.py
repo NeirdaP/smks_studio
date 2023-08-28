@@ -4,8 +4,8 @@ from kabaret.app.ui.gui.widgets.editors.python_value import PythonValueEditor
 
 class SmksPythonValueEditor(PythonValueEditor):
 
-    def __init__(self, parent, options):
-        super(SmksPythonValueEditor, self).__init__(parent, options)
+    def __init__(self, parent, name):
+        super(SmksPythonValueEditor, self).__init__(parent, name)
         self.setTextMargins(6, 0, 0, 0)
 
     def sizeHint(self):

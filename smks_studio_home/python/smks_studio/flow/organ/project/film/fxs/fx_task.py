@@ -27,7 +27,7 @@ class FXTask(Task):
         return self.shot
 
     def get_film_seq_shot_dept(self):
-        shot = self.get_entity()
+        shot = self.get_shot()
         seq = shot.sequence
         film = seq.film
 

@@ -66,10 +66,9 @@ class Entity(Task):
 
     def update_from_prod_tracker(self):
         from smks_studio.flow.common.prod_trackers import InvalidIDError
-        from smks_studio.flow.common.prod_trackers.exceptions import TaskNotFoundError
         from ..task.product_task import ProductTask
 
-        # super(Entity, self).update_from_prod_tracker()
+        super(Entity, self).update_from_prod_tracker()
         task_id = self._prod_tracker_id.get()
         if not task_id:
             return
@@ -87,16 +86,13 @@ class Entity(Task):
         for task in tasks:
             task_name = task['type']['name']
             if not self.tasks.has_mapped_name(task_name):
-                continue  # do not add all kitsu tasks
+                task_object = self.tasks.add(task_name, ProductTask)
             else:
                 task_object = self.tasks.get_mapped(task_name)
             task_object._prod_tracker_id.set(task['id'])
             self.tasks.set_mapped_score(task_name, task['type']['priority'])
 
-            try:
-                task_object.update_from_prod_tracker()
-            except TaskNotFoundError as e:
-                self.logger.debug(str(e))
+            task_object.update_from_prod_tracker()
 
     def object_from_path(self, path):
         from kabaret import flow

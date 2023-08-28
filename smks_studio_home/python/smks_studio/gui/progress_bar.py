@@ -180,7 +180,6 @@ class SmksProgressDialog(QtWidgets.QDialog):
         if not self._progress:
             self.close()
         else:
-            self.auto_size()
             self.auto_move()
 
     def set_label_text(self, section_id, message):

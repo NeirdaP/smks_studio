@@ -91,7 +91,7 @@ class GenerateProductAction(SmksAction):
                 "The file %s already exists" % path, "Override it ?"
             )
             return [self.CANCEL, self.FORCE]
-        self.message.set("Initialize {}".format(path))
+        self.message.set("Initialize %r" % path)
         return [self.CANCEL, self.OK]
 
     def run(self, button):
@@ -198,21 +198,6 @@ class ChangeTypeAction(flow.Action):
         self._map.touch()
 
 
-class OpenLastJobLogAction(SmksAction):
-
-    _product = flow.Parent()
-
-    def run(self, button):
-        try:
-            job_name = self._product.make_product_jobs.mapped_names()[-1]
-        except IndexError:
-            pass
-        else:
-            return self.get_result(
-                next_action=self._product.make_product_jobs.get_mapped(job_name).open_log.oid()
-            )
-
-
 class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     # defines when this product should be handled in a build, a higher value makes it handled later
     INGEST_PRIORITY = 100
@@ -225,14 +210,9 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     basename = flow.Param("").ui(hidden=True).watched()
     main_source = SmksConnection(flow.Object)
     file = flow.Child(Versionable).injectable(inherit_default=False).ui(expanded=True)
-    edit = SmksRelative(default_type=flow.Action).ui(hidden=True)  # Hidden for non-contextual menu
-
+    validate_last_version = SmksRelative(default_type=flow.Action)
     generate_action = flow.Child(GenerateProductAction)
-
-    with flow.group("File"):
-        explore = smks_flow.SmksRelative(default_type=flow.Action)
-        inject_file = smks_flow.SmksRelative(default_type=flow.Action)
-        copy_read_path = flow.Child(CopyReadPath)
+    copy_read_path = flow.Child(CopyReadPath)
 
     with flow.group("Versioning"):
         validate_last_version = smks_flow.SmksRelative(default_type=flow.Action)
@@ -242,10 +222,9 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
     with flow.group("More Actions"):
         remove_product = flow.Child(RemoveProductAction)
-        change_type = flow.Child(ChangeTypeAction).ui(hidden=True)
+        change_type = flow.Child(ChangeTypeAction)
 
     with flow.group("Pipe Stuff"):
-        open_last_log = flow.Child(OpenLastJobLogAction)
         make_product_jobs = flow.Child(MakeProductJobs)
 
     def __init__(self, parent, name):
@@ -259,9 +238,8 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
             pass
 
     def get_child_relative_oid(self, relation):
-        if relation is BaseProduct.edit:
-            edit_action = self.file.get_edit_action()
-            return edit_action.oid() if edit_action else None
+        if relation is BaseProduct.validate_last_version:
+            return self.file.validate_last_version.oid()
         elif relation is BaseProduct.validate_last_version:
             return self.file.validate_last_version.oid()
         elif relation is BaseProduct.steal_work:
@@ -270,14 +248,6 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
             return self.file.open_history.oid()
         elif relation is BaseProduct.trash_work:
             return self.file.trash_work.oid()
-        elif relation is BaseProduct.explore:
-            return self.file.explore.oid()
-        elif relation is BaseProduct.inject_file:
-            try:
-                return self.file.inject_file.oid()
-            except AttributeError:
-                return None
-        return super(BaseProduct, self).get_child_relative_oid(relation)
 
     @classmethod
     def type_name(cls):
@@ -548,7 +518,7 @@ class Product(BaseProduct):
         from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
 
         if not when:
-            when = WhenToExecuteChoice.OPEN
+            when = WhenToExecuteChoice.INIT
         for hook in self.root().project().common_resources.hook_scripts.get_hooks(self, when):
             self.logger.debug("Applying Hook {}".format(hook.path()))
             try:
@@ -572,10 +542,6 @@ class Product(BaseProduct):
     def _apply_save_hooks(self, **kwargs):
         from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
         self._apply_hooks(WhenToExecuteChoice.SAVE, **kwargs)
-
-    def _apply_publish_hooks(self, **kwargs):
-        from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
-        self._apply_hooks(WhenToExecuteChoice.PUBLISH, **kwargs)
 
 
 class ExploreProductAction(ExploreEditAction):

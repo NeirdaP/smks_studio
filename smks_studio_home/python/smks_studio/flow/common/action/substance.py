@@ -65,10 +65,6 @@ class SubstanceEdit(EditAction):
             return None
         if isinstance(context, SubstanceContext):
             env = self.get_environment()
-
-            if isinstance(env, list):
-                env = env[0]
-
             context.install_context(env)
         return context
 

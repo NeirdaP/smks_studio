@@ -1,6 +1,5 @@
 import logging
 import os
-from typing import Iterable, Type, TypeVar
 
 from kabaret import flow
 
@@ -63,18 +62,14 @@ def find_attr_in_parents(start_object, attribute_name, level=-1):
     return None
 
 
-def find_closest_parent_of_type(child, object_types):
+def find_closest_parent_of_type(current, object_types):
     """
     Recursively finds the closest parent of the specified type in the flow hierarchy
     Useful to reuse components in different depth so that you can still get the same parent
 
     object_types can be a single type or a tuple of types
-    
-    :param flow.Object child:
-    :param Iterable[T]|type[T] object_types:
-    :rtype: T
     """
-    parent = child._mng.parent
+    parent = current._mng.parent
 
     if parent:
         if isinstance(parent, object_types):

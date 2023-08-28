@@ -547,10 +547,3 @@ class ShotDispatcherTask(ShotProductTask, DispatcherTaskMixin):
             # get the original render folder name
             return "{}-Rendered".format(self._shot.name())
         return "{}-Rendered_{}".format(self._shot.name(), render_name)
-
-    def render_name_from_folder_name(self, folder_name):
-        if folder_name == "{}-Rendered".format(self._shot.name()):
-            # default layer for blender, to get retro compatibility, we
-            # get the original render folder name
-            return "All"
-        return folder_name.split("{}-Rendered_".format(self._shot.name()), 1)[-1]

@@ -32,12 +32,6 @@ class OpenMonitor(SmksAction):
         subprocess.Popen(["deadlinemonitor"], cwd=bin_folder, shell=True, env=environ)
         time.sleep(2)
 
-        try:
-            import smks_studio.utils.windows as windows_utils
-            windows_utils.run_show_window("Deadline Monitor")
-        except Exception as e:
-            self.logger.debug(str(e))
-
 
 class Deadline(Dispatcher):
     """
@@ -49,7 +43,7 @@ class Deadline(Dispatcher):
 
     ICON = "deadline"
 
-    repository_path = flow.Param(r"\\supa-dispatch.supamonks.lan\deadlinerepository10")
+    repository_path = flow.Param(r"\\supa-dispatch\deadlinerepository10")
     client_path = flow.Computed()
     open_monitor = flow.Child(OpenMonitor).ui(label="Open Deadline Monitor")
 
@@ -152,11 +146,6 @@ class Deadline(Dispatcher):
         post_script = os.path.join(self_dirname, "job_end_callback_script.py") \
             .replace(current_repo_path, server_repo_path)
 
-        if not os.path.isfile(pre_script):
-            pre_script = ""
-        if not os.path.isfile(post_script):
-            post_script = ""
-
         group = group.lower()
 
         self.ensure_pool_exists(pool)
@@ -244,7 +233,7 @@ class Deadline(Dispatcher):
         if job_folder_path is None:
             job_folder_path = []
 
-        logger = logging.getLogger('kabaret.smks_studio.dispatcher')
+        logger = logging.getLogger('kabaret.smks_studio.deadline')
         messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
         # Dispatcher are not unicode compatible :/
@@ -357,7 +346,7 @@ class Deadline(Dispatcher):
         if job_folder_path is None:
             job_folder_path = []
 
-        logger = logging.getLogger('kabaret.smks_studio.dispatcher')
+        logger = logging.getLogger('kabaret.smks_studio.deadline')
         messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
         # Dispatcher are not unicode compatible :/
@@ -445,7 +434,7 @@ class Deadline(Dispatcher):
         from .deadline_command import submit_jobs
         import smks_studio.flow.common.dcc_scripts.nuke.py_render.out_config as out_config
 
-        logger = logging.getLogger('kabaret.smks_studio.dispatcher')
+        logger = logging.getLogger('kabaret.smks_studio.deadline')
         messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
         project_name = str(self.root().project().name())
@@ -510,6 +499,9 @@ class Deadline(Dispatcher):
                 message=comment
             )
 
+            helper_file = os.path.join(destination_folder, ".Render_of_{}".format(valid_version))
+            with open(helper_file, 'w'):
+                pass
             helper_file = os.path.join(destination_folder, ".Comment")
             with open(helper_file, 'w') as fp:
                 fp.write(comment)
@@ -598,7 +590,7 @@ class Deadline(Dispatcher):
         from smks_studio.bash import execute_flow_method
         from .deadline_command import submit_jobs
 
-        logger = logging.getLogger('kabaret.smks_studio.dispatcher')
+        logger = logging.getLogger('kabaret.smks_studio.deadline')
         messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
         # Muster API is no unicode compatible :/
@@ -654,7 +646,7 @@ class Deadline(Dispatcher):
 
         if "ERROR:" in out.rsplit('\n', 1)[-1]:
             return self.RENDER_STATUS.ERROR, out
-        return self.RENDER_STATUS.TO_CHECK, out.split("OUTPUT:", 1)[-1]
+        return self.RENDER_STATUS.TO_CHECK, out
 
     def get_job_info(self, job_id):
         from smks_studio.flow.common.dispatcher.deadline.deadline_command import (
@@ -686,7 +678,7 @@ class Deadline(Dispatcher):
         if job_folder_path is None:
             job_folder_path = []
 
-        logger = logging.getLogger('kabaret.smks_studio.dispatcher')
+        logger = logging.getLogger('kabaret.smks_studio.deadline')
         messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
 
         project_name = str(self.root().project().name())
@@ -743,7 +735,7 @@ class Deadline(Dispatcher):
                 scene_object.path_basename(), valid_version, scene_version_entry[3]
             )
             destination_folder, layer_version = self.get_versioned_path(
-                output_folder, "Render_of_{}".format(valid_version),
+                output_folder, version,
                 message=comment
             )
 
@@ -756,6 +748,9 @@ class Deadline(Dispatcher):
                 ).start()
                 time.sleep(2)
 
+            helper_file = os.path.join(destination_folder, ".Render_of_{}".format(valid_version))
+            with open(helper_file, 'w'):
+                pass
             helper_file = os.path.join(destination_folder, ".Comment")
             with open(helper_file, 'w') as fp:
                 fp.write(comment)

@@ -757,7 +757,6 @@ class ToggleRevisions(flow.Action):
         self._history._show_revisions = not self._history._show_revisions
         self._history.refresh_cache()
         self._history.touch()
-        return self.get_result(refresh=True)
 
     def _fill_ui(self, ui):
         ui["label"] = "Show Revisions" if not self._history._show_revisions else "Hide Revisions"
@@ -805,7 +804,6 @@ class FileHistory(flow.DynamicMap):
             return
 
         rows = self._vs_system.get_history(self._file, with_revisions=self._show_revisions)
-        self._entries = dict()
 
         for index, row in enumerate(rows):
             entry_name = 'H_%04d' % index
@@ -992,7 +990,6 @@ class StealWorkAction(VersioningAction):
 
         self._file.touch()
         self._file._mng.parent.touch()
-        return self.get_result(refresh=True)
 
 
 class TrashWorkAction(VersioningAction):
@@ -1046,8 +1043,6 @@ class TrashWorkAction(VersioningAction):
             return self.get_result(close=False)
 
         self._file.touch()
-        self._file._mng.parent.touch()
-        return self.get_result(refresh=True)
 
 
 class OpenHistoryAction(VersioningAction):
@@ -1353,16 +1348,11 @@ class PublishAll(smks_flow.SmksAction):
             return
         self.update_targets()
 
-        result = self.get_result(refresh=True)
+        result = {}
         for file in self._files_to_publish:
             if not file.can_publish()[0]:
                 continue
-            try:
-                sub_result = file.do_publish(self.publish_message.get(), self.validate.get(), allow_hooks=True)
-            except TypeError as e:
-                if "argument" not in str(e):  # handle case where allow_hooks is not a valid arguments
-                    raise
-                sub_result = file.do_publish(self.publish_message.get(), self.validate.get())
+            sub_result = file.do_publish(self.publish_message.get(), self.validate.get())
             if sub_result:
                 for key, value in sub_result.items():
                     if value is not None:
@@ -1370,6 +1360,7 @@ class PublishAll(smks_flow.SmksAction):
             file.touch()
 
         self.apply_status()
+
         return result
 
     def get_task(self):

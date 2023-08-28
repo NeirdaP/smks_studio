@@ -5,11 +5,9 @@ from . import view
 from . import controller
 from .maya_functions import find_main_window
 
-VIEW = None  # type: None|view.ViewInterface
-
 
 def run(assembly_controller=None):
-    global VIEW
+    global PROCVIEW
 
     if not assembly_controller:
         assembly_controller = controller.MayaAssemblyController()
@@ -17,12 +15,11 @@ def run(assembly_controller=None):
     main_window = find_main_window()
 
     # Close the window if already opened
-    if VIEW:
-        VIEW.close()
-        VIEW.deleteLater()
+    if 'PROCVIEW' in globals():
+        PROCVIEW.close()
 
     # Create an instance of ViewInterface from view.py
-    VIEW = view.ViewInterface(assembly_controller, main_window)
+    PROCVIEW = view.ViewInterface(assembly_controller, main_window)
 
     # Display
-    VIEW.show()
+    PROCVIEW.show()

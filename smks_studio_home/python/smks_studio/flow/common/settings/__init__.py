@@ -2,10 +2,10 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
-from smks_kabaret.flow import SmksObject
+from kabaret import flow
 
 
-class BaseSettings(SmksObject):
+class BaseSettings(flow.Object):
     ICON = 'settings'
 
     def set_settings(self, settings):

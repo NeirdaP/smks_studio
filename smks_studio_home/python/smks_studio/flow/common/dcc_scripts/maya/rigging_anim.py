@@ -72,96 +72,6 @@ def remove_keys(first, last, attributes=None, messager=None, changes=None):
     return changes
 
 
-def get_animation_keys(first=-1, last=-1, attributes=None, messager=None):
-    import maya.api.OpenMaya as om
-    import maya.api.OpenMayaAnim as oma
-
-    messager = messager or utils.print_message
-    messager('Fetch keys from %r to %r' % (first, last))
-
-    if not attributes:
-        curves = cmds.ls(type="animCurve")
-    else:
-        curves = cmds.listConnections(attributes, type="animCurve")
-
-    cmds.select(curves)
-    sel = om.MGlobal.getActiveSelectionList()
-
-    keys = dict()
-
-    for i in range(sel.length()):
-        object = sel.getDependNode(i)
-        if object.apiType() < om.MFn.kAnimCurve or object.apiType() > om.MFn.kAnimCurveUnitlessToUnitless:
-            continue
-
-        curve = oma.MFnAnimCurve(object)
-        k = 0
-        if cmds.listConnections(curve.name(), d=False, s=True, plugs=True) or []:
-            continue
-        origin = set(cmds.listConnections(curve.name(), d=True, s=False, plugs=True) or [])
-        if len(origin) != 1:
-            continue
-        origin = next(iter(origin))
-
-        keys[origin] = dict()
-        while k < curve.numKeys:
-            time = curve.input(k)
-            try:
-                time = time.value
-            except AttributeError:
-                time = time
-            if first == last == -1 or first < time < last:
-                keys[origin][time] = curve.value(k)
-            k += 1
-    return keys
-
-
-def get_animation_keys_by_frames(first=-1, last=-1, attributes=None, messager=None):
-    import maya.api.OpenMaya as om
-    import maya.api.OpenMayaAnim as oma
-
-    messager = messager or utils.print_message
-    messager('Fetch keys from %r to %r' % (first, last))
-
-    if not attributes:
-        curves = cmds.ls(type="animCurve")
-    else:
-        curves = cmds.listConnections(attributes, type="animCurve")
-
-    cmds.select(curves)
-    sel = om.MGlobal.getActiveSelectionList()
-
-    keys = dict()
-
-    for i in range(sel.length()):
-        object = sel.getDependNode(i)
-        if object.apiType() < om.MFn.kAnimCurve or object.apiType() > om.MFn.kAnimCurveUnitlessToUnitless:
-            continue
-
-        curve = oma.MFnAnimCurve(object)
-        k = 0
-        if cmds.listConnections(curve.name(), d=False, s=True, plugs=True) or []:
-            continue
-        origin = set(cmds.listConnections(curve.name(), d=True, s=False, plugs=True) or [])
-        if len(origin) != 1:
-            continue
-        origin = next(iter(origin))
-
-        while k < curve.numKeys:
-            time = curve.input(k)
-            try:
-                time = time.value
-            except AttributeError:
-                time = time
-            if first == last == -1 or first < time < last:
-                try:
-                    keys[time][origin] = curve.value(k)
-                except KeyError:
-                    keys[time] = dict({origin: curve.value(k)})
-            k += 1
-    return keys
-
-
 def remove_objects_animation_keys(objects, first=None, last=None, messager=None):
     """
     Remove all keyframes of the given objects in the given range. To remove
@@ -401,7 +311,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
             to_keep += cmds.referenceQuery(ref_node, nodes=True)[:2]
 
     messager("Set new range...")
-    with utils.temporary_context():
+    with utils.tempory_context():
         if shots_start_frame:
             # destination - start
             offset_value = shots_start_frame - first

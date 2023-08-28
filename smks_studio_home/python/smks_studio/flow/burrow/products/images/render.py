@@ -236,15 +236,6 @@ class RenderProduct(FolderProduct):
         else:
             return super(RenderProduct, self).get_child_relative_oid(relation)
 
-    def get_color_space(self):
-        """
-        :return: the colorspace of the images if known, return empty string by default
-        to let determine it in other ways
-        (see smks_studio.flow.common.file.image.ImageConverter.get_color_space)
-        """
-        self.logger.debug("Not Implemented Warning: {}.get_colorspace".format(self))
-        return ""
-
     def on_validate(self, file):
         import threading
         import time

@@ -7,7 +7,8 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.utils import copy_child
-from smks_studio.flow.burrow.project.asset.turn.turn import AssetTurns
+from smks_studio.flow.burrow.project.asset.turn import AssetTurns
+from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.project.dispatcher import DispatcherTaskMixin
 from smks_studio.flow.common.task.input import CastingInputs
 from smks_studio.flow.common.task.product_task import ProductTask
@@ -247,15 +248,7 @@ class AssetProductTask(ProductTask):
     def enabled_casting_actor_types(cls):
         return []
 
-    def get_prod_tracker_render_id(self):
-        self.get_asset().update_from_prod_tracker()
-        self.update_from_prod_tracker()
-        return self.get_prod_tracker_id()
-
     def get_asset(self):
-        """
-        :rtype: Asset
-        """
         return self._asset
 
     def make_folder_key(self, name):

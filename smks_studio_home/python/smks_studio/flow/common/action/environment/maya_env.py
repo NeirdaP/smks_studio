@@ -261,14 +261,10 @@ class MayaEnvironment(Environment):
 
         import supa_tools_install  # @UnresolvedImport
 
-        try:
-            if os.getenv(self.SMKS_RENDER_ENV) or maya.cmds.about(batch=True):
-                supa_tools_install.install_env(["render"])
-            else:
-                supa_tools_install.install_env()
-        except Exception as e:
-            import traceback
-            traceback.print_exc()
+        if os.getenv(self.SMKS_RENDER_ENV) or maya.cmds.about(batch=True):
+            supa_tools_install.install_env(["render"])
+        else:
+            supa_tools_install.install_env()
 
     def install(self):
         import maya.utils  # @UnresolvedImport
@@ -295,10 +291,7 @@ class MayaEnvironment(Environment):
                 maya.cmds.loadPlugin(plugin)
         for plugin in self.plugins.mapped_items():
             logger.info("Loading Maya plugin: {}".format(plugin.name()))
-            try:
-                plugin.install(maya_version)  # We get the maya version
-            except NotImplementedError:
-                logger.warning("Invalid plugin {}".format(plugin.name()))
+            plugin.install(maya_version)  # We get the maya version
 
     def empty_file_content(self, filename):
         import datetime
@@ -339,7 +332,4 @@ class MayaEnvironment(Environment):
         self.plugins.clear()
         for plugin in other_env.plugins.mapped_items():
             self_plugin = self.plugins.add(plugin.name(), plugin.__class__)
-            try:
-                self_plugin.copy(plugin)
-            except Exception as e:
-                print("Copy", plugin, "failed:", e)
+            self_plugin.copy(plugin)

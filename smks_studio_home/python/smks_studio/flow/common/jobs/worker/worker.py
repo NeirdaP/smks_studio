@@ -10,7 +10,6 @@ from kabaret.app.session import KabaretSession
 from six import text_type as unicode
 
 from smks_kabaret.flow.actors import SmksFlow
-from smks_studio.flow.common.jobs.local_job import AbortedError
 
 
 class WriteTee(object):
@@ -70,10 +69,8 @@ class WorkerSession(KabaretSession):
 
         super(WorkerSession, self).__init__(name, debug=False)
 
-        loggers = [logging.getLogger(name) for name in logging.root.manager.loggerDict]
-        for logger in loggers:
-            for handler in logger.handlers:
-                logger.removeHandler(handler)
+        for h in list(self.logger.handlers):
+            self.logger.removeHandler(h)
 
         self.debug_mode = True
         self.cmds.Cluster.connect_from_env()
@@ -97,9 +94,11 @@ class WorkerSession(KabaretSession):
             for sig in (signal.SIGABRT, signal.SIGTERM):
                 signal.signal(sig, self.cancel)
 
-    def cancel(self, message=""):
-        self.job.cancel(message)
-        raise AbortedError(self.job)
+    def cancel(self):
+        self.job.stop()
+        time.sleep(3)
+        if self.job.is_running():
+            self.job.cancel()
 
     def _create_actors(self):
         '''
@@ -165,8 +164,6 @@ class WorkerSession(KabaretSession):
                     exec(script, namespace, namespace)
             else:
                 exec(script, namespace, namespace)
-        except AbortedError:
-            self.logger.info("Aborted !")
         except Exception as err:
             import traceback
             import time
@@ -217,8 +214,6 @@ class WorkerSession(KabaretSession):
         self._orig_stderr = sys.stderr
         self._stderr = WriteTee(self._log_fh, self._orig_stderr, 'ERROR: ')
         sys.stderr = self._stderr
-
-        self.logger.setLevel(logging.DEBUG)
 
         handler = logging.StreamHandler(self._log_fh)
         handler.setLevel(logging.DEBUG)

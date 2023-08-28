@@ -22,8 +22,10 @@ class MayaEdit(EditAction):
     def _get_context_node(self, button):
         try:
             return self._scene.get_context_node()
-        except Exception as e:
-            self.logger.debug(e)
+        except:
+            # old policy was to store the maya context in the scene parent
+            # let's try that...
+            pass
 
         scene_parent = self._scene._mng.parent
         try:

@@ -7,19 +7,15 @@ This module contains some Relations, basic Action/Object, and an override of flo
 import logging
 import os
 import re
-from typing import TypeVar
 
 import six
 from kabaret import flow
-from smks_kabaret.utils import copy_param
 from smks_studio.utils.color import (
     GREEN_BUTTON_COLOR, RED_BUTTON_COLOR,
     ORANGE_BUTTON_COLOR, GRAY_BUTTON_COLOR
 )
 
 CAP_MATCHER = re.compile('[A-Z][^A-Z]*')
-
-T = TypeVar('T')
 
 
 class VirtualChild(flow.Child):
@@ -344,33 +340,11 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
     #     monkey_patch = indexed_relation(flow.Child(EditMonkeyPatch), 50).ui(label="Monkey Patch...")
 
     help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
-    _DERIVED = []  # for with_default_values()
 
     def __init__(self, parent, name):
         super(SmksObject, self).__init__(parent, name)
         self._logger = None
         # self._execute_monkey_patch()
-
-    @classmethod
-    def with_default_values(cls, class_suffix=None, **values):
-        bases = [cls] + list(cls.__bases__)
-        attributes = dict()
-        for rel in cls.__dict__:
-            try:
-                default_value = values[rel]
-            except KeyError:
-                continue
-            rel = getattr(cls, rel)
-            if isinstance(rel, flow.relations.Param):
-                attributes[rel.name] = copy_param(rel, default_value=default_value)
-
-        class_suffix = class_suffix or str(len(cls._DERIVED) + 1)
-        new_class = type(
-            cls.__name__ + class_suffix, tuple(bases), attributes
-        )
-
-        cls._DERIVED.append(new_class)
-        return new_class
 
     def get_global_resources(self):
         """
@@ -445,56 +419,6 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         """
         raise NotImplementedError()
 
-    def find_closest_parent_of_type(self, parent_type):
-        """
-        Recursively finds the closest parent of the specified type in the flow hierarchy
-        Useful to reuse components in different depth so that you can still get the same parent
-
-        object_types can be a single type or a tuple of types
-        :param Iterable[type[T]]|type[T] parent_type:
-        :rtype: T
-        """
-        current = self
-        parent = current._mng.parent
-
-        if parent:
-            if isinstance(parent, parent_type):
-                return parent
-            return parent.find_closest_parent_of_type(parent_type)
-
-        return None
-
-    def find_child_of_type(self, child_type, recursive=True):
-        """
-        find a child of this type
-        :param Iterable[type[T]]|type[T] child_type:
-        :param bool recursive:
-        :rtype: T|None
-        """
-        for rel in self._mng.relations():
-            if not isinstance(rel, flow.Child) and not isinstance(rel, flow.Param):
-                continue
-            if not issubclass(rel.related_type, child_type):
-                continue
-            child = getattr(self, rel.name)
-            if isinstance(child, child_type):
-                return child
-        if not recursive:
-            return None
-        for rel in self._mng.relations():
-            if not isinstance(rel, flow.Child) and not isinstance(rel, flow.Param):
-                continue
-            child = getattr(self, rel.name)
-            try:
-                child.find_child_of_type
-            except AttributeError:
-                continue
-            else:
-                sub_child = child.find_child_of_type(child_type)
-                if sub_child:
-                    return sub_child
-        return None
-
     def add_relation(self, name, relation):
         """
         Add a new relation
@@ -542,11 +466,6 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         Function used for InGrid formatting
         """
         return self.summary()
-
-    def get_ui_icon(self):
-        ui = dict()
-        self._fill_ui(ui)
-        return ui.get("icon", "") or self.ICON
 
     def _fill_ui(self, ui):
         from smks_kabaret.flow.user import UserType
@@ -626,37 +545,6 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         self.get_buttons = lambda: self._buttons_wrapper(self._original_get_buttons())
         self._need_dialog_by_default = False
 
-    def find_child_of_type(self, child_type, recursive=True):
-        """
-        find a child of this type
-        :param T child_type:
-        :param bool recursive:
-        :rtype: T|None
-        """
-        for rel in self._mng.relations():
-            if not isinstance(rel, flow.Child) and not isinstance(rel, flow.Param):
-                continue
-            if not issubclass(rel.related_type, child_type):
-                continue
-            child = getattr(self, rel.name)
-            if isinstance(child, child_type):
-                return child
-        if not recursive:
-            return None
-        for rel in self._mng.relations():
-            if not isinstance(rel, flow.Child) and not isinstance(rel, flow.Param):
-                continue
-            child = getattr(self, rel.name)
-            try:
-                child.find_child_of_type
-            except AttributeError:
-                continue
-            else:
-                sub_child = child.find_child_of_type(child_type)
-                if sub_child:
-                    return sub_child
-        return None
-
     def _buttons_wrapper(self, buttons):
         new_buttons = []
         green_words = [
@@ -693,7 +581,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
             else:
                 new_buttons.append(self.make_button(button_text=button))
 
-        if len(buttons) > 1 and self.ICON != "action":
+        if len(buttons) > 1:
             ui = dict()
             self._fill_ui(ui)
             icon = ui.get("icon") or self.ICON
@@ -701,6 +589,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
                 new_buttons[-1]["icon"] = icon
 
         return new_buttons
+
 
     @property
     def logger(self):
@@ -755,11 +644,6 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         if self.DEFAULT_MESSAGE:
             self.message.set(self.DEFAULT_MESSAGE)
         return [self.CANCEL, self.OK]
-
-    def get_ui_icon(self):
-        ui = dict()
-        self._fill_ui(ui)
-        return ui.get("icon", "") or self.ICON
 
     def _fill_ui(self, ui):
         """
@@ -1033,7 +917,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
     def change_type(self, mapped_name, object_type):
         mapped_names = []
         if mapped_name:
-            mapped_name = mapped_name.replace(".", "_").replace(" ", "_")
+            mapped_name = mapped_name.replace(' ', "_")
             if not self._mapped_types.has_key(mapped_name):
                 raise ValueError("Cannot find %r in %r" % (mapped_name, self.oid()))
             mapped_names = [mapped_name]
@@ -1047,12 +931,9 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
                 self._mapped_types.set_key(name, qualified_type_name)
 
     def get_mapped_type(self, mapped_name):
-        """
-        new public method to get an item type and keep this method for compatibility with flow.Map
-        To change its behavior, override the get_mapped_type method rather than this one
-        """
-        mapped_name = mapped_name.replace(".", "_").replace(" ", "_")
+        return self._mng.qualified_type_name_to_type(self._mapped_types.get_key(mapped_name.replace(' ', "_")))
 
+    def _get_mapped_item_type(self, mapped_name):
         object_qualified_type_name = self._mapped_types.get_key(mapped_name)
         if not object_qualified_type_name:
             return self.mapped_type()
@@ -1062,13 +943,6 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
             import traceback
             traceback.print_exc()
         return self.mapped_type()
-
-    def _get_mapped_item_type(self, mapped_name):
-        """
-        Override to make get_mapped_type() public and keep this method for compatibility with flow.Map
-        To change its behavior, override the get_mapped_type method rather than this one
-        """
-        return self.get_mapped_type(mapped_name)
 
     def add_relation(self, name, relation):
         relation.name = name
@@ -1096,12 +970,10 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         setattr(self, name, new_relation._create_object(self))
 
     def get_mapped(self, name):
-        name = name.replace(".", "_").replace(" ", "_")
-        return super(SmksMap, self).get_mapped(name)
+        return super(SmksMap, self).get_mapped(name.replace(' ', "_"))
 
     def has_mapped_name(self, name):
-        name = name.replace(".", "_").replace(" ", "_")
-        return super(SmksMap, self).has_mapped_name(name)
+        return super(SmksMap, self).has_mapped_name(name.replace(' ', "_"))
 
     @classmethod
     def _check_name(cls, name):
@@ -1137,13 +1009,11 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         :return: the new item
         :rtype: flow.Object
         """
-        name = name.replace(".", "_").replace(" ", "_")
         self._check_name(name)
-        return super(SmksMap, self).add(name, object_type)
+        return super(SmksMap, self).add(name.replace(' ', "_"), object_type)
 
     def set_mapped_score(self, name, score):
-        name = name.replace(".", "_").replace(" ", "_")
-        self._mapped_names.set_score(name, score)
+        self._mapped_names.set_score(name.replace(' ', "_"), score)
 
     def mapped_names(self, page_num=0, page_size=None):
         if page_size is not None:
@@ -1337,8 +1207,6 @@ class SmksRelative(flow.Relative):
             raise NotImplementedError("Please implement get_child_relative_oid in {}\n"
                                       "def get_child_relative_oid(self, relation): -> str\n"
                                       "({})".format(owner, e))
-        if isinstance(self._relative_oid, flow.Object):
-            self._relative_oid = self._relative_oid.oid()
         if self._cached:
             self._cache_dict[oid] = self._relative_oid
         return self._relative_oid

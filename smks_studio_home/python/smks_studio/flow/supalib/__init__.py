@@ -9,6 +9,7 @@ import getpass
 import kabaret.flow as flow
 
 # icons
+from smks_studio.resources import status as _, flow as __, gui as ___
 from .browser import Libraries
 
 

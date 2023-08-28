@@ -333,10 +333,7 @@ class ReviewableFolder(Folder):
         files = []
         for folder in sub_folders:
             if os.path.isdir(folder):
-                try:
-                    files += cls.list_folder(folder)
-                except OSError as e:
-                    logging.getLogger("kabaret.smks_studio.folder").warning("Cannot read {}: {}".format(folder, e))
+                files += cls.list_folder(folder)
         return files
 
     def invalid_frames(self, version='VALID'):
@@ -517,7 +514,7 @@ class ReviewableFolder(Folder):
                 print(e)
                 return []
 
-        default_layers = ('Render_RGB', 'rgb', 'rgba', 'beauty')
+        default_layers = ('Render_RGB', 'rgb', 'rgba')
         render_layer = ''
         render_layers = list(products.keys())
 

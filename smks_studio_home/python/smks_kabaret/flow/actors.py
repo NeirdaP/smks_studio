@@ -6,7 +6,6 @@ import getpass
 import json
 import logging
 import os
-import sys
 import threading
 import time
 
@@ -261,15 +260,9 @@ class Run_Action(Cmd):
         import traceback
         import logging
         import sys
-        import socket
 
         exc_type, exc_value, exc_traceback = sys.exc_info()
-        d = {
-            'traceback': ''.join(traceback.format_exception(exc_type, exc_value, exc_traceback)),
-            'oid': self.oid,
-            'executable': sys.executable,
-            'machine': socket.gethostname(),
-        }
+        d = {'traceback': ''.join(traceback.format_exception(exc_type, exc_value, exc_traceback))}
         exception_content = [str(arg) for arg in exception.args]
         logging.getLogger('kabaret.smks_studio').error("Error when running {}:\n\n<b>{}</b>".format(
             self.oid, unicode(' '.join(exception_content))
@@ -892,9 +885,6 @@ class SmksFlow(Flow):
         return SmksFlowCmds(self)
 
     def on_session_connected(self):
-        from smks_studio.resources import flow as _ # Import resources, Do not remove
-        from smks_studio.resources import status as _
-
         super(SmksFlow, self).on_session_connected()
         self.users_root = UsersRoot(self.create_project_value_store('_Users_'))
         self.settings_root = SettingsRoot(self.create_project_value_store('_Settings_'))
@@ -1145,51 +1135,29 @@ class SmksFlow(Flow):
 class MessageHandlerActor(Actor):
 
     def __init__(self, session):
-        try:
-            from qtpy.QtCore import QCoreApplication
-            from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
-        except ImportError:
-            QCoreApplication = None
-            JobStatusSoundPlayer = None
-
         super(MessageHandlerActor, self).__init__(session)
         self.touch_unsubscribe = None
         self.logger = logging.getLogger('kabaret.smks_studio.messenger')
-        self.is_sound_muted = False
-        self.sound_volume = 25
-
-        # Initialize QMediaPlayer when kabaret starts, to avoid lag when first sound is played
-
-        if JobStatusSoundPlayer:
-            startup_sound = JobStatusSoundPlayer(
-                parent=QCoreApplication.instance()
-            )
-            startup_sound.initialize_sound()
 
     def _create_cmds(self):
         pass
 
     def _on_message(self, packet):
+        try:
+            from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
+        except ImportError:
+            JobStatusSoundPlayer = None
+
         import json
         import getpass
 
-        try:
-            from qtpy.QtCore import QCoreApplication
-            from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
-        except ImportError:
-            QCoreApplication = None
-            JobStatusSoundPlayer = None
+        from qtpy.QtCore import QCoreApplication
 
         data = json.loads(packet['data'])
+
         if 'user' not in data:
             self.logger.debug("Cannot handle data %r" % data)
             return
-
-        origin_pid = data.get("origin_pid", 0)
-        if origin_pid and "python" not in sys.executable:
-            # handle message in DCC only if this is the original process
-            if origin_pid != os.getpid():  # or not pid_exists(origin_pid)
-                return
 
         user = data['user']
         try:
@@ -1203,64 +1171,42 @@ class MessageHandlerActor(Actor):
         else:
             logger = logging.getLogger('kabaret.smks_studio.messenger')
 
-        details = data.get('details', "")
-
         log = logger.info
         current_user = self.session().cmds.Flow.current_user()
-
-        # Logs
+        tool_bar = self.session().tool_bar
         if data.get('type', 'info').lower() == 'error':
             log = logger.critical
+            if JobStatusSoundPlayer and data.get('user') == current_user.get('name'):
+                if not tool_bar.get_is_sound_muted():
+                    media = JobStatusSoundPlayer(parent=QCoreApplication.instance())
+                    media.set_error()
+                    media.setVolume(tool_bar.get_volume())
+                    media.play()
 
         elif data.get('type', 'info').startswith('warn'):
             log = logger.warning
+            if JobStatusSoundPlayer and data.get('user') == current_user.get('name'):
+                if not tool_bar.get_is_sound_muted():
+                    media = JobStatusSoundPlayer(parent=QCoreApplication.instance())
+                    media.set_warning()
+                    media.setVolume(tool_bar.get_volume())
+                    media.play()
 
-        # Sound
-        # TODO: should be a logging handler ?
-        run_sound = (
-            JobStatusSoundPlayer
-            and data.get('user') == current_user.get('name')
-            and "python" in sys.executable
-            and not self.get_is_sound_muted()
-        )
-        if run_sound:
-            media = JobStatusSoundPlayer(
-                parent=QCoreApplication.instance(), toolbar=self.session().tool_bar
-            )
-            if data.get('type', 'info').lower() == 'error':
-                media.play_error()
-
-            elif data.get('type', 'info').startswith('warn'):
-                media.play_warning()
-
-            elif 'DONE' in data.get('content'):
-                media.play_valid()
+        elif 'Job Finished without error' in data.get('content'):
+            if JobStatusSoundPlayer and data.get('user') == current_user.get('name'):
+                if not tool_bar.get_is_sound_muted():
+                    media = JobStatusSoundPlayer(parent=QCoreApplication.instance())
+                    media.set_valid()
+                    media.setVolume(tool_bar.get_volume())
+                    media.play()
 
         for dst in user.split(';'):
             if current_user and ':' in dst:
                 key, value = dst.split(':', 1)
                 if current_user.get(key) == value:
-                    log(data['content'], extra=dict(details=details))
+                    log(data['content'])
             elif dst == '*' or getpass.getuser() == dst:
-                log(data['content'], extra=dict(details=details))
-
-    def mute_sound(self):
-        self.is_sound_muted = True
-
-    def unmute_sound(self):
-        self.is_sound_muted = False
-
-    def get_is_sound_muted(self):
-        return self.is_sound_muted
-
-    def get_volume(self):
-        return self.sound_volume
-
-    def set_volume(self, volume):
-        self.sound_volume = volume
-
-    def set_mute_value(self, bool_value):
-        self.is_sound_muted = bool_value
+                log(data['content'])
 
     def on_session_connected(self):
         self.log('Subcribing to flow_touched messages.')

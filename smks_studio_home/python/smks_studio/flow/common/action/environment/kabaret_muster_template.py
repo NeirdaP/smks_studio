@@ -97,10 +97,6 @@ class ShellTemplate(MTemplateAPI.MTemplate):
                 self.project_oid = job.attributeGetString("KABARET_CONTEXT_OID")
                 project = self.get_actor('Flow').get_object(self.project_oid).root().project()
                 self.env = project.get_environment('Maya')
-
-                if isinstance(self.env, list):
-                    self.env = self.env[0]
-
                 try:
                     executable = os.path.abspath(os.path.join(self.env.install_path.get(), 'bin', 'mayapy.exe'))
                     log(executable)

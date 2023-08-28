@@ -13,7 +13,6 @@ import sys
 from qtpy import QtCore, QtWidgets
 
 import nuke  # @UnresolvedImport
-import nukescripts  # @UnresolvedImport
 import nukescripts.panels  # @UnresolvedImport
 
 from kabaret.app.ui.gui.embedded import KabaretSession
@@ -22,17 +21,11 @@ from kabaret.app.ui.view import ViewMixin
 from smks_kabaret.flow.actors import SmksFlow
 from smks_kabaret.app.ui.gui.widgets.main_window import SmksWindowManager
 from smks_kabaret.app.ui.gui.widgets.flow.flow_view import SmksFlowPage
-from smks_kabaret.flow.user import UserType
-from smks_studio.gui.message_box_logger import MessageBoxLogger
 from smks_studio.utils.python import rreload
 
-_SESSION = None  # type: None|SmksNukeSession
+_SESSION = None
 _CONTEXT_OID = None
 _TICK_TIMER = None
-
-
-class NukeMessageBoxLogger(MessageBoxLogger):
-    pass
 
 
 class FlowObjectPanel(QtWidgets.QWidget, ViewMixin):
@@ -95,10 +88,12 @@ class FlowContextPanel(FlowObjectPanel):
     global client.
     '''
 
+    @classmethod
+    def view_type_name(cls):
+        return 'Context'
+
     def __init__(self):
         super(FlowContextPanel, self).__init__(get_context_oid())
-        if not _SESSION:
-            get_session()
 
     def on_action_result_close(self):
         pass
@@ -107,7 +102,7 @@ class FlowContextPanel(FlowObjectPanel):
         """
         needed by nuke ?
         """
-        pass
+        print(self, "update", args, kwargs)
 
 
 def module_import():
@@ -132,7 +127,6 @@ class NukeWindowManager(SmksWindowManager):
             if widget.windowTitle():
                 return widget
             stack.extend(c for c in widget.children() if c.isWidgetType())
-        logging.getLogger("kabaret.smks_studio.nuke").warning("Cannot find any Main Window !")
         return None
 
     def create_docked_view_dock(self, view, hidden=False, area=None):
@@ -161,10 +155,8 @@ class NukeWindowManager(SmksWindowManager):
 
             def __init__(self, widget, name, id):
                 nukescripts.panels.PythonPanel.__init__(self, name, id)
-                self.customKnob = nuke.PyCustom_Knob(
-                    name, "",
-                    "__import__('nukescripts').panels.WidgetKnob(" + widget + ")"
-                )
+                self.customKnob = nuke.PyCustom_Knob(name, "",
+                                                     "__import__('nukescripts').panels.WidgetKnob(" + widget + ")")
                 self.addKnob(self.customKnob)
 
             def setObjectName(self, object_name):
@@ -186,25 +178,10 @@ class SmksNukeSession(KabaretSession):
         self.flow_object_panel_type = None
         menubar = nuke.menu("Nuke")
         self.k_menu = menubar.addMenu("-[ K ]-")
-        self._view_types = {
-            FlowContextPanel.view_type_name(): FlowContextPanel
-        }
-        self.main_window_manager = None  # type: None|NukeWindowManager
+        self._view_types = [FlowContextPanel]
+        self.main_window_manager = NukeWindowManager(self)
         self._timer = None
         self.kabaret_context = None
-        self._context_loaded = False
-        self._message_box_handler = None
-
-        try:
-            current_user = _SESSION.cmds.Flow.current_user()
-        except AttributeError:
-            self.debug_mode = False
-        else:
-            current_type = UserType.get_level_of(current_user['type'])
-            self.debug_mode = current_type >= UserType.get_level_of(UserType.SUP)
-
-        nuke.addOnScriptLoad(self.load_callback)
-        nuke.addOnScriptSave(self.save_callback)
 
     def log(self, context, *words):
         if 'cluster' in context.lower():
@@ -236,11 +213,14 @@ class SmksNukeSession(KabaretSession):
         global _SESSION
         import smks_studio.flow
         from kabaret.app.ui.gui.widgets import editors
+        import smks_kabaret.app.ui.gui.widgets.flow as k_widgets
         import smks_kabaret.app.ui.gui.widgets.editors as smks_editors
 
         editors._FACTORY = None
         self.cmds.Flow.flush_projects()
+        rreload(smks_editors, exclude_pattern="*config*")
         rreload(smks_studio.flow, exclude_pattern="*config*")
+        self.main_window_manager = NukeWindowManager(self)
 
         context_oid = os.environ.get('KABARET_CONTEXT_OID')
         set_context_oid(context_oid)
@@ -248,11 +228,9 @@ class SmksNukeSession(KabaretSession):
         if context_oid:
             self.kabaret_context = self.get_actor('Flow').get_object(context_oid)
 
-    def reload_and_show_kabaret_context(self):
-        self.reload_kabaret()
-        self.show_kabaret_context()
 
     def show_kabaret_context(self):
+        self.reload_kabaret()
         widget = "__import__('smks_studio.flow.common.dcc_scripts.nuke.config.ui', {}, {}, ['ui']).FlowContextPanel"
         name = 'Kabaret Context Tools'
         id = 'com.supamonks.kabaret.nuke.FlowContextPanel'
@@ -262,12 +240,9 @@ class SmksNukeSession(KabaretSession):
         flow_context_panel_type(widget, name, id).addToPane(pane)
 
     def installFlowContextView(self):
-        self.k_menu.addCommand("Kabaret Context Tools", self.reload_and_show_kabaret_context)
+        self.k_menu.addCommand("Kabaret Context Tools", self.show_kabaret_context)
 
     def save_callback(self, *args):
-        if not self.kabaret_context:
-            return
-
         print("Custom save %r" % self.kabaret_context.oid())
         try:
             self.kabaret_context.on_nuke_save()
@@ -276,59 +251,21 @@ class SmksNukeSession(KabaretSession):
             traceback.print_exc()
         print("-----------------------------------------------")
 
-    def load_callback(self):
-        if self._context_loaded or not self.kabaret_context:
-            return
-        self.start()
-
-        if not self.kabaret_context:
-            return
-
-        print("Custom load %r" % self.kabaret_context.oid())
-        self.kabaret_context.on_nuke_load()
-        print("-----------------------------------------------")
-        self._context_loaded = True
-
-    def start_log(self, debug):
-        import logging
-
-        print("Running smks logging...")
-
-        loggers = [logging.getLogger(name) for name in logging.root.manager.loggerDict]
-        for logger in loggers:
-            for handler in logger.handlers:
-                logger.removeHandler(handler)
-
-        smks_logger = logging.getLogger('kabaret.smks_studio')
-
-        self._message_box_handler = NukeMessageBoxLogger(self.main_window_manager)
-        self._message_box_handler.setLevel(logging.INFO)
-        smks_logger.addHandler(self._message_box_handler)
-
-        if debug:
-            smks_logger.setLevel(logging.DEBUG)
-
-        smks_logger.debug("Start smks logging !")
-
-    def tick(self):
-        super().tick()
-        self.main_window_manager.show_messages()
-
     def start(self):
         global _SESSION
 
-        self.installFlowContextView()
-
-        self.main_window_manager = NukeWindowManager(self)
-        self.start_log(self.debug_mode)
+        self.reload_kabaret()
 
         self._timer = QtCore.QTimer()
         self._timer.timeout.connect(self.tick)
         self._timer.start(self.tick_every_ms)
         if self.kabaret_context:
             self.show_kabaret_context()
+            print("Custom load %r" % self.kabaret_context.oid())
+            self.kabaret_context.on_nuke_load()
+            print("-----------------------------------------------")
+            nuke.addOnScriptSave(self.save_callback)
         _SESSION = self
-
 
 def get_session():
     global _SESSION
@@ -416,7 +353,9 @@ def install_kabaret():
     install_maya_python_environment()
     try:
         set_context_oid(os.environ.get('KABARET_CONTEXT_OID'))
-        get_session()
+        session = get_session()
+        session.installFlowContextView()
+        session.start()
     except:
         import traceback
         logging.getLogger('kabaret.context.nuke').error(traceback.format_exc())
@@ -424,7 +363,6 @@ def install_kabaret():
     sys.stdin.flush()
     sys.stdout.flush()
     sys.stderr.flush()
-
 
 def generic_init():
     install_kabaret()

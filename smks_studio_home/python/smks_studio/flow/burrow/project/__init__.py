@@ -96,11 +96,11 @@ class BurrowProject(SmksProject):
     films = flow.Child(Films).ui(expanded=True, show_filter=True)
     common_resources = flow.Child(CommonResources)  # type: CommonResources
 
-    with flow.group('Admin'):
-        batches = flow.Child(Batches).ordered(100)  # type: Batches
-        conversion_presets = flow.Child(ConversionPresets).ordered(100)  # type: ConversionPresets
-        settings = flow.Child(Settings).ui(label="Movie Settings").ordered(100) # type: Settings
-        admin = flow.Child(Admin) .ui(label="Project Administration").ordered(100) # type: Admin
+    with flow.group('Tech'):
+        batches = flow.Child(Batches)  # type: Batches
+        conversion_presets = flow.Child(ConversionPresets)  # type: ConversionPresets
+        settings = flow.Child(Settings).ui(label="Movie Settings")  # type: Settings
+        admin = flow.Child(Admin) .ui(label="Project Administration") # type: Admin
 
     def __init__(self, parent, name):
         super(BurrowProject, self).__init__(parent, name)

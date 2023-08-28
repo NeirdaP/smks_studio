@@ -109,40 +109,25 @@ class EditAction(SmksAction):
 
     def get_environment(self):
         """
-        :rtype: smks_studio.flow.common.action.environment.Environment|
-        list[smks_studio.flow.common.action.environment.Environment]
+        :rtype: smks_studio.flow.common.action.environment.Environment
         """
         namespace = self.get_env_namespace()
-        try:
-            namespace[1].split(';')[1]
-        except (IndexError, AttributeError):  # original behavior
-            return self.root().project().get_environment(namespace)
-        return [  # custom behavior if ';'
-            self.root().project().get_environment((namespace[0], sub_namespace))
-            for sub_namespace in namespace[1].split(';')
-        ]
+        return self.root().project().get_environment(namespace)
 
     def get_environment_dict(self, button, for_rendering=False):
-        environments = self.get_environment()
-        if not isinstance(environments, list):
-            environments = [environments]
-
-        env_dict = {}
+        env = self.get_environment()
+        base_environment = {}
         if not for_rendering:
+            base_environment = os.environ.copy()
+        if env:
+            env_dict = env.get_env(self._get_context_node(button),
+                                   for_rendering=for_rendering,
+                                   base_environment=base_environment)
+        else:
             env_dict = os.environ.copy()
-
-        for env in environments:
-            if env:
-                env_dict = env.get_env(
-                    self._get_context_node(button),
-                    for_rendering=for_rendering,
-                    base_environment=env_dict
-                )
-            else:
-                env_dict = os.environ.copy()
-                context = self._get_context_node(button)
-                if context:
-                    env_dict['KABARET_CONTEXT_OID'] = context.oid()
+            context = self._get_context_node(button)
+            if context:
+                env_dict['KABARET_CONTEXT_OID'] = context.oid()
 
         settings = self.get_settings_dict()
         if settings.get("ocio_config_file"):
@@ -168,22 +153,18 @@ class EditAction(SmksAction):
 
     # should be public
     def _get_executable(self, button):
-        environments = self.get_environment()
-        if not isinstance(environments, list):
-            environments = [environments]
-
-        for env in environments:
-            if env:
-                return env.get_editor()
-            try:
-                return self.get_default_executable(button)
-            except NotImplementedError:
-                logging.getLogger('kabaret.organ.maya').warning(
-                    "Cannot find this application."
-                    " No environment has been set for %r."
-                    "Please refer to your lead." % self.EDITOR_NAME
-                )
-        return None
+        env = self.get_environment()
+        if env:
+            return env.get_editor()
+        try:
+            return self.get_default_executable(button)
+        except NotImplementedError:
+            logging.getLogger('kabaret.organ.maya').warning(
+                "Cannot find this application."
+                " No environment has been set for %r."
+                "Please refer to your lead." % self.EDITOR_NAME
+            )
+            return None
 
     def _get_command_args(self, button):
         '''
@@ -409,10 +390,8 @@ class AbstractEditor(object):
 
     def get_executable(self):
         env = self._project.get_environment(self.EDITOR_NAME)
-        if isinstance(env, list):
-            env = env[0]
         if env:
-            return env.get_editor()
+            return self._project.get_environment(self.EDITOR_NAME).get_editor()
         return self.get_default_executable()
 
     def _get_context_node(self, edited_object):
@@ -424,10 +403,6 @@ class AbstractEditor(object):
     def get_environment_dict(self, for_rendering=False):
         edited_object = self._action._get_edited_object()
         env = edited_object.root().project().get_environment(self.EDITOR_NAME)
-
-        if isinstance(env, list):
-            env = env[0]
-
         base_environment = {}
         if not for_rendering:
             base_environment = os.environ.copy()

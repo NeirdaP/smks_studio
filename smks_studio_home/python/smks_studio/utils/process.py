@@ -1,6 +1,3 @@
-import os
-
-
 def watch_and_wait_process(process, on_process_ended=None, timeout=-1, check_io=False):
     """
     Watch a process created by subprocess module and call a function at the end of the process
@@ -77,28 +74,3 @@ def watch_process(process, on_process_ended=None, timeout=-1, check_io=False):
 
     # TODO: make it asynchrone
     watch_and_wait_process(process, on_process_ended, timeout, check_io)
-
-
-def pid_exists(pid):
-    """
-    Check whether pid exists in the current process table.
-    https://github.com/giampaolo/psutil/blob/962cb9ad58ca3bc21b20130f435f8d507d931051/psutil/_psposix.py
-    """
-    if pid == 0:
-        # According to "man 2 kill" PID 0 has a special meaning:
-        # it refers to <<every process in the process group of the
-        # calling process>> so we don't want to go any further.
-        # If we get here it means this UNIX platform *does* have
-        # a process with id 0.
-        return True
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        # EPERM clearly means there's a process to deny access to
-        return True
-    # According to "man 2 kill" possible error values are
-    # (EINVAL, EPERM, ESRCH)
-    else:
-        return True

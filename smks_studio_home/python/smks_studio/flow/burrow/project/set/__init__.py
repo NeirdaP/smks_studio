@@ -46,7 +46,7 @@ class Set(EntityWithMontage):
     }
 
     casting = flow.Child(SetCasting).ui(show_filter=True)
-    tasks = flow.Child(SetTasks).ui(inline_view=True, expanded=True, default_height=100)
+    tasks = flow.Child(SetTasks).ui(inline_view=True, default_height=130, expanded=True)
 
     def __init__(self, parent, name):
         super(Set, self).__init__(parent, name)
@@ -82,10 +82,6 @@ class Set(EntityWithMontage):
     def get_bake_output_set_name(self):
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
         return "{}{}".format(self.name(), MayaAlembicBaked.SET_SUFFIX)
-
-    def get_gpu_controller_set_name(self):
-        from smks_studio.flow.burrow.project.asset.rig import MayaGPUActor
-        return "{}{}".format(self.name(), MayaGPUActor.CONTROLLER_SET_SUFFIX)
 
     def get_bksn_set_name(self):
         return "{}_BKSN".format(self.name())

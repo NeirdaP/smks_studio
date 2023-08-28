@@ -17,8 +17,6 @@ from kabaret.app.ui.gui.widgets.flow.flow_view import CustomPageHost, FlowDialog
 
 from smks_kabaret.app.ui.gui.widgets.flow.flow_form import SmksFlowForm, SmksActionField
 
-from smks_studio.resources import gui as _  # Import resources, Do not remove
-
 
 def exec_instruction(instruction_string, locals):
     exec(instruction_string, globals(), locals)
@@ -142,36 +140,11 @@ class MayaDock(MayaQWidgetDockableMixin, QtWidgets.QWidget):
 class MayaActionField(SmksActionField):
     def build(self):
         super(MayaActionField, self).build()
-        self.setItemWidget(1, None)
-
-        w = QtWidgets.QWidget()
-        l = QtWidgets.QHBoxLayout()
-        w.setLayout(l)
-        l.setContentsMargins(0, 1, 0, 2)
-        l.addWidget(self.button)
-
-        self.setItemWidget(0, w)
+        tree = self.treeWidget()
+        self.setItemWidget(0, tree.itemWidget(self, 1))
 
 
 class MayaFlowForm(SmksFlowForm):
-
-    def __init__(self, page, parent):
-        super(MayaFlowForm, self).__init__(page, parent)
-        self.setIndentation(5)
-        self.setStyleSheet(
-            """
-            QLabel[title="true"]  {
-                font-weight: bold;
-            }
-            QTreeView[form_tree="true"] {
-                border: 0;
-                outline: none;
-                background: palette(window);
-            }
-            QTreeView[form_tree="true"]:item:selected {background: palette(highlight);}
-            """
-        )
-
     def create_field(self, parent_item, related_oid, name,
                      relation_type, is_action, is_map, ui_config):
         session = self.page.session
@@ -289,8 +262,6 @@ class MayaFlowPage(QtWidgets.QWidget):
         self.form.clear()
 
     def refresh(self):
-        from smks_studio.gui.map_browser_widget import MapBrowserPage
-
         oid = self.current_oid()
         view_title = self.session.cmds.Flow.get_source_display(oid)
         self.view.set_view_title(view_title)
@@ -302,10 +273,6 @@ class MayaFlowPage(QtWidgets.QWidget):
         if custom_page:
             self.custom_page_host.host(oid, custom_page)
             self.form.hide()
-        elif self.session.cmds.Flow.is_map(oid):
-            custom_page = MapBrowserPage.__module__ + '.' + MapBrowserPage.__name__
-            self.custom_page_host.host(oid, custom_page)
-            self.form.hide()
         else:
             self.custom_page_host.unhost()
             self.form.show()
@@ -314,8 +281,6 @@ class MayaFlowPage(QtWidgets.QWidget):
     def receive_event(self, event, data):
         if event == 'flow_touched':
             oid = data['oid']
-            if not oid:
-                return
             self.custom_page_host.dispatch_touch_event(oid)
             root = self.form.invisibleRootItem()
             for i in range(root.childCount()):
