@@ -303,10 +303,10 @@ class Asset(EntityWithMontage):
         project = self.root().project()
         prod_tracker = self.root().project().production_tracker_client()
         asset_types = project.admin.asset_types
-        prod_tracker_task_types = {PropTask.TYPENAME: asset_types.prop.get(),
-                                   MattePaintingTask.TYPENAME: asset_types.matte_painting.get(),
-                                   CharTask.TYPENAME: asset_types.character.get(),
-                                   SetTask.TYPENAME: asset_types.set.get(),
+        prod_tracker_task_types = {
+            PropTask.TYPENAME: asset_types.prop.get(),
+            MattePaintingTask.TYPENAME: asset_types.matte_painting.get(),
+            CharTask.TYPENAME: asset_types.character.get(),
                                    CameraAsset.TYPENAME: asset_types.camera.get()}
 
         asset_type_name = self.TYPENAME
@@ -585,37 +585,37 @@ class CharTask(Asset):
     TYPENAME = ASSET_TYPE
 
 
-class SetTask(Asset):
-    ICON = "set"
-
-    ASSET_TYPE = 'Set'
-    ASSET_SHORT_TYPE = 'ST'
-    FOLDER = 'SETS'
-    LONG_TYPE = 'Sets'
-
-    TYPENAME = ASSET_TYPE
-
-    def casting_modified(self, items, type):
-        refs = self._mng.refs()
-        session = self.root().session()
-        to_remove = []
-        logger = logging.getLogger("kabaret.smks_studio.casting")
-        for oid in refs:
-            try:
-                parent_oid = session.cmds.Flow.get_parent_oid(oid)
-            except:
-                to_remove.append(oid)
-            else:
-                i = 0
-                while i < 3:
-                    try:
-                        session.cmds.Flow.call(parent_oid, "sub_casting_modified", [items, type], dict())
-                    except Exception as e:
-                        logger.debug("Cannot update %s %s" % (oid, e))
-                        parent_oid = session.cmds.Flow.get_parent_oid(parent_oid)
-                        i += 1
-                    else:
-                        break
+# class SetTask(Asset):
+#     ICON = "set"
+#
+#     ASSET_TYPE = 'Set'
+#     ASSET_SHORT_TYPE = 'ST'
+#     FOLDER = 'SETS'
+#     LONG_TYPE = 'Sets'
+#
+#     TYPENAME = ASSET_TYPE
+#
+#     def casting_modified(self, items, type):
+#         refs = self._mng.refs()
+#         session = self.root().session()
+#         to_remove = []
+#         logger = logging.getLogger("kabaret.smks_studio.casting")
+#         for oid in refs:
+#             try:
+#                 parent_oid = session.cmds.Flow.get_parent_oid(oid)
+#             except:
+#                 to_remove.append(oid)
+#             else:
+#                 i = 0
+#                 while i < 3:
+#                     try:
+#                         session.cmds.Flow.call(parent_oid, "sub_casting_modified", [items, type], dict())
+#                     except Exception as e:
+#                         logger.debug("Cannot update %s %s" % (oid, e))
+#                         parent_oid = session.cmds.Flow.get_parent_oid(parent_oid)
+#                         i += 1
+#                     else:
+#                         break
 
 
 class CameraAsset(Asset):
@@ -704,8 +704,6 @@ class SyncFromProdTracker(ProdTrackerAction):
         "FX Assets": FXAssetTask,
         "Chars": CharTask,
         "Characters": CharTask,
-        "Sets": SetTask,
-        "Environment": SetTask,
         "Cams": CameraAsset,
     }
 
@@ -823,8 +821,6 @@ class IngestAssets(SmksAction):
             source_folder = os.path.join(root_folder, PropTask.LONG_TYPE + 'S', name)
             if not os.path.exists(source_folder):
                 source_folder = os.path.join(root_folder, CharTask.LONG_TYPE + 'S', name)
-                if not os.path.exists(source_folder):
-                    source_folder = os.path.join(root_folder, SetTask.LONG_TYPE + 'S', name)
         else:
             source_folder = os.path.join(root_folder, asset.LONG_TYPE + 'S', name)
         return source_folder
@@ -943,7 +939,6 @@ class Assets(Tasks):
             PropTask.TYPENAME: PropTask,
             MattePaintingTask.TYPENAME: MattePaintingTask,
             CharTask.TYPENAME: CharTask,
-            SetTask.TYPENAME: SetTask,
             CameraAsset.TYPENAME: CameraAsset,
         }
 
