@@ -16,6 +16,7 @@ def initialize_model(type):
     work.return_value = None
     work.get_task().name.return_value = type
     work.asset.casting = []
+    work.get_gpu_controller_set().return_value = "test_gpu_controller"
     task = Mock()
     task.return_value = None
     return SanityCheckModel(work, task)

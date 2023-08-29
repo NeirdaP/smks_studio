@@ -162,7 +162,7 @@ class SanityCheck:
         self.set_input = None
         self.mandatory = None
         self.initial_state = None
-        self.result = SanityCheckResult(State.INIT, "", [])
+        self.reset_result()
 
     def initialization_from_json(self, name, parent, priority, functions, description,
                                  set_name, set_input, mandatory, initial_state):
@@ -209,6 +209,9 @@ class SanityCheck:
         self.launch_function("fix", set_list)
         set_list.remove_a_set(self.set_name)
 
+    def reset_result(self):
+        self.result = SanityCheckResult(State.INIT, "", [])
+
 
 class SetList:
     """
@@ -221,6 +224,9 @@ class SetList:
         self.root_group = work.root_group()
         self.inputs = task.inputs.mapped_items()
         self.task_name = work.get_task().name()
+        self.gpu_controller = None
+        if self.task_name == "Rig":
+            self.gpu_controller = work.get_gpu_controller_set()
         self.root_set_name = "SANITY_CHECK"
         self.controller_names = ['*_anim']
         self.is_compound_asset = False

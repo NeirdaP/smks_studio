@@ -15,6 +15,7 @@ class CustomTestCase(TestCase):
     SET_LIST.controller_names = ['*_anim']
     SET_LIST.inputs = []
     SET_LIST.is_compound_asset = False
+    SET_LIST.gpu_controller = "test_gpu_controller"
     SET_OUTPUT_NAME = "set output"
 
     def run_all_test(self, title):

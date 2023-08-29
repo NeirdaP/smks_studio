@@ -157,3 +157,35 @@ def reference_mod_rig_fnc(set_list):
             if parent == '|' or not parent:
                 result.append(root)
     return result
+
+
+def sets_gpu_controller_fnc(set_list):
+    """
+    Check for existing sets output.
+    """
+    set_gpu_controller = set_list.gpu_controller
+    set_output = cmds.ls(set_gpu_controller)
+
+    if set_output:
+        message = "Set GPU controllers : '{set}' exists.".format(set=set_gpu_controller)
+        return SanityCheckResult(State.VALID, message, [])
+    else:
+        message = "Set GPU controllers : '{set}' doesn't exists.".format(set=set_gpu_controller)
+        return SanityCheckResult(State.BLOCKING, message, [])
+
+
+def sets_gpu_controller_content_fnc(set_list):
+    """
+    Check that the existing set output have content.
+    """
+    set_gpu_controller = set_list.gpu_controller
+    set_output = cmds.ls(set_gpu_controller)
+
+    if set_output:
+        obj_in_set = cmds.listRelatives(set_output[0], allDescendents=True, path=True)
+        if not obj_in_set:
+            return SanityCheckResult(State.BLOCKING, "{} is empty.".format(set_gpu_controller), [])
+        else:
+            return SanityCheckResult(State.VALID, "{} is ok.".format(set_gpu_controller), [])
+    else:
+        return SanityCheckResult(State.ERROR, "None Set GPU controllers find.", [])

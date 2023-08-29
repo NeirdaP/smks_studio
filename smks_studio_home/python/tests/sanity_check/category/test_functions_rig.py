@@ -39,3 +39,26 @@ class TestSanityCheckRig(CustomTestCase):
         create_joint()
         self.assertEqual(reference_mod_fnc(self.SET_LIST).state, State.VALID, "Base")
 
+    def test_sets_gpu_controller_fnc(self):
+        from smks_studio.flow.burrow.sanity_check.Script.functions_rig import \
+            sets_gpu_controller_fnc
+        self.assertEqual(sets_gpu_controller_fnc(self.SET_LIST).state, State.BLOCKING,
+                         "Empty scene")
+        cmds.polyCube(n="test")
+        cmds.sets("test", n='test_gpu_controller')
+        self.assertEqual(sets_gpu_controller_fnc(self.SET_LIST).state, State.VALID, "valid")
+
+    def test_sets_gpu_controller_content_fnc(self):
+        from smks_studio.flow.burrow.sanity_check.Script.functions_rig import \
+            sets_gpu_controller_content_fnc
+        self.assertEqual(sets_gpu_controller_content_fnc(self.SET_LIST).state, State.ERROR,
+                         "Empty scene")
+        cmds.sets(n='test_gpu_controller')
+        self.assertEqual(sets_gpu_controller_content_fnc(self.SET_LIST).state, State.BLOCKING,
+                         "Empty")
+        clean_maya_scene()
+        cmds.polyCube(n="test")
+        cmds.sets("test", n='test_gpu_controller')
+        cmds.sets(n='test_gpu_controller')
+        self.assertEqual(sets_gpu_controller_content_fnc(self.SET_LIST).state, State.VALID,
+                         "valid")
