@@ -982,7 +982,7 @@ class Shot(EntityWithMontage):
             try:
                 task.connect_to_prod_tracker()
             except NotImplementedError as e:
-                self.logger.warning("Cannot connect {} to prod tracker: {}".format(task.name(), str(e)))
+                self.logger.debug("Cannot connect {} to prod tracker: {}".format(task.name(), str(e)))
 
         self.touch()
 

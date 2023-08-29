@@ -240,7 +240,6 @@ class Sequence(Entity):
     # Todo: Set the proper link
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/sequences"
 
-    connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
     film = flow.Parent(2).ui(hidden=True)
     sequence = flow.Param("").ui(hidden=True)
     shot = flow.Param("").ui(hidden=True)
@@ -259,8 +258,9 @@ class Sequence(Entity):
         remove_sequence = flow.Child(RemoveThisSequenceAction).ui(hidden=True)
 
     with flow.group("Prod Tracker"):
+        connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
         open_prod_tracker = flow.Child(OpenProdTracker).ui(hidden=True)
-        sync_from_prod_tracker = flow.Child(SyncSequenceFromProdTracker)
+        # sync_from_prod_tracker = flow.Child(SyncSequenceFromProdTracker)
 
     with flow.group("Pipe Stuff"):
         make_maya_cameras = flow.Child(MakeMayaCamerasJobs)

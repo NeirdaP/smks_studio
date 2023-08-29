@@ -1,5 +1,12 @@
+"""
+This module contains the base class of "work" object. A "Work" is an object which contains
+a file which can be manipulated/edited by the user.
+"""
+import datetime
 import logging
 import os
+import time
+from typing import Optional
 
 from kabaret import flow
 
@@ -283,6 +290,21 @@ class ChangeWorkTypeAction(flow.Action):
 
 
 class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
+    """
+    Base class for all Work object, it is a wrapper of File object (which is referenced in
+    the `file` attribute). It provides a builder to create the file. It should be used
+    in `ProductTask`, so it can use inputs to populate the file content.
+
+    To use it, should be overriden and these methods should be (re)implemented
+     * :py:meth:`._injection_provider` (to define the file type)
+     * :py:meth:`.get_build_work_job_type` (to define the job type to use to build)
+     * :py:meth:`.build` (to implement the creation of the file content)
+     * :py:meth:`.get_context_node` (to define the kabaret context object)
+
+    You can check the other methods to see what can be interesting to reimplement
+
+    .. seealso:: :py:class:`smks_studio.flow.supa_nexus.dpa.file.work_file.Work`
+    """
     INGEST_PRIORITY = 100
 
     ICON = 'work'
@@ -295,14 +317,19 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     basename = flow.Param("").ui(hidden=True).watched()
     file = indexed_relation(flow.Child(Versionable), 50).injectable(inherit_default=False).ui(
         expanded=True)
-
     initialize_action = flow.Child(InitializeWorkAction).ui(label="Initialize...")  # type: InitializeWorkAction
     edit = smks_flow.SmksRelative(default_type=flow.Action)  # Hidden for non-contextual menu
+
+    last_sanity_check_result = flow.Param(None).ui(hidden=True)  # type: flow.values.Value
+    """
+    Parameter which will store the last sanity check result, should be a dict with
+    a timestamp and check results
+    """
 
     edit = SmksRelative(default_type=flow.Action).ui(hidden=True)  # Hidden for non-contextual menu
 
     # Maybe change the name in the futur (e.g: Sanity Check, Sanity Status)
-    QA = flow.Child(QAGroup).ui(hidden=True)
+    # QA = flow.Child(QAGroup).ui(hidden=True)
     publish = flow.Child(PublishAll)
     update_action = flow.Child(UpdateWorkAction).ui(label="Update...")
 
@@ -319,7 +346,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
     with flow.group("More Actions"):
         reset_main_source = flow.Child(ResetMainSourceAction)
-        sanity_checks = flow.Child(SanityCheckerAction).ui(hidden=True)
+        # sanity_checks = flow.Child(SanityCheckerAction).ui(hidden=True)
         change_work_type = flow.Child(ChangeWorkTypeAction)
         remove = flow.Child(RemoveWorkAction)
 
@@ -331,6 +358,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
         super(BaseWork, self).__init__(parent, name)
 
+        self.yolo = None
+
         # Override the file basename if given by the user
         if isinstance(self.file, (File, Folder)):
             basename_override = self.basename.get()
@@ -339,8 +368,55 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
     @classmethod
     def type_name(cls):
+        """
+        nice name which will be displayed in the UI
+        """
         from smks_studio.utils.python.string import titlelized
         return titlelized(cls.__name__)
+
+    def set_sanity_result(self, result):
+        """
+        store a sanity check result as the current state of this work
+
+        :param dict result: should be a dict with a timestamp and check results grouped
+            by logging levels.
+        """
+        if not result.get("timestamp"):
+            result["timestamp"] = time.time()
+
+        self.last_sanity_check_result.set(result)
+
+    def get_sanity_result(self):
+        """
+        get the last sanity check result
+        """
+        # Redis store json format and it does not manage int key, so we convert logging levels
+        # to make the reading easier
+        result = self.last_sanity_check_result.get()
+        if not result:
+            return dict()
+        for key, value in list(result.items()):
+            try:
+                result[int(key)] = value
+            except (ValueError, TypeError):
+                pass
+        return result
+
+    def _injection_provider(self, slot_name, default_type):
+        """
+        this function override the type of some injectable relations
+        You can especially override it to change the file type
+
+        :param slot_name: full qualified name of `default_type`
+        :param type[flow.Object] default_type: default type define in the relation
+        :return: the overriden type
+        :rtype: None | type[flow.Object]
+
+        .. seealso:: :py:meth:`kabaret.flow.relations.Child.injectable`
+        """
+        if default_type == Versionable:
+            return None
+        return super(BaseWork, self)._injection_provider(slot_name, default_type)
 
     def get_task(self):
         """
@@ -380,10 +456,16 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
             self.file._basename.set(self.basename.get())
 
     def get_context_node(self):
-        return self
+        """
+        :return: a flow Object which will be used in the DCC to display some flow tools and
+            integrate event callbacks
 
-    def _injection_provider(self, slot_name, default_type):
-        return None
+        .. seealso::
+            :py:class:`smks_studio.flow.common.action.maya_client_actions.MayaContext`
+
+            :py:func:`smks_studio.flow.common.dcc_scripts.maya.process.startup.install_kabaret_ui_client`
+        """
+        return self
 
     def path(self):
         return self._works.path()
@@ -403,6 +485,14 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     def get_settings(self):
         return self._task.get_settings()
 
+    def on_before_publish(self):
+        """
+        call the file `on_before_publish`
+
+        .. seealso:: :py:meth:`smks_studio.flow.common.file.versioning.Versionable.on_before_publish`
+        """
+        return self.file.on_before_publish()
+
     def do_publish(self, message, also_validate, allow_hooks=False, trigger_on_validate=True):
         if allow_hooks:
             try:
@@ -410,6 +500,42 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
             except Exception as e:
                 self.logger.warning("Cannot apply hooks: {}".format(e))
         return self.file.do_publish(message, also_validate, trigger_on_validate=trigger_on_validate)
+    
+    def get_additional_publish_message(self):
+        """
+        some info which can add in a publishing message given the state of the work.
+        Can especially be used to give the last sanity check result.
+        """
+        from smks_studio.utils.file import file_modification_date
+
+        if not self.sanity_checks():
+            return
+
+        sanity_result = self.get_sanity_result()
+        message = "? No Sanity Check result found ??"
+
+        if sanity_result:
+            time = sanity_result.get("timestamp", 0)
+            date_time = datetime.datetime.fromtimestamp(time)
+            if time + 5 < file_modification_date(self.file_path()):
+                message = "? Sanity Check result is obsolete ({}) ?".format(
+                    date_time.strftime("%a, %d %b %Y %H:%M:%S")
+                )
+            elif sanity_result.get(logging.CRITICAL):
+                text = "\n * ".join(
+                    title for title, result in sanity_result.get(logging.CRITICAL)
+                )
+                message = "?? Sanity Check result get some errors ?\n * {}".format(text)
+            elif sanity_result.get(logging.WARNING):
+                text = "\n * ".join(
+                    title for title, result in sanity_result.get(logging.WARNING)
+                )
+                message = "??? Sanity Check result get some warnings ??\n * {}".format(text)
+            elif sanity_result.get(logging.INFO):
+                message = "{} sanity checks has been passed !".format(
+                    len(sanity_result.get(logging.INFO, []))
+                )
+        return "\n**Pipe Comment**\n\n{}".format(message)
 
     def pull_valid(self, pull_dependencies=False, progress_visitor=None, force_local=False):
         return self.file.pull_valid(pull_dependencies, progress_visitor, force_local)
@@ -433,6 +559,17 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         raise NotImplementedError()
 
     def build(self, job, worker):
+        """
+        this method is called in the building process (normally in the DCC),
+        it should generate the base content of the work based on the inputs.
+        At the end of the method you have to save the file using self.file_path()
+        and you can publish with self.do_publish().
+        This method can also be called for updating the work without overriden all the content,
+        if the job has an "update" attribute set to True, try to update the inputs.
+
+        :param LocalJob job:
+        :param smks_studio.flow.common.jobs.worker.worker.WorkerSession worker:
+        """
         try:
             is_update = job.update.get()
         except AttributeError:
@@ -448,6 +585,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         """
         You can add sanity checks that will be executed when work is validated
         If one of the sanity checks fail, validation is not allowed
+
         :return: list of sanity checks
         :rtype: list[SanityCheck]
         """
@@ -456,6 +594,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     def run_build_work_job(self, force=False, **kwargs):
         """
         Run a building job
+
         :param kwargs: values which configure the job flow.Parameters. The job type should have "do_publish" and
         "do_validate" parameters
         :return: the creating job, you can use job.wait() to wait for the job process ending
@@ -477,6 +616,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     def initialize(self, force=False, **kwargs):
         """
         Init function called by InitializeAction
+
         :param force:
         :param kwargs: values which configure the job flow.Parameters. For instance,
         we can call it like work.initiliaze(do_publish=True, do_validate=True) and it
@@ -582,6 +722,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     def _apply_hooks(self, when=None, **kwargs):
         """
         Apply custom hooks from common resources
+
         :param kwargs: additional arguments to pass to the hook
         :param str when: the step when the hook should be executed, see WhenToExecuteChoice
         """
@@ -621,11 +762,24 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
 
 class Work(BaseWork):
+    """
+    Base Work class for File wrapping
+
+    .. seealso:: :py:class:`FolderWork`
+    """
 
     def _injection_provider(self, slot_name, default_type):
         if default_type == Versionable:
             return File
         return super(Work, self)._injection_provider(slot_name, default_type)
+
+    def get_sanity_check(self):
+        """
+        List of all sanity check which should be executed for this work
+
+        .. seealso:: smks_studio.flow.common.action.sanity_check_model.filtered_check_list
+        """
+        return []
 
 
 class CopyInputsIntoWorks(SmksAction):
@@ -754,6 +908,12 @@ class Works(SmksMap, FolderMixin):
 
 
 class FolderWork(Work):
+    """
+    Base Work class for Folder wrapping
+
+    .. seealso:: :py:class:`Work`
+    """
+
     ICON = 'folder'
 
     def __init__(self, parent, name):

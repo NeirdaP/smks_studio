@@ -74,6 +74,7 @@ class SmksWindowManager(MainWindowManager):
         from .editors.smks_bool_editor import SmksBoolEditor
         from .editors.smks_python_value_editor import SmksPythonValueEditor
         from .editors.select_editor import SelectEditor
+        from .editors.smks_label import SmksLabel
 
         super(SmksWindowManager, self).__init__(session, main_window, embed_mode)
         self._tbs = []
@@ -98,6 +99,7 @@ class SmksWindowManager(MainWindowManager):
         editor_factory().register_editor_type(SmksMultiChoiceEditor)
         editor_factory().register_editor_type(SmksBoolEditor)
         editor_factory().register_editor_type(SelectEditor)
+        editor_factory().register_editor_type(SmksLabel)
 
     def create_docked_view_dock(self, view, hidden=False, area=None):
         dock = super(SmksWindowManager, self).create_docked_view_dock(view, hidden, area)

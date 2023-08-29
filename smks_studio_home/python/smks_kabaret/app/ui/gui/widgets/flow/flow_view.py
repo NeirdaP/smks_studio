@@ -84,7 +84,6 @@ class SmksFlowPage(FlowPage):
             self.form.show()
             self.form.build_roots(oid)
 
-
     def store_current_oid(self):
         self.settings.setValue("page.oid", self.current_oid())
 
@@ -619,8 +618,8 @@ class SmksDialogView(FlowDialogView):
             self.flow_page.form.hide()
         else:
             self.flow_page.form.show()
-            self.flow_page.form.header().setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeToContents)
-            self.flow_page.form.header().setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
+            self.flow_page.form.header().setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeToContents)
+            self.flow_page.form.header().setSectionResizeMode(1, QtWidgets.QHeaderView.Stretch)
 
         size = self.flow_page.sizeHint()  # type: QtCore.QSize
         desktop = QtWidgets.QApplication.desktop()

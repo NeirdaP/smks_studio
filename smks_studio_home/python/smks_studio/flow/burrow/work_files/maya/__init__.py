@@ -11,7 +11,7 @@ from kabaret import flow
 from smks_studio.flow.common.action.maya import MayaEdit
 from smks_studio.flow.common.action.maya_client_actions import MayaContext, UseCurrentSceneAsWorkAction
 from smks_studio.flow.common.file.maya import MayaScene, MayaBinaryScene
-from smks_studio.flow.common.file.versioning import VersionHistoryEntry
+from smks_studio.flow.common.file.versioning import VersionHistoryEntry, Versionable
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
@@ -286,7 +286,9 @@ class MayaWork(Work):
         return self.get_main_output_set_name_from_asset(self._task.get_entity().name())
 
     def _injection_provider(self, slot_name, default_type):
-        return _MayaWorkScene
+        if default_type == Versionable:
+            return _MayaWorkScene
+        return super(MayaWork, self)._injection_provider(slot_name, default_type)
 
     def on_maya_load(self):
         """
@@ -685,26 +687,11 @@ class MayaWork(Work):
 
     def get_sanity_check(self):
         """
-        List of all sanity check
+        List of all sanity check which should be executed for this work
+
+        .. seealso:: smks_studio.flow.common.action.sanity_check_model.filtered_check_list
         """
-        return ["Sets Output",
-                "Sets Output Content",
-                "Bake Output Content",
-                "Homonyms",
-                "Shapes Names",
-                "Root Group",
-                # "Hierarchy",
-                "Triangles",
-                "Ngons",
-                "Stars",
-                "Intermediate Shapes",
-                # "Ghost Shapes",
-                "UVs Exists",
-                "UVs Cross UDIM",
-                "Overlapping UV",
-                # "Controllers",
-                "Rotate Order",
-                "Reference Mod"]
+        return []
 
     def mandatory_sets(self):
         """
@@ -725,4 +712,6 @@ class MayaWork(Work):
 class MayaBinaryWork(MayaWork):
 
     def _injection_provider(self, slot_name, default_type):
-        return MayaBinaryScene
+        if default_type == Versionable:
+            return MayaBinaryScene
+        return super(MayaBinaryWork, self)._injection_provider(slot_name, default_type)

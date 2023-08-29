@@ -116,6 +116,17 @@ def install_kabaret_ui_client():
             self._end_callback_id = None
             self._save_callback_id = None
 
+        def __del__(self):
+            self.close()
+
+        def show_action_dialog(self, action_oid):
+            """
+            run the action dialog of the given oid
+            :param str action_oid:
+            """
+            view = self.find_view(MayaFlowContextView.view_type_name(), create=True)
+            view.flow_page.show_action_dialog(action_oid)
+
         def disable_message_box(self):
             """
             disable message box triggered by logger.info (including progress bar)
@@ -221,16 +232,16 @@ def install_kabaret_ui_client():
             time.sleep(3)
 
         def install_kabaret_menu(self):
-            try:
-                import maya.mel as mel  # UnresolvedImport
-                import maya.cmds as cmds  # UnresolvedImport
+            import maya.cmds as cmds  # UnresolvedImport
+            import maya.mel as mel  # UnresolvedImport
 
-                gMainWindow = mel.eval('$_=$gMainWindow')
-                kMenu = cmds.menu("KabaretMenu", parent=gMainWindow, label="-[ K ]-")
-                cmds.menuItem("ShowKabaretAction", parent=kMenu,
-                              label="Show Kabaret Context", command=restart_and_show_kabaret)
-            except RuntimeError:
-                logging.getLogger('kabaret.organ.maya').error("Error occured when installing Kabaret Menu")
+            if cmds.menu("KabaretMenu", exists=True):
+                return
+
+            gMainWindow = mel.eval('$_=$gMainWindow')
+            kMenu = cmds.menu("KabaretMenu", parent=gMainWindow, label="-[ K ]-")
+            cmds.menuItem("ShowKabaretAction", parent=kMenu,
+                          label="Show Kabaret Context", command=restart_and_show_kabaret)
 
         def register_view_types(self):
             self.register_view_type(MayaFlowContextView)
@@ -312,6 +323,8 @@ def install_kabaret_ui_client():
         def close(self):
             from smks_kabaret.flow.actors import Run_Action
             from smks_studio.flow.common.dcc_scripts.maya.utils import OpenMaya
+
+            super().close()
 
             OpenMaya.MEventMessage.removeCallback(self._end_callback_id)
             self._session_timer.stop()
