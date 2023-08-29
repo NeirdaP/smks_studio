@@ -11,14 +11,14 @@ from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob, MayaWork
-from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, SanityChecksFacialAction, ShapeRenamer
+from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from .actors import MayaGeoActor, MayaActor
 from .asset_task import AssetInputs, AssetProductTask
-from ...work_files.maya.rig import MayaRigWork, MayaRigContext
+from ...work_files.maya.rig import MayaRigWork
 from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
 
 
@@ -156,8 +156,9 @@ class RigProduct(MayaProduct):
                 try:
                     is_mesh = cmds.objectType(child, i='mesh')
                 except:
-                    cmds.error('"%s" is not a unique name, please use the "get homonyms" tool in the mod section '
-                               'of the supa tools and fix all clashing names before validate' % child)
+                    cmds.error(
+                        '"%s" is not a unique name, please use the "get homonyms" tool in the mod section '
+                        'of the supa tools and fix all clashing names before validate' % child)
 
                 if is_mesh:
                     obj_list.append(grp)
@@ -168,7 +169,6 @@ class RigProduct(MayaProduct):
 
 
 class ForRigInput(VersionableInput):
-
     source = flow.Connection(Product)
 
     _maya_context = flow.Child(MayaWorkContext)
@@ -267,7 +267,6 @@ class AddForRigInput(SmksAction):
     OK = "Add"
 
     def run(self, button):
-        from ...products.cross_dcc.modelling import ModAlembic
         from ...products.blender.modelling import BlenderModellingFBX
 
         if button is self.CANCEL:
@@ -376,68 +375,6 @@ class RigTask(AssetProductTask):
             self.ensure_product_from_work(product, MayaGPUActor)
 
         self.works.touch()
-
-
-class MayaFacialContext(MayaRigContext):
-    sanity_checks_facial = flow.Child(SanityChecksFacialAction)
-    shape_renamer = flow.Child(ShapeRenamer)
-
-class MayaFacialWork(MayaRigWork):
-    TYPENAME = 'Facial'
-    _maya_context = flow.Child(MayaFacialContext)
-
-    def get_sanity_check(self):
-        """
-        List of all sanity check for Facial
-        """
-        return ["Sets Output",
-                "Homonyms"]
-
-    def mandatory_sets(self):
-        """
-        Return mandatory set name for Rig
-        """
-        return [self.asset.get_bake_output_set_name()]
-
-    def optional_sets(self):
-        """
-        Return optional set name for Rig
-        """
-        return [self.asset.get_posing_output_set_name(), self.asset.get_additional_output_set_name()]
-
-    def root_group(self):
-        return "rig_root_grp"
-
-
-class FacialTask(AssetProductTask):
-    TYPENAME = 'Facial'
-    TASK_SHORT_TYPE = 'FAC'
-    DEFAULT_ENV = "Anim"
-    ICON = 'facial'
-
-    @classmethod
-    def enabled_casting_actor_types(cls):
-        from .actors import (
-            MayaGeoActor
-        )
-        return [
-            MayaAnimActor, MayaGeoActor, MayaLayoutActor, MayaGPUActor
-        ]
-
-    def available_work_types(self):
-        return [MayaFacialWork]
-
-    def get_default_work_type(self, for_basename=''):
-        return MayaFacialWork
-
-    def available_product_types(self):
-        return []
-
-    def get_default_product_type(self):
-        return None
-
-    def on_validate(self, product):
-        pass
 
 
 class MayaLayoutActor(MayaActor):
@@ -573,7 +510,7 @@ class MayaLayoutActor(MayaActor):
 
         worker.set_progress(9, 10, "Saving")
 
-        utils.export_scene(str(self.file_path()), objects=world_ctrls+meshes,
+        utils.export_scene(str(self.file_path()), objects=world_ctrls + meshes,
                            messager=worker.message)
         self._publish_from_job(worker, job)
 
@@ -587,7 +524,7 @@ class MayaAnimActor(MayaActor):
 
         job.set_progress(0, 100, "Initialize")
 
-        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager = worker.message)
+        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
 
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
@@ -637,7 +574,6 @@ class MayaGPUActor(MayaActor):
     def actorize_cache(self, source_path, cache_node, worker):
         import maya.cmds as cmds
 
-        from smks_core.rigging.actor import actorize
         try:
             from smks_core.naming_conventions import get_convention
         except ImportError as e:
@@ -697,7 +633,8 @@ class MayaGPUActor(MayaActor):
         utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
 
         worker.set_progress(3, 10, "Import Cache {}".format(main_source))
-        node = bake.import_gpu_cache(source_path, "{}Cache".format(self._asset.name(), messager=worker.message))
+        node = bake.import_gpu_cache(source_path,
+                                     "{}Cache".format(self._asset.name(), messager=worker.message))
         cmds.setAttr("%s.overrideEnabled" % node, False)
         cmds.setAttr("%s.overrideDisplayType" % node, 2)
 

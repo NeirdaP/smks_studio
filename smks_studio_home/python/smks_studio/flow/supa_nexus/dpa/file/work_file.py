@@ -493,13 +493,13 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         """
         return self.file.on_before_publish()
 
-    def do_publish(self, message, also_validate, allow_hooks=False):
+    def do_publish(self, message, also_validate, allow_hooks=False, trigger_on_validate=True):
         if allow_hooks:
             try:
                 self._apply_publish_hooks(work=self)
             except Exception as e:
                 self.logger.warning("Cannot apply hooks: {}".format(e))
-        return self.file.do_publish(message, also_validate)
+        return self.file.do_publish(message, also_validate, trigger_on_validate=trigger_on_validate)
     
     def get_additional_publish_message(self):
         """
@@ -512,25 +512,25 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
             return
 
         sanity_result = self.get_sanity_result()
-        message = "⛔ No Sanity Check result found ⛔️"
+        message = "? No Sanity Check result found ??"
 
         if sanity_result:
             time = sanity_result.get("timestamp", 0)
             date_time = datetime.datetime.fromtimestamp(time)
             if time + 5 < file_modification_date(self.file_path()):
-                message = "⛔ Sanity Check result is obsolete ({}) ⛔".format(
+                message = "? Sanity Check result is obsolete ({}) ?".format(
                     date_time.strftime("%a, %d %b %Y %H:%M:%S")
                 )
             elif sanity_result.get(logging.CRITICAL):
                 text = "\n * ".join(
                     title for title, result in sanity_result.get(logging.CRITICAL)
                 )
-                message = "⛔️ Sanity Check result get some errors ⛔\n * {}".format(text)
+                message = "?? Sanity Check result get some errors ?\n * {}".format(text)
             elif sanity_result.get(logging.WARNING):
                 text = "\n * ".join(
                     title for title, result in sanity_result.get(logging.WARNING)
                 )
-                message = "️⚠️ Sanity Check result get some warnings ⚠️\n * {}".format(text)
+                message = "??? Sanity Check result get some warnings ??\n * {}".format(text)
             elif sanity_result.get(logging.INFO):
                 message = "{} sanity checks has been passed !".format(
                     len(sanity_result.get(logging.INFO, []))

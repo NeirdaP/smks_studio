@@ -1574,6 +1574,16 @@ class MayaContext(SmksObject):
         """
         Called before maya save
         """
+        import maya.cmds as cmds
+
+        # clean the scene from useless plugin
+        for plugin in (cmds.unknownPlugin(q=True, l=True) or []):
+            print(plugin, cmds.unknownPlugin(plugin, q=True, nodeTypes=True))
+            cmds.unknownPlugin(plugin, remove=True)
+
+        for object in cmds.ls(type="unknown"):
+            print("Unknown Object", object, cmds.unknownNode(object, q=True, plugin=True))
+
         try:
             self._parent.on_maya_save()
         except AttributeError:
@@ -1702,6 +1712,7 @@ class AddSubstanceOutputAction(AddToSelectionSetAction):
             return self.find_available_set_name(prefix, index)
         else:
             return set_name
+
 
 class RemoveFromSetAction(SmksAction):
     ICON = 'selection_set_remove'

@@ -275,6 +275,7 @@ class Environment(flow.Object):
         """
         :return: the folder name which we should find the executable or the list of versions,
         example for Maya: "Autodesk/Maya"
+        :rtype: str|list[str]
         """
         raise NotImplementedError()
 
@@ -283,18 +284,26 @@ class Environment(flow.Object):
         paths = []
         version = str(self.get_value(self.version))
         for disk in install_disks:
-            disk_path = os.path.join(disk, self.install_folder_name())
-            paths += [
-                disk_path + version,
-                disk_path + ' ' + version,
-                os.path.join(disk_path, version)
-            ]
+            install_folders = self.install_folder_name()
+            if not isinstance(install_folders, list):
+                install_folders = [install_folders]
+            for folder in install_folders:
+                disk_path = os.path.join(disk, folder)
+                paths += [
+                    disk_path + version,
+                    disk_path + ' ' + version,
+                    os.path.join(disk_path, version)
+                ]
         for disk in install_disks:
-            disk_path = os.path.join(disk, self.install_folder_name())
-            paths += [
-                disk_path + '*',
-                os.path.join(disk_path, '*')
-            ]
+            install_folders = self.install_folder_name()
+            if not isinstance(install_folders, list):
+                install_folders = [install_folders]
+            for folder in install_folders:
+                disk_path = os.path.join(disk, folder)
+                paths += [
+                    disk_path + '*',
+                    os.path.join(disk_path, '*')
+                ]
         return paths
 
     def get_editor(self):

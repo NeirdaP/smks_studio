@@ -1,6 +1,8 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import logging
+import os
 
 from kabaret import flow
 
@@ -34,17 +36,44 @@ class CreateTexturePreviewAction(SmksAction):
             reload(create_textures_preview_V02)
 
 
-class MayaRigContext(MayaWorkContext):
+class ImportFacial(SmksAction):
+    ICON = "facial"
 
-    with flow.group("Output"):
+    _scene = flow.Parent(2)
+
+    def run(self, button):
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.burrow.project.asset import FacialTask
+        from smks_studio.flow.burrow.project.asset.facial import MayaFacialWork
+
+        facial = self._scene.asset.get_task_of_type(FacialTask, create=False)
+        if not facial:
+            logging.getLogger('kabaret.smks_studio.maya').error("Facial Task not initialised")
+            return
+
+        facial_work = facial.get_work_of_type(MayaFacialWork, create=False)
+        if not facial_work:
+            logging.getLogger('kabaret.smks_studio.maya').error("Facial Work not initialised")
+            return
+
+        if not cmds.namespace(exists=":facial"):
+            utils.add_reference(facial_work.get_direct_read_path(), namespace='facial')
+
+
+class MayaRigContext(MayaWorkContext):
+    with flow.group("Inputs"):
+        import_facial_output = flow.Child(ImportFacial)
+
+    with flow.group("Outputs"):
         add_to_bake_output = flow.Child(AddToBakeOutputAction)
         remove_from_bake_output = flow.Child(RemoveFromBakeOutputAction)
 
-    with flow.group("GPU Output"):
+    with flow.group("GPU Outputs"):
         add_to_gpu_controllers = flow.Child(AddToGPUControllerOutputAction)
         remove_from_gpu_controllers = flow.Child(RemoveFromGPUControllerOutputAction)
 
-    with flow.group("Shading Output"):
+    with flow.group("Shading Outputs"):
         add_to_posing_output = flow.Child(AddToPosingOutputAction)
         remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
         add_to_additional_output = flow.Child(AddToAdditionalOutputAction)
