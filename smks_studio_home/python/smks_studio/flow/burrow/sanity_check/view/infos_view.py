@@ -1,7 +1,6 @@
 from qtpy import QtWidgets
 from smks_studio.flow.burrow.sanity_check.view import mutual_widgets
 
-
 """
 Display all the information about the selected check or category
 (output log, item's information, options, etc).
@@ -53,6 +52,11 @@ class InfosView(QtWidgets.QWidget):
         self.main_layout.addWidget(self.header_widget)
         self.main_layout.addWidget(self.tabs)
         self.main_layout.addWidget(self.footer_widget)
+
+    def update_description(self, title, description, result):
+        self.title.setText(title)
+        self.item_description.setText(description)
+        # self.tabs.result.setText(result)
 
 
 class TitleModel(QtWidgets.QLabel):

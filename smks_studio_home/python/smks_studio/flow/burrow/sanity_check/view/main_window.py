@@ -4,7 +4,6 @@ from qtpy import QtWidgets, QtCore
 from maya.app.general.mayaMixin import MayaQWidgetDockableMixin
 from smks_studio.flow.burrow.sanity_check.view import check_view, infos_view
 
-
 """
 The main sanity check's window that gather all the different parts together.
 """
@@ -38,8 +37,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.main_layout = QtWidgets.QVBoxLayout(self.main_widget)
 
         self.body_parts = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
-        self.check_view = check_view.CheckView(self.sanity_check_model)
         self.infos_view = infos_view.InfosView()
+        self.check_view = check_view.CheckView(self.sanity_check_model, self.infos_view)
 
     def _build_ui(self):
         self.setCentralWidget(self.main_widget)
