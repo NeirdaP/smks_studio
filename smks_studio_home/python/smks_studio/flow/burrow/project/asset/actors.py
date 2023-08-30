@@ -83,12 +83,6 @@ class BlenderActor(BlenderProduct):
     def _update_main_source(self):
         pass
 
-    def update_from_source(self, source, wait_timeout=0):
-        from . import SetTask
-        if isinstance(self._asset, SetTask):
-            return
-        super(BlenderActor, self).update_from_source(source, wait_timeout)
-
     def pre_make_product(self):
         """
         Add Shading product into the input and set it as the main source of the actor
