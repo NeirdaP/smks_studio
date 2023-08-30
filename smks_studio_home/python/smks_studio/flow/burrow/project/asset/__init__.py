@@ -32,7 +32,8 @@ from .ingest import IngestTask
 from .shading import BlenderShadingTask, MayaShadingTask, MayaRenderActor
 from .mod import ModTask
 from .role import AssetRoleValue
-from .rig import RigTask, FacialTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
+from .rig import RigTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
+from .facial import FacialTask
 from .groom import GroomAssetTask
 from .texturing import TexturingTask
 from ..casting import Casting
@@ -372,6 +373,10 @@ class Asset(EntityWithMontage):
     def get_mod_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
         return "{}{}".format(self.name(), MayaModAlembic.SET_SUFFIX)
+
+    def get_mod_facial_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembicFacial
+        return "{}{}".format(self.name(), MayaModAlembicFacial.SET_SUFFIX)
 
     def get_substance_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.mod import MayaSmoothedModFBX

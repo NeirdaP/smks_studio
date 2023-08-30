@@ -31,10 +31,10 @@ def ensure_selected_write_node_enabled():
 
 
 def generic_init():
-    from smks_studio.utils.python.install_env import install_maya_python_environment
+    from smks_studio.utils.python.install_env import install_nuke_python_environment
     from .. import smks_nodes
 
-    install_maya_python_environment()
+    install_nuke_python_environment()
 
     nuke.pluginAddPath(os.path.normpath(__file__+'/../../../gizmos'))
     nuke._original_scriptSave = nuke.scriptSave

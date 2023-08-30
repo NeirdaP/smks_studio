@@ -275,6 +275,8 @@ class MayaRenderActor(MayaActor):
         try:
             lib.updateAllTx(force=True)
         except Exception as e:
+            import traceback
+            traceback.print_exc()
             worker.warning("Updating all Tx failed: {}".format(e))
         # disable it, it does not change the colorspace and arnold will fix
         # the auto generate normally

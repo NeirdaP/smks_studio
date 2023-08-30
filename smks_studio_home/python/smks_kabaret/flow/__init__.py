@@ -1033,7 +1033,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
     def change_type(self, mapped_name, object_type):
         mapped_names = []
         if mapped_name:
-            mapped_name = mapped_name.replace(' ', "_")
+            mapped_name = mapped_name.replace(".", "_").replace(" ", "_")
             if not self._mapped_types.has_key(mapped_name):
                 raise ValueError("Cannot find %r in %r" % (mapped_name, self.oid()))
             mapped_names = [mapped_name]
@@ -1051,11 +1051,13 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         new public method to get an item type and keep this method for compatibility with flow.Map
         To change its behavior, override the get_mapped_type method rather than this one
         """
+        mapped_name = mapped_name.replace(".", "_").replace(" ", "_")
+
         object_qualified_type_name = self._mapped_types.get_key(mapped_name)
         if not object_qualified_type_name:
             return self.mapped_type()
         try:
-            return super(SmksMap, self)._get_mapped_item_type(mapped_name.replace(' ', '_'))
+            return super(SmksMap, self)._get_mapped_item_type(mapped_name)
         except Exception:
             import traceback
             traceback.print_exc()
@@ -1094,10 +1096,12 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         setattr(self, name, new_relation._create_object(self))
 
     def get_mapped(self, name):
-        return super(SmksMap, self).get_mapped(name.replace(' ', "_"))
+        name = name.replace(".", "_").replace(" ", "_")
+        return super(SmksMap, self).get_mapped(name)
 
     def has_mapped_name(self, name):
-        return super(SmksMap, self).has_mapped_name(name.replace(' ', "_"))
+        name = name.replace(".", "_").replace(" ", "_")
+        return super(SmksMap, self).has_mapped_name(name)
 
     @classmethod
     def _check_name(cls, name):
@@ -1133,11 +1137,13 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         :return: the new item
         :rtype: flow.Object
         """
+        name = name.replace(".", "_").replace(" ", "_")
         self._check_name(name)
-        return super(SmksMap, self).add(name.replace(' ', "_"), object_type)
+        return super(SmksMap, self).add(name, object_type)
 
     def set_mapped_score(self, name, score):
-        self._mapped_names.set_score(name.replace(' ', "_"), score)
+        name = name.replace(".", "_").replace(" ", "_")
+        self._mapped_names.set_score(name, score)
 
     def mapped_names(self, page_num=0, page_size=None):
         if page_size is not None:

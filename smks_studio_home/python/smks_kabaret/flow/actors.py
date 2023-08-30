@@ -892,6 +892,9 @@ class SmksFlow(Flow):
         return SmksFlowCmds(self)
 
     def on_session_connected(self):
+        from smks_studio.resources import flow as _ # Import resources, Do not remove
+        from smks_studio.resources import status as _
+
         super(SmksFlow, self).on_session_connected()
         self.users_root = UsersRoot(self.create_project_value_store('_Users_'))
         self.settings_root = SettingsRoot(self.create_project_value_store('_Settings_'))

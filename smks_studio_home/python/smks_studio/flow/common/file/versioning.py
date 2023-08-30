@@ -1607,7 +1607,7 @@ class Versionable(smks_flow.SmksObject):
             return True, ""
         return vs_system.can_publish(self)
 
-    def do_publish(self, publish_message, also_validate=False):
+    def do_publish(self, publish_message, also_validate=False, trigger_on_validate=True):
         """
         Publish the work (make a public version)
         :return: an action result which define what to do after publishing
@@ -1620,10 +1620,13 @@ class Versionable(smks_flow.SmksObject):
 
         if not vs_system.is_versioned(self):
             vs_system.add_to_versioning(self)
+            if also_validate:
+                revision_name = vs_system.get_head_revision(self)
+                vs_system.validate_revision(self, revision_name)
         else:
             vs_system.publish(self, publish_message, also_validate)
 
-        if also_validate:
+        if also_validate and trigger_on_validate:
             return self.trigger_on_validate()
         return dict()
 
