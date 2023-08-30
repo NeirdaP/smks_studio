@@ -951,7 +951,6 @@ class Assets(Tasks):
             PropTask.TYPENAME: PropTask,
             MattePaintingTask.TYPENAME: MattePaintingTask,
             CharTask.TYPENAME: CharTask,
-            SetTask.TYPENAME: SetTask,
             CameraAsset.TYPENAME: CameraAsset,
         }
 
