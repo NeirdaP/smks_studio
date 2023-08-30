@@ -65,7 +65,7 @@ import time
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksAction, SmksObject
+from smks_kabaret.flow import SmksAction, SmksObject, SmksMap
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from smks_studio.utils.color import WARNING_COLOR
 
@@ -877,7 +877,7 @@ class UpdateStatsAction(flow.Action):
             self._jobs._update_stats(self.message)
 
 
-class Jobs(flow.Map):
+class Jobs(SmksMap):
     ICON = 'job'
 
     _task_job = flow.Parent()

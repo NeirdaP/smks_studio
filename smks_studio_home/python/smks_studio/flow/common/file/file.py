@@ -1380,7 +1380,7 @@ class File(Versionable, FileMixin):
     def do_publish(self, publish_message, also_validate=False, trigger_on_validate=True):
         if self.is_local():
             self.push_to_remote(remove_local=False)
-        return super(File, self).do_publish(publish_message, also_validate, trigger_on_validate)
+        return super(File, self).do_publish(publish_message, also_validate, trigger_on_validate=trigger_on_validate)
 
     def path(self):
         overridden = self._overridden_path.get()

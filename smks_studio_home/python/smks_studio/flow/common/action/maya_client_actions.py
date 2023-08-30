@@ -1023,6 +1023,16 @@ class MayaContext(SmksObject):
         """
         Called before maya save
         """
+        import maya.cmds as cmds
+
+        # clean the scene from useless plugin
+        for plugin in (cmds.unknownPlugin(q=True, l=True) or []):
+            print(plugin, cmds.unknownPlugin(plugin, q=True, nodeTypes=True))
+            cmds.unknownPlugin(plugin, remove=True)
+
+        for object in cmds.ls(type="unknown"):
+            print("Unknown Object", object, cmds.unknownNode(object, q=True, plugin=True))
+
         try:
             self._parent.on_maya_save()
         except AttributeError:
@@ -1112,7 +1122,9 @@ class AddToModOutputAction(AddToSelectionSetAction):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         super().run(button)
         try:
-            utils.cmds.addAttr(self.get_selection_set_name(), ln="smooth", at="long", min=1, max=4, dv=1, k=1)
+            utils.cmds.addAttr(
+                self.get_selection_set_name(), ln="smooth", at="long", min=1, max=4, dv=1, k=1
+            )
         except RuntimeError:
             # Attribute already exists
             pass
@@ -1145,6 +1157,7 @@ class AddSubstanceOutputAction(AddToSelectionSetAction):
             return self.find_available_set_name(prefix, index)
         else:
             return set_name
+
 
 class RemoveFromSetAction(SmksAction):
     ICON = 'selection_set_remove'

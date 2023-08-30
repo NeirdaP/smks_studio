@@ -12,7 +12,6 @@ from kabaret import flow
 from kabaret.app import resources
 
 from smks_studio.flow.common.task.product_task import ProductTask
-from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
@@ -22,6 +21,9 @@ from smks_studio.flow.common.file.versioning import Versionable, PublishWorkActi
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct, BaseProduct
 from smks_studio.utils.file import ffmpeg_sequence_pattern_to_regex, file_modification_date, compute_frame_path
+
+from smks_studio.resources import font as _  # Do not remove this, mandatory
+from smks_studio.resources import flow as _  # for bash processes to work
 
 
 class GenerateMultiResolutions(SmksAction):
@@ -132,6 +134,9 @@ class TexturesFolder(ReviewableFolder):
 
         if not vs_system.is_versioned(self):
             vs_system.add_to_versioning(self)
+            if also_validate:
+                revision_name = vs_system.get_head_revision(self)
+                vs_system.validate_revision(self, revision_name)
         else:
             vs_system.publish(self, publish_message, also_validate)
 

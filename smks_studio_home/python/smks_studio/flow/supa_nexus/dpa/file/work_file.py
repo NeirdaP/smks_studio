@@ -415,7 +415,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
                 self._apply_publish_hooks(work=self)
             except Exception as e:
                 self.logger.warning("Cannot apply hooks: {}".format(e))
-        return self.file.do_publish(message, also_validate, trigger_on_validate)
+        return self.file.do_publish(message, also_validate, trigger_on_validate=trigger_on_validate)
 
     def pull_valid(self, pull_dependencies=False, progress_visitor=None, force_local=False):
         return self.file.pull_valid(pull_dependencies, progress_visitor, force_local)
