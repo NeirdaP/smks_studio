@@ -444,7 +444,7 @@ class Environment(flow.Object):
             self.setup_context_oid(context.oid())
         self.setup_smks_studio_home()
         self.setup_editor_variable(for_rendering)
-        print(self._env)
+
         if not for_rendering:  # set by the SMKS Template
             env_oid = str(self.oid())
             if 'KABARET_ENVIRONMENT_OID' in self._env:
