@@ -215,7 +215,7 @@ class MayaShadingWork(MayaWork):
             next_action = self._maya_context.create_turn.oid()
         return dict(next_action=next_action)
 
-    def get_sanity_check(self):
+    def get_sanity_checks(self):
         """
         List of all sanity check for Shadding
         """

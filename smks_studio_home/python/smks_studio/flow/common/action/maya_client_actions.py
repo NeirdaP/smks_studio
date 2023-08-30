@@ -790,27 +790,11 @@ class OpenLibraryBrowserAction(flow.Action):
     def run(self, button):
         from browser_view.view import BrowserView
 
-        return self.get_result(goto=self._context.get_library().oid(),
-                               goto_target_type=BrowserView.view_type_name(),
-                               goto_target=self.target_id)
-
-
-class ExtraMessageValue(flow.values.ComputedValue):
-
-    _save_action = flow.Parent()  # type: MayaSupaSaveClientAction
-
-    def get(self):
-        try:
-            value = self._save_action._context._parent.get_additional_publish_message()
-        except Exception as e:
-            print(e)
-            value = ""
-        return value
-
-    def _fill_ui(self, ui):
-        ui["editor"] = "label"
-        if not self.get():
-            ui["hidden"] = True
+        return self.get_result(
+            goto=self._context.get_library().oid(),
+            goto_target_type=BrowserView.view_type_name(),
+            goto_target=self.target_id
+        )
 
 
 class MayaSupaSaveClientAction(SupaSaveClientAction):
@@ -818,10 +802,6 @@ class MayaSupaSaveClientAction(SupaSaveClientAction):
     make_thumbnail = flow.BoolParam(False).ui(
         tooltip="Take an auto snapshot from viewport", icon="thumbnail"
     )
-    extra_message = indexed_relation(flow.Computed(computed_value_type=ExtraMessageValue).ui(
-        tooltip="Automatic extra comment from pipe", editor="label", format="markdown",
-        label="Extra Comment", icon="message"
-    ), 2)
 
     def _save_before_publish(self):
         # NOTE: It is made by the MayaCheckAndPublish now
@@ -936,7 +916,7 @@ class SanityChecksAction(SmksAction):
         from smks_studio.flow.common.action import sanity_check_model as SCModel
         from smks_studio.flow.common.action import sanity_check_view as SCView
 
-        sanity_checks = self._work.get_sanity_check()
+        sanity_checks = self._work.get_sanity_checks()
 
         self.maya_window = find_main_window()
         self.to_check = SCModel.filtered_check_list(sanity_checks)
@@ -1203,6 +1183,7 @@ class ExportToPainterAction(SmksAction):
 class MayaCheckAndPublish(SmksAction):
 
     ICON = "publish"
+    VALIDATE_TEXT = "Publish"
 
     _context = flow.Parent()  # type: MayaContext
 
@@ -1329,6 +1310,7 @@ class MayaCheckAndPublish(SmksAction):
 
     def _update_validate_button(self):
         self._validate_btn.setEnabled(False)
+        self._validate_btn.setToolTip("Please run the sanity check first !")
         self._set_validate_button_color(GRAY_BUTTON_COLOR)
 
         if not self._result:
@@ -1336,12 +1318,21 @@ class MayaCheckAndPublish(SmksAction):
 
         if self._result.get(logging.CRITICAL):
             self._validate_btn.setEnabled(False)
+            self._validate_btn.setToolTip("Cannot publish with errors !")
+            self._validate_btn.setText(
+                "{} ({} errors)".format(self.VALIDATE_TEXT, len(self._result.get(logging.CRITICAL)))
+            )
             self._set_validate_button_color(GRAY_BUTTON_COLOR, RED_BUTTON_COLOR)
         elif self._result.get(logging.WARNING):
             self._validate_btn.setEnabled(True)
+            self._validate_btn.setToolTip("The sanity reports some warnings !")
+            self._validate_btn.setText(
+                "{} ({} warnings)".format(self.VALIDATE_TEXT, len(self._result.get(logging.WARNING)))
+            )
             self._set_validate_button_color(ORANGE_BUTTON_COLOR)
         elif self._result.get(logging.INFO):
             self._validate_btn.setEnabled(True)
+            self._validate_btn.setToolTip("All good you can continue !")
             self._set_validate_button_color(GREEN_BUTTON_COLOR)
 
     def run_sanity_check(self):
@@ -1356,7 +1347,7 @@ class MayaCheckAndPublish(SmksAction):
         work = self._context._work
         task = work.get_task()
 
-        to_check = sanity_check_model.filtered_check_list(work.get_sanity_check())
+        to_check = sanity_check_model.filtered_check_list(work.get_sanity_checks())
         set_list = sanity_check_model.SetList(
             work.mandatory_sets(),
             work.optional_sets(),
@@ -1370,7 +1361,7 @@ class MayaCheckAndPublish(SmksAction):
             to_check, set_list, find_main_window()
         )
 
-        self._validate_btn = QtWidgets.QPushButton("Publish")
+        self._validate_btn = QtWidgets.QPushButton(self.VALIDATE_TEXT)
         style = self._validate_btn.style()
         icon_size = int(style.pixelMetric(style.PM_LargeIconSize) / 1.5)
         self._validate_btn.setIcon(resources.get_icon(("icons.flow", self.get_ui_icon())))
@@ -1388,6 +1379,7 @@ class MayaCheckAndPublish(SmksAction):
             font-weight: normal;
             }}""".format(LIGHT_ORANGE_BUTTON_COLOR, LIGHT_ORANGE_BUTTON_COLOR)
         )
+        self._force_btn.setVisible(False)  # disable for now
 
         main_layout = self.sanity_ui.layout()
         main_widget = QtWidgets.QWidget(self.sanity_ui)
@@ -1407,7 +1399,7 @@ class MayaCheckAndPublish(SmksAction):
         self._force_btn.clicked.connect(self._run_publish)
 
         self.sanity_ui.run_checks.setStyleSheet(
-            "border: 1px solid {}; font-weight: bold;".format(GREEN_BUTTON_COLOR)
+            "border: 2px solid {}; font-weight: bold;".format(GREEN_BUTTON_COLOR)
         )
 
         self.sanity_ui.check_ended.connect(self._update_flow_data)
@@ -1461,7 +1453,7 @@ class MayaCheckAndPublish(SmksAction):
         )
 
         work = self._context._work
-        sanity_checks = work.get_sanity_check()
+        sanity_checks = work.get_sanity_checks()
         if not sanity_checks:
             return self._run_publish()
 
@@ -1477,6 +1469,8 @@ class MayaCheckAndPublish(SmksAction):
         cancel_btn = message.addButton("Cancel", QtWidgets.QMessageBox.NoRole)
         force_btn = message.addButton("Force Publish", QtWidgets.QMessageBox.NoRole)
         ok_btn = message.addButton("Yes", QtWidgets.QMessageBox.NoRole)
+
+        force_btn.setVisible(False)  # disable for now
 
         cancel_btn.setStyleSheet(
             "background-color: {}; font-weight: bold; color: #eeeeee;".format(GRAY_BUTTON_COLOR)

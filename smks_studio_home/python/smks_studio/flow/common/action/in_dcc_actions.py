@@ -23,12 +23,15 @@ class SupaSaveClientAction(PublishWorkAction):
     _context = flow.Parent()
     # type: "smks_studio.flow.common.action.maya_client_actions.MayaContext"
 
-    # reflect all publish parameters
+    # reflect action message parameter
     message = indexed_relation(SmksRelative(default_type=flow.values.Value), 1)
-    publish_message = indexed_relation(SmksRelative(default_type=flow.values.Value), 2)
+
+    # reflect all publish parameters
+    extra_message = indexed_relation(SmksRelative(default_type=flow.values.Value), 2)
+    publish_message = indexed_relation(SmksRelative(default_type=flow.values.Value), 3)
     validate = indexed_relation(SmksRelative(default_type=flow.values.Value), 4)
-    on_validate_options = indexed_relation(SmksRelative(default_type=flow.Object), 5)
-    status = indexed_relation(SmksRelative(default_type=flow.values.Value), 6)
+    on_validate_options = indexed_relation(SmksRelative(default_type=flow.Object), 6)
+    status = indexed_relation(SmksRelative(default_type=flow.values.Value), 7)
 
     CANCEL, OK = 'Cancel', 'Publish'
 
@@ -63,6 +66,8 @@ class SupaSaveClientAction(PublishWorkAction):
                 return None
         if relation is SupaSaveClientAction.publish_message:
             return original_action.publish_message.oid()
+        if relation is SupaSaveClientAction.extra_message:
+            return original_action.extra_message.oid()
         if relation is SupaSaveClientAction.validate:
             return original_action.validate.oid()
         if relation is SupaSaveClientAction.message:

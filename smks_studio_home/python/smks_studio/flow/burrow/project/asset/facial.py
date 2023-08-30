@@ -100,7 +100,7 @@ class MayaFacialWork(MayaRigWork):
         # pre_lighting_input = self._task.inputs.add_input_from_work(alembic_facial)
         # pre_lighting_input.namespace.set(mod_task.TYPENAME.lower())
 
-    def get_sanity_check(self):
+    def get_sanity_checks(self):
         """
         List of all sanity check for Facial
         """

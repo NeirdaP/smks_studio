@@ -137,6 +137,7 @@ class InitializeWorkAction(SmksAction):
             force=True, do_publish=self.publish.get(), do_validate=self.validate.get()
         )
 
+
 class InitWorkJob(PythonLocalJob):
     _work = flow.Parent(2)  # type: BaseWork
 
@@ -326,8 +327,6 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     a timestamp and check results
     """
 
-    edit = SmksRelative(default_type=flow.Action).ui(hidden=True)  # Hidden for non-contextual menu
-
     # Maybe change the name in the futur (e.g: Sanity Check, Sanity Status)
     # QA = flow.Child(QAGroup).ui(hidden=True)
     publish = flow.Child(PublishAll)
@@ -373,6 +372,14 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         """
         from smks_studio.utils.python.string import titlelized
         return titlelized(cls.__name__)
+
+    def get_sanity_checks(self):
+        """
+        List of all sanity check which should be executed for this work
+
+        .. seealso:: smks_studio.flow.common.action.sanity_check_model.filtered_check_list
+        """
+        return []
 
     def set_sanity_result(self, result):
         """
@@ -508,34 +515,58 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         """
         from smks_studio.utils.file import file_modification_date
 
-        if not self.sanity_checks():
+        if not self.get_sanity_checks():
             return
 
         sanity_result = self.get_sanity_result()
-        message = "? No Sanity Check result found ??"
+        message = "⚠️ No Sanity Check result found ⚠️"
 
         if sanity_result:
             time = sanity_result.get("timestamp", 0)
             date_time = datetime.datetime.fromtimestamp(time)
             if time + 5 < file_modification_date(self.file_path()):
-                message = "? Sanity Check result is obsolete ({}) ?".format(
+                message = "⚠️ Sanity Check result is obsolete ({}) ⚠️".format(
                     date_time.strftime("%a, %d %b %Y %H:%M:%S")
                 )
             elif sanity_result.get(logging.CRITICAL):
                 text = "\n * ".join(
                     title for title, result in sanity_result.get(logging.CRITICAL)
                 )
-                message = "?? Sanity Check result get some errors ?\n * {}".format(text)
+                message = "❌ Sanity Check result get some errors ❌\n * {}".format(text)
             elif sanity_result.get(logging.WARNING):
                 text = "\n * ".join(
                     title for title, result in sanity_result.get(logging.WARNING)
                 )
-                message = "??? Sanity Check result get some warnings ??\n * {}".format(text)
+                message = "⚠️ Sanity Check result get some warnings ⚠️\n * {}".format(text)
             elif sanity_result.get(logging.INFO):
-                message = "{} sanity checks has been passed !".format(
+                message = "✔️ {} sanity checks has been passed ! ✔️".format(
                     len(sanity_result.get(logging.INFO, []))
                 )
         return "\n**Pipe Comment**\n\n{}".format(message)
+
+    def can_validate_and_why(self):
+        """
+        :return: a tuple (bool, str) which tell if we can validate the work. First value
+        is True if it is possible otherwise False. The second one tell why.
+        For example if a sanity check returns some errors, it can return (False, "The sanity check
+        failed !")
+        """
+        from smks_studio.utils.file import file_modification_date
+
+        if not self.get_sanity_checks():
+            return True, ""
+
+        sanity_result = self.get_sanity_result()
+
+        if not sanity_result:
+            return False, "No Checks have been executed"
+
+        time = sanity_result.get("timestamp", 0)
+        if time + 5 < file_modification_date(self.file_path()):
+            return False, "Sanity Checks are obsolete, please re-execute them"
+        elif sanity_result.get(logging.CRITICAL):
+            return False, "Sanity Checks Failed"
+        return True, ""
 
     def pull_valid(self, pull_dependencies=False, progress_visitor=None, force_local=False):
         return self.file.pull_valid(pull_dependencies, progress_visitor, force_local)
@@ -579,17 +610,6 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
             self.file.add_to_versioning()
             with open(self.file.path(), 'w'):
                 pass
-
-    @staticmethod
-    def sanity_checks():
-        """
-        You can add sanity checks that will be executed when work is validated
-        If one of the sanity checks fail, validation is not allowed
-
-        :return: list of sanity checks
-        :rtype: list[SanityCheck]
-        """
-        return []
 
     def run_build_work_job(self, force=False, **kwargs):
         """
@@ -772,14 +792,6 @@ class Work(BaseWork):
         if default_type == Versionable:
             return File
         return super(Work, self)._injection_provider(slot_name, default_type)
-
-    def get_sanity_check(self):
-        """
-        List of all sanity check which should be executed for this work
-
-        .. seealso:: smks_studio.flow.common.action.sanity_check_model.filtered_check_list
-        """
-        return []
 
 
 class CopyInputsIntoWorks(SmksAction):

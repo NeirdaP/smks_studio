@@ -1073,6 +1073,40 @@ class OpenHistoryAction(VersioningAction):
         return self.get_result()
 
 
+class ValidateValue(flow.values.BoolValue):
+    _publish_action = flow.Parent()  # type: PublishWorkAction
+
+    def _fill_ui(self, ui):
+        can_validate, why = self._publish_action.can_validate_and_why()
+        ui["editable"] = ui.get("editable", True) and can_validate
+        if not can_validate:
+            ui["tooltip"] = "{}<br/>" \
+                            "<font color=\"red\">{}</font>".format(ui.get("tooltip", ""), why)
+
+    def get(self):
+        if not self._publish_action.can_validate_and_why()[0]:
+            return False
+        return super(ValidateValue, self).get()
+
+
+class ExtraMessageValue(flow.values.ComputedValue):
+
+    _publish_action = flow.Parent()  # type: PublishWorkAction
+
+    def get(self):
+        try:
+            value = self._publish_action.get_additional_publish_message()
+        except Exception as e:
+            print(e)
+            value = ""
+        return value
+
+    def _fill_ui(self, ui):
+        ui["editor"] = "label"
+        if not self.get():
+            ui["hidden"] = True
+
+
 class PublishWorkAction(VersioningAction):
     """
     Release the lock and Make your work available for everyone
@@ -1081,7 +1115,16 @@ class PublishWorkAction(VersioningAction):
     _file = flow.Parent()
 
     publish_message = flow.Param('')
-    validate = flow.Param(True).ui(editor='bool', icon="ok", tooltip="Validate")
+    extra_message = flow.Computed(computed_value_type=ExtraMessageValue).ui(
+        tooltip="Automatic extra comment from pipe", editor="label", format="markdown",
+        label="Extra Comment", icon="message"
+    )
+    validate = flow.Param(True, ValidateValue).ui(
+        editor='bool', icon="validate",
+        tooltip="Add special flag which make the published version usable in the "
+                "following steps"
+    )
+
     on_validate_options = smks_flow.SmksRelative(cached=True).ui(hidden=True)
 
     _PUBLISH_BUTTON = 'Publish'
@@ -1113,6 +1156,40 @@ class PublishWorkAction(VersioningAction):
                     relative = options_getter()
             return relative.oid() if relative else None
         return None
+
+    def get_additional_publish_message(self):
+        """
+        some info which can add in a publishing message given the state of the work.
+        Can especially be used to give the last sanity check result.
+        """
+        parent = self._file
+        while parent:
+            try:
+                message = parent.get_additional_publish_message()
+            except NotImplementedError:
+                message = ""
+            if message:
+                return message
+            parent = parent._mng.parent
+        return ""
+
+    def can_validate_and_why(self):
+        """
+        :return: a tuple (bool, str) which tell if we can validate the work. First value
+        is True if it is possible otherwise False. The second one tell why.
+        For example if a sanity check returns some errors, it can return (False, "The sanity check
+        failed !")
+        """
+        parent = self._file
+        while parent:
+            try:
+                can_validate = parent.can_validate_and_why()
+            except NotImplementedError:
+                can_validate = None
+            if can_validate is not None:
+                return can_validate
+            parent = parent._mng.parent
+        return True, ""
 
     def get_buttons(self):
         file = self._file_object()
@@ -1267,16 +1344,24 @@ class PublishAll(smks_flow.SmksAction):
 
     _parent = flow.Parent()
 
-    publish_message = flow.Param("").ui(editor="textarea",
-                                        wrap=True,
-                                        editable=True,
-                                        icon="message",
-                                        label="Comment",
-                                        tooltip="Comment added to your publish"
-                                        )
+    publish_message = flow.Param("").ui(
+        editor="textarea",
+        wrap=True,
+        editable=True,
+        icon="message",
+        label="Comment",
+        tooltip="Comment added to your publish"
+    )
+    extra_message = flow.Computed(computed_value_type=ExtraMessageValue).ui(
+        tooltip="Automatic extra comment from pipe", editor="label", format="markdown",
+        label="Extra Comment", icon="message"
+    )
+
     status = flow.Param("", PublishTrackedTask)
-    validate = flow.BoolParam(False).ui(
-        tooltip="Validates your work and sends it to next task", icon="validate"
+    validate = flow.BoolParam(False, ValidateValue).ui(
+        editor='bool', icon="validate",
+        tooltip="Add special flag which make the published version usable in the "
+                "following steps"
     )
     on_validate_options = smks_flow.SmksRelative("")
 
@@ -1322,6 +1407,46 @@ class PublishAll(smks_flow.SmksAction):
                 if isinstance(child, flow.Child):
                     if issubclass(child.related_type, Versionable):
                         self._files_to_publish.append(getattr(self._parent, child.name))
+
+    def get_additional_publish_message(self):
+        """
+        some info which can add in a publishing message given the state of the work.
+        Can especially be used to give the last sanity check result.
+        """
+        messages = []
+        for file in self._files_to_publish:
+            parent = file
+            while parent:
+                try:
+                    message = parent.get_additional_publish_message()
+                except (NotImplementedError, AttributeError):
+                    message = ""
+                if message:
+                    messages.append(message)
+                    break
+                parent = parent._mng.parent
+        return "\n\n".join(messages)
+
+    def can_validate_and_why(self):
+        """
+        :return: a tuple (bool, str) which tell if we can validate the work. First value
+        is True if it is possible otherwise False. The second one tell why.
+        For example if a sanity check returns some errors, it can return (False, "The sanity check
+        failed !")
+        """
+        can_validates = []
+        for file in self._files_to_publish:
+            parent = file
+            while parent:
+                try:
+                    can_validate = parent.can_validate_and_why()
+                except (NotImplementedError, AttributeError):
+                    can_validate = None
+                if can_validate is not None:
+                    can_validates.append(can_validate)
+                    break
+                parent = parent._mng.parent
+        return all(cv[0] for cv in can_validates), "\n".join(cv[1] for cv in can_validates if cv[1])
 
     def allow_context(self, context):
         self.thumbnail.set("")

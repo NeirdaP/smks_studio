@@ -685,7 +685,7 @@ class MayaWork(Work):
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()
 
-    def get_sanity_check(self):
+    def get_sanity_checks(self):
         """
         List of all sanity check which should be executed for this work
 

@@ -509,7 +509,7 @@ class MayaModWork(MayaWork):
     def get_valid_versions(self):
         return self.file.get_valid_versions()
 
-    def get_sanity_check(self):
+    def get_sanity_checks(self):
         """
         List of all sanity check for Mod
         """
