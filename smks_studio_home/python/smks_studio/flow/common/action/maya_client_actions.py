@@ -1323,6 +1323,7 @@ class MayaCheckAndPublish(SmksAction):
                 "{} ({} errors)".format(self.VALIDATE_TEXT, len(self._result.get(logging.CRITICAL)))
             )
             self._set_validate_button_color(GRAY_BUTTON_COLOR, RED_BUTTON_COLOR)
+            self._force_btn.setVisible(True)
         elif self._result.get(logging.WARNING):
             self._validate_btn.setEnabled(True)
             self._validate_btn.setToolTip("The sanity reports some warnings !")
@@ -1330,10 +1331,12 @@ class MayaCheckAndPublish(SmksAction):
                 "{} ({} warnings)".format(self.VALIDATE_TEXT, len(self._result.get(logging.WARNING)))
             )
             self._set_validate_button_color(ORANGE_BUTTON_COLOR)
+            self._force_btn.setVisible(False)
         elif self._result.get(logging.INFO):
             self._validate_btn.setEnabled(True)
             self._validate_btn.setToolTip("All good you can continue !")
             self._set_validate_button_color(GREEN_BUTTON_COLOR)
+            self._force_btn.setVisible(False)
 
     def run_sanity_check(self):
         from qtpy import QtWidgets, QtGui, QtCore
@@ -1435,6 +1438,7 @@ class MayaCheckAndPublish(SmksAction):
                 pressed_color=UIColors.mid_gray
             )
         )
+        QtCore.QTimer.singleShot(500, self.sanity_ui.run_checks.click)
 
     def _run_publish(self):
         if self.sanity_ui:
@@ -1467,17 +1471,16 @@ class MayaCheckAndPublish(SmksAction):
 
         # NoRole to force order
         cancel_btn = message.addButton("Cancel", QtWidgets.QMessageBox.NoRole)
-        force_btn = message.addButton("Force Publish", QtWidgets.QMessageBox.NoRole)
+        # disable for now
+        # force_btn = message.addButton("Force Publish", QtWidgets.QMessageBox.NoRole)
         ok_btn = message.addButton("Yes", QtWidgets.QMessageBox.NoRole)
-
-        force_btn.setVisible(False)  # disable for now
 
         cancel_btn.setStyleSheet(
             "background-color: {}; font-weight: bold; color: #eeeeee;".format(GRAY_BUTTON_COLOR)
         )
-        force_btn.setStyleSheet(
-            "background-color: {}; font-weight: bold; color: #eeeeee;".format(LIGHT_ORANGE_BUTTON_COLOR)
-        )
+        # force_btn.setStyleSheet(
+        #     "background-color: {}; font-weight: bold; color: #eeeeee;".format(LIGHT_ORANGE_BUTTON_COLOR)
+        # )
         ok_btn.setStyleSheet(
             "background-color: {}; font-weight: bold; color: #eeeeee;".format(GREEN_BUTTON_COLOR)
         )
@@ -1486,7 +1489,7 @@ class MayaCheckAndPublish(SmksAction):
         )
 
         ok_btn.setIcon(resources.get_icon(("icons.flow", self.get_ui_icon())))
-        force_btn.setIcon(resources.get_icon(("icons.flow", "supa_kick")))
+        # force_btn.setIcon(resources.get_icon(("icons.flow", "supa_kick")))
 
         message.exec_()
 

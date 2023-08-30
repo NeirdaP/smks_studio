@@ -142,6 +142,9 @@ class RemoveProject(SmksAction):
     hard_delete = flow.BoolParam(False).ui(
         tooltip="Clear physical folders, NOT IMPLEMENTED !", editable=False
     )
+    clean_db = flow.BoolParam(False).ui(
+        tooltip="Clear Redis DB"
+    )
 
     def get_buttons(self):
         self.DEFAULT_MESSAGE = RemoveProject.DEFAULT_MESSAGE.format(self._project.name())
@@ -154,7 +157,7 @@ class RemoveProject(SmksAction):
             raise NotImplementedError("Hard Delete not implemented")
         flow_actor = self.root().session().get_actor(Flow.__name__)
         project = self.root().project()
-        flow_actor.remove_project(project.name())
+        flow_actor.remove_project(project.name(), clean_db=self.clean_db.get())
         return self.get_result(goto=flow_actor.home_oid())
 
 
@@ -251,13 +254,6 @@ class SmksProject(SmksObject, FolderMixin):
 
     def get_default_settings(self):
         raise NotImplementedError()
-
-    def _destroy(self):
-        """
-        Cancel default destroy behavior, too dangerous for a Project level
-        :return:
-        """
-        return
 
     def get_object_monkey_patch(self, object):
         override = self.monkey_patch.overrides.get_override(object.__class__)

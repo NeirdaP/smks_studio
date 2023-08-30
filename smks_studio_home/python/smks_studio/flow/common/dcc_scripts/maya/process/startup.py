@@ -101,7 +101,7 @@ def install_kabaret_ui_client():
                 stat = os.stat(path)
                 return stat.st_mtime
 
-        def __init__(self, session_name='Kabaret', tick_every_ms=100):
+        def __init__(self, session_name='Kabaret', tick_every_ms=750):
             import time
 
             super(SmksMayaSession, self).__init__(session_name, debug=False)
