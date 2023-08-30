@@ -715,8 +715,8 @@ class CollapsibleWidget(QtWidgets.QWidget):
 
 
 class NameItem(QtWidgets.QTableWidgetItem):
-    def __init__(self, parent=None):
-        super().__init__(parent)
+    def __init__(self, name=""):
+        super().__init__(name)
         self.setFlags(QtCore.Qt.ItemIsSelectable | QtCore.Qt.ItemIsEnabled)
         self.setTextAlignment(QtCore.Qt.AlignCenter)
 
@@ -858,6 +858,45 @@ class SceneSection(QtWidgets.QWidget):
             widget.update_view()
 
 
+class ImportAssetsResult(QtWidgets.QWidget):
+
+    def __init__(self, message_dict, parent=None):
+        super().__init__(parent)
+        self.message_dict = message_dict
+
+        self.setWindowTitle("Import Assets Result")
+
+        self.setLayout(QtWidgets.QVBoxLayout())
+
+        self.table_widget = QtWidgets.QTableWidget()
+        self.table_widget.setRowCount(len(message_dict.values()))
+        self.table_widget.setColumnCount(2)
+        self.table_widget.setHorizontalHeaderLabels(["Asset", "Status"])
+        self.table_widget.horizontalHeader().setSectionResizeMode(1, QtWidgets.QHeaderView.Stretch)
+        self.table_widget.verticalHeader().hide()
+        self.table_widget.setShowGrid(False)
+        self.table_widget.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
+        self.table_widget.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.table_widget.setSelectionMode(QtWidgets.QAbstractItemView.NoSelection)
+
+        for i, (asset_name, message) in enumerate(self.message_dict.items()):
+            self.table_widget.setItem(i, 0, NameItem(asset_name))
+            message_item = NameItem(message)
+            if message.startswith("Success"):
+                message_item.setForeground(QtGui.QBrush(QtGui.QColor(0, 255, 0)))
+            elif message.startswith("Warning"):
+                message_item.setForeground(QtGui.QBrush(QtGui.QColor(255, 165, 0)))
+            elif message.startswith("Error"):
+                message_item.setForeground(QtGui.QBrush(QtGui.QColor(255, 50, 50)))
+            self.table_widget.setItem(i, 1, message_item)
+
+        self.ok_button = QtWidgets.QPushButton("OK")
+        self.ok_button.clicked.connect(self.close)
+
+        self.layout().addWidget(self.table_widget)
+        self.layout().addWidget(self.ok_button)
+
+
 class AssetsSection(QtWidgets.QWidget):
     def __init__(self, manager, assets, casting, inputs, parent=None):
         super().__init__(parent)
@@ -936,11 +975,16 @@ class AssetsSection(QtWidgets.QWidget):
         )
         section_id = "Import Asset"
         progress_dialogue.add_progress_section(section_id, smooth=False)
+        message_dict = {}
         for i, asset_name in enumerate(selected_assets):
             progress = float(i) / float(len(selected_assets)) * 100
             progress_dialogue.set_progress(section_id, progress)
             progress_dialogue.set_label_text(section_id, "Importing asset '{}'".format(asset_name))
-            self.import_asset(asset_name)
+            message = self.import_asset(asset_name)
+            message_dict[asset_name] = message
+
+        self.import_assets_result = ImportAssetsResult(message_dict)
+        self.import_assets_result.show()
 
     def _apply_changes_button_pressed(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -1053,25 +1097,46 @@ class AssetsSection(QtWidgets.QWidget):
         return utils.reference_path(namespace)
 
     def import_asset(self, asset_name, position=None):
+        """
+        Imports in reference the asset in the scene, prioritizing Gpu actor if it exists,
+        and place it at the given position
+        Adds the asset to casting and inputs
+
+        :param str asset_name: name of asset
+        :param list[float, float, float] position: position of asset in scene
+        :return: Success or failure message of the import
+        :rtype: str
+        """
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
+        message = "Success"
         asset = self.assets.get_mapped(asset_name)
         rig_task = asset.get_task_of_type(RigTask)
 
         if not rig_task:
-            MessageBox(title="Import Error", text="Asset '{}' has no rig available", parent=self)
-            return
+            message = "Warning: No rig task found"
+            return message
 
-        gpu_actor = rig_task.get_product_of_type(MayaGPUActor)
-        gpu_actor_path = gpu_actor.file.get_direct_read_path()
+        actor = rig_task.get_product_of_type(MayaGPUActor)
+        if not actor:
+            message = "Warning: No Gpu Actor, imported Anim Actor"
+            actor = rig_task.get_product_of_type(MayaAnimActor)
+            if not actor:
+                message = "Error: No actor found"
+                return message
+
+        actor_path = actor.file.get_direct_read_path()
 
         # Add asset to casting
         casting = self.casting
         casted = casting.add(asset, origin="Set Dress Task")
+        namespace = casted.reference_id.get()
 
         # Add to inputs
         inputs = self.inputs
         inputs.update_from_casting()
+        actor_input = inputs.get_mapped(namespace)
+        actor_input.actor.set_actor_type(type(actor))
 
         # Make hierarchy
         asset_short_type = asset.TYPENAME
@@ -1080,12 +1145,14 @@ class AssetsSection(QtWidgets.QWidget):
 
         # Import as reference
         namespace = casted.reference_id.get()
-        utils.add_reference(gpu_actor_path, namespace=namespace, parent=parent_path)
+        utils.add_reference(actor_path, namespace=namespace, parent=parent_path)
 
         if position:
             self.set_asset_position(namespace, position)
 
         self.manager.update_view()
+
+        return message
 
     def set_asset_position(self, namespace, position):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -1150,13 +1217,18 @@ class AssetsSection(QtWidgets.QWidget):
             utils.unload_reference(ref)
             asset = casted.casted.get()
             mod_task = asset.get_task_of_type(ModTask)
-            mod_alembic = mod_task.get_product_of_type(MayaModAlembic)
             edit_group = utils.cmds.group(w=True, em=True, n="{}_edit_group".format(namespace))
 
-            utils.import_alembic(
-                mod_alembic.file.path(),
-                parent=edit_group
-            )
+            # mod_alembic = mod_task.get_product_of_type(MayaModAlembic)
+            #
+            # utils.import_alembic(
+            #     mod_alembic.file.path(),
+            #     parent=edit_group
+            # )
+
+            mod_work = mod_task.get_default_work()
+            utils.import_file(mod_work.get_direct_read_path(), parent=edit_group)
+
             # Remove bake output as it is created when applying changes in case some meshes are added
             bake_output_set = asset.get_bake_output_set_name()
             mod_output_set = asset.get_mod_output_set_name()
@@ -1165,11 +1237,11 @@ class AssetsSection(QtWidgets.QWidget):
                     utils.cmds.delete([output_set])
 
             # Move content at the right position in scene
-            alembic_content = utils.cmds.listRelatives(edit_group, ad=True)
+            mod_content = utils.cmds.listRelatives(edit_group, ad=True)
             utils.cmds.xform(edit_group, t=asset_pos, ws=True)
 
             # Assign blue shader to show asset is edited
-            utils.assign_lambert(alembic_content, "{}_edit_shader".format(namespace), color=(0, 0.5, 1))
+            utils.assign_lambert(mod_content, "{}_edit_shader".format(namespace), color=(0, 0.5, 1))
 
     def update_view(self):
         self.assets_table_section.update_view()
@@ -1278,6 +1350,8 @@ class CreateAssetWindow(QtWidgets.QDialog):
         thread = threading.Thread(target=self.process_asset, args=[asset_name])
         thread.start()
 
+        self.close()
+
     def prepare_asset(self, objects):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         """
@@ -1293,9 +1367,8 @@ class CreateAssetWindow(QtWidgets.QDialog):
                 obj = obj[0]
             world_objects.append(obj)
 
-        # Freeze tranforms and delete history
+        # Freeze tranforms
         utils.cmds.makeIdentity(world_objects, apply=True)
-        utils.cmds.delete(world_objects, ch=True)
 
         # Place objects in center
         base_pos = self.get_base_position(world_objects)
