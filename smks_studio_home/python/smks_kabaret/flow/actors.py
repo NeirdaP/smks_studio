@@ -1029,12 +1029,20 @@ class SmksFlow(Flow):
             'ProjectSettings', project_name, current_settings
         )
 
-    def remove_project(self, project_name):
+    def remove_project(self, project_name, clean_db=False):
         """
         remove the project from projects list from the redis database
         """
         if not self.has_project(project_name):
             raise ValueError("There is no project named \"%r\"" % project_name)
+
+        if clean_db:
+            project = self.get_project_root(project_name, reload_first=False).project()
+            try:
+                project._destroy()
+            except AttributeError:
+                import traceback
+                traceback.print_exc()
 
         self._project_list_value_store.del_hash_key(
             'ProjectsType', project_name

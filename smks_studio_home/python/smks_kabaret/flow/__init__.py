@@ -3,10 +3,13 @@ Kabaret Flow override
 
 This module contains some Relations, basic Action/Object, and an override of flow.Object
 """
-
+import json
 import logging
 import os
 import re
+import tempfile
+
+import time
 from typing import TypeVar
 
 import six
@@ -356,6 +359,9 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
     """
     USER_RESTRICTION = None
 
+    _BACKUP = dict(LAST_SAVE=0.0)  # type: dict[str, float|str]
+    """dict to backup deleted data in case of..."""
+
     # not used for now
     # with flow.group("Tech"):
     #     monkey_patch = indexed_relation(flow.Child(EditMonkeyPatch), 50).ui(label="Monkey Patch...")
@@ -367,6 +373,25 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         super(SmksObject, self).__init__(parent, name)
         self._logger = None
         # self._execute_monkey_patch()
+        if len(SmksObject._BACKUP) > 5 and time.time() - SmksObject._BACKUP["LAST_SAVE"] > 60:
+            self._save_backup()
+
+    def __del__(self):
+        if len(SmksObject._BACKUP) > 5 and time.time() - SmksObject._BACKUP["LAST_SAVE"] > 60:
+            self._save_backup()
+
+    @classmethod
+    def backup(cls, key, value):
+        SmksObject._BACKUP[key] = repr(value)
+
+    @classmethod
+    def _save_backup(cls):
+        backup_file = os.path.join(
+            tempfile.gettempdir(), "backup_kabaret_{}_.json".format(time.time())
+        )
+        with open(backup_file, 'w') as fp:
+            json.dump(SmksObject._BACKUP, fp)
+        SmksObject._BACKUP["LAST_SAVE"] = time.time()
 
     @classmethod
     def with_default_values(cls, class_suffix=None, **values):
@@ -415,13 +440,21 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
 
     def _destroy(self):
         for rel in self._mng.relations():
-            if not isinstance(rel, flow.Child) and not isinstance(rel, flow.Param):
+            if isinstance(rel, flow.Parent):
                 continue
-            logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
-            child = getattr(self, rel.name)
+            try:
+                child = getattr(self, rel.name)
+            except Exception:
+                continue
             if isinstance(child, SmksObject) or isinstance(child, SmksAction) or isinstance(child, SmksMap):
+                logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
                 child._destroy()
             elif isinstance(child, flow.values.Value):
+                logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
+                try:
+                    SmksObject.backup(child.oid(), child.get())
+                except Exception as e:
+                    self.logger.debug(str(e))
                 child._mng.value_store.delete(child.oid())
 
     def __repr__(self):
@@ -763,13 +796,21 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         remove from the database the keys of this object
         """
         for rel in self._mng.relations():
-            if not isinstance(rel, flow.Child) and not isinstance(rel, flow.Param):
+            if isinstance(rel, flow.Parent):
                 continue
-            logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
-            child = getattr(self, rel.name)
+            try:
+                child = getattr(self, rel.name)
+            except Exception:
+                continue
             if isinstance(child, SmksObject) or isinstance(child, SmksAction) or isinstance(child, SmksMap):
+                logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
                 child._destroy()
             elif isinstance(child, flow.values.Value):
+                logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
+                try:
+                    SmksObject.backup(child.oid(), child.get())
+                except Exception as e:
+                    self.logger.debug(str(e))
                 child._mng.value_store.delete(child.oid())
 
     def needs_dialog(self):
@@ -825,7 +866,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         docstring
         """
         if self.__class__.__doc__:
-            return self.__class__.__doc__.split('\nRelations:')[0]
+            return self.__class__.__doc__.split('Relations\n')[0]
         return ""
 
     def set_error_message(self, message):
@@ -961,14 +1002,23 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
 
     def _destroy(self):
         self.clear()
+
         for rel in self._mng.relations():
-            if not isinstance(rel, flow.Child) and not isinstance(rel, flow.Param):
+            if isinstance(rel, flow.Parent):
                 continue
-            logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
-            child = getattr(self, rel.name)
+            try:
+                child = getattr(self, rel.name)
+            except Exception:
+                continue
             if isinstance(child, SmksObject) or isinstance(child, SmksAction) or isinstance(child, SmksMap):
+                logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
                 child._destroy()
             elif isinstance(child, flow.values.Value):
+                logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
+                try:
+                    SmksObject.backup(child.oid(), child.get())
+                except Exception as e:
+                    self.logger.debug(str(e))
                 child._mng.value_store.delete(child.oid())
 
     def remove(self, name):
@@ -984,8 +1034,17 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         """
         Remove all elements but do not destroy them
         """
-        self._mapped_names.revert_to_default()
-        self._mapped_types.set({})
+
+        try:
+            SmksObject.backup(self._mapped_names.oid(), self._mapped_names.get())
+        except Exception as e:
+            self.logger.debug(str(e))
+        self._mapped_names._mng.value_store.delete(self._mapped_names.oid())
+        try:
+            SmksObject.backup(self._mapped_types.oid(), self._mapped_types.get())
+        except Exception as e:
+            self.logger.debug(str(e))
+        self._mapped_types._mng.value_store.delete(self._mapped_types.oid())
 
     def clear(self):
         '''
