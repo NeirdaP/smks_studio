@@ -122,8 +122,12 @@ class TreeModel(QtWidgets.QTreeWidget):
     def _update_display(self):
         for check_object, check_widget in self.checks_objects.items():
             if self.currentItem() == check_widget:
-                self.infos_view.update_description(check_object.name, check_object.description, "test")
-                                                   # check_object.result.message)
+                self.infos_view.update_description(check_object.name, check_object.description,
+                                                   check_object.result)
+        for category_object, category_widget in self.categories_objects.items():
+            if self.currentItem() == category_widget:
+                self.infos_view.update_description(category_object.name, category_object.description,
+                                                   "")
 
     def _set_checks_states(self):
         self.blockSignals(True)

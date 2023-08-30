@@ -17,6 +17,10 @@ class InfosView(QtWidgets.QWidget):
 
     def _init_widgets(self):
         self.tabs = TabModel()
+        self.rapport = RapportTabContentModel()
+        self.tabs.addTab(self.rapport, "Rapport")
+        self.tabs.addTab(InfosTabContentModel("truc"), "Information")
+
         self.title = TitleModel("SUPER TITLE !")
         self.item_description = DescriptionModel("Awesome description !")
 
@@ -56,7 +60,7 @@ class InfosView(QtWidgets.QWidget):
     def update_description(self, title, description, result):
         self.title.setText(title)
         self.item_description.setText(description)
-        # self.tabs.result.setText(result)
+        self.rapport.display_rapport(result)
 
 
 class TitleModel(QtWidgets.QLabel):
@@ -91,7 +95,46 @@ class TabModel(QtWidgets.QTabWidget):
         super().__init__(parent=parent)
 
 
-class TabContentModel(QtWidgets.QTextEdit):
+class RapportTabContentModel(QtWidgets.QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent=parent)
+        self.layout = QtWidgets.QVBoxLayout()
+
+    def display_rapport(self, check_result):
+        self.clean()
+        self.layout.addWidget(QtWidgets.QLabel(check_result.state.value))
+        self.layout.addWidget(QtWidgets.QLabel(check_result.message))
+        for item in check_result.found_items:
+            self.layout.addWidget(Link(self.clickable, item, self))
+        self.setLayout(self.layout)
+
+    def clickable(self, name):
+        import maya.cmds as cmds
+        cmds.select(name)
+
+    def clean(self):
+        while True:
+            child = self.layout.takeAt(0)
+            if not child:
+                break
+            child.widget().deleteLater()
+
+
+class InfosTabContentModel(QtWidgets.QTextEdit):
+
+    def __init__(self, text, parent=None):
+        super().__init__(parent=parent)
+        self.setText(text)
+
+
+class Link(QtWidgets.QLabel):
+
+    def __init__(self, when_clicked, text, parent=None):
+        super().__init__("", parent)
+        self.setText("<a href=\".\">" + text.split("|")[-1] + "</a>")
+        self.name = text
+        self._when_clicked = when_clicked
+
+    def mouseReleaseEvent(self, event):
+        self._when_clicked(self.name)
