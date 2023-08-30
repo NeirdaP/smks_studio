@@ -136,3 +136,6 @@ class MayaRigWork(MayaWork):
     def root_group(self):
         return "rig_root_grp"
 
+    def get_gpu_controller_set(self):
+        return self.asset.get_gpu_controller_set_name()
+

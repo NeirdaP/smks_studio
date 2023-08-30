@@ -133,34 +133,29 @@ class TreeModel(QtWidgets.QTreeWidget):
         self.blockSignals(True)
 
         for check_object, check_widget in self.checks_objects.items():
-            parent_state = True
-            state_condition = True
+            print(check_object.name)
+
+            initial_state = check_object.initial_state
+            current_state = check_widget.checkState(0) == self.checked
+
+            if check_object.parent:
+                parent_object = self.sanity_check_model.get_parent_object(check_object.name)
+                print(f"\tParent > {parent_object.name}")
+                parent_initial_state = parent_object.initial_state
+                parent_current_state = self.checks_objects[parent_object].checkState(0)
+            else:
+                print("\tParent > None")
+                parent_initial_state = parent_current_state = True
 
             if not self.init:
-                current_state = check_object.initial_state
-
-                if check_object.parent:
-                    for parent in self.sanity_check_model.family_tree.keys():
-                        if parent.name in check_object.parent:
-                            parent_state = self.checks_objects[parent].checkState(0) == self.checked
-                            state_condition = current_state and parent_state
-                else:
-                    state_condition = current_state
+                check_state = initial_state and parent_initial_state
+                disable_state = parent_initial_state
             else:
-                current_state = check_widget.checkState(0) == self.checked
+                check_state = current_state and parent_current_state
+                disable_state = parent_current_state
 
-                if check_object.parent:
-                    for parent in self.sanity_check_model.family_tree.keys():
-                        if parent.name in check_object.parent:
-                            parent_state = self.checks_objects[parent].checkState(0) == self.checked
-                            state_condition = current_state and parent_state
-                else:
-                    state_condition = current_state
-
-            check_state = self.checked if state_condition else self.unchecked
-
-            check_widget.setCheckState(0, check_state)
-            check_widget.setDisabled(not parent_state)
+            check_widget.setCheckState(0, self.checked if check_state else self.unchecked)
+            check_widget.setDisabled(not disable_state)
 
         self.init = True
         self.blockSignals(False)

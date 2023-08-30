@@ -101,6 +101,15 @@ class SanityCheckModel:
         if parent:
             return parent.initial_state
 
+    def get_parent_object(self, child_name):
+        """
+        Return the check object parent
+        """
+        child = self.get_a_sanity_check(child_name)
+
+        if child.parent:
+            return self.get_a_sanity_check(child.parent)
+
     def run(self):
         """
         Launch all Sanity checks

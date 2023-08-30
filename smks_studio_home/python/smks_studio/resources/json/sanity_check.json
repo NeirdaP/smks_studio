@@ -10,8 +10,8 @@
       "description": "Check for any existing set output in the scene.",
       "set_name": "",
       "input": "",
-	  "mandatory": true,
-	  "initial_state": true
+      "mandatory": true,
+      "initial_state": true
     },
     {
       "name": "Sets Output Content",
@@ -24,7 +24,7 @@
       "set_name": "",
       "input": "",
       "mandatory": true,
-	  "initial_state": true
+      "initial_state": true
     },
     {
       "name": "Bake Output Content",
@@ -37,7 +37,7 @@
       "set_name": "joint_in_bake_output",
       "input": "",
       "mandatory": true,
-	  "initial_state": true
+      "initial_state": true
     },
     {
       "name": "Homonyms",
@@ -50,7 +50,7 @@
       "set_name": "homonyms",
       "input": "",
       "mandatory": true,
-	  "initial_state": true
+      "initial_state": true
     },
     {
       "name": "Shapes Names",
@@ -63,7 +63,7 @@
       "set_name": "shapes_names",
       "input": "",
       "mandatory": true,
-	  "initial_state": true
+      "initial_state": true
     },
     {
       "name": "Root Group",
@@ -76,7 +76,7 @@
       "set_name": "",
       "input": "",
       "mandatory": true,
-	  "initial_state": true
+      "initial_state": true
     },
     {
       "name": "Triangles",
@@ -89,7 +89,7 @@
       "set_name": "triangles",
       "input": "",
       "mandatory": false,
-	  "initial_state": false
+      "initial_state": false
     },
     {
       "name": "N-Gons",
@@ -102,7 +102,7 @@
       "set_name": "ngons",
       "input": "",
       "mandatory": false,
-	  "initial_state": false
+      "initial_state": false
     },
     {
       "name": "Stars",
@@ -115,7 +115,7 @@
       "set_name": "stars",
       "input": "",
       "mandatory": false,
-	  "initial_state": false
+      "initial_state": false
     },
     {
       "name": "Intermediate Shapes",
@@ -128,7 +128,7 @@
       "set_name": "intermediate_shape",
       "input": "",
       "mandatory": false,
-	  "initial_state": true
+      "initial_state": true
     },
     {
       "name": "UVs Exists",
@@ -141,7 +141,7 @@
       "set_name": "no_UVs",
       "input": "",
       "mandatory": true,
-	  "initial_state": true
+      "initial_state": true
     },
     {
       "name": "UVs Cross UDIM",
@@ -154,7 +154,7 @@
       "set_name": "UVs_cross_UDIM",
       "input": "",
       "mandatory": false,
-	  "initial_state": true
+      "initial_state": true
     },
     {
       "name": "Overlapping UV",
@@ -167,7 +167,7 @@
       "set_name": "overlapping_UVs",
       "input": "",
       "mandatory": false,
-	  "initial_state": false
+      "initial_state": false
     },
     {
       "name": "Controllers",
@@ -180,7 +180,7 @@
       "set_name": "controllers",
       "input": "",
       "mandatory": true,
-	  "initial_state": true
+      "initial_state": true
     },
     {
       "name": "Rotate Order",
@@ -193,7 +193,7 @@
       "set_name": "rotate_order",
       "input": "",
       "mandatory": true,
-	  "initial_state": true
+      "initial_state": true
     },
     {
       "name": "Reference Mod",
@@ -206,7 +206,7 @@
       "set_name": "reference_mod",
       "input": "",
       "mandatory": true,
-	  "initial_state": true
+      "initial_state": true
     },
     {
       "name": "Rendering Mesh",
@@ -219,9 +219,9 @@
       "set_name": "rendering_mesh",
       "input": "",
       "mandatory": false,
-	  "initial_state": true
+      "initial_state": true
     },
-	{
+    {
       "name": "Other Mesh",
       "tasks": ["Rig"],
       "category": "Output",
@@ -232,9 +232,9 @@
       "set_name": "other_mesh",
       "input": "",
       "mandatory": false,
-	  "initial_state": true
+      "initial_state": true
     },
-	{
+    {
       "name": "Mesh",
       "tasks": ["Mod"],
       "category": "Nomenclature",
@@ -246,37 +246,37 @@
       "input": "",
       "selection_tool": false,
       "mandatory": false,
-	  "initial_state": true
+      "initial_state": true
     }
   ],
-   "category": [
-      {
-          "name": "Output",
-          "tasks": ["Mod", "Rig", "Shading", "Facial"],
-          "priority": 0,
-          "description": "",
-          "input": ""
-      },
-     {
-          "name": "Nomenclature",
-          "tasks": ["Mod", "Rig", "Shading", "Facial"],
-          "priority": 0,
-          "description": "",
-          "input": ""
-      },
-     {
-          "name": "Topology",
-          "tasks": ["Mod"],
-          "priority": 0,
-          "description": "",
-          "input": ""
-      },
-     {
-          "name": "Rig",
-          "tasks": ["Rig", "Shading"],
-          "priority": 0,
-          "description": "",
-          "input": ""
-      }
-   ]
+  "category": [
+    {
+      "name": "Output",
+      "tasks": ["Mod", "Rig", "Shading", "Facial"],
+      "priority": 0,
+      "description": "",
+      "input": ""
+    },
+    {
+      "name": "Nomenclature",
+      "tasks": ["Mod", "Rig", "Shading", "Facial"],
+      "priority": 0,
+      "description": "",
+      "input": ""
+    },
+    {
+      "name": "Topology",
+      "tasks": ["Mod"],
+      "priority": 0,
+      "description": "",
+      "input": ""
+    },
+    {
+      "name": "Rig",
+      "tasks": ["Rig", "Shading"],
+      "priority": 0,
+      "description": "",
+      "input": ""
+    }
+  ]
 }
