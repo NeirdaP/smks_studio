@@ -1069,6 +1069,12 @@ class AssetsSection(QtWidgets.QWidget):
             # assign default shader
             utils.assign_lambert(objects, "lambert1")
 
+            # Inject mod (before deleting history)
+            self.manager.inject_mod(asset_name=asset_name, objects=objects)
+
+            # Delete history for actors
+            utils.cmds.delete(objects, ch=True)
+
             # Make actors
             self.manager.make_gpu_actor(asset, list(objects))
             self.manager.make_anim_actor(asset, list(objects))
@@ -1081,8 +1087,7 @@ class AssetsSection(QtWidgets.QWidget):
             # Set asset pos
             self.set_asset_position(namespace, center_pos)
 
-            # Inject mod
-            self.manager.inject_mod(asset_name=asset_name, objects=objects)
+
 
             # Remove edited asset
             utils.cmds.delete([edit_group])
@@ -1114,7 +1119,7 @@ class AssetsSection(QtWidgets.QWidget):
         rig_task = asset.get_task_of_type(RigTask)
 
         if not rig_task:
-            message = "Warning: No rig task found"
+            message = "Error: No rig task found"
             return message
 
         actor = rig_task.get_product_of_type(MayaGPUActor)
@@ -1139,7 +1144,7 @@ class AssetsSection(QtWidgets.QWidget):
         actor_input.actor.set_actor_type(type(actor))
 
         # Make hierarchy
-        asset_short_type = asset.TYPENAME
+        asset_short_type = asset.ASSET_SHORT_TYPE
         parent_path = "|".join(["ASSETS", asset_short_type, asset_name])
         utils.make_transforms(parent_path)
 
@@ -1333,8 +1338,11 @@ class CreateAssetWindow(QtWidgets.QDialog):
         # Prepare asset
         objects, center_pos = self.prepare_asset(selected_objects)
 
-        # Inject mod
+        # Inject mod (before deleting history)
         self.inject_mod(asset_name, list(objects))
+
+        # Delete history for actors
+        utils.cmds.delete(objects, ch=True)
 
         # Make rig actors first so we can import them right away in the scene,
         # so that artists don't wait the whole process
