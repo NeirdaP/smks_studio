@@ -80,10 +80,11 @@ class SanityCheckModel:
             for check in cat.all_sanity:
                 if check.parent:
                     parent_obj = self.get_a_sanity_check(check.parent)
-                    if parent_obj in self.family_tree.keys():
-                        self.family_tree[parent_obj].append(check)
-                    else:
-                        self.family_tree[parent_obj] = [check]
+                    if parent_obj is not None:
+                        if parent_obj in self.family_tree.keys():
+                            self.family_tree[parent_obj].append(check)
+                        else:
+                            self.family_tree[parent_obj] = [check]
 
     def get_a_sanity_check(self, name):
         result = None
