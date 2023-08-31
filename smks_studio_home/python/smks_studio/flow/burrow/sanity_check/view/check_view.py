@@ -37,7 +37,7 @@ class CheckView(QtWidgets.QWidget):
         self.expand_all_button.clicked.connect(self.tree.expand_all_action)
         self.collapse_all_button.clicked.connect(self.tree.collapse_all_action)
         self.reset_all_button.clicked.connect(self.tree.reset_all_action)
-        self.run_all_button.clicked.connect(self.tree.run_all_action)
+        # self.run_all_button.clicked.connect(self.tree.run_all_action)
 
     def _init_widgets(self):
         self.tree = TreeModel(self.sanity_check_model, self.infos_view)
@@ -91,6 +91,9 @@ class TreeModel(QtWidgets.QTreeWidget):
         self.checked = QtCore.Qt.CheckState.Checked
         self.unchecked = QtCore.Qt.CheckState.Unchecked
 
+        self.long_operation = None
+        self.progress_dialog = None
+
         self._build_ui()
         self._init_checks_states()
         self._init_signals()
@@ -124,7 +127,8 @@ class TreeModel(QtWidgets.QTreeWidget):
                                                    check_object.result)
         for category_object, category_widget in self.categories_objects.items():
             if self.currentItem() == category_widget:
-                self.infos_view.update_description(category_object.name, category_object.description,
+                self.infos_view.update_description(category_object.name,
+                                                   category_object.description,
                                                    SanityCheckResult(State.INIT, "", []))
 
     def _set_checks_states(self):
@@ -180,18 +184,9 @@ class TreeModel(QtWidgets.QTreeWidget):
                 check_widget.setBackground(0, QtGui.QBrush(QtGui.QColor("black")))
                 check_widget.setForeground(0, QtGui.QBrush(QtGui.QColor(UIColors.light_gray)))
 
-    def run_all_action(self):
+    def get_number_of_checked(self):
+        result = 0
         for check_object, check_widget in self.checks_objects.items():
             if check_widget.checkState(0) == self.checked:
-                check_object.run_function(self.sanity_check_model.set_list)
-                if check_object.result.state == State.VALID:
-                    check_widget.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.green)))
-                    check_widget.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
-                elif check_object.result.state == State.WARNING:
-                    check_widget.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.orange)))
-                    check_widget.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
-                elif check_object.result.state == State.BLOCKING:
-                    check_widget.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_red)))
-                    check_widget.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
-                else:
-                    check_widget.setForeground(0, QtGui.QBrush(QtGui.QColor(UIColors.light_gray)))
+                result = result + 1
+        return result

@@ -64,7 +64,8 @@ def temporary_context():
     Makes all instructions within the context (in the "with" instruction) temporary
     --> It stores these instructions in an undo context and undo it at the end
     """
-    cmds.undoInfo(openChunk=True)
+    # cmds.undoInfo(openChunk=True)
+    cmds.undoInfo(stateWithoutFlush=False)
     e = None
     try:
         yield
@@ -72,7 +73,8 @@ def temporary_context():
         import traceback
         traceback.print_exc()
     finally:
-        cmds.undoInfo(closeChunk=True)
+        # cmds.undoInfo(closeChunk=True)
+        cmds.undoInfo(stateWithoutFlush=True)
         try:
             cmds.undo()
         except RuntimeError:  # There are no more commands to undo.
