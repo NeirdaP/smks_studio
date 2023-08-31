@@ -879,9 +879,6 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
         project = self.root().project()
         try:
             render_task_id = self.get_task().get_prod_tracker_render_id()
-        except RuntimeError as e:
-            self.logger.warning("Cannot update prod tracker:\n{}".format(e))
-        else:
             prod_tracker = project.production_tracker_client()
             task_statuses = project.admin.task_statuses
 
@@ -889,6 +886,8 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
                 render_task_id, "Submit Render from {}".format(getpass.getuser()),
                 status=task_statuses.to_render.get()
             )
+        except RuntimeError as e:
+            self.logger.warning("Cannot update prod tracker:\n{}".format(e))
 
         for job_id in job_ids:
             job = self.jobs.add(job_id)
