@@ -1,4 +1,4 @@
-from qtpy import QtWidgets
+from qtpy import QtWidgets, QtCore
 
 
 """
@@ -21,24 +21,28 @@ class ButtonModel(QtWidgets.QPushButton):
 
 class LineModel(QtWidgets.QFrame):
 
-    def __init__(self, style=0, parent=None):
-        """Generate line separator.
+    def __init__(self, orient=0, style=0, parent=None):
+        """Generate a simple line.
 
-        :param style: Set the line style to be used (vertical > 0 or horizontal > 1), defaults to 0
+        :param orient: Set the line orientation style to be used (vertical = 0 or horizontal = 1),
+            defaults to 0
+        :type orient: int
+        :param style: Set the line drawing style to be used (plain = 0 or raised = 1 ),
+            default to 0
         :type style: int
         """
         super().__init__(parent=parent)
 
+        self.orient = orient
         self.style = style
 
-        self.line_style_V = QtWidgets.QFrame.VLine
-        self.line_style_H = QtWidgets.QFrame.HLine
+        self.line_orient_V = QtWidgets.QFrame.VLine
+        self.line_orient_H = QtWidgets.QFrame.HLine
+        self.line_style_P = QtWidgets.QFrame.Plain
+        self.line_style_R = QtWidgets.QFrame.Raised
 
-        self._init_widgets()
         self._build_ui()
 
-    def _init_widgets(self):
-        pass
-
     def _build_ui(self):
-        self.setFrameStyle(self.line_style_H if self.style else self.line_style_V)
+        self.setFrameStyle(self.line_orient_H if self.orient else self.line_orient_V)
+        self.setFrameShadow(self.line_style_R if self.style else self.line_style_P)
