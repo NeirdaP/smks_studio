@@ -6,6 +6,7 @@ import ctypes
 import sys
 import os
 import getpass
+import tempfile
 import time
 import logging
 from logging.handlers import SMTPHandler
@@ -181,6 +182,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         self._orig_stderr = sys.stderr
         self._current_view = None
         self.tool_bar = None
+        self._last_tick = 0
         QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_EnableHighDpiScaling)
 
         for h in list(self.logger.handlers[:-1]):
@@ -380,6 +382,10 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         self.close()
 
     def tick(self):
+        if self._last_tick and time.time() - self._last_tick > 2:
+            with open(os.path.join(tempfile.gettempdir(), "log_slow_{}.log".format(time.time())), 'w') as fd:
+                fd.write(str(time.time() - self._last_tick))
+        self._last_tick = time.time()
         super(SmksGuiSession, self).tick()
         self.main_window_manager.show_messages()
 

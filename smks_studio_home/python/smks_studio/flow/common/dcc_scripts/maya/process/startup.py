@@ -121,6 +121,7 @@ def install_kabaret_ui_client():
             self._session_timer = None
             self._end_callback_id = None
             self._save_callback_id = None
+            self._last_tick = 0
 
         def disable_message_box(self):
             """
@@ -324,6 +325,12 @@ def install_kabaret_ui_client():
             Run_Action.save_analytics()
 
         def tick(self):
+            if self._last_tick and time.time() - self._last_tick > 2:
+                with open(
+                        os.path.join(tempfile.gettempdir(), "maya_log_slow_{}.log".format(time.time())),
+                        'w') as fd:
+                    fd.write(str(time.time() - self._last_tick))
+            self._last_tick = time.time()
             start = time.time()
             profile_file = os.path.join(tempfile.gettempdir(), "maya_profile.log")
             with profiling(profile_file):
