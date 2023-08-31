@@ -70,8 +70,18 @@ class MessageBoxLogger(logging.Handler):
                 details = ""
             if not record.name:
                 raise RuntimeError(msg + " " + record.name)
-            if record.stack_info:
+            if record.exc_text:
                 details += "\n\n" + record.stack_info
+            if record.levelno >= logging.WARNING:
+                stack_trace = []
+                for line in traceback.format_stack():
+                    if not stack_trace and "smks_" not in line:
+                        continue
+                    if record.pathname in line:
+                        break
+                    stack_trace.append(line)
+                if stack_trace:
+                    details += "\n\n{}".format("\n".join(stack_trace))
             self.message_box(msg, record.levelno, namespace=record.name, details=details)
 
         except (KeyboardInterrupt, SystemExit):
