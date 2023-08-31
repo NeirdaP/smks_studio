@@ -1,4 +1,5 @@
 import logging
+import traceback
 
 
 class MessageBoxLogger(logging.Handler):
@@ -69,6 +70,8 @@ class MessageBoxLogger(logging.Handler):
                 details = ""
             if not record.name:
                 raise RuntimeError(msg + " " + record.name)
+            if record.stack_info:
+                details += "\n\n" + record.stack_info
             self.message_box(msg, record.levelno, namespace=record.name, details=details)
 
         except (KeyboardInterrupt, SystemExit):
