@@ -29,7 +29,8 @@ import json
 
 class SmksSessionToolBar(SessionToolBar):
 
-    SUPA_NETWORK = "https://sites.google.com/supamonks.com/supageneral?pli=1&authuser=1"
+    SUPA_NOTION = "https://www.notion.so/supamonks/Supa-Notion-744e3972730443bcade73ca733b9f346"
+    BOOKSTACK = "https://supadocs.supamonks.com/"
     SUPA_NETWORK_DOC = "https://sites.google.com/supamonks.com/workflows/accueil"
     SUPA_DISCORD = "https://discord.gg/armdDJP"
     SUPAMONKS_LETTER = "https://sites.google.com/supamonks.com/supanewsletter/accueil"
@@ -47,10 +48,10 @@ class SmksSessionToolBar(SessionToolBar):
                            "   border-bottom: none;"
                            "}")
         self.launcher_dialog = None  # lazy init
-        self.supa_network_btn = QtWidgets.QPushButton(self)
+        self.supa_notion_btn = QtWidgets.QPushButton(self)
+        self.bookstack_btn = QtWidgets.QPushButton(self)
         self.supa_newsletter_btn = QtWidgets.QPushButton(self)
         self.supa_discord_btn = QtWidgets.QPushButton(self)
-        self.supa_help_btn = QtWidgets.QPushButton(self)
         self.supa_ticket_support_btn = QtWidgets.QPushButton(self)
         self.launcher_btn = QtWidgets.QPushButton(self)
         self.message_btn = QtWidgets.QPushButton(self)
@@ -68,9 +69,9 @@ class SmksSessionToolBar(SessionToolBar):
         self.buttons = [
             self.message_btn,
             self.launcher_btn,
-            self.supa_network_btn,
+            self.supa_notion_btn,
+            self.bookstack_btn,
             self.supa_newsletter_btn,
-            self.supa_help_btn,
             self.supa_ticket_support_btn,
             self.supa_discord_btn,
             self.connect_btn
@@ -154,35 +155,41 @@ class SmksSessionToolBar(SessionToolBar):
 
         size = self.height() * 0.8
 
-        icon = resources.get_icon(('icons.gui', 'supa_network'))
-        self.supa_network_btn.setIcon(icon)
-        self.supa_network_btn.clicked.connect(self.open_supa_network)
+        icon = resources.get_icon(('icons.flow', 'notion'))
+        self.supa_notion_btn.setIcon(icon)
+        self.supa_notion_btn.clicked.connect(self.open_supa_notion)
+        self.supa_notion_btn.setToolTip("Supa Notion")
+
+        icon = resources.get_icon(("icons.flow", "bookstack"))
+        self.bookstack_btn.setIcon(icon)
+        self.bookstack_btn.clicked.connect(self.open_bookstack)
+        self.bookstack_btn.setToolTip("Bookstack")
 
         icon = resources.get_icon(('icons.gui', 'supamonks_letter'))
         self.supa_newsletter_btn.setIcon(icon)
-        self.supa_newsletter_btn.setToolTip("Link to the Supamonks letter")
+        self.supa_newsletter_btn.setToolTip("Supamonks letter")
         self.supa_newsletter_btn.clicked.connect(self.open_supa_newsletter)
-
-        icon = resources.get_icon(('icons.flow', 'help'))
-        self.supa_help_btn.setIcon(icon)
-        self.supa_help_btn.clicked.connect(self.open_help)
 
         icon = resources.get_icon(('icons.gui', 'supa_ticket_support'))
         self.supa_ticket_support_btn.setIcon(icon)
-        self.supa_ticket_support_btn.setToolTip("Link to the ticket's page ")
+        self.supa_ticket_support_btn.setToolTip("Tickets")
         self.supa_ticket_support_btn.clicked.connect(self.open_supa_ticket_support)
 
         icon = resources.get_icon(('icons.gui', 'discord'))
         self.supa_discord_btn.setIcon(icon)
         self.supa_discord_btn.clicked.connect(self.open_discord)
+        self.supa_discord_btn.setToolTip("Discord")
 
         icon = resources.get_icon(('icons.gui', 'apps'))
         self.launcher_btn.setIcon(icon)
         self.launcher_btn.clicked.connect(self.open_launcher)
+        self.launcher_btn.setToolTip("Applications")
 
         icon = resources.get_icon(('icons.gui', 'user'))
         self.connect_btn.setIcon(icon)
         self.connect_btn.clicked.connect(self.change_user_dialog)
+        self.connect_btn.setToolTip("Change user")
+        self.connect_btn.setVisible(False)  # Not used a lot so we hide it for now
 
         # icon = resources.get_icon(('icons.gui', 'key_licence'))
         # self.licence_btn.setIcon(icon)
@@ -197,12 +204,13 @@ class SmksSessionToolBar(SessionToolBar):
             current_user = None
 
         super_user = UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST)
-
+        self.message_btn.setToolTip("Send message")
         if super_user:
             icon = resources.get_icon(('icons.gui', 'message'))
             self.message_btn.setIcon(icon)
 
             self.message_btn.clicked.connect(self.open_message_dialog)
+            self.message_btn.setVisible(False)  # Not used a lot so we hide it for now
         else:
             self.message_btn.setVisible(False)
 
@@ -284,8 +292,12 @@ class SmksSessionToolBar(SessionToolBar):
         return self.session.find_view(FlowView.view_type_name())
 
     @classmethod
-    def open_supa_network(cls):
-        os.startfile(cls.SUPA_NETWORK)
+    def open_bookstack(cls):
+        os.startfile(cls.BOOKSTACK)
+
+    @classmethod
+    def open_supa_notion(cls):
+        os.startfile(cls.SUPA_NOTION)
 
     @classmethod
     def open_supa_newsletter(cls):

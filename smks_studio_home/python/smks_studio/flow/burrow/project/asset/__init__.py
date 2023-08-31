@@ -386,7 +386,7 @@ class Asset(EntityWithMontage):
         return "{}{}".format(self.name(), MayaSmoothedModFBX.SET_SUFFIX)
 
     def get_posing_output_set_name(self):
-        from smks_studio.flow.burrow.project.asset.rig import MayaPosingOutputAlembic
+        from .shared import MayaPosingOutputAlembic
         return "{}{}".format(self.name(), MayaPosingOutputAlembic.SET_SUFFIX)
 
     def get_additional_output_set_name(self):
