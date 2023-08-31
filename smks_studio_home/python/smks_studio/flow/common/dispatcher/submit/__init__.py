@@ -18,6 +18,7 @@ import getpass
 import logging
 
 import time
+import traceback
 
 from kabaret import flow as flow
 
@@ -887,7 +888,9 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
                 status=task_statuses.to_render.get()
             )
         except RuntimeError as e:
-            self.logger.warning("Cannot update prod tracker:\n{}".format(e))
+            self.logger.warning(
+                "Cannot update prod tracker:\n{}".format(e), stack_info=True
+            )
 
         for job_id in job_ids:
             job = self.jobs.add(job_id)
