@@ -1461,49 +1461,9 @@ class MayaCheckAndPublish(SmksAction):
         if not sanity_checks:
             return self._run_publish()
 
-        message = QtWidgets.QMessageBox(
-            QtWidgets.QMessageBox.Information, "Sanity Check",
-            "No check has been made since the last modification.\n\n"
-            "**Run the Sanity Check** ?",
-            QtWidgets.QMessageBox.NoButton, find_main_window()
-        )
-        message.setTextFormat(QtCore.Qt.MarkdownText)
+        # run sanity check in all cases, see old commits to get confirm dialog
 
-        # NoRole to force order
-        cancel_btn = message.addButton("Cancel", QtWidgets.QMessageBox.NoRole)
-        # disable for now
-        # force_btn = message.addButton("Force Publish", QtWidgets.QMessageBox.NoRole)
-        ok_btn = message.addButton("Yes", QtWidgets.QMessageBox.NoRole)
-
-        cancel_btn.setStyleSheet(
-            "background-color: {}; font-weight: bold; color: #eeeeee;".format(GRAY_BUTTON_COLOR)
-        )
-        # force_btn.setStyleSheet(
-        #     "background-color: {}; font-weight: bold; color: #eeeeee;".format(LIGHT_ORANGE_BUTTON_COLOR)
-        # )
-        ok_btn.setStyleSheet(
-            "background-color: {}; font-weight: bold; color: #eeeeee;".format(GREEN_BUTTON_COLOR)
-        )
-        message.setStyleSheet(
-            "color: #dddddd;"
-        )
-
-        ok_btn.setIcon(resources.get_icon(("icons.flow", self.get_ui_icon())))
-        # force_btn.setIcon(resources.get_icon(("icons.flow", "supa_kick")))
-
-        message.exec_()
-
-        result = message.clickedButton()
-
-        if result is cancel_btn:
-            return
-
-        message.deleteLater()
-
-        if result is ok_btn:
-            self.run_sanity_check()
-        else:
-            self._run_publish()
+        self.run_sanity_check()
 
     def run(self, button):
         import maya.utils
