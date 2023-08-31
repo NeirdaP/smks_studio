@@ -5,6 +5,12 @@
 import getpass
 import logging
 import os
+import shutil
+import tempfile
+
+import time
+
+from smks_studio.utils.python import profiling
 
 _MWW = None
 _SESSION = None
@@ -318,8 +324,18 @@ def install_kabaret_ui_client():
             Run_Action.save_analytics()
 
         def tick(self):
-            super(SmksMayaSession, self).tick()
-            self.main_window_manager.show_messages()
+            start = time.time()
+            profile_file = os.path.join(tempfile.gettempdir(), "maya_profile.log")
+            with profiling(profile_file):
+                super(SmksMayaSession, self).tick()
+                self.main_window_manager.show_messages()
+            end = time.time()
+            if end - start > 0.1:
+                shutil.copy(
+                    profile_file,
+                    os.path.join(tempfile.gettempdir(), "maya_profile_{}.log".format(int(time.time())))
+                )
+                raise RuntimeError("Update too slow, please notify the Tech Department")
 
         def _on_cluster_connected(self):
             super(SmksMayaSession, self)._on_cluster_connected()

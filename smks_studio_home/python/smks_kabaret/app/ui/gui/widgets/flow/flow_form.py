@@ -1,3 +1,9 @@
+import os
+import shutil
+import tempfile
+
+import time
+
 from qtpy import QtWidgets, QtCore, QtGui
 
 from kabaret.app.ui.gui.widgets import event_filters
@@ -9,6 +15,7 @@ from kabaret.app.ui.gui.widgets.flow.flow_form import (
     ConnectionField, GroupField, ErrorField
 )
 
+from smks_studio.utils.python import profiling
 from .flow_field import SmksActionsMenuButton, SmksSpaceField
 from .map_field import SmksMapField
 
@@ -428,16 +435,28 @@ class SmksFlowForm(FlowForm):
 
     def _build_step(self):
         if self._builders:
-            try:
-                next(self._builders[-1])
-            except StopIteration:
-                self._builders.pop(-1)
-                if not self._builders:
-                    self.form_building_ended.emit()
-                    self.scheduleDelayedItemsLayout()
-                    return
+            start = time.time()
+            profile_file = os.path.join(tempfile.gettempdir(), "kabaret_profile.log")
 
-            self._build_timer.start(30)
+            with profiling(profile_file):
+                try:
+                    next(self._builders[-1])
+                except StopIteration:
+                    self._builders.pop(-1)
+                    if not self._builders:
+                        self.form_building_ended.emit()
+                        self.scheduleDelayedItemsLayout()
+                        return
+
+                self._build_timer.start(30)
+
+            end = time.time()
+            if end - start > 2:
+                shutil.copy(
+                    profile_file,
+                    os.path.join(tempfile.gettempdir(), "kabaret_profile_{}.log".format(int(time.time())))
+                )
+                raise RuntimeError("Update too slow, please notify the Tech Department")
 
     def _build(self, oid, parent_item):
         if parent_item is self and not self.topLevelItemCount():

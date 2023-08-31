@@ -208,11 +208,14 @@ def profiling(profile_file=None):
     import time
     import os
     import pstats
+    import logging
 
     try:
         import StringIO as io
     except ImportError:
         import io
+
+    logger = logging.getLogger("smks_profiler")
 
     if not profile_file:
         profile_file = os.path.join("./.profiling", "%s_%s.log" % (getpass.getuser(), int(time.time())))
@@ -226,7 +229,7 @@ def profiling(profile_file=None):
         pass
 
     pr = cProfile.Profile()
-    print("START Profiling")
+    logger.debug("START Profiling")
     pr.enable()
 
     error = None
@@ -240,13 +243,13 @@ def profiling(profile_file=None):
     try:
         from pstats import SortKey
     except ImportError:
-        print("END Profiling, saving into %s" % profile_file)
+        logger.debug("END Profiling, saving into %s" % profile_file)
         try:
             ps = pstats.Stats(pr, stream=s).sort_stats('cumulative', 'cumtime')
         except KeyError:
             ps = pstats.Stats(pr, stream=s).sort_stats('cumulative')
     else:
-        print("END Profiling, saving into %s" % profile_file)
+        logger.debug("END Profiling, saving into %s" % profile_file)
         sortby = SortKey.CUMULATIVE
         ps = pstats.Stats(pr, stream=s).sort_stats(sortby)
 
