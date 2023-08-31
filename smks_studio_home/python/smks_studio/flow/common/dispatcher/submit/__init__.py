@@ -889,7 +889,7 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
             )
         except RuntimeError as e:
             self.logger.warning(
-                "Cannot update prod tracker:\n{}".format(e), stack_info=True
+                "Cannot update prod tracker:\n{}".format(e)
             )
 
         for job_id in job_ids:
