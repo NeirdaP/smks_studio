@@ -1,6 +1,7 @@
 from qtpy import QtWidgets, QtCore, QtGui
 
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
+from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
 from smks_studio.flow.burrow.sanity_check.view import mutual_widgets
 
 """
@@ -90,9 +91,8 @@ class TreeModel(QtWidgets.QTreeWidget):
         self.checked = QtCore.Qt.CheckState.Checked
         self.unchecked = QtCore.Qt.CheckState.Unchecked
 
-        self.init = False
-
         self._build_ui()
+        self._init_checks_states()
         self._init_signals()
 
     def _init_signals(self):
@@ -117,8 +117,6 @@ class TreeModel(QtWidgets.QTreeWidget):
                 check_widget = QtWidgets.QTreeWidgetItem(category_widget, [check.name])
                 self.checks_objects[check] = check_widget
 
-        self._set_checks_states()
-
     def _update_display(self):
         for check_object, check_widget in self.checks_objects.items():
             if self.currentItem() == check_widget:
@@ -127,38 +125,37 @@ class TreeModel(QtWidgets.QTreeWidget):
         for category_object, category_widget in self.categories_objects.items():
             if self.currentItem() == category_widget:
                 self.infos_view.update_description(category_object.name, category_object.description,
-                                                   "")
+                                                   SanityCheckResult(State.INIT, "", []))
 
     def _set_checks_states(self):
         self.blockSignals(True)
+        list_parents = list(self.sanity_check_model.family_tree.keys())
+        while len(list_parents) > 0:
+            key = list_parents[0]
+            if key in self.sanity_check_model.family_tree.keys():
+                for child in self.sanity_check_model.family_tree[key]:
+                    list_parents.append(child)
+                    if self.checks_objects[key].checkState(0) == self.unchecked:
+                        self.checks_objects[child].setCheckState(0, self.unchecked)
+                        self.checks_objects[child].setDisabled(True)
+                    else:
+                        self.checks_objects[child].setDisabled(False)
+            list_parents.remove(key)
+        self.blockSignals(False)
+
+    def _init_checks_states(self):
 
         for check_object, check_widget in self.checks_objects.items():
-            print(check_object.name)
-
             initial_state = check_object.initial_state
-            current_state = check_widget.checkState(0) == self.checked
-
-            if check_object.parent:
-                parent_object = self.sanity_check_model.get_parent_object(check_object.name)
-                print(f"\tParent > {parent_object.name}")
+            parent_initial_state = True
+            parent_object = self.sanity_check_model.get_parent_object(check_object.name)
+            if parent_object is not None:
                 parent_initial_state = parent_object.initial_state
-                parent_current_state = self.checks_objects[parent_object].checkState(0)
-            else:
-                print("\tParent > None")
-                parent_initial_state = parent_current_state = True
 
-            if not self.init:
-                check_state = initial_state and parent_initial_state
-                disable_state = parent_initial_state
-            else:
-                check_state = current_state and parent_current_state
-                disable_state = parent_current_state
+            check_state = initial_state and parent_initial_state
 
             check_widget.setCheckState(0, self.checked if check_state else self.unchecked)
-            check_widget.setDisabled(not disable_state)
-
-        self.init = True
-        self.blockSignals(False)
+            check_widget.setDisabled(not parent_initial_state)
 
     def check_all_action(self):
         for check_widget in self.checks_objects.values():
