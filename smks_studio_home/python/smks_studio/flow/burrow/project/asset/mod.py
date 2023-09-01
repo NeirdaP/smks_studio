@@ -353,7 +353,7 @@ class MayaSmoothedModFBX(MayaModAlembic):
 
 class MayaSubstanceFBX(MayaSmoothedModFBX):
     TYPENAME = "SubstanceOutput"
-    SET_NAME = "substance_output"
+    SET_SUFFIX = "_substance_output"
 
     selection_set_name = flow.Param("")
 
@@ -385,7 +385,7 @@ class UpdateInputsAction(SmksAction):
 class SubstanceOutputChoices(SmksMultiChoice):
     def unfiltered_choices(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        choices = maya_utils.ls("*{}".format(MayaSubstanceFBX.SET_NAME), type="objectSet")
+        choices = maya_utils.ls("*{}".format(MayaSubstanceFBX.SET_SUFFIX), type="objectSet")
         return choices
 
 
@@ -404,7 +404,7 @@ class ExportSubstanceOutputsAction(SmksAction):
             return
         maya_utils.cmds.undoInfo(openChunk=True)
         for selection_set_name in self.substance_outputs.get():
-            output_name = selection_set_name[:-len(MayaSubstanceFBX.SET_NAME)]
+            output_name = selection_set_name[:-len(MayaSubstanceFBX.SET_SUFFIX)]
             if outputs.has_mapped_name(output_name):
                 output = outputs.get_mapped(output_name)
             else:
