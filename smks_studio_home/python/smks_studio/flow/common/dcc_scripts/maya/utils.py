@@ -938,6 +938,7 @@ def find_backward_compatible_set(set_name):
         for selection_set in sets:
             if selection_set.endswith(set_name):
                 set_name = selection_set
+                break
     return set_name
 
 
