@@ -449,10 +449,16 @@ class MayaActorAnimBaked(MayaAnimBaked):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         namespace = self.namespace.get()
         asset = self.asset_from.get()
-        bksn_set_name = maya_utils.find_backward_compatible_set(asset.get_bksn_set_name())
-        bake_output_set_name = maya_utils.find_backward_compatible_set(asset.get_bake_output_set_name())
-        meshes = maya_utils.filter_set_content("{}:{}".format(namespace, bksn_set_name)) + \
-                 maya_utils.filter_set_content("{}:{}".format(namespace, bake_output_set_name))
+        bksn_set_name = maya_utils.find_backward_compatible_set(
+            asset.get_bksn_set_name(),
+            namespace=namespace
+        )
+        bake_output_set_name = maya_utils.find_backward_compatible_set(
+            asset.get_bake_output_set_name(),
+            namespace=namespace
+        )
+        meshes = maya_utils.filter_set_content(bksn_set_name) + \
+                 maya_utils.filter_set_content(bake_output_set_name)
         return meshes
 
     def export(self):
