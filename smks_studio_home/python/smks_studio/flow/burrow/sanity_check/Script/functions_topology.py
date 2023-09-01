@@ -166,10 +166,10 @@ def check_uv_bounds_fnc(set_list):
         sel_list = om.MSelectionList()
         sel_list.add(mesh)
         sel_list_iter = om.MItSelectionList(sel_list, om.MFn.kMesh)
-        uv_sets = cmds.polyUVSet(mesh, query=True, allUVSets=True)
         path_to_shape = om.MDagPath()
         sel_list_iter.getDagPath(path_to_shape)
         mesh_node = path_to_shape.fullPathName()
+        uv_sets = cmds.polyUVSet(mesh_node, query=True, allUVSets=True)
         for uvset in uv_sets:
             shape = om.MFnMesh(path_to_shape)
             shells = om.MScriptUtil()
@@ -179,19 +179,27 @@ def check_uv_bounds_fnc(set_list):
             u_array = om.MFloatArray()
             v_array = om.MFloatArray()
             uv_shell_ids = om.MIntArray()
-            # instantiation
-            shape.getUVs(u_array, v_array)
+            # fill variables
+            shape.getUVs(u_array, v_array, uvset)
             shape.getUvShellsIds(uv_shell_ids, nb_uv_shells, uvset)
-            # browse data
+            # sort indexes by shell
+            shells = {}
             for index, n in enumerate(uv_shell_ids):
-                if u_array[index] < 0. or u_array[index] > 10. or v_array[index] < 0.:
-                    result.append(mesh)
-                    break
+                if n in shells:
+                    shells[n].append(index)
                 else:
-                    if int(u_array[index]) is not int(u_array[0]) \
-                            or int(v_array[index]) is not int(v_array[0]):
+                    shells[n] = [index]
+            # check on one shell u and v
+            for n in shells:
+                for index in shells[n]:
+                    if u_array[index] < 0. or u_array[index] > 10. or v_array[index] < 0.:
                         result.append(mesh)
                         break
+                    else:
+                        if int(u_array[index]) is not int(u_array[0]) \
+                                or int(v_array[index]) is not int(v_array[0]):
+                            result.append(mesh)
+                            break
 
     return {"list of result": result,
             "valid log": "All UVs present in the set output are in UDIM bounds.",
