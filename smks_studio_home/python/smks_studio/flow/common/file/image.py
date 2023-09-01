@@ -212,7 +212,7 @@ class ImageConverter(object):
             if "color" in key.lower():
                 return value
         if source_file.endswith('.png') or source_file.endswith(".jpg"):
-            return "Utility - Linear - sRGB"  # native colorspace for PNG
+            return InputSpaceChoice.default()  # native colorspace for PNG
         if source_file.endswith('.exr'):
             return InputSpaceChoice.default_for_exr()  # native colorspace for EXR for now
         raise RuntimeError("Cannot find colorspace in metadata of {}".format(source_file))
@@ -250,7 +250,7 @@ class ImageConverter(object):
             try:
                 input_space = cls.get_color_space(frame)
             except RuntimeError:
-                input_space = "Utility - Linear - sRGB"
+                input_space = InputSpaceChoice.default()
                 LOGGER.debug("Cannot image colorspace of {}, use {}".format(
                     os.path.basename(source_file), input_space)
                 )
@@ -259,7 +259,7 @@ class ImageConverter(object):
                     os.path.basename(source_file), input_space)
                 )
         elif input_space.endswith("RGB") and "-" not in input_space:
-            input_space = "Utility - Linear - sRGB"
+            input_space = InputSpaceChoice.default()
 
         source_args = []
         print("FRAMES", frames)
