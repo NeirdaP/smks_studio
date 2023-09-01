@@ -925,6 +925,22 @@ def clean_unsed_transforms(transforms=None, to_keep=None):
             cmds.delete(to_delete)
 
 
+def find_backward_compatible_set(set_name):
+    """
+    Output sets used to have the asset name in there names, but it's not the case anymore
+    This function makes the old set names still compatible with the new system
+    :param str set_name: set name to find
+    :return: backward compatible set name
+    :rtype: str
+    """
+    if not cmds.objExists(set_name):
+        sets = cmds.ls(type="objectSet")
+        for selection_set in sets:
+            if selection_set.endswith(set_name):
+                set_name = selection_set
+    return set_name
+
+
 def get_smks_attribute(object, max_level=-1):
     i = 0
     parent = object

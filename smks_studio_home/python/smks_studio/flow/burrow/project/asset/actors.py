@@ -528,9 +528,10 @@ class MayaActor(MayaProduct):
             worker.warning("These transforms has been renamed: {}".format(', '.join(renamed)))
 
         if isinstance(self._asset, Asset):
+            posing_output_set_name = utils.find_backward_compatible_set(self._asset.get_posing_output_set_name())
             # Remove Pose Output content
             utils.cmds.delete(utils.list_set_content(
-                self._asset.get_posing_output_set_name())
+                posing_output_set_name)
             )
         super(MayaActor, self).post_configure_scene(job, worker)
 

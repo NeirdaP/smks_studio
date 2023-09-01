@@ -1150,7 +1150,7 @@ class AddSubstanceOutputAction(AddToSelectionSetAction):
         from smks_studio.flow.burrow.project.asset.mod import MayaSubstanceFBX
         from smks_studio.flow.common.dcc_scripts.maya import utils
         index = start_index
-        set_name = "{}{}{}".format(prefix, start_index, MayaSubstanceFBX.SET_SUFFIX)
+        set_name = "{}{}{}".format(prefix, start_index, MayaSubstanceFBX.SET_NAME)
         if utils.cmds.objExists(set_name):
             index += 1
             return self.find_available_set_name(prefix, index)
