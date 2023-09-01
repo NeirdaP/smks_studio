@@ -451,7 +451,6 @@ class MayaActorAnimBaked(MayaAnimBaked):
         asset = self.asset_from.get()
         bksn_set_name = maya_utils.find_backward_compatible_set(asset.get_bksn_set_name())
         bake_output_set_name = maya_utils.find_backward_compatible_set(asset.get_bake_output_set_name())
-
         meshes = maya_utils.filter_set_content("{}:{}".format(namespace, bksn_set_name)) + \
                  maya_utils.filter_set_content("{}:{}".format(namespace, bake_output_set_name))
         return meshes

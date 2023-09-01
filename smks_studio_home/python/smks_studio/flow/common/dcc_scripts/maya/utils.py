@@ -939,7 +939,7 @@ def find_backward_compatible_set(set_name):
             if selection_set.endswith(set_name):
                 set_name = selection_set
                 break
-    return set_name
+    return set_name.split(":")[-1]
 
 
 def get_smks_attribute(object, max_level=-1):
