@@ -1,3 +1,5 @@
+import cProfile
+import io
 import logging
 import os
 import functools
@@ -10,6 +12,9 @@ from qtpy import QtWidgets, QtGui, QtCore  # those import are also to ease custo
 from kabaret import flow
 from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView, FlowPage, NavigationBar, CustomPageHost, FlowDialogView
 from kabaret.app.ui.gui.widgets.flow.navigator import Navigator
+
+from smks_studio.resources import gui as _  # Import resources, Do not remove
+from smks_studio.resources import flow as _  # Import resources, Do not remove
 
 
 from .flow_form import (
