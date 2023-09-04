@@ -357,13 +357,13 @@ class SmksProject(SmksObject, FolderMixin):
         repo_path = os.path.dirname(smks_studio.__file__)
         repo_url = subprocess.check_output(
             ["git", "remote", "get-url", "origin"], cwd=repo_path, stderr=subprocess.STDOUT
-        ).decode()
+        ).decode().strip(" \n")
         logger.info("Copy smks program for the project\nprogress:15")
 
         branch = subprocess.check_output(
             ["git", "rev-parse", "--symbolic-full-name", "@{upstream}"],
             cwd=repo_path, stderr=subprocess.STDOUT
-        ).decode()
+        ).decode().strip(" \n")
         logger.info("Cleaning before init\nprogress:50")
 
         # clone repo
@@ -373,7 +373,7 @@ class SmksProject(SmksObject, FolderMixin):
             repo_url = repo_url.strip().replace("gitlab", "supamonks:supamonk09,@gitlab")
             repo_url = repo_url.replace("supa-git", "supamonks:supamonk09,@supa-git")
 
-        branch = branch.rsplit('/', 1)[-1].strip()
+        branch = branch.rsplit('/', 1)[-1]
         new_repo_path = os.path.join(self.get_system_path(), "smks_studio")
 
         attempt = 0
