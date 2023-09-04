@@ -1202,8 +1202,8 @@ class MayaCheckAndPublish(SmksAction):
         from smks_studio.utils.file import file_modification_date
 
         modifications = maya_utils.cmds.dgmodified() or []
-        if modifications and len(modifications) > 1:
-            maya_utils.save_scene()
+        # if modifications and len(modifications) > 1:
+        maya_utils.save_scene()
 
         time.sleep(0.5)
         self._wait_message.close()
@@ -1216,10 +1216,10 @@ class MayaCheckAndPublish(SmksAction):
 
         current_sanity_result = self._context.get_work().get_sanity_result()
         current_scene_date = file_modification_date(maya_utils.current_scene_path())
-        if int(current_sanity_result.get("timestamp", 0)) + 5 >= current_scene_date\
-                and not current_sanity_result.get(logging.CRITICAL):
-            maya.utils.executeDeferred(self._run_publish)
-            return
+        # if int(current_sanity_result.get("timestamp", 0)) + 5 >= current_scene_date\
+        #         and not current_sanity_result.get(logging.CRITICAL):
+        #     maya.utils.executeDeferred(self._run_publish)
+        #     return
 
         maya.utils.executeDeferred(self.check_and_publish)
 
