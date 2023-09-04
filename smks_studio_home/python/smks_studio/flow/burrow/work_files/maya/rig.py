@@ -14,26 +14,9 @@ from smks_studio.flow.common.action.maya_client_actions import (
     RemoveFromPosingOutputAction, RemoveFromAdditionalOutput,
     AddToBakeOutputAction, RemoveFromBakeOutputAction,
     AddToGPUControllerOutputAction, RemoveFromGPUControllerOutputAction,
-    MayaWorkContext, SanityChecksRigAction, ShapeRenamer, SanityChecksAction
+    MayaWorkContext, SanityChecksRigAction, ShapeRenamer, SanityChecksAction,
+    CreateTexturePreviewAction
 )
-
-
-class CreateTexturePreviewAction(SmksAction):
-
-    ICON = "image"
-
-    def run(self, button):
-        import sys
-        from importlib import reload
-
-        script_path = r"T:\TOOLZ\SCRIPT\Maya\MAYA_2022\create_textures_preview\script"
-        sys.path.append(script_path)
-
-        do_reload = "create_textures_preview_V02" in sys.modules
-
-        import create_textures_preview_V02
-        if do_reload:
-            reload(create_textures_preview_V02)
 
 
 class ImportFacial(SmksAction):

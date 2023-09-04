@@ -8,12 +8,13 @@ from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.burrow.products.maya import local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
-from smks_studio.flow.burrow.project.asset import MayaAnimActor, MayaGPUActor, MayaLayoutActor
+from smks_studio.flow.burrow.project.asset import MayaAnimActor, MayaGPUActor
 from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClientAction, MayaWorkContext, \
-    AddToAdditionalAnimOutputAction, RemoveFromAdditionalAnimOutputAction, ShowPlayBlastManager
+    AddToAdditionalAnimOutputAction, RemoveFromAdditionalAnimOutputAction, ShowPlayBlastManager, \
+    CreateTexturePreviewAction
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.file.versioning import PublishAll
 
@@ -320,61 +321,6 @@ class AnimAssemblyController(controller.KabaretAssemblyController):
         MayaGPUActor.type_name(): MayaGPUActor,
         MayaAnimActor.type_name(): MayaAnimActor
     }
-
-
-class CreateTexturePreviewAction(SmksAction):
-    """
-    #-----------------------------------------------------------------------
-    Updates:
-        V01 - only working for animation scene
-        V02 - detect the type of task scene
-    #-----------------------------------------------------------------------
-    """
-    work = flow.Parent(2)
-    ICON = "image"
-
-    def run(self, button):
-        import logging
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.flow.burrow.project.shot.anim import AnimTask
-        from smks_studio.flow.burrow.project.asset.rig import RigTask
-        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
-
-        task = self.work.get_task()
-        count = 0
-
-        if type(task) is AnimTask:
-            # Detect all ref
-            list_references = maya_utils.cmds.ls(type="reference")
-            for reference in list_references:
-                if "RN" not in reference:
-                    continue
-                try:
-                    ref_filename = maya_utils.cmds.referenceQuery(reference, filename=True)
-                except Exception:
-                    continue
-                if ref_filename is not None:
-                    if "_CH_" not in ref_filename:
-                        continue
-                    list_reference_nodes = maya_utils.cmds.referenceQuery(reference, nodes=True)
-                    for ref_node in list_reference_nodes:
-                        try:
-                            if maya_utils.cmds.nodeType(ref_node) == "file":
-                                maya_utils.cmds.setAttr(ref_node + ".uvTileProxyQuality", 1)
-                                maya_utils.cmds.ogs(regenerateUVTilePreview=ref_node)
-                                count += 1
-                        except Exception:
-                            pass
-
-        elif type(task) is RigTask or type(task) is MayaShadingTask:
-            list_files = maya_utils.cmds.ls(type="file")
-            for file in list_files:
-                maya_utils.cmds.setAttr(file + ".uvTileProxyQuality", 1)
-                maya_utils.cmds.ogs(regenerateUVTilePreview=file)
-                count += 1
-
-        maya_utils.cmds.DisplayShadedAndTextured()
-        logging.getLogger("kabaret.smks_studio").info("{}: {} Textures Reloaded !".format(task, count))
 
 
 class ReloadAllGPUCacheAction(SmksAction):
