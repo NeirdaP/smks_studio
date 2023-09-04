@@ -75,7 +75,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         Launch of sanity checks
         """
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        with utils.temporary_context():
+        with utils.excluded_from_context():
             number_of_sanity_check = self.check_view.tree.get_number_of_checked()
             if number_of_sanity_check > 0:
                 if self.long_operation is None or not self.long_operation.isRunning():

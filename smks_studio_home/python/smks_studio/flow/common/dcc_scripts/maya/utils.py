@@ -64,8 +64,7 @@ def temporary_context():
     Makes all instructions within the context (in the "with" instruction) temporary
     --> It stores these instructions in an undo context and undo it at the end
     """
-    # cmds.undoInfo(openChunk=True)
-    cmds.undoInfo(stateWithoutFlush=False)
+    cmds.undoInfo(openChunk=True)
     e = None
     try:
         yield
@@ -73,8 +72,7 @@ def temporary_context():
         import traceback
         traceback.print_exc()
     finally:
-        # cmds.undoInfo(closeChunk=True)
-        cmds.undoInfo(stateWithoutFlush=True)
+        cmds.undoInfo(closeChunk=True)
         try:
             cmds.undo()
         except RuntimeError:  # There are no more commands to undo.
@@ -82,6 +80,16 @@ def temporary_context():
         if e:
             raise e
 
+@contextlib.contextmanager
+def excluded_from_context():
+    """
+    Excludes all instructions within the context (in the "with" instruction)
+    """
+    cmds.undoInfo(stateWithoutFlush=False)
+    try:
+        yield
+    finally:
+        cmds.undoInfo(stateWithoutFlush=True)
 
 def remove_transforms(objects):
     for object in objects:
