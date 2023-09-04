@@ -103,17 +103,14 @@ class TreeModel(QtWidgets.QTreeWidget):
         self.currentItemChanged.connect(self._update_view)
 
     def _build_ui(self):
-        # self.setHeaderHidden(True)
-        self.setColumnCount(3)
+        self.setHeaderHidden(True)
         self.setFocusPolicy(QtCore.Qt.NoFocus)
 
         self._populate_model()
 
     def _populate_model(self):
         for category in self.sanity_check_model.categories:
-            category_widget = QtWidgets.QTreeWidgetItem([category.name])
-            self.addTopLevelItem(category_widget)
-
+            category_widget = QtWidgets.QTreeWidgetItem(self, [category.name])
             category_widget.setExpanded(True)
             category_widget.setFlags(category_widget.flags() | QtCore.Qt.ItemIsTristate)
 
@@ -121,9 +118,9 @@ class TreeModel(QtWidgets.QTreeWidget):
 
             for check in category.all_sanity:
                 check_widget = QtWidgets.QTreeWidgetItem(category_widget, [check.name])
+                row_item = TreeRowItemModel(check.name, parent=category_widget)
 
-                toto = mutual_widgets.LineModel(1, 1)
-                self.setItemWidget(check_widget, 1, toto)
+                self.setItemWidget(check_widget, 0, row_item)
 
                 self.checks_objects[check] = check_widget
 
@@ -204,3 +201,36 @@ class TreeModel(QtWidgets.QTreeWidget):
             if check_widget.checkState(0) == self.checked:
                 result = result + 1
         return result
+
+
+class TreeRowItemModel(QtWidgets.QWidget):
+
+    def __init__(self, title, has_line=False, parent=None):
+        """Define the TreeModel item to be dispatched.
+
+        :param title: Define the actual name of the item
+        :type title: str
+        :param has_line: Define if the line is being drawn or not, default to False
+        :type has_line: bool
+        """
+        super().__init__(parent)
+
+        self.title = title
+        self.has_line = has_line
+
+        self._init_widgets()
+        self._build_ui()
+
+    def _init_widgets(self):
+        self.label_item = QtWidgets.QLabel(self.title)
+
+        if self.has_line:
+            self.line_item = mutual_widgets.LineModel(1, 1)
+
+        self.main_layout = QtWidgets.QHBoxLayout(self)
+
+    def _build_ui(self):
+        self.main_layout.addWidget(self.label_item)
+
+        if self.line_item:
+            self.main_layout.addWidget(self.line_item)
