@@ -369,8 +369,10 @@ class SmksProject(SmksObject, FolderMixin):
         # clone repo
         # we do not copy the folder, because if a dev run the init_folders, it
         # will copy some shitty stuff and may be heavy for nothing
-        repo_url = repo_url.decode().strip().replace("gitlab", "supamonks:supamonk09,@gitlab")
-        repo_url = repo_url.replace("supa-git", "supamonks:supamonk09,@supa-git")
+        if "supamonks" not in repo_url:
+            repo_url = repo_url.decode().strip().replace("gitlab", "supamonks:supamonk09,@gitlab")
+            repo_url = repo_url.replace("supa-git", "supamonks:supamonk09,@supa-git")
+
         branch = branch.decode().rsplit('/', 1)[-1].strip()
         new_repo_path = os.path.join(self.get_system_path(), "smks_studio")
 

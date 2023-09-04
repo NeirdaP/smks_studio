@@ -4,6 +4,7 @@
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
+from smks_studio.utils.python import profiling
 
 
 class ProdTrackerError(RuntimeError):
@@ -19,8 +20,10 @@ class ProdTrackerAction(SmksAction):
     _task = flow.Parent()
 
     def allow_context(self, context):
-        if self.root().project().production_tracker_client():
-            return True
+        with profiling(".profiling/prod_tracker_{}.log".format(self.name())):
+            if self.root().project().production_tracker_client():
+                return True
+            return False
 
     def _fill_ui(self, ui):
         super(ProdTrackerAction, self)._fill_ui(ui)
