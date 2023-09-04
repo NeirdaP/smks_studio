@@ -62,3 +62,12 @@ class TestSanityCheckRig(CustomTestCase):
         cmds.sets(n='test_gpu_controller')
         self.assertEqual(sets_gpu_controller_content_fnc(self.SET_LIST).state, State.VALID,
                          "valid")
+
+    def test_change_coordinates_ref_fnc(self):
+        from smks_studio.flow.burrow.sanity_check.Script.functions_rig import\
+            change_coordinates_ref_fnc
+        self.assertEqual(change_coordinates_ref_fnc(self.SET_LIST).state, State.VALID, "Empty")
+
+    def test_change_uv_ref_fnc(self):
+        from smks_studio.flow.burrow.sanity_check.Script.functions_rig import change_uv_ref_fnc
+        self.assertEqual(change_uv_ref_fnc(self.SET_LIST).state, State.VALID, "Empty")

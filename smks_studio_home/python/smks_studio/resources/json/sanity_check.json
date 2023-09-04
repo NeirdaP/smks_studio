@@ -247,6 +247,62 @@
       "selection_tool": false,
       "mandatory": false,
       "initial_state": true
+    },
+    {
+      "name": "Sets GPU controllers existing",
+      "tasks": ["Rig"],
+      "category": "Rig",
+      "parent": "",
+      "priority": 0,
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.sets_gpu_controller_fnc", "fix":""},
+      "description": "Check for existing sets output.",
+      "set_name": "",
+      "input": "",
+      "selection_tool": false,
+      "mandatory": false,
+      "initial_state": true
+    },
+	{
+      "name": "Sets GPU controllers content",
+      "tasks": ["Rig"],
+      "category": "Rig",
+      "parent": "",
+      "priority": 0,
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.sets_gpu_controller_content_fnc", "fix":""},
+      "description": "Check that the existing set output have content.",
+      "set_name": "",
+      "input": "",
+      "selection_tool": false,
+      "mandatory": false,
+      "initial_state": true
+    },
+	{
+      "name": "Change coordinates Ref",
+      "tasks": ["Rig","Shading"],
+      "category": "Rig",
+      "parent": "",
+      "priority": 0,
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.change_coordinates_ref_fnc", "fix":""},
+      "description": "Check references was not modified (translate, rotate and scale).",
+      "set_name": "ref_with_bad_coordinates",
+      "input": "",
+      "selection_tool": false,
+      "mandatory": false,
+      "initial_state": true
+    },
+	{
+      "name": "Change uv Ref",
+      "tasks": ["Rig", "Shading"],
+      "category": "Rig",
+      "parent": "",
+      "priority": 0,
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.change_uv_ref_fnc", "fix":""},
+      "description": "Check uv references was not modified.",
+      "set_name": "ref_with_bad_uv",
+      "input": "",
+      "selection_tool": false,
+      "mandatory": false,
+      "initial_state": true
     }
   ],
   "category": [

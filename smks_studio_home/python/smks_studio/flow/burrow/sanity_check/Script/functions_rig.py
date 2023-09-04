@@ -189,3 +189,51 @@ def sets_gpu_controller_content_fnc(set_list):
             return SanityCheckResult(State.VALID, "{} is ok.".format(set_gpu_controller), [])
     else:
         return SanityCheckResult(State.ERROR, "None Set GPU controllers find.", [])
+
+
+def change_coordinates_ref_fnc(set_list):
+    """
+    Check references was not modified (translate, rotate and scale).
+    """
+    from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+    # retrieve useful references
+    filter_ref = maya_utils.get_reference_of(maya_utils.filter_set_content(set_list.mandatory_sets))
+    was_modified = False
+    result = []
+    for ref in pm.listReferences():
+        if str(ref.refNode) in filter_ref:
+            for edit in ref.getReferenceEdits(editCommand='setAttr'):
+                was_modified = was_modified or "translate" in edit or "rotate" in edit \
+                               or "scale" in edit
+            if was_modified:
+                result.append(ref)
+                was_modified = False
+
+    if len(result) > 0:
+        return SanityCheckResult(State.WARNING, "Some references have been modified.", result)
+    else:
+        return SanityCheckResult(State.VALID, "All references are ok.", [])
+
+
+def change_uv_ref_fnc(set_list):
+    """
+    Check uv references was not modified.
+    """
+    from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+    # retrieve useful references
+    filter_ref = maya_utils.get_reference_of(maya_utils.filter_set_content(set_list.mandatory_sets))
+    was_modified = False
+    result = []
+    for ref in pm.listReferences():
+        if str(ref.refNode) in filter_ref:
+            for edit in ref.getReferenceEdits(editCommand='setAttr'):
+                was_modified = was_modified or "uvPivot" in edit
+            if was_modified:
+                result.append(ref)
+                was_modified = False
+
+    if len(result) > 0:
+        return SanityCheckResult(State.WARNING, "Some uv references have been modified :" +
+                                 display_list(result), result)
+    else:
+        return SanityCheckResult(State.VALID, "All uv references are ok.", [])
