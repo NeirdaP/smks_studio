@@ -587,7 +587,7 @@ class CreateBurrowProjectAction(CreateProjectAction):
         tooltip="Define the Maya version"
     )
 
-    nuke_version = flow.Param("13.2").ui(
+    nuke_version = flow.Param("13.2v1").ui(
         tooltip="Define the Nuke version"
     )
 

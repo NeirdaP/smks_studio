@@ -200,16 +200,16 @@ class TrackedTask(SmksChoiceValue):
 
         task_name = self._parent.get_task_name(self.name())
         if not entity_id:
-            logger.debug("Skipping connection of task '{}', parent entity '{}' is not connected".format(
-                task_name,
-                self._entity.name()))
+            logger.warning(
+                "Skipping connection of task '{}', parent entity '{}' is not connected"
+                .format(task_name, self._entity.name())
+            )
             return
 
         try:
             task = prod_tracker.ensure_task_exists(task_name, entity_id)
         except TypeError as e:
-            logger.debug("Skipping connection of task '{}': {}".format(task_name, e))
-            return
+            logger.warning("Skipping connection of task '{}': {}".format(task_name, e))
         else:
             self.set_prod_tracker_id(task["id"])
             logger.debug("Successfully connected task '{}' to prod tracker".format(task_name))
