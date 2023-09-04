@@ -567,11 +567,11 @@ class CreateBurrowProjectAction(CreateProjectAction):
     _parent = flow.Parent()
     _action = flow.Parent(2)
 
-    project_type = flow.Param('smks_studio.flow.burrow.project.BurrowProject').ui(
+    project_type = flow.SessionParam('smks_studio.flow.burrow.project.BurrowProject').ui(
         editable=False,
         tooltip="The Project type, it define the workflow and the relations hierarchy"
     )
-    projects_store = flow.Param("M:/KABARET_PROJECTS").ui(
+    projects_store = flow.SessionParam("M:/KABARET_PROJECTS").ui(
         tooltip="The root folder where projects are stored"
     )
     initialize_project = flow.BoolParam(True).ui(
@@ -583,23 +583,23 @@ class CreateBurrowProjectAction(CreateProjectAction):
                 "from the \"Template3D\" project"
     )
 
-    maya_version = flow.Param("2022").ui(
+    maya_version = flow.SessionParam("2022").ui(
         tooltip="Define the Maya version"
     )
 
-    nuke_version = flow.Param("13.2v1").ui(
+    nuke_version = flow.SessionParam("13.2v1").ui(
         tooltip="Define the Nuke version"
     )
 
-    width = flow.Param("1920").ui(
+    width = flow.SessionParam("1920").ui(
         tooltip="Film resolution by default"
     )
 
-    height = flow.Param("1080").ui(
+    height = flow.SessionParam("1080").ui(
         tooltip="Film resolution by default"
     )
 
-    frame_rate = flow.Param("25").ui(
+    frame_rate = flow.SessionParam("25").ui(
         tooltip="Film fps by default"
     )
 
