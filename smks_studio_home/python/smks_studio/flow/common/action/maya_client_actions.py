@@ -871,7 +871,7 @@ class SanityChecksAction(SmksAction):
 
     def check(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        with utils.undoable():
+        with utils.not_undoable():
             self.sanity_ui.check()
 
     def result_per_status(self):
@@ -1264,21 +1264,24 @@ class MayaCheckAndPublish(SmksAction):
         self._result = dict()
 
     def _save_before_publish(self):
+        from qtpy import QtCore
+
         import maya.utils
         import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
         from smks_studio.utils.file import file_modification_date
+        time.sleep(0.25)
 
-        modifications = maya_utils.cmds.dgmodified() or []
+        # modifications = maya_utils.cmds.dgmodified() or []
         # if modifications and len(modifications) > 1:
         maya_utils.save_scene()
 
-        time.sleep(0.5)
+        time.sleep(0.25)
         self._wait_message.close()
         self._wait_message.deleteLater()
 
         buttons = self._context.supa_save.get_buttons()
         if len(buttons) <= 1:  # error
-            maya.utils.executeDeferred(self._run_publish)
+            QtCore.QTimer.singleShot(500, self._run_publish)
             return
 
         current_sanity_result = self._context.get_work().get_sanity_result()
@@ -1288,7 +1291,7 @@ class MayaCheckAndPublish(SmksAction):
         #     maya.utils.executeDeferred(self._run_publish)
         #     return
 
-        maya.utils.executeDeferred(self.check_and_publish)
+        QtCore.QTimer.singleShot(500, self.check_and_publish)
 
     def reset(self):
         self.sanity_ui.set_list.delete_all_list()
@@ -1347,7 +1350,7 @@ class MayaCheckAndPublish(SmksAction):
 
     def check(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        with utils.undoable():
+        with utils.not_undoable():
             self.sanity_ui.check()
 
     def _set_validate_button_color(self, background, border="#000"):
@@ -1379,6 +1382,7 @@ class MayaCheckAndPublish(SmksAction):
         self._validate_btn.setEnabled(False)
         self._validate_btn.setToolTip("Please run the sanity check first !")
         self._set_validate_button_color(GRAY_BUTTON_COLOR)
+        self._validate_btn.setText(self.VALIDATE_TEXT)
 
         if not self._result:
             return
@@ -1505,7 +1509,7 @@ class MayaCheckAndPublish(SmksAction):
                 pressed_color=UIColors.mid_gray
             )
         )
-        QtCore.QTimer.singleShot(500, self.sanity_ui.run_checks.click)
+        QtCore.QTimer.singleShot(500, self.sanity_ui.check)
 
     def _run_publish(self):
         if self.sanity_ui:
@@ -1522,6 +1526,7 @@ class MayaCheckAndPublish(SmksAction):
         from smks_studio.utils.color import (
             GREEN_BUTTON_COLOR, GRAY_BUTTON_COLOR, ORANGE_BUTTON_COLOR
         )
+        time.sleep(0.5)
 
         work = self._context._work
         sanity_checks = work.get_sanity_checks()
@@ -1534,7 +1539,7 @@ class MayaCheckAndPublish(SmksAction):
 
     def run(self, button):
         import maya.utils
-        from qtpy import QtWidgets
+        from qtpy import QtWidgets, QtCore
         from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
 
         self._wait_message = QtWidgets.QMessageBox(
@@ -1545,7 +1550,7 @@ class MayaCheckAndPublish(SmksAction):
         self._wait_message.button(QtWidgets.QMessageBox.Ok).hide()
         self._wait_message.show()
 
-        maya.utils.executeDeferred(self._save_before_publish)
+        QtCore.QTimer.singleShot(200, self._save_before_publish)
 
 
 class MayaContext(SmksObject):

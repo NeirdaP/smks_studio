@@ -84,8 +84,21 @@ def temporary_context():
 @contextlib.contextmanager
 def undoable():
     """
-    Makes all instructions within the context (in the "with" instruction) temporary
-    --> It stores these instructions in an undo context and undo it at the end
+    Makes all instructions within the context (in the "with" instruction) undoable, if 
+    a undo is performed after that, all these instructions will be cancelled
+    """
+    cmds.undoInfo(openChunk=True)
+    try:
+        yield
+    finally:
+        cmds.undoInfo(closeChunk=True)
+
+
+@contextlib.contextmanager
+def not_undoable():
+    """
+    Makes all instructions within the context (in the "with" instruction) not undoable
+    these instructions cannot be undo
     """
     cmds.undoInfo(stateWithoutFlush=False)
     try:
