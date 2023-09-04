@@ -673,6 +673,7 @@ class GlobalSettings(SmksObject):
 
 class AssetsSettings(Settings):
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
+    display_limits = flow.Param(30)
 
     def set_settings(self, settings):
         super(AssetsSettings, self).set_settings(settings)
@@ -875,10 +876,8 @@ class Assets(Tasks):
     ICON = 'bank'
     TYPENAME = "Bank Production"
 
-    settings = flow.Child(AssetsSettings)
+    settings = flow.Child(AssetsSettings)  # type: AssetsSettings
     default_cam = SmksConnection(CameraAsset)
-
-    display_limits = flow.Param(30)
 
     # ingest = flow.Child(IngestAssets)
     add_task = flow.Child(AddAsset).ui(label="Add Asset")
@@ -967,7 +966,7 @@ class Assets(Tasks):
         except AttributeError:
             return
         if not ui.get('page_size'):
-            ui["page_size"] = self.display_limits.get()
+            ui["page_size"] = self.settings.display_limits.get()
         #   Was useful to expend the map for specific UserType
         # if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST):
         #    ui['expanded'] = True
