@@ -357,13 +357,13 @@ class SmksProject(SmksObject, FolderMixin):
         repo_path = os.path.dirname(smks_studio.__file__)
         repo_url = subprocess.check_output(
             ["git", "remote", "get-url", "origin"], cwd=repo_path, stderr=subprocess.STDOUT
-        )
+        ).decode()
         logger.info("Copy smks program for the project\nprogress:15")
 
         branch = subprocess.check_output(
             ["git", "rev-parse", "--symbolic-full-name", "@{upstream}"],
             cwd=repo_path, stderr=subprocess.STDOUT
-        )
+        ).decode()
         logger.info("Cleaning before init\nprogress:50")
 
         # clone repo
