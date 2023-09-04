@@ -323,21 +323,58 @@ class AnimAssemblyController(controller.KabaretAssemblyController):
 
 
 class CreateTexturePreviewAction(SmksAction):
-
+    """
+    #-----------------------------------------------------------------------
+    Updates:
+        V01 - only working for animation scene
+        V02 - detect the type of task scene
+    #-----------------------------------------------------------------------
+    """
+    work = flow.Parent(2)
     ICON = "image"
 
     def run(self, button):
-        import sys
-        from importlib import reload
+        import logging
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.shot.anim import AnimTask
+        from smks_studio.flow.burrow.project.asset.rig import RigTask
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
 
-        script_path = r"T:\TOOLZ\SCRIPT\Maya\MAYA_2022\create_textures_preview\script"
-        sys.path.append(script_path)
+        task = self.work.get_task()
+        count = 0
 
-        do_reload = "create_textures_preview_V02" in sys.modules
+        if type(task) is AnimTask:
+            # Detect all ref
+            list_references = maya_utils.cmds.ls(type="reference")
+            for reference in list_references:
+                if "RN" not in reference:
+                    continue
+                try:
+                    ref_filename = maya_utils.cmds.referenceQuery(reference, filename=True)
+                except Exception:
+                    continue
+                if ref_filename is not None:
+                    if "_CH_" not in ref_filename:
+                        continue
+                    list_reference_nodes = maya_utils.cmds.referenceQuery(reference, nodes=True)
+                    for ref_node in list_reference_nodes:
+                        try:
+                            if maya_utils.cmds.nodeType(ref_node) == "file":
+                                maya_utils.cmds.setAttr(ref_node + ".uvTileProxyQuality", 1)
+                                maya_utils.cmds.ogs(regenerateUVTilePreview=ref_node)
+                                count += 1
+                        except Exception:
+                            pass
 
-        import create_textures_preview_V02
-        if do_reload:
-            reload(create_textures_preview_V02)
+        elif type(task) is RigTask or type(task) is MayaShadingTask:
+            list_files = maya_utils.cmds.ls(type="file")
+            for file in list_files:
+                maya_utils.cmds.setAttr(file + ".uvTileProxyQuality", 1)
+                maya_utils.cmds.ogs(regenerateUVTilePreview=file)
+                count += 1
+
+        maya_utils.cmds.DisplayShadedAndTextured()
+        logging.getLogger("kabaret.smks_studio").info("{}: {} Textures Reloaded !".format(task, count))
 
 
 class ReloadAllGPUCacheAction(SmksAction):
@@ -345,17 +382,20 @@ class ReloadAllGPUCacheAction(SmksAction):
     ICON = "update"
 
     def run(self, button):
-        import sys
-        from importlib import reload
+        import logging
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
-        script_path = r"T:\TOOLZ\SCRIPT\Maya\MAYA_2022\reload_all_gpuCache\_script"
-        sys.path.append(script_path)
-
-        do_reload = "reload_all_gpuCache_V01" in sys.modules
-
-        import reload_all_gpuCache_V01
-        if do_reload:
-            reload(reload_all_gpuCache_V01)
+        gpu_cache_list = cmds.ls(type='gpuCache')
+        count = 0
+        for gpuCache in gpu_cache_list:
+            try:
+                maya_utils.cmds.gpuCache(gpuCache, e=True, refresh=True)
+            except Exception:
+                pass
+            else:
+                count += 1
+        logging.getLogger("kabaret.smks_studio").info("{} GPU Reloaded !".format(count))
 
 
 class BaseMayaContextTools(MayaWorkContext):
