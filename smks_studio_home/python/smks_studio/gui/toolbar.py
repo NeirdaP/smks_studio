@@ -49,7 +49,7 @@ class SmksSessionToolBar(SessionToolBar):
                            "}")
         self.launcher_dialog = None  # lazy init
         self.supa_notion_btn = QtWidgets.QPushButton(self)
-        self.bookstack_btn = QtWidgets.QPushButton(self)
+        self.supa_docs_btn = QtWidgets.QPushButton(self)
         self.supa_newsletter_btn = QtWidgets.QPushButton(self)
         self.supa_discord_btn = QtWidgets.QPushButton(self)
         self.supa_ticket_support_btn = QtWidgets.QPushButton(self)
@@ -70,7 +70,7 @@ class SmksSessionToolBar(SessionToolBar):
             self.message_btn,
             self.launcher_btn,
             self.supa_notion_btn,
-            self.bookstack_btn,
+            self.supa_docs_btn,
             self.supa_newsletter_btn,
             self.supa_ticket_support_btn,
             self.supa_discord_btn,
@@ -155,15 +155,15 @@ class SmksSessionToolBar(SessionToolBar):
 
         size = self.height() * 0.8
 
-        icon = resources.get_icon(('icons.flow', 'notion'))
+        icon = resources.get_icon(('icons.flow', 'supanotion'))
         self.supa_notion_btn.setIcon(icon)
         self.supa_notion_btn.clicked.connect(self.open_supa_notion)
         self.supa_notion_btn.setToolTip("Supa Notion")
 
-        icon = resources.get_icon(("icons.flow", "bookstack"))
-        self.bookstack_btn.setIcon(icon)
-        self.bookstack_btn.clicked.connect(self.open_bookstack)
-        self.bookstack_btn.setToolTip("Bookstack")
+        icon = resources.get_icon(("icons.flow", "supadocs"))
+        self.supa_docs_btn.setIcon(icon)
+        self.supa_docs_btn.clicked.connect(self.open_bookstack)
+        self.supa_docs_btn.setToolTip("Supa Docs")
 
         icon = resources.get_icon(('icons.gui', 'supamonks_letter'))
         self.supa_newsletter_btn.setIcon(icon)
