@@ -166,7 +166,6 @@ class MayaPreLightingWork(MayaWork):
     
     def ingest_actor_set_baked(self, product, worker):
         from smks_studio.flow.burrow.products.maya.baked import MayaSetActorAnimBaked
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         for set_alembic in product.set_alembics.mapped_items():
             if isinstance(set_alembic, MayaSetActorAnimBaked):
@@ -263,7 +262,7 @@ class MayaPreLightingWork(MayaWork):
         from smks_studio.flow.burrow.products.maya.baked import MayaSetActorGPUBaked
         actor_roots_dict = {}
         for asset_ref in product.assets.mapped_items():
-            render_actor = asset_ref.ref.get().get_render_actor()
+            proxy_actor = asset_ref.ref.get().get_proxy_actor()
             namespace = asset_ref.namespace.get()
             # make sure the namespace exist in the scene,
             # as giving a nested namespace to a reference does not work if it does not already exist
@@ -273,7 +272,7 @@ class MayaPreLightingWork(MayaWork):
             except RuntimeError:
                 # Namespace already exist
                 pass
-            maya_utils.add_reference(render_actor.get_direct_read_path(), namespace=namespace)
+            maya_utils.add_reference(proxy_actor.get_direct_read_path(), namespace=namespace)
             render_actor_roots = maya_utils.roots_of(
                 maya_utils.cmds.ls("{}:*".format(namespace), type="transform"), reference=False
             )

@@ -29,7 +29,7 @@ from .actors import ActorizationTask
 from .asset_task import AssetProductTask
 from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .ingest import IngestTask
-from .shading import BlenderShadingTask, MayaShadingTask, MayaRenderActor
+from .shading import BlenderShadingTask, MayaShadingTask, MayaRenderActor, MayaProxyActor
 from .mod import ModTask
 from .role import AssetRoleValue
 from .rig import RigTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
@@ -510,6 +510,10 @@ class Asset(EntityWithMontage):
     def get_render_actor(self):
         shading_task = self.get_task_of_type(MayaShadingTask, create=True)
         return shading_task.get_product_of_type(MayaRenderActor, create=True)
+
+    def get_proxy_actor(self):
+        shading_task = self.get_task_of_type(MayaShadingTask, create=True)
+        return shading_task.get_product_of_type(MayaProxyActor, create=True)
 
     def get_anim_actor(self):
         rig_task = self.get_task_of_type(RigTask)
