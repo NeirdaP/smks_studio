@@ -200,8 +200,9 @@ def check_uv_bounds_fnc(set_list):
                                 or int(v_array[index]) is not int(v_array[0]):
                             result.append(mesh)
                             break
-
-    return {"list of result": result,
+    result_unique = []
+    [result_unique.append(path) for path in result if path not in result_unique]
+    return {"list of result": result_unique,
             "valid log": "All UVs present in the set output are in UDIM bounds.",
             "type of error": State.WARNING}
 
