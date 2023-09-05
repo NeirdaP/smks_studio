@@ -322,6 +322,7 @@ class MayaProxyActor(MayaActor):
     """
     TYPENAME = "ActorProxy"
     products = flow.Parent()
+    asset = flow.Parent(4)
 
     @classmethod
     def type_name(cls):
@@ -356,7 +357,7 @@ class MayaProxyActor(MayaActor):
         arnold.load_mtoa()
 
         worker.set_progress(2, 5, "Import Cache {}".format(main_source))
-        arnold.import_ass_file(source_path, node_name="proxy")
+        arnold.import_ass_file(source_path, node_name="{}_proxy".format(self.asset.name()))
 
         worker.set_progress(3, 5, "Actorize Cache")
 

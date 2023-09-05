@@ -94,11 +94,8 @@ def import_ass_file(file_path, node_name):
     transform = cmds.listRelatives(node, parent=True)
     if transform:
         cmds.rename(transform[0], node_name)
-    print("AAAAAAAAAAAAAAAAAAAAAAAAa")
-    print(cmds.pluginInfo("mtoa.mll", q=True, loaded=True))
-    print(cmds.pluginInfo("mtoa.py", q=True, loaded=True))
-    print(cmds.ls())
     cmds.setAttr("{}.dso".format(node), file_path, type="string")
+    cmds.setAttr("{}.mode", 6)
 
 
 def load_mtoa():
