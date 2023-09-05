@@ -598,15 +598,15 @@ class CharTask(Asset):
     TYPENAME = ASSET_TYPE
 
 
-# class SetTask(Asset):
-#     ICON = "set"
-#
-#     ASSET_TYPE = 'Set'
-#     ASSET_SHORT_TYPE = 'ST'
-#     FOLDER = 'SETS'
-#     LONG_TYPE = 'Sets'
-#
-#     TYPENAME = ASSET_TYPE
+class SetTask(Asset):
+    ICON = "set"
+
+    ASSET_TYPE = 'Set'
+    ASSET_SHORT_TYPE = 'ST'
+    FOLDER = 'SETS'
+    LONG_TYPE = 'Sets'
+
+    TYPENAME = ASSET_TYPE
 #
 #     def casting_modified(self, items, type):
 #         refs = self._mng.refs()
