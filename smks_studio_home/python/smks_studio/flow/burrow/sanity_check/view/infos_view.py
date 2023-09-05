@@ -111,6 +111,8 @@ class RapportTabContentModel(QtWidgets.QWidget):
 
     def clickable(self, name):
         import maya.cmds as cmds
+        # Help to select with focus
+        cmds.outlinerEditor('outlinerPanel1', edit=True, showSelected=True)
         cmds.select(name)
 
     def clean(self):
