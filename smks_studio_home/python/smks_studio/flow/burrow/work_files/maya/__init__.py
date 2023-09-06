@@ -683,29 +683,6 @@ class MayaWork(Work):
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()
 
-    def get_sanity_check(self):
-        """
-        List of all sanity check
-        """
-        return ["Sets Output",
-                "Sets Output Content",
-                "Bake Output Content",
-                "Homonyms",
-                "Shapes Names",
-                "Root Group",
-                # "Hierarchy",
-                "Triangles",
-                "Ngons",
-                "Stars",
-                "Intermediate Shapes",
-                # "Ghost Shapes",
-                "UVs Exists",
-                "UVs Cross UDIM",
-                "Overlapping UV",
-                # "Controllers",
-                "Rotate Order",
-                "Reference Mod"]
-
     def mandatory_sets(self):
         """
         Return mandatory set name

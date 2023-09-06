@@ -455,23 +455,6 @@ class MayaModWork(MayaWork):
     def get_valid_versions(self):
         return self.file.get_valid_versions()
 
-    def get_sanity_check(self):
-        """
-        List of all sanity check for Mod
-        """
-        return ["Sets Output",
-                "Sets Output Content",
-                "Homonyms",
-                "Shapes Names",
-                "Triangles",
-                "N-Gons",
-                "Stars",
-                "Intermediate Shapes",
-                # "Ghost Shapes",
-                "UVs Exists",
-                "UVs Cross UDIM",
-                "Overlapping UV"]
-
     def mandatory_sets(self):
         """
         Return mandatory set name for Mod

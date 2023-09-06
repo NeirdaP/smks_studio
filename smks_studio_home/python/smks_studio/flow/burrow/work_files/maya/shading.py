@@ -212,16 +212,6 @@ class MayaShadingWork(MayaWork):
             next_action = self._maya_context.create_turn.oid()
         return dict(next_action=next_action)
 
-    def get_sanity_check(self):
-        """
-        List of all sanity check for Shadding
-        """
-        return ["Sets Output",
-                "Sets Output Content",
-                "Homonyms",
-                "Root Group",
-                "Reference Mod"]
-
     def mandatory_sets(self):
         """
         Return mandatory set name for Shading

@@ -107,20 +107,6 @@ class MayaRigWork(MayaWork):
         group = ("rig_root_grp", "msh_grp")
         return maya_utils.make_transforms("|".join(group))
 
-    def get_sanity_check(self):
-        """
-        List of all sanity check for Rig
-        """
-        return ["Sets Output",
-                "Sets Output Content",
-                "Bake Output Content",
-                "Root Group",
-                "Homonyms",
-                # "Hierarchy",
-                # "Controllers",
-                "Rotate Order",
-                "Reference Mod"]
-
     def mandatory_sets(self):
         """
         Return mandatory set name for Rig
