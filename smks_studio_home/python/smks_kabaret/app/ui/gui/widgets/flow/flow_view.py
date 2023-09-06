@@ -11,6 +11,7 @@ from kabaret import flow
 from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView, FlowPage, NavigationBar, CustomPageHost, FlowDialogView
 from kabaret.app.ui.gui.widgets.flow.navigator import Navigator
 
+from smks_kabaret.flow import HelpAction
 
 from .flow_form import (
     SmksFlowForm
@@ -232,6 +233,8 @@ class DialogForm(SmksFlowForm):
 
 class SmksDialogPage(SmksFlowPage):
 
+    help__ = flow.Child(HelpAction).ui(label="Help")
+
     def __init__(self, parent, view, start_oid, root_oid):
         super(FlowPage, self).__init__(parent)
 
@@ -281,7 +284,15 @@ class SmksDialogPage(SmksFlowPage):
         lo.setContentsMargins(20, 15, 10, 10)
         lo.setSpacing(0)
 
-        lo.addWidget(self.message_label)
+        info = QtWidgets.QHBoxLayout()
+        info.addWidget(self.message_label)
+        info.addSpacerItem(QtWidgets.QSpacerItem(30, 0, hData=QtWidgets.QSizePolicy.MinimumExpanding))
+        self.help_button = QtWidgets.QPushButton("?")
+        self.help_button.setFixedSize(QtCore.QSize(40, 30))
+        self.help_button.clicked.connect(self.execute_help)
+        info.addWidget(self.help_button)
+
+        lo.addLayout(info)
         lo.addSpacerItem(QtWidgets.QSpacerItem(0, 30, hData=QtWidgets.QSizePolicy.MinimumExpanding))
         lo.addWidget(self.form)
         lo.addWidget(self.custom_page_host)
@@ -420,6 +431,10 @@ class SmksDialogPage(SmksFlowPage):
 
         self.update_content()
 
+    def execute_help(self):
+        oid = self.current_oid()
+        result = self.session.cmds.Flow.call(oid+"/help__", "run", [""], dict())
+
     def update_content(self):
         from kabaret.app import resources as kabaret_resources
         oid = self.current_oid()
@@ -430,6 +445,9 @@ class SmksDialogPage(SmksFlowPage):
             if w:
                 w.setParent(None)
                 w.deleteLater()
+
+        if not self.session.cmds.Flow.call(oid+"/help__", "allow_context", [""], dict()):
+            self.help_button.setVisible(False)
 
         self.buttons.layout().addStretch(5)
         for button in self._actions_buttons:
@@ -596,6 +614,8 @@ class SmksDialogView(FlowDialogView):
         super(FlowDialogView, self).__init__(session, view_id, parent_widget)
         self._scripted_move = True  # for auto reposition
         self._position = QtCore.QPoint()
+
+        self.setWindowFlag(QtCore.Qt.WindowContextHelpButtonHint, False)
 
         self.setWindowTitle(root_oid.rsplit('/', 1)[-1])
         self.setLayout(QtWidgets.QVBoxLayout())

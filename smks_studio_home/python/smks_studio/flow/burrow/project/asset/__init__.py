@@ -858,6 +858,7 @@ class IngestAssets(SmksAction):
 
 
 class AddAsset(AddTask):
+    HELP_LINK = ("https://supadocs.supamonks.com/books/burrow/page/creation-dassets")
     _asset = flow.Parent()
     task_name = flow.Param("", TaskName)
     pack = flow.Param("", PackValue).ui(tooltip="Define specific pack for this asset, \n"
