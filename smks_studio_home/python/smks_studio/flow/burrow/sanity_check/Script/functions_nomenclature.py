@@ -42,7 +42,7 @@ def homonyms_fnc(set_list):
     all_transforms = dict()
     for child in children:
         if cmds.objectType(child, isType='transform'):
-            all_transforms[child] = child.split("|")[-1]
+            all_transforms[child] = child.split("|")[-1].split(":")[-1]
 
     all_unique_name = list(set(all_transforms.values()))
 
@@ -50,14 +50,20 @@ def homonyms_fnc(set_list):
     for item in all_unique_name:
         # List all path(=key) with the same name(=value)
         result = [path for (path, name) in all_transforms.items() if name == item]
+
         if len(result) > 1:
             dict_result[item] = result
 
     if len(dict_result) == 0:
         return SanityCheckResult(State.VALID, "There is no homonym in the set output.", [])
     else:
+        result = []
+        for items in dict_result.values():
+            for item in items:
+                result.append(item)
+        print(result)
         result_log = "List of similar object name in the mandatory set :\n"
-        return SanityCheckResult(State.BLOCKING, result_log, dict_result)
+        return SanityCheckResult(State.BLOCKING, result_log, result)
 
 
 @decorator

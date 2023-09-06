@@ -266,10 +266,8 @@ class SetList:
             if self.is_already_exist(name):
                 cmds.delete(name)
             self.create_root()
-            neo_set = pm.sets(name=name, empty=True)
+            neo_set = pm.sets(elem_list, name=name)
             pm.sets(self.root_set_name, add=name)
-            for elem in elem_list:
-                neo_set.add(elem)
             return True
         else:
             return False
