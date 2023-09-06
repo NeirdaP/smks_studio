@@ -225,6 +225,13 @@ class ArnoldEnvironment(PluginEnvironment):
 
         arnold_dir = self.get_arnold_dir(maya_version)
 
+        if not arnold_dir or not os.path.isdir(arnold_dir):
+            maya.utils.executeDeferred(
+                "import maya.cmds as cmds\n"
+                "cmds.confirmDialog(title='Confirm', icon='warning',"
+                "message='/!\\\\ Arnold is not available at {}/!\\\\')".format(arnold_dir)
+            )
+
         def get_arnold_path(arnold_filename):
             path = os.path.join(arnold_dir, arnold_filename)
             if not os.path.exists(path):

@@ -214,7 +214,7 @@ class Environment(flow.Object):
     DEFAULT_VERSION = ""
     DEFAULT_INSTALL_PATH = ""
 
-    version = CustomizableParam("")
+    version = CustomizableParam("")  # type: "smks_kabaret.values.user_value.CustomizableValue"
     make_default = flow.Child(MakeDefaultAction).ui(hidden=True)
     is_default = flow.Param(False).ui(editor='bool', editable=False)
     install_path = flow.Computed()
@@ -331,7 +331,8 @@ class Environment(flow.Object):
         if install_path is None:
             if self.DEFAULT_INSTALL_PATH:
                 return self.DEFAULT_INSTALL_PATH
-            raise RuntimeError('Could not find installation path of %s' % self.oid())
+            raise RuntimeError('The application %s is not installed, '
+                               '<b>Please Contact the IT department</b>' % self.executable_name())
         return install_path
 
     @classmethod
@@ -356,8 +357,11 @@ class Environment(flow.Object):
             pass
         else:
             return exe
-        raise RuntimeError("Cannot find {} executable".format(
-            self.__class__.__name__.replace("Environment", ""))
+        raise RuntimeError(
+            'The application {} (version: {}) is not installed, '
+            '<b>Please Contact the IT department</b>'.format(
+                self.executable_name(), self.get_value(self.version)
+            )
         )
 
     def get_env(self, context, for_rendering=False, base_environment=None):
@@ -614,7 +618,7 @@ class AbstractEnvironment(object):
                 install_path = path
                 break
         if install_path is None:
-            raise RuntimeError('Could not find installation path of %s' % self.oid())
+            raise RuntimeError('Could not find installation path of %s' % self.executable_name())
         return install_path
 
     @classmethod

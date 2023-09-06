@@ -81,6 +81,32 @@ def temporary_context():
             raise e
 
 
+@contextlib.contextmanager
+def undoable():
+    """
+    Makes all instructions within the context (in the "with" instruction) undoable, if 
+    a undo is performed after that, all these instructions will be cancelled
+    """
+    cmds.undoInfo(openChunk=True)
+    try:
+        yield
+    finally:
+        cmds.undoInfo(closeChunk=True)
+
+
+@contextlib.contextmanager
+def not_undoable():
+    """
+    Makes all instructions within the context (in the "with" instruction) not undoable
+    these instructions cannot be undo
+    """
+    cmds.undoInfo(stateWithoutFlush=False)
+    try:
+        yield
+    finally:
+        cmds.undoInfo(stateWithoutFlush=True)
+
+
 def remove_transforms(objects):
     for object in objects:
         for attr in AXES_TRANSFORM_ATTRS:
@@ -1899,7 +1925,7 @@ def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload
                 cmds.lockNode(root, lock=False)
                 cmds.parent(root, parent)
                 cmds.lockNode(root, lock=locked)
-            except RuntimeError:
+            except (RuntimeError, ValueError):
                 pass
     return cmds.referenceQuery(node, nodes=True, dagPath=True)
 

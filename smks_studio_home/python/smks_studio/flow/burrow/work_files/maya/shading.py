@@ -6,7 +6,7 @@ from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import (
     AddToRenderActorAction, RemoveFromRenderActorAction, SanityChecksShadingAction, AddToBifrostOutputAction,
-    RemoveFromBifrostOutputAction, UpdateInputsAction, ShapeRenamer,
+    RemoveFromBifrostOutputAction, UpdateInputsAction, ShapeRenamer, ExportToPainterAction,
     AnimShaderMaker
 )
 from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
@@ -20,6 +20,9 @@ class MayaShadingContext(MayaRenderContext):
         remove_from_render_actor = flow.Child(RemoveFromRenderActorAction)
         add_to_bifrost_output = flow.Child(AddToBifrostOutputAction)
         remove_from_bifrost_output = flow.Child(RemoveFromBifrostOutputAction)
+
+    with flow.group("Surfacing"):
+        export_to_painter = flow.Child(ExportToPainterAction)
 
     with flow.group("Turn"):
         create_turn = flow.Child(CreateTurnAction)  # type: CreateTurnAction
@@ -221,7 +224,7 @@ class MayaShadingWork(MayaWork):
             next_action = self._maya_context.create_turn.oid()
         return dict(next_action=next_action)
 
-    def get_sanity_check(self):
+    def get_sanity_checks(self):
         """
         List of all sanity check for Shadding
         """

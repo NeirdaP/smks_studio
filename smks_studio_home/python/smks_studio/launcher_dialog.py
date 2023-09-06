@@ -163,12 +163,16 @@ class LauncherDialog(QtWidgets.QDialog):
                 group_box.setTitle(group)
                 group_layout = FlowLayout()
                 group_layout.setSpacing(4)
-                group_layout.setContentsMargins(8,4,8,8)
+                group_layout.setContentsMargins(8, 4, 8, 8)
                 group_box.setLayout(group_layout)
 
                 main_layout.addWidget(group_box)
                 for action_info in actions:
                     ui_info = action_info.get('ui', {})
+
+                    if ui_info.get("hidden") is True:
+                        continue
+
                     enabled = ui_info.get('enabled', True)
                     icon_name = ui_info.get('icon') or action_info.get('action_icon') or 'action'
                     if isinstance(icon_name, six.string_types):

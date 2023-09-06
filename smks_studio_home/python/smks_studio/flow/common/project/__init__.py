@@ -142,6 +142,9 @@ class RemoveProject(SmksAction):
     hard_delete = flow.BoolParam(False).ui(
         tooltip="Clear physical folders, NOT IMPLEMENTED !", editable=False
     )
+    clean_db = flow.BoolParam(False).ui(
+        tooltip="Clear Redis DB"
+    )
 
     def get_buttons(self):
         self.DEFAULT_MESSAGE = RemoveProject.DEFAULT_MESSAGE.format(self._project.name())
@@ -154,7 +157,7 @@ class RemoveProject(SmksAction):
             raise NotImplementedError("Hard Delete not implemented")
         flow_actor = self.root().session().get_actor(Flow.__name__)
         project = self.root().project()
-        flow_actor.remove_project(project.name())
+        flow_actor.remove_project(project.name(), clean_db=self.clean_db.get())
         return self.get_result(goto=flow_actor.home_oid())
 
 
@@ -252,13 +255,6 @@ class SmksProject(SmksObject, FolderMixin):
     def get_default_settings(self):
         raise NotImplementedError()
 
-    def _destroy(self):
-        """
-        Cancel default destroy behavior, too dangerous for a Project level
-        :return:
-        """
-        return
-
     def get_object_monkey_patch(self, object):
         override = self.monkey_patch.overrides.get_override(object.__class__)
         if override:
@@ -354,23 +350,30 @@ class SmksProject(SmksObject, FolderMixin):
         import smks_studio
 
         logger = logging.getLogger("kabaret.smks_studio.project")
+        subprocess.call(
+            ["git", "--version"]
+        )
 
         repo_path = os.path.dirname(smks_studio.__file__)
-        repo_url = subprocess.check_output(["git", "remote", "get-url", "origin"], cwd=repo_path)
+        repo_url = subprocess.check_output(
+            ["git", "remote", "get-url", "origin"], cwd=repo_path, stderr=subprocess.STDOUT
+        ).decode().strip(" \n")
         logger.info("Copy smks program for the project\nprogress:15")
 
         branch = subprocess.check_output(
             ["git", "rev-parse", "--symbolic-full-name", "@{upstream}"],
-            cwd=repo_path
-        )
+            cwd=repo_path, stderr=subprocess.STDOUT
+        ).decode().strip(" \n")
         logger.info("Cleaning before init\nprogress:50")
 
         # clone repo
         # we do not copy the folder, because if a dev run the init_folders, it
         # will copy some shitty stuff and may be heavy for nothing
-        repo_url = repo_url.decode().strip().replace("gitlab", "supamonks:supamonk09,@gitlab")
-        repo_url = repo_url.replace("supa-git", "supamonks:supamonk09,@supa-git")
-        branch = branch.decode().rsplit('/', 1)[-1].strip()
+        if "supamonks" not in repo_url:
+            repo_url = repo_url.strip().replace("gitlab", "supamonks:supamonk09,@gitlab")
+            repo_url = repo_url.replace("supa-git", "supamonks:supamonk09,@supa-git")
+
+        branch = branch.rsplit('/', 1)[-1]
         new_repo_path = os.path.join(self.get_system_path(), "smks_studio")
 
         attempt = 0
@@ -393,7 +396,8 @@ class SmksProject(SmksObject, FolderMixin):
 
         logger.info("Download smks code\nprogress:60")
         subprocess.check_output(
-            ["git", "clone", repo_url, "--branch", branch, new_repo_path]
+            ["git", "clone", repo_url, "--branch", branch, new_repo_path],
+            stderr=subprocess.STDOUT
         )
 
         logger.info("Update configuration\nprogress:75")
@@ -439,9 +443,11 @@ class SmksProject(SmksObject, FolderMixin):
         try:
             self.clone_smks_repo()
         except subprocess.CalledProcessError as e:
-            logger.warning("Cannot copy smks program: {} {}".format(
-                e.stdout, e.stderr
-            ))
+            import traceback
+            traceback.print_exc()
+            logger.warning("Cannot copy smks program: {}".format(
+                e.stdout
+            ), extra=dict(errors=[e]))
 
         logger.info("Copy smks program for the project\nprogress:100")
         logging.getLogger("kabaret.smks_studio.burrow").info("Project initialization completed")

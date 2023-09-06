@@ -3,15 +3,18 @@
 # """
 
 import importlib
+import os
 
 import kabaret.flow as flow
+from smks_kabaret.values.choices import SmksMultiChoice
 
 from smks_studio.flow.common.action.in_dcc_actions import SupaSaveClientAction
+from smks_studio.flow.common.file.versioning import VersionChoice
 from smks_studio.utils.python import get_call_script
 
 from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
     ShadersList, ImagesList, ImportFileAction
-from smks_kabaret.flow import SmksRelative, SmksObject
+from smks_kabaret.flow import SmksRelative, SmksObject, SmksAction
 
 
 def nuke_supa_save(publish_action, publish_message_value, also_validate):
@@ -38,12 +41,8 @@ def nuke_supa_save(publish_action, publish_message_value, also_validate):
     return publish_action.run('Publish')
 
 
-class NukeToolActionScript(flow.Action):
-
+class NukeToolActionScript(SmksAction):
     _comp = flow.Parent(2)
-
-    def needs_dialog(self):
-        return False
 
 
 class SupaSaveAction(SupaSaveClientAction):
@@ -259,13 +258,132 @@ class NukeLibraryView(LibraryView):
         return [cat for cat in categories if cat['id'] not in (ModelsList.CATEGORY, ShadersList.CATEGORY)]
 
 
-class NukeContextTools(SmksObject):
+class ShowReadManagerAction(NukeToolActionScript):
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.nuke import read_manager
+        read_manager.show_panel()
+
+
+class NukeWriteNodesChoices(SmksMultiChoice):
+    """
+    List of Write nodes to render
+    """
+    STRICT_CHOICES = False
+    _work = flow.Parent(3)
+
+    def __init__(self, *args, **kwargs):
+        super(NukeWriteNodesChoices, self).__init__(*args, **kwargs)
+        self._choices = []
+
+    def reset(self):
+        self.set([])
+
+    def get_comp_scene(self):
+        try:
+            return self._work.file
+        except AttributeError:
+            raise NotImplementedError()
+
+    def update_choices_from_scene(self):
+        script = self.get_comp_scene().get_direct_read_path()
+        if os.path.isfile(script):
+            with open(script, 'r') as fh:
+                lines = fh.readlines()
+            names = []
+            store = False
+            for line in lines:
+                stripped = line.strip()
+                if stripped.startswith('Write {'):
+                    store = True
+                    continue
+                if stripped.startswith('name '):
+                    if store:
+                        names.append(stripped.split(' ', 1)[-1].strip())
+                    store = False
+            self._choices = names
+        else:
+            self._choices = []
+        self.touch()
+
+    def unfiltered_choices(self):
+        try:
+            import nuke
+        except ImportError:
+            if not self._choices:
+                self.update_choices_from_scene()
+            choices = self._choices
+        else:
+            choices = [node.name() for node in nuke.allNodes("Write")]
+        return choices
+
+
+class CompVersionChoice(VersionChoice):
+    _comp = flow.Parent(3)
+
+    def get_versionable(self):
+        return self._comp.script
+
+
+class NukeLocalRenderFromNukeGUIAction(SmksAction):
+    """
+    Create a new version of the render folder and render all frames in this nuke instance.
+    You can choose the Write nodes to render. It will publish the nuke file before
+    rendering if possible.
+    """
+
+    _comp = flow.Parent(2)
+
+    validate_scene = flow.BoolParam(True)  # type: flow.values.BoolValue
+
+    nodes = flow.Param([], NukeWriteNodesChoices)  # type: NukeWriteNodesChoices
+    version = flow.Param(CompVersionChoice.get_default_value(), CompVersionChoice)  # type: CompVersionChoice
+
+    DEFAULT_MESSAGE = "Create or use a version of the render folder and render " \
+                      "all frames in this nuke instance. It will publish" \
+                      "the nuke script too."
+
+    OK = "Render"
+
+    def get_buttons(self):
+        if not self.nodes.get():
+            self.nodes.set(self.nodes.unfiltered_choices())
+        return super(NukeLocalRenderFromNukeGUIAction, self).get_buttons()
+
+    def run(self, button):
+        import nuke
+        if button == self.CANCEL:
+            return
+
+        script_object = self._comp.script  # type: NukeScript
+
+        if nuke.root().modified():
+            nuke.scriptSave()
+
+        # Set the version on the files we render:
+        if script_object.can_publish()[0]:
+            script_object.do_publish("Publish before rendering", self.validate_scene.get())
+
+        start, end = self._comp.get_shot().get_montage().get_range()
+
+        script_object.render_local(
+            self._comp.layers, self.nodes.get(), start, end, self.version.get_version()
+        )
+
+
+class NukeContextTools(flow.Object):
     _work = flow.Parent()
     _task = flow.Parent(4)
 
     library = flow.Child(NukeLibraryView).ui(hidden=True)
     open_library = flow.Child(OpenLibraryBrowserAction)
     supa_save = flow.Child(SupaSaveAction)
+    read_manager = flow.Child(ShowReadManagerAction)
+    local_render = flow.Child(NukeLocalRenderFromNukeGUIAction)\
+        .ui(label="Local Render...")  # type: NukeLocalRenderFromNukeGUIAction
 
     def get_library(self):
         return self.library

@@ -15,7 +15,8 @@ from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import (
     AddToModOutputAction, RemoveFromModOutputAction, SanityChecksModAction,
-    AddSubstanceOutputAction, ShapeRenamer, RemoveFromSetAction, AddToSelectionSetAction
+    AddSubstanceOutputAction, ShapeRenamer, RemoveFromSetAction, AddToSelectionSetAction,
+    ExportToPainterAction
 )
 
 from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, \
@@ -449,6 +450,7 @@ class RemoveFromModFacialOutputAction(RemoveFromSetAction):
 
 
 class MayaModContext(MayaWorkContext):
+    export_to_painter = flow.Child(ExportToPainterAction)
 
     with flow.group("Outputs"):
         add_to_mod_output = flow.Child(AddToModOutputAction)
@@ -511,22 +513,24 @@ class MayaModWork(MayaWork):
     def get_valid_versions(self):
         return self.file.get_valid_versions()
 
-    def get_sanity_check(self):
+    def get_sanity_checks(self):
         """
         List of all sanity check for Mod
         """
-        return ["Sets Output",
-                "Sets Output Content",
-                "Homonyms",
-                "Shapes Names",
-                "Triangles",
-                "N-Gons",
-                "Stars",
-                "Intermediate Shapes",
-                # "Ghost Shapes",
-                "UVs Exists",
-                "UVs Cross UDIM",
-                "Overlapping UV"]
+        return [
+            "Sets Output",
+            "Sets Output Content",
+            "Homonyms",
+            "Shapes Names",
+            "Triangles",
+            "N-Gons",
+            "Stars",
+            "Intermediate Shapes",
+            # "Ghost Shapes",
+            "UVs Exists",
+            "UVs Cross UDIM",
+            "Overlapping UV"
+        ]
 
     def mandatory_sets(self):
         """

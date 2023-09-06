@@ -239,7 +239,6 @@ class Sequence(Entity):
 
     HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/sequence-creation"
 
-    connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
     film = flow.Parent(2).ui(hidden=True)
     sequence = flow.Param("").ui(hidden=True)
     shot = flow.Param("").ui(hidden=True)
@@ -258,8 +257,9 @@ class Sequence(Entity):
         remove_sequence = flow.Child(RemoveThisSequenceAction).ui(hidden=True)
 
     with flow.group("Prod Tracker"):
+        connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
         open_prod_tracker = flow.Child(OpenProdTracker).ui(hidden=True)
-        sync_from_prod_tracker = flow.Child(SyncSequenceFromProdTracker)
+        # sync_from_prod_tracker = flow.Child(SyncSequenceFromProdTracker)
 
     with flow.group("Pipe Stuff"):
         make_maya_cameras = flow.Child(MakeMayaCamerasJobs)
@@ -452,6 +452,11 @@ class Sequence(Entity):
         for task in self.tasks.mapped_items():
             task.connect_to_prod_tracker()
 
+    def unit_test(self):
+        self.shots.add_task.task_name.set("SH0010")
+        self.shots.add_task.connect_to_prod_tracker.set(False)
+        self.shots.add_task.run(self.shots.add_task.OK)
+
 
 class CreateSequenceAction(SmksAction):
     ICON = 'add'
@@ -536,3 +541,4 @@ class Sequences(SmksMap, FolderMixin):
 
     def get_film(self):
         return self.film
+
