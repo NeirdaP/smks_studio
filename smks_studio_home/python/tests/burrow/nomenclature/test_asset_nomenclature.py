@@ -11,7 +11,6 @@ from smks_studio.flow.burrow.project.asset import (
     MattePaintingTask,
     FXAssetTask,
     CharTask,
-    SetTask,
     CameraAsset,
 )
 from smks_studio.flow.common.task.product_task import ProductTask
@@ -26,7 +25,6 @@ ASSET_TYPES = [
     MattePaintingTask,
     FXAssetTask,
     CharTask,
-    SetTask,
     CameraAsset,
 ]
 

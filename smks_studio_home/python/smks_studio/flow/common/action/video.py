@@ -471,7 +471,7 @@ class ConvertVideo(object):
                                    stderr=subprocess.PIPE)
         output = process.communicate()
         output = (output[0].decode('latin-1'), output[1].decode('latin-1'))
-        match = re.search("Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
+        match = re.search(r"Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
         if match:
             result["hours"] = match.group(1)
             result["minutes"] = match.group(2)
@@ -479,7 +479,7 @@ class ConvertVideo(object):
             result["mseconds"] = match.group(4)
         match = re.search("Video:(.| )+\n", output[1])
         if match:
-            match = re.search("(\d+)x(\d+),", match.group())
+            match = re.search(r"(\d+)x(\d+),", match.group())
             if match:
                 result["width"] = match.group(1)
                 result["height"] = match.group(2)
@@ -1788,6 +1788,7 @@ class ConvertVideoAction(EditAction):
 
         duration = None
         frame_rate = self.parameters.get_parameters()['frame_rate']
+        output_file = ""
 
         while True:
             line = popen.stdout.readline()
@@ -1803,8 +1804,12 @@ class ConvertVideoAction(EditAction):
                 frame = re.findall('\d+', line)
                 logger.info("Conversion in progress...\nprogress:%s" % (int(frame[0]) / (duration * frame_rate) * 100))
 
+            if line.startswith('Output #0'):
+                output_file = line.split(' ')[4].strip(':\'')
+
         popen.wait()
         logger.info("Conversion in progress...\nprogress:100")
+        logger.info("Conversion done!\nGenerated file: {}".format(output_file))
 
     def run(self, button):
         import subprocess

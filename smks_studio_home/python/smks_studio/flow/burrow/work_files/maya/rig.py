@@ -119,7 +119,7 @@ class MayaRigWork(MayaWork):
         group = ("rig_root_grp", "msh_grp")
         return maya_utils.make_transforms("|".join(group))
 
-    def get_sanity_check(self):
+    def get_sanity_checks(self):
         """
         List of all sanity check for Rig
         """

@@ -229,9 +229,8 @@ class CastingItem(SmksObject):
 
     def sub_casting_modified(self, items, type):
         if type == 'add':
-            from ..asset import SetTask
             casted = self.casted.get()
-            enabled = isinstance(casted, SetTask)
+            enabled = False
             existing = dict((name, None) for name in self._casting.mapped_names())
 
             to_cast = []
@@ -277,8 +276,6 @@ class CastingItem(SmksObject):
             self._casting.touch()
 
     def import_pending_update(self):
-        from ..asset import SetTask
-
         pending_update = self.pending_update.get()
         self.pending_update.set(dict())
 
@@ -290,7 +287,7 @@ class CastingItem(SmksObject):
         for update_type, asset_name, cast_id in pending_update.values():
             if update_type == 'add':
                 casted = self.casted.get()
-                enabled = isinstance(casted, SetTask)
+                enabled = False
                 asset = assets.get_mapped(asset_name)
                 new_item = self._casting.add_asset(asset, cast_id,
                                                  origin="%s Casting" % self.name(),
@@ -310,10 +307,9 @@ class CastingItem(SmksObject):
         self.import_sub_casting()
 
     def import_sub_casting(self, only_missing=True):
-        from ..asset import SetTask
         casted = self.casted.get()
 
-        enabled = isinstance(casted, SetTask)
+        enabled = False
 
         sub_casting = casted.casting.mapped_names()
 
@@ -352,22 +348,10 @@ class AddSetAndContentToCasting(flow.ConnectAction):
     _casting = flow.Parent()
 
     def accept_label(self, objects, urls):
-        from ..asset import SetTask
-        dropable_objects = [o for o in objects if isinstance(o, SetTask)]
-        if not dropable_objects:
-            return None
-        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
-        return 'Add %s with its content to %s' % (', '.join(labels), self._casting._mng.parent.name())
+        return False
 
     def run(self, objects, urls):
-        from ..asset import SetTask
-
-        for o in objects:
-            if not o.oid().startswith(self._casting.oid()):
-                if isinstance(o, SetTask):
-                    o_item = self._casting.add_asset(o, origin='User (%s)' % getpass.getuser())
-                    o_item.import_sub_casting()
-        self._casting.touch()
+        return
 
 
 class UpdateSetContentInCasting(flow.ConnectAction):
@@ -375,15 +359,7 @@ class UpdateSetContentInCasting(flow.ConnectAction):
     _casting = flow.Parent()
 
     def get_existing_sets(self, objects):
-        from ..asset import SetTask
-        sets = [o for o in objects if isinstance(o, SetTask)]
         dropable_objects = []
-        mapped_names = self._casting.mapped_names()
-
-        for set in sets:
-            if not set.oid().startswith(self._casting.oid()):
-                if any(item for item in mapped_names if item.startswith(set.name())):
-                    dropable_objects.append(set)
         return dropable_objects
 
     def accept_label(self, objects, urls):

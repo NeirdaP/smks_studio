@@ -276,8 +276,8 @@ class ServerSettings(SmksObject):
 
     ICON = "local_mode"
 
-    write_server_path = flow.Param("//HV01/FX_Cache")
-    read_server_path = flow.Param("//HV01/FX_Cache")
+    write_server_path = flow.Param("M:/FX_Cache")
+    read_server_path = flow.Param("M:/FX_Cache")
 
     def get_write_server_path(self):
         return os.path.normpath(self.write_server_path.get())
@@ -332,7 +332,7 @@ class ConnectToProdTrackerAction(SmksAction):
 
         prod_tracker = self.root().project().production_tracker_client()
 
-        ui["hidden"] = True
+        # ui["hidden"] = True
         ui["icon"] = prod_tracker.ICON
 
         if self._parent.is_connected():
