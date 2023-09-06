@@ -139,6 +139,7 @@ class SplitJobs(SingleRunningJobs):
 class SplitGroup(SmksObject):
 
     _sequence = flow.Parent()
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/edit-shot"
     ICON = 'job'
 
     bake_task = flow.Parent()

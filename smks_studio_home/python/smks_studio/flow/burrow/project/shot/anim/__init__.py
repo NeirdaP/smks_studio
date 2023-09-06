@@ -62,6 +62,7 @@ class SendBlastToProdTrackerValue(SendToProdTrackerValue):
 
 
 class BaseAnimTask(ShotProductTask):
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/task-animation"
     TYPENAME = 'Animation'
     TASK_SHORT_TYPE = "ANM"
     DEFAULT_ENV = "Anim"

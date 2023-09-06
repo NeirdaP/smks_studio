@@ -48,6 +48,7 @@ class TexturingTaskTracker(TaskTracker):
 
 
 class TexturingTask(AssetProductTask):
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/task-texturing"
     TYPENAME = 'Texturing'
     TASK_SHORT_TYPE = 'TEX'
     ICON = 'shad'

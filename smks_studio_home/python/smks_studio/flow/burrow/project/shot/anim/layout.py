@@ -20,6 +20,7 @@ from smks_studio.flow.common.task.status import TaskTracker
 
 
 class ShowKabaretEditShotAction(SmksAction):
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/edit-shot"
     ICON = 'edit_shot'
 
     _task = flow.Parent()
@@ -229,6 +230,7 @@ class LayoutTaskTracker(TaskTracker):
 
 
 class LayoutTask(BaseAnimTask):
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/task-de-layout-creation"
     TYPENAME = 'Layout'
     TASK_SHORT_TYPE = "LYT"
 

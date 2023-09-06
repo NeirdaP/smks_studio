@@ -60,6 +60,8 @@ class IngestAction(ActionMirror):
 
 
 class AssetTasks(Tasks):
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/chapter/assets-tasks"
+
     _asset = flow.Parent()
     TASK_COLORS = {
         ModTask.TYPENAME: (133, 66, 66, 255),
@@ -217,6 +219,7 @@ class Asset(EntityWithMontage):
      * :py:class:`smks_studio.flow.burrow.project.asset.surfacing.TexturingTask`
     """
 
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/chapter/assets-tasks"
     ICON = "asset"
 
     TASKS_ORDER = {
@@ -581,6 +584,7 @@ class CharTask(Asset):
 
 
 class SetTask(Asset):
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/chapter/sets-decors"
     ICON = "set"
 
     ASSET_TYPE = 'Set'
@@ -614,6 +618,7 @@ class SetTask(Asset):
 
 
 class CameraAsset(Asset):
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/creation-dun-asset-de-camera"
     ICON = "camera"
     ASSET_TYPE = 'Cam'
     ASSET_SHORT_TYPE = 'CM'
@@ -881,6 +886,7 @@ class AddAsset(AddTask):
 
 
 class Assets(Tasks):
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/creation-dassets"
     ICON = 'bank'
     TYPENAME = "Bank Production"
 

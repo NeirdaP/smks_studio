@@ -47,7 +47,7 @@ class CompTask(ShotDispatcherTask):
     TYPENAME = 'Compositing'
     TASK_SHORT_TYPE = "CMP"
     ICON = 'compo'
-    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/compositing"
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/task-compositing"
     task_tracker = indexed_relation(flow.Child(CompTaskTracker), 1)
 
     write_nodes = flow.Param(dict()).ui(editable=False).ui(hidden=True)

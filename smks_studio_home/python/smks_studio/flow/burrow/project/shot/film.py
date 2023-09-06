@@ -204,6 +204,7 @@ class FilmSettings(Settings):
 
 class Film(SmksObject, FolderMixin):
 
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/film-creation"
     ICON = 'sequence'
     FOLDER = ''
     project = flow.Parent(2)
@@ -417,6 +418,7 @@ class ChangeFilmTypeAction(flow.Action):
 
 class Films(SmksMap, FolderMixin):
 
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/film-creation"
     ICON = 'sequence'
     FOLDER = 'FILMS'
     project = flow.Parent()

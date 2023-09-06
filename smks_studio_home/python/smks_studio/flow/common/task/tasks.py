@@ -63,6 +63,7 @@ class TaskName(flow.values.Value):
 
 
 class AddTask(SmksAction):
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/creation-de-tasks-dans-les-assets"
     ICON = 'add'
     _tasks = flow.Parent()
 
@@ -478,6 +479,8 @@ tr:nth-child(odd) { background: #b8d1f3; }
 
 
 class Tasks(SmksMap, FolderMixin):
+
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/chapter/assets-tasks"
 
     _parent = flow.Parent()
     _tasks_group = flow.Parent()

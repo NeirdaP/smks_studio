@@ -83,6 +83,7 @@ class MayaSceneAov(MayaScene):
 
 
 class MayaAov(CommonResourceJsonFile):
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/aov-library"
     ICON = "maya"
     _aov_list = flow.Parent()  # type: MayaAovsMap
     maya_file = flow.Child(MayaSceneAov)
@@ -132,6 +133,7 @@ class JsonMap(SmksMap, FolderMixin):
 
 
 class MayaRenderSettingsMap(JsonMap):
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/render-settings"
     ICON = "maya"
 
     @classmethod
@@ -168,6 +170,7 @@ class DropMayaAov(flow.ConnectAction):
 
 
 class MayaAovsMap(SmksMap, FolderMixin):
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/aov-library"
     ICON = "maya"
 
     _drop_aov = flow.Child(DropMayaAov)
@@ -205,6 +208,8 @@ class RenderSettingsDummy(SmksObject):
 
 
 class CommonResources(SmksObject, FolderMixin):
+
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/common-ressources"
     ICON = 'bank'
 
     with flow.group("Shading"):

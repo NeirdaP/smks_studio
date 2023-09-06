@@ -550,6 +550,7 @@ class ModTaskTracker(TaskTracker):
 
 
 class ModTask(AssetDispatcherTask):
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/task-de-modeling"
     TYPENAME = "Mod"
     TASK_SHORT_TYPE = "MOD"
     ICON = "mod"

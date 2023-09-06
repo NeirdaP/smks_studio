@@ -85,6 +85,7 @@ class BurrowProject(SmksProject):
     To initialize it, please refer to this page
     https://www.notion.so/supamonks/Burrow-2231f19a01604014bf07dca45588d433
     """
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/projet-creation"
     open = flow.Child(Launchers).ui(hidden=True)
 
     products = flow.Child(ProductsReferences).ui(hidden=True)

@@ -98,6 +98,7 @@ class MayaShadingRenderProduct(RenderProduct):
 
 
 class MayaShadingTask(AssetDispatcherTask):
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/task-shading"
     ICON = "shading"
     TYPENAME = "Shading"
     DEFAULT_ENV = "Lighting"
@@ -137,6 +138,7 @@ class MayaShadingTask(AssetDispatcherTask):
 
 
 class BlenderShadingTask(AssetDispatcherTask):
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/task-shading"
     ICON = "shading"
 
     _asset = flow.Parent(2)

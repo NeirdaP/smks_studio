@@ -68,6 +68,7 @@ class SendTurnToProdTracker(SendAssetToProdTracker):
 
 
 class AssetTurn(Work, DispatcherTaskMixin):
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/presentation-Q7t"
     ICON = "turn"
     TYPENAME = "Turn"
 
@@ -133,6 +134,8 @@ class AddAssetTurnAction(SmksAction):
     Create a new turn, allow to specify a work file and a different render set
     """
 
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/create-turn"
+
     _turns = flow.Parent()  # type: AssetTurns
     turn_name = flow.Param("new_turn")  # type: flow.values.Value
     work_file = flow.Param(None, WorkChoice)
@@ -169,6 +172,8 @@ class AssetTurns(SmksMap, FolderMixin):
     """
     Map of turns
     """
+
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/presentation-Q7t"
 
     ICON = "turn"
     DEFAULT_TURNS = ["intern", "client"]

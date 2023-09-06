@@ -290,6 +290,7 @@ class RigTaskTracker(TaskTracker):
 
 
 class RigTask(AssetProductTask):
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/task-rig"
     TYPENAME = 'Rig'
     TASK_SHORT_TYPE = "RIG"
     DEFAULT_ENV = "Anim"

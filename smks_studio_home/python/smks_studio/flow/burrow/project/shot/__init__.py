@@ -2090,6 +2090,7 @@ class ReceiveStrangerShotAction(SmksAction):
 
 
 class Shots(Tasks):
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/shots-creation"
     ICON = 'sequence'
     TYPENAME = "Bank Production"
     FOLDER = 'SHOTS'

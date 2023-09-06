@@ -237,8 +237,7 @@ class Sequence(Entity):
     ICON = 'sequence'
     FOLDER = ''
 
-    # Todo: Set the proper link
-    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/sequences"
+    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/sequence-creation"
 
     connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
     film = flow.Parent(2).ui(hidden=True)
