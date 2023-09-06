@@ -386,13 +386,6 @@ class MayaFacialWork(MayaRigWork):
     TYPENAME = 'Facial'
     _maya_context = flow.Child(MayaFacialContext)
 
-    def get_sanity_check(self):
-        """
-        List of all sanity check for Facial
-        """
-        return ["Sets Output",
-                "Homonyms"]
-
     def mandatory_sets(self):
         """
         Return mandatory set name for Rig
