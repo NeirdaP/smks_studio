@@ -396,7 +396,13 @@ class MayaFacialWork(MayaRigWork):
         """
         Return optional set name for Rig
         """
-        return [self.asset.get_posing_output_set_name(), self.asset.get_additional_output_set_name()]
+        return [self.asset.get_additional_output_set_name()]
+
+    def posing_sets(self):
+        """
+        Return optional set name for Rig
+        """
+        return [self.asset.get_posing_output_set_name()]
 
     def root_group(self):
         return "rig_root_grp"

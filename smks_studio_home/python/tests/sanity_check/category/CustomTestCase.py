@@ -13,6 +13,7 @@ class CustomTestCase(TestCase):
     SET_LIST.mandatory_sets = ["test_output"]
     SET_LIST.optional_sets = ["test_optional_group"]
     SET_LIST.controller_names = ['*_anim']
+    SET_LIST.posing_sets =[]
     SET_LIST.inputs = []
     SET_LIST.is_compound_asset = False
     SET_LIST.gpu_controller = "test_gpu_controller"

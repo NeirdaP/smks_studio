@@ -55,7 +55,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.main_layout = QtWidgets.QVBoxLayout(self.main_widget)
 
         self.body_parts = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
-        self.infos_view = infos_view.InfosView()
+        self.infos_view = infos_view.InfosView(self.sanity_check_model)
         self.check_view = check_view.CheckView(self.sanity_check_model, self.infos_view)
 
     def _build_ui(self):
@@ -125,4 +125,6 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                 else:
                     check_widget.setForeground(0, QtGui.QBrush(QtGui.QColor(UIColors.light_gray)))
                 self.progression(index)
+
+
 

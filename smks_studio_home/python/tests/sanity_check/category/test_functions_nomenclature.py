@@ -157,6 +157,13 @@ class TestSanityCheckNomenclature(CustomTestCase):
         result = homonyms_fnc(self.SET_LIST)
         self.assertEqual(result.state, State.BLOCKING, "Bloking")
 
+    def test_check_posing_output(self):
+        from smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature \
+            import check_posing_output_fnc
+        set_list = Mock()
+        set_list.posing_sets = []
+        self.assertEqual(check_posing_output_fnc(set_list).state, State.ERROR, "No Set")
+
 
 
 

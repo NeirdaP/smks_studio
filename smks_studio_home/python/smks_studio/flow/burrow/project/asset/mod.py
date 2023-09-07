@@ -465,7 +465,10 @@ class MayaModWork(MayaWork):
         """
         Return optional set name for Mod
         """
-        return ""#self.asset.get_substance_output_set_name()
+        return []#self.asset.get_substance_output_set_name()
+
+    def posing_sets(self):
+        return [self.asset.get_posing_output_set_name()]
 
 
 class ModTaskTracker(TaskTracker):

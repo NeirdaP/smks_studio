@@ -89,14 +89,16 @@ def shapes_names_fnc(set_list):
                                  "List of objects whose shape names doesn't match :\n", result)
 
 
-def fix_shapes_names(result):
+def fix_shapes_names(to_be_fixed):
     """
     Checks for shapes that doesn't match the direct parent's name.
     """
-    for obj in result:
+    print(to_be_fixed)
+    for obj in to_be_fixed:
         parent_name = obj.split("|")[-2]
+        print(parent_name)
         new_name = "{}Shape".format(parent_name)
-
+        print(new_name)
         cmds.rename(obj, new_name)
 
 
@@ -133,3 +135,38 @@ def root_group_fnc(set_list):
             else:
                 return SanityCheckResult(State.BLOCKING, "{} isn't a root group.".format(
                     root_group_name), [])
+
+
+def check_posing_output_fnc(set_list):
+    """
+    Check all elements of posing output aren't in set output, if posing output exist
+    """
+    if len(set_list.posing_sets) > 0:
+        posing_output = set_list.posing_sets[0]
+        selection = cmds.ls(posing_output)
+        if len(selection) > 0:
+            node = cmds.listRelatives(selection, children=True)
+            node_output = cmds.listRelatives(set_list.mandatory_sets, children=True)
+            result = []
+            print(node)
+            print(node_output)
+            for item in node:
+                if item in node_output:
+                    result.append(item)
+            if len(result) > 0:
+                blocking_message = "Some elements of the posing output: {} are " \
+                                   "in the set output: {}".format(posing_output,
+                                                                  set_list.mandatory_sets)
+                return SanityCheckResult(State.BLOCKING, blocking_message, result)
+            else:
+                valid_message = "The posing output is Ok"
+                return SanityCheckResult(State.VALID, valid_message, [])
+        else:
+            valid_message = "The posing output is empty"
+            return SanityCheckResult(State.VALID, valid_message, [])
+    else:
+        return SanityCheckResult(State.ERROR, "There is not posing output", [])
+
+
+
+
