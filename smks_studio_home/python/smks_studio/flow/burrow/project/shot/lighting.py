@@ -229,7 +229,7 @@ class ReinitRenderProductsAction(SmksAction):
 
 
 class MayaPreLightingTask(BaseLightingTask):
-    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/task-de-pre-lighting"
+    HELP_LINK = "https://supadocs.supamonks.com/link/21#bkmrk-page-title"
     TASK_SHORT_TYPE = "PLT"
 
     TYPENAME = "PreLighting"

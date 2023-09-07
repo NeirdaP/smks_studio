@@ -220,6 +220,7 @@ class AssetTurns(SmksMap, FolderMixin):
 
 class CreateTurnAction(SmksAction):
 
+    HELP_LINK = "https://supadocs.supamonks.com/link/78#bkmrk-page-title"
     ICON = "turn"
 
     _mod = flow.Parent(2)

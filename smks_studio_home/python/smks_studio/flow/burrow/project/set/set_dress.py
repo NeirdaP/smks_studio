@@ -119,7 +119,7 @@ class MayaSetActor(MayaActor):
 
 
 class SetDressTask(SetProductTask):
-    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/task-de-set-dress"
+    HELP_LINK = "https://supadocs.supamonks.com/link/20#bkmrk-page-title"
     TYPENAME = "SetDress"
     TASK_SHORT_TYPE = "SDR"
     ICON = "set"

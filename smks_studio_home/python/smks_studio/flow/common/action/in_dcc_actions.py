@@ -17,6 +17,7 @@ class SupaSaveClientAction(PublishWorkAction):
     .. seealso: :py:class:`smks_studio.flow.common.file.versioning.PublishAll`
     """
 
+    HELP_LINK = "https://supadocs.supamonks.com/link/14#bkmrk-page-title"
     ICON = 'rvs_publish'
 
     _task = flow.Parent(2)

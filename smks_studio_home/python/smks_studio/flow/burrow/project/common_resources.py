@@ -83,7 +83,7 @@ class MayaSceneAov(MayaScene):
 
 
 class MayaAov(CommonResourceJsonFile):
-    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/aov-library"
+    HELP_LINK = "https://supadocs.supamonks.com/link/73#bkmrk-page-title"
     ICON = "maya"
     _aov_list = flow.Parent()  # type: MayaAovsMap
     maya_file = flow.Child(MayaSceneAov)

@@ -204,7 +204,7 @@ class FilmSettings(Settings):
 
 
 class Film(SmksObject, FolderMixin):
-    HELP_LINK = "https://supadocs.supamonks.com/books/burrow/page/film-creation"
+    HELP_LINK = "https://supadocs.supamonks.com/link/17#bkmrk-page-title"
     ICON = 'sequence'
     FOLDER = ''
     project = flow.Parent(2)
