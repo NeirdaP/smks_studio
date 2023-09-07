@@ -9,14 +9,33 @@ from smks_studio.flow.burrow.work_files.maya.render import MayaRenderContext
 from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
-from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor
+from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, RenderInput
+from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor, MayaProxyActor
 
 
 class LightingAssemblyController(controller.KabaretAssemblyController):
     ACTORS = {
         MayaRenderActor.type_name(): MayaRenderActor,
+        MayaProxyActor.type_name(): MayaProxyActor
     }
+
+    def switch_actor(self, ref, actor_namespace, target_type):
+        input = self.get_input_from_namespace(actor_namespace)
+        if type(input) is RenderInput:
+            return
+        super().switch_actor(ref, actor_namespace, target_type)
+
+
+class ShowActorsManager(SmksAction):
+    ICON = 'actor'
+
+    _asset = flow.Parent(6)
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import launcher
+        launcher.run(LightingAssemblyController(self._task, self._work))
 
 
 class ImportBifrostAction(SmksAction):
@@ -55,6 +74,7 @@ class ImportBifrostAction(SmksAction):
 class MayaLightingContext(MayaRenderContext):
 
     import_bifrost = flow.Child(ImportBifrostAction)
+    actors_manager = flow.Child(ShowActorsManager)
 
 
 class MayaPreLightingWork(MayaWork):
@@ -106,10 +126,8 @@ class MayaPreLightingWork(MayaWork):
         input_task_outputs = input_task.outputs
 
         for opt in input_task_outputs.mapped_items():
-            # TODO: Handle ActorLayout
             if isinstance(opt, (MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked, AdditionalAnimOutput)):
-                ipt = self._task.inputs.add_input_from_product(opt)
-                ipt.namespace.set(opt.namespace.get())
+                self._task.add_render_input_from_product(opt)
 
         # Add Fxs
         fx_task = self.get_task()._tasks.get_task_of_type(FXTask)

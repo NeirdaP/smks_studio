@@ -96,6 +96,7 @@ def import_ass_file(file_path, node_name):
         cmds.rename(transform[0], node_name)
     cmds.setAttr("{}.dso".format(node), file_path, type="string")
     cmds.setAttr("{}.mode".format(node), 6)
+    return transform
 
 
 def load_mtoa():

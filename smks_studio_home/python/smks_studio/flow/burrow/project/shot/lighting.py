@@ -27,7 +27,8 @@ from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingW
 from smks_studio.flow.burrow.work_files.maya.lighting import MayaLightingWork, MayaPreLightingWork
 from smks_studio.flow.common.task.input import CastingInputs
 from smks_studio.flow.common.task.status import TaskTracker
-from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, Inputs
+from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor, MayaProxyActor
 
 
 class GetKeyLights(SmksAction):
@@ -248,6 +249,69 @@ class MayaPreLightingTask(BaseLightingTask):
 
     def get_default_product_type(self):
         return None
+
+    @classmethod
+    def enabled_casting_actor_types(cls):
+        return [MayaRenderActor, MayaProxyActor]
+
+    def add_render_input_from_product(self, product, input_name=None):
+        """
+        Create a RenderInput with the given product and add it to inputs of this task
+        It create a input with a formatted name. If a similar input exists, it does not create
+        a new input and returns directly the existing one
+        :param BaseProduct product:
+        :param str input_name: Name of the input
+        :return: the created input or the existing input
+        """
+        from smks_studio.flow.supa_nexus.dpa.file.input import RenderInput, GpuRenderInput
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked, MayaActorGPUBaked
+        if not input_name:
+            input_name = product.namespace.get()
+
+        if type(product) == MayaActorGPUBaked:
+            input_type = GpuRenderInput
+            render_input = self.make_input(input_name, input_type, product)
+
+            if render_input:
+                render_input.product.set(product)
+                render_input.namespace.set(product.namespace.get())
+                for asset in product.assets.mapped_items():
+                    render_input.actors.add_render_actor(asset.name(), asset.ref, asset.namespace.get())
+
+        elif type(product) == MayaActorAnimBaked:
+            input_type = RenderInput
+
+            render_input = self.make_input(input_name, input_type, product)
+            if render_input:
+                render_input.product.set(product)
+                render_input.namespace.set(product.namespace.get())
+                render_input.asset.set(product.asset_from.get())
+
+            return render_input
+
+    def make_input(self, input_name, input_type, product):
+        existing_input = self.inputs.find_product(input_name, product)
+        if existing_input:
+            if type(existing_input is not input_type):
+                raise TypeError("{} is not of type Render Input".format(existing_input))
+            else:
+                return existing_input
+
+        n = 1
+        while True:
+            name = input_name if n == 1 else "{}{}".format(input_name, n)
+            try:
+                ipt = self.inputs.add(name, input_type)
+            except (flow.MappedNameError, ValueError):
+                ipt = self.inputs.get_mapped(input_name)
+                if not ipt.product.get():
+                    break
+            else:
+                break
+
+            n += 1
+
+        return ipt
 
 
 class MayaLightingTask(BaseLightingTask):

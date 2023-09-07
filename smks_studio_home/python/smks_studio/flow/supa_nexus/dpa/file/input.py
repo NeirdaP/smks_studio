@@ -201,6 +201,102 @@ class ProductRefInput(BaseInput):
                     print("Cannot update ", oid, e)
 
 
+class RenderActorChoice(flow.values.ChoiceValue):
+
+    STRICT_CHOICES = False
+
+    _task = flow.Parent(3)
+    _input = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(RenderActorChoice, self).__init__(parent, name)
+        self._choices = dict()
+
+    def get(self):
+        if not self._choices:
+            self.compute_choices()
+        return super(RenderActorChoice, self).get()
+
+    def compute_choices(self):
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
+        asset = self._input.asset.get()
+        if not asset:
+            return []
+
+        task = asset.get_task_of_type(MayaShadingTask, create=True)
+        available = set(output.type_name() for output in task.outputs.mapped_items())
+        choices = [(type.type_name(), type) for type in self._task.enabled_casting_actor_types()]
+        choices = [type for type in choices if type[0] in available]
+        self._choices = dict(choices)
+        if choices:
+            value = super(RenderActorChoice, self).get()
+            if not value or value not in self._choices:
+                default_choice = choices[0][0]
+                if self._default_value != default_choice:
+                    self.set_default_value(default_choice)
+                    self.set(default_choice)
+        return self._choices
+
+    def choices(self):
+        self.compute_choices()
+        print("AAAAAAAAAA")
+        print(self._choices)
+        return list(self._choices.keys())
+
+    def get_actor(self, actor_type=None):
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
+        if actor_type and actor_type in self._choices:
+            value = actor_type
+        else:
+            value = self.get()
+            if not value or value not in self._choices:
+                return None
+        asset = self._input.asset.get()
+        task = asset.get_task_of_type(MayaShadingTask, create=True)
+        return task.get_product_of_type(self._choices[value])
+
+    def get_actor_type(self):
+        value = self.get()
+        if not value or value not in self._choices:
+            return None
+        return self._choices[value]
+
+    def set_actor_type(self, actor_type):
+        """
+        :param type[smks_studio.flow.supa_nexus.dpa.file.product.Product] actor_type:
+        """
+        self.compute_choices()
+        for name, existing_type in self._choices.items():
+            print(name, existing_type)
+            if existing_type is actor_type:
+                self.set(name)
+                return
+
+    def set_from_path(self, path):
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
+        asset = self._input.asset.get()
+        task = asset.get_task_of_type(MayaShadingTask, create=True)
+        basename = os.path.basename(path)
+        if not self._choices:
+            self.compute_choices()
+
+        for choice, product_type in self._choices.items():
+
+            product = task.get_product_of_type(product_type)
+            if not product:
+                print("Task {} of asset {} has no product {}, skipping set actor type from path".format(
+                    task, asset, product_type))
+                return
+            file = product.get_direct_read_path()
+
+            if os.path.basename(file).replace(".VALID", "") == basename.replace(".VALID", ""):
+                self.set(choice)
+                return
+
+
+
+
+
 class InitInputJob(PythonLocalJob):
     _input = flow.Parent(2)
 
@@ -771,3 +867,124 @@ class Inputs(SmksMap, FolderMixin):
                 duplicated_attribute.set(attribute.get())
 
         return duplicated_input
+
+
+class RenderInputs(Inputs):
+    def add_render_input_from_product(self, product, input_name=None):
+        """
+        Create a RenderInput with the given product and add it to inputs of this task
+        It create a input with a formatted name. If a similar input exists, it does not create
+        a new input and returns directly the existing one
+        :param BaseProduct product:
+        :param str input_name: Name of the input
+        :return: the created input or the existing input
+        """
+        from smks_studio.flow.supa_nexus.dpa.file.input import RenderInput
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
+        if not input_name:
+            input_name = product.namespace.get()
+
+        existing_input = self.inputs.find_product(input_name, product)
+        if isinstance(product, MayaActorAnimBaked):
+            input_type = RenderInput
+        else:
+            return
+        if existing_input:
+            if not isinstance(existing_input, input_type):
+                raise TypeError("{} is not of type Render Input".format(existing_input))
+            else:
+                return existing_input
+
+        n = 1
+        render_input = None
+        while True:
+            name = input_name if n == 1 else "{}{}".format(input_name, n)
+            try:
+                render_input = self.inputs.add(name, RenderInput)
+            except (flow.MappedNameError, ValueError):
+                render_input = self.inputs.get_mapped(input_name)
+                if not render_input.product.get():
+                    break
+            else:
+                break
+
+            n += 1
+        if render_input:
+            render_input.product.set(product)
+            render_input.namespace.set(product.namespace.get())
+            render_input.asset.set(product.asset_from.get())
+
+        return render_input
+
+
+class GpuRenderActors(SmksMap):
+
+    @classmethod
+    def mapped_type(cls):
+        return RenderInput
+
+    def columns(self):
+        return ["Name", "Type"]
+
+    def _fill_row_cells(self, row, item):
+        row["Name"] = item.name()
+        row["Type"] = item.actor.get_actor().type_name()
+
+    def add_render_actor(self, input_name, asset, namespace):
+        ipt = self.make_input(input_name, GpuRenderActorInput)
+        ipt.asset.set(asset)
+        ipt.namespace.set(namespace)
+
+    def make_input(self, input_name, input_type):
+        try:
+            existing_input = self.get_mapped(input_name)
+        except flow.MappedNameError:
+            pass
+
+        else:
+            if existing_input:
+                if type(existing_input is not input_type):
+                    raise TypeError("{} is not of type {}".format(existing_input, input_type))
+                else:
+                    return existing_input
+
+        n = 1
+        while True:
+            name = input_name if n == 1 else "{}{}".format(input_name, n)
+            try:
+                ipt = self.inputs.add(name, input_type)
+            except (flow.MappedNameError, ValueError):
+                ipt = self.inputs.get_mapped(input_name)
+                if not ipt.product.get():
+                    break
+            else:
+                break
+
+            n += 1
+
+        return ipt
+
+
+class RenderInput(ProductRefInput):
+    asset = SmksConnection(flow.Object)
+    namespace = flow.Param()
+    actor = flow.Param("", RenderActorChoice)  # type: RenderActorChoice
+    version = flow.Param("VALID")
+
+    def summary(self):
+        if not self.asset.get():
+            return "UNKNOWN"
+        else:
+            return "{}:{}".format(self.name(), self.actor.get())
+
+
+class GpuRenderInput(ProductRefInput):
+    namespace = flow.Param("")
+    actors = flow.Child(GpuRenderActors)
+
+
+class GpuRenderActorInput(BaseInput):
+    asset = SmksConnection(flow.Object)
+    namespace = flow.Parent("")
+    actor = flow.Param("", RenderActorChoice)
+    version = flow.Param("VALID")

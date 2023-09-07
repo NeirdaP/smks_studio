@@ -115,7 +115,6 @@ class KabaretAssemblyController(AssemblyController):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.utils.file import make_smart_path
         input = self.get_input_from_namespace(actor_namespace)
-
         try:
             input.actor.set(target_type)
         except flow.MappedNameError:

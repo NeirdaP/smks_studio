@@ -357,9 +357,11 @@ class MayaProxyActor(MayaActor):
         arnold.load_mtoa()
 
         worker.set_progress(2, 5, "Import Cache {}".format(main_source))
-        arnold.import_ass_file(source_path, node_name="{}_proxy".format(self.asset.name()))
+        transform = arnold.import_ass_file(source_path, node_name="{}_proxy".format(self.asset.name()))
 
-        worker.set_progress(3, 5, "Actorize Cache")
+        worker.set_progress(3, 5, "Make Hierarchy")
+        utils.cmds.group(n="shad_root_grp", em=True, w=True)
+        utils.cmds.parent(transform)
 
         worker.set_progress(4, 5, "Cleanup")
 
