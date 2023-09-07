@@ -348,7 +348,7 @@ class AddSetAndContentToCasting(flow.ConnectAction):
     _casting = flow.Parent()
 
     def accept_label(self, objects, urls):
-        return False
+        return None
 
     def run(self, objects, urls):
         return
