@@ -58,7 +58,8 @@ def install_kabaret_ui_client():
             "simonk",
             "acanis",
             "erenault",
-            "rdebrie"
+            "rdebrie",
+            "lbonnefoy"
         )
 
         REMINDER_LONG_DELAY = 72000
