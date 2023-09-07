@@ -36,13 +36,11 @@ class LineModel(QtWidgets.QFrame):
         self.orient = orient
         self.style = style
 
-        self.line_orient_V = QtWidgets.QFrame.VLine
-        self.line_orient_H = QtWidgets.QFrame.HLine
-        self.line_style_P = QtWidgets.QFrame.Plain
-        self.line_style_R = QtWidgets.QFrame.Raised
+        self.p_line_style = QtWidgets.QFrame.Plain
+        self.r_line_style = QtWidgets.QFrame.Raised
 
         self._build_ui()
 
     def _build_ui(self):
-        self.setFrameStyle(self.line_orient_H if self.orient else self.line_orient_V)
-        self.setFrameShadow(self.line_style_R if self.style else self.line_style_P)
+        self.setFrameStyle(self.HLine if self.orient else self.VLine)
+        self.setFrameShadow(self.r_line_style if self.style else self.p_line_style)

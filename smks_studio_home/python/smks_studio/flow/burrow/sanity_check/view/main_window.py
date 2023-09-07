@@ -70,24 +70,29 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.check_view.run_all_button.clicked.connect(self.check)
 
     @QtCore.Slot(bool)
-    def check(self, ok=False):
+    def check(self):
         """
         Launch of sanity checks
         """
         from smks_studio.flow.common.dcc_scripts.maya import utils
+
         with utils.excluded_from_context():
             number_of_sanity_check = self.check_view.tree.get_number_of_checked()
+
             if number_of_sanity_check > 0:
                 if self.long_operation is None or not self.long_operation.isRunning():
+
                     # Initialize progress dialog
-                    self.progress_dialog = QProgressDialog("Checks in progress...", None, 0,
+                    self.progress_dialog = QProgressDialog("Checks in progress...", "", 0,
                                                            number_of_sanity_check, self)
                     self.progress_dialog.setWindowModality(QtCore.Qt.WindowModal)
                     self.progress_dialog.show()
                     self.progress_dialog.setValue(0)
+
                     # Initialize thread
                     self.long_operation = LongOperation()
                     self.long_operation.info.connect(self.progression)
+
                     self.run_all_action()
 
     @QtCore.Slot(int)
@@ -96,7 +101,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         Refresh progression
         """
         self.progress_dialog.setValue(i)
-        QtCore.QCoreApplication.processEvents()  # force refresh
+        # force refresh
+        QtCore.QCoreApplication.processEvents()
 
     @QtCore.Slot(str)
     def refresh_name(self, name):
@@ -104,25 +110,25 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         Refresh check name
         """
         self.progress_dialog.setLabelText(str(name) + " processing ...")
-        QtCore.QCoreApplication.processEvents()  # force refresh
+        # force refresh
+        QtCore.QCoreApplication.processEvents()
 
     def run_all_action(self):
         index = 0
-        for check_object, check_widget in self.check_view.tree.checks_objects.items():
-            if check_widget.checkState(0) == self.check_view.tree.checked:
+        for check_object, check_items in self.check_view.tree.checks_objects.items():
+            if check_items[1].is_checked():
                 self.refresh_name(check_object.name)
                 index = index + 1
                 check_object.run_function(self.sanity_check_model.set_list)
-                if check_object.result.state == State.VALID:
-                    check_widget.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.green)))
-                    check_widget.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
-                elif check_object.result.state == State.WARNING:
-                    check_widget.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.orange)))
-                    check_widget.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
-                elif check_object.result.state == State.BLOCKING:
-                    check_widget.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_red)))
-                    check_widget.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
-                else:
-                    check_widget.setForeground(0, QtGui.QBrush(QtGui.QColor(UIColors.light_gray)))
+                # if check_object.result.state == State.VALID:
+                #     check_row_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.green)))
+                #     check_row_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
+                # elif check_object.result.state == State.WARNING:
+                #     check_row_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.orange)))
+                #     check_row_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
+                # elif check_object.result.state == State.BLOCKING:
+                #     check_row_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_red)))
+                #     check_row_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
+                # else:
+                #     check_row_item.setForeground(0, QtGui.QBrush(QtGui.QColor(UIColors.light_gray)))
                 self.progression(index)
-

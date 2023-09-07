@@ -4,6 +4,7 @@ from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
 from smks_studio.flow.burrow.sanity_check.view import mutual_widgets
 from smks_studio.flow.burrow.sanity_check.view import utils
+from pprint import pprint
 
 """
 Display the check tree to run and all the check's interactions (selection, run, reset, etc).
@@ -38,7 +39,6 @@ class CheckView(QtWidgets.QWidget):
         self.expand_all_button.clicked.connect(self.tree.expand_all_action)
         self.collapse_all_button.clicked.connect(self.tree.collapse_all_action)
         self.reset_all_button.clicked.connect(self.tree.reset_all_action)
-        # self.run_all_button.clicked.connect(self.tree.run_all_action)
 
     def _init_widgets(self):
         self.tree = TreeModel(self.sanity_check_model, self.infos_view)
@@ -88,9 +88,11 @@ class TreeModel(QtWidgets.QTreeWidget):
 
         self.categories_objects = {}
         self.checks_objects = {}
+        self.children_states = {}
 
-        self.checked = QtCore.Qt.CheckState.Checked
         self.unchecked = QtCore.Qt.CheckState.Unchecked
+        self.partial = QtCore.Qt.CheckState.PartiallyChecked
+        self.checked = QtCore.Qt.CheckState.Checked
 
         self.long_operation = None
         self.progress_dialog = None
@@ -99,8 +101,10 @@ class TreeModel(QtWidgets.QTreeWidget):
         self._init_signals()
 
     def _init_signals(self):
-        self.itemChanged.connect(self._update_checks_states)
         self.currentItemChanged.connect(self._update_view)
+
+        for check_item_widgets in self.checks_objects.values():
+            check_item_widgets[1].state_changed.connect(self._update_checks_states)
 
     def _build_ui(self):
         self.setHeaderHidden(True)
@@ -110,21 +114,33 @@ class TreeModel(QtWidgets.QTreeWidget):
 
     def _populate_model(self):
         for category in self.sanity_check_model.categories:
-            category_widget = QtWidgets.QTreeWidgetItem(self, [category.name])
-            category_widget.setExpanded(True)
-            category_widget.setFlags(category_widget.flags() | QtCore.Qt.ItemIsTristate)
+            category_item = QtWidgets.QTreeWidgetItem(self)
+            category_item.setExpanded(True)
+            category_item_content = TreeCategoryItemWidget(category.name)
 
-            self.categories_objects[category] = category_widget
+            self.setItemWidget(category_item, 0, category_item_content)
+
+            self.categories_objects[category] = [category_item, category_item_content]
 
             for check in category.all_sanity:
-                check_widget = QtWidgets.QTreeWidgetItem(category_widget, [check.name])
+                check_item = QtWidgets.QTreeWidgetItem(category_item)
+                check_item_content = TreeCheckItemWidget(check.name, True)
 
-                self.checks_objects[check] = check_widget
+                self.setItemWidget(check_item, 0, check_item_content)
+
+                self.checks_objects[check] = [check_item, check_item_content]
+
+                if not self.children_states.get(category.name, None):
+                    self.children_states[category.name] = []
+
+                self.children_states[category.name].append(check_item_content)
+
+        pprint(self.children_states)
 
         self._init_checks_states()
 
     def _init_checks_states(self):
-        for check_object, check_widget in self.checks_objects.items():
+        for check_object, check_items in self.checks_objects.items():
             initial_state = check_object.initial_state
             parent_initial_state = True
             parent_object = self.sanity_check_model.get_parent_object(check_object.name)
@@ -134,8 +150,14 @@ class TreeModel(QtWidgets.QTreeWidget):
 
             check_state = initial_state and parent_initial_state
 
-            check_widget.setCheckState(0, self.checked if check_state else self.unchecked)
-            check_widget.setDisabled(not parent_initial_state)
+            check_items[1].set_checked(check_state)
+            check_items[1].setDisabled(not parent_initial_state)
+
+        # FIXME
+        for category_object, category_item in self.categories_objects.items():
+            check_state = None
+
+
 
     def _update_checks_states(self):
         with utils.block_method_signals(self):
@@ -148,53 +170,159 @@ class TreeModel(QtWidgets.QTreeWidget):
                     for child in self.sanity_check_model.family_tree[key]:
                         list_parents.append(child)
 
-                        if self.checks_objects[key].checkState(0) == self.unchecked:
-                            self.checks_objects[child].setCheckState(0, self.unchecked)
-                            self.checks_objects[child].setDisabled(True)
+                        if not self.checks_objects[key][1].is_checked():
+                            self.checks_objects[child][1].set_checked(False)
+                            self.checks_objects[child][1].setDisabled(True)
                         else:
-                            self.checks_objects[child].setDisabled(False)
+                            self.checks_objects[child][1].setDisabled(False)
 
                 list_parents.remove(key)
 
     def _update_view(self):
-        for check_object, check_widget in self.checks_objects.items():
-            if self.currentItem() == check_widget:
+        for check_object, check_items in self.checks_objects.items():
+            if self.currentItem() == check_items[0]:
                 self.infos_view.update_description(check_object.name,
                                                    check_object.description,
                                                    check_object.result)
 
-        for category_object, category_widget in self.categories_objects.items():
-            if self.currentItem() == category_widget:
+        for category_object, category_items in self.categories_objects.items():
+            if self.currentItem() == category_items[0]:
                 self.infos_view.update_description(category_object.name,
                                                    category_object.description,
                                                    SanityCheckResult(State.INIT, "", []))
 
     def check_all_action(self):
-        for check_widget in self.checks_objects.values():
-            check_widget.setCheckState(0, self.checked)
+        for check_items in self.checks_objects.values():
+            check_items[1].set_checked(True)
 
     def uncheck_all_action(self):
-        for check_widget in self.checks_objects.values():
-            check_widget.setCheckState(0, self.unchecked)
+        for check_items in self.checks_objects.values():
+            check_items[1].set_checked(False)
 
     def expand_all_action(self):
-        for category_widget in self.categories_objects.values():
-            category_widget.setExpanded(True)
+        for category_items in self.categories_objects.values():
+            category_items[0].setExpanded(True)
 
     def collapse_all_action(self):
-        for category_widget in self.categories_objects.values():
-            category_widget.setExpanded(False)
+        for category_items in self.categories_objects.values():
+            category_items[0].setExpanded(False)
 
+    # FIXME
     def reset_all_action(self):
-        for check_object, check_widget in self.checks_objects.items():
-            if check_widget.checkState(0) == self.checked:
-                check_object.reset_result()
-                check_widget.setBackground(0, QtGui.QBrush(QtGui.QColor("black")))
-                check_widget.setForeground(0, QtGui.QBrush(QtGui.QColor(UIColors.light_gray)))
+        pass
+        # for check_object, check_item_widgets in self.checks_objects.items():
+        #     if check_item_widgets[1].is_checked():
+        #         check_object.reset_result()
+        #         check_item_widgets[1].setBackground(0, QtGui.QBrush(QtGui.QColor("black")))
+        #         check_item_widgets[1].setForeground(0, QtGui.QBrush(QtGui.QColor(UIColors.light_gray)))
 
     def get_number_of_checked(self):
         result = 0
-        for check_object, check_widget in self.checks_objects.items():
-            if check_widget.checkState(0) == self.checked:
+        for check_items in self.checks_objects.values():
+            if check_items[1].is_checked():
                 result = result + 1
         return result
+
+
+class TreeCategoryItemWidget(QtWidgets.QWidget):
+
+    state_changed = QtCore.Signal()
+
+    def __init__(self, title, parent=None):
+        """Define the TreeModel item to be dispatched as category item.
+
+        :param title: Define the actual name of the item
+        :type title: str
+        """
+
+        super().__init__(parent=parent)
+
+        self.title = title
+
+        self._init_widgets()
+        self._build_ui()
+        self._init_signals()
+
+    def _init_signals(self):
+        self.checkbox_item.stateChanged.connect(self._on_state_changed)
+
+    def _init_widgets(self):
+        self.checkbox_item = QtWidgets.QCheckBox()
+        self.label_item = QtWidgets.QLabel(self.title)
+
+        self.main_layout = QtWidgets.QHBoxLayout(self)
+
+    def _build_ui(self):
+        self.checkbox_item.setTristate(True)
+
+        self.main_layout.setContentsMargins(0, 0, 0, 0)
+        self.main_layout.setAlignment(QtCore.Qt.AlignLeft)
+        self.main_layout.addWidget(self.checkbox_item)
+        self.main_layout.addWidget(self.label_item)
+
+    def get_check_state(self):
+        return self.checkbox_item.checkState()
+
+    def set_check_state(self, check_state):
+        self.checkbox_item.setCheckState(check_state)
+
+    def _on_state_changed(self):
+        self.state_changed.emit()
+
+
+class TreeCheckItemWidget(QtWidgets.QWidget):
+
+    state_changed = QtCore.Signal()
+
+    def __init__(self, title, has_line=False, parent=None):
+        """Define the TreeModel item to be dispatched as check item.
+
+        :param title: Define the actual name of the item
+        :type title: str
+        :param has_line: Define if the line is being drawn or not, default to False
+        :type has_line: bool
+        """
+
+        super().__init__(parent=parent)
+
+        self.title = title
+        self.has_line = has_line
+
+        self.line_item = None
+
+        self._init_widgets()
+        self._build_ui()
+        self._init_signals()
+
+    def _init_signals(self):
+        self.checkbox_item.stateChanged.connect(self._on_state_changed)
+
+    def _init_widgets(self):
+        self.checkbox_item = QtWidgets.QCheckBox()
+        self.label_item = QtWidgets.QLabel(self.title)
+
+        if self.has_line:
+            self.line_item = mutual_widgets.LineModel(1, 1)
+
+        self.main_layout = QtWidgets.QHBoxLayout(self)
+
+    def _build_ui(self):
+        self.main_layout.setContentsMargins(0, 0, 0, 0)
+        self.main_layout.addWidget(self.checkbox_item)
+        self.main_layout.addWidget(self.label_item)
+
+        if self.line_item is not None:
+            self.line_item.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
+                                         QtWidgets.QSizePolicy.Preferred)
+
+            self.main_layout.addWidget(self.line_item)
+
+    def is_checked(self):
+        return self.checkbox_item.isChecked()
+
+    def set_checked(self, check_state):
+        self.checkbox_item.setChecked(check_state)
+
+    def _on_state_changed(self):
+        self.state_changed.emit()
+
