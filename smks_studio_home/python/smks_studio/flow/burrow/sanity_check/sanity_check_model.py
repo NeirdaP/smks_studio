@@ -218,10 +218,7 @@ class SanityCheck:
         :param SetList set_list: useful to get mandatory set
         :param list selected: all elements to be fixed
         """
-        selected = cmds.ls(sl=1, l=True)
-        print(self.result.found_items)
-        to_be_fixed = intersection(selected, self.result.found_items)
-        self.launch_function("fix", to_be_fixed)
+        self.launch_function("fix", self.result)
         set_list.remove_a_set(self.set_name)
         self.reset_result()
 
