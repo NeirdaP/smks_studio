@@ -113,6 +113,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         # force refresh
         QtCore.QCoreApplication.processEvents()
 
+    # FIXME: Update to match the new architecture
     def run_all_action(self):
         index = 0
         for check_object, check_items in self.check_view.tree.checks_objects.items():
