@@ -9,11 +9,15 @@ Display all the information about the selected check or category
 
 class InfosView(QtWidgets.QWidget):
 
-    def __init__(self, parent=None):
+    def __init__(self, sanity_check_model, parent=None):
         super().__init__(parent=parent)
 
+        self.sanity_check_model = sanity_check_model
         self._init_widgets()
         self._build_ui()
+        self.check = None
+        self.select_all_button.clicked.connect(self.select_all)
+        self.fix_selected_button.clicked.connect(self.fix)
 
     def _init_widgets(self):
         self.tabs = TabModel()
@@ -27,6 +31,8 @@ class InfosView(QtWidgets.QWidget):
         self.options_menu_button = mutual_widgets.ButtonModel("Options")
         self.select_all_button = mutual_widgets.ButtonModel("Select All")
         self.fix_selected_button = mutual_widgets.ButtonModel("Fix Selected")
+        self.select_all_button.setEnabled(False)
+        self.fix_selected_button.setEnabled(False)
 
         self.top_widget = QtWidgets.QWidget()
         self.header_widget = QtWidgets.QWidget()
@@ -61,6 +67,25 @@ class InfosView(QtWidgets.QWidget):
         self.title.setText(title)
         self.item_description.setText(description)
         self.rapport.display_rapport(result)
+
+    def update_description_check(self, check):
+        self.title.setText(check.name)
+        self.item_description.setText(check.description)
+        self.rapport.display_rapport(check.result)
+        self.check = check
+        self.select_all_button.setEnabled(False)
+        self.fix_selected_button.setEnabled(False)
+        if len(self.check.result.found_items) > 0:
+            self.select_all_button.setEnabled(True)
+            if self.check.has_a_fix():
+                self.fix_selected_button.setEnabled(True)
+
+    def select_all(self):
+        import maya.cmds as cmds
+        cmds.select(self.check.result.found_items)
+
+    def fix(self):
+        self.check.run_fix_function(self.sanity_check_model.set_list)
 
 
 class TitleModel(QtWidgets.QLabel):

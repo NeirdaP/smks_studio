@@ -1,7 +1,7 @@
 import json
 import logging
 
-from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
+from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State, intersection
 
 try:
     import maya.cmds as cmds
@@ -172,6 +172,7 @@ class SanityCheck:
         self.set_input = None
         self.mandatory = None
         self.initial_state = None
+        self.result = None
         self.reset_result()
 
     def initialization_from_json(self, name, parent, priority, functions, description,
@@ -189,18 +190,18 @@ class SanityCheck:
         self.mandatory = mandatory
         self.initial_state = initial_state
 
-    def launch_function(self, name, set_list):
+    def launch_function(self, name, argument):
         """
         Launch and execute a function
         :param name: str define which function was use
-        :param set_list: SetList useful to execute the function
+        :param argument: SetList or list useful to execute the function
         """
         import importlib
         line = self.functions[name]
         mod_name, func_name = line.rsplit(".", 1)
         mod = importlib.import_module(mod_name)
         func = getattr(mod, func_name)
-        self.result = func(set_list)
+        self.result = func(argument)
 
     def run_function(self, set_list):
         """
@@ -215,12 +216,20 @@ class SanityCheck:
         """
         Run the fix function and do additional treatment
         :param SetList set_list: useful to get mandatory set
+        :param list selected: all elements to be fixed
         """
-        self.launch_function("fix", set_list)
+        selected = cmds.ls(sl=1, l=True)
+        print(self.result.found_items)
+        to_be_fixed = intersection(selected, self.result.found_items)
+        self.launch_function("fix", to_be_fixed)
         set_list.remove_a_set(self.set_name)
+        self.reset_result()
 
     def reset_result(self):
         self.result = SanityCheckResult(State.INIT, "", [])
+
+    def has_a_fix(self):
+        return len(self.functions["fix"]) > 0
 
 
 class SetList:
@@ -229,11 +238,14 @@ class SetList:
     """
 
     def __init__(self, work=None, task=None):
+        self.task_name = work.get_task().name()
         self.mandatory_sets = work.mandatory_sets()
         self.optional_sets = work.optional_sets()
         self.root_group = work.root_group()
+        self.posing_sets = None
+        if self.task_name == "Rig" or self.task_name == "Mod":
+            self.posing_sets = work.posing_sets()
         self.inputs = task.inputs.mapped_items()
-        self.task_name = work.get_task().name()
         self.gpu_controller = None
         if self.task_name == "Rig":
             self.gpu_controller = work.get_gpu_controller_set()

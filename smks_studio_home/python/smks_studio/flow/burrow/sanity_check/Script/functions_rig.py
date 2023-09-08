@@ -72,11 +72,11 @@ def controllers_in_set_fnc(set_list):
             return {"list of result": [], "valid log": valid_log, "type of error": State.VALID}
 
 
-def fix_controllers_in_set(result):
+def fix_controllers_in_set(to_be_fixed, result):
     if result.state == State.BLOCKING:
-        cmds.sets(result.found_items, n="all_anim_set")
+        cmds.sets(to_be_fixed, n="all_anim_set")
     else:
-        cmds.delete(result.found_items)
+        cmds.delete(to_be_fixed)
 
 
 @decorator
@@ -210,7 +210,6 @@ def change_coordinates_ref_fnc(set_list):
 
     # remove duplicates
     [result.append(path) for path in intermediate_result if path not in result]
-
     if len(result) > 0:
         return SanityCheckResult(State.WARNING, "Some references have been modified.", result)
     else:
