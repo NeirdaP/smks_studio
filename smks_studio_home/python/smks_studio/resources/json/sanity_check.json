@@ -72,7 +72,7 @@
       "parent": "Sets Output",
       "priority": 0,
       "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.root_group_fnc", "fix":""},
-      "description": "Check that the shape names correspond to their parent transforms.",
+      "description": "Check existence of a unique root group. Group must be not empty and correctly named.",
       "set_name": "",
       "input": "",
       "mandatory": true,
@@ -119,7 +119,7 @@
     },
     {
       "name": "Intermediate Shapes",
-      "tasks": ["Mod"],
+      "tasks": ["Mod", "Rig"],
       "category": "Topology",
       "parent": "Sets Output",
       "priority": 0,
@@ -336,7 +336,7 @@
     },
     {
       "name": "Topology",
-      "tasks": ["Mod"],
+      "tasks": ["Mod", "Rig"],
       "priority": 0,
       "description": "",
       "input": ""

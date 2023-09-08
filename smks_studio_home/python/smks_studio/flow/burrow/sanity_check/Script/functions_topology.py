@@ -100,14 +100,15 @@ def intermediate_shape_fnc(set_list):
     for item in obj_in_set:
         attr = item + ".intermediateObject"
         if pm.getAttr(attr):
-            result.append(item)
+            if ":" not in item:
+                result.append(item)
 
     return {"list of result": result, "valid log": no_present_log("intermediate shape"),
             "type of error": State.WARNING}
 
 
-def fix_intermediate_shape(to_be_fixed):
-    cmds.delete(to_be_fixed)
+def fix_intermediate_shape(result):
+    cmds.delete(result.found_items)
 
 
 @decorator

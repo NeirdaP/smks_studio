@@ -89,16 +89,13 @@ def shapes_names_fnc(set_list):
                                  "List of objects whose shape names doesn't match :\n", result)
 
 
-def fix_shapes_names(to_be_fixed):
+def fix_shapes_names(result):
     """
     Checks for shapes that doesn't match the direct parent's name.
     """
-    print(to_be_fixed)
-    for obj in to_be_fixed:
+    for obj in result.found_items:
         parent_name = obj.split("|")[-2]
-        print(parent_name)
         new_name = "{}Shape".format(parent_name)
-        print(new_name)
         cmds.rename(obj, new_name)
 
 
