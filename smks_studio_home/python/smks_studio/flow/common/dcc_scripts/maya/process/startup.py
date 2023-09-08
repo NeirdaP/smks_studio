@@ -79,7 +79,6 @@ def install_kabaret_ui_client():
             "acanis",
             "erenault",
             "rdebrie",
-            "simon.leprat"
             "eserriere"
         )
 
