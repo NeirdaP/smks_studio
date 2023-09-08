@@ -113,24 +113,23 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         # force refresh
         QtCore.QCoreApplication.processEvents()
 
-    # FIXME: Update to match the new architecture
     def run_all_action(self):
         index = 0
-        for check_object, check_items in self.check_view.tree.checks_objects.items():
-            if check_items[1].is_checked():
+        for check_object, check_item in self.check_view.tree.checks_objects.items():
+            if check_item.checkState(0) == self.check_view.tree.checked:
                 self.refresh_name(check_object.name)
                 index = index + 1
                 check_object.run_function(self.sanity_check_model.set_list)
-                # if check_object.result.state == State.VALID:
-                #     check_row_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.green)))
-                #     check_row_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
-                # elif check_object.result.state == State.WARNING:
-                #     check_row_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.orange)))
-                #     check_row_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
-                # elif check_object.result.state == State.BLOCKING:
-                #     check_row_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_red)))
-                #     check_row_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
-                # else:
-                #     check_row_item.setForeground(0, QtGui.QBrush(QtGui.QColor(UIColors.light_gray)))
+                if check_object.result.state == State.VALID:
+                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.green)))
+                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
+                elif check_object.result.state == State.WARNING:
+                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.orange)))
+                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
+                elif check_object.result.state == State.BLOCKING:
+                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_red)))
+                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
+                else:
+                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(UIColors.light_gray)))
                 self.progression(index)
 
