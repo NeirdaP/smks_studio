@@ -1,4 +1,4 @@
-from qtpy import QtWidgets
+from qtpy import QtWidgets, QtCore
 from smks_studio.flow.burrow.sanity_check.view import mutual_widgets
 
 """
@@ -28,31 +28,25 @@ class InfosView(QtWidgets.QWidget):
         self.title = TitleModel("SUPER TITLE !")
         self.item_description = DescriptionModel("Awesome description !")
 
-        self.options_menu_button = mutual_widgets.ButtonModel("Options")
         self.select_all_button = mutual_widgets.ButtonModel("Select All")
         self.fix_selected_button = mutual_widgets.ButtonModel("Fix Selected")
         self.select_all_button.setEnabled(False)
         self.fix_selected_button.setEnabled(False)
 
-        self.top_widget = QtWidgets.QWidget()
         self.header_widget = QtWidgets.QWidget()
         self.footer_widget = QtWidgets.QWidget()
 
-        self.top_layout = QtWidgets.QHBoxLayout()
         self.header_layout = QtWidgets.QVBoxLayout()
         self.footer_layout = QtWidgets.QHBoxLayout()
         self.main_layout = QtWidgets.QVBoxLayout(self)
 
     def _build_ui(self):
-        self.top_layout.addWidget(self.title)
-        self.top_layout.addWidget(self.options_menu_button)
-
-        self.top_widget.setLayout(self.top_layout)
-
-        self.header_layout.addWidget(self.top_widget)
+        self.header_layout.addWidget(self.title)
         self.header_layout.addWidget(self.item_description)
 
         self.header_widget.setLayout(self.header_layout)
+
+        self.title.setAlignment(QtCore.Qt.AlignCenter)
 
         self.footer_layout.addWidget(self.select_all_button)
         self.footer_layout.addWidget(self.fix_selected_button)
