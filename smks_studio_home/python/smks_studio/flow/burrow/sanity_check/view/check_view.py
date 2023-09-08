@@ -135,7 +135,7 @@ class TreeModel(QtWidgets.QTreeWidget):
 
                 self.children_states[category.name].append(check_item_content)
 
-        pprint(self.children_states)
+        # pprint(self.children_states)
 
         self._init_checks_states()
 
@@ -156,8 +156,6 @@ class TreeModel(QtWidgets.QTreeWidget):
         # FIXME
         for category_object, category_item in self.categories_objects.items():
             check_state = None
-
-
 
     def _update_checks_states(self):
         with utils.block_method_signals(self):
@@ -181,9 +179,7 @@ class TreeModel(QtWidgets.QTreeWidget):
     def _update_view(self):
         for check_object, check_items in self.checks_objects.items():
             if self.currentItem() == check_items[0]:
-                self.infos_view.update_description(check_object.name,
-                                                   check_object.description,
-                                                   check_object.result)
+                self.infos_view.update_description_check(check_object)
 
         for category_object, category_items in self.categories_objects.items():
             if self.currentItem() == category_items[0]:
@@ -225,7 +221,6 @@ class TreeModel(QtWidgets.QTreeWidget):
 
 
 class TreeCategoryItemWidget(QtWidgets.QWidget):
-
     state_changed = QtCore.Signal()
 
     def __init__(self, title, parent=None):
@@ -271,7 +266,6 @@ class TreeCategoryItemWidget(QtWidgets.QWidget):
 
 
 class TreeCheckItemWidget(QtWidgets.QWidget):
-
     state_changed = QtCore.Signal()
 
     def __init__(self, title, has_line=False, parent=None):
@@ -325,4 +319,3 @@ class TreeCheckItemWidget(QtWidgets.QWidget):
 
     def _on_state_changed(self):
         self.state_changed.emit()
-
