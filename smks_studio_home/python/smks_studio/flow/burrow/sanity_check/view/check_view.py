@@ -1,9 +1,10 @@
-from qtpy import QtWidgets, QtCore, QtGui
+from qtpy import QtWidgets, QtCore
 
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
-from smks_studio.flow.burrow.sanity_check.view import mutual_widgets
-from smks_studio.flow.burrow.sanity_check.view import utils
+from smks_studio.flow.burrow.sanity_check.view import (mutual_widgets,
+                                                       utils,
+                                                       main_window)
 
 """
 Display the check tree to run and all the check's interactions (selection, run, reset, etc).
@@ -42,12 +43,13 @@ class CheckView(QtWidgets.QWidget):
     def _init_widgets(self):
         self.tree = TreeModel(self.sanity_check_model, self.infos_view)
 
-        self.check_all_button = mutual_widgets.ButtonModel("Check All")
-        self.uncheck_all_button = mutual_widgets.ButtonModel("Uncheck All")
-        self.expand_all_button = mutual_widgets.ButtonModel("Expand All")
-        self.collapse_all_button = mutual_widgets.ButtonModel("Collapse All")
-        self.reset_all_button = mutual_widgets.ButtonModel("Reset All")
-        self.run_all_button = mutual_widgets.ButtonModel("Run Check(s)")
+        self.check_all_button = mutual_widgets.ButtonModel(icon=main_window.IconGUI.CHECK_ALL)
+        self.uncheck_all_button = mutual_widgets.ButtonModel(icon=main_window.IconGUI.UNCHECK_ALL)
+        self.expand_all_button = mutual_widgets.ButtonModel(icon=main_window.IconGUI.EXPAND_ALL)
+        self.collapse_all_button = mutual_widgets.ButtonModel(icon=main_window.IconGUI.COLLAPSE_ALL)
+        self.reset_all_button = mutual_widgets.ButtonModel(icon=main_window.IconGUI.RESET_ALL)
+        self.run_all_button = mutual_widgets.ButtonModel("Run Check(s)",
+                                                         icon=main_window.IconGUI.RUN_CHECK)
 
         self.separator_header = mutual_widgets.LineModel()
 
@@ -59,6 +61,9 @@ class CheckView(QtWidgets.QWidget):
         self.main_layout = QtWidgets.QVBoxLayout(self)
 
     def _build_ui(self):
+        self.run_all_button.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
+                                          QtWidgets.QSizePolicy.Preferred)
+
         self.header_layout.addWidget(self.check_all_button)
         self.header_layout.addWidget(self.uncheck_all_button)
         self.header_layout.addWidget(self.separator_header)

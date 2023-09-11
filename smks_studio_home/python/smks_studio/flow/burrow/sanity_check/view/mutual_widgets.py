@@ -1,5 +1,4 @@
-from qtpy import QtWidgets, QtCore
-
+from qtpy import QtWidgets, QtGui
 
 """
 Hold common widgets used multiple times in various part of the sanity check's GUI.
@@ -8,15 +7,26 @@ Hold common widgets used multiple times in various part of the sanity check's GU
 
 class ButtonModel(QtWidgets.QPushButton):
 
-    def __init__(self, title, parent=None):
+    def __init__(self, title=None, icon=None, parent=None):
         """Generate basic button model.
 
-        :param title: Define the actual title of the button
+        :param title: Define the actual title of the button, default to None
         :type title: str
+        :param icon: The icon object to inject, default to None
+        :type icon: QPixmap
         """
         super().__init__(parent=parent)
 
-        self.setText(title)
+        self.title = title
+        self.icon = icon
+
+        self._build_ui()
+
+    def _build_ui(self):
+        self.setText(self.title)
+
+        if self.icon:
+            self.setIcon(QtGui.QIcon(self.icon))
 
 
 class LineModel(QtWidgets.QFrame):
