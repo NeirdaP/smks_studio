@@ -8,12 +8,13 @@ from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.burrow.products.maya import local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
-from smks_studio.flow.burrow.project.asset import MayaAnimActor, MayaGPUActor, MayaLayoutActor
+from smks_studio.flow.burrow.project.asset import MayaAnimActor, MayaGPUActor
 from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClientAction, MayaWorkContext, \
-    AddToAdditionalAnimOutputAction, RemoveFromAdditionalAnimOutputAction, ShowPlayBlastManager
+    AddToAdditionalAnimOutputAction, RemoveFromAdditionalAnimOutputAction, ShowPlayBlastManager, \
+    CreateTexturePreviewAction
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.file.versioning import PublishAll
 
@@ -322,6 +323,27 @@ class AnimAssemblyController(controller.KabaretAssemblyController):
     }
 
 
+class ReloadAllGPUCacheAction(SmksAction):
+
+    ICON = "update"
+
+    def run(self, button):
+        import logging
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        gpu_cache_list = cmds.ls(type='gpuCache')
+        count = 0
+        for gpuCache in gpu_cache_list:
+            try:
+                maya_utils.cmds.gpuCache(gpuCache, e=True, refresh=True)
+            except Exception:
+                pass
+            else:
+                count += 1
+        logging.getLogger("kabaret.smks_studio").info("{} GPU Reloaded !".format(count))
+
+
 class BaseMayaContextTools(MayaWorkContext):
     ICON = 'maya_tools'
 
@@ -341,6 +363,10 @@ class BaseMayaContextTools(MayaWorkContext):
         update_maya_range = flow.Child(UpdateRangeClientAction)
         save_pipe_range = flow.Child(SaveRangeClientAction)
         save_casting = flow.Child(SynchronizeCasting)
+
+    with flow.group("Tools"):
+        create_texture_previews = flow.Child(CreateTexturePreviewAction)
+        reload_all_gpu = flow.Child(ReloadAllGPUCacheAction)
 
     def on_maya_load(self):
         """
@@ -768,11 +794,10 @@ class AnimPublishAction(PublishAll):
     task = indexed_relation(flow.Param("", AnimTaskTypeChoice).ui(tooltip="Task to change the status"), 4)
 
     def apply_status(self):
-
         task_name = self.task.get()
         task_tracker = self._parent.get_task().task_tracker
         task_obj = task_tracker.get_tracked_task(task_name)
-        task_obj.publish_status(self.status.get(), self.publish_message.get())
+        task_obj.set(self.status.get())
 
 
 class MayaAnimWork(BaseMayaAnimWork):

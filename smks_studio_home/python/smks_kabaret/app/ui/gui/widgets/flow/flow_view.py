@@ -1,3 +1,5 @@
+import cProfile
+import io
 import logging
 import os
 import functools
@@ -10,6 +12,9 @@ from qtpy import QtWidgets, QtGui, QtCore  # those import are also to ease custo
 from kabaret import flow
 from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView, FlowPage, NavigationBar, CustomPageHost, FlowDialogView
 from kabaret.app.ui.gui.widgets.flow.navigator import Navigator
+
+from smks_studio.resources import gui as _  # Import resources, Do not remove
+from smks_studio.resources import flow as _  # Import resources, Do not remove
 
 
 from .flow_form import (
@@ -84,7 +89,6 @@ class SmksFlowPage(FlowPage):
             self.form.show()
             self.form.build_roots(oid)
 
-
     def store_current_oid(self):
         self.settings.setValue("page.oid", self.current_oid())
 
@@ -121,6 +125,48 @@ class SmksFlowPage(FlowPage):
         )
 
         dialog.show()
+
+    def run_action(self, action_oid, button):
+
+        result = self.session.cmds.Flow.run_action(action_oid, button)
+        result = result or {}
+
+        if result.get('refresh', False):
+            self.refresh()
+
+        default_view_type = 'Flow'
+        goto_oid = result.get('goto')
+        if goto_oid is not None:
+            target = result.get('goto_target', self._source_view_id)
+            if target is None:
+                target = self.view.view_id()
+            view_type_name = result.get('goto_target_type', default_view_type)
+            view = self.session.find_view(
+                view_type_name=view_type_name,
+                view_id=target
+            )
+            if view is None:
+                new_view_id = None
+                if target != '_NEW_':
+                    new_view_id = target
+                view = self.session.add_view(
+                    view_type_name=view_type_name,
+                    view_id=new_view_id
+                )
+            else:
+                view.ensure_visible()
+            view.goto_request(goto_oid)
+
+        next_oid = result.get('next_action')
+        if next_oid is not None:
+            if self.current_oid() == action_oid:
+                self.goto(next_oid)
+            else:
+                self.show_action_dialog(next_oid)
+            return
+
+        if action_oid == self.current_oid() and result.get('close', True):
+            self.view.on_action_result_close()
 
     def activate_load_last_page(self, active=True):
         """
@@ -577,8 +623,8 @@ class SmksDialogView(FlowDialogView):
             self.flow_page.form.hide()
         else:
             self.flow_page.form.show()
-            self.flow_page.form.header().setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeToContents)
-            self.flow_page.form.header().setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
+            self.flow_page.form.header().setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeToContents)
+            self.flow_page.form.header().setSectionResizeMode(1, QtWidgets.QHeaderView.Stretch)
 
         size = self.flow_page.sizeHint()  # type: QtCore.QSize
         desktop = QtWidgets.QApplication.desktop()

@@ -13,6 +13,14 @@ from logging.handlers import SMTPHandler
 import cProfile
 import pstats
 import io
+from smks_studio.utils.python.install_env import install_standalone_python_environment
+
+
+try:
+    import gazu  # check if we can import smks_studio dependencies, otherwise, auto install
+    import kabaret  # the packages
+except ImportError:
+    install_standalone_python_environment()
 
 from six import text_type
 
@@ -34,9 +42,6 @@ from .toolbar import SmksSessionToolBar
 from .smks_news_feed import SmksNewsFeed
 from .message_box_logger import MessageBoxLogger
 
-from smks_studio.resources import gui as _  # Import resources, Do not remove
-from smks_studio.resources import flow as _
-from smks_studio.resources import status as _
 
 try:
     from kabaret.script_view import ScriptView
@@ -169,14 +174,14 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
     """
     LOG_PATH = './.errors'
 
-    def __init__(self, session_name='Standalone', tick_every_ms=10, debug=False):
+    def __init__(self, session_name='Standalone', tick_every_ms=500, debug=False):
         super(SmksGuiSession, self).__init__(session_name, tick_every_ms, False)
         self.debug_mode = debug
         self._orig_stdout = sys.stdout
         self._orig_stderr = sys.stderr
         self._current_view = None
         self.tool_bar = None
-        QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_DisableHighDpiScaling)
+        QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_EnableHighDpiScaling)
 
         for h in list(self.logger.handlers[:-1]):
             self.logger.removeHandler(h)
@@ -276,6 +281,10 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         return SmksWindowManager.create_window(self)
 
     def start(self, window_width_ratio=0.7, window_height_ratio=0.75):
+        from smks_studio.resources import gui as _  # Import resources, Do not remove
+        from smks_studio.resources import flow as _
+        from smks_studio.resources import status as _
+
         import third_party
         from smks_kabaret.flow.actors import Run_Action
         import logging
@@ -508,7 +517,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
 
 def configuration_from_preset(preset_name):
-    host = "192.168.1.215"
+    host = "supa-redis.supamonks.lan"
     port = "6379"
     cluster = "SMKS"
     session = "Supamonks"

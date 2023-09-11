@@ -361,11 +361,7 @@ class EditAction(SmksAction):
             return
         env = self.get_environment_dict(button)
 
-        logger.debug('\n'.join((
-            '-------------------',
-            ' '.join(command_args),
-            '-------------------',
-        )))
+        logger.debug(' '.join(command_args))
         try:
             si = subprocess.STARTUPINFO()
             si.dwFlags = subprocess.CREATE_NEW_PROCESS_GROUP

@@ -184,7 +184,10 @@ class NewSmksParamField(FlowField):
         """
         editor_type = self.ui_config.get('editor_type', None)
         editor_type = self.find_editor_type(editor_type)
-        self._editor = editor_type(self)
+        try:
+            self._editor = editor_type(self, self.ui_config)
+        except Exception as e:
+            self._editor = editor_type(self.treeWidget(), self.ui_config)
 
     def apply_edit(self):
         if self._editor.is_edited():
@@ -194,7 +197,7 @@ class NewSmksParamField(FlowField):
 class SmksParamField(ParamField):
     
     def __init__(self, parent, session, oid, ui_config=None):
-        self._label_w = None
+        self._label_widget = None
         super().__init__(parent, session, oid, ui_config)
 
     def update_content(self):
@@ -207,12 +210,22 @@ class SmksParamField(ParamField):
         icon = self._get_config_icon()
         if icon:
             self.setIcon(0, icon)
+        pixel_metrics = QtGui.QFontMetrics(self.font(0))
 
-        if self._label_w:
-            size = self._label_w.sizeHint()
+        if self._label_widget:
+            size = self._label_widget.sizeHint()
             self.setSizeHint(1, self._editor.sizeHint())
+
+            if self._editor.isEnabled():
+                self._label_widget.setEnabled(True)
+                self._label_widget.setStyleSheet("")
+            else:
+                self._label_widget.setEnabled(False)
+                self._label_widget.setStyleSheet("color: gray")
         else:
             size = self._editor.sizeHint()
+
+        size.setWidth(size.width() + pixel_metrics.maxWidth()*2)  # margin
         if icon:
             size.setWidth(size.width()+icon.actualSize(size).width())
         if self.level() <= 1:
@@ -269,8 +282,8 @@ class SmksParamField(ParamField):
 
         if self._label:
             layout.setContentsMargins(2, 4, 2, 4)
-            self._label_w = QtWidgets.QLabel(self._label, self.treeWidget())
-            tree.setItemWidget(self, 0, self._label_w)
+            self._label_widget = QtWidgets.QLabel(self._label, self.treeWidget())
+            tree.setItemWidget(self, 0, self._label_widget)
             icon = self._get_config_icon()
             if icon:
                 self.setIcon(0, self._get_config_icon())
@@ -392,7 +405,7 @@ class SmksFlowForm(FlowForm):
                 if not group:
                     group = self.NO_GROUP
                 else:
-                    group = group.title()
+                    group = group
                 if group not in grouped_relations:
                     grouped_relations[group] = []
                 grouped_relations[group].append(relation)

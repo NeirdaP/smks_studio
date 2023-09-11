@@ -439,7 +439,7 @@ class Shot(EntityWithMontage):
     sources = flow.Child(ShotSourcesFolder)
     montage = flow.Child(Montage)  # type: Montage
     casting = flow.Child(ShotCasting).ui(show_filter=True)
-    tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
+    tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=100, expanded=True)
     explore = flow.Child(ExploreEditAction)
     connect = flow.Child(ConnectToProdTrackerAction)
     update_all_inputs = flow.Child(UpdateAllInputs)
@@ -723,6 +723,7 @@ class Shot(EntityWithMontage):
         super(Shot, self).update_from_prod_tracker()
         self.status.set(self.get_task("Shot_Status").status.get())
         self.reset_tasks_types()
+        self.tasks.reset_task_order()
 
     def find_casting_camera(self):
         """
@@ -981,7 +982,7 @@ class Shot(EntityWithMontage):
             try:
                 task.connect_to_prod_tracker()
             except NotImplementedError as e:
-                self.logger.warning("Cannot connect {} to prod tracker: {}".format(task.name(), str(e)))
+                self.logger.debug("Cannot connect {} to prod tracker: {}".format(task.name(), str(e)))
 
         self.touch()
 
@@ -1014,7 +1015,12 @@ class ConnectShotsToProdTracker(ProdTrackerAction):
             return
 
         for shot in self._shots.mapped_items():
-            shot.connect_to_prod_tracker()
+            try:
+                shot.connect_to_prod_tracker()
+            except Exception:
+                import traceback
+                self.logger.debug(traceback.format_exc())
+                self.logger.warning("Cannot update shot {} in kitsu".format(shot.name()))
 
         self._shots.touch()
 
@@ -1558,15 +1564,12 @@ class MakeAnimaDelivery(CopyAssetsAction):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
         from ..asset import MayaAnimActor
-        from smks_studio.flow.burrow.project.asset import SetTask
 
         # get all pertinent files from task
         for input in task.inputs.mapped_items():
             if isinstance(input, AssetActorInput):
                 # if the input is an actor, get all actors types
                 asset = input.asset.get()
-                if not asset or isinstance(asset, SetTask):
-                    continue
                 asset_dependencies.add(asset)
 
                 # add sub_tasks
@@ -1614,7 +1617,6 @@ class MakeAnimaDelivery(CopyAssetsAction):
     def _add_anim_task(self, task, to_copy, asset_dependencies, copy_outputs=False):
         import logging
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.project.asset import SetTask
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask, MayaActor
         from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
@@ -1629,7 +1631,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
                     continue
                 # if the input is an actor, get all actors types
                 asset = input.asset.get()
-                if not asset or isinstance(asset, SetTask):
+                if not asset:
                     continue
                 if asset in asset_dependencies:
                     continue
@@ -1987,8 +1989,8 @@ class AddMultiShots(AddShot):
     first_frame = flow.Param(1).watched()
     duration = flow.Param(100).watched()
     step = flow.Param(1).watched()
-    prefix = flow.Param('P').watched()
-    padding = flow.Param(3).watched()
+    prefix = flow.Param('SH').watched()
+    padding = flow.Param(4).watched()
 
     shot_names = flow.Computed()
 

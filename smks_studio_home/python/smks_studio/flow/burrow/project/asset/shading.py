@@ -126,7 +126,9 @@ class MayaShadingTask(AssetDispatcherTask):
         return self._asset
 
     def available_product_types(self):
-        return [MayaRenderActor, MayaBifrostActor, MayaShadingRenderProduct, MayaDisplayShader]
+        return [
+            MayaRenderActor, MayaBifrostActor, MayaDisplayShader, MayaShadingRenderProduct
+        ]
 
     def on_validate(self, validated):
         super(MayaShadingTask, self).on_validate(validated)
@@ -147,16 +149,10 @@ class BlenderShadingTask(AssetDispatcherTask):
     TASK_SHORT_TYPE = "SHD"
 
     def __init__(self, parent, name):
-        from . import SetTask
-
         super(BlenderShadingTask, self).__init__(parent, name)
 
         if not len(self.works.mapped_names()):
             self.works.add('', BlenderShadingWork)
-
-        if isinstance(self._asset, SetTask):
-            self.get_product_of_type(BlenderSceneDescription, create=True)
-            return
 
         if len(self.outputs.mapped_names()) < 2:
             self.get_product_of_type(self.get_default_product_type(), create=True)
@@ -183,11 +179,7 @@ class BlenderShadingTask(AssetDispatcherTask):
         return globals()["{}ShadingWork".format(main_dcc.capitalize())]
 
     def get_default_product_type(self):
-        from . import SetTask
-        if isinstance(self._asset, SetTask):
-            return BlenderSceneDescription
-        else:
-            return ShadingBlenderProduct
+        return ShadingBlenderProduct
 
     def available_product_types(self):
         return [BlenderFBXforSubstance, BlenderModellingFBX, BlenderShadingRenderProduct,
@@ -199,7 +191,6 @@ class BlenderShadingTask(AssetDispatcherTask):
 
     def on_validate(self, validated):
         import threading
-        from . import SetTask
         from .actors import (
             ActorizationTask,
             BlenderActorRenderHI,
@@ -211,29 +202,22 @@ class BlenderShadingTask(AssetDispatcherTask):
         )
 
         super(BlenderShadingTask, self).on_validate(validated)
-        if isinstance(self._asset, SetTask):
-            if isinstance(validated, BlenderShadingWork):
-                self.ensure_product_from_work(validated, BlenderSceneDescription, wait_timeout=2)
-            if isinstance(validated, BlenderSceneDescription):
-                actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-                actor_task.ensure_product_from_work(validated, SceneDescriptionActor, wait_timeout=2)
-        else:
-            if isinstance(validated, BlenderShadingWork):
-                thread = threading.Thread(target=self._create_shading_outputs, args=[validated])
-                thread.start()
-            elif isinstance(validated, ShadingBlenderProduct):
-                self.ensure_product_from_work(validated, BlenderAssetDescription)
-                actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-                actor_task.add_actors([BlenderActorRenderHI,
-                                       BlenderActorRenderLO,
-                                       BlenderActorRenderMDLO,
-                                       BlenderActorRenderMDHI,
-                                       BlenderActorRenderMD])
-            """ # We don't use the modeling of Blender anymore but maybe it will be used with futur template
-            elif isinstance(validated, BlenderModellingFBX):
-                actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-                actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
-            """
+        if isinstance(validated, BlenderShadingWork):
+            thread = threading.Thread(target=self._create_shading_outputs, args=[validated])
+            thread.start()
+        elif isinstance(validated, ShadingBlenderProduct):
+            self.ensure_product_from_work(validated, BlenderAssetDescription)
+            actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
+            actor_task.add_actors([BlenderActorRenderHI,
+                                   BlenderActorRenderLO,
+                                   BlenderActorRenderMDLO,
+                                   BlenderActorRenderMDHI,
+                                   BlenderActorRenderMD])
+        """ # We don't use the modeling of Blender anymore but maybe it will be used with futur template
+        elif isinstance(validated, BlenderModellingFBX):
+            actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
+            actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
+        """
         self.works.touch()
 
     def get_output_basename(self, job):
@@ -272,20 +256,23 @@ class MayaRenderActor(MayaActor):
 
         super(MayaRenderActor, self).post_configure_scene(job, worker)
         # Convert all textures to tx
-        try:
-            lib.updateAllTx(force=True)
-        except Exception as e:
-            worker.warning("Updating all Tx failed: {}".format(e))
+        # try:
+        #     lib.updateAllTx(force=True)
+        # except Exception as e:
+        #     import traceback
+        #     traceback.print_exc()
+        #     worker.warning("Updating all Tx failed: {}".format(e))
         # disable it, it does not change the colorspace and arnold will fix
         # the auto generate normally
         # self.change_textures_to_tx()
-    
+
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         super().build(job, worker)
 
         self.get_asset().get_bifrost_actor_set_name()
-        bifrost_export_content = utils.list_set_content(self.get_asset().get_bifrost_actor_set_name())
+        bifrost_export_content = utils.list_set_content(
+            self.get_asset().get_bifrost_actor_set_name())
         if not bifrost_export_content:
             return
         maya_bifrost_actor = self.get_task().get_product_of_type(MayaBifrostActor)
@@ -313,52 +300,61 @@ class MayaDisplayShader(MayaProduct):
         is assigned.
         """
         from smks_core.utils.maya.surfacing import shading
+        from smks_studio.flow.common.dcc_scripts.maya import utils
         import maya.cmds as cmds
         import logging
 
         logger = logging.getLogger("kabaret.smks_studio.shading")
 
-        # get Actor Render selection set
-        selection_set = cmds.ls(self._asset.name() + "_render_actor", type = 'objectSet')
+        casting = self._asset.casting.mapped_items()
 
-        # get meshes associated with items contained in selection set (all hierarchy)
-        try:
-            obj = cmds.sets(selection_set[0], q = True)
-        except IndexError as e:
-            logger.error("Actor Render selection set is not initialised")
-            return []
-
-        casting = list(self._asset.casting.get_casting_info().keys())
-
-        cmds.select(clear = True)
-        cmds.select(obj, hierarchy = True)
+        output_set = self.get_asset().get_render_actor_set_name()
+        maya_objects = utils.filter_set_content(output_set)
 
         # exclude casting obj from research
         for source in casting:
-            cmds.select(source + ':*', deselect = True)
-
-        maya_objects = cmds.ls(selection = True, type = 'mesh')
-
-        if not obj:
-            logger.error("Actor Render selection set is empty")
+            namespace = source.namespace.get() + ':'
+            maya_objects = [o for o in maya_objects if namespace not in o]
 
         # dict() with shader as key, and list of object with shader as assigned material
         assignation = shading.get_shaders_assignations(maya_objects)[0]
 
         # assignation.keys() contains shader only (not SG)
         shader_list = list(assignation.keys())
+        maya_objects = set(cmds.listRelatives(maya_objects, shapes=True, fullPath=True) or [])
 
-        for shader, obj in assignation.items():
+        for shader, assigned in assignation.items():
             # extra attribute to save objects with the currently assigned shader
-            cmds.addAttr(shader, ln = "shader_assignation", dt = "string")
-            cmds.setAttr(shader + ".shader_assignation", ";".join(obj), type = "string")
+            cmds.addAttr(shader, ln="shader_assignation", dt="string")
+            assigned = set(cmds.ls(assigned, l=True)).intersection(maya_objects)
+            cmds.setAttr(shader + ".shader_assignation", ";".join(assigned), type="string")
 
             # add shader engines to the export list
-            shading_engine = cmds.listConnections(shader + ".outColor", d = True)
+            shading_engine = cmds.listConnections(shader + ".outColor", d=True)
             if shading_engine not in shader_list:
                 shader_list.append(shading_engine[0])
 
         return shader_list
+
+    def update_rig_actors(self):
+        """
+        Regenerate ActorAnim, MayaGPUCacheActor and MayaGPUActor if they already exist.
+        """
+        from .rig import RigTask
+        from .rig import MayaAnimActor, MayaGPUCacheActor
+
+        rig = self._asset.get_task_of_type(RigTask, create=False)
+
+        if not rig:
+            return
+
+        anim_actor_product = rig.get_product_of_type(MayaAnimActor, create=False)
+        gpu_cache_actor_product = rig.get_product_of_type(MayaGPUCacheActor, create=False)
+
+        if gpu_cache_actor_product:
+            gpu_cache_actor_product.generate(do_publish=True, do_validate=True)
+        if anim_actor_product:
+            anim_actor_product.generate(do_publish=True, do_validate=True)
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -375,11 +371,14 @@ class MayaDisplayShader(MayaProduct):
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
 
-        ### Remove link between SG and render shader
+        # Remove link between SG and render shader
         for shadingGroup in cmds.ls(type = 'shadingEngine'):
             connection = cmds.listConnections(shadingGroup + ".aiSurfaceShader", source = True, plugs = True)
             if connection:
                 cmds.disconnectAttr(connection[0], shadingGroup + ".aiSurfaceShader")
+            connection = cmds.listConnections(shadingGroup + ".displacementShader", source = True, plugs = True)
+            if connection:
+                cmds.disconnectAttr(connection[0], shadingGroup + ".displacementShader")
 
         shader_list = self.get_shader()
 
@@ -395,6 +394,7 @@ class MayaDisplayShader(MayaProduct):
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
 
+        self.update_rig_actors()
 
 class MayaBifrostActor(MayaActor):
     SET_SUFFIX = "_bifrost_output"

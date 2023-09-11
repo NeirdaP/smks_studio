@@ -25,10 +25,10 @@ PATH_MATCHER = None  # type: None|re.Pattern
 FFMPEG_PATTERN_MATCHER = None  # type: None|re.Pattern
 
 DRIVE_TO_SERVER = {
-    "M:": "fs04",
-    "P:": "supafileserver",
-    "L:": "fs04",
-    "I:": "supafileserver"
+    "M:": "fs04.supamonks.lan",
+    "P:": "supafileserver.supamonks.lan",
+    "L:": "fs04.supamonks.lan",
+    "I:": "supafileserver.supamonks.lan"
 }
 
 DRIVE_TO_SERVER_PATH = {
@@ -702,18 +702,20 @@ def make_smart_path(path, environ=None, path_key_suffix="_PATH"):
     :return: Reformatted path
     :rtype: str
     """
-    return path
-    # Disable for now
+    import logging
     if environ is None:
         environ = os.environ
     path = path.replace('\\', '/')
-    env_paths = []
-    for key, value in environ.items():
-        if key.endswith(path_key_suffix) and os.path.isdir(value):
-            env_paths.append((key, value))
+    # if we need relatif path with variables :
+    # env_paths = []
+    # for key, value in environ.items():
+    #     if key.endswith(path_key_suffix) and os.path.isdir(value):
+    #         env_paths.append((key, value))
 
-    for key, value in sorted(env_paths, key=lambda x: -len(x[1])):
-        path = path.replace(value.replace('\\', '/') + '/', "$%s/" % key)
+    # for key, value in sorted(env_paths, key=lambda x: -len(x[1])):
+    # path = path.replace(value.replace('\\', '/') + '/', "$%s/" % key)
+    logging.getLogger("kabaret.smks_studio.file").debug(
+        "WARNING: obsolete call of make_smart_path")
     return path
 
 

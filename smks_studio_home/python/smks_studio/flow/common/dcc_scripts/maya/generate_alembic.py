@@ -34,8 +34,10 @@ def export_alembic(alembic_filepath, objects_list, start=0, end=0, root=True, me
         os.makedirs(os.path.dirname(alembic_filepath))
     tmp_path = tempfile.NamedTemporaryFile(suffix='.abc', delete=False).name
 
-    cmd = "-file {} -frameRange {} {} -uvWrite -writeUVSets -worldSpace -writeVisibility -dataFormat ogawa".format(
-        tmp_path, start, end)
+    cmd = "-file {} -frameRange {} {} " \
+        "-noNormals -uvWrite -writeUVSets -worldSpace -writeVisibility -dataFormat ogawa".format(
+            tmp_path, start, end
+        )
     cmd += " -attrPrefix smks_ "
     selection = []
 
@@ -328,6 +330,7 @@ def error_warning(message='', raiseError=False):
 def create_asset_group(asset_name):
     """
     We create the asset group which will be the export root, and name it with the getAssetNameFromPath() value
+
     the error raised if the group is already created does not break, simple warning.
     """
     assetName = asset_name

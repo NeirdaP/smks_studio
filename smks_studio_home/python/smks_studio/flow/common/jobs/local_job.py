@@ -65,7 +65,7 @@ import time
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksAction, SmksObject
+from smks_kabaret.flow import SmksAction, SmksObject, SmksMap
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from smks_studio.utils.color import WARNING_COLOR
 
@@ -425,12 +425,13 @@ class LocalJob(SmksObject):
         else:
             self.message.set('Job Finished without error.')
 
-    def cancel(self):
+    def cancel(self, message=""):
         '''
         This will be called by the worker if the job has been cancelled
         '''
         self.status.set(self.CANCELLED_STATUS)
-        message = 'Job has been cancelled by %r.' % self._should_stop.get()
+        if not message:
+            message = 'Job has been cancelled by %r.' % self._should_stop.get()
         self.message.set(message)
 
     def final(self):
@@ -460,6 +461,9 @@ class LocalJob(SmksObject):
         if self.status.get() == self.ERROR_STATUS:
             type = 'error'
             status = "<b><font color='#F05656'>ERROR</font></b>"
+        elif self.status.get() == self.CANCELLED_STATUS:
+            type = 'warning'
+            status = '<b><font color="{}">CANCELLED</font></b>'.format(WARNING_COLOR)
         elif self.warnings.get():
             type = 'warning'
             status = '<b><font color="{}">DONE</font></b>'.format(WARNING_COLOR)
@@ -873,7 +877,7 @@ class UpdateStatsAction(flow.Action):
             self._jobs._update_stats(self.message)
 
 
-class Jobs(flow.Map):
+class Jobs(SmksMap):
     ICON = 'job'
 
     _task_job = flow.Parent()

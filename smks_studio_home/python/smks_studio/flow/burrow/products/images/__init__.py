@@ -12,7 +12,6 @@ from kabaret import flow
 from kabaret.app import resources
 
 from smks_studio.flow.common.task.product_task import ProductTask
-from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
@@ -22,6 +21,9 @@ from smks_studio.flow.common.file.versioning import Versionable, PublishWorkActi
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct, BaseProduct
 from smks_studio.utils.file import ffmpeg_sequence_pattern_to_regex, file_modification_date, compute_frame_path
+
+from smks_studio.resources import font as _  # Do not remove this, mandatory
+from smks_studio.resources import flow as _  # for bash processes to work
 
 
 class GenerateMultiResolutions(SmksAction):
@@ -117,7 +119,7 @@ class TexturesFolder(ReviewableFolder):
                         if_exists_behavior=REPLACE_IF_EXISTS)
             logger.debug('Copied folder : {} to {}'.format(old_work_version, new_work_path))
 
-    def do_publish(self, publish_message, also_validate=False):
+    def do_publish(self, publish_message, also_validate=False, trigger_on_validate=True):
         """
         Publish and get the current textures into the new work folder
         :return: an action result which define what to do after publishing
@@ -132,6 +134,9 @@ class TexturesFolder(ReviewableFolder):
 
         if not vs_system.is_versioned(self):
             vs_system.add_to_versioning(self)
+            if also_validate:
+                revision_name = vs_system.get_head_revision(self)
+                vs_system.validate_revision(self, revision_name)
         else:
             vs_system.publish(self, publish_message, also_validate)
 
@@ -144,7 +149,7 @@ class TexturesFolder(ReviewableFolder):
                         skip_pattern='.*')
             logger.debug('Copied folder : {} to {}'.format(old_work_path, new_work_path))
 
-        if also_validate:
+        if also_validate and trigger_on_validate:
             return self.trigger_on_validate()
         return dict()
 
@@ -472,7 +477,7 @@ class SendToProdTracker(ProdTrackerAction):
     FILL_MISSING_FRAMES = True
     DEFAULT_MESSAGE = "Do you want to send a preview to the production tracker ?"
 
-    _product = flow.Parent()  # type: FolderProduct
+    _product = flow.Parent()  # type: 'RenderProduct'
     _task = flow.Parent(3)  # type: ProductTask
     _tasks = flow.Parent(4)
 
@@ -576,8 +581,7 @@ class SendToProdTracker(ProdTrackerAction):
         import json
         import tempfile
         from smks_studio.utils.file import copy_file
-        from time import strftime
-        from time import gmtime
+        from smks_studio.flow.common.file.image import ImageConverter
 
         render_folder = self.get_render_folder()
         logger = logging.getLogger("kabaret.smks_studio.images")
@@ -636,6 +640,18 @@ class SendToProdTracker(ProdTrackerAction):
         if not parameters.get("resolution", (0, 0))[0]:
             parameters["resolution"] = self.get_resolution()
 
+        try:
+            input_color = self._product.get_color_space()
+        except (AttributeError, NotImplementedError):
+            input_color = ""
+
+        if not input_color:
+            try:
+                input_color = ImageConverter.get_color_space(first_frame)
+            except Exception as e:
+                self.logger.debug(e)
+                input_color = "sRGB"
+
         if supa_burnin:
             logger.info("Generating Burn'in\nprogress:15")
 
@@ -668,14 +684,6 @@ class SendToProdTracker(ProdTrackerAction):
             else:
                 render = ""
 
-            try:
-                from smks_studio.flow.common.file.image import ImageConverter
-                input_color = ImageConverter.get_color_space(first_frame)
-            except Exception as e:
-                self.logger.debug(e)
-                input_color = "\tInput Color: sRGB"
-            else:
-                input_color = "\tInput Color: {}".format(input_color)
             output_color = " Output Color: sRGB"  # for now, it is hardcoded
 
             date = time.strftime(
@@ -688,7 +696,7 @@ class SendToProdTracker(ProdTrackerAction):
                 fps=fps,
                 start_frame=start,
                 end_frame=start + duration - 1,
-                input_color=input_color,
+                input_color="\tInput Color: {}".format(input_color),
                 output_color=output_color
             )
             parameters["supa_burnin"] = burnin
@@ -696,6 +704,7 @@ class SendToProdTracker(ProdTrackerAction):
             parameters["resolution"] = (resolution[0]+extra_w, resolution[1]+extra_h)
 
         parameters["duration"] = duration
+        parameters["input_color"] = input_color
 
         logger.info("Make Video from image...\nprogress:45")
         try:
@@ -1325,3 +1334,6 @@ class SendShotToProdTracker(SendToProdTracker):
         # Here we intentionaly remove the ouput to permit to choose the name after
         filter += ",[logo]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
         return filter, 0, 0
+
+
+from smks_studio.flow.burrow.products.images.render import RenderProduct

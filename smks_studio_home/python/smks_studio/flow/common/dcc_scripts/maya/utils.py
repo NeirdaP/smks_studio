@@ -1,5 +1,5 @@
 """
-This module give several functions to manipulate Maya scene. These functions are specific to the Organ pipe
+This module give several functions to manipulate Maya scene.
 """
 import contextlib
 import datetime
@@ -82,10 +82,23 @@ def temporary_context():
 
 
 @contextlib.contextmanager
-def temporary_context():
+def undoable():
     """
-    Makes all instructions within the context (in the "with" instruction) temporary
-    --> It stores these instructions in an undo context and undo it at the end
+    Makes all instructions within the context (in the "with" instruction) undoable, if 
+    a undo is performed after that, all these instructions will be cancelled
+    """
+    cmds.undoInfo(openChunk=True)
+    try:
+        yield
+    finally:
+        cmds.undoInfo(closeChunk=True)
+
+
+@contextlib.contextmanager
+def not_undoable():
+    """
+    Makes all instructions within the context (in the "with" instruction) not undoable
+    these instructions cannot be undo
     """
     cmds.undoInfo(stateWithoutFlush=False)
     try:
@@ -871,6 +884,34 @@ def delete_all_leaves(to_keep=None, clean_transforms=True):
             clean_unsed_transforms(list(parents), to_keep)
 
 
+def delete_others(to_keep, messager=None):
+    import maya.cmds as cmds
+
+    messager = messager or print_message
+
+    to_keep = set(
+        cmds.ls(to_keep, l=True) or [] +
+        cmds.listRelatives(to_keep, shapes=True, f=True) or [] +
+        cmds.listConnections(to_keep, d=True, s=False) or []
+    )
+
+    messager("Deleting all except {}".format(to_keep))
+
+    all_objects = cmds.ls("::*", l=True, transforms=True)
+    for existing in sorted(all_objects, key=lambda x: len(x), reverse=True):
+        if not cmds.objExists(existing):
+            continue
+        if all(existing not in tk for tk in to_keep):
+            try:
+                unlock_nodes(existing)
+            except (ValueError, RuntimeError) as e:
+                pass
+            try:
+                cmds.delete(existing)
+            except (ValueError, RuntimeError) as e:
+                messager("Deleting {}:".format(existing), e)
+
+
 def clean_unsed_transforms(transforms=None, to_keep=None):
     if not transforms:
         transforms = cmds.ls(leaf=True, transforms=True, l=True)
@@ -1248,12 +1289,19 @@ def filter_objects(content, all_descendants=True, object_types=None):
     content = cmds.ls(content, l=True)
     if all_descendants:
         content = content + (cmds.listRelatives(content, allDescendents=True, fullPath=True) or [])
-    if object_types:
-        content = [obj for obj in content if
-                   cmds.listRelatives(obj, s=True)
-                   and cmds.objectType(cmds.listRelatives(obj, s=True, fullPath=True)[0]) in object_types]
+    if not object_types:
+        return content
 
-    return content
+    result = []
+    for obj in content:
+        if not cmds.listRelatives(obj, s=True):
+            continue
+        sub_type = cmds.objectType(cmds.listRelatives(obj, s=True, fullPath=True)[0])
+        type = cmds.objectType(obj)
+        if type in object_types or sub_type in object_types:
+            result.append(obj)
+
+    return result
 
 
 def ensure_group_exists(group_path, messenger=None):
@@ -1412,10 +1460,10 @@ def clean_shape_names():
 
     for shape_deformed in cmds.ls("*Deformed", type="mesh", recursive=True):
         original_name = shape_deformed[:-len("Deformed")]
-        if cmds.objExists(original_name) and cmds.objectType(original_name) == "mesh":
+        for shape in cmds.ls(original_name, type="mesh"):
             # If there is another shape with the original name, rename it
-            orig_name = original_name + "Orig"
-            cmds.rename(original_name, orig_name.split("|")[-1])
+            orig_name = shape + "Orig"
+            cmds.rename(shape, orig_name.split("|")[-1])
 
         cmds.rename(shape_deformed, original_name.split("|")[-1])
 
@@ -1877,7 +1925,7 @@ def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload
                 cmds.lockNode(root, lock=False)
                 cmds.parent(root, parent)
                 cmds.lockNode(root, lock=locked)
-            except RuntimeError:
+            except (RuntimeError, ValueError):
                 pass
     return cmds.referenceQuery(node, nodes=True, dagPath=True)
 
@@ -1964,13 +2012,16 @@ def reference_roots(ref):
         print_message("There is no objects in reference {}".format(ref))
         return []
 
-    parent = transforms[0]
+    parent = transforms[0] + '|'
     parents = []
-    for t in transforms:
+    for t in transforms[1:]:
         if not t.startswith(parent):
-            parents.append(parent)
-            parent = t
-    parents.append(parent)
+            parents.append(parent[:-1])
+            parent = t + '|'
+
+    if not parents or parents[-1] != parent[:-1]:
+        parents.append(parent[:-1])
+
     return parents
 
 
@@ -2007,7 +2058,7 @@ def remove_ref_edits(ref_node, edit_command="setAttr", edit_filter="", recursive
     edits = cmds.referenceQuery(
         ref_node, editCommand=edit_command, editNodes=True, editAttrs=True
     )
-    print(ref_node, edits)
+
     for edit in edits:
         if edit_filter and edit_filter not in edit:
             continue
@@ -3306,8 +3357,6 @@ def list_objects_in_camera_frustum(cam):
         obj = transform_dag_path.fullPathName()
         if cmds.objExists(obj):
             frustum_objs.append(obj)
-        else:
-            print(obj)
 
     return frustum_objs
 
@@ -3600,9 +3649,7 @@ def show_only(patterns):
     objects = cmds.ls(patterns, long=True)
     connected = cmds.listHistory(objects, allConnections=True) + all_parents(objects)
 
-    print("show", cmds.ls(connected + objects, type="transform"))
     cmds.select(cmds.ls(connected + objects, type="transform"), r=True)
     cmds.showHidden()
     cmds.select(cmds.ls(type="transform"), toggle=True)
-    print("hide", cmds.ls(sl=True))
     cmds.hide()

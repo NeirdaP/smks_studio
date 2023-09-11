@@ -196,6 +196,12 @@ class SmksMapFieldTree(MapFieldTree):
     def sizeHint(self):
         return self._size_hint if self._size_hint.isValid() else super(SmksMapFieldTree, self).sizeHint()
 
+    def apply_options(self, ui_config):
+        super().apply_options(ui_config)
+        height = ui_config.get("default_height")
+        if height:
+            self.setSizeHint(-1, height)
+
     def set_items(self, items):
         for oid, row in items:
             if not oid or not row:
@@ -342,11 +348,12 @@ class SmksMapFieldInline(QtWidgets.QScrollArea):
 
         self.field = field
         self.session = field.session
+        self._default_height = 80
 
         self._size_hint = QtCore.QSize()
         self._main_widget = QtWidgets.QWidget(self)
         self._main_layout = QtWidgets.QHBoxLayout(self._main_widget)
-        self._main_layout.setContentsMargins(0, 0, 0, 0)
+        self._main_layout.setContentsMargins(4, 2, 4, 2)
         self._main_layout.setSpacing(2)
         self._main_widget.setLayout(self._main_layout)
         self.setWidget(self._main_widget)
@@ -356,7 +363,7 @@ class SmksMapFieldInline(QtWidgets.QScrollArea):
         self._items = dict()
 
     def apply_options(self, options):
-        pass
+        self._default_height = options.get("default_height", self._default_height)
 
     def has_item(self, oid):
         return oid in self._items
@@ -386,31 +393,56 @@ class SmksMapFieldInline(QtWidgets.QScrollArea):
         return icon
 
     def resizeEvent(self, event):
+        super(SmksMapFieldInline, self).resizeEvent(event)
+
         size = self.size()
-        button_size = size.height() * 0.85
+        button_size = self._default_height
+        minimum_size = QtCore.QSize(button_size, button_size)
+
+        for item in self._items.values():
+            item.setMinimumSize(button_size, button_size)
+            minimum_size = minimum_size.expandedTo(item.sizeHint())
+
+        button_size = max(minimum_size.width(), minimum_size.height())
         for item in self._items.values():
             item.setFixedSize(button_size, button_size)
-        self._main_widget.setMinimumSize(len(self._items) * (button_size + 2 * self._main_layout.spacing()),
-                                         button_size)
-        super(SmksMapFieldInline, self).resizeEvent(event)
+
+        self._main_widget.setMinimumSize(
+            len(self._items) * (button_size + 2 * self._main_layout.spacing()), button_size
+        )
+
+        self.field.child(0).setSizeHint(0, self.sizeHint())
+        self.field.treeWidget().scheduleDelayedItemsLayout()
 
     def set_items(self, items):
         size = self.size()
-        button_size = size.height() * 0.85
+        button_size = self._default_height
+        minimum_size = QtCore.QSize(button_size, button_size)
+
         for item in items:
             oid, info = item
             if not oid or not info:
                 continue
             button = SmksMapInlineItem(oid, info, self)
-            button.setFixedSize(button_size, button_size)
+            button.setMinimumSize(button_size, button_size)
             button.clicked.connect(functools.partial(self.itemClick, button))
+            minimum_size = minimum_size.expandedTo(button.sizeHint())
 
             self._main_layout.addWidget(button)
             self._items[oid] = button
             yield button
 
-        self._main_widget.setMinimumSize(len(self._items) * (button_size + 2 * self._main_layout.spacing()),
-                                         button_size)
+        button_size = max(minimum_size.width(), minimum_size.height())
+        for item in self._items.values():
+            item.setFixedSize(button_size, button_size)
+
+        self._main_widget.setMinimumSize(
+            len(self._items) * (button_size + 2 * self._main_layout.spacing()),
+            button_size
+        )
+
+        self.field.child(0).setSizeHint(0, self.sizeHint())
+        self.field.treeWidget().scheduleDelayedItemsLayout()
 
     def itemClick(self, button):
         self.itemClicked.emit(button, 0)
@@ -438,9 +470,10 @@ class SmksMapFieldInline(QtWidgets.QScrollArea):
     def sizeHint(self):
         if not self._size_hint.isNull() and self._size_hint.isValid():
             return self._size_hint
-        size = super(SmksMapFieldInline, self).sizeHint()
-        if size.height() < 100:
-            size.setHeight(100)
+        size = self._main_widget.sizeHint()
+        horizontal_scroll = self.horizontalScrollBar()
+        if horizontal_scroll.isVisible():
+            size.setHeight(size.height()+self.horizontalScrollBar().height())
         return size
 
 
@@ -470,8 +503,7 @@ class _Widget(QtWidgets.QWidget):
     def __init__(self, tree, layout_type=QtWidgets.QVBoxLayout):
         super(_Widget, self).__init__(tree)
         lo = layout_type()
-        lo.setContentsMargins(2, 2, 2, 2)
-        lo.setSpacing(0)
+        lo.setContentsMargins(0, 0, 0, 0)
         self.setLayout(lo)
 
 
@@ -618,13 +650,16 @@ class SmksMapField(MapField):
         self.show_may_have_children()
 
     def _build_children_step(self):
+        try:
+            self.childCount()
+        except RuntimeError:  # internal error
+            return
         if self._children_builder:
             try:
                 next(self._children_builder)
-            except (StopIteration, RuntimeError):
+            except StopIteration:
                 self._children_builder = None
-            else:
-                self._build_timer.start(5)
+            self._build_timer.start(5)
 
     def apply_filter(self, filter):
         self._filter = filter
@@ -667,10 +702,6 @@ class SmksMapField(MapField):
 
         lo.addWidget(self._map_tree)
 
-        default_height = self.ui_config.get('default_height')
-        if default_height:
-            self._map_tree.setSizeHint(999, default_height)
-
         self.addChild(_SmksMapField(self, main_widget))
         self.addChild(SmksSpaceField(self, 5))
         if self._filter_edit:
@@ -686,8 +717,10 @@ class SmksMapField(MapField):
             self._map_tree.clear()
             self._map_tree.set_columns(self.session.cmds.Flow.get_mapped_columns(self.oid))
 
-            rows = self.session.cmds.Flow.get_mapped_rows(self.oid, filter=self._filter,
-                                                          page_size=self.ui_config.get("page_size"))
+            rows = self.session.cmds.Flow.get_mapped_rows(
+                self.oid, filter=self._filter, page_size=self.ui_config.get("page_size")
+            )
+
             self._children_builder = self._map_tree.set_items(rows)
             if self._children_builder:
                 try:

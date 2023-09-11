@@ -26,7 +26,27 @@ def install_kabaret_ui_client():
     global _SESSION
 
     class MayaMessageBoxLogger(MessageBoxLogger):
-        pass
+
+        def __init__(self, window_manager=None):
+            super(MayaMessageBoxLogger, self).__init__(window_manager)
+            self._enabled = True
+
+        def disable(self):
+            """
+            disable this handler (the record sent by the logger will not produce message box)
+            """
+            self._enabled = False
+
+        def enable(self):
+            """
+            enable this handler
+            """
+            self._enabled = True
+
+        def emit(self, record):
+            if not self._enabled:
+                return
+            return super(MayaMessageBoxLogger, self).emit(record)
 
     class SmksMayaSession(KabaretSession):
 
@@ -58,9 +78,11 @@ def install_kabaret_ui_client():
             "simonk",
             "acanis",
             "erenault",
-            "rdebrie",
             "lbonnefoy"
-        )
+            "lam.lethan",
+            "raphael.bandet",
+            "simon.reynaud",
+            "elodie.renault"        )
 
         REMINDER_LONG_DELAY = 72000
         REMINDER_SHORT_DELAY = 36000
@@ -82,7 +104,7 @@ def install_kabaret_ui_client():
                 stat = os.stat(path)
                 return stat.st_mtime
 
-        def __init__(self, session_name='Kabaret', tick_every_ms=100):
+        def __init__(self, session_name='Kabaret', tick_every_ms=750):
             import time
 
             super(SmksMayaSession, self).__init__(session_name, debug=False)
@@ -92,10 +114,33 @@ def install_kabaret_ui_client():
             self.last_save = time.time()
             self.last_reminder_time = time.time()
             self.kabaret_context = None
-            self._message_box_handler = None
+            self._message_box_handler = None  # type: None|MayaMessageBoxLogger
             self._session_timer = None
             self._end_callback_id = None
             self._save_callback_id = None
+
+        def __del__(self):
+            self.close()
+
+        def show_action_dialog(self, action_oid):
+            """
+            run the action dialog of the given oid
+            :param str action_oid:
+            """
+            view = self.find_view(MayaFlowContextView.view_type_name(), create=True)
+            view.flow_page.show_action_dialog(action_oid)
+
+        def disable_message_box(self):
+            """
+            disable message box triggered by logger.info (including progress bar)
+            """
+            self._message_box_handler.disable()
+
+        def enable_message_box(self):
+            """
+            enable message box triggered by logger.info (including progress bar)
+            """
+            self._message_box_handler.enable()
 
         def save_reminder(self, delay, message, next_reminder):
             import maya.cmds as cmds
@@ -190,16 +235,16 @@ def install_kabaret_ui_client():
             time.sleep(3)
 
         def install_kabaret_menu(self):
-            try:
-                import maya.mel as mel  # UnresolvedImport
-                import maya.cmds as cmds  # UnresolvedImport
+            import maya.cmds as cmds  # UnresolvedImport
+            import maya.mel as mel  # UnresolvedImport
 
-                gMainWindow = mel.eval('$_=$gMainWindow')
-                kMenu = cmds.menu("KabaretMenu", parent=gMainWindow, label="-[ K ]-")
-                cmds.menuItem("ShowKabaretAction", parent=kMenu,
-                              label="Show Kabaret Context", command=restart_and_show_kabaret)
-            except RuntimeError:
-                logging.getLogger('kabaret.organ.maya').error("Error occured when installing Kabaret Menu")
+            if cmds.menu("KabaretMenu", exists=True):
+                return
+
+            gMainWindow = mel.eval('$_=$gMainWindow')
+            kMenu = cmds.menu("KabaretMenu", parent=gMainWindow, label="-[ K ]-")
+            cmds.menuItem("ShowKabaretAction", parent=kMenu,
+                          label="Show Kabaret Context", command=restart_and_show_kabaret)
 
         def register_view_types(self):
             self.register_view_type(MayaFlowContextView)
@@ -214,6 +259,11 @@ def install_kabaret_ui_client():
 
         def start_log(self, debug):
             import logging
+
+            loggers = [logging.getLogger(name) for name in logging.root.manager.loggerDict]
+            for logger in loggers:
+                for handler in logger.handlers:
+                    logger.removeHandler(handler)
 
             smks_logger = logging.getLogger('kabaret.smks_studio')
 
@@ -276,6 +326,8 @@ def install_kabaret_ui_client():
         def close(self):
             from smks_kabaret.flow.actors import Run_Action
             from smks_studio.flow.common.dcc_scripts.maya.utils import OpenMaya
+
+            super().close()
 
             OpenMaya.MEventMessage.removeCallback(self._end_callback_id)
             self._session_timer.stop()

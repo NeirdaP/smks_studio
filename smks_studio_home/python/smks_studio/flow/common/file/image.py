@@ -29,7 +29,11 @@ class InputSpaceChoice(flow.values.ChoiceValue):
 
     @classmethod
     def default(cls):
-        return "Utility - sRGB - Texture"
+        return "Output - sRGB"
+
+    @classmethod
+    def default_for_exr(cls):
+        return "ACES - ACEScg"
 
     def choices(self):
         return [
@@ -58,6 +62,9 @@ class InputSpaceChoice(flow.values.ChoiceValue):
             "Utility - XYZ - D60",
             "Utility - sRGB - Texture",
             "Utility - Raw",
+            "Output - Rec.2020",
+            "Output - Rec.709",
+            "Output - sRGB",
         ]
 
 
@@ -206,12 +213,14 @@ class ImageConverter(object):
                 return value
         if source_file.endswith('.png') or source_file.endswith(".jpg"):
             return InputSpaceChoice.default()  # native colorspace for PNG
+        if source_file.endswith('.exr'):
+            return InputSpaceChoice.default_for_exr()  # native colorspace for EXR for now
         raise RuntimeError("Cannot find colorspace in metadata of {}".format(source_file))
 
     @classmethod
     def convert_color(
-            cls, source_file, destination_file, input_space, output_space, environ=None,
-            layer=None, frames=None
+        cls, source_file, destination_file, input_space, output_space, environ=None,
+        layer=None, frames=None
     ):
         """
         Call ocioconvert to change the colorspace of given file
@@ -249,6 +258,8 @@ class ImageConverter(object):
                 LOGGER.debug("Detect image colorspace of {}: {}".format(
                     os.path.basename(source_file), input_space)
                 )
+        elif input_space.endswith("RGB") and "-" not in input_space:
+            input_space = InputSpaceChoice.default()
 
         source_args = []
         print("FRAMES", frames)

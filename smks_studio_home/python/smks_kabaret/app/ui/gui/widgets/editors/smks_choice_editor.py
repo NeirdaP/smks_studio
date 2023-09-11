@@ -165,4 +165,5 @@ class SmksChoiceEditor(ChoiceValueEditor):
             QtWidgets.QStyle.SE_LineEditContents, option, self
         )
         rect.setWidth(max(rect.width(), font_metrics.width(self._placeholder)))
+        rect.setHeight(max(rect.height(), font_metrics.height() + 15))
         return QtCore.QSize(rect.width()+rect.x(), rect.height())

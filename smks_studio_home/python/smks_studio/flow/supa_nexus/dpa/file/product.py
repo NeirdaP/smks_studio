@@ -1,3 +1,9 @@
+"""
+This module contains the base class of "product" object.
+A "Product" is an object which contains a file which should be automatically
+generated based on some works or other products.
+"""
+
 import logging
 import os
 
@@ -198,6 +204,21 @@ class ChangeTypeAction(flow.Action):
         self._map.touch()
 
 
+class OpenLastJobLogAction(SmksAction):
+
+    _product = flow.Parent()
+
+    def run(self, button):
+        try:
+            job_name = self._product.make_product_jobs.mapped_names()[-1]
+        except IndexError:
+            pass
+        else:
+            return self.get_result(
+                next_action=self._product.make_product_jobs.get_mapped(job_name).open_log.oid()
+            )
+
+
 class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     # defines when this product should be handled in a build, a higher value makes it handled later
     INGEST_PRIORITY = 100
@@ -205,7 +226,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
     _products = flow.Parent()
     _task = flow.Parent(2)
-    _asset = flow.Parent(4)
+    _asset = flow.Parent(4)  # type: EntityWithMontage
 
     basename = flow.Param("").ui(hidden=True).watched()
     main_source = SmksConnection(flow.Object)
@@ -227,9 +248,10 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
     with flow.group("More Actions"):
         remove_product = flow.Child(RemoveProductAction)
-        change_type = flow.Child(ChangeTypeAction)
+        change_type = flow.Child(ChangeTypeAction).ui(hidden=True)
 
     with flow.group("Pipe Stuff"):
+        open_last_log = flow.Child(OpenLastJobLogAction)
         make_product_jobs = flow.Child(MakeProductJobs)
 
     def __init__(self, parent, name):
@@ -291,8 +313,8 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         """
         return self.file.get_direct_read_path(revision_path, in_repo, version=version)
 
-    def do_publish(self, message, also_validate=False):
-        self.file.do_publish(message, also_validate)
+    def do_publish(self, message, also_validate=False, trigger_on_validate=True):
+        self.file.do_publish(message, also_validate, trigger_on_validate=trigger_on_validate)
 
     def do_validate_last_version(self):
         return self.file.do_validate_last_version()

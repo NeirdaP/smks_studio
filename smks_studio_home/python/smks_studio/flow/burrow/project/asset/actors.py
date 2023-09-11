@@ -83,12 +83,6 @@ class BlenderActor(BlenderProduct):
     def _update_main_source(self):
         pass
 
-    def update_from_source(self, source, wait_timeout=0):
-        from . import SetTask
-        if isinstance(self._asset, SetTask):
-            return
-        super(BlenderActor, self).update_from_source(source, wait_timeout)
-
     def pre_make_product(self):
         """
         Add Shading product into the input and set it as the main source of the actor
@@ -329,8 +323,9 @@ class BlenderActorRenderProxy(BlenderActor):
 class MayaActor(MayaProduct):
 
     def pre_make_product(self):
-        work = self.get_task().get_default_work()
-        self.main_source.set(work)
+        if not self.main_source.get():
+            work = self.get_task().get_default_work()
+            self.main_source.set(work)
 
     def get_environment_namespace(self):
         return "Anim"
@@ -617,16 +612,20 @@ class MayaActor(MayaProduct):
         from .shading import MayaDisplayShader
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        shading = self._asset.get_task_of_type(MayaShadingTask, create = False)
+        shading = self._asset.get_task_of_type(MayaShadingTask, create=False)
 
         if not shading:  #shading task
             return
 
-        display_shader_product = shading.get_product_of_type(MayaDisplayShader, create = True)
+        display_shader_product = shading.get_product_of_type(MayaDisplayShader, create=False)
         if not display_shader_product:  #DisplayShader product of shading taks
             return
 
         file_path = display_shader_product.get_direct_read_path()
+
+        if not os.path.exists(file_path):
+            return
+
         print("Importing", file_path)
         utils.import_file(file_path, namespace = 'MayaDisplayShader')
 

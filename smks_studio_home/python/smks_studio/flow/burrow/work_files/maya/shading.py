@@ -6,7 +6,7 @@ from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import (
     AddToRenderActorAction, RemoveFromRenderActorAction, SanityChecksShadingAction, AddToBifrostOutputAction,
-    RemoveFromBifrostOutputAction, UpdateInputsAction, ShapeRenamer,
+    RemoveFromBifrostOutputAction, UpdateInputsAction, ShapeRenamer, ExportToPainterAction,
     AnimShaderMaker
 )
 from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
@@ -20,6 +20,9 @@ class MayaShadingContext(MayaRenderContext):
         remove_from_render_actor = flow.Child(RemoveFromRenderActorAction)
         add_to_bifrost_output = flow.Child(AddToBifrostOutputAction)
         remove_from_bifrost_output = flow.Child(RemoveFromBifrostOutputAction)
+
+    with flow.group("Surfacing"):
+        export_to_painter = flow.Child(ExportToPainterAction)
 
     with flow.group("Turn"):
         create_turn = flow.Child(CreateTurnAction)  # type: CreateTurnAction
@@ -140,8 +143,8 @@ class MayaShadingWork(MayaWork):
 
     def add_inputs_from_asset(self, asset, namespace=""):
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
-        from smks_studio.flow.burrow.project.asset.rig import RigTask, MayaAdditionalOutputAlembic, \
-            MayaPosingOutputAlembic
+        from smks_studio.flow.burrow.project.asset.rig import RigTask, MayaAdditionalOutputAlembic
+        from ...project.asset.shared import MayaPosingOutputAlembic
         from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask, MayaRenderActor
         if asset is not self.asset:
             # Add Render Actor of asset
@@ -164,16 +167,24 @@ class MayaShadingWork(MayaWork):
         mod_input = self.get_task().inputs.add_input_from_product(mod_product)
         mod_input.namespace.set(mod_product.TYPENAME)
 
-        # Add pose output and additional from Rig Task if they exist (optional)
-        rig_task = asset.get_task_of_type(RigTask, create=True)
-        posing_output = rig_task.outputs.get_product_of_type(MayaPosingOutputAlembic)
-        additional_output = rig_task.outputs.get_product_of_type(MayaAdditionalOutputAlembic)
+        # Add pose output from Mod task if it exists (optional)
+        mod_posing_output = mod_task.get_product_of_type(MayaPosingOutputAlembic)
+        if mod_posing_output:
+            mod_posing_input = self.get_task().inputs.add_input_from_product(mod_posing_output)
+            mod_posing_input.namespace.set("{}_{}".format(mod_task.TASK_SHORT_TYPE, mod_posing_output.TYPENAME))
 
-        for product in (posing_output, additional_output):
-            if not product:
-                continue
-            product_input = self.get_task().inputs.add_input_from_product(product)
-            product_input.namespace.set(product.TYPENAME)
+        # Add pose output and additional from Rig task if they exist (optional)
+        rig_task = asset.get_task_of_type(RigTask, create=True)
+
+        rig_posing_output = rig_task.outputs.get_product_of_type(MayaPosingOutputAlembic)
+        if rig_posing_output:
+            rig_posing_input = self.get_task().inputs.add_input_from_product(rig_posing_output)
+            rig_posing_input.namespace.set("{}_{}".format(rig_task.TASK_SHORT_TYPE, rig_posing_output.TYPENAME))
+
+        additional_output = rig_task.outputs.get_product_of_type(MayaAdditionalOutputAlembic)
+        if additional_output:
+            additional_input = self.get_task().inputs.add_input_from_product(additional_output)
+            additional_input.namespace.set(additional_output.TYPENAME)
 
     def make_parent_object_from_actor_input(self, ipt):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -185,7 +196,8 @@ class MayaShadingWork(MayaWork):
     def make_parent_object_from_product_input(self, ipt):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
-        from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic, MayaPosingOutputAlembic
+        from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic
+        from ...project.asset.shared import MayaPosingOutputAlembic
         product = ipt.product.get()
         group = ["shad_root_grp"]
 
@@ -212,7 +224,7 @@ class MayaShadingWork(MayaWork):
             next_action = self._maya_context.create_turn.oid()
         return dict(next_action=next_action)
 
-    def get_sanity_check(self):
+    def get_sanity_checks(self):
         """
         List of all sanity check for Shadding
         """
