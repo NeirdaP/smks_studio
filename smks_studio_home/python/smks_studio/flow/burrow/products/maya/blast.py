@@ -2,6 +2,8 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import time
+from datetime import datetime
 
 from kabaret import flow
 
@@ -13,6 +15,7 @@ from smks_studio.flow.common.file.blast import BlastPlayAction, PublishBlastActi
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.file.versioning import Versionable
 from smks_studio.flow.common.file.video import Video
+from smks_studio.utils.file import file_modification_date
 from . import MakeMayaProductJob, MayaProduct
 
 
@@ -45,11 +48,10 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
     Sends layout blast to prod tracker
     """
 
-    def send_to_prod_tracker(self,
-                             prod_tracker_task_id,
-                             preset=None,
-                             status=None,
-                             comment=""):
+    def send_to_prod_tracker(
+            self, prod_tracker_task_id, preset=None,
+            status=None, comment="", render_version="VALID"
+    ):
 
         super(SendLayoutBlastToProdTracker, self).send_to_prod_tracker(prod_tracker_task_id,
                                                                        preset,
@@ -126,8 +128,9 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
         if not preset:
             preset = self.conversion_preset.get_preset()
         fps = project.get_settings().image.frame_rate.get()
-        source_path = self.get_product_images_info()[0]
-        start_sequence = self.get_product_images_info()[1]  # Or get it from shots_start_frame from film settings
+
+        # Or get it from shots_start_frame from film settings
+        source_path, start_sequence, duration_sequence = self.get_product_images_info()
 
         directory = os.path.dirname(source_path)
         meta_files = glob.glob1(directory, "*.meta")
@@ -186,27 +189,49 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                         parameters["output_pixel_format"] = "yuv420p"
                         parameters["output_video_codec"] = "libx264"
 
+                folder = os.path.dirname(source_path)
+
                 ext = source_path.split(".")[-1]
                 if ext == "exr":
                     parameters["layer"] = ""
                     parameters["gamma"] = 2.2
 
                 movie_path = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
-                sounds = self.get_sounds()
+                sounds = self.get_sounds(source_path, start, duration)
 
                 try:
                     version = self._product.get_valid_versions()[1]
                 except IndexError:
                     version = self._product.get_valid_versions()[0]
-                user_name = self.root().session().cmds.Flow.current_user()['full_name']
-                supa_burnin = self.generate_supa_burnin_command(date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
-                                                                version=version,
-                                                                user=user_name,
-                                                                fps=fps,
-                                                                start_frame=start,
-                                                                end_frame=start+duration-1)
-                ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, format,
-                                              sounds=sounds, supa_burnin=supa_burnin, **parameters)
+
+                version_entry = self._product.get_version_entry(version)
+                try:
+                    user = self.root().session().cmds.Flow.find_user(login=version_entry[2])
+                except Exception:
+                    user_name = version_entry[2]
+                else:
+                    user_name = user["full_name"]
+
+                try:
+                    version = version_entry[3].lower().split("render of ", 1)[1]
+                except IndexError:
+                    pass
+                else:
+                    version = version.replace('\n', ' ').rsplit(' ', 1)[0].rsplit('.', 1)[-1]
+
+                date = time.strftime("%a, %d %b %Y %H:%M:%S", time.localtime(file_modification_date(folder)))
+                supa_burnin = self.generate_supa_burnin_command(
+                    date=date,
+                    version=version,
+                    user=user_name,
+                    fps=fps,
+                    start_frame=start,
+                    end_frame=start+duration-1
+                )
+                ConvertVideo.convert_sequence(
+                    source_path, start, duration, fps, movie_path, format,
+                    sounds=sounds, supa_burnin=supa_burnin, **parameters
+                )
 
                 if status:
                     task_status = status

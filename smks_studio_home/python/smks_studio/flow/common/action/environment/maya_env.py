@@ -61,15 +61,15 @@ class MayaEnvironments(EditorEnvironments):
     def add_default_environment(self):
         env = self.add("Default")
         env.add_plugin("BCS", BCSEnvironment)
-        env.add_plugin("RenderMan", RenderManEnvironment)
+        # env.add_plugin("RenderMan", RenderManEnvironment)
         env.is_default.set(True)
 
         env = self.add("Anim")
         env.add_plugin("BCS", BCSEnvironment)
 
         env = self.add("Lighting")
-        plug = env.add_plugin("RenderMan", RenderManEnvironment)
-        plug.active.set(True)
+        # plug = env.add_plugin("RenderMan", RenderManEnvironment)
+        # plug.active.set(True)
         self.touch()
 
 
@@ -261,10 +261,14 @@ class MayaEnvironment(Environment):
 
         import supa_tools_install  # @UnresolvedImport
 
-        if os.getenv(self.SMKS_RENDER_ENV) or maya.cmds.about(batch=True):
-            supa_tools_install.install_env(["render"])
-        else:
-            supa_tools_install.install_env()
+        try:
+            if os.getenv(self.SMKS_RENDER_ENV) or maya.cmds.about(batch=True):
+                supa_tools_install.install_env(["render"])
+            else:
+                supa_tools_install.install_env()
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
 
     def install(self):
         import maya.utils  # @UnresolvedImport
@@ -285,9 +289,16 @@ class MayaEnvironment(Environment):
         maya_version = str(maya.cmds.about(version=True).split(' ', 1)[0])
 
         logger.info("Installing plugins from Maya Environment...")
+        for plugin in ['AbcImport', ]:
+            if not maya.cmds.pluginInfo(plugin, loaded=True, q=True):
+                logger.info("Loading Maya plugin: {}".format(plugin))
+                maya.cmds.loadPlugin(plugin)
         for plugin in self.plugins.mapped_items():
             logger.info("Loading Maya plugin: {}".format(plugin.name()))
-            plugin.install(maya_version)  # We get the maya version
+            try:
+                plugin.install(maya_version)  # We get the maya version
+            except NotImplementedError:
+                logger.warning("Invalid plugin {}".format(plugin.name()))
 
     def empty_file_content(self, filename):
         import datetime
@@ -328,4 +339,7 @@ class MayaEnvironment(Environment):
         self.plugins.clear()
         for plugin in other_env.plugins.mapped_items():
             self_plugin = self.plugins.add(plugin.name(), plugin.__class__)
-            self_plugin.copy(plugin)
+            try:
+                self_plugin.copy(plugin)
+            except Exception as e:
+                print("Copy", plugin, "failed:", e)

@@ -33,20 +33,18 @@ class ExportData(SmksAction):
     _task = flow.Parent(1)
     _shot = flow.Parent(3)
 
-    DEFAULT_MESSAGE = "Export data?"
+    DEFAULT_MESSAGE = "Export bake and anim data ?"
     OK = "Export"
+    FORCE = "Stop and Re-Run Export"
 
     def __init__(self, parent, name):
         super(ExportData, self).__init__(parent, name)
         self.process = None
 
-    def needs_dialog(self):
-        return True
-
     def get_buttons(self):
         if self.process and self.process.is_alive():
             self.set_warning_message("Cannot run a job when another is running")
-            return [self.CANCEL]
+            return [self.CANCEL, self.FORCE]
         else:
             self.message.set(self.DEFAULT_MESSAGE)
         return [self.CANCEL, self.OK]
@@ -59,13 +57,12 @@ class ExportData(SmksAction):
             self.process.start()
 
     def generate_bakes(self):
-        job = self._task.actors_to_bake.jobs.create_job()
+        job = self._task.actors_to_bake.jobs.create_job(force=True)
         self._task.actors_to_bake.submit._configure_job(job, SubmitBake.OK_ALL)
         job.submit()
         job.wait()
 
     def thread_process(self):
-
         self.generate_bakes()
 
 
@@ -83,6 +80,38 @@ class BakeJob(MayaLocalJob):
     rescale = flow.BoolParam()
     parallel = flow.BoolParam()
 
+    def _load_actor(self, input, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.set.set_dress import MayaSetActor
+
+        actor = input.actor.get_actor()
+        input_path = input.file_path()
+        if not input_path:
+            worker.warning("Cannot find reference of {}".format(input.namespace.get()))
+            return
+        if isinstance(actor, MayaSetActor):
+            maya_utils.load_reference(
+                input.namespace.get(), loadReferenceDepth="topOnly", messager=worker.message
+            )
+        else:
+            maya_utils.load_reference(
+                input.namespace.get(), messager=worker.message
+            )
+
+    def _format_error(self, worker, product, exception):
+        import traceback
+        worker.log_debug(traceback.format_exc())
+        error = str(exception).strip(" \t\n")
+        if "|" in error:  # maya name objet
+            error = error.rsplit("|", 1)[-1]
+
+        product_name = product.name()
+        try:
+            product_name = product.namespace.get()
+        except AttributeError:
+            pass
+        return "Cannot bake {}: {}".format(product_name, error)
+
     def run_job(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.set.set_dress import MayaSetActor
@@ -94,7 +123,10 @@ class BakeJob(MayaLocalJob):
         max = 2 + len(self.to_bake.get())
 
         worker.set_progress(0, max, 'Opening Scene')
-        maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
+        maya_utils.open_scene(
+            source.get_direct_read_path(), maya_settings=None, messager=worker.message,
+            loadNoReferences=True
+        )
         shot_range = self._task.get_shot().get_range_with_preroll()
 
         if self.parallel.get():
@@ -102,6 +134,13 @@ class BakeJob(MayaLocalJob):
         else:
             maya_utils.switch_eval_mode("dg")
         errors = []
+
+        for input in self._task.inputs.mapped_items():
+            if isinstance(input, AssetActorInput):
+                try:
+                    self._load_actor(input, worker)
+                except Exception as e:
+                    worker.warning("Error when loading {}: {}".format(input.name(), e))
 
         source.get_context_node().on_maya_load()
         self.pre_configure_scene()
@@ -139,19 +178,20 @@ class BakeJob(MayaLocalJob):
 
         for i, product in enumerate(products):
             # EXPORT ABC
-            namespace = product.namespace.get()
-            worker.set_progress(2 + i,
-                                max,
-                                "Exporting alembic {} from {} to {}.".format(
-                                    namespace, shot_range[0], shot_range[1])
-                                )
-            product.export()
+            worker.set_progress(
+                2 + i, max,
+                "Exporting alembic {} from {} to {}.".format(product.name(), shot_range[0], shot_range[1])
+            )
+            try:
+                product.export()
+            except Exception as e:
+                errors.append(self._format_error(worker, product, e))
             if not isinstance(product, MayaActorSetBaked):
                 product.do_publish("Product Generation", True)
 
         if errors:
             raise RuntimeError("These objects cannot be exported:\n-{}".format(
-                '\n-'.join(errors)
+                '\n - '.join(errors)
             ))
 
     def pre_configure_scene(self):

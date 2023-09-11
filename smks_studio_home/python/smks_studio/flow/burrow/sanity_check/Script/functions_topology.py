@@ -1,0 +1,229 @@
+from functools import wraps
+
+from smks_studio.flow.burrow.sanity_check.Script.functions_output \
+    import get_set_output_content, content_list, selected_objects
+from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
+
+try:
+    import maya.cmds as cmds
+    import pymel.core as pm
+    import maya.OpenMaya as om
+    import maya.mel as mel
+except ImportError:
+    cmds = pm = om = mel = None
+
+
+def no_present_log(name):
+    return "There is no {name} present in the set output.".format(name=name)
+
+
+def decorator(function):
+    @wraps(function)  # essential to conserve the doc
+    def check_input(set_list, option=""):
+        output_content = get_set_output_content(set_list, option)
+        if output_content.state == State.ERROR:
+            return output_content
+        else:
+            return make_log(function(set_list))
+
+    return check_input
+
+
+@decorator
+def triangle_fnc(set_list):
+    """
+    Check all faces of a mesh and add in set which are triangles.
+    """
+    triangle_set = []
+    obj_in_set = content_list(selected_objects(set_list))
+
+    for mesh in obj_in_set:
+        cmds.select(mesh)
+        for i in range(cmds.polyEvaluate(f=True)):
+            face = "{}.f[{}]".format(mesh, i)
+            cmds.select(face)
+            if (len(pm.polyInfo(fe=True)[0].split()) - 2) == 3:
+                triangle_set.append(face)
+
+    return {"list of result": triangle_set, "valid log": no_present_log("triangle"),
+            "type of error": State.WARNING}
+
+
+@decorator
+def ngon_fnc(set_list):
+    """
+    Check all faces of a mesh and add in set which are ngons (more than 4 edges).
+    """
+    ngon_set = []
+    obj_in_set = content_list(selected_objects(set_list))
+
+    for mesh in obj_in_set:
+        cmds.select(mesh)
+        for i in range(cmds.polyEvaluate(f=True)):
+            face = "{}.f[{}]".format(mesh, i)
+            cmds.select(face)
+            if (len(pm.polyInfo(fe=True)[0].split()) - 2) > 4:
+                ngon_set.append(face)
+
+    return {"list of result": ngon_set, "valid log": no_present_log("n_gon"),
+            "type of error": State.WARNING}
+
+
+@decorator
+def stars_fnc(set_list):
+    """
+    List of all vertices bind to at least 5 edges.
+    """
+    stars_set = []
+    obj_in_set = content_list(selected_objects(set_list))
+
+    for mesh in obj_in_set:
+        cmds.select(mesh)
+        for i in range(cmds.polyEvaluate(f=True)):
+            vertex = "{}.vtx[{}]".format(mesh, i)
+            cmds.select(vertex)
+            if (len(pm.polyInfo(ve=True)[0].split()) - 2) > 5:
+                stars_set.append(vertex)
+
+    return {"list of result": stars_set, "valid log": no_present_log("star"),
+            "type of error": State.WARNING}
+
+
+@decorator
+def intermediate_shape_fnc(set_list):
+    """
+    Check existence of intermediate shape.
+    """
+    result = []
+    obj_in_set = content_list(selected_objects(set_list))
+
+    for item in obj_in_set:
+        attr = item + ".intermediateObject"
+        if pm.getAttr(attr):
+            if ":" not in item:
+                result.append(item)
+
+    return {"list of result": result, "valid log": no_present_log("intermediate shape"),
+            "type of error": State.WARNING}
+
+
+def fix_intermediate_shape(result):
+    cmds.delete(result.found_items)
+
+
+@decorator
+def ghost_shapes_fnc(set_list):
+    """
+    Check for shape nodes that doesn't have any connections.
+    """
+    ghost_shapes_list = []
+    obj_in_set = content_list(selected_objects(set_list), mode="transforms")
+
+    for obj in obj_in_set:
+        shapes = cmds.listRelatives(obj, shapes=True, path=True)
+        if shapes:
+            for shape in shapes:
+                shapes_connections = cmds.listConnections(shape)
+                has_sanity_set = False
+                if len(shapes_connections) == 1 and shapes_connections[0].find("check_") is not -1:
+                    has_sanity_set = True
+
+                if not shapes_connections or has_sanity_set:
+                    ghost_shapes_list.append(shape)
+
+    return {"list of result": ghost_shapes_list, "valid log": no_present_log("ghost shape"),
+            "type of error": State.BLOCKING}
+
+
+@decorator
+def mesh_without_uv_fnc(set_list):
+    """
+    Check all mesh and return whose has not UV.
+    """
+    mesh_without_uv_list = []
+    obj_in_set = content_list(selected_objects(set_list))
+
+    for shape in obj_in_set:
+        has_uv = cmds.polyEvaluate(shape, uvShell=True)
+        if has_uv == 0:
+            mesh_without_uv_list.append(shape)
+
+    #
+    return {"list of result": mesh_without_uv_list,
+            "valid log": "All the meshes in the set output have UVs.",
+            "type of error": State.BLOCKING}
+
+
+@decorator
+def check_uv_bounds_fnc(set_list):
+    """
+    Check if each UV are in UDIM bounds.
+    source: https://gist.github.com/SEVEZ/3fb1c14a0dd5d48d8bdcfd6e45ed07ee
+    """
+    result = []
+    obj_in_set = content_list(selected_objects(set_list))
+
+    for mesh in obj_in_set:
+        sel_list = om.MSelectionList()
+        sel_list.add(mesh)
+        sel_list_iter = om.MItSelectionList(sel_list, om.MFn.kMesh)
+        path_to_shape = om.MDagPath()
+        sel_list_iter.getDagPath(path_to_shape)
+        mesh_node = path_to_shape.fullPathName()
+        uv_sets = cmds.polyUVSet(mesh_node, query=True, allUVSets=True)
+        for uvset in uv_sets:
+            shape = om.MFnMesh(path_to_shape)
+            shells = om.MScriptUtil()
+            shells.createFromInt(0)
+            # variables
+            nb_uv_shells = shells.asUintPtr()
+            u_array = om.MFloatArray()
+            v_array = om.MFloatArray()
+            uv_shell_ids = om.MIntArray()
+            # fill variables
+            shape.getUVs(u_array, v_array, uvset)
+            shape.getUvShellsIds(uv_shell_ids, nb_uv_shells, uvset)
+            # sort indexes by shell
+            shells = {}
+            for index, n in enumerate(uv_shell_ids):
+                if n in shells:
+                    shells[n].append(index)
+                else:
+                    shells[n] = [index]
+            # check on one shell u and v
+            for n in shells:
+                for index in shells[n]:
+                    if u_array[index] < 0. or u_array[index] > 10. or v_array[index] < 0.:
+                        result.append(mesh)
+                        break
+                    else:
+                        if int(u_array[index]) is not int(u_array[0]) \
+                                or int(v_array[index]) is not int(v_array[0]):
+                            result.append(mesh)
+                            break
+    result_unique = []
+    [result_unique.append(path) for path in result if path not in result_unique]
+    return {"list of result": result_unique,
+            "valid log": "All UVs present in the set output are in UDIM bounds.",
+            "type of error": State.WARNING}
+
+
+@decorator
+def overlapping_uv_fnc(set_list):
+    """
+    Check all mesh and return whose has overlapping uv.
+    """
+    result = []
+    obj_in_set = content_list(selected_objects(set_list))
+    # result_logger = "There is no overlapping UVs in the set output."
+
+    for mesh in obj_in_set:
+        cmds.select(mesh)
+        mel.eval("SelectFacetMask;")
+        mel.eval("SelectUVOverlappingComponents 1 0;")
+        nb_overlapping_uv = len(cmds.ls(selection=True))
+        if nb_overlapping_uv > 0:
+            result.append(mesh)
+
+    return {"list of result": result, "valid log": no_present_log("overlapping UVs"),
+            "type of error": State.WARNING}

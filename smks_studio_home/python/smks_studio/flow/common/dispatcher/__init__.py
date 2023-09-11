@@ -173,7 +173,7 @@ class Dispatcher(SmksObject):
         destination_folder = render_folder.ensure_version_exists(previous, in_repo=True)
         return destination_folder, previous
 
-    def get_versioned_path(self, render_folder, version):
+    def get_versioned_path(self, render_folder, version, message=""):
         """
         Return the path of the version, if version is empty, create a new version
         and return the path this new version
@@ -196,7 +196,9 @@ class Dispatcher(SmksObject):
         else:
             actual_version = render_folder.compute_new_version()
 
-        destination_folder = render_folder.ensure_version_exists(actual_version, in_repo=True)
+        destination_folder = render_folder.ensure_version_exists(
+            actual_version, in_repo=True, message=message
+        )
         return destination_folder, actual_version
 
     def submit_vray_job(
@@ -242,13 +244,11 @@ class Dispatcher(SmksObject):
     def submit_nuke_job(
             self, template_id,
             dept, project_tools_path,
-            script_object, render_folders, version,
-            render_node_names,
+            script_object, render_folders, version, render_node_names,
             first, last, step, image_extension,
             environment, width, height, color_space="",
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True, all_in_one=False,
-            job_path_method=JOB_PATH_METHOD.DEPARTMENT_BY_TASK,
-            job_name_prefix="", job_name_suffix="",
+            job_folder_path=None, job_name_prefix="", job_name_suffix="",
             job_start_callback_oid="", job_end_callback_oid=""
     ):
         """

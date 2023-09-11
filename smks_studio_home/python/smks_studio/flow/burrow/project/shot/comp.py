@@ -16,7 +16,7 @@ class SendCompToProdTracker(SendShotToProdTracker):
     _task = flow.Parent(3)
     _shot = flow.Parent(5)
 
-    def get_sounds(self):
+    def get_sounds(self, source_path="", start=1, duration=100):
         return [dict(path=sound) for sound in self._shot.get_sounds()]
 
 
@@ -28,6 +28,9 @@ class CompRenderProduct(RenderProduct):
             self.movie.type.set('mp4')
         if not file.path().endswith('EXR') and '_Output' in file.path():
             super(CompRenderProduct, self).on_validate(file)
+
+    def get_color_space(self):
+        return self.get_task().get_color_space_of_render_product(self)
 
 
 class CompTaskTracker(TaskTracker):
@@ -46,6 +49,24 @@ class CompTask(ShotDispatcherTask):
     ICON = 'compo'
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/compositing"
     task_tracker = indexed_relation(flow.Child(CompTaskTracker), 1)
+
+    write_nodes = flow.Param(dict()).ui(editable=False).ui(hidden=True)
+
+    def update_flow_data_from_dcc(self):
+        from smks_studio.flow.common.dcc_scripts.nuke import utils
+
+        nodes_info = dict()
+
+        for write in utils.all_nodes("Write"):
+            nodes_info[write.name()] = dict(
+                name=write.name(),
+                extension=write["file_type"].getValue(),
+                colorspace=write["colorspace"].getValue(),
+            )
+
+        print(nodes_info)
+
+        self.write_nodes.set(nodes_info)
 
     def available_work_types(self):
         return [NukeWork]
@@ -76,6 +97,21 @@ class CompTask(ShotDispatcherTask):
     def make_folder_name(self, scene_basename, render_name):
         basename = scene_basename.split('.', 1)[0].split('=', 1)[-1] + '-Render_' + render_name
         return basename
+
+    def render_name_from_folder_name(self, folder_name):
+        return folder_name.split("-Render_", 1)[-1]
+
+    def get_color_space_of_render_product(self, product):
+        """
+        determine colorspace from registered info
+        """
+        basename = product.basename.get()
+        render_name = self.render_name_from_folder_name(basename)
+        write_nodes = self.write_nodes.get()
+        info = write_nodes.get(render_name)
+        if not info:
+            return ""
+        return info["color_space"]
 
     def allow_bab(self):
         return True

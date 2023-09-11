@@ -1,6 +1,6 @@
 from kabaret import flow
 
-from smks_studio.flow.supa_nexus.dpa.file.work_file import InitializeAction
+from smks_studio.flow.supa_nexus.dpa.file.work_file import InitializeWorkAction
 
 
 class RenderSetChoices(flow.values.ChoiceValue):
@@ -42,6 +42,16 @@ class RenderSetChoices(flow.values.ChoiceValue):
         self._choices = [""] + render_sets.mapped_names()
         return self._choices
 
+    def get_render_set(self):
+        from smks_studio.flow.global_resources import GlobalResourcesProject
+
+        value = self.get()
+        if not value:
+            settings = self.root().project().settings
+            value = settings.shading.get_render_set_for(self.name(), "maya")
+
+        return GlobalResourcesProject.instance(self.root().session()).get_maya_render_set(value)
+
     def get(self):
         if not self._choices:
             self.choices()
@@ -51,23 +61,15 @@ class RenderSetChoices(flow.values.ChoiceValue):
         return value
 
 
-def RenderSetChoicesMeta(render_set_type, use_project_main_dcc_type=False, use_default_value=True):
-    """Dynamically creates a choice combo box of the render set type"""
-    name = "{}RenderSetChoices".format(render_set_type.capitalize())
-
-    props = {
-        "RENDER_SET_TYPE": render_set_type,
-        "USE_PROJECT_MAIN_DCC_TYPE": use_project_main_dcc_type,
-        "USE_DEFAULT_VALUE": use_default_value
-    }
-
-    if render_set_type:
-        props["ICON"] = render_set_type
-
-    return type(name, (RenderSetChoices,), props)
+class MayaRenderSetChoice(RenderSetChoices):
+    RENDER_SET_TYPE = "Maya"
 
 
-class InitializeShadingAction(InitializeAction):
+class BlenderRenderSetChoices(RenderSetChoices):
+    RENDER_SET_TYPE = "Blender"
+
+
+class InitializeShadingAction(InitializeWorkAction):
     """
     Generic action that initializes the shading
     Will fill a combo box with choices from global render sets

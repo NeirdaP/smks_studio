@@ -5,6 +5,7 @@ maya and execute the script file passed in command line
 Usage:
     >> python -m script_executor my_script [arg1] [arg2] ...
 """
+import importlib
 import os
 import sys
 import logging
@@ -12,7 +13,7 @@ import logging
 LOGGER = logging.getLogger('kabaret.smks_studio.maya')
 
 
-def run_script_with_mayapy(mayapy, script, script_args):
+def run_script_with_mayapy(mayapy, script, script_args, working_directory=None, env=None):
     """
     Run mayapy with a light worker which initialize maya context and run the
     given script
@@ -21,28 +22,24 @@ def run_script_with_mayapy(mayapy, script, script_args):
     :param script_args: script arguments
     """
     import subprocess
-    process = subprocess.Popen([mayapy, "-s", __file__, script] + script_args)
-    return process
+    print("Execute {} with {}".format(script, mayapy))
+    command_args = [mayapy, "-s", __file__, script] + script_args
+    env = env or os.environ.copy()
 
-
-def install_maya_python_environment():
-
-    SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
-
-    system_python_dir = os.getenv("PYTHONDIR")
-    if not system_python_dir or '3' in os.path.basename(system_python_dir):
-        system_python_dir = os.getenv("PYTHON2DIR", "__NONE__")
-    virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
-    if not os.path.isdir(virtual_env_path):
-        print("=" * 20 + "\n\n\tWARNING: Cannot find any python environment\n\n" + "=" * 20)
-        return
-    activate_this = os.path.join(virtual_env_path, "activate_this.py")
-    print("=" * 20 + "\n\n\tINFO: Installation of Python environment: %r\n\n" % activate_this + "=" * 20)
-    exec(open(activate_this).read(), {'__file__': activate_this})
     try:
-        import smks_studio
-    except ImportError:
-        sys.path.append(SMKS_PYTHON_PATH)
+        si = subprocess.STARTUPINFO()
+        si.dwFlags = subprocess.CREATE_NEW_PROCESS_GROUP
+    except (AttributeError, NameError):
+        popen = subprocess.Popen(command_args, env=env, cwd=working_directory,
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)  # Not windows
+    else:
+        try:
+            popen = subprocess.Popen(command_args, env=env, startupinfo=si, cwd=working_directory,
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        except OSError as e:
+            popen = subprocess.Popen(command_args, env=env, cwd=working_directory,
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    return popen
 
 
 if __name__ == '__main__':
@@ -55,6 +52,7 @@ if __name__ == '__main__':
     # NOTE: if you need pymel in your script, you have to import it as soon as
     # possible because it reset the current scene
 
+    from smks_studio.utils.python.install_env import install_maya_python_environment
     # install python env to get packages to have for running smks_studio
     install_maya_python_environment()
     import six
@@ -67,18 +65,25 @@ if __name__ == '__main__':
     exception = None
     return_code = 0
     sys.argv = sys.argv[1:]
-    with open(script_path) as fp:
-        script_code = fp.read()
 
     try:
-        six.exec_(
-            script_code,
-            dict(  # globals
-                __name__="__main__",
-                __file__=script_path
-            ),
-            dict()  # locals
-        )
+        print("execute", os.path.abspath(script_path))
+        if os.path.isfile(script_path):
+            spec = importlib.util.spec_from_file_location("__main__", script_path)
+            startup = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(startup)
+        else:
+            script_code = script_path
+            six.exec_(
+                script_code,
+                dict(  # globals
+                    __name__="__main__",
+                    __file__=script_path,
+                    args=sys.argv[1:],
+                    sys=sys
+                ),
+                dict()  # locals
+            )
     except SystemExit as e:
         return_code = e.code
     except Exception as e:

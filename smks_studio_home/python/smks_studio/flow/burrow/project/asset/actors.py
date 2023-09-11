@@ -329,8 +329,9 @@ class BlenderActorRenderProxy(BlenderActor):
 class MayaActor(MayaProduct):
 
     def pre_make_product(self):
-        work = self.get_task().get_default_work()
-        self.main_source.set(work)
+        if not self.main_source.get():
+            work = self.get_task().get_default_work()
+            self.main_source.set(work)
 
     def get_environment_namespace(self):
         return "Anim"
@@ -338,6 +339,7 @@ class MayaActor(MayaProduct):
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from third_party.smks_core.utils.maya.animation import remove_all_anim_curves
+        super(MayaActor, self)._apply_open_hooks()
 
         utils.remove_smooth_preview()
         if self.should_reap_references():
@@ -513,8 +515,7 @@ class MayaActor(MayaProduct):
     def post_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.burrow.project.asset import Asset
-        
-        super().post_configure_scene(job, worker)
+
         self.fix_broken_textures()
         utils.fix_broken_shader()
         utils.unload_useless_plugins()
@@ -522,11 +523,28 @@ class MayaActor(MayaProduct):
         self.repath_textures_to_low(worker)
         utils.clean_shape_names()
 
+        renamed = utils.search_and_replace("_mshShape", "_msh")
+        if renamed:
+            worker.warning("These transforms has been renamed: {}".format(', '.join(renamed)))
+
         if isinstance(self._asset, Asset):
             # Remove Pose Output content
             utils.cmds.delete(utils.list_set_content(
                 self._asset.get_posing_output_set_name())
             )
+        super(MayaActor, self).post_configure_scene(job, worker)
+
+    def get_export_content(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        export_content = []
+        if self.export_set_name():
+            export_content = utils.list_set_content(
+                self.export_set_name()
+            )
+        return export_content
+
+    def export_all_when_no_content(self):
+        return True
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -537,6 +555,8 @@ class MayaActor(MayaProduct):
 
         job.set_progress(0, 100, "Initialize")
         utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
+
+        worker.set_progress(10, 100, "Open {}".format(main_source))
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
 
@@ -548,24 +568,26 @@ class MayaActor(MayaProduct):
         else:
             raise RuntimeError("No setup source found")
 
+        worker.set_progress(30, 100, "Pre Configure")
         self.pre_configure_scene(job, worker)
 
+        worker.set_progress(70, 100, "Post Configure")
         self.post_configure_scene(job, worker)
-        export_content = []
-        if self.export_set_name():
-            export_content = utils.filter_set_content(
-                self.export_set_name(),
-            )
+        export_content = self.get_export_content()
 
+        worker.set_progress(90, 100, "Save")
         if export_content:
             utils.export_scene(
                 self.file.path(),
                 export_content
             )
         else:
+            if not self.export_all_when_no_content():
+                utils.cmds.file(new=True, force=True)
             utils.save_scene(self.file.path())
 
         if job.do_publish.get():
+            worker.set_progress(95, 100, "Publish")
             try:
                 message = job.publish_message.get()
             except AttributeError:
@@ -585,6 +607,55 @@ class MayaActor(MayaProduct):
         :rtype: str or None
         """
         return None
+
+    def retrieve_shader(self):
+        """
+        Search for shading task in the current asset and check if MayaDisplayShader output is available.
+        If MayaDisplayShader output is found, shader assignations is retrieved from shader file
+        and shaders are reassigned in the current scene.
+        """
+        from .shading import MayaShadingTask
+        from .shading import MayaDisplayShader
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        shading = self._asset.get_task_of_type(MayaShadingTask, create=False)
+
+        if not shading:  #shading task
+            return
+
+        display_shader_product = shading.get_product_of_type(MayaDisplayShader, create=False)
+        if not display_shader_product:  #DisplayShader product of shading taks
+            return
+
+        file_path = display_shader_product.get_direct_read_path()
+
+        if not os.path.exists(file_path):
+            return
+
+        print("Importing", file_path)
+        utils.import_file(file_path, namespace = 'MayaDisplayShader')
+
+        list_shader = cmds.ls(type = "shadingEngine")
+
+        for shading_engine in list_shader:
+            shader = cmds.listConnections(shading_engine+".surfaceShader", source = True)
+
+            if not shader:
+                continue
+            if not cmds.attributeQuery("shader_assignation", node=shader[0], exists=True):
+                continue
+
+            assignation = cmds.getAttr(shader[0]+".shader_assignation")
+
+            casting = list(self._asset.casting.get_casting_info().keys())
+
+            for obj in assignation.split(";"):
+                shapes = cmds.ls("*" + obj.split(":")[-1], recursive = True)
+
+                for shape in shapes:
+                    if shape.split(":")[0] not in casting:  # exclude shapes from casting
+                        relative = cmds.listRelatives(shape, parent = True, fullPath = True)
+                        cmds.sets(relative, e = True, forceElement = shading_engine)
 
     def send_to_actorize_task(self):
         actorize_task = self.get_asset().get_task_of_type(ActorizationTask, create=True)

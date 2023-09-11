@@ -2,31 +2,48 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
+import logging
 import os
+import re
 
 from kabaret import flow
 
+from smks_studio.flow.supa_nexus.dpa.file.product import Products
+
+from smks_kabaret.utils import copy_child
+from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksRelative
 from smks_kabaret.flow import indexed_relation
+from smks_kabaret.values.choices import SmksChoiceValue
+from smks_studio.flow.burrow.products.maya import local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.attributes_json import (
     AttributesJsonProduct
 )
-from smks_studio.flow.burrow.products.maya.baked import CameraBaked
+from smks_studio.flow.burrow.products.maya.baked import CameraBaked, AdditionalAnimOutput, MayaActorSetBaked
 from smks_studio.flow.burrow.products.maya.baked import (
-    MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked, MayaActorGPUBaked, MayaActorSetBaked, AdditionalAnimOutput
+    MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked, MayaActorGPUBaked
 )
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
+from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor
+from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
-from smks_studio.flow.burrow.work_files.maya.anim import MayaAnimWork
+from smks_studio.flow.burrow.work_files.maya import MayaWork
+from smks_studio.flow.burrow.work_files.maya.anim import MayaAnimWork, BaseMayaAnimWork
+from smks_studio.flow.common.action.maya_client_actions import (
+    MayaContext, ShowPlayBlastManager
+)
+from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClientAction
+from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.task.status import PublishTrackedTask, TaskTracker
 from .anim_export import (
     AnimBakeDispatcherGroup, MayaAnimProduct, ForAfterEffectsProduct
 )
-from smks_studio.flow.burrow.project.set.set_dress import MayaSetActor
-from smks_studio.flow.burrow.project.shared.data_export import ExportData, BakeGroup, ExportDataJobs
 from .anim_ingest import AnimaAnimBlastProduct
 from ...asset import MayaLayoutActor, MayaAnimActor, MayaGPUActor
+from ...set.set_dress import MayaSetActor
+from ...shared.data_export import ExportData, BakeGroup, ExportDataJobs
 
 
 class AnimPublishTrackedTask(PublishTrackedTask):
@@ -47,14 +64,12 @@ class SendBlastToProdTrackerValue(SendToProdTrackerValue):
 class BaseAnimTask(ShotProductTask):
     TYPENAME = 'Animation'
     TASK_SHORT_TYPE = "ANM"
+    DEFAULT_ENV = "Anim"
     ICON = 'anim'
 
     @classmethod
     def enabled_casting_actor_types(cls):
         return [MayaAnimActor, MayaLayoutActor, MayaGPUActor, MayaSetActor]
-
-    def get_environment_namespace(self):
-        return "Anim"
 
     def available_work_types(self):
         return [MayaAnimWork]
@@ -85,10 +100,40 @@ class AnimTaskTracker(TaskTracker):
         return [blocking, spline, polish, clean, cam]
 
 
+class AnimProducts(Products):
+
+    def _fill_row_cells(self, row, item):
+        """
+        Reimplement the default function _fill_row_cells to simplify the naming of available outputs for the user.
+        Check for the presence of a naming prefix, otherwise returns the default value.
+        """
+        super()._fill_row_cells(row, item)
+
+        # no file_extension for Blast
+        file_extension = "." + item.file.path_extension() if item.file.path_extension() else ""
+
+        product_name = self._task.get_default_product_name()  # ex: ProjectName_SEQ001_P001
+
+        if not item.name().startswith(product_name):
+            return
+
+        substring = item.name()[len(product_name) + 1:]
+        substring = substring[:len(substring) - len(self._task.TASK_SHORT_TYPE) - 1] # ex: _task.TASK_SHORT_TYPE = ANIM
+
+        split_string = substring.replace("_", "-").split("-")
+
+        if len(split_string) == 1:
+            row["Name"] = split_string[0] + file_extension
+            return
+
+        row["Name"] = " ".join(split_string[0:-1]) + file_extension
+
+
 class AnimTask(BaseAnimTask):
     TYPENAME = 'Animation'
 
     task_tracker = indexed_relation(flow.Child(AnimTaskTracker), 1)
+    outputs = copy_child(BaseAnimTask.outputs, override_type = AnimProducts)  # type: SmksMap
 
     with flow.group("Export Stuff"):
         export_anim_data = flow.Child(ExportData)
@@ -143,7 +188,10 @@ class AnimTask(BaseAnimTask):
         from smks_studio.flow.burrow.project.shot.shot_task import BABGroup
         if isinstance(product, BABGroup):
             return
-        self.ensure_product_from_work(product, AdditionalAnimOutput)
+
+        if isinstance(product, BaseMayaAnimWork):
+            self.ensure_product_from_work(product, AdditionalAnimOutput)
+
         super(AnimTask, self).on_validate(product)
 
         self.touch()
@@ -161,5 +209,3 @@ class AnimTask(BaseAnimTask):
                 input.namespace.set(product.namespace.get())
             elif isinstance(product, MayaActorLayoutBaked):
                 input.namespace.set(product.assets_linked.get())
-
-

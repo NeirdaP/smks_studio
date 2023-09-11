@@ -3,6 +3,7 @@ import os
 
 from kabaret import flow
 from smks_kabaret.flow import indexed_relation, SmksRelative, SmksAction
+from smks_kabaret.utils import copy_child
 from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.burrow.products.maya import local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
@@ -11,7 +12,7 @@ from smks_studio.flow.burrow.project.asset import MayaAnimActor, MayaGPUActor, M
 from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.work_files.maya import MayaWork
-from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClientAction, MayaContext, \
+from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClientAction, MayaWorkContext, \
     AddToAdditionalAnimOutputAction, RemoveFromAdditionalAnimOutputAction, ShowPlayBlastManager
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.file.versioning import PublishAll
@@ -48,6 +49,9 @@ class ShowAnimPlayBlastManager(ShowPlayBlastManager):
 
 
 class UpdateInputsAction(SmksAction):
+    """
+    Deprecated (apply_set_dress not relevent anymore), use UpdateInputAction in maya_client_action
+    """
     ICON = 'update_maya'
 
     _task = flow.Parent(4)
@@ -248,6 +252,7 @@ class ShowMayaEditShotAction(SmksAction):
 
 class UpdateRangeClientAction(flow.Action):
     _anim = flow.Parent(2)
+    ICON = "timeline"
 
     def get_buttons(self):
         self.message.set('This will conform the scene playback range to the Montage range.')
@@ -263,9 +268,10 @@ class UpdateRangeClientAction(flow.Action):
 
 
 class SaveRangeClientAction(flow.Action):
-    OK = 'Save Ranges in Kabaret'
-
     _anim = flow.Parent(2)
+
+    OK = 'Save Ranges in Kabaret'
+    ICON = "timeline"
 
     def get_buttons(self):
         self.message.set('This will update the Montage range to match the scene playback range.')
@@ -290,7 +296,7 @@ class ShowActorsManager(SmksAction):
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import launcher
-        launcher.run(KabaretAssemblyController(self._task, self._work))
+        launcher.run(AnimAssemblyController(self._task, self._work))
 
 
 class FixRefPathsAction(SmksAction):
@@ -309,105 +315,72 @@ class FixRefPathsAction(SmksAction):
                 local_to_server_refpath(input, force=self.force_all_references.get())
 
 
-class KabaretAssemblyController(controller.AssemblyController):
+class AnimAssemblyController(controller.KabaretAssemblyController):
     ACTORS = {
         MayaGPUActor.type_name(): MayaGPUActor,
         MayaAnimActor.type_name(): MayaAnimActor
     }
 
-    def __init__(self, task, work):
-        super(KabaretAssemblyController, self).__init__()
-        self._task = task
-        self._work = work
 
-    def available_actors_type(self):
-        return list(self.ACTORS.keys())
+class CreateTexturePreviewAction(SmksAction):
 
-    def get_actors_namespaces(self):
-        return [input.namespace.get() for input in self._task.inputs.mapped_items()
-                if isinstance(input, AssetActorInput)]
+    ICON = "image"
 
-    def get_input_from_namespace(self, namespace):
-        if namespace.startswith(":"):
-            namespace = namespace[1:]
-        if ":" in namespace:
-            try:
-                set_input_name, ref_actor_name = namespace.split(":")
-            except ValueError:
-                raise RuntimeError("Namespace {} is not handled by the pipe".format(namespace))
-            else:
-                set_input = self._task.inputs.get_mapped(set_input_name)
-                return set_input.actors.get_mapped(ref_actor_name)
-        else:
-            return self._task.inputs.get_mapped(namespace)
+    def run(self, button):
+        import sys
+        from importlib import reload
 
-    def available_actors_types_for(self, actor_namespace):
-        """
-        return actors types names for the giving actor
-        :param actor_namespace:
-        :return: list of available Actor type for given actor
-        """
-        try:
-            return self.get_input_from_namespace(actor_namespace).actor.choices()
-        except flow.MappedNameError as e:
-            print(e)
-            return self.available_actors_type()
+        script_path = r"T:\TOOLZ\SCRIPT\Maya\MAYA_2022\create_textures_preview\script"
+        sys.path.append(script_path)
 
-    def switch_actor(self, ref, actor_namespace, target_type):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.utils.file import make_smart_path
-        input = self.get_input_from_namespace(actor_namespace)
-        print(input)
-        try:
-            input.actor.set(target_type)
-        except flow.MappedNameError:
-            # TODO: what can we do ?
-            pass
+        do_reload = "create_textures_preview_V02" in sys.modules
 
-        ref_transforms = utils.cmds.ls("{}:*".format(actor_namespace), type="transform")
-        if not ref_transforms:
-            original_parent = None
-        else:
-            original_parent = utils.cmds.listRelatives(utils.roots_of([ref_transforms[0]]), p=True)
-
-        if self._work.file.is_local():
-            local_path = input.pull_to_local()
-            new_nodes = utils.change_reference(ref, local_path)
-            self._work.file.notify_local_dependency(local_path, input)
-        else:
-            path = make_smart_path(input.get_direct_read_path())
-            new_nodes = utils.change_reference(ref, path)
-            self._work.file.notify_dependency(path, input)
-
-        new_nodes = utils.cmds.ls(new_nodes, type="transform")
-        if not new_nodes or not original_parent:
-            return
-
-        ref_roots = utils.roots_of(new_nodes)
-        for ref_root in ref_roots:
-            ref_parent = utils.cmds.listRelatives(ref_root, p=True)
-            if not ref_parent == original_parent[0]:
-                try:
-                    utils.cmds.parent(ref_root, original_parent[0])
-                except Exception:
-                    pass
+        import create_textures_preview_V02
+        if do_reload:
+            reload(create_textures_preview_V02)
 
 
-class BaseMayaContextTools(MayaContext):
+class ReloadAllGPUCacheAction(SmksAction):
+
+    ICON = "update"
+
+    def run(self, button):
+        import sys
+        from importlib import reload
+
+        script_path = r"T:\TOOLZ\SCRIPT\Maya\MAYA_2022\reload_all_gpuCache\_script"
+        sys.path.append(script_path)
+
+        do_reload = "reload_all_gpuCache_V01" in sys.modules
+
+        import reload_all_gpuCache_V01
+        if do_reload:
+            reload(reload_all_gpuCache_V01)
+
+
+class BaseMayaContextTools(MayaWorkContext):
     ICON = 'maya_tools'
 
-    pull_range = flow.Child(UpdateRangeClientAction)
-    push_range = flow.Child(SaveRangeClientAction)
-    playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label="Supa Blast Manager")
-    update_inputs = flow.Child(UpdateInputsAction)
-    synchro_casting = flow.Child(SynchronizeCasting)
-    actors_manager = flow.Child(ShowActorsManager)
-    update_cameras = flow.Child(UpdateCamerasAction)
-    update_sounds = flow.Child(UpdateSoundsAction)
-    fix_refs_path = flow.Child(FixRefPathsAction)
-    import_board = flow.Child(ImportStoryboardAction)
-    import_previz = flow.Child(ImportPrevizAction)
-    edit_shot = flow.Child(ShowMayaEditShotAction)
+    with flow.group("Anim"):
+        playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label="Supa Blast Manager")
+
+    with flow.group("Inputs"):
+        actors_manager = flow.Child(ShowActorsManager)
+    # update_cameras = flow.Child(UpdateCamerasAction)
+    # update_sounds = flow.Child(UpdateSoundsAction)
+    # fix_refs_path = flow.Child(FixRefPathsAction)
+    # import_board = flow.Child(ImportStoryboardAction)
+    # import_previz = flow.Child(ImportPrevizAction)
+
+    with flow.group("Pipe"):
+        edit_shot = flow.Child(ShowMayaEditShotAction)
+        update_maya_range = flow.Child(UpdateRangeClientAction)
+        save_pipe_range = flow.Child(SaveRangeClientAction)
+        save_casting = flow.Child(SynchronizeCasting)
+
+    with flow.group("Tools"):
+        create_texture_previews = flow.Child(CreateTexturePreviewAction)
+        reload_all_gpu = flow.Child(ReloadAllGPUCacheAction)
 
     def on_maya_load(self):
         """
@@ -415,31 +388,50 @@ class BaseMayaContextTools(MayaContext):
         as reference of reference replacement can't be saved by maya,
         so we switch manually to the stored type in inputs on scene startup
         """
+        try:
+            self._parent.on_maya_load()
+        except AttributeError:
+            pass
 
         from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
         from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        super(BaseMayaContextTools, self).on_maya_load()
         set_inputs = [i for i in self.get_task().inputs.mapped_items() if isinstance(i, SetActorInput)]
-        actors_manager = KabaretAssemblyController(self.get_task(), self.get_task().get_default_work())
+        actors_manager = AnimAssemblyController(self.get_task(), self.get_task().get_default_work())
 
         for set_input in set_inputs:
             set_namespace = set_input.namespace.get()
             for actor in set_input.actors.mapped_items():
                 actor_namespace = "{}:{}".format(set_namespace, actor.namespace.get())
-                actor_type_name = actor.actor.get()
                 ref_node = "{}RN".format(actor_namespace)
-                if not utils.cmds.objExists(ref_node):
-                    continue
-                try:
-                    actors_manager.switch_actor(ref_node, actor_namespace, actor_type_name)
-                except Exception as e:
-                    print("Error when changing actor {}: {}".format(actor_namespace, e))
 
-                utils.load_reference(ref_node)
+                try:
+                    actors_manager.update_actor_ref_path(ref_node, actor_namespace)
+                except Exception as e:
+                    print("\tError when changing actor {}: {}".format(actor_namespace, e))
+                else:
+                    try:
+                        utils.load_reference(ref_node)
+                    except Exception as e:
+                        self.logger.warning("\tError when loading {}: {}".format(ref_node, e))
 
 
 class BaseMayaAnimWork(MayaWork):
     _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
     _maya_context = flow.Child(BaseMayaContextTools)
+
+    def on_maya_load(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        for casted in self.get_casting().mapped_items():
+            namespace = casted.namespace.get()
+            if len(utils.cmds.ls("{}:*".format(namespace), transforms=True))>2:
+                continue
+            try:
+                utils.load_reference(casted.namespace.get())
+            except Exception as e:
+                print(casted.name(), e)
+        utils.set_range(*self.get_scene_range())
 
     def get_valid_versions(self):
         return self.file.get_valid_versions()
@@ -506,18 +498,12 @@ class BaseMayaAnimWork(MayaWork):
                 self._ingest_input(worker, source_path, input, True)
             trash = cmds.ls("TRASH") or maya_utils.make_transforms('TRASH')
             for namespace in existing:
-                print("REMOVE %s" % namespace)
-                ref_node = namespace + 'RN'
                 for root in maya_utils.list_root_in_namespaces(namespace):
                     try:
                         root = cmds.parent(root, trash)
                     except:
                         pass
                     cmds.hide(root)
-                if cmds.objExists(ref_node):
-                    maya_utils.remove_objects_from_set([ref_node], "%s_Casting" % self._shot.name())
-                    maya_utils.add_objects_to_set([ref_node], "%s_Uncasted" % self._shot.name())
-                    maya_utils.unload_reference(ref_node)
             # logger.info('Post configuring\nprogress:%f' % (100 * (max-5) / max))
 
             self.file.dependencies.lock.set(True)
@@ -535,6 +521,15 @@ class BaseMayaAnimWork(MayaWork):
 
     def get_context_node(self):
         return self._maya_context
+
+    def on_maya_load(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        for casted in self.get_casting().mapped_items():
+            try:
+                utils.load_reference(casted.namespace.get())
+            except Exception as e:
+                print(casted.name(), e)
+        utils.set_range(*self.get_scene_range())
 
     def get_montage(self):
         return self._shot.montage
@@ -597,12 +592,6 @@ class BaseMayaAnimWork(MayaWork):
                                                     loaded=enabled, messager=worker.message)
 
                     if cmds.objExists(ref_node):
-                        if enabled:
-                            maya_utils.remove_objects_from_set([ref_node], "%s_Uncasted" % self._shot.name())
-                            maya_utils.add_objects_to_set([ref_node], '%s_Casting' % self._asset.name())
-                        else:
-                            maya_utils.remove_objects_from_set([ref_node], "%s_Casting" % self._shot.name())
-                            maya_utils.add_objects_to_set([ref_node], "%s_Uncasted" % self._shot.name())
                         reference = input_path
                     handled = True
                 elif isinstance(anim_input, SceneDescriptionJson) and enabled:
@@ -765,11 +754,17 @@ class BaseMayaAnimWork(MayaWork):
 
 
 class MayaAnimContext(BaseMayaContextTools):
-    supa_save = indexed_relation(flow.Child(AnimSupaSave), 6)
-    add_to_additional = flow.Child(AddToAdditionalAnimOutputAction)
-    remove_from_additional = flow.Child(RemoveFromAdditionalAnimOutputAction)
+
+    with flow.group("Publish"):
+        supa_save = copy_child(BaseMayaContextTools.supa_save, AnimSupaSave)
+
+    with flow.group("Outputs"):
+        add_to_additional = flow.Child(AddToAdditionalAnimOutputAction)
+        remove_from_additional = flow.Child(RemoveFromAdditionalAnimOutputAction)
 
     def on_maya_save(self):
+        super(MayaAnimContext, self).on_maya_save()
+        self.get_work().update_sets_inputs_casting_from_scene()
         self.get_work().update_actors_types_from_scene()
 
 

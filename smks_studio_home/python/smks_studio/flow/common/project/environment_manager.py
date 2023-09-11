@@ -101,6 +101,17 @@ class EnvironmentsMap(flow.DynamicMap):
             env, sub_env = environment_name
         except (ValueError, TypeError):
             env, sub_env = environment_name, ''
+
+        try:
+            sub_env.split(';')[1]
+        except (IndexError, AttributeError):  # original behavior
+            pass
+        else:
+            return [  # custom behavior if ';'
+                self.get_mapped(env).get(sub_namespace)
+                for sub_namespace in sub_env.split(';')
+            ]
+
         try:
             if sub_env:
                 return self.get_mapped(env).get(sub_env)

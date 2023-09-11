@@ -5,7 +5,7 @@ import os
 import kabaret.flow as flow
 
 import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksObject
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
     ShadersList, ImagesList, ActorsList, LightsList, ImportFileAction, ThumbnailAction
@@ -16,7 +16,6 @@ from .video import QuickTime
 
 # lib imports
 
-
 def _do_add_selection_to_set(name):
     import sys
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
@@ -26,7 +25,7 @@ def _do_add_selection_to_set(name):
 def _do_remove_selection_from_set(name):
     import sys
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
-    maya_assets_module.remove_selection_from_set(name, lambda x: sys.stderr.write('%s\n' % (x,)))
+    maya_assets_module.remove_selection_from_set(name)
 
 
 class MayaToolActionScript(flow.Action):
@@ -38,7 +37,8 @@ class MayaToolActionScript(flow.Action):
         import logging
 
         super(MayaToolActionScript, self).__init__(parent, name)
-        logging.getLogger('kabaret.smks_studio.maya').debug("WARNING: MayaToolActionScript should not be used anymore")
+        logging.getLogger('kabaret.smks_studio.maya').debug(
+            "WARNING: MayaToolActionScript should not be used anymore")
 
 
 class ExportSelectionAction(flow.Action):
@@ -117,7 +117,8 @@ class ExportSelectionAction(flow.Action):
         dialog.file_browse_btn.setEnabled(False)
         dialog.file_edit.setText(cmds.file(q=True, sn=True) or "Untitled.ma")
         dialog.fill_data()
-        dialog.file_form.category_box.setItemText(dialog.file_form.category_box.currentIndex(), "Shaders")
+        dialog.file_form.category_box.setItemText(dialog.file_form.category_box.currentIndex(),
+                                                  "Shaders")
         dialog.show()
         info = cmds.fileInfo(query=True)
         editor = None
@@ -159,7 +160,8 @@ class ExportSelectionAction(flow.Action):
         dependencies = maya_utils.dependencies_of(shaders)
         to_export = objects + shaders + dependencies
 
-        files_dependencies = [dependency for dependency in dependencies if 'file' in cmds.nodeType(dependency).lower()]
+        files_dependencies = [dependency for dependency in dependencies if
+                              'file' in cmds.nodeType(dependency).lower()]
 
         if files_dependencies:
             dep_folder = os.path.join(destination_folder, destination_name + '.dependencies')
@@ -213,24 +215,27 @@ class ExportSelectionAction(flow.Action):
 
         frame = cmds.currentTime(q=True)
         tmp_thumb_folder = tempfile.mkdtemp()
-        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(None, None,
-                                                                                                        None, None, '',
-                                                                                                        tmp_thumb_folder,
-                                                                                                        cmds.file(
-                                                                                                            sn=True,
-                                                                                                            q=True))
+        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(
+            None, None,
+            None, None, '',
+            tmp_thumb_folder,
+            cmds.file(
+                sn=True,
+                q=True))
 
         to_export = self.to_export()
         hidden = cmds.ls(visible=True, geometry=True)
         cmds.hide(hidden)
         cmds.showHidden(to_export)
-        blast = manager.blast(type=playblast_manager.SEQ, camera='', sound=None, start=frame, end=frame,
+        blast = manager.blast(type=playblast_manager.SEQ, camera='', sound=None, start=frame,
+                              end=frame,
                               width=512, height=512,
                               scale=1, bg_color=None,
                               display_types='', display_options=[], hud_options=None)
         cmds.showHidden(hidden)
         cmds.select(to_export)
-        dialog.file_form.set_thumbnail(os.path.join(blast.seq_path(), os.listdir(blast.seq_path())[0]))
+        dialog.file_form.set_thumbnail(
+            os.path.join(blast.seq_path(), os.listdir(blast.seq_path())[0]))
         cmds.currentTime(frame)
         shutil.rmtree(tmp_thumb_folder)
 
@@ -268,7 +273,8 @@ class ExportSelectionAsModelAction(ExportSelectionAction):
 
         super(ExportSelectionAsModelAction, self).configure_dialog(dialog)
         thumbnail_action = QtWidgets.QAction('Set From Maya View', dialog.file_form.thumbnail_label)
-        thumbnail_action.triggered.connect(lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
+        thumbnail_action.triggered.connect(
+            lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
         dialog.file_form.thumbnail_label.addAction(thumbnail_action)
 
 
@@ -294,7 +300,8 @@ class ExportSelectionAsSceneAction(ExportSelectionAction):
 
         super(ExportSelectionAsSceneAction, self).configure_dialog(dialog)
         thumbnail_action = QtWidgets.QAction('Set From Maya View', dialog.file_form.thumbnail_label)
-        thumbnail_action.triggered.connect(lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
+        thumbnail_action.triggered.connect(
+            lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
         dialog.file_form.thumbnail_label.addAction(thumbnail_action)
 
 
@@ -328,7 +335,8 @@ class ExportSelectionAsLightAction(ExportSelectionAction):
 
         super(ExportSelectionAsLightAction, self).configure_dialog(dialog)
         thumbnail_action = QtWidgets.QAction('Set From Maya View', dialog.file_form.thumbnail_label)
-        thumbnail_action.triggered.connect(lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
+        thumbnail_action.triggered.connect(
+            lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
         dialog.file_form.thumbnail_label.addAction(thumbnail_action)
 
 
@@ -355,8 +363,10 @@ class ExportSelectionAsShaderAction(ExportSelectionAction):
         from smks_studio.flow.supalib.browser.file_dialog import QtWidgets
 
         super(ExportSelectionAsShaderAction, self).configure_dialog(dialog)
-        thumbnail_action = QtWidgets.QAction('Render Template Thumbnail', dialog.file_form.thumbnail_label)
-        thumbnail_action.triggered.connect(lambda _dialog=dialog: self.set_thumbnail_from_rendering(_dialog))
+        thumbnail_action = QtWidgets.QAction('Render Template Thumbnail',
+                                             dialog.file_form.thumbnail_label)
+        thumbnail_action.triggered.connect(
+            lambda _dialog=dialog: self.set_thumbnail_from_rendering(_dialog))
         dialog.file_form.thumbnail_label.addAction(thumbnail_action)
 
     def set_thumbnail_from_rendering(self, dialog):
@@ -493,7 +503,8 @@ class AssignInMayaAction(flow.Action):
                     print("Error when assign matertials: %r" % str(e))
                 cmds.connectAttr('%s.outColor' % shader, '%s.surfaceShader' % object_shd_group)
                 try:
-                    cmds.connectAttr('%s.displacement' % shader, '%s.displacementShader' % object_shd_group)
+                    cmds.connectAttr('%s.displacement' % shader,
+                                     '%s.displacementShader' % object_shd_group)
                 except RuntimeError:
                     pass
             break
@@ -600,19 +611,21 @@ class BlastThumbnailAction(ThumbnailAction):
 
         frame = cmds.currentTime(q=True)
         tmp_thumb_folder = tempfile.mkdtemp()
-        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(None, None,
-                                                                                                        None, None,
-                                                                                                        None, None, '',
-                                                                                                        tmp_thumb_folder,
-                                                                                                        cmds.file(
-                                                                                                            sn=True,
-                                                                                                            q=True))
+        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(
+            None, None,
+            None, None,
+            None, None, '',
+            tmp_thumb_folder,
+            cmds.file(
+                sn=True,
+                q=True))
 
         selected = cmds.ls(selection=True)
         hidden = cmds.ls(visible=True, geometry=True)
         cmds.hide(hidden)
         cmds.showHidden(selected)
-        blast = manager.blast(type=playblast_manager.SEQ, camera='', sound=None, start=frame, end=frame,
+        blast = manager.blast(type=playblast_manager.SEQ, camera='', sound=None, start=frame,
+                              end=frame,
                               width=512, height=512,
                               scale=1, bg_color=None,
                               display_types='', display_options=[], hud_options=None)
@@ -645,7 +658,8 @@ class MayaFile(LibraryFile):
         imported = []
         if isinstance(self._files, (ModelsList, ShadersList, ActorsList, LightsList)):
             imported = cmds.file(path, i=True, groupReference=True, groupName=self.namespace.get(),
-                                 mergeNamespacesOnClash=False, namespace=self.namespace.get(), returnNewNodes=True)
+                                 mergeNamespacesOnClash=False, namespace=self.namespace.get(),
+                                 returnNewNodes=True)
             imported_transform = cmds.ls(imported, transforms=True)
 
             if imported_transform:
@@ -661,11 +675,14 @@ class MayaFile(LibraryFile):
                     pass
                 else:
                     if not connections:
-                        object_shd_group = cmds.sets(name='%sSG' % object, empty=True, renderable=True,
+                        object_shd_group = cmds.sets(name='%sSG' % object, empty=True,
+                                                     renderable=True,
                                                      noSurfaceShader=True)
-                        cmds.connectAttr('%s.outColor' % object, '%s.surfaceShader' % object_shd_group)
+                        cmds.connectAttr('%s.outColor' % object,
+                                         '%s.surfaceShader' % object_shd_group)
                         try:
-                            cmds.connectAttr('%s.displacement' % object, '%s.displacementShader' % object_shd_group)
+                            cmds.connectAttr('%s.displacement' % object,
+                                             '%s.displacementShader' % object_shd_group)
                         except RuntimeError:
                             pass
 
@@ -792,9 +809,29 @@ class OpenLibraryBrowserAction(flow.Action):
 
 class MayaSupaSaveClientAction(SupaSaveClientAction):
 
+    make_thumbnail = flow.BoolParam(False).ui(tooltip="Take an auto snapshot from viewport")
+
     def _save_before_publish(self):
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
+        modifications = maya_utils.cmds.dgmodified() or []
+        if modifications and len(modifications) > 1:
+            maya_utils.save_scene()
+
+    def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        maya_utils.save_scene()
+
+        if button == self.CANCEL:
+            return
+
+        if self.make_thumbnail.get():
+            scene_path = maya_utils.current_scene_path()
+            thumbnail_file = os.path.join(
+                os.path.dirname(scene_path),
+                ".thumbnail", os.path.basename(scene_path)
+            )
+            thumbnail_file = maya_utils.take_snapshot(thumbnail_file)
+            self._task.set_thumbnail(thumbnail_file)
+        return super(MayaSupaSaveClientAction, self).run(button)
 
 
 class SetStatusToWipAction(SmksAction):
@@ -807,19 +844,198 @@ class SetStatusToWipAction(SmksAction):
     def run(self, button):
         if button == self.CANCEL:
             return
-        self._context.status.set(self.root().project().admin.task_statuses.work_in_progress.get().upper())
+        self._context.status.set(
+            self.root().project().admin.task_statuses.work_in_progress.get().upper())
 
 
-class MayaContext(flow.Object):
+class SanityChecksAction(SmksAction):
+    ICON = "report"
+    _context = flow.Parent()
+    _work = flow.Parent(2)
+    _task = flow.Parent(4)
+
+    def __init__(self, parent, name):
+        super(SanityChecksAction, self).__init__(parent, name)
+        self.maya_window = None
+        self.to_check = None
+        self.set_list = None
+        self.sanity_ui = None
+        self.sanity_check_model = None
+
+    def reset(self):
+        self.set_list.delete_all_list()
+        self.sanity_ui.reset()
+
+    def check(self):
+        # from smks_studio.flow.common.dcc_scripts.maya import utils
+        # with utils.temporary_context():
+        #     self.sanity_ui.check()
+        self.sanity_check_model.run()
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model \
+            import SanityCheckModel, SetList
+        from smks_studio.flow.burrow.sanity_check import sanity_check_view as SCView
+
+        # self.maya_window = find_main_window()
+
+        path = "smks_studio_home/python/smks_studio/resources/json/sanity_check.json"
+        self.sanity_check_model = SanityCheckModel(self._work, self._task)
+        print(self.sanity_check_model.set_list.is_compound_asset)
+        self.sanity_check_model.load(path)
+        self.set_list = SetList(self._work, self._task)
+        from smks_studio.flow.burrow.sanity_check.Script.functions_rig import rendering_mesh_fnc
+        rendering_mesh_fnc(self.set_list)
+
+
+        # self.sanity_ui = SCView.SanityUI(self.to_check, self.set_list, self.maya_window)
+        # self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
+        # self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
+        # self.sanity_ui.run_checks.clicked.connect(self.check)
+        # self.sanity_ui.reset_checks.clicked.connect(self.reset)
+        #
+        # self.sanity_ui.refresh_log()
+        # self.sanity_ui.show()
+
+
+class SanityCheckV2(SmksAction):
+    ICON = "report"
+    _context = flow.Parent()
+    _work = flow.Parent(2)
+    _task = flow.Parent(4)
+
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+        self.sanity_ui = None
+        self.sanity_check_model = None
+
+    def run(self, button):
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model import (SanityCheckModel)
+        from smks_studio.flow.burrow.sanity_check.view.main_window import MainWindow
+
+        sanity_check_datas = "smks_studio_home/python/smks_studio/resources/json/sanity_check.json"
+        self.sanity_check_model = SanityCheckModel(self._work, self._task)
+        self.sanity_check_model.load(sanity_check_datas)
+        self.sanity_ui = MainWindow(self.sanity_check_model)
+        self.sanity_ui.show(dockable=True)
+
+
+class ShapeRenamer(SmksAction):
+    ICON = "shaper"
+
+    def run(self, button):
+        import sys
+        script_path = "T:/TOOLZ/SCRIPT/Maya/MAYA_2022/shapes_renamer/_script/"
+        sys.path.append(script_path)
+
+        import shapes_renamer_V01
+        shapes_renamer_V01.shapes_renamer()
+
+
+class AnimShaderMaker(SmksAction):
+
+    def run(self, button):
+        import sys
+        script_path = r"T:\TOOLZ\SCRIPT\Maya\MAYA_2022\anim_shader_maker\script"
+        sys.path.append(script_path)
+
+        import anim_shader_maker_V03
+        anim_shader_maker_V03.anim_shader_maker()
+
+
+class SanityChecksShadingAction(SmksAction):
+    ICON = "safety_helmet"
+    _context = flow.Parent()
+
+    def run(self, button):
+        from smks_studio.flow.common.action import sanity_checks_shading as SCS
+
+        SCS.sanity_checks_shading_V01()
+
+
+class SanityChecksRigAction(SmksAction):
+    ICON = "safety_helmet"
+    _context = flow.Parent()
+
+    def run(self, button):
+        from smks_studio.flow.common.action import sanity_checks_rig as SCR
+
+        SCR.sanity_checks_rig()
+
+
+class SanityChecksFacialAction(SmksAction):
+    ICON = "safety_helmet"
+    _context = flow.Parent()
+
+    def run(self, button):
+        from smks_studio.flow.common.action import sanity_checks_facial as SCF
+
+        SCF.sanity_checks_facial()
+
+
+class SanityChecksModAction(SmksAction):
+    _context = flow.Parent()
+
+    def run(self, button):
+        from smks_studio.flow.common.action import sanity_checks_modeling as SCM
+
+        SCM.sanity_checks_modeling_V03()
+
+
+class UpdateInputsAction(SmksAction):
+    ICON = "update"
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+    OK = "Update"
+    DEFAULT_MESSAGE = "Import assets that are not in the scene"
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        import logging
+
+        if button == self.CANCEL:
+            return
+
+        logger = logging.getLogger("kabaret.smks_studio.maya")
+        asset_actor_inputs = {}
+        inputs = self._task.inputs
+        for ipt in inputs.mapped_items():
+            if isinstance(ipt, AssetActorInput):
+                asset_actor_inputs[ipt.name()] = ipt.actor.get_actor_type()
+        self._work.pre_build_work()
+        for ipt in inputs.mapped_items():
+            if isinstance(ipt, AssetActorInput):
+                actor_type = asset_actor_inputs.get(ipt.name())
+                if not actor_type:
+                    continue
+                ipt.actor.set_actor_type(actor_type)
+
+        self._work.update(only_missing=True)
+
+        logger.info("Update Ended")
+
+
+class MayaContext(SmksObject):
     _work = flow.Parent()
+
     ICON = 'maya_tools'
+    PARTIAL_LOAD = True
 
     _parent = flow.Parent()  # type: Task|Work
     status = SmksRelative().ui(hidden=True)
     # init_settings = flow.Child(InitMayaSettings)
     library = flow.Child(MayaLibraryView).ui(hidden=True)
     # open_library = flow.Child(OpenLibraryBrowserAction)
-    supa_save = flow.Child(MayaSupaSaveClientAction)
+
+    with flow.group("Publish"):
+        sanity_checks = flow.Child(SanityChecksAction)
+        sanity_checks_v2 = flow.Child(SanityCheckV2)
+        supa_save = flow.Child(MayaSupaSaveClientAction)
 
     def get_child_relative_oid(self, relation):
         if relation is MayaContext.status:
@@ -850,7 +1066,45 @@ class MayaContext(flow.Object):
         """
         return True, "No Sanity Check"
 
+    def on_maya_save(self):
+        """
+        Called before maya save
+        """
+        import maya.cmds as cmds
+
+        # clean the scene from useless plugin
+        for plugin in (cmds.unknownPlugin(q=True, l=True) or []):
+            print(plugin, cmds.unknownPlugin(plugin, q=True, nodeTypes=True))
+            cmds.unknownPlugin(plugin, remove=True)
+
+        for object in cmds.ls(type="unknown"):
+            print("Unknown Object", object, cmds.unknownNode(object, q=True, plugin=True))
+
+        try:
+            self._parent.on_maya_save()
+        except AttributeError:
+            pass
+
     def on_maya_load(self):
+        """
+        Called after maya is opened
+        """
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        work = self.get_work()
+
+        current_scene = maya_utils.current_scene_name()
+        if not current_scene or current_scene.endswith("untitled.ma"):
+            try:
+                file_path = work.file_path()
+            except AttributeError:
+                file_path = work.path()
+
+            if self.__class__.PARTIAL_LOAD:
+                maya_utils.open_scene(file_path, loadReferenceDepth="topOnly")
+            else:
+                maya_utils.open_scene(file_path)
+
         try:
             self._parent.on_maya_load()
         except AttributeError:
@@ -868,6 +1122,12 @@ class MayaContext(flow.Object):
 
     def get_work(self):
         return self._work
+
+
+class MayaWorkContext(MayaContext):
+
+    with flow.group("Inputs"):
+        update_inputs = flow.Child(UpdateInputsAction)
 
 
 class AddToSelectionSetAction(SmksAction):
@@ -895,9 +1155,74 @@ class AddToRenderActorAction(AddToSelectionSetAction):
         return self._scene.asset.get_render_actor_set_name()
 
 
+class AddToBifrostOutputAction(AddToSelectionSetAction):
+
+    def get_selection_set_name(self):
+        return self._scene.asset.get_bifrost_actor_set_name()
+
+
 class AddToModOutputAction(AddToSelectionSetAction):
     def get_selection_set_name(self):
         return self._scene.asset.get_mod_output_set_name()
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().run(button)
+        try:
+            utils.cmds.addAttr(self.get_selection_set_name(), ln="smooth", at="long", min=1, max=4,
+                               dv=1, k=1)
+        except RuntimeError:
+            # Attribute already exists
+            pass
+
+
+class AddSubstanceOutputAction(AddToSelectionSetAction):
+    ICON = "substance"
+    _set_name = None
+
+    def get_selection_set_name(self):
+        return self._set_name
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        self._set_name = self.find_available_set_name("output_", 1)
+        super().run(button)
+        try:
+            utils.cmds.addAttr(self.get_selection_set_name(), ln="smooth", at="long", min=1, max=4,
+                               dv=1, k=1)
+        except RuntimeError:
+            # Attribute already exists
+            pass
+
+    def find_available_set_name(self, prefix, start_index):
+        from smks_studio.flow.burrow.project.asset.mod import MayaSubstanceFBX
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        index = start_index
+        set_name = "{}{}{}".format(prefix, start_index, MayaSubstanceFBX.SET_SUFFIX)
+        if utils.cmds.objExists(set_name):
+            index += 1
+            return self.find_available_set_name(prefix, index)
+        else:
+            return set_name
+
+class RemoveFromSetAction(SmksAction):
+    ICON = 'selection_set_remove'
+
+    _scene = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if self.get_selection_set_name():
+            _do_remove_selection_from_set(self.get_selection_set_name())
+        else:
+            self.message.set("This asset is not bakable")
+            return self.get_result(close=False)
+        return self.get_result(close=True)
+
+    def get_selection_set_name(self):
+        raise NotImplementedError()
 
 
 class AddToBakeOutputAction(AddToSelectionSetAction):
@@ -929,24 +1254,14 @@ class AddToAdditionalAnimOutputAction(AddToSelectionSetAction):
         return AdditionalAnimOutput.SET_NAME
 
 
-class RemoveFromSetAction(SmksAction):
-    ICON = 'selection_set_remove'
-
-    _scene = flow.Parent(2)
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        if self.get_selection_set_name():
-            _do_remove_selection_from_set(self.get_selection_set_name())
-        else:
-            self.message.set("This asset is not bakable")
-            return self.get_result(close=False)
-        return self.get_result(close=True)
-
+class AddToGPUControllerOutputAction(AddToSelectionSetAction):
     def get_selection_set_name(self):
-        raise NotImplementedError()
+        return self._scene.asset.get_gpu_controller_set_name()
+
+
+class RemoveFromGPUControllerOutputAction(AddToSelectionSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_gpu_controller_set_name()
 
 
 class RemoveFromAdditionalAnimOutputAction(RemoveFromSetAction):
@@ -959,6 +1274,12 @@ class RemoveFromAdditionalAnimOutputAction(RemoveFromSetAction):
 class RemoveFromRenderActorAction(RemoveFromSetAction):
     def get_selection_set_name(self):
         return self._scene.asset.get_render_actor_set_name()
+
+
+class RemoveFromBifrostOutputAction(RemoveFromSetAction):
+
+    def get_selection_set_name(self):
+        return self._scene.asset.get_bifrost_actor_set_name()
 
 
 class RemoveFromBakeOutputAction(RemoveFromSetAction):
@@ -975,6 +1296,11 @@ class RemoveFromBKSNAction(RemoveFromSetAction):
 class RemoveFromModOutputAction(RemoveFromSetAction):
     def get_selection_set_name(self):
         return self._scene.asset.get_mod_output_set_name()
+
+
+class RemoveFromSmoothedModOutput(RemoveFromSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_substance_output_set_name()
 
 
 class RemoveFromAdditionalOutput(RemoveFromSetAction):
@@ -1133,9 +1459,11 @@ class ExportToAssetMod(flow.Action):
             parents.append(nodes[0])
 
         cmds.select(cmds.ls(visible=True))
-        cmds.file(destination, exportSelected=True, constructionHistory=False, constraints=False, force=True,
+        cmds.file(destination, exportSelected=True, constructionHistory=False, constraints=False,
+                  force=True,
                   type='mayaAscii')
-        cmds.file(destination, ignoreVersion=False, open=True, options="v=0;", force=True, type="mayaAscii")
+        cmds.file(destination, ignoreVersion=False, open=True, options="v=0;", force=True,
+                  type="mayaAscii")
 
         to_select = []
         for object in bksn_content:
@@ -1195,7 +1523,8 @@ class ExportVRayAttributesToAsset(flow.Action):
     to_setup = flow.Param(True).ui(editor="bool")
 
     open_scene_after_export = flow.Param(False).ui(editor="bool")
-    publish_n_validate_after_export = flow.Param(False).ui(editor="bool", label="Publish & Validate After")
+    publish_n_validate_after_export = flow.Param(False).ui(editor="bool",
+                                                           label="Publish & Validate After")
 
     CANCEL, OK = 'Cancel', 'Export !'
 
@@ -1221,7 +1550,8 @@ class ExportVRayAttributesToAsset(flow.Action):
         except Exception:
             self.message.set("Cannot find corresponding asset !")
         else:
-            self.message.set("You are about to export VRay attributes to %s" % self._task.get_case_asset().name())
+            self.message.set(
+                "You are about to export VRay attributes to %s" % self._task.get_case_asset().name())
             return [self.CANCEL, self.OK]
         return [self.CANCEL]
 
@@ -1303,9 +1633,11 @@ class ExportVRayAttributesToAsset(flow.Action):
             cmds.file(save=True)
             message.append("<font color='green'>Export of %s succeed</font>" % dest_path)
             if self.publish_n_validate_after_export.get():
-                why, ok = utils.publish_file(dest_path, "Publish After updating VRay attributes", False, lambda x: None)
+                why, ok = utils.publish_file(dest_path, "Publish After updating VRay attributes",
+                                             False, lambda x: None)
                 if not ok:
-                    message.append("<font color='orange'>Cannot Publish %s: %s</font>" % (dest_path, why))
+                    message.append(
+                        "<font color='orange'>Cannot Publish %s: %s</font>" % (dest_path, why))
                 else:
                     rvs = utils.get_rvs(dest_path, lambda x: None)
                     rvs.validate_version('HEAD')
@@ -1323,7 +1655,6 @@ class ExportVRayAttributesToAsset(flow.Action):
 
 
 class UseCurrentSceneAsWorkAction(flow.Action):
-
     ICON = "reset"
     CANCEL, OK = "No Don't Do That !", "Yes I Want !"
 
@@ -1413,7 +1744,8 @@ class ShowPlayBlastManager(flow.Action):
         scene_dir, base = os.path.split(scene_path)
 
         user_disk = os.path.splitdrive(get_app_data_folder())[0] + os.sep
-        blast_path = scene_dir.replace(os.path.dirname(self.root().project().path()), "LOCAL_STORE_P")
+        blast_path = scene_dir.replace(os.path.dirname(self.root().project().path()),
+                                       "LOCAL_STORE_P")
 
         local_path = os.path.join(user_disk, blast_path, str(base.split('.', 1)[0]))
 

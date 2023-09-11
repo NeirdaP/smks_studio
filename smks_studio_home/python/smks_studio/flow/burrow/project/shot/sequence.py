@@ -59,7 +59,7 @@ class SyncSequenceFromProdTracker(ActionMirror):
 
     def __init__(self, parent, name):
         super(SyncSequenceFromProdTracker, self).__init__(parent, name)
-        self.set_mirrored_action(self._sequence.shots.sync_from_prod_tracker)
+        self.set_mirrored_action(self._sequence.shots.connect_to_prod_tracker_action)
 
     def _fill_ui(self, ui):
         super(SyncSequenceFromProdTracker, self)._fill_ui(ui)
@@ -250,7 +250,7 @@ class Sequence(Entity):
     status = flow.Child(ShotStatus).ui(hidden=True)
 
     casting = flow.Child(ShotCasting).ui(show_filter=True)
-    tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
+    tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=100, expanded=True)
     shots = flow.Child(Shots).ui(expanded=True, default_height=300)
 
     explore = flow.Child(ExploreEditAction)
@@ -366,8 +366,9 @@ class Sequence(Entity):
         (the anim_scene key is not used and can be missing)
         '''
         from smks_studio.flow.burrow.project.set import Set
-        logger = logging.getLogger('kabaret.organ')
+        logger = logging.getLogger('kabaret.smks_studio')
         errors = []
+        flow_actor = self.root().session().get_actor("Flow")
 
         for shot_info in info:
             shot_name = shot_info.get('name')
@@ -384,24 +385,22 @@ class Sequence(Entity):
             casted_infos = shot_info.get('casting', [])
             for namespace, item in casted_infos.items():
                 if namespace not in current_casting_namespaces:
-                    bank_name, asset_type, asset_name, cast_id, namespace, for_anim_scene = item
-                    assets = self.root().project().assets
                     asset = None
 
-                    if asset_type == Set.TYPENAME:
-                        assets = self.root().project().sets
-
                     try:
-                        asset = assets.get_mapped(asset_name)
-                    except:
-                        pass
+                        asset = flow_actor.get_object(item["asset_oid"])
+                    except Exception as e:
+                        logger.debug("error when getting {}:{}".format(item, e))
+                        asset = None
+
+
                     if asset:
                         try:
-                            shot.casting.add_asset(asset, cast_id)
+                            shot.casting.add_asset(asset, item["ref_id"])
                         except ValueError:
                             pass
                     else:
-                        errors.append('Error Gettting %s asset %s/%s' % (asset_type, bank_name, asset_name))
+                        errors.append('Error Gettting asset from info {}'.format(item))
 
             for ns in current_casting_namespaces:
                 if ns not in casted_infos:

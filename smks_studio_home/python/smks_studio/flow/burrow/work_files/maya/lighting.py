@@ -1,207 +1,60 @@
+import os
+import tempfile
+
 from kabaret import flow
 from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_kabaret.utils import find_closest_parent_of_type
 from smks_studio.flow.burrow.work_files.maya import MayaWork
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.burrow.work_files.maya.render import MayaRenderContext
 from smks_kabaret.values.choices import SmksChoiceValue
+from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor
 
 
-class AvailableCommonResources(SmksChoiceValue):
-
-    @staticmethod
-    def get_choices_from_map(resource_map):
-        return resource_map.mapped_names()
-
-
-class AvailableJsonChoice(SmksChoiceValue):
-    _action = flow.Parent()
-
-    def choices(self):
-        return self._action.json_map().mapped_names()
+class LightingAssemblyController(controller.KabaretAssemblyController):
+    ACTORS = {
+        MayaRenderActor.type_name(): MayaRenderActor,
+    }
 
 
-class AvailableAovs(AvailableJsonChoice):
-    ICON = "renderman"
-
-
-class AvailableRenderSettings(AvailableJsonChoice):
-    ICON = "renderman"
-
-
-class ImportFromJson(SmksAction):
-    ICON = "pull"
-    json_name = flow.Param([], AvailableJsonChoice).ui(label="Name")
+class ImportBifrostAction(SmksAction):
+    ICON = "bifrost"
+    _context = flow.Parent()
 
     def run(self, button):
-        if button == self.CANCEL:
-            return
-        json_path = self.get_json_path(self.json_name.get())
-        self.execute_import(json_path)
-
-    def get_json_path(self, name):
-        json = self.json_map().get_mapped(name)
-        return json.get_direct_read_path()
-
-    def json_map(self):
-        raise NotImplementedError()
-
-    def execute_import(self, json_path):
-        """
-        Process that will import the json
-        :param str json_path: path of the json
-        """
-        raise NotImplementedError()
-
-
-class ExportJson(SmksAction):
-    ICON = "push"
-    json_name = flow.Param("").ui(label="Name")
-    description = flow.Param("")
-
-    def run(self, button):
-        from qt_utils import message_box
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
+        from smks_studio.flow.burrow.project.asset.shading import MayaBifrostActor
         if button == self.CANCEL:
             return
 
-        if not self.json_name.get():
-            self.set_warning_message("You must give a name first")
-            return self.get_result(close=False)
-        json_map = self.json_map()
-        name = self.json_name.get()
-        if json_map.has_mapped_name(name):
-            # Name already exists, ask the user if he really want to overwrite
-            json = json_map.get_mapped(name)
-            confirm = message_box.show_confirm_dialogue(
-                text="{} already exists".format(name),
-                informative_text="Do you want to overwrite it?",
-                window_title="Confirm Window",
+        casting_items = self._context.get_work().get_task().get_shot().casting.mapped_items()
+        for item in casting_items:
+            casted = item.casted.get()
+            if not casted:
+                continue
+            shading_task = casted.get_task_of_type(MayaShadingTask)
+            if not shading_task:
+                continue
+            bifrost_product = shading_task.get_product_of_type(MayaBifrostActor)
+            if not bifrost_product:
+                continue
+            maya_utils.ensure_group_exists("|_bifrost_set_")
+            maya_utils.import_file(
+                bifrost_product.get_direct_read_path(),
+                namespace=item.reference_id.get(),
+                parent="_bifrost_set_"
             )
-            if not confirm:
-                return self.get_result(close=False)
 
-        else:
-            json = json_map.add(self.json_name.get())
-        json.add_to_versioning()
-        file_path = json.get_direct_write_path()
-
-        self.execute_export(file_path)
-
-        json.do_publish(self.description.get(), True)
-
-    def json_map(self):
-        raise NotImplementedError()
-
-    def execute_export(self, json_path):
-        """
-        Process that will import the json
-        :param str json_path: path of the json
-        """
-        raise NotImplementedError()
+    def needs_dialog(self):
+        return False
 
 
-class ImportAovs(ImportFromJson):
+class MayaLightingContext(MayaRenderContext):
 
-    DEFAULT_MESSAGE = "Import Aovs in the current scene"
-    json_name = flow.Param([], AvailableAovs).ui(label="Aovs")
-
-    def execute_import(self, json_path):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        maya_utils.import_aovs(json_path)
-        maya_engine = self.root().project().settings.rendering.maya_engine
-        if maya_engine.get() == maya_engine.ARNOLD:
-            from smks_studio.flow.common.dcc_scripts.maya import arnold
-            arnold.connect_cryptomattes()
-
-    def json_map(self):
-        return self.root().project().common_resources.aov_library
-
-
-class ExportAovs(ExportJson):
-
-    DEFAULT_MESSAGE = "Export Aovs of the current scene"
-
-    def json_map(self):
-        return self.root().project().common_resources.aov_library
-
-    def execute_export(self, json_path):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        maya_utils.export_aovs(json_path)
-
-
-class ImportRenderSettings(ImportFromJson):
-    DEFAULT_MESSAGE = "Import Aovs in the current scene"
-    json_name = flow.Param([], AvailableRenderSettings).ui(label="Render Settings")
-
-    def json_map(self):
-        return self.root().project().common_resources.render_settings
-
-    def execute_import(self, json_path):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        maya_utils.import_render_settings(json_path)
-
-
-class ExportRenderSettings(ExportJson):
-    DEFAULT_MESSAGE = "Export render settings of the current scene"
-
-    def json_map(self):
-        return self.root().project().common_resources.render_settings
-
-    def execute_export(self, json_path):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        maya_utils.export_render_settings(json_path)
-
-
-class MayaLightingContext(MayaContext):
-
-    import_aovs = flow.Child(ImportAovs)
-    export_aovs = flow.Child(ExportAovs)
-    import_render_settings = flow.Child(ImportRenderSettings)
-    export_render_settings = flow.Child(ExportRenderSettings)
-
-    def _update_flow_data(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        shot = self.get_task().get_shot()
-        pipe_cameras = shot.get_cameras()
-
-        cameras = maya_utils.get_cameras(pipe_cameras)
-        cameras += maya_utils.get_user_cameras()
-        self.get_task().maya_camera_names.set(
-            list(set(maya_utils.cmds.listRelatives(cameras, parent=True) or []))
-            + ["persp"]
-        )
-
-        layers = dict()
-        for layer in maya_utils.cmds.ls(type="renderLayer"):
-            layers[maya_utils.mel.eval("renderLayerDisplayName " + layer)] = layer
-
-        self.get_task().maya_render_layers.set(layers)
-
-    def on_maya_load(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        maya_engine = self.root().project().settings.rendering.maya_engine
-        render_engine = maya_engine.get()
-
-        if render_engine == maya_engine.RENDERMAN:
-            from smks_studio.flow.common.dcc_scripts.maya import renderman
-            maya_utils.cmds.loadPlugin("RenderMan_for_Maya")
-            renderman.set_as_current_renderer()
-
-        elif render_engine == maya_engine.ARNOLD:
-            from smks_studio.flow.common.dcc_scripts.maya import arnold
-            maya_utils.cmds.loadPlugin("mtoa")
-            arnold.set_as_current_renderer()
-
-        self._update_flow_data()
-
-    def on_maya_save(self):
-        self._update_flow_data()
+    import_bifrost = flow.Child(ImportBifrostAction)
 
 
 class MayaPreLightingWork(MayaWork):
@@ -233,10 +86,13 @@ class MayaPreLightingWork(MayaWork):
         Function called before the build method
         Used to get the inputs we need from anim, and the render actors
         """
+        import os
+        import logging
         from smks_studio.flow.burrow.project.shot.anim import AnimTask
         from smks_studio.flow.burrow.products.maya.baked import \
             MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked, AdditionalAnimOutput
         from smks_studio.flow.burrow.project.set import Set, SetDressTask
+        from smks_studio.flow.burrow.project.shot.fx import FXTask
 
         super().pre_build_work()
         # Determine if we are in a Set or in a Shot and choose the right input task type
@@ -254,6 +110,36 @@ class MayaPreLightingWork(MayaWork):
             if isinstance(opt, (MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked, AdditionalAnimOutput)):
                 ipt = self._task.inputs.add_input_from_product(opt)
                 ipt.namespace.set(opt.namespace.get())
+
+        # Add Fxs
+        fx_task = self.get_task()._tasks.get_task_of_type(FXTask)
+        if not fx_task:
+            return
+        for fx_work in fx_task.works.mapped_items():
+            root = fx_work.cache.get_valid_read_path()
+            if not os.path.isdir(root.replace("\\", "/")):
+                continue
+
+            for obj in os.listdir(root):
+                object_path = os.path.normpath(os.path.join(root, obj))
+                if os.path.isdir(object_path):
+                    print("DIR")
+                    for file in os.listdir(object_path):
+                        # Import the first vdb found
+                        if not os.path.splitext(file)[1] == ".vdb":
+                            continue
+                        filepath = os.path.join(object_path, file)
+
+                        self.get_task().inputs.add_input_from_file(filepath)
+                        break
+
+                else:
+                    extension = os.path.splitext(object_path)[1]
+                    if not extension == ".abc":
+                        logging.getLogger("kabaret.smks_studio.blender").info(
+                            "{} object not imported because '{}' not supported".format(object_path, extension))
+                        continue
+                    self.get_task().inputs.add_input_from_file(object_path)
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.flow.burrow.products.maya.baked import MayaActorSetBaked, \
@@ -275,9 +161,13 @@ class MayaPreLightingWork(MayaWork):
                     product.get_direct_read_path(),
                     namespace=input.namespace.get()
                 )
+        else:
+            super()._ingest_input(worker, main_source_path, input, is_update)
     
     def ingest_actor_set_baked(self, product, worker):
         from smks_studio.flow.burrow.products.maya.baked import MayaSetActorAnimBaked
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
         for set_alembic in product.set_alembics.mapped_items():
             if isinstance(set_alembic, MayaSetActorAnimBaked):
                 parent = self.make_parent_object_from_set_alembic(set_alembic)
@@ -316,9 +206,15 @@ class MayaPreLightingWork(MayaWork):
                 namespace=namespace,
                 parent=parent
             )
+
             # Reset all transforms  of render actor before merging alembic,
             # as all the transforms (including hierarchy) will be applied by the alembic
             to_reset = maya_utils.cmds.ls(new_nodes, type="transform")
+
+            if not to_reset:
+                worker.warning("Cannot find any transforms in {}".format(render_actor.path_basename()))
+                return
+
             maya_utils.cmds.makeIdentity(to_reset, t=True, r=True, s=True)
 
             # Get all objects from the namespace recursively (also gets children namespaces)
@@ -333,7 +229,7 @@ class MayaPreLightingWork(MayaWork):
             maya_utils.cmds.namespace(setNamespace=':')
             maya_utils.cmds.namespace(relativeNames=False)
 
-            maya_utils.merge_alembic(
+            failures = maya_utils.merge_alembic(
                 product_path,
                 maya_utils.filter_objects(
                     objs,
@@ -342,6 +238,9 @@ class MayaPreLightingWork(MayaWork):
                 ),
                 worker=worker
             )
+
+            for fail in failures:
+                worker.warning(str(fail))
 
         else:
             maya_utils.ensure_reference(
@@ -394,9 +293,14 @@ class MayaPreLightingWork(MayaWork):
             try:
                 namespace_gpu_root = list(namespace_content - namespace_dict["roots"])[0]
             except IndexError:
-                raise RuntimeError("An error occurred, please open the animation scene, "
-                                   "publish/validate it and redo the exports\n"
-                                   "If it persists, contact support.")
+                raise RuntimeError(
+                    "An error occurred, please open the animation scene, "
+                    "publish/validate it and redo the exports\n"
+                    "If it persists, contact support.\n\n"
+                    "Extra Info: {}: {} objects. roots: {}".format(
+                        namespace, len(namespace_content), len(namespace_dict["roots"])
+                    )
+                )
             maya_utils.cmds.parent(namespace_dict["roots"], namespace_gpu_root, r=True)
             if namespace_dict["parent"]:
                 maya_utils.cmds.parent(namespace_gpu_root, namespace_dict["parent"])
@@ -452,15 +356,22 @@ class MayaLightingRenderSubmitGroup(MayaRenderSubmitGroup):
         return "{}/on_render_end".format(self._task.oid())
 
     def get_job_prefix(self):
-        shot = self.get_shot()
-        return "{}_{}/".format(
-            shot.get_film().name(), shot.name()
-        )
+        return ""
+
+    def get_job_path(self):
+        shot = self.get_entity()
+        return [
+            shot.get_film().name(),
+            shot.get_sequence().name(),
+            shot.name(),
+            self.get_dept()
+        ]
 
 
 class MayaLightingWork(MayaPreLightingWork):
-    _shot = flow.Parent(4)
+    _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
     _task = flow.Parent(2)
+
     _maya_context = flow.Child(MayaLightingContext)
     dispatcher = flow.Child(MayaLightingRenderSubmitGroup)
     submit = SmksRelative(default_type=flow.Action)
@@ -488,11 +399,32 @@ class MayaLightingWork(MayaPreLightingWork):
 
     def pre_build_work(self):
         from smks_studio.flow.burrow.project.shot.lighting import MayaPreLightingTask
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask, MayaBifrostActor
+        for item in self._shot.get_casting().mapped_items():
+            casted = item.casted.get()
+            if not casted:
+                continue
+            shading_task = casted.get_task_of_type(MayaShadingTask)
+            if not shading_task:
+                continue
+            bifrost_actor = shading_task.get_product_of_type(MayaBifrostActor)
+            if not bifrost_actor:
+                continue
+            bifrost_input = self._task.inputs.add_input_from_product(bifrost_actor)
+            bifrost_input.namespace.set(item.reference_id.get())
+
         # Get pre lighting work
         pre_lighting_task = self._shot.get_task_of_type(MayaPreLightingTask)
+        if not pre_lighting_task:
+            return
+
         pre_lighting_work = pre_lighting_task.get_work_of_type(MayaPreLightingWork)
+        if not pre_lighting_work:
+            return
+
         pre_lighting_input = self._task.inputs.add_input_from_work(pre_lighting_work)
         pre_lighting_input.namespace.set(MayaPreLightingTask.TASK_SHORT_TYPE)
+
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -510,20 +442,51 @@ class MayaLightingWork(MayaPreLightingWork):
         aov_map = project.common_resources.aov_library
         render = project.common_resources.render_settings
 
-        aov_path = aov_map.get_default().path()
-        render_settings_path = render.get_default().path()
+        default_aov = aov_map.get_default()
+        if default_aov:
+            aov_path = aov_map.get_default().get_direct_read_path()
+            if not os.path.exists(aov_path):
+                worker.warning("Cannot load AOV settings from {}".format(aov_path))
+            else:
+                maya_utils.import_aovs(aov_path)
+        default_render_settings = render.get_default()
+        if default_render_settings:
+            render_settings_path = render.get_default().get_direct_read_path()
+            if not os.path.exists(render_settings_path):
+                worker.warning("Cannot load Render settings from {}".format(render_settings_path))
+            else:
+                maya_utils.import_render_settings(render_settings_path)
 
-        maya_utils.import_aovs(aov_path)
-        maya_utils.import_render_settings(render_settings_path)
+    def make_parent_object_from_product_input(self, ipt):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.asset.shading import MayaBifrostActor
+
+        product = ipt.product.get()
+        if isinstance(product, MayaBifrostActor):
+            group = ["_bifrost_set_"]
+            return maya_utils.make_transforms("|".join(group))
+        else:
+            return super().make_parent_object_from_product_input(ipt)
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
-        super(MayaLightingWork, self)._ingest_input(worker, main_source_path, input, is_update)
+        from smks_studio.flow.burrow.project.asset.shading import MayaBifrostActor
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
         if isinstance(input, ProductRefInput):
             product = input.product.get()
-            if isinstance(product, MayaWork):
-                from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-                maya_utils.add_reference(product.get_direct_read_path(), namespace=input.namespace.get())
+            if isinstance(product, MayaBifrostActor):
+                parent = self.make_parent_object_from_product_input(input)
+                maya_utils.import_file(
+                    product.get_direct_read_path(),
+                    namespace=input.namespace.get(),
+                    parent=parent
+                )
+            else:
+                super()._ingest_input(worker, main_source_path, input, is_update)
+        else:
+            super()._ingest_input(worker, main_source_path, input, is_update)
 
     def on_validate(self, file):
         super(MayaLightingWork, self).on_validate(file)
         return dict(next_action=self.dispatcher.submit.oid())
+

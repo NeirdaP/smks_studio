@@ -85,6 +85,9 @@ class ProgressSection(QtWidgets.QWidget):
         self.progress_idle_lbl.setMaximumHeight(30)
         self.progress_idle_lbl.setAlignment(QtCore.Qt.AlignCenter)
 
+        self.message_lbl.setWordWrap(True)
+        self.message_lbl.setMaximumWidth(450)
+
         self._layout = QtWidgets.QVBoxLayout(self)
         self.setLayout(self._layout)
         self._layout.addWidget(self.message_lbl)
@@ -128,7 +131,7 @@ class ProgressSection(QtWidgets.QWidget):
         size = self.message_lbl.sizeHint()
         margin = self._layout.margin() + self._layout.contentsMargins()
         size.setHeight(size.height() + margin.top() + margin.bottom())
-        size.setWidth(size.width() + (margin.left() + margin.right())*2)
+        size.setWidth(size.width() + margin.left() + margin.right())
         if self.progress_idle_lbl.isVisible():
             size.setHeight(size.height()+self.progress_idle_lbl.height())
         else:
@@ -177,14 +180,17 @@ class SmksProgressDialog(QtWidgets.QDialog):
         if not self._progress:
             self.close()
         else:
+            self.auto_size()
             self.auto_move()
 
     def set_label_text(self, section_id, message):
         self._progress[section_id].set_label_text(message)
+        self.auto_size()
         self.auto_move()
 
     def set_progress(self, section_id, progress_value):
         self._progress[section_id].set_progress(progress_value)
+        self.auto_size()
         self.auto_move()
 
     def set_step(self, section_id, step, step_max):
@@ -192,7 +198,7 @@ class SmksProgressDialog(QtWidgets.QDialog):
 
     def showEvent(self, event):
         super(SmksProgressDialog, self).showEvent(event)
-        self._original_pos = self.pos()
+        self._original_pos = QtCore.QPoint()
         self._lock_move = False
         self.auto_move()
 
@@ -223,10 +229,15 @@ class SmksProgressDialog(QtWidgets.QDialog):
                 self._original_pos = self.pos()
                 self._lock_move = False
 
+    def auto_size(self):
+        if self._original_pos.isNull() or self.pos() == self._original_pos:
+            self.resize(self.sizeHint())
+
     def closeEvent(self, event):
         while self._layout.count():
             self._layout.takeAt(0)
         for section_id in self._progress:
             self._progress[section_id].deleteLater()
         self._progress.clear()
+        self._original_pos = QtCore.QPoint()
         super(SmksProgressDialog, self).closeEvent(event)

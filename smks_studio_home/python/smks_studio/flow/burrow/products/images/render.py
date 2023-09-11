@@ -236,6 +236,15 @@ class RenderProduct(FolderProduct):
         else:
             return super(RenderProduct, self).get_child_relative_oid(relation)
 
+    def get_color_space(self):
+        """
+        :return: the colorspace of the images if known, return empty string by default
+        to let determine it in other ways
+        (see smks_studio.flow.common.file.image.ImageConverter.get_color_space)
+        """
+        self.logger.debug("Not Implemented Warning: {}.get_colorspace".format(self))
+        return ""
+
     def on_validate(self, file):
         import threading
         import time
@@ -251,10 +260,10 @@ class RenderProduct(FolderProduct):
     def get_main_exr_layer(self):
         return ""
 
-    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_valid=True):
+    def get_direct_read_path(self, revision_path=False, in_repo=False, ensure_version=True, version=""):
         if not os.path.isdir(self.folder.path()) and os.path.isfile(self.movie.path()):
-            return self.movie.get_direct_read_path(revision_path, in_repo, ensure_valid)
-        return super(RenderProduct, self).get_direct_read_path(revision_path, in_repo, ensure_valid)
+            return self.movie.get_direct_read_path(revision_path, in_repo, ensure_version, version=version)
+        return super(RenderProduct, self).get_direct_read_path(revision_path, in_repo, ensure_version, version=version)
 
     def create_new_render_folder(self, also_validate=False):
         vs_system = self.root().project().versioning_system()
@@ -278,7 +287,7 @@ class SendLightingToProdTracker(SendShotToProdTracker):
     """
     _shot = flow.Parent(5)
 
-    def get_sounds(self):
+    def get_sounds(self, source_path="", start=1, duration=100):
         return [dict(path=sound) for sound in self._shot.get_sounds()]
 
 
@@ -286,9 +295,6 @@ class SendShadingRenderToProdTracker(SendAssetToProdTracker):
     """
     Override of SendAssetToProdTracker to remove sounds as shading does not have sound
     """
-
-    def get_sounds(self):
-        return
 
 
 class BlenderLightingRenderProduct(RenderProduct):
@@ -299,6 +305,10 @@ class BlenderLightingRenderProduct(RenderProduct):
 
     def get_main_exr_layer(self):
         return "rgba"
+
+
+class MayaLightingRenderProduct(RenderProduct):
+    send_to_prod_tracker = flow.Child(SendLightingToProdTracker)
 
 
 class BlenderShadingRenderProduct(BlenderLightingRenderProduct):

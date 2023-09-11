@@ -46,7 +46,7 @@ class Set(EntityWithMontage):
     }
 
     casting = flow.Child(SetCasting).ui(show_filter=True)
-    tasks = flow.Child(SetTasks).ui(inline_view=True, default_height=130, expanded=True)
+    tasks = flow.Child(SetTasks).ui(inline_view=True, expanded=True, default_height=100)
 
     def __init__(self, parent, name):
         super(Set, self).__init__(parent, name)
@@ -61,6 +61,9 @@ class Set(EntityWithMontage):
         # Create SetDress task by default
         if not self.tasks.has_mapped_name(SetDressTask.TYPENAME):
             self.get_task_of_type(SetDressTask, create=True)
+
+    def get_casting(self):
+        return self.casting
 
     def get_task_order(self, task):
         return self.TASKS_ORDER.get(task.__class__, 50) + (
@@ -80,8 +83,13 @@ class Set(EntityWithMontage):
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
         return "{}{}".format(self.name(), MayaAlembicBaked.SET_SUFFIX)
 
+    def get_gpu_controller_set_name(self):
+        from smks_studio.flow.burrow.project.asset.rig import MayaGPUActor
+        return "{}{}".format(self.name(), MayaGPUActor.CONTROLLER_SET_SUFFIX)
+
     def get_bksn_set_name(self):
         return "{}_BKSN".format(self.name())
+
 
 class AddSet(AddTask):
     ICON = "add"

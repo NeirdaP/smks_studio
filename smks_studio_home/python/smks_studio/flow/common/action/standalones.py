@@ -25,6 +25,7 @@ from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
 from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer
 from smks_studio.flow.common.action.video import ConvertVideoAction
 from smks_studio.flow.common.file.image import ColorSpaceConvertAction, MakeTXAction, MakeTXUIAction, ConvertImageAction
+from smks_studio.utils.file import is_image
 
 
 class EmptyMayaContext(MayaContext):
@@ -207,6 +208,23 @@ class _NoArgExecution(EditAction):
     @classmethod
     def get_default_executable(cls, button):
         return cls.EXE
+
+    @classmethod
+    def is_available(cls, button=""):
+        exe = cls.get_default_executable(button)
+        if not exe:
+            return False
+        return os.path.isfile(exe)
+
+    def _fill_ui(self, ui):
+        super(_NoArgExecution, self)._fill_ui(ui)
+        if ui.get("hidden") is None:
+            ui["hidden"] = not self.allow_context("")
+
+    def allow_context(self, context):
+        if not super(_NoArgExecution, self).allow_context(context):
+            return False
+        return self.is_available("")
 
     def _get_command_args(self, button):
         return [self._get_executable(button)]
@@ -448,7 +466,6 @@ class OpenVideoConverter(ConvertVideoAction):
     conversion_preset = copy_param(ConvertVideoAction.conversion_preset, keep_order=False)
     export_path = copy_param(ConvertVideoAction.export_path, keep_order=False)
     export_name = copy_param(ConvertVideoAction.export_name, keep_order=False)
-    verbose = copy_param(ConvertVideoAction.verbose, keep_order=False)
     parameters = copy_child(ConvertVideoAction.parameters, keep_order=False)
 
     def allow_context(self, context):
@@ -457,7 +474,7 @@ class OpenVideoConverter(ConvertVideoAction):
     def source_path(self):
         from smks_studio.utils.file import get_ffmpeg_sequence_pattern
         source = self.source.get()
-        if os.path.isfile(source):
+        if os.path.isfile(source) and is_image(source):
             return get_ffmpeg_sequence_pattern(source)
         return source
 

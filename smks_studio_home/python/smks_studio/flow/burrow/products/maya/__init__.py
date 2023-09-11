@@ -43,7 +43,7 @@ def local_to_server_refpath(input, force=False, messager=None):
         # Ensure reference filepath is correct
         raise RuntimeError('The input path of %s is not correct: %r' % (namespace, input_path))
     maya_utils.change_reference(refnode, input_path, messager)
-    maya_utils.load_reference(refnode, messager)
+    maya_utils.load_reference(refnode, messager=messager)
 
 
 class MakeMayaProductJob(MayaLocalJob):
@@ -169,12 +169,6 @@ class MayaProduct(Product):
                 if r:
                     worker.warning(r)
 
-    def pre_configure_scene(self, job, worker):
-        """
-        Function called right after opening the work
-        """
-        pass
-
     def build(self, job, worker):
         """
         One of the main methods, it is used in the initialisation process/job to build the file.
@@ -221,13 +215,13 @@ class MayaProduct(Product):
         """
         Called after scene is opened, before processing inputs (before _process_scene)
         """
-        pass
+        self._apply_open_hooks(product=self)
 
     def post_configure_scene(self, job, worker):
         """
         Called after processing inputs  (after _process_scene)
         """
-        self._apply_hooks(job, worker)
+        self._apply_save_hooks(product=self)
 
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()
@@ -240,7 +234,7 @@ class MayaProduct(Product):
         references = utils.ls(rf=True)
 
         existing = set(main_asset.casting.mapped_names())
-        logger = logging.getLogger("kabaret.smks_studio.blender")
+        logger = logging.getLogger("kabaret.smks_studio.burrow")
 
         added = []
         removed = []
@@ -315,7 +309,6 @@ class MayaProduct(Product):
         self._task.inputs.update_from_casting()
 
         logger.info("Synchronize Ended")
-        print("\nSynchronize Ended\n\n")
 
 
 class MayaBinaryProduct(MayaProduct):

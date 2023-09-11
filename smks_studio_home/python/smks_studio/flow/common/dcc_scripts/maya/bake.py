@@ -53,13 +53,15 @@ def get_bake_range(messager, start=-1, end=-1):
     '''
     Returns the start, end, step and nb frames that would be baked.
     '''
-    messager('Fetching Bake range from playbackOptions.')
+    step = 1
 
     if end < 0 and start < 0:
+        messager('Fetching Bake range from playbackOptions.')
         start = cmds.playbackOptions(q=True, min=True)
         end = cmds.playbackOptions(q=True, max=True)
-    end = max(start + 1, end)
-    step = 1
+    if start != end:
+        end = max(start + 1, end)
+
     nb_frames = int(((end - start) + 1) / step)
 
     messager('  -> %s to %s by %s (%s frames)' % (start, end, step, nb_frames))
@@ -104,7 +106,7 @@ def export_alembic_cache(alembic_path, objects=None, set_names=None, progress_vi
 
     cmds.select(objects, replace=True)
 
-    utils.set_export_extra_attributes(objects)
+    # utils.set_export_extra_attributes(objects)
 
     if with_cams:
         cams = [cam for cam in cmds.ls(type='camera')
@@ -172,7 +174,7 @@ def export_gpu_cache(alembic_path, objects=None, set_names=None, start=-1, end=-
         for pattern in set_names:
             messager("Search shapes for set pattern %r" % pattern)
             bksn_shapes.update(utils.filter_set_content(pattern))
-        objects = list(bksn_shapes)
+        objects += list(bksn_shapes)
 
     if not objects:
         messager("Export All")

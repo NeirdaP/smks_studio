@@ -64,14 +64,28 @@ class MayaAlembicBaked(MayaProduct):
 
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        super().pre_configure_scene(job, worker)
+        super(MayaAlembicBaked, self).pre_configure_scene(job, worker)
         # Reap references to allow renaming of object
         utils.reap_references(rmv_namespace=False)
+        asset = self.get_asset()
+        renamed = utils.search_and_replace("_mshShape", "_msh")
+        if renamed:
+            worker.warning("These transforms has been renamed: {}".format(', '.join(renamed)))
+
+        try:
+            bake_output = asset.get_bake_output_set_name()
+        except AttributeError:
+            pass
+        else:
+            meshes_group = utils.cmds.ls("msh_grp", l=True)
+            if meshes_group and meshes_group[0] not in utils.list_set_content(bake_output):
+                utils.add_objects_to_set(meshes_group, bake_output)
+                worker.warning("msh_grp is not in in {}".format(bake_output))
+
         utils.clean_shape_names()
         utils.match_shapes_namespaces_with_transforms()
     
     def build(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         self.file.add_to_versioning()
@@ -79,22 +93,29 @@ class MayaAlembicBaked(MayaProduct):
             pass
 
         source = self.main_source.get()
-        product_file = self.file.path()
 
         worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
         self.pre_configure_scene(job, worker)
-        maya_utils.reap_references(worker.message)
-        self.pre_configure_scene(job, worker)
         worker.set_progress(1, 2, 'Baking Scene.')
 
-        objects = self.get_objects_to_export()
-
-        if objects:
-            generate_alembic.export_alembic(product_file, objects_list=objects, root=self.get_export_objects_as_root())
-
+        self.export()
         worker.set_progress(2, 2, 'Publishing Bake.')
         self._publish_from_job(worker, job)
+
+    def export(self):
+        """
+        Function to call when inside maya to export alembics
+        """
+        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
+
+        objects = self.get_objects_to_export()
+        product_file = self.file.path()
+
+        if objects:
+            generate_alembic.export_alembic(
+                product_file, objects_list=objects, root=self.get_export_objects_as_root()
+            )
 
     def get_export_objects_as_root(self):
         """
@@ -210,8 +231,9 @@ class AssetsRefMap(SmksMap):
         if not name:
             name = ref.name()
 
+        name = name.replace(' ', '_').replace(".", "_")
         self._check_name(name)
-        item = super(SmksMap, self).add(name.replace(' ', '_'), AssetRef)
+        item = super(SmksMap, self).add(name, AssetRef)
         item.ref.set(ref)
         item.namespace.set(namespace)
 
@@ -254,6 +276,9 @@ class MayaActorGPUBaked(MayaAnimBaked):
 
         self.link_assets()
         namespaces = [alembic.namespace.get() for alembic in self.assets.mapped_items()]
+        if not namespaces:
+            self.logger.warning("Cannot export GPU, there is not asset in GPU")
+            return
         gpus = list()
         for namespace in namespaces:
             gpu_nodes = maya_utils.cmds.ls("{}:*".format(namespace), type="gpuCache")
@@ -263,10 +288,15 @@ class MayaActorGPUBaked(MayaAnimBaked):
                 if gpu_transform:
                     gpus.extend(gpu_transform)
 
+        if not gpus:
+            self.logger.warning("Cannot export GPU Bake, cannot find any GPU of {}".format(", ".join(namespaces)))
+            return
+
         parent = find_closest_parent_of_type(self, (Shot, Set))
         export_range = parent.get_range_with_preroll()
 
         maya_utils.bake_visibility(gpus, export_range[0], export_range[1])
+        print("Exporting {} GPU transforms for {}".format(len(gpus), namespaces))
         abc.export_alembic(self.file_path(), objects_list=gpus, start=export_range[0], end=export_range[1])
 
     def link_assets(self):
@@ -432,7 +462,10 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         meshes = self.get_meshes_to_bake()
         shot_range = self._task.get_shot().get_range_with_preroll()
-        abc.export_alembic(filepath, objects_list=meshes, start=shot_range[0], end=shot_range[1])
+        abc.export_alembic(
+            filepath, objects_list=meshes, start=shot_range[0], end=shot_range[1],
+            messenger=self.logger.info
+        )
 
 
 class MayaActorSetBaked(MayaActorAnimBaked):
@@ -512,6 +545,7 @@ class MayaActorSetBaked(MayaActorAnimBaked):
 
         worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+        source.get_context_node().on_maya_load()
         self.pre_configure_scene(job, worker)
         root = maya_utils.reference_roots(namespace)
         if not root:
@@ -534,7 +568,6 @@ class MayaActorSetBaked(MayaActorAnimBaked):
     def export(self):
         from smks_studio.utils.file import file_modification_date
         self.link_to_set()
-        self.main_source.get().get_context_node().on_maya_load()
         for set_alembic in self.set_alembics.mapped_items():
             set_alembic.file.add_to_versioning()
             set_alembic.export()
@@ -585,22 +618,29 @@ class MayaSetActorGPUBaked(MayaActorGPUBaked):
         super().pre_configure_scene(job, worker)
 
     def link_assets(self):
-        from smks_studio.flow.burrow.project.set.set_dress import MayaSetActor
         from smks_studio.flow.burrow.project.asset import MayaGPUActor
-        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 
         self.assets.clear()
-        set_actors = [ipt for ipt in self.get_task().inputs.mapped_items() if isinstance(ipt, AssetActorInput)
-                      and isinstance(ipt.actor.get_actor(), MayaSetActor)]
-        for set_actor in set_actors:
-            gpu_inputs = [i for i in set_actor.actors.mapped_items()
-                          if isinstance(i.actor.get_actor(), MayaGPUActor)]
+        inputs = self.get_task().inputs
+        namespace = self.namespace.get()
 
-            for gpu_input in gpu_inputs:
-                name = gpu_input.namespace.get()
-                namespace = "{}:{}".format(set_actor.namespace.get(), gpu_input.namespace.get())
-                asset = gpu_input.asset.get()
-                self.assets.add_ref(asset, name, namespace)
+        try:
+            set_actor = inputs.get_mapped(namespace)
+        except flow.MappedNameError:
+            set_actor = [input_name for input_name in inputs.mapped_names() if namespace in input_name]
+            try:
+                set_actor = inputs.get_mapped(set_actor)
+            except IndexError:
+                raise RuntimeError("Cannot find input corresponding to {}".format(namespace))
+
+        gpu_inputs = [i for i in set_actor.actors.mapped_items()
+                      if isinstance(i.actor.get_actor(), MayaGPUActor)]
+
+        for gpu_input in gpu_inputs:
+            name = gpu_input.namespace.get()
+            namespace = "{}:{}".format(set_actor.namespace.get(), gpu_input.namespace.get())
+            asset = gpu_input.asset.get()
+            self.assets.add_ref(asset, name, namespace)
 
 
 class AdditionalAnimOutput(MayaAlembicBaked):
