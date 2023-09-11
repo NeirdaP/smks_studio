@@ -26,7 +26,7 @@ class InfosView(QtWidgets.QWidget):
         # self.tabs.addTab(InfosTabContentModel("Not implemented yet."), "Information")
 
         self.title = TitleModel()
-        self.item_description = DescriptionModel("Select a check to see it's description.")
+        self.item_description = DescriptionModel("Select a check to see its description.")
 
         self.select_all_button = mutual_widgets.ButtonModel("Select All")
         self.fix_selected_button = mutual_widgets.ButtonModel("Fix Selected")
