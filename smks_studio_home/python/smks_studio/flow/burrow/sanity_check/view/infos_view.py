@@ -23,10 +23,10 @@ class InfosView(QtWidgets.QWidget):
         self.tabs = TabModel()
         self.rapport = RapportTabContentModel()
         self.tabs.addTab(self.rapport, "Rapport")
-        self.tabs.addTab(InfosTabContentModel("truc"), "Information")
+        # self.tabs.addTab(InfosTabContentModel("Not implemented yet."), "Information")
 
         self.title = TitleModel()
-        self.item_description = DescriptionModel()
+        self.item_description = DescriptionModel("Select a check to see it's description.")
 
         self.select_all_button = mutual_widgets.ButtonModel("Select All")
         self.fix_selected_button = mutual_widgets.ButtonModel("Fix Selected")
@@ -95,11 +95,12 @@ class TitleModel(QtWidgets.QLabel):
 
 class DescriptionModel(QtWidgets.QLabel):
 
-    def __init__(self, parent=None):
+    def __init__(self, default_text, parent=None):
         """Define the description of the visualized check.
         """
         super().__init__(parent=parent)
 
+        self.setText(default_text)
         self.setWordWrap(True)
 
 
@@ -117,8 +118,11 @@ class RapportTabContentModel(QtWidgets.QWidget):
 
     def display_rapport(self, check_result):
         self.clean()
-        self.layout.addWidget(QtWidgets.QLabel(check_result.state.value))
-        self.layout.addWidget(QtWidgets.QLabel(check_result.message))
+        check_state_value = QtWidgets.QLabel(check_result.state.value)
+        check_message = QtWidgets.QLabel(check_result.message)
+        check_message.setWordWrap(True)
+        self.layout.addWidget(check_state_value)
+        self.layout.addWidget(check_message)
         for item in check_result.found_items:
             self.layout.addWidget(Link(self.clickable, item, self))
         self.setLayout(self.layout)
