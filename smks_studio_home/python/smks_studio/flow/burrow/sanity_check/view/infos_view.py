@@ -25,8 +25,8 @@ class InfosView(QtWidgets.QWidget):
         self.tabs.addTab(self.rapport, "Rapport")
         self.tabs.addTab(InfosTabContentModel("truc"), "Information")
 
-        self.title = TitleModel("SUPER TITLE !")
-        self.item_description = DescriptionModel("Awesome description !")
+        self.title = TitleModel()
+        self.item_description = DescriptionModel()
 
         self.select_all_button = mutual_widgets.ButtonModel("Select All")
         self.fix_selected_button = mutual_widgets.ButtonModel("Fix Selected")
@@ -84,7 +84,7 @@ class InfosView(QtWidgets.QWidget):
 
 class TitleModel(QtWidgets.QLabel):
 
-    def __init__(self, text, parent=None):
+    def __init__(self, parent=None):
         """Define the title of the visualized check.
 
         :param text: Define the actual text to display as the title
@@ -92,20 +92,15 @@ class TitleModel(QtWidgets.QLabel):
         """
         super().__init__(parent=parent)
 
-        self.setText(text)
-
 
 class DescriptionModel(QtWidgets.QLabel):
 
-    def __init__(self, text, parent=None):
+    def __init__(self, parent=None):
         """Define the description of the visualized check.
-
-        :param text: Define the actual text to display as the description
-        :type text: str
         """
         super().__init__(parent=parent)
 
-        self.setText(text)
+        self.setWordWrap(True)
 
 
 class TabModel(QtWidgets.QTabWidget):
