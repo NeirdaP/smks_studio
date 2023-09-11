@@ -4,6 +4,8 @@ from qtpy import QtWidgets, QtCore, QtGui
 from qtpy.QtWidgets import QProgressDialog
 from maya.app.general.mayaMixin import MayaQWidgetDockableMixin
 
+from kabaret.app import resources
+from smks_studio.resources import gui
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 from smks_studio.flow.burrow.sanity_check.view import check_view, infos_view
 from smks_studio.flow.burrow.sanity_check.view.check_view import UIColors
@@ -11,6 +13,19 @@ from smks_studio.flow.burrow.sanity_check.view.check_view import UIColors
 """
 The main sanity check's window that gather all the different parts together.
 """
+
+
+class IconGUI:
+    CHECK_VALID = resources.get_pixmap("icons.gui", "check_valid")
+    CHECK_WARNING = resources.get_pixmap("icons.gui", "check_warning")
+    CHECK_BLOCKING = resources.get_pixmap("icons.gui", "check_blocking")
+    CHECK_ALL = resources.get_pixmap("icons.gui", "check_all")
+    UNCHECK_ALL = resources.get_pixmap("icons.gui", "uncheck_all")
+    EXPAND_ALL = resources.get_pixmap("icons.gui", "expand_all")
+    COLLAPSE_ALL = resources.get_pixmap("icons.gui", "collapse_all")
+    RESET_ALL = resources.get_pixmap("icons.gui", "reset_all")
+    RUN_CHECK = resources.get_pixmap("icons.gui", "run_check")
+    SELECT_ALL = resources.get_pixmap("icons.gui", "select_all")
 
 
 class LongOperation(QtCore.QThread):
@@ -115,21 +130,35 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def run_all_action(self):
         index = 0
+
         for check_object, check_item in self.check_view.tree.checks_objects.items():
             if check_item.checkState(0) == self.check_view.tree.checked:
                 self.refresh_name(check_object.name)
                 index = index + 1
+                item_icon = QtWidgets.QLabel()
+                item_icon.setAlignment(QtCore.Qt.AlignCenter)
                 check_object.run_function(self.sanity_check_model.set_list)
+
                 if check_object.result.state == State.VALID:
-                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.green)))
-                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
+                    item_icon.setPixmap(IconGUI.CHECK_VALID.scaled(12,
+                                                                   12,
+                                                                   QtCore.Qt.IgnoreAspectRatio))
+                    self.check_view.tree.setItemWidget(check_item, 1, item_icon)
+
                 elif check_object.result.state == State.WARNING:
-                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.orange)))
-                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
+                    item_icon.setPixmap(IconGUI.CHECK_WARNING.scaled(12,
+                                                                     12,
+                                                                     QtCore.Qt.IgnoreAspectRatio))
+                    self.check_view.tree.setItemWidget(check_item, 1, item_icon)
+
                 elif check_object.result.state == State.BLOCKING:
-                    check_item.setBackground(0, QtGui.QBrush(QtGui.QColor(UIColors.dark_red)))
-                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor("black")))
+                    item_icon.setPixmap(IconGUI.CHECK_BLOCKING.scaled(12,
+                                                                      12,
+                                                                      QtCore.Qt.IgnoreAspectRatio))
+                    self.check_view.tree.setItemWidget(check_item, 1, item_icon)
+
                 else:
                     check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(UIColors.light_gray)))
-                self.progression(index)
 
+                self.check_view.tree.update_view()
+                self.progression(index)

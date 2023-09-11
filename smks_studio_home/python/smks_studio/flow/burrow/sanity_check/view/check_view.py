@@ -99,13 +99,23 @@ class TreeModel(QtWidgets.QTreeWidget):
 
     def _init_signals(self):
         self.itemChanged.connect(self._update_checks_states)
-        self.currentItemChanged.connect(self._update_view)
+        self.currentItemChanged.connect(self.update_view)
 
     def _build_ui(self):
         self.setHeaderHidden(True)
+        self.setColumnCount(2)
+        self.setAlternatingRowColors(True)
         self.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.setStyleSheet(
+            """
+            QTreeView::item {
+                padding: 5px;
+            }
+            """
+        )
 
         self._populate_model()
+        self.resizeColumnToContents(0)
 
     def _populate_model(self):
         for category in self.sanity_check_model.categories:
@@ -155,7 +165,7 @@ class TreeModel(QtWidgets.QTreeWidget):
 
                 list_parents.remove(key)
 
-    def _update_view(self):
+    def update_view(self):
         for check_object, check_item in self.checks_objects.items():
             if self.currentItem() == check_item:
                 self.infos_view.update_description(check_object.name,
@@ -188,8 +198,8 @@ class TreeModel(QtWidgets.QTreeWidget):
         for check_object, check_item in self.checks_objects.items():
             if check_item.checkState(0) == self.checked:
                 check_object.reset_result()
-                check_item.setBackground(0, QtGui.QBrush(QtGui.QColor("black")))
-                check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(UIColors.light_gray)))
+                self.removeItemWidget(check_item, 1)
+                self.update_view()
 
     def get_number_of_checked(self):
         result = 0
