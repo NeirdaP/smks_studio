@@ -365,8 +365,8 @@ def apply_maya_settings(settings, messager):
 
     set_frame_rate(frame_rate)
 
-    w = settings.get('width', 10)
-    h = settings.get('height', 10)
+    w = int(settings.get('width', 10))
+    h = int(settings.get('height', 10))
     if w != -1:
         cmds.setAttr("defaultResolution.width", w)
     if h != -1:
