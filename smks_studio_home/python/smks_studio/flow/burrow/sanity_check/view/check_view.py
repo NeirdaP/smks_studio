@@ -1,10 +1,10 @@
-from qtpy import QtWidgets, QtCore
+from qtpy import QtWidgets, QtCore, QtGui
 
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
+from smks_studio.flow.burrow.sanity_check.view.style import icons
 from smks_studio.flow.burrow.sanity_check.view import (mutual_widgets,
-                                                       utils,
-                                                       main_window)
+                                                       utils)
 
 """
 Display the check tree to run and all the check's interactions (selection, run, reset, etc).
@@ -23,9 +23,10 @@ class UIColors:
 
 class CheckView(QtWidgets.QWidget):
 
-    def __init__(self, sanity_check_model, infos_view, parent=None):
+    def __init__(self, window, sanity_check_model, infos_view, parent=None):
         super().__init__(parent=parent)
 
+        self.window = window
         self.sanity_check_model = sanity_check_model
         self.infos_view = infos_view
 
@@ -41,15 +42,15 @@ class CheckView(QtWidgets.QWidget):
         self.reset_all_button.clicked.connect(self.tree.reset_all_action)
 
     def _init_widgets(self):
-        self.tree = TreeModel(self.sanity_check_model, self.infos_view)
+        self.tree = TreeModel(self.window, self.sanity_check_model, self.infos_view)
 
-        self.check_all_button = mutual_widgets.ButtonModel(icon=main_window.IconGUI.CHECK_ALL)
-        self.uncheck_all_button = mutual_widgets.ButtonModel(icon=main_window.IconGUI.UNCHECK_ALL)
-        self.expand_all_button = mutual_widgets.ButtonModel(icon=main_window.IconGUI.EXPAND_ALL)
-        self.collapse_all_button = mutual_widgets.ButtonModel(icon=main_window.IconGUI.COLLAPSE_ALL)
-        self.reset_all_button = mutual_widgets.ButtonModel(icon=main_window.IconGUI.RESET_ALL)
+        self.check_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.CHECK_ALL)
+        self.uncheck_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.UNCHECK_ALL)
+        self.expand_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.EXPAND_ALL)
+        self.collapse_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.COLLAPSE_ALL)
+        self.reset_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.RESET_ALL)
         self.run_all_button = mutual_widgets.ButtonModel("Run Check(s)",
-                                                         icon=main_window.IconGUI.RUN_CHECK)
+                                                         icon=icons.IconGUI.RUN_CHECK)
 
         self.separator_header = mutual_widgets.LineModel()
 
@@ -84,9 +85,12 @@ class CheckView(QtWidgets.QWidget):
 
 class TreeModel(QtWidgets.QTreeWidget):
 
-    def __init__(self, sanity_check_model, infos_view, parent=None):
+    def __init__(self, window, sanity_check_model, infos_view, parent=None):
         super().__init__(parent=parent)
 
+        self.setObjectName("prout")
+
+        self.window = window
         self.sanity_check_model = sanity_check_model
         self.infos_view = infos_view
 
@@ -98,6 +102,9 @@ class TreeModel(QtWidgets.QTreeWidget):
 
         self.long_operation = None
         self.progress_dialog = None
+        self.hovered_item = None
+
+        self.setMouseTracking(True)
 
         self._build_ui()
         self._init_signals()
@@ -105,6 +112,12 @@ class TreeModel(QtWidgets.QTreeWidget):
     def _init_signals(self):
         self.itemChanged.connect(self._update_checks_states)
         self.currentItemChanged.connect(self.update_view)
+
+    def get_hovered_item(self, cursor_position):
+        return self.itemFromIndex(self.indexAt(cursor_position))
+
+    def mouseMoveEvent(self, event):
+        self.window.display_solo_run(event)
 
     def _build_ui(self):
         self.setHeaderHidden(True)
@@ -210,3 +223,32 @@ class TreeModel(QtWidgets.QTreeWidget):
             if check_item.checkState(0) == self.checked:
                 result = result + 1
         return result
+
+
+class TreeItemWidget(QtWidgets.QWidget):
+
+    def __init__(self, is_hovered, parent=None):
+        super().__init__(parent=parent)
+
+        self.is_hovered = is_hovered
+
+        self._init_widgets()
+        self._build_ui()
+
+    def _init_widgets(self):
+        if not self.is_hovered:
+            self.item_widget = QtWidgets.QLabel()
+        else:
+            self.item_widget = mutual_widgets.ButtonModel(icon=icons.IconGUI.RUN_CHECK)
+
+        self.main_layout = QtWidgets.QHBoxLayout(self)
+
+    def _build_ui(self):
+        if type(self.item_widget) is QtWidgets.QLabel:
+            self.item_widget.setAlignment(QtCore.Qt.AlignCenter)
+
+        self.main_layout.addWidget(self.item_widget)
+        self.main_layout.setContentsMargins(0, 0, 0, 0)
+
+    def set_icon(self, icon):
+        self.item_widget.setPixmap(icon.scaled(12, 12, QtCore.Qt.IgnoreAspectRatio))

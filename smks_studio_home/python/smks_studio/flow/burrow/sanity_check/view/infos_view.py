@@ -1,6 +1,6 @@
 from qtpy import QtWidgets, QtCore
-from smks_studio.flow.burrow.sanity_check.view import (mutual_widgets,
-                                                       main_window)
+from smks_studio.flow.burrow.sanity_check.view import mutual_widgets
+from smks_studio.flow.burrow.sanity_check.view.style import icons
 
 """
 Display all the information about the selected check or category
@@ -29,9 +29,9 @@ class InfosView(QtWidgets.QWidget):
         self.title = TitleModel()
         self.item_description = DescriptionModel("Select a check to see its description.")
 
-        self.select_all_button = mutual_widgets.ButtonModel(icon=main_window.IconGUI.SELECT_ALL)
+        self.select_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.SELECT_ALL)
         self.fix_selected_button = mutual_widgets.ButtonModel("Fix Selected",
-                                                              icon=main_window.IconGUI.CHECK_VALID)
+                                                              icon=icons.IconGUI.CHECK_VALID)
         self.select_all_button.setEnabled(False)
         self.fix_selected_button.setEnabled(False)
         self.fix_selected_button.setSizePolicy(QtWidgets.QSizePolicy.Expanding,

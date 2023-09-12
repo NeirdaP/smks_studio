@@ -4,28 +4,15 @@ from qtpy import QtWidgets, QtCore, QtGui
 from qtpy.QtWidgets import QProgressDialog
 from maya.app.general.mayaMixin import MayaQWidgetDockableMixin
 
-from kabaret.app import resources
-from smks_studio.resources import gui
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
-from smks_studio.flow.burrow.sanity_check.view import check_view, infos_view
-from smks_studio.flow.burrow.sanity_check.view.check_view import UIColors
+from smks_studio.flow.burrow.sanity_check.view.style import icons
+from smks_studio.flow.burrow.sanity_check.view import (check_view,
+                                                       infos_view,
+                                                       mutual_widgets)
 
 """
 The main sanity check's window that gather all the different parts together.
 """
-
-
-class IconGUI:
-    CHECK_VALID = resources.get_pixmap("icons.gui", "check_valid")
-    CHECK_WARNING = resources.get_pixmap("icons.gui", "check_warning")
-    CHECK_BLOCKING = resources.get_pixmap("icons.gui", "check_blocking")
-    CHECK_ALL = resources.get_pixmap("icons.gui", "check_all")
-    UNCHECK_ALL = resources.get_pixmap("icons.gui", "uncheck_all")
-    EXPAND_ALL = resources.get_pixmap("icons.gui", "expand_all")
-    COLLAPSE_ALL = resources.get_pixmap("icons.gui", "collapse_all")
-    RESET_ALL = resources.get_pixmap("icons.gui", "reset_all")
-    RUN_CHECK = resources.get_pixmap("icons.gui", "run_check")
-    SELECT_ALL = resources.get_pixmap("icons.gui", "select_all")
 
 
 class LongOperation(QtCore.QThread):
@@ -71,7 +58,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
         self.body_parts = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
         self.infos_view = infos_view.InfosView(self.sanity_check_model)
-        self.check_view = check_view.CheckView(self.sanity_check_model, self.infos_view)
+        self.check_view = check_view.CheckView(self, self.sanity_check_model, self.infos_view)
 
     def _build_ui(self):
         self.setCentralWidget(self.main_widget)
@@ -162,31 +149,32 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def check_action(self, check_object, check_item, index):
         self.refresh_name(check_object.name)
-        item_icon = QtWidgets.QLabel()
-        item_icon.setAlignment(QtCore.Qt.AlignCenter)
+
         check_object.run_function(self.sanity_check_model.set_list)
 
+        item_icon = check_view.TreeItemWidget(is_hovered=False)
+
         if check_object.result.state == State.VALID:
-            item_icon.setPixmap(IconGUI.CHECK_VALID.scaled(12,
-                                                           12,
-                                                           QtCore.Qt.IgnoreAspectRatio))
+            item_icon.set_icon(icons.IconGUI.CHECK_VALID)
             self.check_view.tree.setItemWidget(check_item, 1, item_icon)
 
         elif check_object.result.state == State.WARNING:
-            item_icon.setPixmap(IconGUI.CHECK_WARNING.scaled(12,
-                                                             12,
-                                                             QtCore.Qt.IgnoreAspectRatio))
+            item_icon.set_icon(icons.IconGUI.CHECK_WARNING)
             self.check_view.tree.setItemWidget(check_item, 1, item_icon)
 
         elif check_object.result.state == State.BLOCKING:
-            item_icon.setPixmap(IconGUI.CHECK_BLOCKING.scaled(12,
-                                                              12,
-                                                              QtCore.Qt.IgnoreAspectRatio))
+            item_icon.set_icon(icons.IconGUI.CHECK_BLOCKING)
             self.check_view.tree.setItemWidget(check_item, 1, item_icon)
 
         else:
-            check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(UIColors.light_gray)))
+            check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(check_view.UIColors.light_gray)))
 
         self.check_view.tree.update_view()
         self.progression(index)
 
+    def display_solo_run(self, event):
+        if self.check_view.tree.hovered_item:
+            self.check_view.tree.hovered_item.setText(1, "")
+
+        self.check_view.tree.hovered_item = self.check_view.tree.get_hovered_item(event.pos())
+        self.check_view.tree.hovered_item.setText(1, "caca")
