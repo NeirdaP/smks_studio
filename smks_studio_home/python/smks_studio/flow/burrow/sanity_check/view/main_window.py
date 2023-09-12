@@ -132,35 +132,61 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def run_all_action(self):
         index = 0
+        # Run no parent check
+        for check in self.sanity_check_model.list_have_no_parent():
+            for check_object, check_item in self.check_view.tree.checks_objects.items():
+                if check == check_object and \
+                        check_item.checkState(0) == self.check_view.tree.checked:
+                    index = index + 1
+                    self.check_action(check_object, check_item, index)
 
-        for check_object, check_item in self.check_view.tree.checks_objects.items():
-            if check_item.checkState(0) == self.check_view.tree.checked:
-                self.refresh_name(check_object.name)
-                index = index + 1
-                item_icon = QtWidgets.QLabel()
-                item_icon.setAlignment(QtCore.Qt.AlignCenter)
-                check_object.run_function(self.sanity_check_model.set_list)
+        # Run all child check in the order
+        list_parents_total = list(self.sanity_check_model.family_tree.keys())
+        list_parents_already_check = []
+        nb_parent_total = len(list_parents_total)
+        for i in range(nb_parent_total):
+            for r in range(nb_parent_total):
+                item = list_parents_total[r]
+                # check if the current item has a parent
+                list_parent_not_check = list(set(list_parents_total) -
+                                             set(list_parents_already_check))
+                if item not in self.sanity_check_model.list_children(list_parent_not_check) and \
+                        item not in list_parents_already_check:
+                    for child in self.sanity_check_model.family_tree[item]:
+                        for check_object, check_item in self.check_view.tree.checks_objects.items():
+                            if child == check_object and \
+                                    check_item.checkState(0) == self.check_view.tree.checked:
+                                index = index + 1
+                                self.check_action(check_object, check_item, index)
+                    list_parents_already_check.append(item)
 
-                if check_object.result.state == State.VALID:
-                    item_icon.setPixmap(IconGUI.CHECK_VALID.scaled(12,
-                                                                   12,
-                                                                   QtCore.Qt.IgnoreAspectRatio))
-                    self.check_view.tree.setItemWidget(check_item, 1, item_icon)
+    def check_action(self, check_object, check_item, index):
+        self.refresh_name(check_object.name)
+        item_icon = QtWidgets.QLabel()
+        item_icon.setAlignment(QtCore.Qt.AlignCenter)
+        check_object.run_function(self.sanity_check_model.set_list)
 
-                elif check_object.result.state == State.WARNING:
-                    item_icon.setPixmap(IconGUI.CHECK_WARNING.scaled(12,
-                                                                     12,
-                                                                     QtCore.Qt.IgnoreAspectRatio))
-                    self.check_view.tree.setItemWidget(check_item, 1, item_icon)
+        if check_object.result.state == State.VALID:
+            item_icon.setPixmap(IconGUI.CHECK_VALID.scaled(12,
+                                                           12,
+                                                           QtCore.Qt.IgnoreAspectRatio))
+            self.check_view.tree.setItemWidget(check_item, 1, item_icon)
 
-                elif check_object.result.state == State.BLOCKING:
-                    item_icon.setPixmap(IconGUI.CHECK_BLOCKING.scaled(12,
-                                                                      12,
-                                                                      QtCore.Qt.IgnoreAspectRatio))
-                    self.check_view.tree.setItemWidget(check_item, 1, item_icon)
+        elif check_object.result.state == State.WARNING:
+            item_icon.setPixmap(IconGUI.CHECK_WARNING.scaled(12,
+                                                             12,
+                                                             QtCore.Qt.IgnoreAspectRatio))
+            self.check_view.tree.setItemWidget(check_item, 1, item_icon)
 
-                else:
-                    check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(UIColors.light_gray)))
+        elif check_object.result.state == State.BLOCKING:
+            item_icon.setPixmap(IconGUI.CHECK_BLOCKING.scaled(12,
+                                                              12,
+                                                              QtCore.Qt.IgnoreAspectRatio))
+            self.check_view.tree.setItemWidget(check_item, 1, item_icon)
 
-                self.check_view.tree.update_view()
-                self.progression(index)
+        else:
+            check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(UIColors.light_gray)))
+
+        self.check_view.tree.update_view()
+        self.progression(index)
+

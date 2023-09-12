@@ -86,6 +86,20 @@ class SanityCheckModel:
                         else:
                             self.family_tree[parent_obj] = [check]
 
+    def list_have_no_parent(self):
+        result = []
+        for cat in self.categories:
+            for check in cat.all_sanity:
+                if not check.parent:
+                    result.append(check)
+        return result
+
+    def list_children(self, list_parent):
+        result = []
+        for parent in list_parent:
+            result.append(self.family_tree[parent])
+        return result
+
     def get_a_sanity_check(self, name):
         result = None
         for cat in self.categories:

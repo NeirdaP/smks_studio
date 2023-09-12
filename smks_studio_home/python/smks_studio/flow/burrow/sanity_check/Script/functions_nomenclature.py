@@ -73,20 +73,26 @@ def shapes_names_fnc(set_list):
     """
     obj_in_set = get_set_output_content(set_list).found_items
     result = []
-
-    for obj in obj_in_set:
-        parent_name = obj.split("|")[-2]
-        shape_name = obj.split("|")[-1]
-
-        if shape_name != "{}Shape".format(parent_name):
-            result.append(obj)
-
-    if not result:
-        message = "All shape's names correspond to their parent transform in the set output."
-        return SanityCheckResult(State.VALID, message, [])
+    from smks_studio.flow.burrow.sanity_check.Script.functions_topology \
+        import intermediate_shape_fnc
+    intermediate_shape_result = intermediate_shape_fnc(set_list)
+    if intermediate_shape_result.state is not State.VALID:
+        message = "Please Valid Intermediate Shape before re try this check."
+        return SanityCheckResult(State.ERROR, message, [])
     else:
-        return SanityCheckResult(State.BLOCKING,
-                                 "List of objects whose shape names doesn't match :\n", result)
+        for obj in obj_in_set:
+            parent_name = obj.split("|")[-2]
+            shape_name = obj.split("|")[-1]
+
+            if shape_name != "{}Shape".format(parent_name):
+                result.append(obj)
+
+        if not result:
+            message = "All shape's names correspond to their parent transform in the set output."
+            return SanityCheckResult(State.VALID, message, [])
+        else:
+            return SanityCheckResult(State.BLOCKING,
+                                     "List of objects whose shape names doesn't match :\n", result)
 
 
 def fix_shapes_names(result):
