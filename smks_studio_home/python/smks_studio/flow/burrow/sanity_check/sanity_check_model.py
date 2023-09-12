@@ -26,6 +26,7 @@ class SanityCheckModel:
         self.set_list = SetList(work, task)
         self.task_name = work.get_task().name()
         self.family_tree = {}
+        self.ordered_checks = []
 
     def load(self, path_file):
         """
@@ -64,6 +65,7 @@ class SanityCheckModel:
                                                       item["initial_state"])
                 self.add_sanity_check_by_category(sanity_check, item["category"])
         self.create_family_tree()
+        self.create_all_ordered_check()
 
     def add_sanity_check_by_category(self, sanity_check, category_name):
         """
@@ -131,6 +133,26 @@ class SanityCheckModel:
         """
         for item in self.categories:
             item.run(self.set_list)
+
+    def create_all_ordered_check(self):
+        self.ordered_checks = self.list_have_no_parent()
+        all_parents = list(self.family_tree.keys())
+        parents_already_check = []
+        list_children = self.list_children(all_parents)
+        while len(all_parents) != len(parents_already_check):
+            for item in all_parents:
+                if item not in list_children and item not in parents_already_check:
+                    # check if the current item has a parent
+                    if item not in self.ordered_checks:
+                        self.ordered_checks.append(item)
+                    for child in self.family_tree[item]:
+                        self.ordered_checks.append(child)
+
+                    parents_already_check.append(item)
+                    list_children = self.list_children(
+                        list(set(self.family_tree.keys()) - set(parents_already_check)))
+                    break
+        return self.ordered_checks
 
 
 class Category:
@@ -234,7 +256,7 @@ class SanityCheck:
         """
         self.launch_function("fix", self.result)
         set_list.remove_a_set(self.set_name)
-        self.reset_result()
+        self.result = SanityCheckResult(State.FIX, self.name+" was fix.", [])
 
     def reset_result(self):
         self.result = SanityCheckResult(State.INIT, "", [])
