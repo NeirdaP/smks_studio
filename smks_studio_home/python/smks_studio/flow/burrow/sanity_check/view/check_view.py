@@ -19,6 +19,7 @@ class UIColors:
     dark_red = "#AA3F31"
     green = "#51AA31"
     orange = "#AA7631"
+    white = "#FFFFFF"
 
 
 class CheckView(QtWidgets.QWidget):

@@ -165,7 +165,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         item_icon = QtWidgets.QLabel()
         item_icon.setAlignment(QtCore.Qt.AlignCenter)
         check_object.run_function(self.sanity_check_model.set_list)
-
+        check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(UIColors.white)))
         if check_object.result.state == State.VALID:
             item_icon.setPixmap(IconGUI.CHECK_VALID.scaled(12,
                                                            12,
