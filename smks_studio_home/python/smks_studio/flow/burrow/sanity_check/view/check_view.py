@@ -173,9 +173,7 @@ class TreeModel(QtWidgets.QTreeWidget):
     def update_view(self):
         for check_object, check_item in self.checks_objects.items():
             if self.currentItem() == check_item:
-                self.infos_view.update_description(check_object.name,
-                                                   check_object.description,
-                                                   check_object.result)
+                self.infos_view.update_description_check(check_object)
 
         for category_object, category_item in self.categories_objects.items():
             if self.currentItem() == category_item:
