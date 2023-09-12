@@ -134,8 +134,11 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
     def check_action(self, check_object, check_item):
         self.refresh_name(check_object.name)
 
+        item_icon = check_view.TreeItemWidget(False)
+
         check_object.run_function(self.sanity_check_model.set_list)
-        check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(UIColors.white)))
+        check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(check_view.UIColors.white)))
+
         if check_object.result.state == State.VALID:
             item_icon.set_icon(icons.IconGUI.CHECK_VALID)
             self.check_view.tree.setItemWidget(check_item, 1, item_icon)
