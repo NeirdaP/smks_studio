@@ -34,6 +34,7 @@ class InfosView(QtWidgets.QWidget):
                                                               icon=main_window.IconGUI.CHECK_VALID)
         self.select_all_button.setEnabled(False)
         self.fix_selected_button.setEnabled(False)
+        self.fix_selected_button.setVisible(False)
         self.fix_selected_button.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
                                                QtWidgets.QSizePolicy.Preferred)
 
@@ -72,10 +73,11 @@ class InfosView(QtWidgets.QWidget):
         self.rapport.display_rapport(check.result)
         self.check = check
         self.select_all_button.setEnabled(False)
-        self.fix_selected_button.setEnabled(False)
+        self.fix_selected_button.setVisible(False)
         if len(self.check.result.found_items) > 0:
             self.select_all_button.setEnabled(True)
             if self.check.has_a_fix():
+                self.fix_selected_button.setVisible(True)
                 self.fix_selected_button.setEnabled(True)
 
     def select_all(self):
@@ -85,6 +87,7 @@ class InfosView(QtWidgets.QWidget):
     def fix(self):
         self.check.run_fix_function(self.sanity_check_model.set_list)
         self.rapport.display_rapport(self.check.result)
+        self.fix_selected_button.setEnabled(False)
 
 
 class TitleModel(QtWidgets.QLabel):
