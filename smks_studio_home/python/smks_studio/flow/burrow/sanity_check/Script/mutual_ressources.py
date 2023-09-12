@@ -15,6 +15,7 @@ class State(enum.Enum):
     BLOCKING = "Blocking !"
     WARNING = "Warning !"
     ERROR = "Error !"
+    FIX = "Fix !"
 
 
 def make_log(result_dict):

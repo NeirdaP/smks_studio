@@ -84,6 +84,7 @@ class InfosView(QtWidgets.QWidget):
 
     def fix(self):
         self.check.run_fix_function(self.sanity_check_model.set_list)
+        self.rapport.display_rapport(self.check.result)
 
 
 class TitleModel(QtWidgets.QLabel):
