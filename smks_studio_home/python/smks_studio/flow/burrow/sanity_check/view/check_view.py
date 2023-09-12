@@ -154,22 +154,16 @@ class TreeModel(QtWidgets.QTreeWidget):
 
     def _update_checks_states(self):
         with utils.block_method_signals(self):
-            list_parents = list(self.sanity_check_model.family_tree.keys())
-
-            while len(list_parents) > 0:
-                key = list_parents[0]
-
-                if key in self.sanity_check_model.family_tree.keys():
-                    for child in self.sanity_check_model.family_tree[key]:
-                        list_parents.append(child)
-
-                        if self.checks_objects[key].checkState(0) == self.unchecked:
-                            self.checks_objects[child].setCheckState(0, self.unchecked)
-                            self.checks_objects[child].setDisabled(True)
-                        else:
-                            self.checks_objects[child].setDisabled(False)
-
-                list_parents.remove(key)
+            for check in self.sanity_check_model.ordered_checks:
+                if check in self.sanity_check_model.family_tree.keys():
+                    for check_object, check_item in self.checks_objects.items():
+                        if check == check_object:
+                            for child in self.sanity_check_model.family_tree[check]:
+                                if self.checks_objects[check].checkState(0) == self.unchecked:
+                                    self.checks_objects[child].setCheckState(0, self.unchecked)
+                                    self.checks_objects[child].setDisabled(True)
+                                else:
+                                    self.checks_objects[child].setDisabled(False)
 
     def update_view(self):
         for check_object, check_item in self.checks_objects.items():
@@ -183,8 +177,10 @@ class TreeModel(QtWidgets.QTreeWidget):
                                                    SanityCheckResult(State.INIT, "", []))
 
     def check_all_action(self):
-        for check_item in self.checks_objects.values():
-            check_item.setCheckState(0, self.checked)
+        for check in self.sanity_check_model.ordered_checks:
+            for check_object, check_item in self.checks_objects.items():
+                if check == check_object:
+                    check_item.setCheckState(0, self.checked)
 
     def uncheck_all_action(self):
         for check_item in self.checks_objects.values():
