@@ -86,7 +86,7 @@ class SmksActionField(ActionField):
         lo.setContentsMargins(2, 2, 2, 2)
         w.setLayout(lo)
 
-        self.button = QtWidgets.QPushButton('%s' % (self._label,), w)
+        self.button = ActionsButton(self._label, self.oid, self.session, w)
         self.button.clicked.connect(self.show_action_dialog)
         icon = self._get_config_icon()
         if icon is not None:
@@ -94,9 +94,31 @@ class SmksActionField(ActionField):
 
         self.button.setMinimumWidth(150)
         w.layout().addWidget(self.button, 100)
+
         if self.ui_config.get('tooltip'):
-            self.button.setToolTip(self.ui_config.get('tooltip'))
-            self.button.setStatusTip(self.ui_config.get('tooltip'))
+            try:
+                if self.session.cmds.Flow.call(self.oid, "get_doc_url", [], {}):
+                    self.button.setToolTip(self.ui_config.get('tooltip') + ' ...more  (F1)')
+                    self.button.setStatusTip(self.ui_config.get('tooltip') + ' ...more  (F1)')
+                else:
+                    self.button.setToolTip(self.ui_config.get('tooltip'))
+                    self.button.setStatusTip(self.ui_config.get('tooltip'))
+            except AttributeError:
+                print("No 'get_doc_url' attribute")
+            else:
+                pass
+        else:
+            try:
+                if self.session.cmds.Flow.call(self.oid, "get_doc_url", [], {}):
+                    self.button.setToolTip(self._label + ' ...more  (F1)')
+                    self.button.setStatusTip(self._label + ' ...more  (F1)')
+                else:
+                    self.button.setToolTip(self._label)
+                    self.button.setStatusTip(self._label)
+            except AttributeError:
+                print("No 'get_doc_url' attribute")
+            else:
+                pass
 
         actions_menu = SmksActionsMenuButton(
             self.session, self.oid, w, tree.show_action_dialog, 'Flow.menu'
@@ -112,6 +134,34 @@ class SmksActionField(ActionField):
 
     def update_content(self):
         self.summary.load_summary(self.oid)
+
+
+class ActionsButton(QtWidgets.QPushButton):
+    def __init__(self, label, oid, session, parent=None):
+        super().__init__(label, parent)
+        self.setMouseTracking(True)
+        self.prev_focus = None
+        self.session = session
+        self.oid = oid
+
+    def enterEvent(self, event):
+        self.prev_focus = QtWidgets.QApplication.instance().focusWidget()
+        self.setFocus()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        if self.prev_focus:
+            self.prev_focus.setFocus()
+        super().leaveEvent(event)
+
+    def execute_help(self):
+        oid = self.oid
+        result = self.session.cmds.Flow.call(oid + "/help__", "run", [""], dict())
+
+    def keyPressEvent(self, event):
+        if event.key() == QtCore.Qt.Key_F1:
+            if self.session.cmds.Flow.call(self.oid, "get_doc_url", [], {}):
+                self.execute_help()
 
 
 class SmksGroupField(GroupField):

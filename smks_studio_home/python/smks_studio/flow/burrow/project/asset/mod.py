@@ -389,6 +389,7 @@ class SubstanceOutputChoices(SmksMultiChoice):
 
 
 class ExportSubstanceOutputsAction(SmksAction):
+    HELP_LINK = "https://supadocs.supamonks.com/link/6#bkmrk-export-de-meshes-pou"
     ICON = "substance_painter"
     _context = flow.Parent()
     substance_outputs = flow.Param([], SubstanceOutputChoices)

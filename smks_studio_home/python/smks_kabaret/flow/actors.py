@@ -837,6 +837,7 @@ class SmksHome(flow.Object):
     home_settings = flow.Child(HomeSettings)
     projects_settings = flow.Child(ProjectsSettings).ui(hidden=True)
     users = flow.Child(UsersMap).ui(expanded=True)
+    custom_doc_urls = flow.Param(dict())
 
     use_custom_page = flow.BoolParam(True).ui(hidden=True)
 

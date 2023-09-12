@@ -636,6 +636,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     USER_RESTRICTION = None
 
     help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
+    custom_tooltip = flow.Param
 
     message = flow.SessionParam()\
         .ui(editor='label', wrap=True)\
@@ -680,6 +681,20 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
             foreground="white",
             icon=button_icon
         )
+
+    def get_doc_url(self):
+        home = self.root().session().get_actor("Flow").get_object("/Home")
+        custom_doc_url = home.custom_doc_urls.get().get(self.__class__.__name__)
+        if custom_doc_url:
+            return custom_doc_url
+        else:
+            return self.HELP_LINK
+
+    def set_doc_url(self, new_doc_url):
+        home = self.root().session().get_actor("Flow").get_object("/Home")
+        custom_doc_url = home.custom_doc_urls.get()
+        custom_doc_url[self.__class__.__name__] = new_doc_url
+        home.custom_doc_urls.set(custom_doc_url)
 
     def __init__(self, parent, name):
         super(SmksAction, self).__init__(parent, name)
