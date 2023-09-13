@@ -99,6 +99,7 @@ class KabaretAssemblyController(AssemblyController):
 
     def update_actor_ref_path(self, ref, actor_namespace):
         from smks_studio.flow.common.dcc_scripts.maya import utils
+
         input = self.get_input_from_namespace(actor_namespace)
 
         if self._work.file.is_local():

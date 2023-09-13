@@ -29,6 +29,7 @@ from smks_studio.flow.common.task.input import CastingInputs
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, Inputs
 from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor, MayaProxyActor
+from smks_studio.flow.burrow.products.maya.baked import MayaSetActorAnimBaked, MayaSetActorGPUBaked
 
 
 class GetKeyLights(SmksAction):
@@ -252,7 +253,7 @@ class MayaPreLightingTask(BaseLightingTask):
 
     @classmethod
     def enabled_casting_actor_types(cls):
-        return [MayaRenderActor, MayaProxyActor]
+        return [MayaRenderActor]
 
     def add_render_input_from_product(self, product, input_name=None):
         """
@@ -263,8 +264,9 @@ class MayaPreLightingTask(BaseLightingTask):
         :param str input_name: Name of the input
         :return: the created input or the existing input
         """
-        from smks_studio.flow.supa_nexus.dpa.file.input import RenderInput, GpuRenderInput
-        from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked, MayaActorGPUBaked
+        from smks_studio.flow.supa_nexus.dpa.file.input import RenderInput, GpuRenderInput, SetRenderActorInput
+        from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor, MayaProxyActor
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked, MayaActorGPUBaked, MayaActorSetBaked
         if not input_name:
             input_name = product.namespace.get()
 
@@ -276,7 +278,9 @@ class MayaPreLightingTask(BaseLightingTask):
                 render_input.product.set(product)
                 render_input.namespace.set(product.namespace.get())
                 for asset in product.assets.mapped_items():
-                    render_input.actors.add_render_actor(asset.name(), asset.ref, asset.namespace.get())
+                    render_actor_input = render_input.actors.add_render_actor(
+                        asset.name(), asset.ref, asset.namespace.get())
+                    render_actor_input.actor.set_actor_type(MayaProxyActor)
 
         elif type(product) == MayaActorAnimBaked:
             input_type = RenderInput
@@ -286,8 +290,34 @@ class MayaPreLightingTask(BaseLightingTask):
                 render_input.product.set(product)
                 render_input.namespace.set(product.namespace.get())
                 render_input.asset.set(product.asset_from.get())
-
+                render_input.actor.set_actor_type(MayaRenderActor)
             return render_input
+
+        elif type(product) == MayaActorSetBaked:
+            input_type = SetRenderActorInput
+
+            render_input = self.make_input(input_name, input_type, product)
+            render_input.product.set(product)
+            if render_input:
+                render_input.namespace.set(product.namespace.get())
+                render_input.asset.set(product.asset_from.get())
+                for alembic in product.set_alembics.mapped_items():
+                    if type(alembic) is MayaSetActorAnimBaked:
+                        input_type = RenderInput
+                        set_input = render_input.actors.make_input(alembic.name(), input_type)
+                        set_input.product.set(alembic)
+                        set_input.namespace.set(alembic.namespace.get())
+                        set_input.asset.set(alembic.asset_from.get())
+                        set_input.actor.set_actor_type(MayaRenderActor)
+
+                    elif type(alembic) is MayaSetActorGPUBaked:
+                        input_type = GpuRenderInput
+                        set_input = render_input.actors.make_input(alembic.name(), input_type)
+                        set_input.product.set(alembic)
+                        set_input.namespace.set(product.namespace.get())
+                        for asset in alembic.assets.mapped_items():
+                            render_actor_input = set_input.actors.add_render_actor(asset.name(), asset.ref, asset.namespace.get())
+                            render_actor_input.actor.set_actor_type(MayaProxyActor)
 
     def make_input(self, input_name, input_type, product):
         existing_input = self.inputs.find_product(input_name, product)

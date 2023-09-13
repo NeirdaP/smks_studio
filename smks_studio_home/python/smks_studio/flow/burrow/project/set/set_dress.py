@@ -112,6 +112,7 @@ class MayaSetActor(MayaActor):
                 try:
                     actors_manager.switch_actor(ref, namespace, available_actor)
                 except Exception as e:
+
                     worker.warning("Error when changing actor {}: {}".format(namespace, e))
 
             # Switch back to original actor type

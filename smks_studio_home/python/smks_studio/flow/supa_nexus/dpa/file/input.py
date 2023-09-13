@@ -4,11 +4,11 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap, SmksObject
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
-from smks_studio.flow.common.file.file import File
+from smks_studio.flow.common.file.file import File, Folder
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.versioning import Versionable
 from smks_studio.flow.common.jobs.local_job import PythonLocalJob, LocalJob, SingleRunningJobs
-
+from kabaret.app import resources
 
 class SetPriorityAction(SmksAction):
     _input = flow.Parent()
@@ -239,8 +239,6 @@ class RenderActorChoice(flow.values.ChoiceValue):
 
     def choices(self):
         self.compute_choices()
-        print("AAAAAAAAAA")
-        print(self._choices)
         return list(self._choices.keys())
 
     def get_actor(self, actor_type=None):
@@ -869,71 +867,57 @@ class Inputs(SmksMap, FolderMixin):
         return duplicated_input
 
 
-class RenderInputs(Inputs):
-    def add_render_input_from_product(self, product, input_name=None):
-        """
-        Create a RenderInput with the given product and add it to inputs of this task
-        It create a input with a formatted name. If a similar input exists, it does not create
-        a new input and returns directly the existing one
-        :param BaseProduct product:
-        :param str input_name: Name of the input
-        :return: the created input or the existing input
-        """
-        from smks_studio.flow.supa_nexus.dpa.file.input import RenderInput
-        from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
-        if not input_name:
-            input_name = product.namespace.get()
+class RenderInput(ProductRefInput):
+    ICON = "alembic"
+    asset = SmksConnection(flow.Object)
+    namespace = flow.Param()
+    actor = flow.Param("", RenderActorChoice)  # type: RenderActorChoice
+    version = flow.Param("VALID")
 
-        existing_input = self.inputs.find_product(input_name, product)
-        if isinstance(product, MayaActorAnimBaked):
-            input_type = RenderInput
+    def summary(self):
+        if not self.asset.get():
+            return "UNKNOWN"
         else:
-            return
-        if existing_input:
-            if not isinstance(existing_input, input_type):
-                raise TypeError("{} is not of type Render Input".format(existing_input))
-            else:
-                return existing_input
+            name = self.name()
+            actor_type = self.actor.get()
+            if actor_type:
+                name = "{}:{}".format(name, actor_type)
+            return name
 
-        n = 1
-        render_input = None
-        while True:
-            name = input_name if n == 1 else "{}{}".format(input_name, n)
-            try:
-                render_input = self.inputs.add(name, RenderInput)
-            except (flow.MappedNameError, ValueError):
-                render_input = self.inputs.get_mapped(input_name)
-                if not render_input.product.get():
-                    break
-            else:
-                break
+    def path(self):
+        if not self.asset.get():
+            return ""
+        actor = self.actor.get_actor()
+        if actor:
+            return actor.file.path()
+        return ""
 
-            n += 1
-        if render_input:
-            render_input.product.set(product)
-            render_input.namespace.set(product.namespace.get())
-            render_input.asset.set(product.asset_from.get())
-
-        return render_input
+    def _fill_ui(self, ui):
+        ui["icon"] = self.ICON
 
 
-class GpuRenderActors(SmksMap):
+class GpuRenderActorInput(BaseInput):
+    ICON = "alembic"
+    asset = SmksConnection(flow.Object)
+    namespace = flow.Param("")
+    actor = flow.Param("", RenderActorChoice)
+    version = flow.Param("VALID")
 
-    @classmethod
-    def mapped_type(cls):
-        return RenderInput
+    def path(self):
+        if not self.asset.get():
+            return ""
+        actor = self.actor.get_actor()
+        if actor:
+            return actor.file.path()
+        return ""
 
-    def columns(self):
-        return ["Name", "Type"]
+    def _fill_ui(self, ui):
+        ui["icon"] = self.ICON
 
-    def _fill_row_cells(self, row, item):
-        row["Name"] = item.name()
-        row["Type"] = item.actor.get_actor().type_name()
 
-    def add_render_actor(self, input_name, asset, namespace):
-        ipt = self.make_input(input_name, GpuRenderActorInput)
-        ipt.asset.set(asset)
-        ipt.namespace.set(namespace)
+class SetRenderActors(SmksMap):
+    _task = flow.Parent(3)
+    ICON = "actor"
 
     def make_input(self, input_name, input_type):
         try:
@@ -951,10 +935,103 @@ class GpuRenderActors(SmksMap):
         n = 1
         while True:
             name = input_name if n == 1 else "{}{}".format(input_name, n)
+
             try:
-                ipt = self.inputs.add(name, input_type)
+                ipt = self.add(name, input_type)
             except (flow.MappedNameError, ValueError):
-                ipt = self.inputs.get_mapped(input_name)
+                ipt = self.get_mapped(input_name)
+                if not ipt.product.get():
+                    break
+            else:
+                break
+
+            n += 1
+
+        return ipt
+
+    def columns(self):
+        return ["Name", "Path", "Date"]
+
+    def _fill_row_cells(self, row, item):
+        from smks_studio.utils.file import file_modification_date
+        import datetime
+        name = item.name()
+        try:
+            actor_type = item.actor.get()
+        except AttributeError:
+            actor_type = None
+
+        if actor_type:
+            name = "{}:{}".format(name, actor_type)
+        row["Name"] = name
+        try:
+            product = item.product.get()
+        except AttributeError:
+            product = None
+        project_path = self.root().project().path()
+        asset_path = self._task.path()
+        if product:
+            path = item.get_file().path_dirname()
+            date = product.file.last_modification.get()
+        else:
+            path = os.path.dirname(item.file_path())
+            date = file_modification_date(item.path())
+
+        if path:
+            try:
+                path_from_project = os.path.relpath(path, project_path)
+            except ValueError:
+                row["Path"] = path
+            else:
+                path_from_asset = os.path.relpath(path, asset_path)
+
+                if len(path_from_asset) > len(path_from_project):
+                    row["Path"] = path_from_project
+                else:
+                    row["Path"] = path_from_asset
+        else:
+            row["Path"] = "?"
+
+        if date:
+            row["Date"] = datetime.datetime.fromtimestamp(date).strftime('%Y/%m/%d %Hh%M')
+        else:
+            row["Date"] = "?"
+
+
+class GpuRenderActors(SetRenderActors):
+    ICON = "actor"
+
+    @classmethod
+    def mapped_type(cls):
+        return GpuRenderActorInput
+
+    def add_render_actor(self, input_name, asset, namespace):
+        ipt = self.make_input(input_name, GpuRenderActorInput)
+        ipt.asset.set(asset)
+        ipt.namespace.set(namespace)
+
+        return ipt
+
+    def make_input(self, input_name, input_type):
+        try:
+            existing_input = self.get_mapped(input_name)
+        except flow.MappedNameError:
+            pass
+
+        else:
+            if existing_input:
+                if type(existing_input) is not input_type:
+                    raise TypeError("{} is not of type {}".format(existing_input, input_type))
+                else:
+                    return existing_input
+
+        n = 1
+        while True:
+            name = input_name if n == 1 else "{}{}".format(input_name, n)
+            try:
+                ipt = self.add(name, input_type)
+            except (flow.MappedNameError, ValueError):
+                ipt = self.get_mapped(input_name)
                 if not ipt.product.get():
                     break
             else:
@@ -965,26 +1042,44 @@ class GpuRenderActors(SmksMap):
         return ipt
 
 
-class RenderInput(ProductRefInput):
+class SetRenderActorInput(BaseInput):
+    ICON = "Set"
+    product = SmksConnection(flow.Object)
     asset = SmksConnection(flow.Object)
-    namespace = flow.Param()
-    actor = flow.Param("", RenderActorChoice)  # type: RenderActorChoice
+    namespace = flow.Param("")
     version = flow.Param("VALID")
+    actors = flow.Child(SetRenderActors)
+
+    def path(self):
+        product = self.product.get()
+
+        if not product:
+            return ""
+        return product.file.dirname.get()
 
     def summary(self):
-        if not self.asset.get():
-            return "UNKNOWN"
-        else:
-            return "{}:{}".format(self.name(), self.actor.get())
+        return self.name()
+
+    @classmethod
+    def enabled_casting_actor_types(cls):
+        from smks_studio.flow.burrow.project.asset.shading import MayaProxyActor, MayaRenderActor
+        return [MayaProxyActor, MayaRenderActor]
+
+    def _fill_ui(self, ui):
+        ui["icon"] = self.ICON
 
 
 class GpuRenderInput(ProductRefInput):
+    ICON = "gpu"
     namespace = flow.Param("")
     actors = flow.Child(GpuRenderActors)
 
+    def enabled_casting_actor_types(self):
+        from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor, MayaProxyActor
+        return [MayaProxyActor, MayaRenderActor]
 
-class GpuRenderActorInput(BaseInput):
-    asset = SmksConnection(flow.Object)
-    namespace = flow.Parent("")
-    actor = flow.Param("", RenderActorChoice)
-    version = flow.Param("VALID")
+    def summary(self):
+        return self.name()
+
+    def _fill_ui(self, ui):
+        ui["icon"] = self.ICON
