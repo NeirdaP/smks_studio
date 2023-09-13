@@ -24,7 +24,7 @@ class InfosView(QtWidgets.QWidget):
         self.tabs = TabModel()
         self.rapport = RapportTabContentModel()
         self.tabs.addTab(self.rapport, "Rapport")
-        self.tabs.addTab(InfosTabContentModel("Not implemented yet."), "Information")
+        # self.tabs.addTab(InfosTabContentModel("Not implemented yet."), "Information")
 
         self.title = TitleModel()
         self.item_description = DescriptionModel("Select a check to see its description.")
