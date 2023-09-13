@@ -117,8 +117,8 @@ class TreeModel(QtWidgets.QTreeWidget):
     def get_hovered_item(self, cursor_position):
         return self.itemFromIndex(self.indexAt(cursor_position))
 
-    def mouseMoveEvent(self, event):
-        self.window.display_solo_run(event)
+    # def mouseMoveEvent(self, event):
+    #     self.window.display_solo_run(event)
 
     def _build_ui(self):
         self.setHeaderHidden(True)
@@ -238,12 +238,15 @@ class TreeItemWidget(QtWidgets.QWidget):
 
         self.main_layout = QtWidgets.QHBoxLayout(self)
 
+        self.type_check = type(self.item_widget) is QtWidgets.QLabel
+
     def _build_ui(self):
-        if type(self.item_widget) is QtWidgets.QLabel:
+        if self.type_check:
             self.item_widget.setAlignment(QtCore.Qt.AlignCenter)
 
         self.main_layout.addWidget(self.item_widget)
         self.main_layout.setContentsMargins(0, 0, 0, 0)
 
     def set_icon(self, icon):
-        self.item_widget.setPixmap(icon.scaled(12, 12, QtCore.Qt.IgnoreAspectRatio))
+        if self.type_check:
+            self.item_widget.setPixmap(icon.scaled(12, 12, QtCore.Qt.IgnoreAspectRatio))
