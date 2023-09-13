@@ -16,6 +16,7 @@ from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActor
 
 
 class SetRefActors(SmksMap):
+    ICON = "actor"
 
     def columns(self):
         return ["Name", "Type"]

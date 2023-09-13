@@ -51,6 +51,7 @@ class MayaAlembicGPUCache(MayaProduct):
 
 
 class MayaAlembicBaked(MayaProduct):
+    ICON = "alembic"
     TYPENAME = "Bake"
     SET_SUFFIX = "_bake_output"
     # Scale maya scene to transform dm into meter,
@@ -217,11 +218,13 @@ class CameraBaked(MayaAnimBaked):
 
 
 class AssetRef(SmksObject):
+    ICON = "asset"
     ref = SmksConnection(flow.Object)
     namespace = flow.Param("")
 
 
 class AssetsRefMap(SmksMap):
+    ICON = "actor"
 
     @classmethod
     def mapped_type(cls):
@@ -239,6 +242,7 @@ class AssetsRefMap(SmksMap):
 
 
 class MayaActorGPUBaked(MayaAnimBaked):
+    ICON = "gpu"
     TYPENAME = "ActorGPUBaked"
     namespace = flow.Param("").ui(editable=False)
 
@@ -476,7 +480,7 @@ class MayaActorSetBaked(MayaActorAnimBaked):
     A Folder with all associated exports of alembics coming from the related SetActor
     """
     TYPENAME = "ActorSetBaked"
-
+    ICON = "set"
     _shot = flow.Parent(4)
     _task = flow.Parent(2)
     set_alembics = flow.Child(SetAlembics)

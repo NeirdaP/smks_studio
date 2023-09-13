@@ -258,6 +258,10 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         except AttributeError:
             pass
 
+    def _fill_ui(self, ui):
+        if not self.ICON or self.ICON == "object":
+            self.file._fill_ui(ui)
+
     def get_child_relative_oid(self, relation):
         if relation is BaseProduct.edit:
             edit_action = self.file.get_edit_action()
@@ -756,7 +760,7 @@ class Products(SmksMap, FolderMixin):
     def _fill_row_style(self, style, item, row):
         from smks_studio.utils.color import WARNING_DARK_COLOR
 
-        item.file._fill_ui(style)
+        item._fill_ui(style)
         if not any(isinstance(item, product_type) for product_type in self._task.available_product_types()):
             style["background_color"] = WARNING_DARK_COLOR
             style["icon"] = ('icons.status', "WARN")

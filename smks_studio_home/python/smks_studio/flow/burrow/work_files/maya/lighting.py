@@ -7,10 +7,9 @@ from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_kabaret.utils import find_closest_parent_of_type
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.burrow.work_files.maya.render import MayaRenderContext
-from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
-from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, RenderInput
+from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor, MayaProxyActor
 
 

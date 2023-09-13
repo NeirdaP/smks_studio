@@ -868,6 +868,11 @@ class Inputs(SmksMap, FolderMixin):
 
 
 class RenderInput(ProductRefInput):
+    """
+    Input that references the alembic product and it's corresponding render actor
+    with a param to switch the actor type similar to AssetActorInput in Anim
+    Used in PreLightingTask
+    """
     ICON = "alembic"
     asset = SmksConnection(flow.Object)
     namespace = flow.Param()
@@ -897,6 +902,9 @@ class RenderInput(ProductRefInput):
 
 
 class GpuRenderActorInput(BaseInput):
+    """
+    Similar to a RenderInput but they are contained in a GpuRenderInput
+    """
     ICON = "alembic"
     asset = SmksConnection(flow.Object)
     namespace = flow.Param("")
@@ -916,6 +924,9 @@ class GpuRenderActorInput(BaseInput):
 
 
 class SetRenderActors(SmksMap):
+    """
+    Map of Render actors in a SetRenderInput
+    """
     _task = flow.Parent(3)
     ICON = "actor"
 
@@ -999,6 +1010,9 @@ class SetRenderActors(SmksMap):
 
 
 class GpuRenderActors(SetRenderActors):
+    """
+    Map of Render Actors in a GpuRenderInput
+    """
     ICON = "actor"
 
     @classmethod
@@ -1043,6 +1057,9 @@ class GpuRenderActors(SetRenderActors):
 
 
 class SetRenderActorInput(BaseInput):
+    """
+    Similar to a RenderInput but they are contained in a SetRenderInput
+    """
     ICON = "Set"
     product = SmksConnection(flow.Object)
     asset = SmksConnection(flow.Object)
@@ -1070,11 +1087,15 @@ class SetRenderActorInput(BaseInput):
 
 
 class GpuRenderInput(ProductRefInput):
+    """
+    Render Input for gpu alembics in Prelighting Task
+    """
     ICON = "gpu"
     namespace = flow.Param("")
     actors = flow.Child(GpuRenderActors)
 
-    def enabled_casting_actor_types(self):
+    @staticmethod
+    def enabled_casting_actor_types():
         from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor, MayaProxyActor
         return [MayaProxyActor, MayaRenderActor]
 
