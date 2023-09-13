@@ -1,3 +1,4 @@
+import os
 import maya.cmds as cmds
 
 from qtpy import QtWidgets, QtCore, QtGui
@@ -47,6 +48,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
         self._init_widgets()
         self._build_ui()
+        self._init_style_sheet()
         self._init_signals()
 
     @classmethod
@@ -64,6 +66,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.check_view = check_view.CheckView(self, self.sanity_check_model, self.infos_view)
 
     def _build_ui(self):
+        self.main_widget.setContentsMargins(0, 0, 0, 0)
+
         self.setCentralWidget(self.main_widget)
 
         self.body_parts.addWidget(self.check_view)
@@ -71,7 +75,16 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.body_parts.setSizes([self.body_parts.size().width() * 1.0,
                                   self.body_parts.size().width() * 1.0])
 
+        self.main_layout.setContentsMargins(0, 0, 0, 0)
         self.main_layout.addWidget(self.body_parts)
+
+    def _init_style_sheet(self):
+        css_style_sheet = "{path}/style/stylesheet.css".format(
+            path=os.path.dirname(os.path.realpath(__file__))
+        )
+
+        with open(css_style_sheet, "r") as f:
+            self.setStyleSheet(f.read())
 
     def _init_signals(self):
         self.check_view.run_all_button.clicked.connect(self.check)
