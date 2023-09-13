@@ -4,13 +4,10 @@ from qtpy import QtWidgets, QtCore, QtGui
 from qtpy.QtWidgets import QProgressDialog
 from maya.app.general.mayaMixin import MayaQWidgetDockableMixin
 
-from kabaret.app import resources
-from smks_studio.resources import gui
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 from smks_studio.flow.burrow.sanity_check.view.style import icons
 from smks_studio.flow.burrow.sanity_check.view import (check_view,
-                                                       infos_view,
-                                                       mutual_widgets)
+                                                       infos_view)
 
 """
 The main sanity check's window that gather all the different parts together.
