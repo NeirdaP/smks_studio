@@ -122,7 +122,6 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
     def run_all_action(self):
         index = 0
         # Run no parent check
-        print(self.sanity_check_model.ordered_checks)
         for check in self.sanity_check_model.ordered_checks:
             for check_object, check_item in self.check_view.tree.checks_objects.items():
                 if check == check_object and \

@@ -84,6 +84,9 @@ def shapes_names_fnc(set_list):
             parent_name = obj.split("|")[-2]
             shape_name = obj.split("|")[-1]
 
+            if set_list.task_name == "Rig" and ":" in parent_name:
+                print(parent_name)
+                break
             if shape_name != "{}Shape".format(parent_name):
                 result.append(obj)
 
