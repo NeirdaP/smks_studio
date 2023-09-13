@@ -66,6 +66,8 @@ class InfosView(QtWidgets.QWidget):
         self.title.setText(category_object.name)
         self.item_description.setText(category_object.description)
         self.rapport.display_rapport_category(category_object)
+        self.select_all_button.setEnabled(False)
+        self.fix_selected_button.setVisible(False)
 
     def update_description_check(self, check):
         self.title.setText(check.name)
