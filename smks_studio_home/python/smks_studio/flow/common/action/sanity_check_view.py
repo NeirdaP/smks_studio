@@ -358,7 +358,8 @@ class SanityTreeList(QtWidgets.QWidget):
                     self.check_item_original_foreground = check_item.foreground(0)
 
                     if check_name not in (
-                        "Triangles", "N-Gons", "Stars", "Overlapping UV", "Rotate Order"
+                        "Triangles", "N-Gons", "Stars", "Overlapping UV",
+                        "Rotate Order", "UVs Cross UDIM"
                     ):
                         check_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
                     else:
