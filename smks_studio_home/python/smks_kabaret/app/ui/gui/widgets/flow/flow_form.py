@@ -136,6 +136,27 @@ class SmksActionField(ActionField):
         self.summary.load_summary(self.oid)
 
 
+class UpdateDocUrl(QtWidgets.QInputDialog):
+    def __init__(self, oid, session, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Update Doc URL ")
+        self.resize(700, 400)
+        self.oid = oid
+        self.session = session
+
+        buttons = QtWidgets.QDialogButtonBox.Save | QtWidgets.QDialogButtonBox.Cancel
+        self.buttonBox = QtWidgets.QDialogButtonBox(buttons)
+        self.buttonBox.accepted.connect(self.accept)
+        self.buttonBox.rejected.connect(self.reject)
+        self.setTextValue('')
+
+    def accept(self):
+        new_link = self.textValue()
+        if new_link != '':
+            self.session.cmds.Flow.call(self.oid, "set_doc_url", [new_link], {})
+            super().accept()
+
+
 class ActionsButton(QtWidgets.QPushButton):
     def __init__(self, label, oid, session, parent=None):
         super().__init__(label, parent)
@@ -162,6 +183,34 @@ class ActionsButton(QtWidgets.QPushButton):
         if event.key() == QtCore.Qt.Key_F1:
             if self.session.cmds.Flow.call(self.oid, "get_doc_url", [], {}):
                 self.execute_help()
+
+    def contextMenuEvent(self, event):
+        contextMenu = QtWidgets.QMenu(self)
+        doc_url = self.session.cmds.Flow.call(self.oid, "get_doc_url", [], {})
+
+        try:
+            current_user = self.session.cmds.Flow.current_user()
+            from smks_kabaret.flow.user import UserType
+            if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.SUP):
+                if doc_url:
+                    add_link = contextMenu.addAction("Modify doc link")
+                else:
+                    add_link = contextMenu.addAction("Add doc link")
+        except AttributeError:
+            pass
+
+        open_doc = None
+        if doc_url:
+            open_doc = contextMenu.addAction("Open doc")
+
+        action = contextMenu.exec_(self.mapToGlobal(event.pos()))
+
+        if action == open_doc:
+            if doc_url:
+                self.execute_help()
+        elif action == add_link:
+            self.dlg = UpdateDocUrl(self.oid, self.session, self)
+            self.dlg.show()
 
 
 class SmksGroupField(GroupField):

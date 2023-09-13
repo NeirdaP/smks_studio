@@ -818,6 +818,21 @@ class GoToUsersAction(flow.Action):
         return self.get_result(goto=self._home.users.oid())
 
 
+class GlobalData(flow.Object):
+    custom_doc_urls = flow.Param(dict())
+
+    @classmethod
+    def _create_value_store(cls, parent, name):
+        """
+        The DKSHome is a SessionObject (base classe of `Home`)
+        so it uses a MemoryValueStore and nothing is saved to the
+        db (this is needed by `Home`).
+        But we need to save the settings so we re-configure to the
+        default value store here (the one from the root).
+        """
+        return parent.root()._mng.value_store
+
+
 class SmksHome(flow.Object):
     """
     The really first page displayed when using SmksFlow actor in a
@@ -837,8 +852,7 @@ class SmksHome(flow.Object):
     home_settings = flow.Child(HomeSettings)
     projects_settings = flow.Child(ProjectsSettings).ui(hidden=True)
     users = flow.Child(UsersMap).ui(expanded=True)
-    custom_doc_urls = flow.Param(dict())
-
+    global_data = flow.Child(GlobalData)
     use_custom_page = flow.BoolParam(True).ui(hidden=True)
 
     def get_projects_map(self):
