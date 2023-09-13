@@ -390,7 +390,7 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
             tempfile.gettempdir(), "backup_kabaret_{}_.json".format(time.time())
         )
         with open(backup_file, 'w') as fp:
-            json.dump(SmksObject._BACKUP, fp)
+            json.dump(dict(SmksObject._BACKUP), fp)
         SmksObject._BACKUP["LAST_SAVE"] = time.time()
 
     @classmethod
