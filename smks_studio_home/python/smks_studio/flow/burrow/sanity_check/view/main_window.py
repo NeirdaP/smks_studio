@@ -4,6 +4,10 @@ from qtpy import QtWidgets, QtCore, QtGui
 from qtpy.QtWidgets import QProgressDialog
 from maya.app.general.mayaMixin import MayaQWidgetDockableMixin
 
+from kabaret.app import resources
+
+from smks_studio.flow.burrow.sanity_check.view.infos_view import Link
+from smks_studio.resources import gui
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 from smks_studio.flow.burrow.sanity_check.view.style import icons
 from smks_studio.flow.burrow.sanity_check.view import (check_view,
@@ -71,6 +75,9 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def _init_signals(self):
         self.check_view.run_all_button.clicked.connect(self.check)
+        self.check_view.tree.currentItemChanged.connect(self.update_view)
+        self.check_view.reset_all_button.clicked.connect(self.reset_all_action)
+        self.infos_view.fix_selected_button.clicked.connect(self.fix)
 
     @QtCore.Slot(bool)
     def check(self):
@@ -146,7 +153,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
         self.check_view.tree.setItemWidget(check_item, 1, item_icon)
 
-        self.check_view.tree.update_view()
+        self.update_view()
 
     def display_solo_run(self, event):
         if self.check_view.tree.hovered_item:
@@ -154,3 +161,74 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
         self.check_view.tree.hovered_item = self.check_view.tree.get_hovered_item(event.pos())
         self.check_view.tree.hovered_item.setText(1, "caca")
+
+    def update_view(self):
+        for check_object, check_item in self.check_view.tree.checks_objects.items():
+            if self.check_view.tree.currentItem() == check_item:
+                self.update_description_check(check_object)
+
+        for category_object, category_item in self.check_view.tree.categories_objects.items():
+            if self.check_view.tree.currentItem() == category_item:
+                self.update_description_category(category_object)
+
+    def reset_all_action(self):
+        for check_object, check_item in self.check_view.tree.checks_objects.items():
+            if check_item.checkState(0) == self.infos_view.checked:
+                check_object.reset_result()
+                self.infos_view.check_view.removeItemWidget(check_item, 1)
+                self.infos_view.update_view()
+
+    def update_description_check(self, check):
+        self.infos_view.title.setText(check.name)
+        self.infos_view.item_description.setText(check.description)
+        self.display_rapport_check(check.result)
+        self.infos_view.check = check
+        self.infos_view.select_all_button.setEnabled(False)
+        self.infos_view.fix_selected_button.setVisible(False)
+        if len(self.infos_view.check.result.found_items) > 0:
+            self.infos_view.select_all_button.setEnabled(True)
+            if self.infos_view.check.has_a_fix():
+                self.infos_view.fix_selected_button.setVisible(True)
+                self.infos_view.fix_selected_button.setEnabled(True)
+
+    def update_description_category(self, category):
+        self.infos_view.title.setText(category.name)
+        self.infos_view.item_description.setText(category.description)
+        self.display_rapport_category(category)
+        self.infos_view.select_all_button.setEnabled(False)
+        self.infos_view.fix_selected_button.setVisible(False)
+        if len(self.infos_view.check.result.found_items) > 0:
+            self.infos_view.select_all_button.setEnabled(True)
+            if self.infos_view.check.has_a_fix():
+                self.infos_view.fix_selected_button.setVisible(True)
+                self.infos_view.fix_selected_button.setEnabled(True)
+
+    def display_rapport_check(self, check_result):
+        self.infos_view.rapport.clean()
+        check_state_value = QtWidgets.QLabel(check_result.state.value)
+        check_message = QtWidgets.QLabel(check_result.message)
+        check_message.setWordWrap(True)
+        self.infos_view.rapport.layout.addWidget(check_state_value)
+        self.infos_view.rapport.layout.addWidget(check_message)
+        for item in check_result.found_items:
+            self.infos_view.rapport.layout.addWidget(
+                Link(self.infos_view.rapport.select_item, item, self.infos_view))
+        self.infos_view.rapport.setLayout(self.infos_view.rapport.layout)
+
+    def display_rapport_category(self, category):
+        self.infos_view.rapport.clean()
+        results_dict = category.get_result_dict()
+        for name, result in results_dict.items():
+            if result:
+                line_widget = QtWidgets.QWidget()
+                line_layout = QtWidgets.QHBoxLayout()
+                line_layout.addWidget(Link(self.check_view.tree.selected_item, name, self))
+                line_layout.addWidget(QtWidgets.QLabel(str(result.value)))
+                line_widget.setLayout(line_layout)
+                self.infos_view.rapport.layout.addWidget(line_widget)
+        self.infos_view.rapport.setLayout(self.infos_view.rapport.layout)
+
+    def fix(self):
+        self.infos_view.check.run_fix_function(self.sanity_check_model.set_list)
+        self.display_rapport_check(self.infos_view.check.result)
+        self.infos_view.fix_selected_button.setEnabled(False)

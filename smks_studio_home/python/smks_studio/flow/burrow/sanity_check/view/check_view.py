@@ -1,7 +1,6 @@
-from qtpy import QtWidgets, QtCore, QtGui
+from PySide2.QtWidgets import QAbstractItemView
+from qtpy import QtWidgets, QtCore
 
-from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
-from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
 from smks_studio.flow.burrow.sanity_check.view.style import icons
 from smks_studio.flow.burrow.sanity_check.view import (mutual_widgets,
                                                        utils)
@@ -40,7 +39,7 @@ class CheckView(QtWidgets.QWidget):
         self.uncheck_all_button.clicked.connect(self.tree.uncheck_all_action)
         self.expand_all_button.clicked.connect(self.tree.expand_all_action)
         self.collapse_all_button.clicked.connect(self.tree.collapse_all_action)
-        self.reset_all_button.clicked.connect(self.tree.reset_all_action)
+        # self.reset_all_button.clicked.connect(self.tree.reset_all_action)
 
     def _init_widgets(self):
         self.tree = TreeModel(self.window, self.sanity_check_model, self.infos_view)
@@ -112,7 +111,6 @@ class TreeModel(QtWidgets.QTreeWidget):
 
     def _init_signals(self):
         self.itemChanged.connect(self._update_checks_states)
-        self.currentItemChanged.connect(self.update_view)
 
     def get_hovered_item(self, cursor_position):
         return self.itemFromIndex(self.indexAt(cursor_position))
@@ -178,15 +176,6 @@ class TreeModel(QtWidgets.QTreeWidget):
                                 else:
                                     self.checks_objects[child].setDisabled(False)
 
-    def update_view(self):
-        for check_object, check_item in self.checks_objects.items():
-            if self.currentItem() == check_item:
-                self.infos_view.update_description_check(check_object)
-
-        for category_object, category_item in self.categories_objects.items():
-            if self.currentItem() == category_item:
-                self.infos_view.update_description_category(category_object)
-
     def check_all_action(self):
         for check in self.sanity_check_model.ordered_checks:
             for check_object, check_item in self.checks_objects.items():
@@ -205,12 +194,6 @@ class TreeModel(QtWidgets.QTreeWidget):
         for category_item in self.categories_objects.values():
             category_item.setExpanded(False)
 
-    def reset_all_action(self):
-        for check_object, check_item in self.checks_objects.items():
-            if check_item.checkState(0) == self.checked:
-                check_object.reset_result()
-                self.removeItemWidget(check_item, 1)
-                self.update_view()
 
     def get_number_of_checked(self):
         result = 0
@@ -218,6 +201,11 @@ class TreeModel(QtWidgets.QTreeWidget):
             if check_item.checkState(0) == self.checked:
                 result = result + 1
         return result
+
+    def selected_item(self, name):
+        for check_object, check_item in self.checks_objects.items():
+            if check_object.name == name:
+                self.setCurrentItem(check_item)
 
 
 class TreeItemWidget(QtWidgets.QWidget):

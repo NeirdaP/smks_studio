@@ -195,7 +195,10 @@ class Category:
     def get_result_dict(self):
         result = {}
         for check in self.all_sanity:
-            result[check.name] = check.result.state
+            if check.result.state == State.INIT:
+                result[check.name] = None
+            else:
+                result[check.name] = check.result.state
         return result
 
 
