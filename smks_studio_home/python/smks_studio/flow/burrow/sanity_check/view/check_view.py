@@ -185,9 +185,7 @@ class TreeModel(QtWidgets.QTreeWidget):
 
         for category_object, category_item in self.categories_objects.items():
             if self.currentItem() == category_item:
-                self.infos_view.update_description(category_object.name,
-                                                   category_object.description,
-                                                   SanityCheckResult(State.INIT, "", []))
+                self.infos_view.update_description_category(category_object)
 
     def check_all_action(self):
         for check in self.sanity_check_model.ordered_checks:

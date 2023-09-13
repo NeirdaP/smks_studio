@@ -192,6 +192,12 @@ class Category:
                 result = check
         return result
 
+    def get_result_dict(self):
+        result = {}
+        for check in self.all_sanity:
+            result[check.name] = check.result.state
+        return result
+
 
 class SanityCheck:
     """

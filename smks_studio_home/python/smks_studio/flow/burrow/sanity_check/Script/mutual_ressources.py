@@ -11,11 +11,11 @@ except ImportError:
 
 class State(enum.Enum):
     INIT = ""
-    VALID = "Valid !"
-    BLOCKING = "Blocking !"
-    WARNING = "Warning !"
-    ERROR = "Error !"
-    FIX = "Fix !"
+    VALID = "Valid"
+    BLOCKING = "Blocking"
+    WARNING = "Warning"
+    ERROR = "Error"
+    FIX = "Fix"
 
 
 def make_log(result_dict):
