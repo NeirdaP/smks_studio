@@ -174,10 +174,10 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def reset_all_action(self):
         for check_object, check_item in self.check_view.tree.checks_objects.items():
-            if check_item.checkState(0) == self.infos_view.checked:
+            if check_item.checkState(0) == self.check_view.tree.checked:
                 check_object.reset_result()
-                self.infos_view.check_view.removeItemWidget(check_item, 1)
-                self.infos_view.update_view()
+                self.check_view.tree.removeItemWidget(check_item, 1)
+                self.update_view()
 
     def update_description_check(self, check):
         self.infos_view.title.setText(check.name)
