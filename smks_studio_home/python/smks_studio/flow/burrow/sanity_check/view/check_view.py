@@ -10,17 +10,6 @@ Display the check tree to run and all the check's interactions (selection, run, 
 """
 
 
-class UIColors:
-    dark_gray = "#303233"
-    mid_gray = "#474A4C"
-    light_gray = "#5F6366"
-    light_red = "#DF5441"
-    dark_red = "#AA3F31"
-    green = "#51AA31"
-    orange = "#AA7631"
-    white = "#FFFFFF"
-
-
 class CheckView(QtWidgets.QWidget):
 
     def __init__(self, window, sanity_check_model, infos_view, parent=None):

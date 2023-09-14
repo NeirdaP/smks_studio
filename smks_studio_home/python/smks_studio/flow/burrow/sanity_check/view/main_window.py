@@ -9,7 +9,8 @@ from kabaret.app import resources
 
 from smks_studio.flow.burrow.sanity_check.view.infos_view import Link
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
-from smks_studio.flow.burrow.sanity_check.view.style import icons
+from smks_studio.flow.burrow.sanity_check.view.style import (icons,
+                                                             themes)
 from smks_studio.flow.burrow.sanity_check.view import (check_view,
                                                        infos_view,
                                                        utils)
@@ -153,7 +154,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         item_icon = check_view.TreeItemWidget(False)
 
         check_object.run_function(self.sanity_check_model.set_list)
-        check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(check_view.UIColors.white)))
+        check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(themes.UITheme.white())))
 
         if check_object.result.state == State.VALID:
             item_icon.set_icon(icons.IconGUI.check_valid())
@@ -162,7 +163,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         elif check_object.result.state == State.BLOCKING:
             item_icon.set_icon(icons.IconGUI.check_blocking())
         else:
-            check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(check_view.UIColors.light_gray)))
+            check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(themes.UITheme.light_gray())))
 
         self.check_view.tree.setItemWidget(check_item, 1, item_icon)
 
