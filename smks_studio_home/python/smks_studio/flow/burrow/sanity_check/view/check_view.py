@@ -100,8 +100,6 @@ class TreeModel(QtWidgets.QTreeWidget):
         self.categories_objects = {}
         self.checks_objects = {}
 
-        self.unchecked = QtCore.Qt.CheckState.Unchecked
-        self.checked = QtCore.Qt.CheckState.Checked
 
         self.long_operation = None
         self.progress_dialog = None
@@ -161,7 +159,7 @@ class TreeModel(QtWidgets.QTreeWidget):
 
             check_state = initial_state and parent_initial_state
 
-            check_item.setCheckState(0, self.checked if check_state else self.unchecked)
+            check_item.setCheckState(0, utils.WidgetStates.checked() if check_state else utils.WidgetStates.unchecked())
             check_item.setDisabled(not parent_initial_state)
 
     def _update_checks_states(self):
@@ -171,8 +169,8 @@ class TreeModel(QtWidgets.QTreeWidget):
                     for check_object, check_item in self.checks_objects.items():
                         if check == check_object:
                             for child in self.sanity_check_model.family_tree[check]:
-                                if self.checks_objects[check].checkState(0) == self.unchecked:
-                                    self.checks_objects[child].setCheckState(0, self.unchecked)
+                                if self.checks_objects[check].checkState(0) == utils.WidgetStates.unchecked():
+                                    self.checks_objects[child].setCheckState(0, utils.WidgetStates.unchecked())
                                     self.checks_objects[child].setDisabled(True)
                                 else:
                                     self.checks_objects[child].setDisabled(False)
@@ -190,11 +188,11 @@ class TreeModel(QtWidgets.QTreeWidget):
         for check in self.sanity_check_model.ordered_checks:
             for check_object, check_item in self.checks_objects.items():
                 if check == check_object:
-                    check_item.setCheckState(0, self.checked)
+                    check_item.setCheckState(0, utils.WidgetStates.checked())
 
     def uncheck_all_action(self):
         for check_item in self.checks_objects.values():
-            check_item.setCheckState(0, self.unchecked)
+            check_item.setCheckState(0, utils.WidgetStates.unchecked())
 
     def expand_all_action(self):
         for category_item in self.categories_objects.values():
@@ -206,7 +204,7 @@ class TreeModel(QtWidgets.QTreeWidget):
 
     def reset_all_action(self):
         for check_object, check_item in self.checks_objects.items():
-            if check_item.checkState(0) == self.checked:
+            if check_item.checkState(0) == utils.WidgetStates.checked():
                 check_object.reset_result()
                 self.removeItemWidget(check_item, 1)
                 self.update_view()
@@ -214,7 +212,7 @@ class TreeModel(QtWidgets.QTreeWidget):
     def get_number_of_checked(self):
         result = 0
         for check_item in self.checks_objects.values():
-            if check_item.checkState(0) == self.checked:
+            if check_item.checkState(0) == utils.WidgetStates.checked():
                 result = result + 1
         return result
 

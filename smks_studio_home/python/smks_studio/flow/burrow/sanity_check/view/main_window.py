@@ -12,7 +12,8 @@ from smks_studio.resources import gui
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 from smks_studio.flow.burrow.sanity_check.view.style import icons
 from smks_studio.flow.burrow.sanity_check.view import (check_view,
-                                                       infos_view)
+                                                       infos_view,
+                                                       utils)
 
 """
 The main sanity check's window that gather all the different parts together.
@@ -142,7 +143,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         for check in self.sanity_check_model.ordered_checks:
             for check_object, check_item in self.check_view.tree.checks_objects.items():
                 if check == check_object and \
-                        check_item.checkState(0) == self.check_view.tree.checked:
+                        check_item.checkState(0) == utils.WidgetStates.checked():
                     index = index + 1
                     self.check_action(check_object, check_item)
                     self.progression(index)
@@ -186,7 +187,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def reset_all_action(self):
         for check_object, check_item in self.check_view.tree.checks_objects.items():
-            if check_item.checkState(0) == self.check_view.tree.checked:
+            if check_item.checkState(0) == utils.WidgetStates.checked():
                 check_object.reset_result()
                 self.check_view.tree.removeItemWidget(check_item, 1)
                 self.update_view()

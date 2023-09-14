@@ -1,3 +1,4 @@
+from qtpy import QtCore
 from contextlib import contextmanager
 
 
@@ -10,3 +11,20 @@ def block_method_signals(qt_object):
     qt_object.blockSignals(True)
     yield
     qt_object.blockSignals(False)
+
+
+class WidgetStates:
+    _unchecked = None
+    _checked = None
+
+    @classmethod
+    def unchecked(cls):
+        cls._unchecked = QtCore.Qt.CheckState.Unchecked
+
+        return cls._unchecked
+
+    @classmethod
+    def checked(cls):
+        cls._checked = QtCore.Qt.CheckState.Checked
+
+        return cls._checked
