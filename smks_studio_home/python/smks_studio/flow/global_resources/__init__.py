@@ -27,7 +27,7 @@ class GlobalResourcesProject(SmksProject, FolderMixin):
     sources = flow.Child(GlobalSourcesFolder)
 
     with flow.group("Render sets"):
-        blender_render_sets = flow.Child(BlenderRenderSetMap)
+        blender_render_sets = flow.Child(BlenderRenderSetMap).ui(hidden=True)
         maya_render_sets = flow.Child(MayaRenderSetMap)  # type: MayaRenderSetMap
 
     with flow.group("Tech"):

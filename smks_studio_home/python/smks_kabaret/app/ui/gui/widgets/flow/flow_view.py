@@ -1,3 +1,5 @@
+import cProfile
+import io
 import logging
 import os
 import functools
@@ -10,6 +12,9 @@ from qtpy import QtWidgets, QtGui, QtCore  # those import are also to ease custo
 from kabaret import flow
 from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView, FlowPage, NavigationBar, CustomPageHost, FlowDialogView
 from kabaret.app.ui.gui.widgets.flow.navigator import Navigator
+
+from smks_studio.resources import gui as _  # Import resources, Do not remove
+from smks_studio.resources import flow as _  # Import resources, Do not remove
 
 
 from .flow_form import (
@@ -83,7 +88,6 @@ class SmksFlowPage(FlowPage):
             self.custom_page_host.unhost()
             self.form.show()
             self.form.build_roots(oid)
-
 
     def store_current_oid(self):
         self.settings.setValue("page.oid", self.current_oid())
@@ -619,8 +623,8 @@ class SmksDialogView(FlowDialogView):
             self.flow_page.form.hide()
         else:
             self.flow_page.form.show()
-            self.flow_page.form.header().setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeToContents)
-            self.flow_page.form.header().setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
+            self.flow_page.form.header().setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeToContents)
+            self.flow_page.form.header().setSectionResizeMode(1, QtWidgets.QHeaderView.Stretch)
 
         size = self.flow_page.sizeHint()  # type: QtCore.QSize
         desktop = QtWidgets.QApplication.desktop()

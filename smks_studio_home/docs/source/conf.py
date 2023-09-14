@@ -48,7 +48,7 @@ extensions = [
     "sphinx.ext.graphviz",
     "sphinx.ext.inheritance_diagram"
 ]
-autodoc_inherit_docstrings = False
+autodoc_inherit_docstrings = True
 autodoc_member_order = "bysource"
 
 # Add any paths that contain templates here, relative to this directory.
@@ -215,3 +215,4 @@ epub_exclude_files = ['search.html']
 autosummary_generate = True
 show_authors = True
 html_show_sourcelink = False
+inheritance_graph_attrs = dict(fontsize=16)

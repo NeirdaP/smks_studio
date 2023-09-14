@@ -91,6 +91,32 @@ def excluded_from_context():
     finally:
         cmds.undoInfo(stateWithoutFlush=True)
 
+@contextlib.contextmanager
+def undoable():
+    """
+    Makes all instructions within the context (in the "with" instruction) undoable, if 
+    a undo is performed after that, all these instructions will be cancelled
+    """
+    cmds.undoInfo(openChunk=True)
+    try:
+        yield
+    finally:
+        cmds.undoInfo(closeChunk=True)
+
+
+@contextlib.contextmanager
+def not_undoable():
+    """
+    Makes all instructions within the context (in the "with" instruction) not undoable
+    these instructions cannot be undo
+    """
+    cmds.undoInfo(stateWithoutFlush=False)
+    try:
+        yield
+    finally:
+        cmds.undoInfo(stateWithoutFlush=True)
+
+
 def remove_transforms(objects):
     for object in objects:
         for attr in AXES_TRANSFORM_ATTRS:
@@ -349,8 +375,8 @@ def apply_maya_settings(settings, messager):
 
     set_frame_rate(frame_rate)
 
-    w = settings.get('width', 10)
-    h = settings.get('height', 10)
+    w = int(settings.get('width', 10))
+    h = int(settings.get('height', 10))
     if w != -1:
         cmds.setAttr("defaultResolution.width", w)
     if h != -1:
@@ -874,7 +900,7 @@ def delete_others(to_keep, messager=None):
     messager = messager or print_message
 
     to_keep = set(
-        cmds.ls(to_keep, l=True) +
+        cmds.ls(to_keep, l=True) or [] +
         cmds.listRelatives(to_keep, shapes=True, f=True) or [] +
         cmds.listConnections(to_keep, d=True, s=False) or []
     )
@@ -1909,7 +1935,7 @@ def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload
                 cmds.lockNode(root, lock=False)
                 cmds.parent(root, parent)
                 cmds.lockNode(root, lock=locked)
-            except RuntimeError:
+            except (RuntimeError, ValueError):
                 pass
     return cmds.referenceQuery(node, nodes=True, dagPath=True)
 

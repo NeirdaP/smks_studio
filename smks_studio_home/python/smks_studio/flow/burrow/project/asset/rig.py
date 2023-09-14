@@ -18,20 +18,13 @@ from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from .actors import MayaGeoActor, MayaActor
 from .asset_task import AssetInputs, AssetProductTask
-from ...work_files.maya.rig import MayaRigWork, MayaRigContext
+from .shared import MayaPosingOutputAlembic
+from ...work_files.maya.rig import MayaRigWork
 from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
 
 
 class RigModAlembic(MayaModAlembic):
     SET_SUFFIX = "_bake_output"
-
-
-class MayaPosingOutputAlembic(MayaAlembicBaked):
-    TYPENAME = "PosingOutput"
-    SET_SUFFIX = "_posing_output"
-
-    def get_export_set_name(self):
-        return self.get_asset().get_posing_output_set_name()
 
 
 class MayaAdditionalOutputAlembic(MayaAlembicBaked):
@@ -376,66 +369,6 @@ class RigTask(AssetProductTask):
             self.ensure_product_from_work(product, MayaGPUActor)
 
         self.works.touch()
-
-
-class MayaFacialContext(MayaRigContext):
-    sanity_checks_facial = flow.Child(SanityChecksFacialAction)
-    shape_renamer = flow.Child(ShapeRenamer)
-
-class MayaFacialWork(MayaRigWork):
-    TYPENAME = 'Facial'
-    _maya_context = flow.Child(MayaFacialContext)
-
-    def mandatory_sets(self):
-        """
-        Return mandatory set name for Rig
-        """
-        return [self.asset.get_bake_output_set_name()]
-
-    def optional_sets(self):
-        """
-        Return optional set name for Rig
-        """
-        return [self.asset.get_additional_output_set_name()]
-
-    def posing_sets(self):
-        """
-        Return optional set name for Rig
-        """
-        return [self.asset.get_posing_output_set_name()]
-
-    def root_group(self):
-        return "rig_root_grp"
-
-class FacialTask(AssetProductTask):
-    TYPENAME = 'Facial'
-    TASK_SHORT_TYPE = 'FAC'
-    DEFAULT_ENV = "Anim"
-    ICON = 'facial'
-
-    @classmethod
-    def enabled_casting_actor_types(cls):
-        from .actors import (
-            MayaGeoActor
-        )
-        return [
-            MayaAnimActor, MayaGeoActor, MayaLayoutActor, MayaGPUActor
-        ]
-
-    def available_work_types(self):
-        return [MayaFacialWork]
-
-    def get_default_work_type(self, for_basename=''):
-        return MayaFacialWork
-
-    def available_product_types(self):
-        return []
-
-    def get_default_product_type(self):
-        return None
-
-    def on_validate(self, product):
-        pass
 
 
 class MayaLayoutActor(MayaActor):

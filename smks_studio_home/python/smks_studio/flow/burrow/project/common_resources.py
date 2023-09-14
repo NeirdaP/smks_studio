@@ -208,17 +208,17 @@ class CommonResources(SmksObject, FolderMixin):
     ICON = 'bank'
 
     with flow.group("Shading"):
-        shading_render_set = flow.Child(BlenderRenderSet)
-        shading_render_set_character = flow.Child(BlenderRenderSet)
+        shading_render_set = flow.Child(BlenderRenderSet).ui(hidden=True)
+        shading_render_set_character = flow.Child(BlenderRenderSet).ui(hidden=True)
         texturing_base_file = flow.Child(SubstanceCommonProject)
 
     with flow.group("Lighting"):
         aov_library = flow.Child(AovLibraryDummy).injectable(False)
         render_settings = flow.Child(RenderSettingsDummy).injectable(False)
-        render_layers = flow.Child(JsonCommonResource)
+        render_layers = flow.Child(JsonCommonResource).ui(hidden=True)
 
     with flow.group("Actors"):
-        maya_missing_actor = flow.Child(MayaMissingActor)
+        maya_missing_actor = flow.Child(MayaMissingActor).ui(hidden=True)
 
     with flow.group("Scripts"):
         hook_scripts = flow.Child(HookScriptsMap).ui(expanded=True)

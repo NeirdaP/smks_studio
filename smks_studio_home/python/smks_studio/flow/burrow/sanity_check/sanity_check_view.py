@@ -29,28 +29,7 @@ class SanityButton(QtWidgets.QPushButton):
 
     def __init__(self, text, parent=None):
         super().__init__(parent)
-
         self.setText(text)
-        self.setStyleSheet(
-            """
-            QPushButton {{
-                background-color: {base_color};
-                border-radius: 5px;
-                font: bold 12px;
-                padding: 5px;
-            }}
-            QPushButton:hover {{
-                background-color: {hover_color};
-            }}
-            QPushButton:pressed {{
-                background-color: {pressed_color};
-            }}
-            """.format(
-                base_color=UIColors.dark_gray,
-                hover_color=UIColors.light_gray,
-                pressed_color=UIColors.mid_gray
-            )
-        )
 
 
 class SanityResetButton(SanityButton):
@@ -103,6 +82,8 @@ def singleton(class_):
 @singleton
 class SanityUI(QtWidgets.QDialog):
 
+    check_ended = QtCore.Signal()
+
     def __init__(self, to_check, set_list, parent=None):
         super().__init__(parent)
 
@@ -123,6 +104,27 @@ class SanityUI(QtWidgets.QDialog):
     def __init_ui(self):
         self.setWindowTitle("Sanity Checks")
         self.setMinimumSize(500, 500)
+
+        self.setStyleSheet(
+            """
+            QPushButton {{
+                background-color: {base_color};
+                border-radius: 5px;
+                font: bold 12px;
+                padding: 5px;
+            }}
+            QPushButton:hover {{
+                background-color: {hover_color};
+            }}
+            QPushButton:pressed {{
+                background-color: {pressed_color};
+            }}
+            """.format(
+                base_color=UIColors.dark_gray,
+                hover_color=UIColors.light_gray,
+                pressed_color=UIColors.mid_gray
+            )
+        )
 
         self.sanity_tree_list = SanityTreeList(self.to_check, self)
         self.sanity_log_list = SanityLogs()
@@ -235,6 +237,7 @@ class SanityUI(QtWidgets.QDialog):
             self.long_operation = LongOperation()
             self.long_operation.info.connect(self.progression)
             self.execution_functions()
+            self.check_ended.emit()
 
     @QtCore.Slot(int)
     def progression(self, i):
@@ -354,8 +357,10 @@ class SanityTreeList(QtWidgets.QWidget):
                     self.check_item_original_background = check_item.background(0)
                     self.check_item_original_foreground = check_item.foreground(0)
 
-                    if check_name != "Triangles" and check_name != "N-Gons" \
-                            and check_name != "Stars" and check_name != "Overlapping UV":
+                    if check_name not in (
+                        "Triangles", "N-Gons", "Stars", "Overlapping UV",
+                        "Rotate Order", "UVs Cross UDIM"
+                    ):
                         check_item.setCheckState(0, QtCore.Qt.CheckState.Checked)
                     else:
                         check_item.setCheckState(0, QtCore.Qt.CheckState.Unchecked)

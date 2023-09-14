@@ -42,6 +42,9 @@ class HoudiniEnvironment(Environment):
         # (which is launched by houdini at startup)
 
         self._env["HOUDINI_PATH"] = self._env.get("HOUDINI_PATH", "&") + ";" + startup_script_path
+
+        # abc reading error: https://www.sidefx.com/forum/topic/44539/#post-199658
+        self._env["HOUDINI_ACCESS_METHOD"] = "2"
         # Add kabaret context python panel path so houdini can find it
         self._env["HOUDINI_PYTHON_PANEL_PATH"] = self._env.get("HOUDINI_PYTHON_PANEL_PATH", "&") + ";" \
             + python_panel_path

@@ -1,10 +1,10 @@
-'''
+"""
 
 import smks_studio.flow.common.dcc_scripts.nuke.read_manager
 reload(smks_studio.flow.common.dcc_scripts.nuke.read_manager)
 
 
-''' 
+"""
 import os
 import re
 try:
@@ -14,138 +14,177 @@ except ImportError:
 from qtpy import QtGui, QtCore, QtWidgets
 
 from . import read_check
+from nukescripts import panels
+
+from kabaret.app.resources import get_icon
 
 _THE_PANEL = None
+
+
+class QComboBoxTreeWidget(QtWidgets.QComboBox):
+    onclick = QtCore.Signal()
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.parent = parent  # QTreeWidget
+
+    def set_background(self, default):
+        """
+        Define custom stylesheet for QComboBox when a row is selected.
+        """
+        if default:
+            self.setStyleSheet("")
+        else:
+            self.setStyleSheet(
+                "QComboBox { background-color: #D6851C; color: #4F4F4F; } QComboBox::item { color: #BBBBBB; }\
+                QComboBox::item:selected { color: #222222; }")
+
+    def showPopup(self):
+        self.onclick.emit()
+        super().showPopup()
+
+    def mousePressEvent(self, event):
+        items = self.parent.selected_items
+
+        super(QComboBoxTreeWidget, self).mousePressEvent(event)
+
+        # Check if the item, which is parent of the clicked QComboBox, was selected before to be activated.
+        # In case the item was not selected, selection set 'selected_items' has to be updated with the item of the
+        # activated QComboBox only (new selection).
+        # In case the item was part of the selection set, all items of in 'selected_items' has to be selected to
+        # counteract the action of super()
+        if self.parent.selectedItems()[0] in items:
+            for item in items:
+                item.setSelected(True)
+        else:
+            self.parent.selected_items = self.parent.selectedItems()
 
 
 class ReadItem(QtWidgets.QTreeWidgetItem):
 
     def __init__(self, parent, node):
-        self.node = node
         super(ReadItem, self).__init__(parent)
+        self.node = node
+        self.parent = parent
+
+        # re compilation
+        # self.version_matcher = re.compile(r"\.(\w+)?(V[0-9]+)$")
+        self.version_matcher = re.compile(r"\.(\w+)?(V[0-9]+)$")
+        self.split_matcher = re.compile(r"^(.+\D)(\d+)$")
+
+        self.version_cmb = None
+        self.localize_cmb = None
+        self.missing_cmb = None
+        self.add_combo()
+
+        self.setFlags(self.flags() | QtCore.Qt.ItemIsEditable)
         self.refresh()
+
+    def __eq__(self, other):
+        if not isinstance(other, self.__class__):
+            return NotImplemented
+        return self is other
+
+    def __hash__(self):
+        return id(self)
 
     def __lt__(self, other):
         column = self.treeWidget().sortColumn()
 
         def split_nums(t):
-            m = re.match('^(.+\D)(\d+)$', t)
+            t = str(t).casefold()
+            m = self.split_matcher.match(t)
             if m is not None:
-                return m.group(1), int(m.group(2))
-            return (t,)
+                return m.group(1).casefold(), int(m.group(2))
+            return t,
+
+        column_name = self.treeWidget().headerItem().text(column)
+
+        # numerical order for column with numerical value only
+        if (column_name == self.parent.column_last_label)\
+                or (column_name == self.parent.column_first_label)\
+                or (column_name == self.parent.column_static_label):
+
+            me = int(self.labels()[column])
+            other = int(other.labels()[column])
+            return me < other
 
         me = split_nums(self.labels()[column])
         other = split_nums(other.labels()[column])
         return me < other
 
-    def labels(self):
-        return [ str(v) for v in [
-            self.node_name(),
-            self.image_name(),
-            self.version(),
-            self.first(),
-            self.last(),
-            self.dirname(),
-        ] ]
+    def add_combo(self):
+        # combobox versions
+        if self.get_version():
+            self.version_cmb = QComboBoxTreeWidget(self.treeWidget())
+            self.version_cmb.onclick.connect(self.refresh_versions)
+            self.version_cmb.activated.connect(lambda index: self.update_combo_version(index, self.version_cmb))
+            self.version_cmb.setMinimumWidth(50)
+            self.parent.setItemWidget(self, 1, self.version_cmb)
 
-    def refresh(self):
-        for col, text in enumerate(self.labels()):
-            self.setText(col, text)
+        # combobox localize
+        self.localize_cmb = QComboBoxTreeWidget(self.treeWidget())
+        for localize_policy in ['on', 'auto', 'on demand', 'off']:
+            self.localize_cmb.addItem(localize_policy)
+        self.localize_cmb.setCurrentText(self.get_localize_policy())
+        self.localize_cmb.activated.connect(lambda index: self.update_combo_localize(index, self.localize_cmb))
+        self.localize_cmb.setMinimumWidth(50)
+        self.parent.setItemWidget(self, 4, self.localize_cmb)
 
-    def node_name(self):
-        return self.node.name()
+        # combobox missing frames
+        self.missing_cmb = QComboBoxTreeWidget(self.treeWidget())
+        for localize_policy in ['error', 'black', 'checkerboard', 'nearest frame']:
+            self.missing_cmb.addItem(localize_policy)
+        self.missing_cmb.setCurrentText(self.get_localize_policy())
+        self.missing_cmb.activated.connect(lambda index: self.update_combo_missing(index, self.missing_cmb))
+        self.missing_cmb.setMinimumWidth(50)
+        self.parent.setItemWidget(self, 6, self.missing_cmb)
 
-    def path(self):
-        return self.node['file'].value().replace('\\', '/')
+    def update_combo_localize(self, index, sender):
+        # sender -> QComboBox sending signal
+        sender_value = sender.itemText(index)
 
-    def set_path(self, path):
-        self.node['file'].setValue(path)
-        self.refresh()
+        self.set_localization_policy(sender_value)
 
-    def dirname(self):
-        return os.path.dirname(self.path())
+        items = self.update_combo(index, sender)
 
-    def image_name(self):
-        return os.path.basename(self.path())
+        # ask for QComboBox update for remaining items
+        self.treeWidget().on_combo_change.emit("localize", items, sender_value)
 
-    def first(self):
-        return self.node['first'].value()
+    def update_combo_version(self, index, sender):
+        # sender -> QComboBox sending signal
+        sender_value = sender.itemText(index)
 
-    def last(self):
-        return self.node['last'].value()
+        self.set_item(sender_value)
 
-    def set_range(self, first, last):
-        self.node['first'].setValue(first)
-        self.node['last'].setValue(last)
-        self.refresh()
+        items = self.update_combo(index, sender)
 
-    def version(self):
-        path = self.path()
-        if '=' in path:
-            return path.split('=')[0].rsplit('/', 1)[-1]
-        return ''
+        # ask for QComboBox update for remaining items
+        self.treeWidget().on_combo_change.emit("version", items, sender_value)
 
-    def list_versions_paths(self):
-        path = self.path()
-        if '=' not in path:
-            return []
-        a, b = path.split('=')
-        parent, version = a.rsplit('/', 1)
-        base, sub_path = b.split('/', 1)
-        ret = []
-        for name in os.listdir(parent):
-            if name.endswith('='+base):
-                v = name.split('=',1)[0]
-                if v == version:
-                    v = '['+v+']'
-                ret.append((v, parent+'/'+name+(sub_path and '/'+sub_path or '')))
-        return ret
+    def update_combo_missing(self, index, sender):
+        # sender -> QComboBox sending signal
+        sender_value = sender.itemText(index)
 
-    def set_version(self, version):
-        path = self.path()
-        if '=' not in path:
-            return
-        a, b = path.split('=')
-        a = a.rsplit('/', 1)[0]
-        new_path = a+'/'+version+'='+b
-        self.set_path(new_path)
+        self.set_on_missing_frame(sender_value)
 
-    def select_node(self, clear_selection=True, fit_view=True, show_properties=True):
-        if clear_selection:
-            [ n['selected'].setValue(False) for n in nuke.selectedNodes() ]
-        self.node['selected'].setValue(True)
-        if fit_view:
-            nuke.zoom(1, [self.node.xpos(), self.node.ypos()])
-        if show_properties:
-            nuke.show(self.node)
+        items = self.update_combo(index, sender)
 
-    def auto_rename(self):
-        name = self.image_name().rsplit('.', 2)[0]
-        for c in '-[]/=.%#':
-            name = name.replace(c, '_')
-        self.node.setName(name)
-        self.refresh()
-        return self.node.name()
+        # ask for QComboBox update for remaining items
+        self.treeWidget().on_combo_change.emit("missing", items, sender_value)
 
-    def shorten_name(self, remove_prefix):
-        self.node.setName(self.node.name()[len(remove_prefix):])
-        self.refresh()
+    def update_combo(self, index, sender):
+        # remove already processed item
+        items = self.treeWidget().selected_items
 
-    def duplicate(self):
-        new_node = nuke.createNode(
-            self.node.Class(),
-            self.node.writeKnobs(nuke.WRITE_NON_DEFAULT_ONLY | nuke.TO_SCRIPT),
-            inpanel=False
-        )
-        new_node.setName(self.node.name())
-        new_node.setXpos(self.node.xpos() + self.node.screenWidth()*1.5)
-        new_node.setYpos(self.node.ypos())
-        self.node['selected'].setValue(False)
-        new_node['selected'].setValue(True)
-        return new_node
+        if self in items:
+            items.remove(self)
+
+        return items
 
     def fix(self):
-        path = self.path()
+        path = self.get_path()
         if '/WORK/' in path:
             path = path.replace('/WORK/', '/SYSTEM/RVS/REPO/')
             self.set_path(path)
@@ -153,29 +192,307 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
             path = path.replace('/_WORK_/', '/System/Admin/Repository/')
             self.set_path(path)
 
+    def labels(self):
+        return [v for v in [
+            self.get_node_name(),
+            self.get_version(),
+            self.get_first(),
+            self.get_last(),
+            self.get_localize_policy(),
+            self.get_static_frame(),
+            self.get_on_missing_frame(),
+            self.image_name(),
+            self.dir_name(),
+        ]]
+
+    def get_localize_policy(self):
+        value = ['on', 'auto', 'on demand', 'off']
+        return value[int(self.node.knob('localizationPolicy').getValue())]
+
+    def set_localization_policy(self, policy):
+        value = {'on': 0, 'auto': 1, 'on demand': 2, 'off': 3}
+        self.node.knob('localizationPolicy').setValue(value[policy])
+        self.refresh()
+
+    def get_on_missing_frame(self):
+        value = ['error', 'black', 'checkerboard', 'nearest frame']
+        return value[int(self.node.knob('on_error').getValue())]
+
+    def set_on_missing_frame(self, function):
+        value = {'error': 0, 'black': 1, 'checkerboard': 2, 'nearest frame': 3}
+        self.node.knob('on_error').setValue(value[function])
+        self.refresh()
+
+    def get_static_frame(self):
+        return int(self.node.knob('postage_stamp_frame').getValue())
+
+    def set_static_frame(self, frame):
+        self.node.knob('postage_stamp_frame').setValue(float(frame))
+        self.refresh()
+
+    def get_first(self):
+        return self.node['first'].value()
+
+    def set_first(self, first):
+        self.node['first'].setValue(int(first))
+        self.refresh()
+
+    def get_last(self):
+        return self.node['last'].value()
+
+    def set_last(self, last):
+        self.node['last'].setValue(int(last))
+        self.refresh()
+
+    def set_item(self, value):
+        if not self.version_cmb:
+            return
+        path = self.get_new_path(value) or self.get_new_path("Render_of_" + value)
+        if path:
+            self.set_path(path)
+            self.version_cmb.setCurrentText(value)
+
+    def dir_name(self):
+        return os.path.dirname(self.get_path())
+
+    def image_name(self):
+        return os.path.basename(self.get_path())
+
+    def get_node_name(self):
+        return self.node.name()
+
+    def set_node_name(self, value):
+        self.node.setName(value)
+        self.refresh()
+
+    def shorten_name(self, remove_prefix):
+        self.node.setName(self.node.name()[len(remove_prefix):])
+        self.refresh()
+
+    def select_node(self, clear_selection=True, fit_view=True, show_properties=True):
+        if clear_selection:
+            [n['selected'].setValue(False) for n in nuke.selectedNodes()]
+        self.node['selected'].setValue(True)
+        if fit_view:
+            nuke.zoom(1, [self.node.xpos(), self.node.ypos()])
+        if show_properties:
+            nuke.show(self.node)
+
+    def get_path(self):
+        return self.node['file'].value().replace('\\', '/')
+
+    def get_new_path(self, version):
+        path = self.get_path()
+
+        root = os.path.dirname(os.path.dirname(path))
+        folder = os.path.basename(os.path.dirname(path))
+        leaf = os.path.basename(path)
+
+        base, v = folder.rsplit('.', 1)
+        for name in sorted(os.listdir(root)):
+            if base + "." + version == name:
+                return root + '/' + name + '/' + leaf
+
+    def set_path(self, path):
+        self.node['file'].setValue(path)
+        self.refresh()
+
+    def set_range(self, first, last):
+        self.node['first'].setValue(int(first))
+        self.node['last'].setValue(int(last))
+        self.refresh()
+
+    def refresh(self):
+        for col, text in enumerate(self.labels()):
+            if col == 1 and self.get_version():  # version
+                self.version_cmb.addItem(text)
+            elif col == 4:  # localize
+                self.localize_cmb.setCurrentText(text)
+            elif col == 6:  # on missing frame
+                self.missing_cmb.setCurrentText(text)
+            else:
+                self.setText(col, str(text))
+
+    def get_version(self):
+        path = self.get_path()
+        folder = os.path.dirname(path).split('/')[-1]
+        if folder.endswith(".VALID") or self.version_matcher.search(folder):
+            return folder.split('.')[-1].split('_')[-1]
+        return ''
+
+    def list_versions(self):
+        path = self.get_path()
+
+        root = os.path.dirname(os.path.dirname(path))
+        folder = os.path.dirname(path).split('/')[-1]
+
+        if not self.version_matcher.search(folder) and not folder.endswith(".VALID"):
+            print('No other version')
+            return []
+        base, version = folder.split('.')
+        ret = []
+        for name in sorted(os.listdir(root)):
+            if name == base + ".VALID":
+                v = "VALID"
+                # v = name.split('.')[-1]
+                if v == version:
+                    v = '[' + v + ']'
+                ret.append(v)
+            match = re.search("^"+base+"\.(\w+)?(V[0-9]+)$", name)
+            if match:
+                v = match.group(2)
+                if (match.group(1) or "") + v == version:
+                    v = '[' + v + ']'
+                ret.append(v)
+
+        ret.sort(key=lambda x: x.strip('[]'))
+        return ret
+
+    def refresh_versions(self):
+        self.version_cmb.activated.disconnect()
+        self.version_cmb.clear()
+        for version in self.list_versions():
+            if version.startswith("["):
+                version = version[1:-1]
+                self.version_cmb.addItem(version)
+                self.version_cmb.setCurrentText(version)
+            else:
+                self.version_cmb.addItem(version)
+
+        self.version_cmb.activated.connect(lambda index: self.update_combo_version(index, self.version_cmb))
+
+    def set_version(self, version):
+        path = self.get_path()
+
+        root = os.path.dirname(os.path.dirname(path))
+        folder = os.path.basename(os.path.dirname(path))
+        leaf = os.path.basename(path)
+
+        if not self.version_matcher.search(folder) and not folder.endswith(".VALID"):
+            return []
+        base = folder.split('.')[0]
+
+        new_path = root + '/' + base + version + '/' + leaf
+        self.set_path(new_path)
+
+
+class Delegate(QtWidgets.QStyledItemDelegate):
+    """
+    Delegate class for QTreeWidget.
+    """
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.parent = parent
+        self.index = None
+
+    def createEditor(self, parent, option, index):
+        self.index = index
+        Delegate.delegate_parent = index.parent()
+        editor = QtWidgets.QLineEdit(parent)
+        column = self.parent.headerItem().text(index.column())
+        if (column == self.parent.column_first_label) | (column == self.parent.column_last_label) |\
+                                                        (column == self.parent.column_static_label):
+            editor.setValidator(QtGui.QIntValidator())
+        if column == self.parent.column_name_label:
+            pattern = r'\w+'
+            reg = QtCore.QRegExp(pattern)
+            reg_validator = QtGui.QRegExpValidator(reg)
+            editor.setValidator(reg_validator)
+        return editor
+
+    def setEditorData(self, editor, index):
+        super().setEditorData(editor, index)
+        editor.setText(editor.text())
+
+    def eventFilter(self, obj, event):
+        if event.type() == QtCore.QEvent.KeyPress:
+            # https://stackoverflow.com/questions/25637171/qt-key-pressevent-enter
+            if event.key() == QtCore.Qt.Key_Return or event.key() == QtCore.Qt.Key_Enter:
+                self.parent.itemChanged.emit(self.parent.itemFromIndex(self.index), self.index.column())
+        return super().eventFilter(obj, event)
+
+    def initStyleOption(self, option, index):
+        """
+        grey out label column "Path" and "Image"
+        """
+        super().initStyleOption(option, index)
+        column = self.parent.headerItem().text(index.column())
+        if (column == self.parent.column_image_label) | (column == self.parent.column_path_label):
+            option.palette.setBrush(QtGui.QPalette.Text, QtGui.QBrush(QtGui.QColor(100, 100, 100, 255)))
+
+
+class TreeWidget(QtWidgets.QTreeWidget):
+    on_combo_change = QtCore.Signal(str, list, str)
+
+    def __init__(self):
+        super(TreeWidget, self).__init__()
+        self._double_clicked = False
+        self.start_index = None
+        self.released_index = None
+
+        self.setAlternatingRowColors(True)
+
+        self.selected_items = None
+
+    def mouseDoubleClickEvent(self, event):
+        event_pos = event.pos()
+        self.start_index = self.indexAt(event_pos)
+        self._double_clicked = True
+
+    def mouseReleaseEvent(self, event):
+        self.selected_items = self.selectedItems()
+        if self._double_clicked:
+            self._double_clicked = False
+            event_pos = event.pos()
+            self.released_index = self.indexAt(event_pos)
+            self.doubleClicked.emit(self.released_index)
+        super(TreeWidget, self).mouseReleaseEvent(event)
+
+    def mousePressEvent(self, event):
+        event_pos = event.pos()
+        self.start_index = self.indexAt(event_pos)
+        super(TreeWidget, self).mousePressEvent(event)
+        self.selected_items = []
+
+    def get_index(self):
+        return [self.start_index, self.released_index]
+
+    def mouseMoveEvent(self, event):
+        event_pos = event.pos()
+        current_index = self.indexAt(event_pos)
+
+        if max(self.start_index.row(), current_index.row()) <= self.topLevelItemCount() \
+           and self.topLevelItem(min(self.start_index.row(), current_index.row())):
+
+            super().mouseMoveEvent(event)
+
+            for row in range(min(self.start_index.row(), current_index.row()),
+                             max(self.start_index.row(), current_index.row()) + 1):
+
+                self.topLevelItem(row).setSelected(True)
+
+
 class ReadManagerPanel(QtWidgets.QWidget):
 
     def __init__(self):
+        self.nodelist = []
+        self._double_clicked = False
         super(ReadManagerPanel, self).__init__()
 
         self.setWindowTitle('Supa Read Manager')
+        self.setWindowFlags(QtCore.Qt.Window)
 
-        self.tree = QtWidgets.QTreeWidget(self)
-        self.tree.setSortingEnabled(True)
-        self.tree.setSelectionMode(self.tree.ExtendedSelection)
-        self.tree.setHeaderLabels(('Read Name', 'Image', 'Version', 'First', 'Last', 'Path'))
-        self.tree.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
-        self.tree.customContextMenuRequested.connect(self._on_item_context_menu)
-        self.tree.itemDoubleClicked.connect(self._on_dble_click)
+        self.tree = TreeWidget()
+        self.tree_init()
 
-        menu_bar = QtWidgets.QMenuBar(self)
-        a = menu_bar.addAction('Refresh')
-        a.triggered.connect(self.refresh)
-        a = menu_bar.addAction('Add Sequence')
-        a.triggered.connect(self.add_sequence)
+        self.menu_bar = QtWidgets.QMenuBar(self)
+        self.toolbar = QtWidgets.QToolBar()
+        self.menu_toolbar_init()
 
         lo = QtWidgets.QVBoxLayout()
-        lo.setMenuBar(menu_bar)
+        lo.setMenuBar(self.menu_bar)
+        lo.addWidget(self.toolbar)
         lo.addWidget(self.tree)
         self.setLayout(lo)
 
@@ -183,57 +500,78 @@ class ReadManagerPanel(QtWidgets.QWidget):
 
         self.refresh()
 
+    def menu_toolbar_init(self):
+        base_path = os.path.dirname(__file__)
+
+        icon_refresh = QtGui.QIcon(get_icon(('icons.gui', 'refresh'), self))
+        add_sequence = QtGui.QIcon(get_icon(('icons.gui', 'add_sequence'), self))
+
+        menu_reload = self.menu_bar.addMenu("Reload")
+        a = menu_reload.addAction('Reload selection')
+        a.triggered.connect(self.reload)
+        a = menu_reload.addAction('Reload all')
+        a.triggered.connect(self.reload_all)
+
+        menu_localize = self.menu_bar.addMenu("Localize")
+        a = menu_localize.addAction('Update localization for selection')
+        a.triggered.connect(self.localize_selected)
+        a = menu_localize.addAction('Update localization for all')
+        a.triggered.connect(self.localize_all)
+
+        action_refresh = QtWidgets.QAction(icon_refresh, "Refresh", self.toolbar)
+        action_refresh.triggered.connect(self.refresh)
+        self.toolbar.addAction(action_refresh)
+
+        action_addseq = QtWidgets.QAction(add_sequence, "Add Sequence", self.toolbar)
+        action_addseq.triggered.connect(self.add_sequence)
+        self.toolbar.addAction(action_addseq)
+
+        self.toolbar.setFixedHeight(28)
+
+    def tree_init(self):
+        self.tree.setItemDelegate(Delegate(self.tree))
+        self.tree.setSortingEnabled(True)
+        self.tree.setSelectionMode(self.tree.ExtendedSelection)
+
+        self.tree.viewport().installEventFilter(self)
+        self.tree.column_name_label = 'Read Name'
+        self.tree.column_first_label = 'First Frame'
+        self.tree.column_last_label = 'Last Frame'
+        self.tree.column_static_label = 'Static Frame'
+        self.tree.column_image_label = 'Image'
+        self.tree.column_path_label = 'Path'
+        self.tree.setHeaderLabels((self.tree.column_name_label, 'Version', self.tree.column_first_label,
+                                   self.tree.column_last_label, 'Localize policy', self.tree.column_static_label,
+                                   'On Missing', self.tree.column_image_label, self.tree.column_path_label))
+        self.tree.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self._on_item_context_menu)
+        self.tree.itemDoubleClicked.connect(self._on_dble_click)
+        self.tree.itemClicked.connect(self._on_click)
+        self.tree.itemChanged.connect(self._on_change)
+        self.tree.on_combo_change.connect(self.update_combo)
+        self.tree.itemSelectionChanged.connect(self.set_style)
+        self.tree.header().setMinimumSectionSize(50)
+
     def closeEvent(self, e):
         global _THE_PANEL
         _THE_PANEL = None
         return super(ReadManagerPanel, self).closeEvent(e)
 
-    def _on_dble_click(self, item, column):
-        if 1 or column == 0: # node name
-            item.select_node()
-
-    def _on_item_context_menu(self, pos):
-        items = self.tree.selectedItems()
-        m = QtWidgets.QMenu(self)
-        if len(items)>1:
-            m.addAction('Set Version...', lambda il=items: self._on_change_items_version(il))
-            m.addAction('Paste Range %s->%s'%self._range_clipboard, lambda il=items: self._on_past_range(il))
-            m.addAction('Set Default Range', lambda il=items: self._on_set_default_range(il))
-            m.addAction('Duplicate', lambda il=items: self._on_duplicate_items(il))
-            m.addAction('Auto Rename', lambda il=items: self._on_auto_rename(il))
-            m.addSeparator()
-            m.addAction('Check Frames', lambda il=items: self._on_check_items(il))
-            m.addAction('Fix Read', lambda il=items: self._on_fix_items(il))
-            m.addAction('Select', lambda il=items: self._on_seletct_items(il))
-            m.addSeparator()
-        elif items:
-            m.addAction('Change Path', lambda i=items[0]: self._on_edit_item_path(i))
-            m.addSeparator()
-            for (version, path) in items[0].list_versions_paths():
-                a = m.addAction(version)
-                a.triggered.connect(lambda b, i=items[0], p=path: self._set_item_path(i, p))
-            m.addSeparator()
-            m.addAction('Copy Range', lambda i=items[0]: self._on_copy_range(i))
-            m.addAction('Set Default Range', lambda il=items: self._on_set_default_range(il))
-            m.addAction('Duplicate', lambda i=items[0]: self._on_duplicate_item(i))
-            m.addAction('Auto Rename', lambda il=items: self._on_auto_rename(il))
-            m.addSeparator()
-            m.addAction('Check Frames', lambda il=items: self._on_check_items(il))
-            m.addAction('Fix Read', lambda il=items: self._on_fix_items(il))
-            m.addSeparator()
-        m.addAction('Add Sequence', self.add_sequence)
-        m.addAction('Refresh List', self.refresh)
-
-        m.popup(self.tree.viewport().mapToGlobal(pos))
-
     def refresh(self):
         self.tree.clear()
-        for node in [ n for n in nuke.allNodes() if n.Class() == 'Read' ]:
+        self.nodelist = []
+        for node in nuke.allNodes("Read"):
+            self.nodelist.append(node)
+            self.tree.blockSignals(True)
             item = self._add_item(node)
             item.setSelected(node['selected'].value())
+            if bool(node['selected'].value()):
+                self.tree.selected_items = self.tree.selectedItems()
+                self.set_style()
+            self.tree.blockSignals(False)
 
-    def _add_item(self, node):
-        return ReadItem(self.tree, node)
+    def clear(self):
+        self.tree.clear()
 
     def _get_clip_path_first_last(self, clip):
         try:
@@ -280,64 +618,160 @@ class ReadManagerPanel(QtWidgets.QWidget):
             item = self._add_item(read)
             item.setSelected(True)
 
-        [ node['selected'].setValue(False) for node in nuke.selectedNodes() ]
-        [ node['selected'].setValue(True) for node in created ]
+        for node in nuke.selectedNodes():
+            node['selected'].setValue(False)
+
+        for node in created:
+            node['selected'].setValue(True)
+
         nuke.zoom(-1) # fit selection
 
-    def _on_change_items_version(self, items):
-        versions = set()
-        for item in items:
-            version_names = [ i[0].strip('[]') for i in item.list_versions_paths() ]
-            if not versions:
-                versions.update(version_names)
-            else:
-                versions.intersection_update(version_names)
+    def _add_item(self, node):
+        return ReadItem(self.tree, node)
 
-        m = QtWidgets.QMenu(self)
-        for v in versions:
-            m.addAction(v, lambda _v=v, il=items: self._set_items_version(il, _v))
-
-        m.popup(QtGui.QCursor.pos())
+    def _edit_item(self, item, column, content):
+        header = self.tree.headerItem()
+        if header.text(column) == self.tree.column_name_label:
+            item.set_node_name(content)
+        if header.text(column) == self.tree.column_first_label:
+            item.set_first(content)
+        if header.text(column) == self.tree.column_last_label:
+            item.set_last(content)
+        if header.text(column) == self.tree.column_static_label:
+            item.set_static_frame(content)
 
     def _set_items_version(self, items, version):
         for item in items:
             item.set_version(version)
 
-    def _on_duplicate_item(self, item):
-        new_node = item.duplicate()
-        new_item = self._add_item(new_node)
-        new_item.select_node(clear_selection=False, fit_view=False, show_properties=False)
+    def _set_item_path(self, item, path):
+        item.set_path(path)
 
-        item.setSelected(item.node['selected'].value())
-        new_item.setSelected(new_item.node['selected'].value())
-
-    def _on_duplicate_items(self, items):
-        self.tree.selectionModel().clearSelection()
-        [ node['selected'].setValue(False) for node in nuke.selectedNodes() ]
+    def reload(self):
+        items = self.tree.selectedItems()
         for item in items:
-            self._on_duplicate_item(item)
-        nuke.zoom(-1)
+            item.node.knob("reload").execute()
+
+    def reload_all(self):
+        for node in self.nodelist:
+            node.knob("reload").execute()
+
+    def localize_selected(self):
+        items = self.tree.selectedItems()
+        for item in items:
+            item.node.knob('updateLocalization').execute()
+
+    def localize_all(self):
+        for node in self.nodelist:
+            node.knob('updateLocalization').execute()
+
+    def set_valid(self, items):
+        for item in items:
+            versions = item.list_versions()
+            if 'VALID' in versions:
+                item.set_item('VALID')
+
+    def set_valid_all(self):
+        for count in range(1,self.tree.topLevelItemCount()):
+            item = self.tree.topLevelItem(count)
+            versions = item.list_versions()
+            if 'VALID' in versions:
+                item.set_item('VALID')
+
+    def set_editable(self, editable=True):
+        if editable:
+            self.tree.setEditTriggers(QtWidgets.QAbstractItemView.AllEditTriggers)
+        else:
+            self.tree.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
+
+    def set_style(self):
+        selected_item = self.tree.selectedItems()
+        for index in range(0, self.tree.topLevelItemCount()):
+            item = self.tree.topLevelItem(index)
+            if item in selected_item:
+                default = False
+            else:
+                default = True
+            if item.version_cmb:
+                item.version_cmb.set_background(default)
+            item.localize_cmb.set_background(default)
+            item.missing_cmb.set_background(default)
+
+    def update_combo(self, combo_type, items, sender_value):
+        for item in items:
+            if combo_type == "localize":
+                item.set_localization_policy(sender_value)
+                item.setSelected(True)
+            if combo_type == "version":
+                item.set_item(sender_value)
+            if combo_type == "missing":
+                item.set_on_missing_frame(sender_value)
+        self.tree.selected_items = self.tree.selectedItems()
+
+    def _on_change(self, item, column):
+        header = self.tree.headerItem()
+        items = self.tree.selectedItems()
+        for item_inc in items:
+            self._edit_item(item_inc, column, item.text(column))
+
+    def _on_dble_click(self, item, column):
+        header = self.tree.headerItem()
+        if (header.text(column) == self.tree.column_first_label)\
+                or (header.text(column) == self.tree.column_last_label)\
+                or (header.text(column) == self.tree.column_name_label)\
+                or (header.text(column) == self.tree.column_static_label):
+            self._double_clicked = True
+            self.set_editable(True)
+            self.tree.editItem(item, column)
+            self.set_editable(False)
+        else:
+            self.set_editable(False)
+
+    def _on_click(self, item, column):
+        item.select_node(clear_selection = True, fit_view = False, show_properties = False)
+
+    def _on_item_context_menu(self, pos):
+        items = self.tree.selectedItems()
+        m = QtWidgets.QMenu(self)
+        m.addAction('Change selection versions to \'VALID\'', lambda il=items: self.set_valid(il))
+        m.addAction('Change all versions to \'VALID\'', self.set_valid_all)
+        m.addSeparator()
+        m.addAction('Reload all', self.reload_all)
+        m.addAction('Reload selected', self.reload)
+        m.addSeparator()
+        m.addAction('Update localization for selection', self.localize_selected)
+        m.addAction('Update localization for all', self.localize_all)
+        m.addSeparator()
+        if len(items) > 1:
+            m.addAction('Paste Range %s->%s'%self._range_clipboard, lambda il=items: self._on_past_range(il))
+            m.addAction('Set Default Range', lambda il=items: self._on_set_default_range(il))
+            m.addSeparator()
+            m.addAction('Check Frames', lambda il=items: self._on_check_items(il))
+            m.addAction('Fix Read', lambda il=items: self._on_fix_items(il))
+            m.addAction('Select', lambda il=items: self._on_seletct_items(il))
+            m.addSeparator()
+        elif items:
+            m.addAction('Change Path', lambda i=items[0]: self._on_edit_item_path(i))
+            m.addSeparator()
+            m.addAction('Copy Range', lambda i=items[0]: self._on_copy_range(i))
+            m.addAction('Set Default Range', lambda il=items: self._on_set_default_range(il))
+            m.addSeparator()
+            m.addAction('Check Frames', lambda il=items: self._on_check_items(il))
+            m.addAction('Fix Read', lambda il=items: self._on_fix_items(il))
+            m.addSeparator()
+        m.addAction('Add Sequence', self.add_sequence)
+        m.addAction('Refresh List', self.refresh)
+
+        m.popup(self.tree.viewport().mapToGlobal(pos))
 
     def _on_edit_item_path(self, item):
-        default_path = item.path()
+        default_path = item.get_path()
         clip = nuke.getClipname('Change Sequence', '*', default_path, multiple=False)
         if clip is None:
             return
         path, first, last = self._get_clip_path_first_last(clip)
         item.set_path(path)
         item.set_range(first, last)
-
-    def _set_item_path(self, item, path):
-        item.set_path(path)
-
-    def _on_auto_rename(self, items):
-        names = []
-        for item in items:
-            names.append(item.auto_rename())
-        commun = os.path.commonprefix(names)
-        commun = commun.rsplit('_', 1)[0]+'_'
-        for item in items:
-            item.shorten_name(commun)
 
     def _on_seletct_items(self, items):
         [ n['selected'].setValue(False) for n in nuke.selectedNodes() ]
@@ -346,14 +780,14 @@ class ReadManagerPanel(QtWidgets.QWidget):
         nuke.zoom(-1)
 
     def _on_check_items(self, items):
-        read_check.check_reads([ item.node for item in items ])
+        read_check.check_reads([item.node for item in items])
 
     def _on_fix_items(self, items):
         for item in items:
             item.fix()
 
     def _on_copy_range(self, item):
-        self._range_clipboard = item.first(), item.last()
+        self._range_clipboard = item.get_first(), item.get_last()
 
     def _on_past_range(self, items):
         for item in items:
@@ -366,17 +800,10 @@ class ReadManagerPanel(QtWidgets.QWidget):
             item.set_range(first, last)
 
 
-def _create_panel(parent):
-    w = ReadManagerPanel()
-    return w
-
-
 def show_panel():
-
-    global _THE_PANEL
-
-    if _THE_PANEL is None:
-        _THE_PANEL = _create_panel(QtWidgets.QApplication.activeWindow())
-
-    _THE_PANEL.show()
-    _THE_PANEL.raise_()
+    pane = nuke.getPaneFor("example.test.panel")
+    panels.registerWidgetAsPanel(
+        "__import__('smks_studio.flow.common.dcc_scripts.nuke.read_manager', {}, {}, ['read_manager']).ReadManagerPanel",
+        'Supa Read Manager',
+        "example.test.panel", True
+    ).addToPane(pane)

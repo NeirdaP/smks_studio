@@ -15,7 +15,8 @@ from kabaret.app._actor import Actor
 from kabaret.app.actors.flow.actor import Flow, FlowCmds, Cmd
 from kabaret.app.actors.flow.actor import ProjectRoot
 from kabaret.app.actors.flow.generic_home_flow import AbstractHomeRoot
-from kabaret.app.actors.flow.generic_home_flow import ProjectsMap, CreateProjectAction, ProjectStatusChoiceValue
+from kabaret.app.actors.flow.generic_home_flow import ProjectsMap, CreateProjectAction, \
+    ProjectStatusChoiceValue
 from kabaret.app.actors.flow.utils import import_object
 from kabaret.flow import MemoryValueStore
 from kabaret.flow.object import Root
@@ -23,6 +24,9 @@ from kabaret.flow_button_pages import button_home
 from kabaret.flow_button_pages.button_home import HomeSettings
 from six import text_type as unicode
 
+from smks_studio.flow.common.dispatcher.submit import WidthValue, FrameRateValue, HeightValue
+from smks_studio.flow.common.settings.image import ImageSettings
+from smks_studio.gui.progress_bar import SmksProgressBar
 from .user import Users, User
 
 
@@ -318,9 +322,9 @@ class Get_Object_UI(Cmd):
         parent = o._mng.parent
         root = o.root()
         if (
-            parent is None                          # means o is a Root
-            or parent is root                       # means o is a Project
-            or isinstance(parent, flow.MAP_TYPES)   # means o is a Mapped Item
+                parent is None  # means o is a Root
+                or parent is root  # means o is a Project
+                or isinstance(parent, flow.MAP_TYPES)  # means o is a Mapped Item
         ):
             # Those object have no parent relation
             # so there is no default ui values:
@@ -561,11 +565,13 @@ class CreateBurrowProjectAction(CreateProjectAction):
     It can also init Kitsu and Versa
     """
     _parent = flow.Parent()
+    _action = flow.Parent(2)
 
-    project_type = flow.Param('smks_studio.flow.burrow.project.BurrowProject').ui(
-        editable=False, tooltip="The Project type, it define the workflow and the relations hierarchy"
+    project_type = flow.SessionParam('smks_studio.flow.burrow.project.BurrowProject').ui(
+        editable=False,
+        tooltip="The Project type, it define the workflow and the relations hierarchy"
     )
-    projects_store = flow.Param("M:/KABARET_PROJECTS").ui(
+    projects_store = flow.SessionParam("M:/KABARET_PROJECTS").ui(
         tooltip="The root folder where projects are stored"
     )
     initialize_project = flow.BoolParam(True).ui(
@@ -575,6 +581,30 @@ class CreateBurrowProjectAction(CreateProjectAction):
     initialize_kitsu = flow.BoolParam(True).ui(
         tooltip="Create the kitsu project and configure it "
                 "from the \"Template3D\" project"
+    )
+
+    maya_version = flow.SessionParam("2022").ui(
+        tooltip="Define the Maya version"
+    )
+
+    nuke_version = flow.SessionParam("13.2v1").ui(
+        tooltip="Define the Nuke version"
+    )
+
+    width = flow.SessionParam("1920").ui(
+        tooltip="Film resolution by default"
+    )
+
+    height = flow.SessionParam("1080").ui(
+        tooltip="Film resolution by default"
+    )
+
+    frame_rate = flow.SessionParam("25").ui(
+        tooltip="Film fps by default"
+    )
+
+    thumbnail = flow.Param('', ThumbnailValue).ui(
+        tooltip="Define the thumbnail project path"
     )
 
     CANCEL, OK = "Cancel", "Create !"
@@ -591,10 +621,37 @@ class CreateBurrowProjectAction(CreateProjectAction):
         return flow.get_project_root(self.project_name.get()).project()
 
     def _init_process(self, project):
+        # Initialize with the values given by the user
+        logger = logging.getLogger("kabaret.smks_studio.project")
+        logger.info("Initialize project\nprogress:35")
+        # update_progress("kabaret.smks_studio.project", 35, "Initialize project\nprogress:35")
+        project.store.set(self.projects_store.get())
         if self.initialize_project.get():
             project.initialize_project()
         if self.initialize_kitsu.get():
             project.admin.production_tracker.init_default_kitsu_project()
+        env_maya = project.get_environment('Maya')
+        env_maya.version.set(self.maya_version.get())
+        env_nuke = project.get_environment('Nuke')
+        env_nuke.version.set(self.nuke_version.get())
+        project.get_settings().image.frame_rate.set(self.frame_rate.get())
+        project.get_settings().image.width.set(self.width.get())
+        project.get_settings().image.height.set(self.height.get())
+        project.admin.home_settings.thumbnail.set(self.thumbnail.get())
+        project.unit_test()
+        logger.info("End of initialization\nprogress:100")
+        # Define the user as project user
+        try:
+            project_name = project.name()
+            current_user = self.root().flow_actor.current_user().info()
+            self.root().flow_actor.assign_user_project(current_user['name'], project_name)
+
+            project_setting = self._action.Home.projects_settings.get_project_settings(project_name)
+            project_setting.thumbnail.set(self.thumbnail.get())
+        except AttributeError:
+            import traceback
+            traceback.print_exc()
+            return False
 
     def get_buttons(self):
         self.message.set("Create a new Project of type \"Burrow\"")
@@ -604,15 +661,16 @@ class CreateBurrowProjectAction(CreateProjectAction):
         if button == self.CANCEL:
             return
 
+        logger = logging.getLogger("kabaret.smks_studio.project")
         flow_actor = self.root().flow_actor
         flow_actor.create_project(
             self.project_name.get(),
             self.project_type.get()
         )
-        self._projects.touch()
+        logger.info("Creation project\nprogress:15")
 
+        self._projects.touch()
         project = self.get_new_project()
-        project.store.set(self.projects_store.get())
         self._thread = threading.Thread(target=self._init_process, args=[project])
         self._thread.start()
 
@@ -730,7 +788,8 @@ class SwitchDisplayAction(flow.Action):
         from smks_kabaret.flow.user import UserType
 
         current_user = self.root().flow_actor.current_user()
-        return UserType.get_level_of(current_user.type.get()) >= UserType.get_level_of(UserType.PROD)
+        return UserType.get_level_of(current_user.type.get()) >= UserType.get_level_of(
+            UserType.PROD)
 
     def needs_dialog(self):
         return False
@@ -749,7 +808,8 @@ class GoToUsersAction(flow.Action):
         from smks_kabaret.flow.user import UserType
 
         current_user = self.root().flow_actor.current_user()
-        return UserType.get_level_of(current_user.type.get()) >= UserType.get_level_of(UserType.PROD)
+        return UserType.get_level_of(current_user.type.get()) >= UserType.get_level_of(
+            UserType.PROD)
 
     def needs_dialog(self):
         return False
@@ -766,8 +826,9 @@ class SmksHome(flow.Object):
 
     back = flow.Child(flow.Action).ui(hidden=True)
     switch_display = flow.Child(SwitchDisplayAction)
-    create_burrow_project = flow.Child(CreateBurrowProjectAction)\
-        .ui(label="Create Project")   # type: CreateBurrowProjectAction
+    create_burrow_project = flow.Child(CreateBurrowProjectAction) \
+        .ui(label="Create Project")  # type: CreateBurrowProjectAction
+    # progress_bar = flow.Child(SmksProgressBar())
     go_to_users = flow.Child(GoToUsersAction).ui(label="Users")
     go_to_workspace = flow.Child(GoToCurrentUser)
 
@@ -968,13 +1029,20 @@ class SmksFlow(Flow):
             'ProjectSettings', project_name, current_settings
         )
 
-
-    def remove_project(self, project_name):
+    def remove_project(self, project_name, clean_db=False):
         """
         remove the project from projects list from the redis database
         """
         if not self.has_project(project_name):
             raise ValueError("There is no project named \"%r\"" % project_name)
+
+        if clean_db:
+            project = self.get_project_root(project_name, reload_first=False).project()
+            try:
+                project._destroy()
+            except AttributeError:
+                import traceback
+                traceback.print_exc()
 
         self._project_list_value_store.del_hash_key(
             'ProjectsType', project_name
@@ -1109,7 +1177,8 @@ class SmksFlow(Flow):
             pass
         project_type_name = self.get_project_qualified_type_name(project_name)
         try:
-            ProjectType = import_object(project_type_name, reload_modules=reload_first, clear_linecache=reload_first)
+            ProjectType = import_object(project_type_name, reload_modules=reload_first,
+                                        clear_linecache=reload_first)
         except Exception as err:
             message = 'Could not create project %r: ' \
                       'unable to load the project class %r: %s' % (
