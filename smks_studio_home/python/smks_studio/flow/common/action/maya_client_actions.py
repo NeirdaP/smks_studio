@@ -879,102 +879,6 @@ class SanityChecksAction(SmksAction):
     _task = flow.Parent(4)
 
     def __init__(self, parent, name):
-        super(SanityChecksAction, self).__init__(parent, name)
-        self.maya_window = None
-        self.to_check = None
-        self.set_list = None
-        self.sanity_ui = None
-        self.sanity_check_model = None
-
-    def reset(self):
-        self.set_list.delete_all_list()
-        self.sanity_ui.reset()
-
-    def check(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        with utils.not_undoable():
-            self.sanity_ui.check()
-
-    def result_per_status(self):
-        """
-        TODO: move this method into Sanity Checks classes
-        :return: dict of sanity check results grouped by logging levels
-        """
-        from qtpy import QtCore
-
-        result = dict({
-            logging.NOTSET: [], logging.DEBUG: [], logging.INFO: [],
-            logging.WARNING: [], logging.CRITICAL: []
-        })
-        for check_item, function_call in self.sanity_ui.checkbox_actor.items():
-            name = check_item.text(0)
-            if check_item.checkState(0) != QtCore.Qt.Checked or not check_item.return_log:
-                status = logging.NOTSET
-                log = ""
-            else:
-                log = check_item.return_log
-                if check_item.return_log.startswith("Valid"):
-                    status = logging.INFO
-                elif check_item.return_log.startswith("Warning"):
-                    status = logging.WARNING
-                elif check_item.return_log.startswith("Blocking"):
-                    status = logging.CRITICAL
-                else:
-                    status = logging.NOTSET
-            if status != logging.NOTSET:
-                result[status].append((name, log))
-        return result
-
-    def _update_flow_data(self):
-        self._result = self.result_per_status()  # type: dict
-        if not self._result:
-            return
-        self._result["timestamp"] = time.time()
-        self._context.get_work().set_sanity_result(self._result)
-
-    def run(self, button):
-        from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
-        from smks_studio.flow.burrow.sanity_check.sanity_check_model \
-            import SanityCheckModel, SetList
-        from smks_studio.flow.burrow.sanity_check import sanity_check_view as SCView
-
-        sanity_checks = self._work.get_sanity_checks()
-
-        self.maya_window = find_main_window()
-        self.to_check = SCModel.filtered_check_list(sanity_checks)
-        self.set_list = SCModel.SetList(self._work.mandatory_sets(),
-                                        self._work.optional_sets(),
-                                        self._work.root_group(),
-                                        self._task.inputs.mapped_items(),
-                                        self._work.get_task().name())
-
-        self.sanity_ui = SCView.SanityUI(self.to_check, self.set_list, self.maya_window)
-
-        # TODO: do refacto with sanity V2
-        self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
-        self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
-        self.sanity_ui.run_checks.clicked.connect(self.check)
-        self.sanity_ui.reset_checks.clicked.connect(self.reset)
-        self.sanity_ui.check_ended.connect(self._update_flow_data)
-
-
-        # self.sanity_ui = SCView.SanityUI(self.to_check, self.set_list, self.maya_window)
-        # self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
-        # self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
-        # self.sanity_ui.run_checks.clicked.connect(self.check)
-        # self.sanity_ui.reset_checks.clicked.connect(self.reset)
-        #
-        # self.sanity_ui.refresh_log()
-        # self.sanity_ui.show()
-
-
-class SanityCheckV2(SmksAction):
-    ICON = "report"
-    _context = flow.Parent()
-    _work = flow.Parent(2)
-    _task = flow.Parent(4)
-
-    def __init__(self, parent, name):
         super().__init__(parent, name)
         self.sanity_ui = None
         self.sanity_check_model = None
@@ -988,6 +892,10 @@ class SanityCheckV2(SmksAction):
         self.sanity_check_model.load(sanity_check_datas)
         self.sanity_ui = MainWindow(self.sanity_check_model)
         self.sanity_ui.show(dockable=True)
+        self.sanity_ui.signal.connect(self._on_clicked)
+
+    def _on_clicked(self):
+        print("toto")
 
 
 class ShapeRenamer(SmksAction):
@@ -1078,45 +986,6 @@ class AnimShaderMaker(SmksAction):
 
         import anim_shader_maker_V03
         anim_shader_maker_V03.anim_shader_maker()
-
-
-class SanityChecksShadingAction(SmksAction):
-    ICON = "safety_helmet"
-    _context = flow.Parent()
-
-    def run(self, button):
-        from smks_studio.flow.common.action import sanity_checks_shading as SCS
-
-        SCS.sanity_checks_shading_V01()
-
-
-class SanityChecksRigAction(SmksAction):
-    ICON = "safety_helmet"
-    _context = flow.Parent()
-
-    def run(self, button):
-        from smks_studio.flow.common.action import sanity_checks_rig as SCR
-
-        SCR.sanity_checks_rig()
-
-
-class SanityChecksFacialAction(SmksAction):
-    ICON = "safety_helmet"
-    _context = flow.Parent()
-
-    def run(self, button):
-        from smks_studio.flow.common.action import sanity_checks_facial as SCF
-
-        SCF.sanity_checks_facial()
-
-
-class SanityChecksModAction(SmksAction):
-    _context = flow.Parent()
-
-    def run(self, button):
-        from smks_studio.flow.common.action import sanity_checks_modeling as SCM
-
-        SCM.sanity_checks_modeling_V03()
 
 
 class UpdateInputsAction(SmksAction):
@@ -1313,6 +1182,7 @@ class MayaCheckAndPublish(SmksAction):
         self._validate_btn = None  # type: "None|QtWidgets.QPushButton"
         self._force_btn = None  # type: "None|QtWidgets.QPushButton"
         self._result = dict()
+        self.sanity_check_model = None
 
     def _save_before_publish(self):
         from qtpy import QtCore
@@ -1461,40 +1331,28 @@ class MayaCheckAndPublish(SmksAction):
             self._force_btn.setVisible(False)
 
     def run_sanity_check(self):
+        from kabaret.app import resources
         from qtpy import QtWidgets, QtGui, QtCore
         from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
-        from smks_studio.flow.common.action import sanity_check_model
-        from smks_studio.flow.common.action import sanity_check_view
-        from smks_studio.flow.common.action.sanity_check_view import UIColors
+        from smks_studio.flow.burrow.sanity_check.view.main_window import MainWindow
 
-        from kabaret.app import resources
+        self.sanity_ui = MainWindow(self.sanity_check_model)
+        self.sanity_ui.show(dockable=True)
 
-        work = self._context._work
-        task = work.get_task()
-
-        to_check = sanity_check_model.filtered_check_list(work.get_sanity_checks())
-        set_list = sanity_check_model.SetList(
-            work.mandatory_sets(),
-            work.optional_sets(),
-            work.root_group(),
-            task.inputs.mapped_items(),
-            work.get_task().name()
+        self._validate_btn = self.sanity_ui.add_extra_button(
+            self.VALIDATE_TEXT, callback=self._run_publish,
+            icon=resources.get("icons.flow", self.get_ui_icon())
         )
-
-        self._result = dict()
-        self.sanity_ui = sanity_check_view.SanityUI(
-            to_check, set_list, find_main_window()
-        )
-
-        self._validate_btn = QtWidgets.QPushButton(self.VALIDATE_TEXT)
         style = self._validate_btn.style()
         icon_size = int(style.pixelMetric(style.PM_LargeIconSize) / 1.5)
-        self._validate_btn.setIcon(resources.get_icon(("icons.flow", self.get_ui_icon())))
         self._validate_btn.setIconSize(QtCore.QSize(icon_size, icon_size))
         self._validate_btn.setToolTip("Please run sanity check before publishing !")
 
-        self._force_btn = QtWidgets.QPushButton("Force Publish")
-        self._force_btn.setIcon(resources.get_icon(("icons.flow", "supa_kick")))
+        self._force_btn = self.sanity_ui.add_extra_button(
+            "Force Publish", callback=self._run_publish,
+            icon=resources.get("icons.flow", "supa_kick")
+        )
+        self._force_btn.setIcon(resources.get_icon(("icons.flow", )))
         self._force_btn.setStyleSheet(
             """
             QPushButton:!hover:!pressed {{
@@ -1520,8 +1378,6 @@ class MayaCheckAndPublish(SmksAction):
         self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
         self.sanity_ui.run_checks.clicked.connect(self.check)
         self.sanity_ui.reset_checks.clicked.connect(self.reset)
-        self._validate_btn.clicked.connect(self._run_publish)
-        self._force_btn.clicked.connect(self._run_publish)
 
         self.sanity_ui.run_checks.setStyleSheet(
             "border: 2px solid {}; font-weight: bold;".format(GREEN_BUTTON_COLOR)
@@ -1572,16 +1428,14 @@ class MayaCheckAndPublish(SmksAction):
         self.root().session().show_action_dialog(self._context.supa_save.oid())
 
     def check_and_publish(self):
-        from qtpy import QtWidgets, QtCore, QtGui
-        from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
-        from smks_studio.utils.color import (
-            GREEN_BUTTON_COLOR, GRAY_BUTTON_COLOR, ORANGE_BUTTON_COLOR
-        )
-        time.sleep(0.5)
+        from kabaret.app import resources
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model import (SanityCheckModel)
 
-        work = self._context._work
-        sanity_checks = work.get_sanity_checks()
-        if not sanity_checks:
+        sanity_check_datas = resources.get("json", "sanity_check")
+        self.sanity_check_model = SanityCheckModel(self._work, self._task)
+        self.sanity_check_model.load(sanity_check_datas)
+
+        if not self.sanity_check_model.ordered_checks:
             return self._run_publish()
 
         # run sanity check in all cases, see old commits to get confirm dialog
@@ -1618,7 +1472,6 @@ class MayaContext(SmksObject):
 
     with flow.group("Publish"):
         sanity_checks = flow.Child(SanityChecksAction)
-        sanity_checks_v2 = flow.Child(SanityCheckV2)
         check_supa_save = flow.Child(MayaCheckAndPublish).ui(label="Supa Save")
         supa_save = flow.Child(MayaSupaSaveClientAction).ui(hidden=True)  # type: SmksAction
 

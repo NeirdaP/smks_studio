@@ -4,8 +4,7 @@ from smks_kabaret.flow import SmksAction
 from smks_studio.flow.burrow.project.asset import AssetProductTask, MayaAnimActor, MayaLayoutActor, \
     MayaGPUActor
 from smks_studio.flow.burrow.work_files.maya.rig import MayaRigWork
-from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, \
-    SanityChecksFacialAction, ShapeRenamer
+from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, ShapeRenamer
 
 
 class ImportFacialMod(SmksAction):

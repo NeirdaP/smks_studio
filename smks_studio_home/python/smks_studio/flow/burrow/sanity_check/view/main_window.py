@@ -11,7 +11,7 @@ from smks_studio.flow.burrow.sanity_check.view.style import (icons,
                                                              themes)
 from smks_studio.flow.burrow.sanity_check.view import (check_view,
                                                        infos_view,
-                                                       utils)
+                                                       utils, mutual_widgets)
 
 """
 The main sanity check's window that gather all the different parts together.
@@ -30,6 +30,7 @@ class LongOperation(QtCore.QThread):
 
 class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
     TOOL_NAME = "Sanity Check"
+    signal = QtCore.Signal()
 
     def __init__(self, sanity_check_model, parent=None):
         """Main frame of the sanity check's GUI that act like the controller for view stuff.
@@ -46,6 +47,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
         self.long_operation = None
         self.progress_dialog = None
+        self._extra_buttons = []
 
         self.setObjectName(self.TOOL_NAME)
         self.setWindowTitle(self.TOOL_NAME)
@@ -73,6 +75,12 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.body_parts = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
         self.infos_view = infos_view.InfosView(self.sanity_check_model)
         self.check_view = check_view.CheckView(self, self.sanity_check_model, self.infos_view)
+
+    def add_extra_button(self, title, callback, icon=""):
+        button = mutual_widgets.ButtonModel(title=title, icon=icon)
+        self.main_layout.addWidget(button)
+        button.clicked.connect(callback)
+        return button
 
     def _build_ui(self):
         self.main_widget.setContentsMargins(0, 0, 0, 0)
@@ -126,6 +134,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                     self.long_operation.info.connect(self.progression)
 
                     self.run_all_action()
+
+            self.signal.emit()
 
     @QtCore.Slot(int)
     def progression(self, i):
@@ -201,7 +211,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         for check_object, check_item in self.check_view.tree.checks_objects.items():
             if check_item.checkState(0) == utils.WidgetStates.checked():
                 check_object.reset_result()
-                check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(check_view.UIColors.white)))
+                check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(themes.UITheme.white())))
                 self.check_view.tree.removeItemWidget(check_item, 1)
                 self.update_view()
 

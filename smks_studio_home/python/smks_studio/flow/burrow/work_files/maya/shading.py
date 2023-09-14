@@ -5,7 +5,7 @@ from kabaret import flow
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import (
-    AddToRenderActorAction, RemoveFromRenderActorAction, SanityChecksShadingAction, AddToBifrostOutputAction,
+    AddToRenderActorAction, RemoveFromRenderActorAction, AddToBifrostOutputAction,
     RemoveFromBifrostOutputAction, UpdateInputsAction, ShapeRenamer, ExportToPainterAction,
     AnimShaderMaker
 )
@@ -31,7 +31,7 @@ class MayaShadingContext(MayaRenderContext):
         update_inputs = flow.Child(UpdateInputsAction)
 
     with flow.group("Tools"):
-        sanity_checks_shading = flow.Child(SanityChecksShadingAction)
+        # sanity_checks_shading = flow.Child(SanityChecksShadingAction)
         shape_renamer = flow.Child(ShapeRenamer)
         anim_shader_maker = flow.Child(AnimShaderMaker)
 

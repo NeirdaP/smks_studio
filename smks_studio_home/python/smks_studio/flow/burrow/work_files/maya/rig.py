@@ -12,7 +12,7 @@ from smks_studio.flow.common.action.maya_client_actions import (
     RemoveFromPosingOutputAction, RemoveFromAdditionalOutput,
     AddToBakeOutputAction, RemoveFromBakeOutputAction,
     AddToGPUControllerOutputAction, RemoveFromGPUControllerOutputAction,
-    MayaWorkContext, SanityChecksRigAction, ShapeRenamer, SanityChecksAction,
+    MayaWorkContext, ShapeRenamer, SanityChecksAction,
     CreateTexturePreviewAction
 )
 
@@ -37,7 +37,7 @@ class MayaRigContext(MayaWorkContext):
         create_turn = flow.Child(CreateTurnAction)
 
     with flow.group("Tools"):
-        sanity_checks_rig = flow.Child(SanityChecksRigAction)
+        # sanity_checks_rig = flow.Child(SanityChecksRigAction)
         create_texture_previews = flow.Child(CreateTexturePreviewAction)
         shape_renamer = flow.Child(ShapeRenamer)
 

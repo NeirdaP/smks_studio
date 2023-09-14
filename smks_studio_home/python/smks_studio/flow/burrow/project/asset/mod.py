@@ -14,7 +14,7 @@ from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import (
-    AddToModOutputAction, RemoveFromModOutputAction, SanityChecksModAction,
+    AddToModOutputAction, RemoveFromModOutputAction,
     AddSubstanceOutputAction, ShapeRenamer, RemoveFromSetAction, AddToSelectionSetAction,
     ExportToPainterAction
 )
@@ -419,7 +419,7 @@ class MayaModContext(MayaWorkContext):
         create_turn = flow.Child(CreateTurnAction)
 
     with flow.group("Tools"):
-        sanity_checks_mod = flow.Child(SanityChecksModAction)
+        # sanity_checks_mod = flow.Child(SanityChecksModAction)
         shape_renamer = flow.Child(ShapeRenamer)
 
     # def get_child_relative_oid(self, relation):

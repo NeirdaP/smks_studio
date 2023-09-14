@@ -33,7 +33,8 @@ from .ingest import IngestTask
 from .shading import BlenderShadingTask, MayaShadingTask, MayaRenderActor
 from .mod import ModTask
 from .role import AssetRoleValue
-from .rig import RigTask, FacialTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
+from .rig import RigTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
+from .facial import FacialTask
 from .groom import GroomAssetTask
 from .texturing import TexturingTask
 from ..casting import Casting
