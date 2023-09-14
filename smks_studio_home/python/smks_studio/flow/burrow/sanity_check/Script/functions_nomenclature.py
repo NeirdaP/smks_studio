@@ -61,7 +61,6 @@ def homonyms_fnc(set_list):
         for items in dict_result.values():
             for item in items:
                 result.append(item)
-        print(result)
         result_log = "List of similar object name in the mandatory set :\n"
         return SanityCheckResult(State.BLOCKING, result_log, result)
 
@@ -85,7 +84,6 @@ def shapes_names_fnc(set_list):
             shape_name = obj.split("|")[-1]
 
             if set_list.task_name == "Rig" and ":" in parent_name:
-                print(parent_name)
                 break
             if shape_name != "{}Shape".format(parent_name):
                 result.append(obj)
@@ -154,8 +152,6 @@ def check_posing_output_fnc(set_list):
             node = cmds.listRelatives(selection, children=True)
             node_output = cmds.listRelatives(set_list.mandatory_sets, children=True)
             result = []
-            print(node)
-            print(node_output)
             for item in node:
                 if item in node_output:
                     result.append(item)
