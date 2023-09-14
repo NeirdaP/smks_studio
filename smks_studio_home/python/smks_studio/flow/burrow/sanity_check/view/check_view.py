@@ -80,8 +80,6 @@ class TreeModel(QtWidgets.QTreeWidget):
     def __init__(self, window, sanity_check_model, infos_view, parent=None):
         super().__init__(parent=parent)
 
-        self.setObjectName("prout")
-
         self.window = window
         self.sanity_check_model = sanity_check_model
         self.infos_view = infos_view
