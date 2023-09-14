@@ -186,11 +186,12 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.infos_view.check = check
         self.infos_view.select_all_button.setEnabled(False)
         self.infos_view.fix_selected_button.setVisible(False)
-        if len(self.infos_view.check.result.found_items) > 0:
-            self.infos_view.select_all_button.setEnabled(True)
-            if self.infos_view.check.has_a_fix():
-                self.infos_view.fix_selected_button.setVisible(True)
-                self.infos_view.fix_selected_button.setEnabled(True)
+        if self.infos_view.check:
+            if len(self.infos_view.check.result.found_items) > 0:
+                self.infos_view.select_all_button.setEnabled(True)
+                if self.infos_view.check.has_a_fix():
+                    self.infos_view.fix_selected_button.setVisible(True)
+                    self.infos_view.fix_selected_button.setEnabled(True)
 
     def update_description_category(self, category):
         self.infos_view.title.setText(category.name)
@@ -198,11 +199,12 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.display_rapport_category(category)
         self.infos_view.select_all_button.setEnabled(False)
         self.infos_view.fix_selected_button.setVisible(False)
-        if len(self.infos_view.check.result.found_items) > 0:
-            self.infos_view.select_all_button.setEnabled(True)
-            if self.infos_view.check.has_a_fix():
-                self.infos_view.fix_selected_button.setVisible(True)
-                self.infos_view.fix_selected_button.setEnabled(True)
+        if self.infos_view.check:
+            if len(self.infos_view.check.result.found_items) > 0:
+                self.infos_view.select_all_button.setEnabled(True)
+                if self.infos_view.check.has_a_fix():
+                    self.infos_view.fix_selected_button.setVisible(True)
+                    self.infos_view.fix_selected_button.setEnabled(True)
 
     def display_rapport_check(self, check_result):
         self.infos_view.rapport.clean()
