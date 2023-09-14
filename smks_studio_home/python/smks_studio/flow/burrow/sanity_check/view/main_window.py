@@ -8,7 +8,6 @@ from maya.app.general.mayaMixin import MayaQWidgetDockableMixin
 from kabaret.app import resources
 
 from smks_studio.flow.burrow.sanity_check.view.infos_view import Link
-from smks_studio.resources import gui
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 from smks_studio.flow.burrow.sanity_check.view.style import icons
 from smks_studio.flow.burrow.sanity_check.view import (check_view,
