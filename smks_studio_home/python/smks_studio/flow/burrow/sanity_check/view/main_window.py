@@ -219,8 +219,13 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
     def display_rapport_category(self, category):
         self.infos_view.rapport.clean()
         results_dict = category.get_result_dict()
+        nb_result = 0
         for name, result in results_dict.items():
             if result:
+                if nb_result == 0:
+                    category_message = QtWidgets.QLabel("Summary of checks status:")
+                    self.infos_view.rapport.layout.addWidget(category_message)
+                    nb_result = nb_result+1
                 line_widget = QtWidgets.QWidget()
                 line_layout = QtWidgets.QHBoxLayout()
                 line_layout.addWidget(Link(self.check_view.tree.selected_item, name, self))
