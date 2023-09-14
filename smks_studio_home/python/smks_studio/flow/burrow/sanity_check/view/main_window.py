@@ -201,6 +201,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         for check_object, check_item in self.check_view.tree.checks_objects.items():
             if check_item.checkState(0) == utils.WidgetStates.checked():
                 check_object.reset_result()
+                check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(check_view.UIColors.white)))
                 self.check_view.tree.removeItemWidget(check_item, 1)
                 self.update_view()
 
@@ -248,7 +249,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         results_dict = category.get_result_dict()
         nb_result = 0
         for name, result in results_dict.items():
-            if result:
+            if result.value:
                 if nb_result == 0:
                     category_message = QtWidgets.QLabel("Summary of checks status:")
                     self.infos_view.rapport.layout.addWidget(category_message)
