@@ -44,13 +44,13 @@ class CheckView(QtWidgets.QWidget):
     def _init_widgets(self):
         self.tree = TreeModel(self.window, self.sanity_check_model, self.infos_view)
 
-        self.check_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.CHECK_ALL)
-        self.uncheck_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.UNCHECK_ALL)
-        self.expand_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.EXPAND_ALL)
-        self.collapse_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.COLLAPSE_ALL)
-        self.reset_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.RESET_ALL)
+        self.check_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.check_all())
+        self.uncheck_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.uncheck_all())
+        self.expand_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.expand_all())
+        self.collapse_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.collapse_all())
+        self.reset_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.reset_all())
         self.run_all_button = mutual_widgets.ButtonModel("Run Check(s)",
-                                                         icon=icons.IconGUI.RUN_CHECK)
+                                                         icon=icons.IconGUI.run_check())
 
         self.separator_header = mutual_widgets.LineModel()
 
@@ -99,7 +99,6 @@ class TreeModel(QtWidgets.QTreeWidget):
 
         self.categories_objects = {}
         self.checks_objects = {}
-
 
         self.long_operation = None
         self.progress_dialog = None
@@ -236,7 +235,7 @@ class TreeItemWidget(QtWidgets.QWidget):
         if not self.is_hovered:
             self.item_widget = QtWidgets.QLabel()
         else:
-            self.item_widget = mutual_widgets.ButtonModel(icon=icons.IconGUI.RUN_CHECK)
+            self.item_widget = mutual_widgets.ButtonModel(icon=icons.IconGUI.run_check())
 
         self.main_layout = QtWidgets.QHBoxLayout(self)
 

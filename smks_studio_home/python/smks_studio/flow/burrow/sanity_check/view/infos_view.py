@@ -32,9 +32,9 @@ class InfosView(QtWidgets.QWidget):
         self.title = TitleModel()
         self.item_description = DescriptionModel("Select a check to see its description.")
 
-        self.select_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.SELECT_ALL)
+        self.select_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.select_all())
         self.fix_selected_button = mutual_widgets.ButtonModel("Fix Selected",
-                                                              icon=icons.IconGUI.CHECK_VALID)
+                                                              icon=icons.IconGUI.check_valid())
         self.select_all_button.setEnabled(False)
         self.fix_selected_button.setEnabled(False)
         self.fix_selected_button.setVisible(False)
