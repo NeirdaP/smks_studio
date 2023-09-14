@@ -32,6 +32,12 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
     TOOL_NAME = "Sanity Check"
 
     def __init__(self, sanity_check_model, parent=None):
+        """Main frame of the sanity check's GUI that act like the controller for view stuff.
+
+        :param sanity_check_model: Model that contain all the information about
+            check and category objects
+        :param parent: Parent of the widget
+        """
         self.delete_workspace_control(self.TOOL_NAME + "WorkspaceControl")
 
         super().__init__(parent=parent)
@@ -52,6 +58,10 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     @classmethod
     def delete_workspace_control(cls, control):
+        """Detect if any previous instance of the program exists and kills it.
+
+        :param control: ID of the program
+        """
         if cmds.workspaceControl(control, q=True, exists=True):
             cmds.workspaceControl(control, e=True, close=True)
             cmds.deleteUI(control, control=True)
@@ -168,6 +178,10 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.update_view()
 
     def display_solo_run(self, event):
+        """Display the run check button for solo check run interaction (CURRENTLY UNUSED).
+
+        :param event: Recorded event
+        """
         if self.check_view.tree.hovered_item:
             self.check_view.tree.hovered_item.setText(1, "")
 

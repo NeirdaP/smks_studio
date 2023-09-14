@@ -13,6 +13,14 @@ Display the check tree to run and all the check's interactions (selection, run, 
 class CheckView(QtWidgets.QWidget):
 
     def __init__(self, window, sanity_check_model, infos_view, parent=None):
+        """GUI part devoted to category > check tree display and all its interactions.
+
+        :param window: The main window of the program
+        :param sanity_check_model: Model that contain all the information about
+            check and category objects
+        :param infos_view: GUI part devoted to check and category information display
+        :param parent: Parent of the widget
+        """
         super().__init__(parent=parent)
 
         self.window = window
@@ -78,6 +86,14 @@ class CheckView(QtWidgets.QWidget):
 class TreeModel(QtWidgets.QTreeWidget):
 
     def __init__(self, window, sanity_check_model, infos_view, parent=None):
+        """Widget that contain the category > check tree and feed the Check View part.
+
+        :param window: The main window of the program
+        :param sanity_check_model: Model that contain all the information about
+            check and category objects
+        :param infos_view: GUI part devoted to check and category information display
+        :param parent: Parent of the widget
+        """
         super().__init__(parent=parent)
 
         self.window = window
@@ -101,6 +117,10 @@ class TreeModel(QtWidgets.QTreeWidget):
         self.currentItemChanged.connect(self.update_view)
 
     def get_hovered_item(self, cursor_position):
+        """Get the current mouse hovered item of the widget (CURRENTLY UNUSED).
+
+        :param cursor_position: The current position of the cursor
+        """
         return self.itemFromIndex(self.indexAt(cursor_position))
 
     # def mouseMoveEvent(self, event):
@@ -211,6 +231,12 @@ class TreeModel(QtWidgets.QTreeWidget):
 class TreeItemWidget(QtWidgets.QWidget):
 
     def __init__(self, is_hovered, parent=None):
+        """Widget that display either a check's status icon or a run solo button.
+        The run solo button is currently unused.
+
+        :param is_hovered: Determine if the widget is mouse hovered
+        :type is_hovered: bool
+        """
         super().__init__(parent=parent)
 
         self.is_hovered = is_hovered
