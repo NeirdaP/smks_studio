@@ -29,7 +29,7 @@ class InputSpaceChoice(flow.values.ChoiceValue):
 
     @classmethod
     def default(cls):
-        return "Utility - sRGB - Texture"
+        return "Output - sRGB"
 
     @classmethod
     def default_for_exr(cls):
@@ -62,6 +62,9 @@ class InputSpaceChoice(flow.values.ChoiceValue):
             "Utility - XYZ - D60",
             "Utility - sRGB - Texture",
             "Utility - Raw",
+            "Output - Rec.2020",
+            "Output - Rec.709",
+            "Output - sRGB",
         ]
 
 

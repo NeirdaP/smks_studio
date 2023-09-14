@@ -289,6 +289,9 @@ class MayaAnimBlastProduct(MayaProduct):
     def get_make_product_job_type(self, for_source):
         return MakeBlastProductJob
 
+    def get_color_space(self):
+        return "sRGB"
+
     def _injection_provider(self, slot_name, default_type):
         if default_type is Versionable:
             return ReviewableFolder

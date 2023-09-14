@@ -864,7 +864,7 @@ def delete_others(to_keep, messager=None):
     messager = messager or print_message
 
     to_keep = set(
-        cmds.ls(to_keep, l=True) +
+        cmds.ls(to_keep, l=True) or [] +
         cmds.listRelatives(to_keep, shapes=True, f=True) or [] +
         cmds.listConnections(to_keep, d=True, s=False) or []
     )

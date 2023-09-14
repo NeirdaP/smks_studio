@@ -3,6 +3,7 @@ from __future__ import absolute_import
 import os
 
 import kabaret.flow as flow
+from kabaret import flow
 
 import smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager
 from smks_kabaret.flow import SmksAction, SmksObject
@@ -878,15 +879,82 @@ class SanityChecksAction(SmksAction):
 class ShapeRenamer(SmksAction):
     ICON = "shaper"
 
+    def get_buttons(self):
+        self.message.set("You are about to rename some shapes")
+
     def run(self, button):
-        import sys
-        script_path = "T:/TOOLZ/SCRIPT/Maya/MAYA_2022/shapes_renamer/_script/"
-        sys.path.append(script_path)
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        if button == self.CANCEL:
+            return
 
-        import shapes_renamer_V01
-        shapes_renamer_V01.shapes_renamer()
+        renamed_shapes = self.rename_shapes()
 
+        maya_utils.cmds.select(d=True)
 
+        if len(renamed_shapes) > 0:
+
+            maya_utils.cmds.confirmDialog(
+                title='Shapes Renamer',
+                message="List of Renamed shapes : \n" + '\n'.join(renamed_shapes),
+                button=['Ok'],
+                defaultButton='Ok'
+            )
+        else:
+            maya_utils.cmds.confirmDialog(
+                title='Shapes Renamer',
+                message="Nothing To rename",
+                button=['Ok'],
+                defaultButton='Ok'
+            )
+
+    @staticmethod
+    def rename_shapes():
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        renamed_shapes = []
+        maya_utils.cmds.select(hi=True)
+        selection = maya_utils.cmds.ls(sl=True)
+
+        if not selection:
+            return []
+
+        for sel in selection:
+            if maya_utils.cmds.objExists(sel):
+                if maya_utils.cmds.nodeType(sel) == "mesh":
+                    print("{} is a Mesh".format(sel))
+                    # if it's a mesh, detect parents for name
+                    parents = maya_utils.cmds.listRelatives(sel, p=True, c=False)
+                    if not parents:
+                        continue
+
+                    if (parents[0] + "Shape") != sel:
+                        # name is different, rename it !
+                        maya_utils.cmds.rename(sel, parents[0] + "Shape")
+                        renamed_shapes.append(sel + "  ---->  " + parents[0] + "Shape")
+
+                elif maya_utils.cmds.nodeType(sel) == 'transform':
+                    print(sel + " is a Transform")
+                    # if it's a Transform, detect shapes for renamed
+                    children = maya_utils.cmds.listRelatives(sel, p=False, c=True, type="shape")
+                    if not children:
+                        continue
+                    for i, shape in enumerate(children, 1):
+                        if not maya_utils.cmds.nodeType(shape) == "mesh":
+                            continue
+                        name = sel + "ShapeOrig"
+                        try:
+                            intermediate = maya_utils.cmds.getAttr(
+                                shape + '.intermediateObject'
+                            )
+                        except ValueError:
+                            pass
+                        else:
+                            if not intermediate:
+                                name = sel + "Shape"
+                        maya_utils.cmds.rename(shape, name)
+                        renamed_shapes.append(shape + "  ---->  " + name + "")
+
+        return renamed_shapes
 class AnimShaderMaker(SmksAction):
 
     def run(self, button):
@@ -1724,3 +1792,58 @@ class ShowPlayBlastManager(flow.Action):
                                        )
 
         playblast_gui.show()
+
+
+class CreateTexturePreviewAction(SmksAction):
+    """
+    #-----------------------------------------------------------------------
+    Updates:
+        V01 - only working for animation scene
+        V02 - detect the type of task scene
+    #-----------------------------------------------------------------------
+    """
+    work = flow.Parent(2)
+    ICON = "image"
+
+    def run(self, button):
+        import logging
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.shot.anim import AnimTask
+        from smks_studio.flow.burrow.project.asset.rig import RigTask
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
+
+        task = self.work.get_task()
+        count = 0
+
+        if type(task) is AnimTask:
+            # Detect all ref
+            list_references = maya_utils.cmds.ls(type="reference")
+            for reference in list_references:
+                if "RN" not in reference:
+                    continue
+                try:
+                    ref_filename = maya_utils.cmds.referenceQuery(reference, filename=True)
+                except Exception:
+                    continue
+                if ref_filename is not None:
+                    if "_CH_" not in ref_filename:
+                        continue
+                    list_reference_nodes = maya_utils.cmds.referenceQuery(reference, nodes=True)
+                    for ref_node in list_reference_nodes:
+                        try:
+                            if maya_utils.cmds.nodeType(ref_node) == "file":
+                                maya_utils.cmds.setAttr(ref_node + ".uvTileProxyQuality", 1)
+                                maya_utils.cmds.ogs(regenerateUVTilePreview=ref_node)
+                                count += 1
+                        except Exception:
+                            pass
+
+        elif type(task) is RigTask or type(task) is MayaShadingTask:
+            list_files = maya_utils.cmds.ls(type="file")
+            for file in list_files:
+                maya_utils.cmds.setAttr(file + ".uvTileProxyQuality", 1)
+                maya_utils.cmds.ogs(regenerateUVTilePreview=file)
+                count += 1
+
+        maya_utils.cmds.DisplayShadedAndTextured()
+        logging.getLogger("kabaret.smks_studio").info("{}: {} Textures Reloaded !".format(task, count))

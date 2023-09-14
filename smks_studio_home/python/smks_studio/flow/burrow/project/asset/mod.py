@@ -18,7 +18,8 @@ from smks_studio.flow.common.action.maya_client_actions import (
     AddSubstanceOutputAction, ShapeRenamer, RemoveFromSetAction, AddToSelectionSetAction
 )
 
-from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext
+from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, \
+    AddToPosingOutputAction, RemoveFromPosingOutputAction
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
@@ -27,6 +28,7 @@ from .asset_task import AssetProductTask, AssetInputs, AssetDispatcherTask
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_kabaret.values.choices import SmksMultiChoice
 from .turn.turn import CreateTurnAction
+from .shared import MayaPosingOutputAlembic
 
 
 class ModProduct(MayaProduct):
@@ -453,6 +455,8 @@ class MayaModContext(MayaWorkContext):
         remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
         add_to_mod_facial_output = flow.Child(AddToModFacialOutputAction)
         remove_from_mod_facial_output = flow.Child(RemoveFromModFacialOutputAction)
+        add_to_posing_output = flow.Child(AddToPosingOutputAction)
+        remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
         add_substance_output = flow.Child(AddSubstanceOutputAction)
         export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
     # submit_group = flow.Child(MayaTurnRenderSubmitGroup).ui(hidden=True)
@@ -571,7 +575,11 @@ class ModTask(AssetDispatcherTask):
         return MayaModWork
 
     def available_product_types(self):
-        return [MayaModAlembic, MayaModAlembicFacial, MayaSmoothedModFBX, MayaSubstanceFBX]
+        return [MayaModAlembic,
+                MayaModAlembicFacial,
+                MayaSmoothedModFBX,
+                MayaSubstanceFBX,
+                MayaPosingOutputAlembic]
 
     def get_default_product_type(self):
         return MayaModAlembic
@@ -582,3 +590,4 @@ class ModTask(AssetDispatcherTask):
         if isinstance(product, MayaWork) or isinstance(product, BlenderWork):
             self.ensure_product_from_work(product, MayaModAlembic, strict=True)
             self.ensure_product_from_work(product, MayaSmoothedModFBX, strict=True)
+            self.ensure_product_from_work(product, MayaPosingOutputAlembic, strict=True)
