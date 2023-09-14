@@ -108,6 +108,9 @@ def intermediate_shape_fnc(set_list):
 
 
 def fix_intermediate_shape(result):
+    """
+    Fix intermediate shape to delete them
+    """
     cmds.delete(result.found_items)
 
 

@@ -179,6 +179,9 @@ def other_mesh_fnc(set_list):
 
 
 def mesh_fnc(set_list):
+    """
+    Check that all objects are correctly named (using the '_msh' or '_grp' suffix).
+    """
     result = []
     valid_log = "All mesh have good name."
     all_geometry = cmds.ls(geometry=True, long=True)

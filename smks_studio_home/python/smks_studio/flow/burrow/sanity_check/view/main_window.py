@@ -186,10 +186,10 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def reset_all_action(self):
         for check_object, check_item in self.check_view.tree.checks_objects.items():
-            if check_item.checkState(0) == self.infos_view.checked:
+            if check_item.checkState(0) == self.check_view.tree.checked:
                 check_object.reset_result()
-                self.infos_view.check_view.removeItemWidget(check_item, 1)
-                self.infos_view.update_view()
+                self.check_view.tree.removeItemWidget(check_item, 1)
+                self.update_view()
 
     def update_description_check(self, check):
         self.infos_view.title.setText(check.name)
@@ -198,11 +198,12 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.infos_view.check = check
         self.infos_view.select_all_button.setEnabled(False)
         self.infos_view.fix_selected_button.setVisible(False)
-        if len(self.infos_view.check.result.found_items) > 0:
-            self.infos_view.select_all_button.setEnabled(True)
-            if self.infos_view.check.has_a_fix():
-                self.infos_view.fix_selected_button.setVisible(True)
-                self.infos_view.fix_selected_button.setEnabled(True)
+        if self.infos_view.check:
+            if len(self.infos_view.check.result.found_items) > 0:
+                self.infos_view.select_all_button.setEnabled(True)
+                if self.infos_view.check.has_a_fix():
+                    self.infos_view.fix_selected_button.setVisible(True)
+                    self.infos_view.fix_selected_button.setEnabled(True)
 
     def update_description_category(self, category):
         self.infos_view.title.setText(category.name)
@@ -210,11 +211,12 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.display_rapport_category(category)
         self.infos_view.select_all_button.setEnabled(False)
         self.infos_view.fix_selected_button.setVisible(False)
-        if len(self.infos_view.check.result.found_items) > 0:
-            self.infos_view.select_all_button.setEnabled(True)
-            if self.infos_view.check.has_a_fix():
-                self.infos_view.fix_selected_button.setVisible(True)
-                self.infos_view.fix_selected_button.setEnabled(True)
+        if self.infos_view.check:
+            if len(self.infos_view.check.result.found_items) > 0:
+                self.infos_view.select_all_button.setEnabled(True)
+                if self.infos_view.check.has_a_fix():
+                    self.infos_view.fix_selected_button.setVisible(True)
+                    self.infos_view.fix_selected_button.setEnabled(True)
 
     def display_rapport_check(self, check_result):
         self.infos_view.rapport.clean()
@@ -231,8 +233,13 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
     def display_rapport_category(self, category):
         self.infos_view.rapport.clean()
         results_dict = category.get_result_dict()
+        nb_result = 0
         for name, result in results_dict.items():
             if result:
+                if nb_result == 0:
+                    category_message = QtWidgets.QLabel("Summary of checks status:")
+                    self.infos_view.rapport.layout.addWidget(category_message)
+                    nb_result = nb_result+1
                 line_widget = QtWidgets.QWidget()
                 line_layout = QtWidgets.QHBoxLayout()
                 line_layout.addWidget(Link(self.check_view.tree.selected_item, name, self))

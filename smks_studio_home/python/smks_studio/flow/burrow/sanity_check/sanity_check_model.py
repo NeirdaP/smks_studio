@@ -78,6 +78,9 @@ class SanityCheckModel:
                 item.all_sanity.append(sanity_check)
 
     def create_family_tree(self):
+        """
+        Create a dict, key is check parent and value is a list of all children check
+        """
         for cat in self.categories:
             for check in cat.all_sanity:
                 if check.parent:
@@ -89,6 +92,9 @@ class SanityCheckModel:
                             self.family_tree[parent_obj] = [check]
 
     def list_have_no_parent(self):
+        """
+        Create a list of all sanity check without parent check
+        """
         result = []
         for cat in self.categories:
             for check in cat.all_sanity:
@@ -97,12 +103,20 @@ class SanityCheckModel:
         return result
 
     def list_children(self, list_parent):
+        """
+        Return the list of all children of a list of parent check
+        :param list list_parent: a list of check
+        """
         result = []
         for parent in list_parent:
             result.append(self.family_tree[parent])
         return result
 
     def get_a_sanity_check(self, name):
+        """
+        Return the sanity check associated to name
+        :param str name: name of a sanity check
+        """
         result = None
         for cat in self.categories:
             if cat.get_a_sanity_check(name):
@@ -112,6 +126,7 @@ class SanityCheckModel:
     def parent_initial_state(self, child_name):
         """
         Return the initial state of the check's parent
+        :param str child_name: name of a sanity check
         """
         child = self.get_a_sanity_check(child_name)
         parent = self.get_a_sanity_check(child.parent)
@@ -121,6 +136,7 @@ class SanityCheckModel:
     def get_parent_object(self, child_name):
         """
         Return the check object parent
+        :param str child_name: name of a sanity check
         """
         child = self.get_a_sanity_check(child_name)
 
@@ -135,6 +151,10 @@ class SanityCheckModel:
             item.run(self.set_list)
 
     def create_all_ordered_check(self):
+        """
+        Initialize ordered_checks with the list of all sanity check with a specific order :
+        first all sanity without parent then parent sanity before her children
+        """
         self.ordered_checks = self.list_have_no_parent()
         all_parents = list(self.family_tree.keys())
         parents_already_check = []
@@ -193,6 +213,9 @@ class Category:
         return result
 
     def get_result_dict(self):
+        """
+        Return a dict : key is sanity check name, value is sanity check's state of result
+        """
         result = {}
         for check in self.all_sanity:
             if check.result.state == State.INIT:
