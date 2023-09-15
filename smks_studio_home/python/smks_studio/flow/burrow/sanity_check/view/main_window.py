@@ -30,7 +30,7 @@ class LongOperation(QtCore.QThread):
 
 class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
     TOOL_NAME = "Sanity Check"
-    signal = QtCore.Signal()
+    check_ended = QtCore.Signal()
 
     def __init__(self, sanity_check_model, parent=None):
         """Main frame of the sanity check's GUI that act like the controller for view stuff.
@@ -109,7 +109,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.check_view.reset_all_button.clicked.connect(self.reset_all_action)
         self.infos_view.fix_selected_button.clicked.connect(self.fix)
 
-    @QtCore.Slot(bool)
+    @QtCore.Slot(bool)  # TODO: see if necessary
     def check(self):
         """
         Launch of sanity checks
@@ -135,7 +135,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
                     self.run_all_action()
 
-            self.signal.emit()
+            self.check_ended.emit()
 
     @QtCore.Slot(int)
     def progression(self, i):
@@ -253,6 +253,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
             self.infos_view.rapport.layout.addWidget(
                 Link(self.infos_view.rapport.select_item, item, self.infos_view))
         self.infos_view.rapport.setLayout(self.infos_view.rapport.layout)
+        self.infos_view.rapport.layout.addStretch(1)
 
     def display_rapport_category(self, category):
         self.infos_view.rapport.clean()

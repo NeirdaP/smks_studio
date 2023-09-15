@@ -16,6 +16,7 @@ from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsLis
 from .images import PDPlayer
 from .in_dcc_actions import SupaSaveClientAction
 from .video import QuickTime
+from smks_studio.resources import json  # do dot remove this import
 
 from smks_studio.utils.color import (
     GREEN_BUTTON_COLOR, GRAY_BUTTON_COLOR, ORANGE_BUTTON_COLOR, RED_BUTTON_COLOR,
@@ -887,15 +888,11 @@ class SanityChecksAction(SmksAction):
         from smks_studio.flow.burrow.sanity_check.sanity_check_model import (SanityCheckModel)
         from smks_studio.flow.burrow.sanity_check.view.main_window import MainWindow
 
-        sanity_check_datas = "smks_studio_home/python/smks_studio/resources/json/sanity_check.json"
+        sanity_check_datas = resources.get("json", "sanity_check")
         self.sanity_check_model = SanityCheckModel(self._work, self._task)
         self.sanity_check_model.load(sanity_check_datas)
         self.sanity_ui = MainWindow(self.sanity_check_model)
         self.sanity_ui.show(dockable=True)
-        self.sanity_ui.signal.connect(self._on_clicked)
-
-    def _on_clicked(self):
-        print("toto")
 
 
 class ShapeRenamer(SmksAction):
@@ -1215,64 +1212,7 @@ class MayaCheckAndPublish(SmksAction):
         QtCore.QTimer.singleShot(500, self.check_and_publish)
 
     def reset(self):
-        self.sanity_ui.set_list.delete_all_list()
-        self.sanity_ui.reset()
-
-    def result_per_check(self):
-        from qtpy import QtCore
-
-        result = dict()
-        for check_item, function_call in self.sanity_ui.checkbox_actor.items():
-            name = check_item.text()
-            if check_item.checkState(0) != QtCore.Qt.Checked:
-                result[name] = (logging.NOTSET, "")
-                continue
-
-            if check_item.return_log.startswith("Valid"):
-                status = logging.INFO
-            elif check_item.return_log.startswith("Warning"):
-                status = logging.WARNING
-            elif check_item.return_log.startswith("Blocking"):
-                status = logging.CRITICAL
-            else:
-                status = logging.DEBUG
-            result[name] = (status, check_item.return_log)
-        return result
-
-    def result_per_status(self):
-        """
-        TODO: move this method into Sanity Checks classes
-        :return: dict of sanity check results grouped by logging levels
-        """
-        from qtpy import QtCore
-
-        result = dict({
-            logging.NOTSET: [], logging.DEBUG: [], logging.INFO: [],
-            logging.WARNING: [], logging.CRITICAL: []
-        })
-        for check_item, function_call in self.sanity_ui.checkbox_actor.items():
-            name = check_item.text(0)
-            if check_item.checkState(0) != QtCore.Qt.Checked or not check_item.return_log:
-                status = logging.NOTSET
-                log = ""
-            else:
-                log = check_item.return_log
-                if check_item.return_log.startswith("Valid"):
-                    status = logging.INFO
-                elif check_item.return_log.startswith("Warning"):
-                    status = logging.WARNING
-                elif check_item.return_log.startswith("Blocking"):
-                    status = logging.CRITICAL
-                else:
-                    status = logging.NOTSET
-            if status != logging.NOTSET:
-                result[status].append((name, log))
-        return result
-
-    def check(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        with utils.not_undoable():
-            self.sanity_ui.check()
+        self.sanity_ui.check_view.tree.reset_all_action()
 
     def _set_validate_button_color(self, background, border="#000"):
         from qtpy import QtGui
@@ -1291,7 +1231,7 @@ class MayaCheckAndPublish(SmksAction):
         )
 
     def _update_flow_data(self):
-        self._result = self.result_per_status()  # type: dict
+        self._result = self.sanity_ui.check_view.result_per_status()  # type: dict
         if not self._result:
             return
         self._result["timestamp"] = time.time()
@@ -1300,6 +1240,8 @@ class MayaCheckAndPublish(SmksAction):
         self._update_validate_button()
 
     def _update_validate_button(self):
+        from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
+
         self._validate_btn.setEnabled(False)
         self._validate_btn.setToolTip("Please run the sanity check first !")
         self._set_validate_button_color(GRAY_BUTTON_COLOR)
@@ -1308,7 +1250,7 @@ class MayaCheckAndPublish(SmksAction):
         if not self._result:
             return
 
-        if self._result.get(logging.CRITICAL):
+        if self._result.get(State.BLOCKING) or self._result.get(State.ERROR):
             self._validate_btn.setEnabled(False)
             self._validate_btn.setToolTip("Cannot publish with errors !")
             self._validate_btn.setText(
@@ -1316,7 +1258,7 @@ class MayaCheckAndPublish(SmksAction):
             )
             self._set_validate_button_color(GRAY_BUTTON_COLOR, RED_BUTTON_COLOR)
             self._force_btn.setVisible(True)
-        elif self._result.get(logging.WARNING):
+        elif self._result.get(State.WARNING):
             self._validate_btn.setEnabled(True)
             self._validate_btn.setToolTip("The sanity reports some warnings !")
             self._validate_btn.setText(
@@ -1324,7 +1266,7 @@ class MayaCheckAndPublish(SmksAction):
             )
             self._set_validate_button_color(ORANGE_BUTTON_COLOR)
             self._force_btn.setVisible(False)
-        elif self._result.get(logging.INFO):
+        elif self._result.get(State.VALID) or self._result.get(State.FIX):
             self._validate_btn.setEnabled(True)
             self._validate_btn.setToolTip("All good you can continue !")
             self._set_validate_button_color(GREEN_BUTTON_COLOR)
@@ -1364,29 +1306,13 @@ class MayaCheckAndPublish(SmksAction):
         )
         self._force_btn.setVisible(False)  # disable for now
 
-        main_layout = self.sanity_ui.layout()
-        main_widget = QtWidgets.QWidget(self.sanity_ui)
-        main_widget.setLayout(main_layout)  # unparent main_layout
-
-        new_layout = QtWidgets.QVBoxLayout(self.sanity_ui)
-        new_layout.addWidget(main_widget)
-        new_layout.addWidget(self._validate_btn)
-        new_layout.addWidget(self._force_btn)
-        self.sanity_ui.setLayout(new_layout)
-
-        self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
-        self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
-        self.sanity_ui.run_checks.clicked.connect(self.check)
-        self.sanity_ui.reset_checks.clicked.connect(self.reset)
-
-        self.sanity_ui.run_checks.setStyleSheet(
+        self.sanity_ui.check_view.run_all_button.setStyleSheet(
             "border: 2px solid {}; font-weight: bold;".format(GREEN_BUTTON_COLOR)
         )
 
         self.sanity_ui.check_ended.connect(self._update_flow_data)
         self.sanity_ui.check_ended.connect(self._update_validate_button)
 
-        self.sanity_ui.refresh_log()
         size = self.sanity_ui.sizeHint()
         size.setHeight(
             size.height() + self._validate_btn.sizeHint().height()
@@ -1396,26 +1322,26 @@ class MayaCheckAndPublish(SmksAction):
         self.sanity_ui.show()
         self._update_validate_button()
 
-        self.sanity_ui.setStyleSheet(
-            """
-            QPushButton {{
-                background-color: palette(button);
-                border-radius: 5px;
-                padding: 5px;
-                border: 1px solid {border_color};
-            }}
-            QPushButton:hover {{
-                background-color: {hover_color};
-            }}
-            QPushButton:pressed {{
-                background-color: {pressed_color};
-            }}
-            """.format(
-                border_color=UIColors.dark_gray,
-                hover_color=UIColors.light_gray,
-                pressed_color=UIColors.mid_gray
-            )
-        )
+        # self.sanity_ui.setStyleSheet(
+        #     """
+        #     QPushButton {{
+        #         background-color: palette(button);
+        #         border-radius: 5px;
+        #         padding: 5px;
+        #         border: 1px solid {border_color};
+        #     }}
+        #     QPushButton:hover {{
+        #         background-color: {hover_color};
+        #     }}
+        #     QPushButton:pressed {{
+        #         background-color: {pressed_color};
+        #     }}
+        #     """.format(
+        #         border_color=UIColors.dark_gray,
+        #         hover_color=UIColors.light_gray,
+        #         pressed_color=UIColors.mid_gray
+        #     )
+        # )
         QtCore.QTimer.singleShot(500, self.sanity_ui.check)
 
     def _run_publish(self):
@@ -1432,7 +1358,9 @@ class MayaCheckAndPublish(SmksAction):
         from smks_studio.flow.burrow.sanity_check.sanity_check_model import (SanityCheckModel)
 
         sanity_check_datas = resources.get("json", "sanity_check")
-        self.sanity_check_model = SanityCheckModel(self._work, self._task)
+        work = self._context.get_work()
+        task = work.get_task()
+        self.sanity_check_model = SanityCheckModel(work, task)
         self.sanity_check_model.load(sanity_check_datas)
 
         if not self.sanity_check_model.ordered_checks:

@@ -38,6 +38,45 @@ class CheckView(QtWidgets.QWidget):
         self.collapse_all_button.clicked.connect(self.tree.collapse_all_action)
         self.reset_all_button.clicked.connect(self.tree.reset_all_action)
 
+    def result_per_check(self):
+        """
+        :return: dict of sanity check results
+        """
+        from qtpy import QtCore
+        from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
+
+        result = dict()
+        for sanity_check, check_item in self.sanity_ui.check_view.tree.checks_objects.items():
+            name = sanity_check.name
+            if check_item.checkState(0) != QtCore.Qt.Checked:
+                result[name] = (State.INIT, "")
+                continue
+
+            result[name] = (sanity_check.result.state, sanity_check.result.message)
+        return result
+
+    def result_per_status(self):
+        """
+        :return: dict of sanity check results grouped by logging levels
+        """
+        from qtpy import QtCore
+        from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
+
+        result = dict({
+            State.INIT: [], State.VALID: [], State.WARNING: [],
+            State.ERROR: [], State.FIX: [], State.BLOCKING: []
+        })
+        for sanity_check, check_item in self.sanity_ui.check_view.tree.checks_objects.items():
+            name = sanity_check.name
+            if check_item.checkState(0) != QtCore.Qt.Checked or not check_item.result.message:
+                status = State.INIT
+                log = ""
+            else:
+                log = sanity_check.result.message
+                status = sanity_check.result.state
+            result[status].append((name, log))
+        return result
+
     def _init_widgets(self):
         self.tree = TreeModel(self.window, self.sanity_check_model, self.infos_view)
 
@@ -184,11 +223,15 @@ class TreeModel(QtWidgets.QTreeWidget):
     def update_view(self):
         for check_object, check_item in self.checks_objects.items():
             if self.currentItem() == check_item:
-                self.infos_view.update_description_check(check_object)
+                self.window.update_description_check(check_object)
+                print(len(self.infos_view.rapport.children()))
+                return
 
         for category_object, category_item in self.categories_objects.items():
             if self.currentItem() == category_item:
-                self.infos_view.update_description_category(category_object)
+                self.window.update_description_category(category_object)
+                print(len(self.infos_view.rapport.children()))
+                return
 
     def check_all_action(self):
         for check in self.sanity_check_model.ordered_checks:
