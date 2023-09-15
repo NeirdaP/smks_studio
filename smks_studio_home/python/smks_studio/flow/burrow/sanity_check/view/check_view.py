@@ -63,17 +63,17 @@ class CheckView(QtWidgets.QWidget):
         from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 
         result = dict({
-            State.INIT: [], State.VALID: [], State.WARNING: [],
-            State.ERROR: [], State.FIX: [], State.BLOCKING: []
+            State.INIT.value: [], State.VALID.value: [], State.WARNING.value: [],
+            State.ERROR.value: [], State.FIX.value: [], State.BLOCKING.value: []
         })
-        for sanity_check, check_item in self.sanity_ui.check_view.tree.checks_objects.items():
+        for sanity_check, check_item in self.tree.checks_objects.items():
             name = sanity_check.name
-            if check_item.checkState(0) != QtCore.Qt.Checked or not check_item.result.message:
-                status = State.INIT
+            if check_item.checkState(0) != QtCore.Qt.Checked or not sanity_check.result.message:
+                status = State.INIT.value
                 log = ""
             else:
                 log = sanity_check.result.message
-                status = sanity_check.result.state
+                status = sanity_check.result.state.value
             result[status].append((name, log))
         return result
 
@@ -224,12 +224,10 @@ class TreeModel(QtWidgets.QTreeWidget):
         for check_object, check_item in self.checks_objects.items():
             if self.currentItem() == check_item:
                 self.window.update_description_check(check_object)
-                return
 
         for category_object, category_item in self.categories_objects.items():
             if self.currentItem() == category_item:
                 self.window.update_description_category(category_object)
-                return
 
     def check_all_action(self):
         for check in self.sanity_check_model.ordered_checks:

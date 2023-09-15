@@ -1250,23 +1250,23 @@ class MayaCheckAndPublish(SmksAction):
         if not self._result:
             return
 
-        if self._result.get(State.BLOCKING) or self._result.get(State.ERROR):
+        if self._result.get(State.BLOCKING.value) or self._result.get(State.ERROR.value):
             self._validate_btn.setEnabled(False)
             self._validate_btn.setToolTip("Cannot publish with errors !")
             self._validate_btn.setText(
-                "{} ({} errors)".format(self.VALIDATE_TEXT, len(self._result.get(logging.CRITICAL)))
+                "{} ({} errors)".format(self.VALIDATE_TEXT, len(self._result.get(State.ERROR.value)))
             )
             self._set_validate_button_color(GRAY_BUTTON_COLOR, RED_BUTTON_COLOR)
             self._force_btn.setVisible(True)
-        elif self._result.get(State.WARNING):
+        elif self._result.get(State.WARNING.value):
             self._validate_btn.setEnabled(True)
             self._validate_btn.setToolTip("The sanity reports some warnings !")
             self._validate_btn.setText(
-                "{} ({} warnings)".format(self.VALIDATE_TEXT, len(self._result.get(logging.WARNING)))
+                "{} ({} warnings)".format(self.VALIDATE_TEXT, len(self._result.get(State.WARNING.value)))
             )
             self._set_validate_button_color(ORANGE_BUTTON_COLOR)
             self._force_btn.setVisible(False)
-        elif self._result.get(State.VALID) or self._result.get(State.FIX):
+        elif self._result.get(State.VALID.value) or self._result.get(State.FIX.value):
             self._validate_btn.setEnabled(True)
             self._validate_btn.setToolTip("All good you can continue !")
             self._set_validate_button_color(GREEN_BUTTON_COLOR)
@@ -1294,7 +1294,6 @@ class MayaCheckAndPublish(SmksAction):
             "Force Publish", callback=self._run_publish,
             icon=resources.get("icons.flow", "supa_kick")
         )
-        self._force_btn.setIcon(resources.get_icon(("icons.flow", )))
         self._force_btn.setStyleSheet(
             """
             QPushButton:!hover:!pressed {{
