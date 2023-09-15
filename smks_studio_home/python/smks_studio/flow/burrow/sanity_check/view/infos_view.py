@@ -19,14 +19,19 @@ class InfosView(QtWidgets.QWidget):
         self._build_ui()
         self.check = None
         self.select_all_button.clicked.connect(self.select_all)
-        self.fix_selected_button.clicked.connect(self.fix)
 
     def _init_widgets(self):
         self.item_font = fonts.FontsGUI()
 
         self.tabs = TabModel()
         self.rapport = RapportTabContentModel()
-        self.tabs.addTab(self.rapport, "Rapport")
+        self.rapport_scroll = QtWidgets.QScrollArea()
+        self.rapport_scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOn)
+        self.rapport_scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        self.rapport_scroll.setWidgetResizable(True)
+        self.rapport_scroll.setWidget(self.rapport)
+
+        self.tabs.addTab(self.rapport_scroll, "Rapport")
         # self.tabs.addTab(InfosTabContentModel("Not implemented yet."), "Information")
 
         self.title = TitleModel()
@@ -70,24 +75,6 @@ class InfosView(QtWidgets.QWidget):
         self.main_layout.addWidget(self.tabs)
         self.main_layout.addWidget(self.footer_widget)
 
-    def update_description_category(self, category_object):
-        self.title.setText(category_object.name)
-        self.item_description.setText(category_object.description)
-        self.rapport.display_rapport_category(category_object)
-
-    def update_description_check(self, check):
-        self.title.setText(check.name)
-        self.item_description.setText(check.description)
-        self.rapport.display_rapport_check(check.result)
-        self.check = check
-        self.select_all_button.setEnabled(False)
-        self.fix_selected_button.setVisible(False)
-        if len(self.check.result.found_items) > 0:
-            self.select_all_button.setEnabled(True)
-            if self.check.has_a_fix():
-                self.fix_selected_button.setVisible(True)
-                self.fix_selected_button.setEnabled(True)
-
     def select_all(self):
         import maya.cmds as cmds
         cmds.select(self.check.result.found_items)
@@ -96,11 +83,6 @@ class InfosView(QtWidgets.QWidget):
         for check_object, check_item in self.checks_objects.items():
             if check_object.name == name:
                 self.setCurrentItem(check_item)
-
-    def fix(self):
-        self.check.run_fix_function(self.sanity_check_model.set_list)
-        self.rapport.display_rapport_check(self.check.result)
-        self.fix_selected_button.setEnabled(False)
 
 
 class TitleModel(QtWidgets.QLabel):
@@ -136,37 +118,10 @@ class RapportTabContentModel(QtWidgets.QWidget):
     def __init__(self, parent=None):
         super().__init__(parent=parent)
         self.layout = QtWidgets.QVBoxLayout()
-
-    def display_rapport_check(self, check_result):
-        self.clean()
-        check_state_value = QtWidgets.QLabel(check_result.state.value)
-        check_state_value.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
-                                        QtWidgets.QSizePolicy.Maximum)
-        check_message = QtWidgets.QLabel(check_result.message)
-        check_message.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
-                                    QtWidgets.QSizePolicy.Maximum)
-        check_message.setWordWrap(True)
-        self.layout.setContentsMargins(10, 10, 10, 10)
-        self.layout.addWidget(check_state_value)
-        self.layout.addWidget(check_message)
-        for item in check_result.found_items:
-            self.layout.addWidget(Link(self.select_item, item, self))
         self.setLayout(self.layout)
 
-    def display_rapport_category(self, category):
-        self.clean()
-        results_dict = category.get_result_dict()
-        for name, result in results_dict.items():
-            line_widget = QtWidgets.QWidget()
-            line_layout = QtWidgets.QHBoxLayout()
-            line_layout.addWidget(QtWidgets.QLabel("{} :".format(name)))
-            line_layout.addWidget(QtWidgets.QLabel(str(result.value)))
-            line_widget.setLayout(line_layout)
-            self.setContentsMargins(0, 0, 0, 0)
-            self.layout.addWidget(line_widget)
-        self.setLayout(self.layout)
-
-    def select_item(self, name):
+    @staticmethod
+    def select_item(name):
         import maya.cmds as cmds
         # Help to select with focus
         cmds.outlinerEditor('outlinerPanel1', edit=True, showSelected=True)
@@ -177,7 +132,10 @@ class RapportTabContentModel(QtWidgets.QWidget):
             child = self.layout.takeAt(0)
             if not child:
                 break
-            child.widget().deleteLater()
+
+            widget = child.widget()
+            if widget:
+                widget.deleteLater()
 
 
 class InfosTabContentModel(QtWidgets.QTextEdit):
@@ -195,6 +153,9 @@ class Link(QtWidgets.QLabel):
         self.name = text
         self._when_clicked = when_clicked
 
+    def sizeHint(self):
+        self.setSizePolicy(QtWidgets.QSizePolicy.Fixed,
+                           QtWidgets.QSizePolicy.Fixed)
+
     def mouseReleaseEvent(self, event):
         self._when_clicked(self.name)
-

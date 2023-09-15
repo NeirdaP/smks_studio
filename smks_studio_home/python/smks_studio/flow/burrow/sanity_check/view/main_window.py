@@ -253,6 +253,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
             self.infos_view.rapport.layout.addWidget(
                 Link(self.infos_view.rapport.select_item, item, self.infos_view))
         self.infos_view.rapport.setLayout(self.infos_view.rapport.layout)
+        self.infos_view.rapport.layout.addStretch(1)
 
     def display_rapport_category(self, category):
         self.infos_view.rapport.clean()
