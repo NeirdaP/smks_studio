@@ -97,7 +97,7 @@ class TestSanityCheckNomenclature(CustomTestCase):
         cmds.rename(name, 'truc', ignoreShape=True)
         result = shapes_names_fnc(set_list)
         self.assertEqual(result.state, State.BLOCKING, "Blocking")
-        fix_shapes_names(result.found_items)
+        fix_shapes_names(result)
         result = shapes_names_fnc(set_list)
         self.assertEqual(result.state, State.VALID, "test fix")
 
