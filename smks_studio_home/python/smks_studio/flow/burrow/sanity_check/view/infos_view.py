@@ -26,7 +26,7 @@ class InfosView(QtWidgets.QWidget):
         self.tabs = TabModel()
         self.rapport = RapportTabContentModel()
         self.rapport_scroll = QtWidgets.QScrollArea()
-        self.rapport_scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOn)
+        self.rapport_scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
         self.rapport_scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
         self.rapport_scroll.setWidgetResizable(True)
         self.rapport_scroll.setWidget(self.rapport)
