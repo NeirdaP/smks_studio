@@ -206,6 +206,9 @@ class Category:
         return log
 
     def get_a_sanity_check(self, name):
+        """
+        Return a sanity_check from its name
+        """
         result = None
         for check in self.all_sanity:
             if check.name == name:

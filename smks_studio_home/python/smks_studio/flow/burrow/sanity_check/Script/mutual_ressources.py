@@ -105,12 +105,21 @@ def list_all_no_end_with_suffix(name_list, suffix):
 
 
 def diff(list1, list2):
+    """
+    Return list of all elements are neither in list1 nor in list2
+    """
     return [i for i in list1 + list2 if i not in list1 or i not in list2]
 
 
 def that_is_only_in_list1(list1, list2):
+    """
+    Return list of all elements are in list 1 but not in list2
+    """
     return [i for i in list1 if i not in list2]
 
 
 def intersection(list1, list2):
+    """
+    Return list of all elements are list1 and in list2
+    """
     return [i for i in list1 if i in list2]
