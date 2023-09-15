@@ -260,7 +260,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         results_dict = category.get_result_dict()
         nb_result = 0
         for name, result in results_dict.items():
-            if result.value:
+            if result:
                 if nb_result == 0:
                     category_message = QtWidgets.QLabel("Summary of checks status:")
                     self.infos_view.rapport.layout.addWidget(category_message)

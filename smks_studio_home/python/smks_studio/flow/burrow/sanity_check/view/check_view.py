@@ -224,13 +224,11 @@ class TreeModel(QtWidgets.QTreeWidget):
         for check_object, check_item in self.checks_objects.items():
             if self.currentItem() == check_item:
                 self.window.update_description_check(check_object)
-                print(len(self.infos_view.rapport.children()))
                 return
 
         for category_object, category_item in self.categories_objects.items():
             if self.currentItem() == category_item:
                 self.window.update_description_category(category_object)
-                print(len(self.infos_view.rapport.children()))
                 return
 
     def check_all_action(self):
