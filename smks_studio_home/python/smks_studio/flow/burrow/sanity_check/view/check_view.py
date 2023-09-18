@@ -4,6 +4,7 @@ from smks_studio.flow.burrow.sanity_check.view.style import (icons,
                                                              fonts)
 from smks_studio.flow.burrow.sanity_check.view import (mutual_widgets,
                                                        utils)
+from smks_studio.flow.burrow.sanity_check.view.utils import WidgetStates as States
 
 """
 Display the check tree to run and all the check's interactions (selection, run, reset, etc).
@@ -204,7 +205,7 @@ class TreeModel(QtWidgets.QTreeWidget):
 
             check_state = initial_state and parent_initial_state
 
-            check_item.setCheckState(0, utils.WidgetStates.checked() if check_state else utils.WidgetStates.unchecked())
+            check_item.setCheckState(0, utils.WidgetStates.checked() if check_state else States.unchecked())
             check_item.setDisabled(not parent_initial_state)
 
     def _update_checks_states(self):
@@ -214,8 +215,8 @@ class TreeModel(QtWidgets.QTreeWidget):
                     for check_object, check_item in self.checks_objects.items():
                         if check == check_object:
                             for child in self.sanity_check_model.family_tree[check]:
-                                if self.checks_objects[check].checkState(0) == utils.WidgetStates.unchecked():
-                                    self.checks_objects[child].setCheckState(0, utils.WidgetStates.unchecked())
+                                if self.checks_objects[check].checkState(0) == States.unchecked():
+                                    self.checks_objects[child].setCheckState(0, States.unchecked())
                                     self.checks_objects[child].setDisabled(True)
                                 else:
                                     self.checks_objects[child].setDisabled(False)
