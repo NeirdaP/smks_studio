@@ -187,8 +187,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.update_view()
 
     def display_solo_run(self, event):
-        """Display the run check button for solo check run interaction (CURRENTLY UNUSED).
-
+        """
+        Display the run check button for solo check run interaction (CURRENTLY UNUSED)
         :param event: Recorded event
         """
         if self.check_view.tree.hovered_item:

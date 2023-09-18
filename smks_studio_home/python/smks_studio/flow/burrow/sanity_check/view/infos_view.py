@@ -90,7 +90,6 @@ class TitleModel(QtWidgets.QLabel):
 
     def __init__(self, parent=None):
         """Define the title of the visualized check.
-
         :param text: Define the actual text to display as the title
         :type text: str
         """
@@ -100,7 +99,8 @@ class TitleModel(QtWidgets.QLabel):
 class DescriptionModel(QtWidgets.QLabel):
 
     def __init__(self, default_text, parent=None):
-        """Define the description of the visualized check.
+        """
+        Define the description of the visualized check.
         """
         super().__init__(parent=parent)
 
@@ -123,6 +123,9 @@ class RapportTabContentModel(QtWidgets.QWidget):
 
     @staticmethod
     def select_item(name):
+        """
+        Select item by its name in Maya's outliner panel
+        """
         import maya.cmds as cmds
         # Help to select with focus
         cmds.outlinerEditor('outlinerPanel1', edit=True, showSelected=True)
@@ -148,6 +151,9 @@ class InfosTabContentModel(QtWidgets.QTextEdit):
 
 
 class Link(QtWidgets.QLabel):
+    """
+    Define label like url link (blue, underlined and clickable)
+    """
 
     def __init__(self, when_clicked, text, parent=None):
         super().__init__("", parent)
@@ -160,4 +166,7 @@ class Link(QtWidgets.QLabel):
                            QtWidgets.QSizePolicy.Fixed)
 
     def mouseReleaseEvent(self, event):
+        """
+        Define what happens when user click on link
+        """
         self._when_clicked(self.name)
