@@ -19,12 +19,14 @@ class WidgetStates:
 
     @classmethod
     def unchecked(cls):
-        cls._unchecked = QtCore.Qt.CheckState.Unchecked
+        if not cls._unchecked:
+            cls._unchecked = QtCore.Qt.CheckState.Unchecked
 
         return cls._unchecked
 
     @classmethod
     def checked(cls):
-        cls._checked = QtCore.Qt.CheckState.Checked
+        if not cls._checked:
+            cls._checked = QtCore.Qt.CheckState.Checked
 
         return cls._checked
