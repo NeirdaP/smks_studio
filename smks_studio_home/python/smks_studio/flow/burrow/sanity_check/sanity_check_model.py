@@ -320,7 +320,7 @@ class SetList:
         self.root_set_name = "SANITY_CHECK"
         self.controller_names = ['*_anim']
         self.is_compound_asset = False
-        if len(work.asset.casting) > 0 and self.task_name == "Mod":
+        if len(work.get_entity().casting) > 0 and self.task_name == "Mod":
             self.is_compound_asset = True
 
     def is_already_exist(self, name):
