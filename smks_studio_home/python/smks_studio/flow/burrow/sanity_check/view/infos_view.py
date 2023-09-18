@@ -127,6 +127,7 @@ class RapportTabContentModel(QtWidgets.QWidget):
         # Help to select with focus
         cmds.outlinerEditor('outlinerPanel1', edit=True, showSelected=True)
         cmds.select(name)
+        cmds.select(name)
 
     def clean(self):
         while True:
