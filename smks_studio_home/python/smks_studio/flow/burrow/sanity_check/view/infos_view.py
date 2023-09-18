@@ -24,6 +24,7 @@ class InfosView(QtWidgets.QWidget):
         self.item_font = fonts.FontsGUI()
 
         self.tabs = TabModel()
+        self.tabs.setObjectName("tabs_widget")
         self.rapport = RapportTabContentModel()
         self.rapport_scroll = QtWidgets.QScrollArea()
         self.rapport_scroll.setFocusPolicy(QtCore.Qt.NoFocus)
@@ -37,10 +38,11 @@ class InfosView(QtWidgets.QWidget):
 
         self.title = TitleModel()
         self.item_description = DescriptionModel("Select a check to see its description.")
+        self.header_spacer = QtWidgets.QSpacerItem(0, 10)
 
         self.select_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.select_all())
         self.fix_selected_button = mutual_widgets.ButtonModel("Fix Selected",
-                                                              icon=icons.IconGUI.check_valid())
+                                                              icon=icons.IconGUI.fix_selected())
         self.select_all_button.setEnabled(False)
         self.fix_selected_button.setEnabled(False)
         self.fix_selected_button.setVisible(False)
@@ -55,6 +57,11 @@ class InfosView(QtWidgets.QWidget):
         self.main_layout = QtWidgets.QVBoxLayout(self)
 
     def _build_ui(self):
+        self.fix_selected_button.setObjectName("fix_button")
+
+        self.tabs.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
+                                QtWidgets.QSizePolicy.Expanding)
+
         self.title.setFont(self.item_font.title_font())
         self.title.setAlignment(QtCore.Qt.AlignCenter)
         self.title.setContentsMargins(0, 8, 0, 8)
@@ -62,6 +69,7 @@ class InfosView(QtWidgets.QWidget):
         self.header_layout.setContentsMargins(0, 0, 0, 0)
         self.header_layout.addWidget(self.title)
         self.header_layout.addWidget(self.item_description)
+        self.header_layout.addSpacerItem(self.header_spacer)
 
         self.header_widget.setLayout(self.header_layout)
 
@@ -118,8 +126,11 @@ class RapportTabContentModel(QtWidgets.QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent=parent)
-        self.layout = QtWidgets.QVBoxLayout()
-        self.setLayout(self.layout)
+
+        self._init_widgets()
+
+    def _init_widgets(self):
+        self.layout = QtWidgets.QVBoxLayout(self)
 
     @staticmethod
     def select_item(name):

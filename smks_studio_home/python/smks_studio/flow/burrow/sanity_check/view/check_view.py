@@ -1,7 +1,8 @@
 from qtpy import QtWidgets, QtCore
 
 from smks_studio.flow.burrow.sanity_check.view.style import (icons,
-                                                             fonts)
+                                                             fonts,
+                                                             themes)
 from smks_studio.flow.burrow.sanity_check.view import (mutual_widgets,
                                                        utils)
 from smks_studio.flow.burrow.sanity_check.view.utils import WidgetStates as States
@@ -99,6 +100,8 @@ class CheckView(QtWidgets.QWidget):
         self.main_layout = QtWidgets.QVBoxLayout(self)
 
     def _build_ui(self):
+        self.reset_all_button.setObjectName("reset_button")
+
         self.run_all_button.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
                                           QtWidgets.QSizePolicy.Preferred)
 
@@ -183,6 +186,8 @@ class TreeModel(QtWidgets.QTreeWidget):
             category_item.setExpanded(True)
             category_item.setFont(0, item_font.category_font())
             category_item.setFlags(category_item.flags() | QtCore.Qt.ItemIsTristate)
+            category_item.setBackgroundColor(0, themes.UITheme.mid_gray())
+            category_item.setBackgroundColor(1, themes.UITheme.mid_gray())
 
             self.categories_objects[category] = category_item
 

@@ -13,6 +13,7 @@ class IconGUI:
     _reset_all = None
     _select_all = None
     _run_check = None
+    _fix_selected = None
 
     @classmethod
     def check_valid(cls):
@@ -93,3 +94,11 @@ class IconGUI:
                                                    "select_all")
 
         return cls._select_all
+
+    @classmethod
+    def fix_selected(cls):
+        if not cls._fix_selected:
+            cls.fix_selected = resources.get_pixmap("icons.gui",
+                                                    "fix_selected")
+
+        return cls.fix_selected
