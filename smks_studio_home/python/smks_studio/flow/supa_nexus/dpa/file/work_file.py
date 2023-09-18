@@ -7,8 +7,10 @@ import logging
 import os
 import time
 from typing import Optional
+from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 
 from kabaret import flow
+from kabaret.app import resources
 
 try:
     from sqarf import QATest
@@ -379,7 +381,13 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
         .. seealso:: smks_studio.flow.common.action.sanity_check_model.filtered_check_list
         """
-        return []
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckModel
+        sanity_check_datas = resources.get("json", "sanity_check")
+        task = self.get_task()
+        sanity_check_model = SanityCheckModel(self, task)
+        sanity_check_model.load(sanity_check_datas)
+
+        return sanity_check_model.ordered_checks
 
     def set_sanity_result(self, result):
         """
@@ -528,19 +536,19 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
                 message = "⚠️ Sanity Check result is obsolete ({}) ⚠️".format(
                     date_time.strftime("%a, %d %b %Y %H:%M:%S")
                 )
-            elif sanity_result.get(logging.CRITICAL):
+            elif sanity_result.get(State.BLOCKING.value):
                 text = "\n * ".join(
-                    title for title, result in sanity_result.get(logging.CRITICAL)
+                    title for title, result in sanity_result.get(State.BLOCKING.value)
                 )
                 message = "❌ Sanity Check result get some errors ❌\n * {}".format(text)
-            elif sanity_result.get(logging.WARNING):
+            elif sanity_result.get(State.WARNING.value):
                 text = "\n * ".join(
-                    title for title, result in sanity_result.get(logging.WARNING)
+                    title for title, result in sanity_result.get(State.WARNING.value)
                 )
                 message = "⚠️ Sanity Check result get some warnings ⚠️\n * {}".format(text)
-            elif sanity_result.get(logging.INFO):
+            elif sanity_result.get(State.VALID.value):
                 message = "✔️ {} sanity checks has been passed ! ✔️".format(
-                    len(sanity_result.get(logging.INFO, []))
+                    len(sanity_result.get(State.VALID.value, []))
                 )
         return "\n**Pipe Comment**\n\n{}".format(message)
 
@@ -564,7 +572,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         time = sanity_result.get("timestamp", 0)
         if time + 5 < file_modification_date(self.file_path()):
             return False, "Sanity Checks are obsolete, please re-execute them"
-        elif sanity_result.get(logging.CRITICAL):
+        elif sanity_result.get(State.BLOCKING.value):
             return False, "Sanity Checks Failed"
         return True, ""
 
