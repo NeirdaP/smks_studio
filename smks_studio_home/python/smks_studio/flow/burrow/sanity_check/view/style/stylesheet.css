@@ -61,10 +61,16 @@ QPushButton#reset_button:hover {
     background-color: #DF5441;
     border: 2px solid #DF5441;
 }
+QPushButton#reset_button:pressed {
+    background-color: #444444;
+}
 
 QPushButton#fix_button {
     border: 2px solid #51AA31;
 }
 QPushButton#fix_button:hover {
     background-color: #51AA31;
+}
+QPushButton#fix_button:pressed {
+    background-color: #444444;
 }
