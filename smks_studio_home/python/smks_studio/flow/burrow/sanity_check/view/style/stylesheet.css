@@ -41,6 +41,26 @@ QTabBar::tab {
 }
 
 
+/* StatusMessage */
+
+QLabel[cssProperty="status_valid"]{
+    color: green;
+    font: bold;
+}
+QLabel[cssProperty="status_warning"] {
+    color: orange;
+    font: bold;
+}
+QLabel[cssProperty="status_blocking"] {
+    color: red;
+    font: bold;
+}
+QLabel[cssProperty="status_error"] {
+    color: red;
+    font: bold;
+}
+
+
 /* Title */
 
 #title {

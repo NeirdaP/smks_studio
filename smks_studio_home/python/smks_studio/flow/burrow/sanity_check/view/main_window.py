@@ -249,9 +249,21 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def display_rapport_check(self, check_result):
         self.infos_view.rapport.clean()
+
         check_state_value = QtWidgets.QLabel(check_result.state.value)
+
+        if check_result.state.value == State.VALID.value:
+            check_state_value.setProperty("cssProperty", "status_valid")
+        elif check_result.state.value == State.WARNING.value:
+            check_state_value.setProperty("cssProperty", "status_warning")
+        elif check_result.state.value == State.BLOCKING.value:
+            check_state_value.setProperty("cssProperty", "status_blocking")
+        elif check_result.state.value == State.ERROR.value:
+            check_state_value.setProperty("cssProperty", "status_error")
+
         check_message = QtWidgets.QLabel(check_result.message)
         check_message.setWordWrap(True)
+
         self.infos_view.rapport.layout.addWidget(check_state_value)
         self.infos_view.rapport.layout.addSpacerItem(self.spacer_item)
         self.infos_view.rapport.layout.addWidget(check_message)
@@ -275,8 +287,19 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                     nb_result = nb_result+1
                 line_widget = QtWidgets.QWidget()
                 line_layout = QtWidgets.QHBoxLayout()
+                status_message = QtWidgets.QLabel(str(result.value))
+
+                if result.value == State.VALID.value:
+                    status_message.setProperty("cssProperty", "status_valid")
+                elif result.value == State.WARNING.value:
+                    status_message.setProperty("cssProperty", "status_warning")
+                elif result.value == State.BLOCKING.value:
+                    status_message.setProperty("cssProperty", "status_blocking")
+                elif result.value == State.ERROR.value:
+                    status_message.setProperty("cssProperty", "status_error")
+
                 line_layout.addWidget(Link(self.check_view.tree.selected_item, name, self))
-                line_layout.addWidget(QtWidgets.QLabel(str(result.value)))
+                line_layout.addWidget(status_message)
                 line_widget.setLayout(line_layout)
                 self.infos_view.rapport.layout.addWidget(line_widget)
         self.infos_view.rapport.setLayout(self.infos_view.rapport.layout)
