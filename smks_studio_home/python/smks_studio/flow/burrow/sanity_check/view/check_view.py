@@ -82,8 +82,8 @@ class CheckView(QtWidgets.QWidget):
     def _init_widgets(self):
         self.tree = TreeModel(self.window, self.sanity_check_model, self.infos_view)
 
-        self.check_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.check_all())
-        self.uncheck_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.uncheck_all())
+        self.check_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.all_checked())
+        self.uncheck_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.all_unchecked())
         self.expand_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.expand_all())
         self.collapse_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.collapse_all())
         self.reset_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.reset_all())

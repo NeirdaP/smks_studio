@@ -40,7 +40,8 @@ class InfosView(QtWidgets.QWidget):
         self.item_description = DescriptionModel("Select a check to see its description.")
         self.header_spacer = QtWidgets.QSpacerItem(0, 10)
 
-        self.select_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.select_all())
+        self.select_all_button = mutual_widgets.ButtonModel("Select All",
+                                                            icon=icons.IconGUI.select_all())
         self.fix_selected_button = mutual_widgets.ButtonModel("Fix Selected",
                                                               icon=icons.IconGUI.fix_selected())
         self.select_all_button.setEnabled(False)
