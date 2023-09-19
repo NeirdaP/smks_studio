@@ -178,7 +178,7 @@ def other_mesh_fnc(set_list):
                      "type of error": State.WARNING})
 
 
-def mesh_fnc(set_list):
+def item_suffix_fnc(set_list):
     """
     Check that all objects are correctly named (using the '_msh' or '_grp' suffix).
     """
