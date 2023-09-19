@@ -107,7 +107,7 @@ class IconGUI:
     @classmethod
     def fix_selected(cls):
         if not cls._fix_selected:
-            cls.fix_selected = resources.get_pixmap("icons.gui",
-                                                    "fix_selected")
+            cls._fix_selected = resources.get_pixmap("icons.gui",
+                                                     "fix_selected")
 
-        return cls.fix_selected
+        return cls._fix_selected
