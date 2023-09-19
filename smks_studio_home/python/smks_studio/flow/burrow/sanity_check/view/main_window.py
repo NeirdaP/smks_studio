@@ -69,6 +69,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
             cmds.deleteUI(control, control=True)
 
     def _init_widgets(self):
+        self.spacer_item = QtWidgets.QSpacerItem(0, 10)
         self.main_widget = QtWidgets.QWidget()
         self.main_layout = QtWidgets.QVBoxLayout(self.main_widget)
 
@@ -246,7 +247,9 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         check_message = QtWidgets.QLabel(check_result.message)
         check_message.setWordWrap(True)
         self.infos_view.rapport.layout.addWidget(check_state_value)
+        self.infos_view.rapport.layout.addSpacerItem(self.spacer_item)
         self.infos_view.rapport.layout.addWidget(check_message)
+        self.infos_view.rapport.layout.addSpacerItem(self.spacer_item)
         for item in check_result.found_items:
             self.infos_view.rapport.layout.addWidget(
                 Link(self.infos_view.rapport.select_item, item, self.infos_view))
@@ -262,6 +265,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                 if nb_result == 0:
                     category_message = QtWidgets.QLabel("Summary of checks status:")
                     self.infos_view.rapport.layout.addWidget(category_message)
+                    self.infos_view.rapport.layout.addSpacerItem(self.spacer_item)
                     nb_result = nb_result+1
                 line_widget = QtWidgets.QWidget()
                 line_layout = QtWidgets.QHBoxLayout()
@@ -270,6 +274,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                 line_widget.setLayout(line_layout)
                 self.infos_view.rapport.layout.addWidget(line_widget)
         self.infos_view.rapport.setLayout(self.infos_view.rapport.layout)
+        self.infos_view.rapport.layout.addStretch(1)
 
     def fix(self):
         self.infos_view.check.run_fix_function(self.sanity_check_model.set_list)
