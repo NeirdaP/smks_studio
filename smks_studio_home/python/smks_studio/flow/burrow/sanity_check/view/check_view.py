@@ -171,9 +171,6 @@ class TreeModel(QtWidgets.QTreeWidget):
         """
         return self.itemFromIndex(self.indexAt(cursor_position))
 
-    # def mouseMoveEvent(self, event):
-    #     self.window.display_solo_run(event)
-
     def _build_ui(self):
         self.setHeaderHidden(True)
         self.setColumnCount(2)

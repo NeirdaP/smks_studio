@@ -34,7 +34,6 @@ class InfosView(QtWidgets.QWidget):
         self.rapport_scroll.setWidget(self.rapport)
 
         self.tabs.addTab(self.rapport_scroll, "Rapport")
-        # self.tabs.addTab(InfosTabContentModel("Not implemented yet."), "Information")
 
         self.title = TitleModel()
         self.title.setObjectName("title")
