@@ -43,11 +43,11 @@ class InfosView(QtWidgets.QWidget):
 
         self.select_all_button = mutual_widgets.ButtonModel("Select All",
                                                             icon=icons.IconGUI.select_all())
-        self.fix_selected_button = mutual_widgets.ButtonModel("Fix Selected",
-                                                              icon=icons.IconGUI.fix_selected())
+        self.auto_fix_button = mutual_widgets.ButtonModel("Auto Fix",
+                                                          icon=icons.IconGUI.auto_fix())
         self.select_all_button.setVisible(False)
-        self.fix_selected_button.setVisible(False)
-        self.fix_selected_button.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
+        self.auto_fix_button.setVisible(False)
+        self.auto_fix_button.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
                                                QtWidgets.QSizePolicy.Preferred)
 
         self.header_widget = QtWidgets.QWidget()
@@ -58,7 +58,7 @@ class InfosView(QtWidgets.QWidget):
         self.main_layout = QtWidgets.QVBoxLayout(self)
 
     def _build_ui(self):
-        self.fix_selected_button.setObjectName("fix_button")
+        self.auto_fix_button.setObjectName("fix_button")
 
         self.tabs.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
                                 QtWidgets.QSizePolicy.Expanding)
@@ -74,7 +74,7 @@ class InfosView(QtWidgets.QWidget):
 
         self.footer_layout.setContentsMargins(0, 0, 0, 0)
         self.footer_layout.addWidget(self.select_all_button)
-        self.footer_layout.addWidget(self.fix_selected_button)
+        self.footer_layout.addWidget(self.auto_fix_button)
 
         self.footer_widget.setLayout(self.footer_layout)
 

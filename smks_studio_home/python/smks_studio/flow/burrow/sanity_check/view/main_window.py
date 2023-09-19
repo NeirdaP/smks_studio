@@ -110,7 +110,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.check_view.run_all_button.clicked.connect(self.check)
         self.check_view.tree.currentItemChanged.connect(self.update_view)
         self.check_view.reset_all_button.clicked.connect(self.reset_all_action)
-        self.infos_view.fix_selected_button.clicked.connect(self.fix)
+        self.infos_view.auto_fix_button.clicked.connect(self.fix)
 
     @QtCore.Slot(bool)  # TODO: see if necessary
     def check(self):
@@ -232,20 +232,20 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.display_rapport_check(check.result)
         self.infos_view.check = check
         self.infos_view.select_all_button.setVisible(False)
-        self.infos_view.fix_selected_button.setVisible(False)
+        self.infos_view.auto_fix_button.setVisible(False)
         if self.infos_view.check:
             if len(self.infos_view.check.result.found_items) > 0:
                 self.infos_view.select_all_button.setVisible(True)
                 if self.infos_view.check.has_a_fix():
-                    self.infos_view.fix_selected_button.setVisible(True)
-                    self.infos_view.fix_selected_button.setEnabled(True)
+                    self.infos_view.auto_fix_button.setVisible(True)
+                    self.infos_view.auto_fix_button.setEnabled(True)
 
     def update_description_category(self, category):
         self.infos_view.title.setText(category.name)
         self.infos_view.item_description.setText(category.description)
         self.display_rapport_category(category)
         self.infos_view.select_all_button.setVisible(False)
-        self.infos_view.fix_selected_button.setVisible(False)
+        self.infos_view.auto_fix_button.setVisible(False)
 
     def display_rapport_check(self, check_result):
         self.infos_view.rapport.clean()
@@ -285,4 +285,4 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
     def fix(self):
         self.infos_view.check.run_fix_function(self.sanity_check_model.set_list)
         self.display_rapport_check(self.infos_view.check.result)
-        self.infos_view.fix_selected_button.setEnabled(False)
+        self.infos_view.auto_fix_button.setEnabled(False)
