@@ -56,6 +56,10 @@ QPushButton:hover {
 QPushButton:pressed {
     background-color: #444444;
 }
+QPushButton:disabled {
+    background-color: #313334;
+    border: 2px solid #313334;
+}
 
 QPushButton#reset_button:hover {
     background-color: #DF5441;
