@@ -53,7 +53,7 @@ class InfosView(QtWidgets.QWidget):
         self.footer_widget = QtWidgets.QWidget()
 
         self.header_layout = QtWidgets.QVBoxLayout()
-        self.footer_layout = QtWidgets.QHBoxLayout()
+        self.footer_layout = QtWidgets.QVBoxLayout()
         self.main_layout = QtWidgets.QVBoxLayout(self)
 
     def _build_ui(self):
