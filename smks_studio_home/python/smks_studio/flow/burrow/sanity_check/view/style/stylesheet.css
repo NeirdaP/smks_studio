@@ -41,6 +41,14 @@ QTabBar::tab {
 }
 
 
+/* Title */
+
+#title {
+    color: #8c8c8c;
+    font: bold 22px;
+}
+
+
 /* QPushButton */
 
 QPushButton {

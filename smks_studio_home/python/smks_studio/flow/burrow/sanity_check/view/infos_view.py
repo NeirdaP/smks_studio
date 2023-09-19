@@ -37,6 +37,7 @@ class InfosView(QtWidgets.QWidget):
         # self.tabs.addTab(InfosTabContentModel("Not implemented yet."), "Information")
 
         self.title = TitleModel()
+        self.title.setObjectName("title")
         self.item_description = DescriptionModel("Select a check to see its description.")
         self.header_spacer = QtWidgets.QSpacerItem(0, 10)
 
@@ -62,9 +63,7 @@ class InfosView(QtWidgets.QWidget):
         self.tabs.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
                                 QtWidgets.QSizePolicy.Expanding)
 
-        self.title.setFont(self.item_font.title_font())
         self.title.setAlignment(QtCore.Qt.AlignCenter)
-        self.title.setContentsMargins(0, 8, 0, 8)
 
         self.header_layout.setContentsMargins(0, 0, 0, 0)
         self.header_layout.addWidget(self.title)
