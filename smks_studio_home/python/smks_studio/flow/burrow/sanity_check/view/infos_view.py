@@ -38,6 +38,7 @@ class InfosView(QtWidgets.QWidget):
         self.title = TitleModel()
         self.title.setObjectName("title")
         self.item_description = DescriptionModel("Select a check to see its description.")
+        self.item_description.setObjectName("description")
         self.header_spacer = QtWidgets.QSpacerItem(0, 10)
 
         self.select_all_button = mutual_widgets.ButtonModel("Select All",
