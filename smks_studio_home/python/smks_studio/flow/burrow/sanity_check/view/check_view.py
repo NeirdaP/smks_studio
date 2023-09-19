@@ -101,6 +101,7 @@ class CheckView(QtWidgets.QWidget):
 
     def _build_ui(self):
         self.reset_all_button.setObjectName("reset_button")
+        self.reset_all_button.setDisabled(True)
 
         self.run_all_button.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
                                           QtWidgets.QSizePolicy.Preferred)
