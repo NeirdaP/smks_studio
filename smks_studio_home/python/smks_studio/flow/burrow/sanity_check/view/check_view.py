@@ -90,7 +90,11 @@ class CheckView(QtWidgets.QWidget):
         self.run_all_button = mutual_widgets.ButtonModel("Run Check(s)",
                                                          icon=icons.IconGUI.run_check())
 
-        self.separator_header = mutual_widgets.LineModel()
+        # self.separator_header = mutual_widgets.LineModel()
+        self.spacer_item = QtWidgets.QSpacerItem(0,
+                                                 0,
+                                                 QtWidgets.QSizePolicy.Expanding,
+                                                 QtWidgets.QSizePolicy.Preferred)
 
         self.header_widget = QtWidgets.QWidget()
         self.footer_widget = QtWidgets.QWidget()
@@ -109,7 +113,8 @@ class CheckView(QtWidgets.QWidget):
         self.header_layout.setContentsMargins(0, 0, 0, 0)
         self.header_layout.addWidget(self.check_all_button)
         self.header_layout.addWidget(self.uncheck_all_button)
-        self.header_layout.addWidget(self.separator_header)
+        # self.header_layout.addWidget(self.separator_header)
+        self.header_layout.addSpacerItem(self.spacer_item)
         self.header_layout.addWidget(self.expand_all_button)
         self.header_layout.addWidget(self.collapse_all_button)
 
