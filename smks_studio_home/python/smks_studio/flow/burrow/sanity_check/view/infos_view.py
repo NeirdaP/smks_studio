@@ -44,8 +44,7 @@ class InfosView(QtWidgets.QWidget):
                                                             icon=icons.IconGUI.select_all())
         self.fix_selected_button = mutual_widgets.ButtonModel("Fix Selected",
                                                               icon=icons.IconGUI.fix_selected())
-        self.select_all_button.setEnabled(False)
-        self.fix_selected_button.setEnabled(False)
+        self.select_all_button.setVisible(False)
         self.fix_selected_button.setVisible(False)
         self.fix_selected_button.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
                                                QtWidgets.QSizePolicy.Preferred)
