@@ -1627,7 +1627,12 @@ def merge_alembic(alembic_path, merge_list, worker=None):
             destination_mobject = om.MObject()
             destination_sel_list.getDagPath(0, destination_dag_path, destination_mobject)
             destination_mesh_node = destination_dag_path.node()
-            destination_mesh_fn = om.MFnMesh(destination_mesh_node)
+            try:
+                destination_mesh_fn = om.MFnMesh(destination_mesh_node)
+            except Exception as e:
+                worker.warning("WARNING: No geometry found for {}: {}".format(obj, e))
+                continue
+
             destination_points_array = om.MPointArray()
             destination_mesh_fn.getPoints(destination_points_array, om.MSpace.kObject)
 
