@@ -163,7 +163,6 @@ class TreeModel(QtWidgets.QTreeWidget):
 
     def _init_signals(self):
         self.itemChanged.connect(self._update_checks_states)
-        self.currentItemChanged.connect(self.update_view)
 
     def get_hovered_item(self, cursor_position):
         """Get the current mouse hovered item of the widget (CURRENTLY UNUSED).
@@ -232,15 +231,6 @@ class TreeModel(QtWidgets.QTreeWidget):
                                 else:
                                     self.checks_objects[child].setDisabled(False)
 
-    def update_view(self):
-        for check_object, check_item in self.checks_objects.items():
-            if self.currentItem() == check_item:
-                self.window.update_description_check(check_object)
-
-        for category_object, category_item in self.categories_objects.items():
-            if self.currentItem() == category_item:
-                self.window.update_description_category(category_object)
-
     def check_all_action(self):
         for check in self.sanity_check_model.ordered_checks:
             for check_object, check_item in self.checks_objects.items():
@@ -264,7 +254,7 @@ class TreeModel(QtWidgets.QTreeWidget):
             if check_item.checkState(0) == utils.WidgetStates.checked():
                 check_object.reset_result()
                 self.removeItemWidget(check_item, 1)
-                self.update_view()
+                self.window.update_view()
 
     def get_number_of_checked(self):
         result = 0
