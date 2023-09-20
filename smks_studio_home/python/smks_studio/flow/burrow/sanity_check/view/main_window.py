@@ -231,10 +231,12 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.infos_view.item_description.setText(check.description)
         self.display_rapport_check(check.result)
         self.infos_view.check = check
+        self.infos_view.footer_widget.setVisible(False)
         self.infos_view.select_all_button.setVisible(False)
         self.infos_view.auto_fix_button.setVisible(False)
         if self.infos_view.check:
             if len(self.infos_view.check.result.found_items) > 0:
+                self.infos_view.footer_widget.setVisible(True)
                 self.infos_view.select_all_button.setVisible(True)
                 if self.infos_view.check.has_a_fix():
                     self.infos_view.auto_fix_button.setVisible(True)
@@ -244,8 +246,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.infos_view.title.setText(category.name)
         self.infos_view.item_description.setText(category.description)
         self.display_rapport_category(category)
-        self.infos_view.select_all_button.setVisible(False)
-        self.infos_view.auto_fix_button.setVisible(False)
+        self.infos_view.footer_widget.setVisible(False)
 
     def display_rapport_check(self, check_result):
         self.infos_view.rapport.clean()
