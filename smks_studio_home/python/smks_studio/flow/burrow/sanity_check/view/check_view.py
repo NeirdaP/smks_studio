@@ -275,7 +275,7 @@ class TreeModel(QtWidgets.QTreeWidget):
     def selected_item(self, name):
         for check_object in self.checks_objects:
             if check_object.get_name() == name:
-                self.setCurrentItem(check_object.tree_check_item_widget)
+                self.setCurrentItem(check_object.tree_widget)
 
     def get_check_object(self, check):
         for check_object in self.checks_objects:
