@@ -75,7 +75,7 @@ class BuildAfterEffectsWorkJob(AfterEffectsJob):
                 frame_rate=settings["frame_rate"],
                 width=settings["width"],
                 height=settings["height"],
-                ocio_config_file=settings["ocio_config_file"],
+                ocio_config_file=settings["ocio_config_file"].replace("\\", "/"),
                 rendering_color_space=settings["rendering_color_space"],
                 duration=task.get_montage().nb_frames.get()
             ),
