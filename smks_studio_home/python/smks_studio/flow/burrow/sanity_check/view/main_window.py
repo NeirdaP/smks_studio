@@ -170,31 +170,15 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         index = 0
         # Run no parent check
         for check in self.sanity_check_model.ordered_checks:
-            for check_object, check_item in self.check_view.tree.checks_objects.items():
-                if check == check_object and \
-                        check_item.checkState(0) == utils.WidgetStates.checked():
-                    index = index + 1
-                    self.check_action(check_object, check_item)
-                    self.progression(index)
+            if self.check_view.tree.get_check_object(check).is_check():
+                index = index + 1
+                self.check_action(self.check_view.tree.get_check_object(check))
+                self.progression(index)
 
-    def check_action(self, check_object, check_item):
-        self.refresh_name(check_object.name)
-
-        item_icon = check_view.TreeItemWidget(False)
-
-        check_object.run_function(self.sanity_check_model.set_list)
-
-        if check_object.result.state == State.VALID:
-            item_icon.set_icon(icons.IconGUI.check_valid())
-        elif check_object.result.state == State.WARNING:
-            item_icon.set_icon(icons.IconGUI.check_warning())
-        elif check_object.result.state == State.BLOCKING:
-            item_icon.set_icon(icons.IconGUI.check_blocking())
-        else:
-            check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(themes.UITheme.light_gray())))
-
-        self.check_view.tree.setItemWidget(check_item, 1, item_icon)
-
+    def check_action(self, check_object):
+        self.refresh_name(check_object.get_name())
+        check_object.check.run_function(self.sanity_check_model.set_list)
+        check_object.run_check()
         self.update_view()
 
     def display_solo_run(self, event):
@@ -209,33 +193,27 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.check_view.tree.hovered_item.setText(1, "caca")
 
     def update_view(self):
-        for check_object, check_item in self.check_view.tree.checks_objects.items():
-            if self.check_view.tree.currentItem() == check_item:
-                self.update_description_check(check_object)
+        for check_object in self.check_view.tree.checks_objects:
+            if self.check_view.tree.currentItem() == check_object.tree_widget:
+                self.update_description_check(check_object.check)
 
-        for category_object, category_item in self.check_view.tree.categories_objects.items():
-            if self.check_view.tree.currentItem() == category_item:
-                self.update_description_category(category_object)
+        for category_object in self.check_view.tree.categories_objects:
+            if self.check_view.tree.currentItem() == category_object.tree_widget:
+                self.update_description_category(category_object.category)
 
     def reset_all_action(self):
-        for check_object, check_item in self.check_view.tree.checks_objects.items():
-            if check_item.checkState(0) == utils.WidgetStates.checked():
-                check_object.reset_result()
-                self.check_view.tree.removeItemWidget(check_item, 1)
-                self.reset_button_state = False
-                self.update_disable_button_state()
-                self.update_view()
+        self.check_view.tree.reset_all_action()
 
     def update_description_check(self, check):
         self.infos_view.title.setText(check.name)
         self.infos_view.item_description.setText(check.description)
         self.display_rapport_check(check.result)
         self.infos_view.check = check
-        self.infos_view.select_all_button.setVisible(False)
+        self.infos_view.select_all_button.setEnabled(False)
         self.infos_view.auto_fix_button.setVisible(False)
         if self.infos_view.check:
             if len(self.infos_view.check.result.found_items) > 0:
-                self.infos_view.select_all_button.setVisible(True)
+                self.infos_view.select_all_button.setEnabled(True)
                 if self.infos_view.check.has_a_fix():
                     self.infos_view.auto_fix_button.setVisible(True)
                     self.infos_view.auto_fix_button.setEnabled(True)
@@ -244,8 +222,14 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.infos_view.title.setText(category.name)
         self.infos_view.item_description.setText(category.description)
         self.display_rapport_category(category)
-        self.infos_view.select_all_button.setVisible(False)
+        self.infos_view.select_all_button.setEnabled(False)
         self.infos_view.auto_fix_button.setVisible(False)
+        if self.infos_view.check:
+            if len(self.infos_view.check.result.found_items) > 0:
+                self.infos_view.select_all_button.setEnabled(True)
+                if self.infos_view.check.has_a_fix():
+                    self.infos_view.auto_fix_button.setVisible(True)
+                    self.infos_view.auto_fix_button.setEnabled(True)
 
     def display_rapport_check(self, check_result):
         self.infos_view.rapport.clean()
