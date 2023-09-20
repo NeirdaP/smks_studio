@@ -47,7 +47,7 @@ class CheckView(QtWidgets.QWidget):
         self.uncheck_all_button.clicked.connect(self.tree.uncheck_all_action)
         self.expand_all_button.clicked.connect(self.tree.expand_all_action)
         self.collapse_all_button.clicked.connect(self.tree.collapse_all_action)
-        self.reset_all_button.clicked.connect(self.tree.reset_all_action)
+        # self.reset_all_button.clicked.connect(self.tree.reset_all_action)
 
     def result_per_check(self):
         """
@@ -242,15 +242,6 @@ class TreeModel(QtWidgets.QTreeWidget):
                 for check in category_object.category.all_sanity:
                     self.get_check_object(check).tree_check_item_widget.uncheck()
 
-    def update_view(self):
-        for check_object in self.checks_objects:
-            if self.currentItem() == check_object.tree_check_item_widget:
-                self.window.update_description_check(check_object.check)
-
-        for category_object in self.categories_objects:
-            if self.currentItem() == category_object.tree_category_tem_widget:
-                self.window.update_description_category(category_object.category)
-
     def check_all_action(self):
         for check in self.sanity_check_model.ordered_checks:
             for check_object in self.checks_objects:
@@ -273,7 +264,6 @@ class TreeModel(QtWidgets.QTreeWidget):
         for check_object in self.checks_objects:
             if check_object.is_check():
                 check_object.reset()
-                self.update_view()
 
     def get_number_of_checked(self):
         result = 0
@@ -314,7 +304,7 @@ class CategoryItem:
         self.tree_widget = tree_widget
 
     def is_check(self):
-        return self.tree_check_item_widget.is_checked()
+        return self.tree_category_item_widget.checkbox_state() == CheckState.CHECKED.value
 
     def get_name(self):
         return self.category.name
@@ -404,12 +394,10 @@ class CheckItem:
             self.tree_check_item_widget.set_icon(icons.IconGUI.check_warning())
         elif self.check.result.state == State.BLOCKING:
             self.tree_check_item_widget.set_icon(icons.IconGUI.check_blocking())
-        else:
-            self.tree_check_item_widget.reset_icon()
 
     def reset(self):
         self.check.reset_result()
-        self.tree_check_item_widget.reset_icon()
+        self.tree_check_item_widget.reset_line()
 
 
 class TreeCheckItemWidget(QtWidgets.QWidget):
@@ -455,11 +443,12 @@ class TreeCheckItemWidget(QtWidgets.QWidget):
         self.item_widget.setPixmap(icon)
         self.main_layout.addWidget(self.item_widget)
 
-    def reset_icon(self):
-        self.line_item = None
-        self.main_layout.addWidget(self.line_item)
+    def reset_line(self):
+        if self.line_item is not None:
+            self.line_item.deleteLater()
+            self.line_item = None
+        self.item_widget.deleteLater()
         self.item_widget = QtWidgets.QLabel()
-        self.main_layout.addWidget(self.item_widget)
 
     def uncheck_and_disable(self):
         self.checkbox_item.setChecked(False)

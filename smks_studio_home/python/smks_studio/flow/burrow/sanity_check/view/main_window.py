@@ -49,7 +49,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.progress_dialog = None
         self._extra_buttons = []
 
-        self.reset_button_state = False
+        # self.reset_button_state = False
 
         self.setObjectName(self.TOOL_NAME)
         self.setWindowTitle(self.TOOL_NAME)
@@ -108,7 +108,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def _init_signals(self):
         self.check_view.run_all_button.clicked.connect(self.check)
-        self.check_view.tree.currentItemChanged.connect(self.update_view)
+        self.check_view.tree.currentItemChanged.connect(self.update_current_item_view)
         self.check_view.reset_all_button.clicked.connect(self.reset_all_action)
         self.infos_view.auto_fix_button.clicked.connect(self.fix)
 
@@ -138,15 +138,17 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
                     self.run_all_action()
 
-            self.reset_button_state = True
-            self.update_disable_button_state()
+            # self.reset_button_state = True
+            # self.update_disable_button_state()
             self.check_ended.emit()
 
-    def update_disable_button_state(self):
-        if self.reset_button_state:
-            self.check_view.reset_all_button.setDisabled(False)
-        else:
-            self.check_view.reset_all_button.setDisabled(True)
+    # def update_disable_button_state(self):
+    #     if self.reset_button_state:
+    #         self.check_view.reset_all_button.setDisabled(False)
+    #         self.check_view.reset_all_button.setVisible(True)
+    #     else:
+    #         self.check_view.reset_all_button.setDisabled(True)
+    #         self.check_view.reset_all_button.setVisible(False)
 
     @QtCore.Slot(int)
     def progression(self, i):
@@ -179,7 +181,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.refresh_name(check_object.get_name())
         check_object.check.run_function(self.sanity_check_model.set_list)
         check_object.run_check()
-        self.update_view()
+        self.update_checked_view()
 
     def display_solo_run(self, event):
         """
@@ -192,7 +194,16 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.check_view.tree.hovered_item = self.check_view.tree.get_hovered_item(event.pos())
         self.check_view.tree.hovered_item.setText(1, "caca")
 
-    def update_view(self):
+    def update_checked_view(self):
+        for check_object in self.check_view.tree.checks_objects:
+            if check_object.is_check():
+                self.update_description_check(check_object.check)
+
+        for category_object in self.check_view.tree.categories_objects:
+            if category_object.is_check():
+                self.update_description_category(category_object.category)
+
+    def update_current_item_view(self):
         for check_object in self.check_view.tree.checks_objects:
             if self.check_view.tree.currentItem() == check_object.tree_widget:
                 self.update_description_check(check_object.check)
@@ -203,6 +214,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def reset_all_action(self):
         self.check_view.tree.reset_all_action()
+        self.update_checked_view()
 
     def update_description_check(self, check):
         self.infos_view.title.setText(check.name)
