@@ -365,8 +365,8 @@ class BaseMayaContextTools(MayaWorkContext):
         save_casting = flow.Child(SynchronizeCasting)
 
     with flow.group("Tools"):
-        create_texture_previews = flow.Child(CreateTexturePreviewAction)
-        reload_all_gpu = flow.Child(ReloadAllGPUCacheAction)
+        create_texture_previews = flow.Child(CreateTexturePreviewAction)  # type: CreateTexturePreviewAction
+        reload_all_gpu = flow.Child(ReloadAllGPUCacheAction) # type: ReloadAllGPUCacheAction
 
     def on_maya_load(self):
         """
@@ -405,10 +405,12 @@ class BaseMayaContextTools(MayaWorkContext):
 
 class BaseMayaAnimWork(MayaWork):
     _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
-    _maya_context = flow.Child(BaseMayaContextTools)
+    _maya_context = flow.Child(BaseMayaContextTools)  # type: BaseMayaContextTools
 
     def on_maya_load(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
+        self._maya_context.create_texture_previews.run("OK")
+        self._maya_context.reload_all_gpu.run("OK")
         for casted in self.get_casting().mapped_items():
             namespace = casted.namespace.get()
             if len(utils.cmds.ls("{}:*".format(namespace), transforms=True))>2:
@@ -803,4 +805,3 @@ class AnimPublishAction(PublishAll):
 class MayaAnimWork(BaseMayaAnimWork):
     _maya_context = flow.Child(MayaAnimContext)
     publish = flow.Child(AnimPublishAction)
-
