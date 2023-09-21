@@ -1,7 +1,8 @@
 from qtpy import QtWidgets, QtCore
 
 from smks_studio.flow.burrow.sanity_check.view.style import (icons,
-                                                             fonts)
+                                                             fonts,
+                                                             themes)
 from smks_studio.flow.burrow.sanity_check.view import (mutual_widgets,
                                                        utils)
 from smks_studio.flow.burrow.sanity_check.view.utils import WidgetStates as States
@@ -81,15 +82,18 @@ class CheckView(QtWidgets.QWidget):
     def _init_widgets(self):
         self.tree = TreeModel(self.window, self.sanity_check_model, self.infos_view)
 
-        self.check_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.check_all())
-        self.uncheck_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.uncheck_all())
+        self.check_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.all_checked())
+        self.uncheck_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.all_unchecked())
         self.expand_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.expand_all())
         self.collapse_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.collapse_all())
         self.reset_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.reset_all())
         self.run_all_button = mutual_widgets.ButtonModel("Run Check(s)",
                                                          icon=icons.IconGUI.run_check())
 
-        self.separator_header = mutual_widgets.LineModel()
+        self.spacer_item = QtWidgets.QSpacerItem(0,
+                                                 0,
+                                                 QtWidgets.QSizePolicy.Expanding,
+                                                 QtWidgets.QSizePolicy.Preferred)
 
         self.header_widget = QtWidgets.QWidget()
         self.footer_widget = QtWidgets.QWidget()
@@ -99,13 +103,16 @@ class CheckView(QtWidgets.QWidget):
         self.main_layout = QtWidgets.QVBoxLayout(self)
 
     def _build_ui(self):
+        self.reset_all_button.setObjectName("reset_button")
+        self.reset_all_button.setDisabled(True)
+
         self.run_all_button.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
                                           QtWidgets.QSizePolicy.Preferred)
 
         self.header_layout.setContentsMargins(0, 0, 0, 0)
         self.header_layout.addWidget(self.check_all_button)
         self.header_layout.addWidget(self.uncheck_all_button)
-        self.header_layout.addWidget(self.separator_header)
+        self.header_layout.addSpacerItem(self.spacer_item)
         self.header_layout.addWidget(self.expand_all_button)
         self.header_layout.addWidget(self.collapse_all_button)
 
@@ -154,7 +161,6 @@ class TreeModel(QtWidgets.QTreeWidget):
 
     def _init_signals(self):
         self.itemChanged.connect(self._update_checks_states)
-        self.currentItemChanged.connect(self.update_view)
 
     def get_hovered_item(self, cursor_position):
         """Get the current mouse hovered item of the widget (CURRENTLY UNUSED).
@@ -162,9 +168,6 @@ class TreeModel(QtWidgets.QTreeWidget):
         :param cursor_position: The current position of the cursor
         """
         return self.itemFromIndex(self.indexAt(cursor_position))
-
-    # def mouseMoveEvent(self, event):
-    #     self.window.display_solo_run(event)
 
     def _build_ui(self):
         self.setHeaderHidden(True)
@@ -183,6 +186,8 @@ class TreeModel(QtWidgets.QTreeWidget):
             category_item.setExpanded(True)
             category_item.setFont(0, item_font.category_font())
             category_item.setFlags(category_item.flags() | QtCore.Qt.ItemIsTristate)
+            category_item.setBackgroundColor(0, themes.UITheme.mid_gray())
+            category_item.setBackgroundColor(1, themes.UITheme.mid_gray())
 
             self.categories_objects[category] = category_item
 
@@ -221,15 +226,6 @@ class TreeModel(QtWidgets.QTreeWidget):
                                 else:
                                     self.checks_objects[child].setDisabled(False)
 
-    def update_view(self):
-        for check_object, check_item in self.checks_objects.items():
-            if self.currentItem() == check_item:
-                self.window.update_description_check(check_object)
-
-        for category_object, category_item in self.categories_objects.items():
-            if self.currentItem() == category_item:
-                self.window.update_description_category(category_object)
-
     def check_all_action(self):
         for check in self.sanity_check_model.ordered_checks:
             for check_object, check_item in self.checks_objects.items():
@@ -253,7 +249,7 @@ class TreeModel(QtWidgets.QTreeWidget):
             if check_item.checkState(0) == utils.WidgetStates.checked():
                 check_object.reset_result()
                 self.removeItemWidget(check_item, 1)
-                self.update_view()
+                self.window.update_view()
 
     def get_number_of_checked(self):
         result = 0

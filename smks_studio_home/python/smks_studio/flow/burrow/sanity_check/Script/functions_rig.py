@@ -111,15 +111,12 @@ def fix_rotate_order(result):
         pm.setAttr(attr, channelBox=True)
 
 
-@decorator
 def reference_mod_fnc(set_list):
-    valid_log = "All input references have a parent."
+
     if set_list.task_name == "Rig":
-        return {"list of result": reference_mod_rig_fnc(set_list), "valid log": valid_log,
-                "type of error": State.WARNING}
+        return reference_mod_rig_fnc(set_list)
     else:
-        return {"list of result": reference_mod_shadding_fnc(set_list), "valid log": valid_log,
-                "type of error": State.BLOCKING}
+        return reference_mod_shadding_fnc(set_list)
 
 
 def reference_mod_shadding_fnc(set_list):
@@ -131,6 +128,7 @@ def reference_mod_shadding_fnc(set_list):
     filter_ref = maya_utils.get_reference_of(maya_utils.filter_set_content(set_list.mandatory_sets))
     references = []
     inputs = []
+    valid_log = "All input references have a parent."
     for item in set_list.inputs:
         for name in maya_utils.reference_roots(item.namespace.get()):
             inputs.append(name)
@@ -140,15 +138,21 @@ def reference_mod_shadding_fnc(set_list):
             if item.startswith(value):
                 references.append(item)
 
-    return references
+    return make_log({"list of result": references, "valid log": valid_log,
+                     "type of error": State.BLOCKING})
 
 
 def reference_mod_rig_fnc(set_list):
     """
     Check for all input references if there have a parent.
     """
+    if len(get_controllers(set_list.controller_names)) == 0:
+        return SanityCheckResult(State.ERROR, "No controller find.", [])
+
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
     result = []
+    valid_log = "All input references have a parent."
+
     for item in set_list.inputs:
         namespace = item.namespace
         roots = maya_utils.reference_roots(namespace.get())
@@ -156,7 +160,9 @@ def reference_mod_rig_fnc(set_list):
             parent = cmds.listRelatives(root, parent=True, fullPath=True)
             if parent == '|' or not parent:
                 result.append(root)
-    return result
+
+    return make_log({"list of result": result, "valid log": valid_log,
+                     "type of error": State.WARNING})
 
 
 def sets_gpu_controller_fnc(set_list):

@@ -6,13 +6,15 @@ class IconGUI:
     _check_valid = None
     _check_warning = None
     _check_blocking = None
-    _check_all = None
-    _uncheck_all = None
+    _all_checked = None
+    _all_unchecked = None
+    _partially_checked = None
     _expand_all = None
     _collapse_all = None
     _reset_all = None
     _select_all = None
     _run_check = None
+    _auto_fix = None
 
     @classmethod
     def check_valid(cls):
@@ -39,20 +41,28 @@ class IconGUI:
         return cls._check_blocking
 
     @classmethod
-    def check_all(cls):
-        if not cls._check_all:
-            cls._check_all = resources.get_pixmap("icons.gui",
-                                                  "check_all")
+    def all_checked(cls):
+        if not cls._all_checked:
+            cls._all_checked = resources.get_pixmap("icons.gui",
+                                                    "all_checked")
 
-        return cls._check_all
+        return cls._all_checked
 
     @classmethod
-    def uncheck_all(cls):
-        if not cls._uncheck_all:
-            cls._uncheck_all = resources.get_pixmap("icons.gui",
-                                                    "uncheck_all")
+    def all_unchecked(cls):
+        if not cls._all_unchecked:
+            cls._all_unchecked = resources.get_pixmap("icons.gui",
+                                                      "all_unchecked")
 
-        return cls._uncheck_all
+        return cls._all_unchecked
+
+    @classmethod
+    def partially_checked(cls):
+        if not cls._partially_checked:
+            cls._partially_checked = resources.get_pixmap("icons.gui",
+                                                          "partially_checked")
+
+        return cls._partially_checked
 
     @classmethod
     def expand_all(cls):
@@ -93,3 +103,11 @@ class IconGUI:
                                                    "select_all")
 
         return cls._select_all
+
+    @classmethod
+    def auto_fix(cls):
+        if not cls._auto_fix:
+            cls._auto_fix = resources.get_pixmap("icons.gui",
+                                                 "auto_fix")
+
+        return cls._auto_fix

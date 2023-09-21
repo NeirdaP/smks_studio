@@ -1,7 +1,7 @@
 /* QTreeView */
 
 QTreeView {
-    background-color: #303233;
+    background-color: #313334;
     border-radius: 7px;
     border: none;
     padding: 10px;
@@ -20,30 +20,97 @@ QTreeView::item:selected {
 /* QTabWidget */
 
 QTabWidget::pane {
-    background-color: #303233;
+    background-color: #313334;
     border-top-right-radius: 7px;
     border-bottom-right-radius: 7px;
     border-bottom-left-radius: 7px;
 }
 QTabBar::tab {
-    background: #303233;
+    background-color: #313334;
     border-top-left-radius: 7px;
     border-top-right-radius: 7px;
     padding: 5px;
 }
 
 
+/* RaportPanel */
+
+#tabs_widget QWidget {
+    background: #313334;
+    border-radius: 7px;
+}
+
+
+/* StatusMessage */
+
+QLabel[cssProperty="status_valid"]{
+    color: green;
+    font: bold;
+}
+QLabel[cssProperty="status_warning"] {
+    color: orange;
+    font: bold;
+}
+QLabel[cssProperty="status_blocking"] {
+    color: red;
+    font: bold;
+}
+QLabel[cssProperty="status_error"] {
+    color: red;
+    font: bold;
+}
+
+
+/* Title */
+
+#title {
+    color: #8c8c8c;
+    font: bold 22px;
+}
+
+
+/* Description */
+
+#description {
+    color: #8c8c8c;
+    font: bold 12px;
+}
+
+
 /* QPushButton */
 
 QPushButton {
-    background-color: #303233;
+    background-color: #313334;
+    border: 2px solid #6d7274;
     border-radius: 5px;
     font: bold 12px;
     padding: 5px;
 }
 QPushButton:hover {
-    background-color: #5F6366;
+    background-color: #6d7274;
 }
 QPushButton:pressed {
-    background-color: #474A4C;
+    background-color: #444444;
+}
+QPushButton:disabled {
+    background-color: #313334;
+    border: 2px solid #313334;
+}
+
+QPushButton#reset_button:hover {
+    background-color: #DF5441;
+    border: 2px solid #DF5441;
+}
+QPushButton#reset_button:pressed {
+    background-color: #444444;
+}
+
+QPushButton#fix_button {
+    border: 2px solid #51AA31;
+}
+QPushButton#fix_button:hover {
+    background-color: #51AA31;
+}
+QPushButton#fix_button:pressed {
+    background-color: #444444;
 }
