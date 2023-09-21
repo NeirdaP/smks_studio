@@ -8,6 +8,7 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksAction, SmksDynamicMap
 from smks_kabaret.flow import indexed_relation
+from smks_kabaret.flow import GenericRemoveFromMapAction
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_kabaret.values.user_value import UserValue
 from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, BlenderProduct
@@ -410,6 +411,18 @@ class CloneShotAction(SmksAction):
         self._shots.clone_shot(self._shot, self.shot_name.get())
 
 
+class ShotRemoveFromMapAction(GenericRemoveFromMapAction):
+    remove_shot_in_prod_tracker = flow.Param(True, SendToProdTrackerValue).ui(
+        hidden=False,
+        tooltip="Ensure shot exists "
+                "in production tracker.")
+
+    def run(self, button):
+        if self.remove_shot_in_prod_tracker.get():
+            self._item.delete_shot_in_prod_tracker()
+        super().run(button)
+
+
 class Shot(EntityWithMontage):
     # Matching dict to synchro kitsu tasks name with kabaret tasks type
 
@@ -442,6 +455,8 @@ class Shot(EntityWithMontage):
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=100, expanded=True)
     explore = flow.Child(ExploreEditAction)
     connect = flow.Child(ConnectToProdTrackerAction)
+    remove_task = None
+    remove = flow.Child(ShotRemoveFromMapAction)
     update_all_inputs = flow.Child(UpdateAllInputs)
     related_shots = flow.Child(ShotsFromRelatedSequence).ui(expanded=True)
     clone_shot = flow.Child(CloneShotAction)
@@ -966,6 +981,11 @@ class Shot(EntityWithMontage):
                 logger.warning("Cannot find Keyshot %s in the asset manager" % keyshot_name)
             else:
                 return keyshot
+
+    def delete_shot_in_prod_tracker(self):
+        prod_tracker = self.root().project().production_tracker_client()
+        shot = prod_tracker.get_shot(self.get_prod_tracker_id())
+        prod_tracker.remove_shot(shot)
 
     def connect_to_prod_tracker(self):
         prod_tracker = self.root().project().production_tracker_client()
