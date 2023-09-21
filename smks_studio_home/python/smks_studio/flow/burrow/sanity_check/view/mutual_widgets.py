@@ -31,20 +31,20 @@ class ButtonModel(QtWidgets.QPushButton):
 
 class LineModel(QtWidgets.QFrame):
 
-    def __init__(self, orient=0, style=0, parent=None):
+    def __init__(self, line_orient=0, line_style=0, parent=None):
         """Generate a simple line.
 
-        :param orient: Set the line orientation style to be used (vertical = 0 or horizontal = 1),
-            defaults to 0
-        :type orient: int
-        :param style: Set the line drawing style to be used (plain = 0 or raised = 1 ),
+        :param line_orient: Set the line orientation style to be used
+            (vertical = 0 or horizontal = 1), defaults to 0
+        :type line_orient: int
+        :param line_style: Set the line drawing style to be used (plain = 0 or raised = 1 ),
             default to 0
-        :type style: int
+        :type line_style: int
         """
         super().__init__(parent=parent)
 
-        self.orient = orient
-        self.style = style
+        self.line_orient = line_orient
+        self.line_style = line_style
 
         self.p_line_style = QtWidgets.QFrame.Plain
         self.r_line_style = QtWidgets.QFrame.Raised
