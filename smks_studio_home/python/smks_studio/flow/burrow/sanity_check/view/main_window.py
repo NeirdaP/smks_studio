@@ -103,7 +103,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
             path=os.path.dirname(os.path.realpath(__file__))
         )
 
-        with open(css_style_sheet, "r") as f:
+        with open(css_style_sheet, "r", encoding="utf-8") as f:
             self.setStyleSheet(f.read())
 
     def _init_signals(self):
