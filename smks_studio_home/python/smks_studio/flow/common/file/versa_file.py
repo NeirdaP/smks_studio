@@ -174,8 +174,8 @@ class VersaSystem(VersioningSystem):
         while ready[0]:
             count += 1
             data.append(sock.recv(2048))
-            ready = select.select([sock], [], [], 0.001)
-            if count >= 10:
+            ready = select.select([sock], [], [], 0.005)
+            if count >= 15:
                 break
 
         sock.close()
