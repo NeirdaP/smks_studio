@@ -317,12 +317,32 @@
       "selection_tool": false,
       "mandatory": false,
       "initial_state": true
+    },
+    {
+      "name": "Viewport Shaders",
+      "tasks": ["Shading"],
+      "category": "Shading",
+      "parent": "",
+      "priority": 0,
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_shading.viewport_shaders", "fix":""},
+      "description": "Check if shaders are compatible with GPU cache.",
+      "set_name": "conflicting_shader_engines",
+      "input": "",
+      "mandatory": true,
+      "initial_state": true
     }
   ],
   "category": [
     {
       "name": "Output",
       "tasks": ["Mod", "Rig", "Shading", "Facial"],
+      "priority": 0,
+      "description": "",
+      "input": ""
+    },
+    {
+      "name": "Shading",
+      "tasks": ["Shading"],
       "priority": 0,
       "description": "",
       "input": ""
