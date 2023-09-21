@@ -233,14 +233,18 @@ class TreeModel(QtWidgets.QTreeWidget):
                 category_object.initialize(self.get_numb_check_in_category(category_object))
 
     def _update_category_states(self):
-        for category_object in self.categories_objects:
-            category_state = category_object.get_state()
-            if category_state == CheckState.CHECKED.value:
-                for check in category_object.category.all_sanity:
-                    self.get_check_object(check).tree_check_item_widget.check_and_undisabled()
-            elif category_state == CheckState.UNCHECKED.value:
-                for check in category_object.category.all_sanity:
-                    self.get_check_object(check).tree_check_item_widget.uncheck()
+        with utils.block_method_signals(self):
+            for category_object in self.categories_objects:
+                category_state = category_object.get_state()
+                if category_state == CheckState.UNCHECKED.value:
+                    for check in category_object.category.all_sanity:
+                        self.get_check_object(check).tree_check_item_widget.uncheck()
+                else:
+                    for check in category_object.category.all_sanity:
+                        if self.get_check_object(check).tree_check_item_widget.is_enabled():
+                            self.get_check_object(check).tree_check_item_widget.check()
+            for category_object in self.categories_objects:
+                category_object.initialize(self.get_numb_check_in_category(category_object))
 
     def check_all_action(self):
         for check in self.sanity_check_model.ordered_checks:
@@ -340,7 +344,7 @@ class TreeCategoryItemWidget(QtWidgets.QWidget):
 
         self.checkbox_item = QtWidgets.QCheckBox()
         self.checkbox_item.setTristate(True)
-        self.label_item = QtWidgets.QLabel(title)
+        self.checkbox_item.setText(title)
 
         self.main_layout = QtWidgets.QHBoxLayout(self)
 
@@ -353,10 +357,18 @@ class TreeCategoryItemWidget(QtWidgets.QWidget):
     def _build_ui(self):
         self.main_layout.setContentsMargins(0, 0, 0, 0)
         self.main_layout.addWidget(self.checkbox_item)
-        self.main_layout.addWidget(self.label_item)
 
     def checkbox_state(self):
         return self.checkbox_item.checkState()
+
+    def force_checkbox_check(self):
+        self.checkbox_item.setCheckState(CheckState.CHECKED.value)
+
+    def force_checkbox_partial(self):
+        self.checkbox_item.setCheckState(CheckState.PARTIAL.value)
+
+    def force_checkbox_uncheck(self):
+        self.checkbox_item.setCheckState(CheckState.UNCHECKED.value)
 
     def _on_state_changed(self):
         self.state_category_changed.emit()
@@ -414,7 +426,7 @@ class TreeCheckItemWidget(QtWidgets.QWidget):
         super().__init__(parent=parent)
 
         self.checkbox_item = QtWidgets.QCheckBox()
-        self.label_item = QtWidgets.QLabel(title)
+        self.checkbox_item.setText(title)
         self.line_item = None
         self.item_widget = QtWidgets.QLabel()
 
@@ -429,7 +441,6 @@ class TreeCheckItemWidget(QtWidgets.QWidget):
     def _build_ui(self):
         self.main_layout.setContentsMargins(0, 0, 0, 0)
         self.main_layout.addWidget(self.checkbox_item)
-        self.main_layout.addWidget(self.label_item)
 
     def is_checked(self):
         return self.checkbox_item.isChecked()
@@ -469,6 +480,9 @@ class TreeCheckItemWidget(QtWidgets.QWidget):
 
     def uncheck(self):
         self.checkbox_item.setChecked(False)
+
+    def is_enabled(self):
+        return self.checkbox_item.isEnabled()
 
     def _on_state_changed(self):
         self.state_check_changed.emit()
