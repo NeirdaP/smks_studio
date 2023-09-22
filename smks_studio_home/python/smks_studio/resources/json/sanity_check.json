@@ -6,11 +6,8 @@
       "category": "Output",
       "parent": "",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.sets_output_fnc",
-        "fix":""
-      },
-      "description": "Check that the task's set output exists.",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.sets_output_fnc", "fix":""},
+      "description": "Check for any existing set output in the scene.",
       "set_name": "",
       "input": "",
       "mandatory": true,
@@ -22,11 +19,8 @@
       "category": "Output",
       "parent": "Sets Output",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.sets_output_content_fnc",
-        "fix":""
-      },
-      "description": "Check that the task's set output contains at least one element.",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.sets_output_content_fnc", "fix":""},
+      "description": "Check that the existing sets output have content.",
       "set_name": "",
       "input": "",
       "mandatory": true,
@@ -38,12 +32,9 @@
       "category": "Output",
       "parent": "Sets Output",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.bake_output_content_fnc",
-        "fix":""
-      },
-      "description": "Check that the Bake Output set does not contains any joints.",
-      "set_name": "bake_output_content",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.bake_output_content_fnc", "fix":""},
+      "description": "Check that the bake output have no joint.",
+      "set_name": "joint_in_bake_output",
       "input": "",
       "mandatory": true,
       "initial_state": true
@@ -54,28 +45,22 @@
       "category": "Nomenclature",
       "parent": "Sets Output",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.homonyms_fnc",
-        "fix":""
-      },
-      "description": "Check for identically named objects.",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.homonyms_fnc", "fix":""},
+      "description": "Check for similar named object in the set output.",
       "set_name": "homonyms",
       "input": "",
       "mandatory": true,
       "initial_state": true
     },
     {
-      "name": "Shape Names",
+      "name": "Shapes Names",
       "tasks": ["Mod", "Rig"],
       "category": "Nomenclature",
       "parent": "Intermediate Shapes",
       "priority": 1,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.shape_names_fnc",
-        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.fix_shape_names"
-      },
-      "description": "Check that the shape names correspond to their parent transforms.\nE.g. Cube1 (transfrom) > Cube1Shape (shape)",
-      "set_name": "shape_names",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.shapes_names_fnc", "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.fix_shapes_names"},
+      "description": "Check that the shape names correspond to their parent transforms.",
+      "set_name": "shapes_names",
       "input": "",
       "mandatory": true,
       "initial_state": true
@@ -86,11 +71,8 @@
       "category": "Nomenclature",
       "parent": "Sets Output",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.root_group_fnc",
-        "fix":""
-      },
-      "description": "Check that the root group exists, is unique and contains at least one element.",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.root_group_fnc", "fix":""},
+      "description": "Check existence of a unique root group. Group must be not empty and correctly named.",
       "set_name": "",
       "input": "",
       "mandatory": true,
@@ -102,11 +84,8 @@
       "category": "Topology",
       "parent": "Sets Output",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.triangle_fnc",
-        "fix":""
-      },
-      "description": "Check for any triangles.",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.triangle_fnc", "fix":""},
+      "description": "Check for any triangles in the objects in the set output.",
       "set_name": "triangles",
       "input": "",
       "mandatory": false,
@@ -118,11 +97,8 @@
       "category": "Topology",
       "parent": "Sets Output",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.ngon_fnc",
-        "fix":""
-      },
-      "description": "Check for any faces that have more than 4 vertices.",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.ngon_fnc", "fix":""},
+      "description": "Check all faces of a mesh and add in set which are ngons (more than 4 edges).",
       "set_name": "ngons",
       "input": "",
       "mandatory": false,
@@ -134,11 +110,8 @@
       "category": "Topology",
       "parent": "Sets Output",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.stars_fnc",
-        "fix":""
-      },
-      "description": "Check for any vertices that are connected to at least 5 edges.",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.stars_fnc", "fix":""},
+      "description": "List of all vertices bind to at least 5 edges.",
       "set_name": "stars",
       "input": "",
       "mandatory": false,
@@ -150,28 +123,22 @@
       "category": "Topology",
       "parent": "Homonyms",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.intermediate_shape_fnc",
-        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.fix_intermediate_shape"
-      },
-      "description": "Check for any intermediate shapes.",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.intermediate_shape_fnc", "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.fix_intermediate_shape"},
+      "description": "Check existence of intermediate shapes in the set output.",
       "set_name": "intermediate_shape",
       "input": "",
       "mandatory": false,
       "initial_state": true
     },
     {
-      "name": "UVs Presence",
+      "name": "UVs Exists",
       "tasks": ["Mod"],
       "category": "Topology",
       "parent": "Sets Output",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.uvs_presence_fnc",
-        "fix":""
-      },
-      "description": "Check for meshes that does not have UV mapping coordinates.",
-      "set_name": "uvs_presence",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.mesh_without_uv_fnc", "fix":""},
+      "description": "Check for meshes that doesn't have any UVs in the set output.",
+      "set_name": "no_UVs",
       "input": "",
       "mandatory": true,
       "initial_state": true
@@ -182,44 +149,35 @@
       "category": "Topology",
       "parent": "Sets Output",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.uvs_cross_udim_fnc",
-        "fix":""
-      },
-      "description": "Check for objects with UV mapping coordinates that are not in UDIM bounds.",
-      "set_name": "uvs_cross_udim",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.check_uv_bounds_fnc", "fix":""},
+      "description": "Check if each UV are in UDIM bounds.",
+      "set_name": "UVs_cross_UDIM",
       "input": "",
       "mandatory": false,
       "initial_state": true
     },
     {
-      "name": "Overlapping UVs",
+      "name": "Overlapping UV",
       "tasks": ["Mod"],
       "category": "Topology",
       "parent": "Sets Output",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.overlapping_uvs_fnc",
-        "fix":""
-      },
-      "description": "Check for object with UV mapping coordinates that overlap.",
-      "set_name": "overlapping_uvs",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.overlapping_uv_fnc", "fix":""},
+      "description": "Check all mesh and return whose has overlapping uv.",
+      "set_name": "overlapping_UVs",
       "input": "",
       "mandatory": false,
       "initial_state": false
     },
     {
-      "name": "Controllers Containment",
+      "name": "Controllers",
       "tasks": ["Rig"],
       "category": "Rig",
       "parent": "Sets Output",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.controllers_containment_fnc",
-        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.fix_controllers_containment"
-      },
-      "description": "Check if all controllers are contained in a selection set that is not the task's set output.",
-      "set_name": "controllers_containment",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.controllers_in_set_fnc", "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.fix_controllers_in_set"},
+      "description": "Check if all controllers are contained in a selection set except the set output.",
+      "set_name": "controllers",
       "input": "",
       "mandatory": true,
       "initial_state": true
@@ -230,92 +188,74 @@
       "category": "Rig",
       "parent": "Sets Output",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.rotate_order_fnc",
-        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.fix_rotate_order"
-      },
-      "description": "Check that all controllers are not keyable or locked but visible in the channel box.\nControllers are curves that containing the suffix '_anim'.",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.rotate_order_fnc", "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.fix_rotate_order"},
+      "description": "Check for all controllers if it/'s not keyable or locked but visible in channel box. Controllers are curves with name contains /'_anim/'.",
       "set_name": "rotate_order",
       "input": "",
       "mandatory": true,
       "initial_state": true
     },
     {
-      "name": "References Mod",
+      "name": "Reference Mod",
       "tasks": ["Rig", "Shading"],
       "category": "Rig",
       "parent": "Sets Output",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.references_mod_fnc",
-        "fix":""
-      },
-      "description": "Check for any input references that do not have parent.",
-      "set_name": "references_mod",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.reference_mod_fnc", "fix":""},
+      "description": "Check that all input references have parent.",
+      "set_name": "reference_mod",
       "input": "",
       "mandatory": true,
       "initial_state": true
     },
     {
-      "name": "Rendering Meshes",
+      "name": "Rendering Mesh",
       "tasks": ["Rig"],
       "category": "Output",
       "parent": "Homonyms",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.rendering_mesh_fnc",
-        "fix":""
-      },
-      "description": "Check for any rendering meshes that are not contained in the Bake Output set.\nRendering meshes are object of type 'mesh' that are intended for rendering, which the name contains the '_msh' suffix and, by extension, their shapes name contains the '_mshShape' suffix.",
-      "set_name": "rendering_meshes",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.rendering_mesh_fnc", "fix":""},
+      "description": "Check that all rendering meshes are in the bake_output set.",
+      "set_name": "rendering_mesh",
       "input": "",
       "mandatory": false,
       "initial_state": true
     },
     {
-      "name": "Geometry Meshes",
+      "name": "Other Mesh",
       "tasks": ["Rig"],
       "category": "Output",
       "parent": "Homonyms",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.geometry_meshes_fnc",
-        "fix":""
-      },
-      "description": "Check for any geometry meshes that are contained in the Bake Output set.\nGeometry meshes are object of type 'mesh' that are not intended for rendering, which the name contains the '_geo' suffix and, by extension, their shapes name contains the '_geoShape' suffix.",
-      "set_name": "geometry_meshes",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.other_mesh_fnc", "fix":""},
+      "description": "Check that all meshes that are not rendering ones aren't in the bake_output set.",
+      "set_name": "other_mesh",
       "input": "",
       "mandatory": false,
       "initial_state": true
     },
     {
-      "name": "Meshes Suffix",
+      "name": "Item Suffix",
       "tasks": ["Mod"],
       "category": "Nomenclature",
       "parent": "Homonyms",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.meshes_suffix_fnc",
-        "fix":""
-      },
-      "description": "Check for any objects that use neither the '_msh' nor the '_grp' suffix.",
-      "set_name": "meshes_suffix",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.item_suffix_fnc", "fix":""},
+      "description": "Check that all objects are correctly named (using the '_msh' or '_grp' suffix).",
+      "set_name": "item_suffix",
       "input": "",
       "selection_tool": false,
       "mandatory": false,
       "initial_state": true
     },
     {
-      "name": "GPU Controller",
+      "name": "Sets GPU controllers existing",
       "tasks": ["Rig"],
       "category": "Rig",
       "parent": "",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.gpu_controller_fnc",
-        "fix":""
-      },
-      "description": "Check that the GPU Controller set exists.",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.sets_gpu_controller_fnc", "fix":""},
+      "description": "Check for existing sets output.",
       "set_name": "",
       "input": "",
       "selection_tool": false,
@@ -323,16 +263,13 @@
       "initial_state": true
     },
 	{
-      "name": "GPU Controller Content",
+      "name": "Sets GPU controllers content",
       "tasks": ["Rig"],
       "category": "Rig",
       "parent": "Sets GPU controllers existing",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.gpu_controller_content_fnc",
-        "fix":""
-      },
-      "description": "Check that the GPU Controller contains at least one element.",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.sets_gpu_controller_content_fnc", "fix":""},
+      "description": "Check that the existing set output have content.",
       "set_name": "",
       "input": "",
       "selection_tool": false,
@@ -340,51 +277,42 @@
       "initial_state": true
     },
 	{
-      "name": "Reference Edits Coordinates",
+      "name": "Change coordinates Ref",
       "tasks": ["Rig","Shading"],
       "category": "Rig",
       "parent": "",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.reference_edits_coordinates_fnc",
-        "fix":""
-      },
-      "description": "Check for any coordinates edits on references (translate, rotate and scale).",
-      "set_name": "reference_edits_coordinates",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.change_coordinates_ref_fnc", "fix":""},
+      "description": "Check references was not modified (translate, rotate and scale).",
+      "set_name": "ref_with_bad_coordinates",
       "input": "",
       "selection_tool": false,
       "mandatory": false,
       "initial_state": true
     },
 	{
-      "name": "Reference Edits UVs",
+      "name": "Change uv Ref",
       "tasks": ["Rig", "Shading"],
       "category": "Rig",
       "parent": "",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.reference_edits_uvs_fnc",
-        "fix":""
-      },
-      "description": "Check for any UVs edits on references.",
-      "set_name": "reference_edits_uvs",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.change_uv_ref_fnc", "fix":""},
+      "description": "Check uv references was not modified.",
+      "set_name": "ref_with_bad_uv",
       "input": "",
       "selection_tool": false,
       "mandatory": false,
       "initial_state": true
     },
 	{
-      "name": "Posing Output",
+      "name": "Posing output",
       "tasks": ["Mod", "Rig"],
       "category": "Nomenclature",
       "parent": "Sets Output",
       "priority": 0,
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.posing_output_fnc",
-        "fix":""
-      },
-      "description": "If posing output exists, check for any elements that are shared with the task's set output.",
-      "set_name": "posing_output",
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.check_posing_output_fnc", "fix":""},
+      "description": "Check all elements of posing output aren't in set output, if posing output exist",
+      "set_name": "posing_output_bad_items",
       "input": "",
       "selection_tool": false,
       "mandatory": false,

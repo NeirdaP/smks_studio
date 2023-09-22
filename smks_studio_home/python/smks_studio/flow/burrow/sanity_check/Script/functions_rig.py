@@ -39,14 +39,15 @@ def get_controllers(names):
 
 
 @decorator
-def controllers_containment_fnc(set_list):
-    """Check if all controllers are contained in a selection set that is not the task's set output.
+def controllers_in_set_fnc(set_list):
     """
-    valid_log = "All the controllers are contained in at least one selection set whose not the " \
-        "task's set output."
+    Check if all controllers are contained in a selection set except the set output.
+    """
+    valid_log = "All the controllers are present in at least one selection set" \
+                " whose not set output."
     setless_controllers = []
     controller_in_set_output = []
-    name = "check_controllers_containment"
+    name = "check_controllers"
 
     for ctrl in get_controllers(set_list.controller_names):
         connected_sets = pm.listConnections(ctrl, type='objectSet')
@@ -59,19 +60,19 @@ def controllers_containment_fnc(set_list):
                     controller_in_set_output.append(ctrl)
 
     if len(setless_controllers) is not 0:
-        # Some controllers are not contained in a set
+        # Some controller haven't set
         return {"list of result": setless_controllers, "valid log": valid_log,
                 "type of error": State.BLOCKING}
     else:
         if len(controller_in_set_output) is not 0:
-            # Some controllers are in the task's set output
+            # Some controller is in set output
             return {"list of result": controller_in_set_output, "valid log": valid_log,
                     "type of error": State.WARNING}
         else:
             return {"list of result": [], "valid log": valid_log, "type of error": State.VALID}
 
 
-def fix_controllers_containment(result):
+def fix_controllers_in_set(result):
     if result.state == State.BLOCKING:
         cmds.sets(result.found_items, n="all_anim_set")
     else:
@@ -80,8 +81,9 @@ def fix_controllers_containment(result):
 
 @decorator
 def rotate_order_fnc(set_list):
-    """Check that all controllers are not keyable or locked but visible in the channel box.
-    Controllers are curves that containing the suffix '_anim'.
+    """
+    Check for all controllers if it's not keyable or locked but visible in channel box.
+    Controllers are curves with name contains "_anim".
     """
     valid_log = "All the controllers meets the requirements."
     result = []
@@ -99,7 +101,8 @@ def rotate_order_fnc(set_list):
 
 
 def fix_rotate_order(result):
-    """Fix for 'rotate_order_fnc'.
+    """
+    Fix rotateOrder of all controller in problematic_items
     """
     for item in result.found_items:
         attr = item + ".rotateOrder"
@@ -108,9 +111,8 @@ def fix_rotate_order(result):
         pm.setAttr(attr, channelBox=True)
 
 
-def references_mod_fnc(set_list):
-    """Check for any input references that do not have parent.
-    """
+def reference_mod_fnc(set_list):
+
     if set_list.task_name == "Rig":
         return reference_mod_rig_fnc(set_list)
     else:
@@ -163,22 +165,24 @@ def reference_mod_rig_fnc(set_list):
                      "type of error": State.WARNING})
 
 
-def gpu_controller_fnc(set_list):
-    """Check that the GPU Controller set exists.
+def sets_gpu_controller_fnc(set_list):
+    """
+    Check for existing sets output.
     """
     set_gpu_controller = set_list.gpu_controller
     set_output = cmds.ls(set_gpu_controller)
 
     if set_output:
-        message = "GPU Controller set '{set}' exists.".format(set=set_gpu_controller)
+        message = "Set GPU controllers : '{set}' exists.".format(set=set_gpu_controller)
         return SanityCheckResult(State.VALID, message, [])
     else:
-        message = "GPU Controller set '{set}' does not exist.".format(set=set_gpu_controller)
+        message = "Set GPU controllers : '{set}' doesn't exists.".format(set=set_gpu_controller)
         return SanityCheckResult(State.BLOCKING, message, [])
 
 
-def gpu_controller_content_fnc(set_list):
-    """Check that the GPU Controller contains at least one element.
+def sets_gpu_controller_content_fnc(set_list):
+    """
+    Check that the existing set output have content.
     """
     set_gpu_controller = set_list.gpu_controller
     set_output = cmds.ls(set_gpu_controller)
@@ -186,20 +190,16 @@ def gpu_controller_content_fnc(set_list):
     if set_output:
         obj_in_set = cmds.listRelatives(set_output[0], allDescendents=True, path=True)
         if not obj_in_set:
-            message = "GPU Controller '{}' is empty.".format(set_gpu_controller)
-            return SanityCheckResult(State.BLOCKING, message, [])
+            return SanityCheckResult(State.BLOCKING, "{} is empty.".format(set_gpu_controller), [])
         else:
-            message = "GPU Controller '{}' contains at least one element.".format(
-                set_gpu_controller
-            )
-            return SanityCheckResult(State.VALID, message, [])
+            return SanityCheckResult(State.VALID, "{} is ok.".format(set_gpu_controller), [])
     else:
-        message = "No GPU Controller set found."
-        return SanityCheckResult(State.ERROR, message, [])
+        return SanityCheckResult(State.ERROR, "None Set GPU controllers find.", [])
 
 
-def reference_edits_coordinates_fnc(set_list):
-    """Check for any coordinates edits on references (translate, rotate and scale).
+def change_coordinates_ref_fnc(set_list):
+    """
+    Check references was not modified (translate, rotate and scale).
     """
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
     # retrieve useful references
@@ -217,15 +217,14 @@ def reference_edits_coordinates_fnc(set_list):
     # remove duplicates
     [result.append(path) for path in intermediate_result if path not in result]
     if len(result) > 0:
-        message = "The following reference{} have coordinates edits :".format("s" if len(result) > 1 else "")
-        return SanityCheckResult(State.WARNING, message, result)
+        return SanityCheckResult(State.WARNING, "Some references have been modified.", result)
     else:
-        message = "No coordinates edits have been detected on references."
-        return SanityCheckResult(State.VALID, message, [])
+        return SanityCheckResult(State.VALID, "All references are ok.", [])
 
 
-def reference_edits_uvs_fnc(set_list):
-    """Check for any UVs edits on references.
+def change_uv_ref_fnc(set_list):
+    """
+    Check uv references was not modified.
     """
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
     # retrieve useful references
@@ -244,8 +243,6 @@ def reference_edits_uvs_fnc(set_list):
     [result.append(path) for path in intermediate_result if path not in result]
 
     if len(result) > 0:
-        message = "The following reference{} have UVs edits :".format("s" if len(result) > 1 else "")
-        return SanityCheckResult(State.WARNING, message, result)
+        return SanityCheckResult(State.WARNING, "Some uv references have been modified :", result)
     else:
-        message = "No UVs edits have been found on references."
-        return SanityCheckResult(State.VALID, message, [])
+        return SanityCheckResult(State.VALID, "All uv references are ok.", [])

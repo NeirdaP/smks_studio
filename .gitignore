@@ -9,4 +9,3 @@
 env
 .pytest_cache
 prof
-.vscode/

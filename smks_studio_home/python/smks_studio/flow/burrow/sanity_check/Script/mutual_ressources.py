@@ -33,7 +33,7 @@ def make_log(result_dict):
         return SanityCheckResult(State.VALID, result_dict["valid log"], result_list)
 
     else:
-        message = "There {is_are} {len} problematic element{s} :".format(
+        message = "There {is_are} {len} problematic element{s}".format(
             is_are="are" if len_set > 1 else "is",
             len=len_set,
             s="s" if len_set > 1 else ""
