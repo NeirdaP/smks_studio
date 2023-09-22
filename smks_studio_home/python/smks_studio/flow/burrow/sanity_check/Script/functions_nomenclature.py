@@ -69,7 +69,7 @@ def homonyms_fnc(set_list):
         message = "List of objects with the same name in the set output '{}' :\n".format(
             set_output_name
         )
-        return SanityCheckResult(State.BLOCKING, message, dict_result)
+        return SanityCheckResult(State.BLOCKING, message, result)
 
 
 @decorator
