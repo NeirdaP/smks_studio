@@ -153,7 +153,7 @@ def rendering_mesh_fnc(set_list):
     Rendering meshes are object of 'mesh' type that are intended for rendering, which the name
     contains the '_msh' suffix and, by extension, their shapes name contains the '_mshShape' suffix.
     """
-    valid_log = "All rendering meshes are contained in the Bake Output set."
+    valid_log = "All rendering meshes are contained in the bake output set."
     all_geometry = cmds.ls(geometry=True, long=True)
     all_obj_in_bake_output = list_set_content(set_list.mandatory_sets, True)
     result = []
@@ -175,7 +175,7 @@ def geometry_meshes_fnc(set_list):
     Geometry meshes are object of type 'mesh' that are not intended for rendering, which the name
     contains the '_geo' suffix and, by extension, their shapes name contains the '_geoShape' suffix.
     """
-    valid_log = "No geometry meshes are present in the Bake Output set."
+    valid_log = "No geometry meshes are present in the bake output set."
     all_geometry = cmds.ls(geometry=True, long=True)
     all_obj_in_bake_output = list_set_content(set_list.mandatory_sets, True)
     result = []
