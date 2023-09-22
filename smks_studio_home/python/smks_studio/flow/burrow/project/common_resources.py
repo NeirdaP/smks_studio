@@ -203,6 +203,9 @@ class AovLibraryDummy(SmksObject):
 class RenderSettingsDummy(SmksObject):
     pass
 
+class RenderLayersDummy(SmksObject):
+    pass
+
 
 class CommonResources(SmksObject, FolderMixin):
     ICON = 'bank'
@@ -215,6 +218,7 @@ class CommonResources(SmksObject, FolderMixin):
     with flow.group("Lighting"):
         aov_library = flow.Child(AovLibraryDummy).injectable(False)
         render_settings = flow.Child(RenderSettingsDummy).injectable(False)
+        render_layers_library = flow.Child(RenderSettingsDummy).injectable(False)
         render_layers = flow.Child(JsonCommonResource).ui(hidden=True)
 
     with flow.group("Actors"):
