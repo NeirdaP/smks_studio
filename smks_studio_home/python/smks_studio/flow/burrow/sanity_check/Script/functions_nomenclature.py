@@ -32,9 +32,10 @@ def decorator(function):
 
 @decorator
 def homonyms_fnc(set_list):
+    """Check for identically named objects.
     """
-    Check for similar object name in the scene.
-    """
+    set_output_name = set_list.mandatory_sets[0]
+
     # Create list of all children
     children = list_set_content(set_list.mandatory_sets, True)
 
@@ -57,29 +58,34 @@ def homonyms_fnc(set_list):
         if len(result) > 1:
             dict_result[item] = result
 
+    print(dict_result)
+
     if len(dict_result) == 0:
-        return SanityCheckResult(State.VALID, "There is no homonym in the set output.", [])
+        message = "There is no homonym present in the set output '{}'.".format(set_output_name)
+        return SanityCheckResult(State.VALID, message, [])
     else:
         result = []
         for items in dict_result.values():
             for item in items:
                 result.append(item)
-        result_log = "List of similar object name in the mandatory set :\n"
-        return SanityCheckResult(State.BLOCKING, result_log, result)
+        message = "List of objects with the same name in the set output '{}' :\n".format(
+            set_output_name
+        )
+        return SanityCheckResult(State.BLOCKING, message, dict_result)
 
 
 @decorator
-def shapes_names_fnc(set_list):
+def shape_names_fnc(set_list):
+    """Check that the shape names correspond to their parent transforms.
     """
-    Checks for shapes that doesn't match the direct parent's name.
-    """
+    set_output_name = set_list.mandatory_sets[0]
     obj_in_set = get_set_output_content(set_list).found_items
     result = []
     from smks_studio.flow.burrow.sanity_check.Script.functions_topology \
         import intermediate_shape_fnc
     intermediate_shape_result = intermediate_shape_fnc(set_list)
     if intermediate_shape_result.state is not State.VALID:
-        message = "Please Valid Intermediate Shape before re try this check."
+        message = "Please, fix the 'Intermediate Shape' check before try again this check."
         return SanityCheckResult(State.ERROR, message, [])
     else:
         for obj in obj_in_set:
@@ -92,16 +98,17 @@ def shapes_names_fnc(set_list):
                 result.append(obj)
 
         if not result:
-            message = "All shape's names correspond to their parent transform in the set output."
+            message = "All shape names correspond to their parent transform in " \
+                "the set output '{}'.".format(set_output_name)
             return SanityCheckResult(State.VALID, message, [])
         else:
-            return SanityCheckResult(State.BLOCKING,
-                                     "List of objects whose shape names doesn't match :\n", result)
+            message = "List of objects whose shape names does not match with their parent " \
+                "transform :\n"
+            return SanityCheckResult(State.BLOCKING, message, result)
 
 
-def fix_shapes_names(result):
-    """
-    Checks for shapes that doesn't match the direct parent's name.
+def fix_shape_names(result):
+    """Fix for 'shape_name_fnc'.
     """
     for obj in result.found_items:
         parent_name = obj.split("|")[-2]
@@ -110,43 +117,42 @@ def fix_shapes_names(result):
 
 
 def root_group_fnc(set_list):
-    """
-    Check existence of a unique root group.
-    Group must be not empty and correctly named.
+    """Check that the root group exists, is unique and contains at least one element.
     """
     root_group_name = set_list.root_group
     selection = cmds.ls(root_group_name)
     roots = list_root()
     if selection is not None and not selection:
-        return SanityCheckResult(State.BLOCKING, "{} doesn't exist.".format(root_group_name), [])
+        message = "Root group '{}' does not exist.".format(root_group_name)
+        return SanityCheckResult(State.BLOCKING, message, [])
     else:
         node = cmds.listRelatives(selection[0], children=True)
         if not node:
+            message = "Root group '{}' is empty.".format(root_group_name)
             if set_list.task_name == "Rig":
-                return SanityCheckResult(State.WARNING, "{} is empty.".format(root_group_name), [])
+                return SanityCheckResult(State.WARNING, message, [])
             else:
-                return SanityCheckResult(State.BLOCKING, "{} is empty.".format(root_group_name), [])
+                return SanityCheckResult(State.BLOCKING, message, [])
         else:
             if root_group_name in roots:
+                message = "Root group '{}' is the only root group.".format(root_group_name)
                 if set_list.task_name == "Rig":
                     if len(roots) != 1:
-                        return SanityCheckResult(State.WARNING,
-                                                 "{} isn't the only root group.".format(
-                                                     root_group_name), [])
+                        message = "Root group '{}' is not the only root group.".format(
+                            root_group_name
+                        )
+                        return SanityCheckResult(State.WARNING, message, [])
                     else:
-                        return SanityCheckResult(State.VALID, "{} is the only root group.".format(
-                            root_group_name), [])
+                        return SanityCheckResult(State.VALID, message, [])
                 else:
-                    return SanityCheckResult(State.VALID, "{} is the root group.".format(
-                        root_group_name), [])
+                    return SanityCheckResult(State.VALID, message, [])
             else:
-                return SanityCheckResult(State.BLOCKING, "{} isn't a root group.".format(
-                    root_group_name), [])
+                message = "Root group '{}' is not a root group.".format(root_group_name)
+                return SanityCheckResult(State.BLOCKING, message, [])
 
 
-def check_posing_output_fnc(set_list):
-    """
-    Check all elements of posing output aren't in set output, if posing output exist
+def posing_output_fnc(set_list):
+    """If posing output exists, check for any elements that are shared with the task's set output.
     """
     if len(set_list.posing_sets) > 0:
         posing_output = set_list.posing_sets[0]
@@ -159,19 +165,24 @@ def check_posing_output_fnc(set_list):
                 if item in node_output:
                     result.append(item)
             if len(result) > 0:
-                blocking_message = "Some elements of the posing output: {} are " \
-                                   "in the set output: {}".format(posing_output,
-                                                                  set_list.mandatory_sets)
+                blocking_message = "The following element{s} {is_are} shared between the posing " \
+                    "output '{posing_output}' and the set output '{set_output}' :".format(
+                        s="s" if len(result) > 1 else "",
+                        is_are="s" if len(result) > 1 else "",
+                        posing_output=posing_output,
+                        set_output=set_list.mandatory_sets
+                    )
                 return SanityCheckResult(State.BLOCKING, blocking_message, result)
             else:
-                valid_message = "The posing output is Ok"
+                valid_message = "The posing output '{posing_output}' and the set output " \
+                    "'{set_output}' does not share any element.".format(
+                        posing_output=posing_output,
+                        set_output=set_list.mandatory_sets
+                    )
                 return SanityCheckResult(State.VALID, valid_message, [])
         else:
-            valid_message = "The posing output is empty"
+            valid_message = "The posing output '{}' is empty.".format(posing_output)
             return SanityCheckResult(State.VALID, valid_message, [])
     else:
-        return SanityCheckResult(State.ERROR, "There is not posing output", [])
-
-
-
-
+        error_message = "No posing output found."
+        return SanityCheckResult(State.ERROR, error_message, [])
