@@ -175,7 +175,7 @@ class Find_User(Cmd):
     def _execute(self):
         user = self.actor().find_user(*self._args, **self._kwargs)
         if not user:
-            return dict()
+            return None
         return user.info()
 
 
