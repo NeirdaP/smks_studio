@@ -17,6 +17,7 @@ import select
 from kabaret import flow
 from six import string_types as basestring
 
+from smks_kabaret.values.user_value import CustomizableParam
 from smks_studio.utils import file
 from smks_studio.utils.file import file_modification_date, file_size
 from .versioning import VersioningSystem
@@ -67,8 +68,8 @@ class VersaFileWatcher(Thread):
 
 
 class VersaSystem(VersioningSystem):
-    address = flow.Param("").watched()
-    port = flow.Param(10042).watched()
+    address = CustomizableParam("").watched()
+    port = CustomizableParam(10042).watched()
 
     def __init__(self, parent, name):
         super(VersaSystem, self).__init__(parent, name)

@@ -87,6 +87,11 @@ class CustomizableValue(UserValue):
 
     def set(self, value):
         value = self.validate(value)
+        if self.has_key(getpass.getuser()):
+            existing = self.get_key(getpass.getuser())
+            if existing is not None:
+                self.set_key(getpass.getuser(), value)
+                return
         self.set_key(self.DEFAULT_KEY, value)
         self.notify()
 
