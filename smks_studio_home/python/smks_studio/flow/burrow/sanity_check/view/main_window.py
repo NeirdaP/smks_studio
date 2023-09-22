@@ -49,7 +49,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.progress_dialog = None
         self._extra_buttons = []
 
-        # self.reset_button_state = False
+        self.reset_button_state = False
 
         self.setObjectName(self.TOOL_NAME)
         self.setWindowTitle(self.TOOL_NAME)
@@ -138,17 +138,17 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
                     self.run_all_action()
 
-            # self.reset_button_state = True
-            # self.update_disable_button_state()
+            self.reset_button_state = True
+            self.update_disable_button_state()
             self.check_ended.emit()
 
-    # def update_disable_button_state(self):
-    #     if self.reset_button_state:
-    #         self.check_view.reset_all_button.setDisabled(False)
-    #         self.check_view.reset_all_button.setVisible(True)
-    #     else:
-    #         self.check_view.reset_all_button.setDisabled(True)
-    #         self.check_view.reset_all_button.setVisible(False)
+    def update_disable_button_state(self):
+        if self.reset_button_state:
+            self.check_view.reset_all_button.setDisabled(False)
+            self.check_view.reset_all_button.setVisible(True)
+        else:
+            self.check_view.reset_all_button.setDisabled(True)
+            self.check_view.reset_all_button.setVisible(False)
 
     @QtCore.Slot(int)
     def progression(self, i):
