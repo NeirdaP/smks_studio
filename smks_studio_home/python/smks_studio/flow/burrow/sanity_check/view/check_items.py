@@ -6,80 +6,111 @@ from smks_studio.flow.burrow.sanity_check.view.style import icons
 
 class CheckItem:
 
-    def __init__(self, check, tree_check_item_widget, tree_widget, category_name):
+    def __init__(self, check, check_item_widget, tree_widget, category_name):
+        """
+        Define the check model use by the view.
+           :param check: the check data
+           :type check: SanityCheck
+           :param check_item_widget: Define all visuel elements
+           :type check_item_widget: CheckItemWidget
+           :param tree_widget: tree element
+           :type tree_widget: QTreeWidgetItem
+           :param category_name: check's category name
+           :type category_name: str
+        """
         self.check = check
-        self.tree_check_item_widget = tree_check_item_widget
+        self.check_item_widget = check_item_widget
         self.tree_widget = tree_widget
         self.category_name = category_name
 
-    def is_check(self):
-        return self.tree_check_item_widget.is_checked()
-
-    def get_name(self):
-        return self.check.name
-
     def connect_to(self, function):
-        self.tree_check_item_widget.state_check_changed.connect(function)
+        """
+        Connect check_item_widget to the check_view's function
+        """
+        self.check_item_widget.state_check_changed.connect(function)
 
     def initialize(self, parent_initial_state):
+        """
+        Initialize the checkbox
+        """
         check_state = self.check.initial_state and parent_initial_state
-        self.tree_check_item_widget.checkbox_item.setChecked(check_state)
-        self.tree_check_item_widget.checkbox_item.setDisabled(not parent_initial_state)
+        self.check_item_widget.checkbox_item.setChecked(check_state)
+        self.check_item_widget.checkbox_item.setDisabled(not parent_initial_state)
+
+    def is_check(self):
+        """
+        Return if the checkbox is checked
+        """
+        return self.check_item_widget.is_checked()
+
+    def get_name(self):
+        """
+        Return Check name
+        """
+        return self.check.name
 
     def get_category_name(self):
+        """
+        Return category name
+        """
         return self.category_name
 
-    def run_check(self):
+    def update_check_icon(self):
+        """
+        Define icon in function of the result state
+        """
         if self.check.result.state == State.VALID:
-            self.tree_check_item_widget.set_icon(icons.IconGUI.check_valid())
+            self.check_item_widget.set_icon(icons.IconGUI.check_valid())
         elif self.check.result.state == State.WARNING:
-            self.tree_check_item_widget.set_icon(icons.IconGUI.check_warning())
+            self.check_item_widget.set_icon(icons.IconGUI.check_warning())
         elif self.check.result.state == State.BLOCKING:
-            self.tree_check_item_widget.set_icon(icons.IconGUI.check_blocking())
+            self.check_item_widget.set_icon(icons.IconGUI.check_blocking())
 
     def reset(self):
+        """
+        Reset all elements
+        """
         self.check.reset_result()
-        self.tree_check_item_widget.reset_line()
+        self.check_item_widget.reset_line()
 
 
-class TreeCheckItemWidget(QtWidgets.QWidget):
+class CheckItemWidget(QtWidgets.QWidget):
     state_check_changed = QtCore.Signal(str)
 
-    def __init__(self, title, parent=None):
-        """Define the TreeModel item to be dispatched as check item.
+    def __init__(self, name, parent=None):
+        """
+        Define all visual elements use in the check line.
 
-        :param title: Define the actual name of the item
-        :type title: str
-        :param is_a_check: Define if the element is a check or a category
-        :type is_a_check: bool
+        :param name: Define the check name
+        :type name: str
         """
         super().__init__(parent=parent)
 
+        self.name = name
+
         self.checkbox_item = QtWidgets.QCheckBox()
-        self.name = title
-        self.checkbox_item.setText(title)
+        self.checkbox_item.setText(name)
         self.line_item = None
         self.item_widget = QtWidgets.QLabel()
 
         self.main_layout = QtWidgets.QHBoxLayout(self)
+        self.main_layout.setContentsMargins(0, 0, 0, 0)
+        self.main_layout.addWidget(self.checkbox_item)
 
-        self._build_ui()
-        self._init_signals()
-
-    def _init_signals(self):
         self.checkbox_item.stateChanged.connect(self._on_state_changed)
 
     def _on_state_changed(self):
         self.state_check_changed.emit(self.name)
 
-    def _build_ui(self):
-        self.main_layout.setContentsMargins(0, 0, 0, 0)
-        self.main_layout.addWidget(self.checkbox_item)
-
     def is_checked(self):
         return self.checkbox_item.isChecked()
 
     def set_icon(self, icon):
+        """
+        Add Line (if it's not actually here) and Icon
+        :param icon: the icon
+        :type icon: IconGUI
+        """
         if self.line_item is None:
             self.line_item = mutual_widgets.LineModel(1, 1)
             self.line_item.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
@@ -89,6 +120,9 @@ class TreeCheckItemWidget(QtWidgets.QWidget):
         self.main_layout.addWidget(self.item_widget)
 
     def reset_line(self):
+        """
+        Delete Line and Icon
+        """
         if self.line_item is not None:
             self.line_item.deleteLater()
             self.line_item = None

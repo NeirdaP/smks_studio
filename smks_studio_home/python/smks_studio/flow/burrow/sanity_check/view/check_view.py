@@ -4,7 +4,7 @@ from qtpy import QtWidgets, QtCore
 
 from smks_studio.flow.burrow.sanity_check.view.category_items import CategoryItem, \
     TreeCategoryItemWidget
-from smks_studio.flow.burrow.sanity_check.view.check_items import CheckItem, TreeCheckItemWidget
+from smks_studio.flow.burrow.sanity_check.view.check_items import CheckItem, CheckItemWidget
 from smks_studio.flow.burrow.sanity_check.view.style import (icons,
                                                              fonts,
                                                              themes)
@@ -200,7 +200,7 @@ class TreeModel(QtWidgets.QTreeWidget):
             for check in category.all_sanity:
                 check_item = QtWidgets.QTreeWidgetItem(category_item)
                 check_item.setFont(0, item_font.check_font())
-                check_item_content = TreeCheckItemWidget(check.name)
+                check_item_content = CheckItemWidget(check.name)
 
                 self.setItemWidget(check_item, 0, check_item_content)
                 item = CheckItem(check, check_item_content, check_item, category.name)
@@ -231,9 +231,9 @@ class TreeModel(QtWidgets.QTreeWidget):
             if current_check.check in self.sanity_check_model.family_tree.keys():
                 for child in self.sanity_check_model.family_tree[current_check.check]:
                     if not current_check.is_check():
-                        self.get_check_object(child).tree_check_item_widget.uncheck_and_disable()
+                        self.get_check_object(child).check_item_widget.uncheck_and_disable()
                     else:
-                        self.get_check_object(child).tree_check_item_widget.undisabled()
+                        self.get_check_object(child).check_item_widget.undisabled()
 
             for category in self.categories_objects:
                 nb_check = self.get_numb_check_in_category(category)
@@ -250,12 +250,12 @@ class TreeModel(QtWidgets.QTreeWidget):
             nb_changed = 0
             if category_state == CheckState.UNCHECKED.value:
                 for check in current_category.category.all_sanity:
-                    self.get_check_object(check).tree_check_item_widget.uncheck()
+                    self.get_check_object(check).check_item_widget.uncheck()
             elif category_state == CheckState.CHECKED.value:
                 for check in current_category.category.all_sanity:
-                    if not self.get_check_object(check).tree_check_item_widget.is_checked() \
-                            and self.get_check_object(check).tree_check_item_widget.is_enabled():
-                        self.get_check_object(check).tree_check_item_widget.check()
+                    if not self.get_check_object(check).check_item_widget.is_checked() \
+                            and self.get_check_object(check).check_item_widget.is_enabled():
+                        self.get_check_object(check).check_item_widget.check()
                         nb_changed = nb_changed + 1
                 if nb_changed == 0:
                     current_category.tree_category_item_widget.checkbox_item.setCheckState(
@@ -263,8 +263,8 @@ class TreeModel(QtWidgets.QTreeWidget):
                     current_category.tree_category_item_widget.on_state_changed()
             elif category_state == CheckState.PARTIAL.value:
                 for check in current_category.category.all_sanity:
-                    if not self.get_check_object(check).tree_check_item_widget.is_checked() \
-                            and self.get_check_object(check).tree_check_item_widget.is_enabled():
+                    if not self.get_check_object(check).check_item_widget.is_checked() \
+                            and self.get_check_object(check).check_item_widget.is_enabled():
                         nb_changed = nb_changed + 1
                 if nb_changed == len(current_category.category.all_sanity):
                     current_category.tree_category_item_widget.checkbox_item.setCheckState(
@@ -272,9 +272,9 @@ class TreeModel(QtWidgets.QTreeWidget):
                     current_category.tree_category_item_widget.on_state_changed()
                 else:
                     for check in current_category.category.all_sanity:
-                        if not self.get_check_object(check).tree_check_item_widget.is_checked() \
-                                and self.get_check_object(check).tree_check_item_widget.is_enabled():
-                            self.get_check_object(check).tree_check_item_widget.check()
+                        if not self.get_check_object(check).check_item_widget.is_checked() \
+                                and self.get_check_object(check).check_item_widget.is_enabled():
+                            self.get_check_object(check).check_item_widget.check()
 
     def check_all_action(self):
         """
@@ -283,7 +283,7 @@ class TreeModel(QtWidgets.QTreeWidget):
         for check in self.sanity_check_model.ordered_checks:
             for check_object in self.checks_objects:
                 if check == check_object.check:
-                    check_object.tree_check_item_widget.check()
+                    check_object.check_item_widget.check()
         for category_item in self.categories_objects:
             category_item.tree_category_item_widget.checkbox_item.setCheckState(CheckState.CHECKED.value)
 
@@ -292,7 +292,7 @@ class TreeModel(QtWidgets.QTreeWidget):
         Action for button Uncheck all : all elements are unchecked
         """
         for check_item in self.checks_objects:
-            check_item.tree_check_item_widget.uncheck()
+            check_item.check_item_widget.uncheck()
         for category_item in self.categories_objects:
             category_item.tree_category_item_widget.checkbox_item.setCheckState(CheckState.UNCHECKED.value)
 

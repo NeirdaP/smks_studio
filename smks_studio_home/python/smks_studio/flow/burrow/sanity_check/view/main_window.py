@@ -180,7 +180,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
     def check_action(self, check_object):
         self.refresh_name(check_object.get_name())
         check_object.check.run_function(self.sanity_check_model.set_list)
-        check_object.run_check()
+        check_object.update_check_icon()
         self.update_checked_view()
 
     def display_solo_run(self, event):
