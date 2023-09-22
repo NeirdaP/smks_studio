@@ -24,9 +24,6 @@ from kabaret.flow_button_pages import button_home
 from kabaret.flow_button_pages.button_home import HomeSettings
 from six import text_type as unicode
 
-from smks_studio.flow.common.dispatcher.submit import WidthValue, FrameRateValue, HeightValue
-from smks_studio.flow.common.settings.image import ImageSettings
-from smks_studio.gui.progress_bar import SmksProgressBar
 from .user import Users, User
 
 
