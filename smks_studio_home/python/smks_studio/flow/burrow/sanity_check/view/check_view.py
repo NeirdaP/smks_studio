@@ -1,6 +1,5 @@
 import enum
 
-from PySide2.QtCore import Slot
 from qtpy import QtWidgets, QtCore
 
 from smks_studio.flow.burrow.sanity_check.view.category_items import CategoryItem, \
@@ -12,14 +11,15 @@ from smks_studio.flow.burrow.sanity_check.view.style import (icons,
 from smks_studio.flow.burrow.sanity_check.view import (mutual_widgets,
                                                        utils)
 
-from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
-
 """
 Display the check tree to run and all the check's interactions (selection, run, reset, etc).
 """
 
 
 class CheckState(enum.Enum):
+    """
+    Define all state for a tristate
+    """
     UNCHECKED = QtCore.Qt.CheckState.Unchecked
     PARTIAL = QtCore.Qt.CheckState.PartiallyChecked
     CHECKED = QtCore.Qt.CheckState.Checked
@@ -56,7 +56,6 @@ class CheckView(QtWidgets.QWidget):
         """
         :return: dict of sanity check results
         """
-        from qtpy import QtCore
         from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 
         result = dict()
@@ -73,7 +72,6 @@ class CheckView(QtWidgets.QWidget):
         """
         :return: dict of sanity check results grouped by logging levels
         """
-        from qtpy import QtCore
         from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 
         result = dict({
@@ -211,6 +209,9 @@ class TreeModel(QtWidgets.QTreeWidget):
         self._init_checks_states()
 
     def _init_checks_states(self):
+        """
+        Initialize all check's state and category's state for the beginning
+        """
         for check_object in self.checks_objects:
             parent_object = self.sanity_check_model.get_parent_object(check_object.get_name())
             parent_initial_state = parent_object.initial_state if parent_object is not None \
@@ -221,6 +222,10 @@ class TreeModel(QtWidgets.QTreeWidget):
             category_object.initialize(self.get_numb_check_in_category(category_object))
 
     def _update_checks_states(self, check_name):
+        """
+        Update check's state when user clicks
+        :param check_name:str name of the current check
+        """
         with utils.block_method_signals(self):
             current_check = self.get_check_object_by_name(check_name)
             if current_check.check in self.sanity_check_model.family_tree.keys():
@@ -235,6 +240,10 @@ class TreeModel(QtWidgets.QTreeWidget):
                 category.initialize(nb_check)
 
     def _update_category_states(self, category_name):
+        """
+        Update category's state when user clicks
+        :param category_name:str name of the current category
+        """
         with utils.block_method_signals(self):
             current_category = self.get_check_category_by_name(category_name)
             category_state = current_category.get_state()
@@ -268,6 +277,9 @@ class TreeModel(QtWidgets.QTreeWidget):
                             self.get_check_object(check).tree_check_item_widget.check()
 
     def check_all_action(self):
+        """
+        Action for button Check all : all elements are checked
+        """
         for check in self.sanity_check_model.ordered_checks:
             for check_object in self.checks_objects:
                 if check == check_object.check:
@@ -276,25 +288,40 @@ class TreeModel(QtWidgets.QTreeWidget):
             category_item.tree_category_item_widget.checkbox_item.setCheckState(CheckState.CHECKED.value)
 
     def uncheck_all_action(self):
+        """
+        Action for button Uncheck all : all elements are unchecked
+        """
         for check_item in self.checks_objects:
             check_item.tree_check_item_widget.uncheck()
         for category_item in self.categories_objects:
             category_item.tree_category_item_widget.checkbox_item.setCheckState(CheckState.UNCHECKED.value)
 
     def expand_all_action(self):
+        """
+        Action for button Expand all : expand all category widget
+        """
         for category_item in self.categories_objects:
             category_item.tree_category_tem_widget.setExpanded(True)
 
     def collapse_all_action(self):
+        """
+        Action for button Collapse all : collapse all category widget
+        """
         for category_item in self.categories_objects:
             category_item.tree_category_tem_widget.setExpanded(False)
 
     def reset_all_action(self):
+        """
+        Reset the results of the checked lines
+        """
         for check_object in self.checks_objects:
             if check_object.is_check():
                 check_object.reset()
 
     def get_number_of_checked(self):
+        """
+        Return the number of check
+        """
         result = 0
         for check_item in self.checks_objects:
             if check_item.is_check():
@@ -302,31 +329,49 @@ class TreeModel(QtWidgets.QTreeWidget):
         return result
 
     def selected_item(self, name):
+        """
+        Select a check, it's used for link in rapport
+        """
         for check_object in self.checks_objects:
             if check_object.get_name() == name:
                 self.setCurrentItem(check_object.tree_widget)
 
     def get_check_object(self, check):
+        """
+        Return CheckItem by the check
+        """
         for check_object in self.checks_objects:
             if check_object.check == check:
                 return check_object
 
     def get_check_object_by_name(self, name):
+        """
+        Return CheckItem by the name
+        """
         for check_object in self.checks_objects:
             if check_object.get_name() == name:
                 return check_object
 
     def get_category_object(self, category):
+        """
+        Return CategoryItem by the category
+        """
         for category_object in self.categories_objects:
             if category_object.category == category:
                 return category_object
 
     def get_check_category_by_name(self, name):
+        """
+        Return CategoryItem by the name
+        """
         for category_object in self.categories_objects:
             if category_object.get_name() == name:
                 return category_object
 
     def get_numb_check_in_category(self, category):
+        """
+        Return the number of check's check
+        """
         all_check = 0
         for check in category.category.all_sanity:
             if self.get_check_object(check).is_check():
