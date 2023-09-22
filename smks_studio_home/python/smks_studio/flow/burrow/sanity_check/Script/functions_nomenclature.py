@@ -58,8 +58,6 @@ def homonyms_fnc(set_list):
         if len(result) > 1:
             dict_result[item] = result
 
-    print(dict_result)
-
     if len(dict_result) == 0:
         message = "There is no homonym present in the set output '{}'.".format(set_output_name)
         return SanityCheckResult(State.VALID, message, [])
