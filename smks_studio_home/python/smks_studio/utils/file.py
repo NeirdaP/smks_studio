@@ -25,7 +25,7 @@ PATH_MATCHER = None  # type: None|re.Pattern
 FFMPEG_PATTERN_MATCHER = None  # type: None|re.Pattern
 
 DRIVE_TO_SERVER = {
-    "M:": "supafiles.isi01.supamonks.lan",
+    "M:": "win_versa",
     "P:": "supafileserver.supamonks.lan",
     "L:": "fs04.supamonks.lan",
     "I:": "supafileserver.supamonks.lan"
