@@ -126,8 +126,9 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                 if self.long_operation is None or not self.long_operation.isRunning():
 
                     # Initialize progress dialog
-                    self.progress_dialog = QProgressDialog("Checks in progress...", "", 0,
+                    self.progress_dialog = QProgressDialog("Checks in progress...", "cancel", 0,
                                                            number_of_sanity_check, self)
+                    self.progress_dialog.setCancelButton(None)
                     self.progress_dialog.setWindowModality(QtCore.Qt.WindowModal)
                     self.progress_dialog.show()
                     self.progress_dialog.setValue(0)
