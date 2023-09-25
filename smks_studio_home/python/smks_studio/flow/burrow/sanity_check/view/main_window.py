@@ -225,7 +225,6 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
             if check_item.checkState(0) == utils.WidgetStates.checked():
                 check_object.reset_result()
                 self.check_view.tree.removeItemWidget(check_item, 1)
-                check_item.setBackground(0, self.check_view.tree.row_original_background)
                 check_item.setForeground(0, self.check_view.tree.row_original_foreground)
                 self.reset_button_state = False
                 self.update_disable_button_state()

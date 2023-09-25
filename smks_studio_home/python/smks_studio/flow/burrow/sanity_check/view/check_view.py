@@ -154,7 +154,6 @@ class TreeModel(QtWidgets.QTreeWidget):
         self.progress_dialog = None
         self.hovered_item = None
 
-        self.row_original_background = None
         self.row_original_foreground = None
 
         self.setMouseTracking(True)
@@ -198,7 +197,6 @@ class TreeModel(QtWidgets.QTreeWidget):
                 check_item = QtWidgets.QTreeWidgetItem(category_item, [check.name])
                 check_item.setFont(0, item_font.check_font())
 
-                self.row_original_background = check_item.background(0)
                 self.row_original_foreground = check_item.foreground(0)
 
                 self.checks_objects[check] = check_item
