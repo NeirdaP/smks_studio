@@ -291,7 +291,7 @@ class SanityCheck:
         """
         self.launch_function("fix", self.result)
         set_list.remove_a_set(self.set_name)
-        self.result = SanityCheckResult(State.FIX, self.name+" was fix.", [])
+        self.result = SanityCheckResult(State.FIX, self.name + " has been fixed!", [])
 
     def reset_result(self):
         self.result = SanityCheckResult(State.INIT, "", [])
