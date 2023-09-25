@@ -326,7 +326,7 @@
       "name": "GPU Controller Content",
       "tasks": ["Rig"],
       "category": "Rig",
-      "parent": "Sets GPU controllers existing",
+      "parent": "GPU Controller",
       "priority": 0,
       "functions": {
         "default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.gpu_controller_content_fnc",
