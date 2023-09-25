@@ -42,7 +42,7 @@
         "default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.bake_output_content_fnc",
         "fix":""
       },
-      "description": "Check that the Bake Output set does not contains any joints.",
+      "description": "Check that the bake output set does not contains any joint.",
       "set_name": "bake_output_content",
       "input": "",
       "mandatory": true,
@@ -234,7 +234,7 @@
         "default":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.rotate_order_fnc",
         "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_rig.fix_rotate_order"
       },
-      "description": "Check that all controllers are not keyable or locked but visible in the channel box.\nControllers are curves that containing the suffix '_anim'.",
+      "description": "Check that all controllers are not keyable or locked but visible in the channel box.\nControllers are curves that contains the '_anim' suffix in their names.",
       "set_name": "rotate_order",
       "input": "",
       "mandatory": true,
@@ -266,7 +266,7 @@
         "default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.rendering_mesh_fnc",
         "fix":""
       },
-      "description": "Check for any rendering meshes that are not contained in the Bake Output set.\nRendering meshes are object of type 'mesh' that are intended for rendering, which the name contains the '_msh' suffix and, by extension, their shapes name contains the '_mshShape' suffix.",
+      "description": "Check for any rendering meshes that are not contained in the bake output set.\nRendering meshes are object of type 'mesh' that are intended for rendering, which the name contains the '_msh' suffix and, by extension, their shapes name contains the '_mshShape' suffix.",
       "set_name": "rendering_meshes",
       "input": "",
       "mandatory": false,
@@ -282,7 +282,7 @@
         "default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.geometry_meshes_fnc",
         "fix":""
       },
-      "description": "Check for any geometry meshes that are contained in the Bake Output set.\nGeometry meshes are object of type 'mesh' that are not intended for rendering, which the name contains the '_geo' suffix and, by extension, their shapes name contains the '_geoShape' suffix.",
+      "description": "Check for any geometry meshes that are contained in the bake output set.\nGeometry meshes are object of type 'mesh' that are not intended for rendering, which the name contains the '_geo' suffix and, by extension, their shapes name contains the '_geoShape' suffix.",
       "set_name": "geometry_meshes",
       "input": "",
       "mandatory": false,
