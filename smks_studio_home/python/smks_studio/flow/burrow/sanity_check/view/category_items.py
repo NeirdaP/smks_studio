@@ -4,65 +4,109 @@ from smks_studio.flow.burrow.sanity_check.view.check_view import CheckState
 
 class CategoryItem:
 
-    def __init__(self, category, tree_category_item_widget, tree_widget):
+    def __init__(self, category, category_item_widget, tree_widget):
+        """
+        Define the check model use by the view.
+           :param category: the category data
+           :type category: Category
+           :param category_item_widget: Define all visuel elements
+           :type category_item_widget: CategoryItemWidget
+           :param tree_widget: tree element
+           :type tree_widget: QTreeWidgetItem
+        """
         self.category = category
-        self.tree_category_item_widget = tree_category_item_widget
+        self.category_item_widget = category_item_widget
         self.tree_widget = tree_widget
 
-    def is_check(self):
-        return self.tree_category_item_widget.checkbox_state() == CheckState.CHECKED.value
-
-    def get_name(self):
-        return self.category.name
-
     def connect_to(self, function):
-        self.tree_category_item_widget.state_category_changed.connect(function)
+        """
+        Connect category_item_widget to the check_view's function
+        """
+        self.category_item_widget.state_category_changed.connect(function)
 
     def initialize(self, all_check):
+        """
+        Initialize the checkbox
+        :param all_check: number of category's check item checked
+        :type all_check: int
+        """
         if all_check == len(self.category.all_sanity):
-            self.tree_category_item_widget.checkbox_item.setCheckState(CheckState.CHECKED.value)
+            self.category_item_widget.checkbox_item.setCheckState(CheckState.CHECKED.value)
         elif all_check == 0:
-            self.tree_category_item_widget.checkbox_item.setCheckState(CheckState.UNCHECKED.value)
+            self.category_item_widget.checkbox_item.setCheckState(CheckState.UNCHECKED.value)
         else:
-            self.tree_category_item_widget.checkbox_item.setCheckState(CheckState.PARTIAL.value)
+            self.category_item_widget.checkbox_item.setCheckState(CheckState.PARTIAL.value)
+
+    def is_check(self):
+        """
+        Return if the checkbox is checked
+        """
+        return self.category_item_widget.checkbox_state() == CheckState.CHECKED.value
+
+    def get_name(self):
+        """
+        Return Category name
+        """
+        return self.category.name
 
     def get_state(self):
-        return self.tree_category_item_widget.checkbox_item.checkState()
+        """
+        Return the checkbox state
+        """
+        return self.category_item_widget.checkbox_item.checkState()
+
+    def set_check(self):
+        self.category_item_widget.force_checkbox_check()
+
+    def set_partial(self):
+        self.category_item_widget.force_checkbox_partial()
+
+    def set_uncheck(self):
+        self.category_item_widget.force_checkbox_uncheck()
+
+    def set_expanded(self, is_expanded):
+        """
+        Expended or not tree widget
+        :param is_expanded:
+        :type is_expanded: bool
+        """
+        self.tree_widget.setExpanded(is_expanded)
+
+    def pass_partial(self, is_check):
+        if is_check:
+            self.set_uncheck()
+        else:
+            self.set_check()
+        self.category_item_widget.on_state_changed()
 
 
-class TreeCategoryItemWidget(QtWidgets.QWidget):
+class CategoryItemWidget(QtWidgets.QWidget):
     state_category_changed = QtCore.Signal(str)
 
-    def __init__(self, title, parent=None):
-        """Define the TreeModel item to be dispatched as check item.
+    def __init__(self, name, parent=None):
+        """
+        Define all visual elements use in the check line.
 
-        :param title: Define the actual name of the item
-        :type title: str
-        :param is_a_check: Define if the element is a check or a category
-        :type is_a_check: bool
+        :param name: Define the category name
+        :type name: str
         """
 
         super().__init__(parent=parent)
 
+        self.name = name
+
         self.checkbox_item = QtWidgets.QCheckBox()
         self.checkbox_item.setTristate(True)
-        self.name = title
-        self.checkbox_item.setText(title)
+        self.checkbox_item.setText(name)
 
         self.main_layout = QtWidgets.QHBoxLayout(self)
+        self.main_layout.setContentsMargins(0, 0, 0, 0)
+        self.main_layout.addWidget(self.checkbox_item)
 
-        self._build_ui()
-        self._init_signals()
-
-    def _init_signals(self):
         self.checkbox_item.clicked.connect(self.on_state_changed)
 
     def on_state_changed(self):
         self.state_category_changed.emit(self.name)
-
-    def _build_ui(self):
-        self.main_layout.setContentsMargins(0, 0, 0, 0)
-        self.main_layout.addWidget(self.checkbox_item)
 
     def checkbox_state(self):
         return self.checkbox_item.checkState()

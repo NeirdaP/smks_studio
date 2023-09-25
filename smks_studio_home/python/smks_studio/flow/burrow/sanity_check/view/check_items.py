@@ -37,24 +37,6 @@ class CheckItem:
         self.check_item_widget.checkbox_item.setChecked(check_state)
         self.check_item_widget.checkbox_item.setDisabled(not parent_initial_state)
 
-    def is_check(self):
-        """
-        Return if the checkbox is checked
-        """
-        return self.check_item_widget.is_checked()
-
-    def get_name(self):
-        """
-        Return Check name
-        """
-        return self.check.name
-
-    def get_category_name(self):
-        """
-        Return category name
-        """
-        return self.category_name
-
     def update_check_icon(self):
         """
         Define icon in function of the result state
@@ -72,6 +54,50 @@ class CheckItem:
         """
         self.check.reset_result()
         self.check_item_widget.reset_line()
+
+    def is_checked(self):
+        """
+        Return if the checkbox is checked
+        """
+        return self.check_item_widget.is_checked()
+
+    def is_enabled(self):
+        """
+        Return if the checkbox is enabled
+        """
+        return self.check_item_widget.is_enabled()
+
+    def get_name(self):
+        """
+        Return Check name
+        """
+        return self.check.name
+
+    def get_category_name(self):
+        """
+        Return category name
+        """
+        return self.category_name
+
+    def set_check(self):
+        """
+        Check the checkbox
+        """
+        self.check_item_widget.check()
+
+    def set_uncheck(self):
+        """
+        Check the checkbox
+        """
+        self.check_item_widget.uncheck()
+
+    def set_disabled(self, is_disabled):
+        """
+        Make checkbox usable or not
+        :param is_disabled: define if checkbox is usable
+        :type is_disabled: bool
+        """
+        self.check_item_widget.checkbox_item.setDisabled(is_disabled)
 
 
 class CheckItemWidget(QtWidgets.QWidget):
@@ -129,19 +155,8 @@ class CheckItemWidget(QtWidgets.QWidget):
         self.item_widget.deleteLater()
         self.item_widget = QtWidgets.QLabel()
 
-    def uncheck_and_disable(self):
-        self.checkbox_item.setChecked(False)
-        self.checkbox_item.setDisabled(True)
-
-    def check_and_undisabled(self):
-        self.checkbox_item.setChecked(True)
-        self.checkbox_item.setDisabled(False)
-
-    def undisabled(self):
-        self.checkbox_item.setDisabled(False)
-
-    def disabled(self):
-        self.checkbox_item.setDisabled(True)
+    def set_disabled(self, is_disabled):
+        self.checkbox_item.setDisabled(is_disabled)
 
     def check(self):
         self.checkbox_item.setChecked(True)
