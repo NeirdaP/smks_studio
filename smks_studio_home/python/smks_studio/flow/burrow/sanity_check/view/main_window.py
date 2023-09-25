@@ -172,7 +172,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         index = 0
         # Run no parent check
         for check in self.sanity_check_model.ordered_checks:
-            if self.check_view.tree.get_check_object(check).is_check():
+            if self.check_view.tree.get_check_object(check).is_checked():
                 index = index + 1
                 self.check_action(self.check_view.tree.get_check_object(check))
                 self.progression(index)
@@ -196,7 +196,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def update_checked_view(self):
         for check_object in self.check_view.tree.checks_objects:
-            if check_object.is_check():
+            if check_object.is_checked():
                 self.update_description_check(check_object.check)
 
         for category_object in self.check_view.tree.categories_objects:

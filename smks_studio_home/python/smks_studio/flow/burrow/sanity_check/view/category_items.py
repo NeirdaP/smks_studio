@@ -1,5 +1,5 @@
 from qtpy import QtWidgets, QtCore
-from smks_studio.flow.burrow.sanity_check.view.check_view import CheckState
+from smks_studio.flow.burrow.sanity_check.view.utils import CheckState
 
 
 class CategoryItem:
@@ -54,6 +54,12 @@ class CategoryItem:
         Return the checkbox state
         """
         return self.category_item_widget.checkbox_item.checkState()
+
+    def get_all_sanity(self):
+        """
+        Return the list of all check of this categaory
+        """
+        return self.category.all_sanity
 
     def set_check(self):
         self.category_item_widget.force_checkbox_check()
