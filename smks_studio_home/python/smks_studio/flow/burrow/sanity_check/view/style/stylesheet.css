@@ -1,3 +1,22 @@
+/*
+GLOBAL VARIABLES
+
+status-valid: #51AA31;
+status-warning: #df9720;
+status-blocking: #df5441;
+status-error: #df5441;
+
+color-selected: #5285a6;
+color-background: #444444;
+color-body: #313334;
+color-border: #6d7274;
+
+value-radius: 7px;
+*/
+
+
+
+
 /* QTreeView */
 
 QTreeView {
@@ -44,19 +63,19 @@ QTabBar::tab {
 /* StatusMessage */
 
 QLabel[cssProperty="status_valid"]{
-    color: green;
+    color: #51AA31;
     font: bold;
 }
 QLabel[cssProperty="status_warning"] {
-    color: orange;
+    color: #df9720;
     font: bold;
 }
 QLabel[cssProperty="status_blocking"] {
-    color: red;
+    color: #df5441;
     font: bold;
 }
 QLabel[cssProperty="status_error"] {
-    color: red;
+    color: #df5441;
     font: bold;
 }
 
