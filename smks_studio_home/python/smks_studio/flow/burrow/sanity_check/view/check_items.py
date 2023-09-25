@@ -83,13 +83,13 @@ class CheckItem:
         """
         Check the checkbox
         """
-        self.check_item_widget.check()
+        self.check_item_widget.get_check(True)
 
     def set_uncheck(self):
         """
         Check the checkbox
         """
-        self.check_item_widget.uncheck()
+        self.check_item_widget.get_check(False)
 
     def set_disabled(self, is_disabled):
         """
@@ -106,7 +106,6 @@ class CheckItemWidget(QtWidgets.QWidget):
     def __init__(self, name, parent=None):
         """
         Define all visual elements use in the check line.
-
         :param name: Define the check name
         :type name: str
         """
@@ -126,10 +125,10 @@ class CheckItemWidget(QtWidgets.QWidget):
         self.checkbox_item.stateChanged.connect(self._on_state_changed)
 
     def _on_state_changed(self):
+        """
+        Emits a signal to announce a change for the category
+        """
         self.state_check_changed.emit(self.name)
-
-    def is_checked(self):
-        return self.checkbox_item.isChecked()
 
     def set_icon(self, icon):
         """
@@ -155,14 +154,16 @@ class CheckItemWidget(QtWidgets.QWidget):
         self.item_widget.deleteLater()
         self.item_widget = QtWidgets.QLabel()
 
-    def set_disabled(self, is_disabled):
-        self.checkbox_item.setDisabled(is_disabled)
-
-    def check(self):
-        self.checkbox_item.setChecked(True)
-
-    def uncheck(self):
-        self.checkbox_item.setChecked(False)
+    def is_checked(self):
+        return self.checkbox_item.isChecked()
 
     def is_enabled(self):
         return self.checkbox_item.isEnabled()
+
+    def set_disabled(self, is_disabled):
+        self.checkbox_item.setDisabled(is_disabled)
+
+    def set_check(self, is_check):
+        self.checkbox_item.setChecked(is_check)
+
+

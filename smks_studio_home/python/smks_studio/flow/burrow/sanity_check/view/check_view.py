@@ -229,8 +229,7 @@ class TreeModel(QtWidgets.QTreeWidget):
                         self.get_check_object(child).set_disabled(False)
 
             for category in self.categories_objects:
-                nb_check = self.get_numb_check_in_category(category)
-                category.initialize(nb_check)
+                category.initialize(self.get_numb_check_in_category(category))
 
     def _update_category_states(self, category_name):
         """
@@ -335,6 +334,8 @@ class TreeModel(QtWidgets.QTreeWidget):
     def selected_item(self, name):
         """
         Select a check, it's used for link in rapport
+        :param name: name of the check
+        :type name: str
         """
         for check_object in self.checks_objects:
             if check_object.get_name() == name:
@@ -343,6 +344,8 @@ class TreeModel(QtWidgets.QTreeWidget):
     def get_check_object(self, check):
         """
         Return CheckItem by the check data
+        :param check:current Check
+        :type check: CheckItem
         """
         for check_object in self.checks_objects:
             if check_object.check == check:
@@ -351,6 +354,8 @@ class TreeModel(QtWidgets.QTreeWidget):
     def get_check_object_by_name(self, name):
         """
         Return CheckItem by the check name
+        :param name: name of the check
+        :type name: str
         """
         for check_object in self.checks_objects:
             if check_object.get_name() == name:
@@ -359,6 +364,8 @@ class TreeModel(QtWidgets.QTreeWidget):
     def get_category_object(self, category):
         """
         Return CategoryItem by the category data
+        :param category: current category
+        :type category: Category
         """
         for category_object in self.categories_objects:
             if category_object.category == category:
@@ -367,6 +374,8 @@ class TreeModel(QtWidgets.QTreeWidget):
     def get_check_category_by_name(self, name):
         """
         Return CategoryItem by the category name
+        :param name: name of the category
+        :type name: str
         """
         for category_object in self.categories_objects:
             if category_object.get_name() == name:
@@ -374,7 +383,9 @@ class TreeModel(QtWidgets.QTreeWidget):
 
     def get_numb_check_in_category(self, category):
         """
-        Return the number of check's check
+        Return the number of check's check for a category
+        :param category: the specific category
+        :param category: CategoryItem
         """
         all_check = 0
         for check in category.get_all_sanity():

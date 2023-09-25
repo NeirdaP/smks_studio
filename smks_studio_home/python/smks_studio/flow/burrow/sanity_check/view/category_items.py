@@ -62,12 +62,21 @@ class CategoryItem:
         return self.category.all_sanity
 
     def set_check(self):
+        """
+        Force checkbox to check
+        """
         self.category_item_widget.force_checkbox_check()
 
     def set_partial(self):
+        """
+        Force checkbox to partial
+        """
         self.category_item_widget.force_checkbox_partial()
 
     def set_uncheck(self):
+        """
+        Force checkbox to uncheck
+        """
         self.category_item_widget.force_checkbox_uncheck()
 
     def set_expanded(self, is_expanded):
@@ -79,6 +88,14 @@ class CategoryItem:
         self.tree_widget.setExpanded(is_expanded)
 
     def pass_partial(self, is_check):
+        """
+        If is_check :
+            Force from partial to un check if all enable checkbox are already check
+        else :
+            Force from uncheck to check if all checkbox are enable
+        :param is_check: Define what case is the current case
+        :type is_check: bool
+        """
         if is_check:
             self.set_uncheck()
         else:
@@ -92,7 +109,6 @@ class CategoryItemWidget(QtWidgets.QWidget):
     def __init__(self, name, parent=None):
         """
         Define all visual elements use in the check line.
-
         :param name: Define the category name
         :type name: str
         """
@@ -112,16 +128,31 @@ class CategoryItemWidget(QtWidgets.QWidget):
         self.checkbox_item.clicked.connect(self.on_state_changed)
 
     def on_state_changed(self):
+        """
+        Emits a signal to announce a change for the category
+        """
         self.state_category_changed.emit(self.name)
 
     def checkbox_state(self):
+        """
+        Return check box state
+        """
         return self.checkbox_item.checkState()
 
     def force_checkbox_check(self):
+        """
+        Force checkbox to check
+        """
         self.checkbox_item.setCheckState(CheckState.CHECKED.value)
 
     def force_checkbox_partial(self):
+        """
+        Force checkbox to partial
+        """
         self.checkbox_item.setCheckState(CheckState.PARTIAL.value)
 
     def force_checkbox_uncheck(self):
+        """
+        Force checkbox to uncheck
+        """
         self.checkbox_item.setCheckState(CheckState.UNCHECKED.value)
