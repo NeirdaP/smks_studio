@@ -974,6 +974,8 @@ class ShapeRenamer(SmksAction):
                         renamed_shapes.append(shape + "  ---->  " + name + "")
 
         return renamed_shapes
+
+
 class AnimShaderMaker(SmksAction):
 
     def run(self, button):
@@ -1008,16 +1010,22 @@ class UpdateInputsAction(SmksAction):
         inputs = self._task.inputs
         for ipt in inputs.mapped_items():
             if isinstance(ipt, AssetActorInput):
-                asset_actor_inputs[ipt.name()] = ipt.actor.get_actor_type()
+                asset_actor_inputs[ipt.name()] = {"actor_type": ipt.actor.get_actor_type(),
+                                                  "enabled": ipt.enabled.get()}
         self._work.pre_build_work()
         for ipt in inputs.mapped_items():
             if isinstance(ipt, AssetActorInput):
-                actor_type = asset_actor_inputs.get(ipt.name())
-                if not actor_type:
+                asset_actor_input = asset_actor_inputs.get(ipt.name())
+                if not asset_actor_input:
                     continue
-                ipt.actor.set_actor_type(actor_type)
+                actor_type = asset_actor_input.get("actor_type")
+                enabled = asset_actor_input.get("enabled")
+                ipt.enabled.set(enabled)
+                if actor_type:
+                    ipt.actor.set_actor_type(actor_type)
 
         self._work.update(only_missing=True)
+        self._work.on_maya_load()
 
         logger.info("Update Ended")
 
@@ -1573,6 +1581,7 @@ class AddSubstanceOutputAction(AddToSelectionSetAction):
             return self.find_available_set_name(prefix, index)
         else:
             return set_name
+
 
 class RemoveFromSetAction(SmksAction):
     ICON = 'selection_set_remove'

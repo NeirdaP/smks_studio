@@ -510,6 +510,8 @@ class MayaActorSetBaked(MayaActorAnimBaked):
             return
 
         for ref_actor in set_input.actors.mapped_items():
+            if not ref_actor.enabled.get():
+                continue
             self.add_set_alembic_from_set_input_ref_actor(ref_actor)
 
     def add_set_alembic_from_set_input_ref_actor(self, actor):

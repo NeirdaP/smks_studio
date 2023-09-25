@@ -369,24 +369,32 @@ class BaseMayaContextTools(MayaWorkContext):
         reload_all_gpu = flow.Child(ReloadAllGPUCacheAction)
 
     def on_maya_load(self):
+        try:
+            self._parent.on_maya_load()
+        except AttributeError as e:
+            pass
+
+        super(BaseMayaContextTools, self).on_maya_load()
+
+
+class BaseMayaAnimWork(MayaWork):
+    _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
+    _maya_context = flow.Child(BaseMayaContextTools)
+
+    def on_maya_load(self):
         """
         Here we make sure the type of actors are correctly set,
         as reference of reference replacement can't be saved by maya,
         so we switch manually to the stored type in inputs on scene startup
         """
-        try:
-            self._parent.on_maya_load()
-        except AttributeError:
-            pass
-
-        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
         from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
 
-        super(BaseMayaContextTools, self).on_maya_load()
         set_inputs = [i for i in self.get_task().inputs.mapped_items() if isinstance(i, SetActorInput)]
         actors_manager = AnimAssemblyController(self.get_task(), self.get_task().get_default_work())
 
         for set_input in set_inputs:
+            set_input.update_actors_casting()
             set_namespace = set_input.namespace.get()
             for actor in set_input.actors.mapped_items():
                 actor_namespace = "{}:{}".format(set_namespace, actor.namespace.get())
@@ -401,23 +409,64 @@ class BaseMayaContextTools(MayaWorkContext):
                         utils.load_reference(ref_node)
                     except Exception as e:
                         self.logger.warning("\tError when loading {}: {}".format(ref_node, e))
+        for ref in utils.cmds.ls(rf=True):
+            asset_input = self.get_input_from_ref(ref)
+            if not asset_input:
+                utils.unload_reference(ref)
+            else:
+                enabled = asset_input.enabled.get()
+                if not enabled:
+                    utils.unload_reference(ref)
 
-
-class BaseMayaAnimWork(MayaWork):
-    _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
-    _maya_context = flow.Child(BaseMayaContextTools)
-
-    def on_maya_load(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        for casted in self.get_casting().mapped_items():
-            namespace = casted.namespace.get()
-            if len(utils.cmds.ls("{}:*".format(namespace), transforms=True))>2:
-                continue
-            try:
-                utils.load_reference(casted.namespace.get())
-            except Exception as e:
-                print(casted.name(), e)
         utils.set_range(*self.get_scene_range())
+
+    def on_maya_save(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        for ref in utils.cmds.ls(rf=True):
+            asset_input = self.get_input_from_ref(ref)
+            if not asset_input:
+                continue
+
+            enabled = utils.cmds.referenceQuery(ref, isLoaded=True)
+            asset_input.enabled.set(enabled)
+
+        self.update_actors_types_from_scene()
+
+    def get_input_from_ref(self, ref):
+        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
+
+        namespace = ref
+        if namespace.endswith("RN"):
+            namespace = namespace[:-2]
+        if ":" in namespace:
+            try:
+                set_namespace, asset_namespace = namespace.split(":")
+
+            except ValueError:
+                return
+
+            else:
+                try:
+                    set_input = self._task.inputs.get_mapped(set_namespace)
+                except flow.MappedNameError:
+                    return
+                else:
+                    if not isinstance(set_input, SetActorInput):
+                        return
+                    try:
+                        asset_input = set_input.actors.get_mapped(asset_namespace)
+                        return asset_input
+                    except flow.MappedNameError:
+                        return
+
+        else:
+            try:
+                asset_input = self._task.inputs.get_mapped(namespace)
+            except flow.MappedNameError:
+                return
+            else:
+                return asset_input
 
     def get_valid_versions(self):
         return self.file.get_valid_versions()
@@ -444,6 +493,7 @@ class BaseMayaAnimWork(MayaWork):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.work_files.maya import FakeMayaWorker
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
 
         try:
             import maya.cmds as cmds
@@ -461,27 +511,24 @@ class BaseMayaAnimWork(MayaWork):
             self.file.dependencies.clear()
             existing = [namespace for namespace in cmds.namespaceInfo(listOnlyNamespaces=True) if '_id' in namespace]
 
-            max = 10 + float(len(self._task.inputs))
-
-            # logger.info('Updating Scene\nprogress:0')
-            for i, input in enumerate(self._task.inputs.mapped_items()):
-                if isinstance(input, ProductRefInput):
+            for i, ipt in enumerate(self._task.inputs.mapped_items()):
+                if isinstance(ipt, ProductRefInput):
                     continue
-                # logger.info('Ingesting input %s\nprogress:%f' % (input.name(), 100*float(i)/max))
                 try:
-                    existing.remove(input.namespace.get())
+                    existing.remove(ipt.namespace.get())
                 except ValueError:
                     pass
                 if kwargs.get("only_missing"):
-                    if isinstance(input, AssetActorInput):
-                        if not isinstance(input.actor.get_actor(), SceneDescriptionActor):
-                            if len(maya_utils.list_objects_in_namespace(input.namespace.get())):
+                    if isinstance(ipt, AssetActorInput):
+                        if not isinstance(ipt.actor.get_actor(), SceneDescriptionActor):
+                            if len(maya_utils.list_objects_in_namespace(ipt.namespace.get())):
                                 continue
+
                 if not kwargs.get("apply_set_dress", True):
-                    if isinstance(input, AssetActorInput):
-                        if isinstance(input.actor.get_actor(), SceneDescriptionActor):
+                    if isinstance(ipt, AssetActorInput):
+                        if isinstance(ipt.actor.get_actor(), SceneDescriptionActor):
                             continue
-                self._ingest_input(worker, source_path, input, True)
+                self._ingest_input(worker, source_path, ipt, True)
             trash = cmds.ls("TRASH") or maya_utils.make_transforms('TRASH')
             for namespace in existing:
                 for root in maya_utils.list_root_in_namespaces(namespace):
@@ -508,15 +555,6 @@ class BaseMayaAnimWork(MayaWork):
     def get_context_node(self):
         return self._maya_context
 
-    def on_maya_load(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        for casted in self.get_casting().mapped_items():
-            try:
-                utils.load_reference(casted.namespace.get())
-            except Exception as e:
-                print(casted.name(), e)
-        utils.set_range(*self.get_scene_range())
-
     def get_montage(self):
         return self._shot.montage
 
@@ -540,6 +578,9 @@ class BaseMayaAnimWork(MayaWork):
         ext = os.path.splitext(input_path)[1]
         namespace = input.namespace.get()
         enabled = input.enabled.get()
+        print("AAAAAAAAAAAA")
+        print(input)
+        print(enabled)
 
         handled = False
         reference = ''
@@ -747,11 +788,6 @@ class MayaAnimContext(BaseMayaContextTools):
     with flow.group("Outputs"):
         add_to_additional = flow.Child(AddToAdditionalAnimOutputAction)
         remove_from_additional = flow.Child(RemoveFromAdditionalAnimOutputAction)
-
-    def on_maya_save(self):
-        super(MayaAnimContext, self).on_maya_save()
-        self.get_work().update_sets_inputs_casting_from_scene()
-        self.get_work().update_actors_types_from_scene()
 
 
 class AnimTaskTypeChoice(SmksChoiceValue):

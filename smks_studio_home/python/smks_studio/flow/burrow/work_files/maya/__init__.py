@@ -309,6 +309,9 @@ class MayaWork(Work):
         return BuildMayaWorkJob
 
     def update_sets_inputs_casting_from_scene(self):
+        """
+        Obsolete right? as we want the set to be the ruler, not the scene
+        """
         from collections import defaultdict
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
