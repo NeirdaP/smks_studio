@@ -535,7 +535,7 @@ class BaseMayaAnimWork(MayaWork):
         import maya.cmds as cmds
 
         input_path = input.get_direct_read_path()
-        missing_asset_path = self.root().project().common_resources.maya_missing_actor
+        # missing_asset_path = self.root().project().common_resources.maya_missing_actor
 
         ext = os.path.splitext(input_path)[1]
         namespace = input.namespace.get()
@@ -566,9 +566,9 @@ class BaseMayaAnimWork(MayaWork):
                             try:
                                 maya_utils.change_reference(namespace, input_path, messager=worker.message)
                             except RuntimeError as e:
-                                worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
-                                maya_utils.change_reference(namespace, missing_asset_path.path(),
-                                                            messager=worker.message)
+                                worker.warning("Error on asset %s due to %s" % (namespace, e))
+                                # maya_utils.change_reference(namespace, missing_asset_path.path(),
+                                #                             messager=worker.message)
                         else:
                             worker.message("%s is already loaded" % ref_node)
                     else:
