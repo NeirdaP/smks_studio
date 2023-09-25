@@ -186,10 +186,13 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
         if check_object.result.state == State.VALID:
             item_icon.set_icon(icons.IconGUI.check_valid())
+            check_item.setForeground(0, self.check_view.tree.row_original_foreground)
         elif check_object.result.state == State.WARNING:
             item_icon.set_icon(icons.IconGUI.check_warning())
+            check_item.setForeground(0, self.check_view.tree.row_original_foreground)
         elif check_object.result.state == State.BLOCKING:
             item_icon.set_icon(icons.IconGUI.check_blocking())
+            check_item.setForeground(0, self.check_view.tree.row_original_foreground)
         else:
             check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(themes.UITheme.light_gray())))
 
