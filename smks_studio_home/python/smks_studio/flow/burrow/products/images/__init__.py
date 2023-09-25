@@ -666,9 +666,13 @@ class SendToProdTracker(ProdTrackerAction):
             version_entry = render_folder.get_version_entry(version)
             try:
                 user = self.root().session().cmds.Flow.find_user(login=version_entry[2])
-            except Exception:
+                if not user:
+                    raise RuntimeError("Cannot find user for {}".format(version_entry[2]))
+            except Exception as e:
+                print(e)
                 user_name = version_entry[2]
             else:
+                print(user)
                 user_name = user["full_name"]
 
             try:
