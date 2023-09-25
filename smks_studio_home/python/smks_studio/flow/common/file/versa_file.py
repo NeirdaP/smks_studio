@@ -72,8 +72,18 @@ class VersaSystem(VersioningSystem):
     port = CustomizableParam(10042).watched()
 
     def __init__(self, parent, name):
+        from smks_kabaret.flow.user import UserType
+
         super(VersaSystem, self).__init__(parent, name)
         self.file = ''
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            pass
+        else:
+            if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.SUP):
+                self.initialize()
+
         self.server_address = (self.address.get(), self.port.get())
         self.files_id = dict()
         self.threads = dict()
