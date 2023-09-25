@@ -291,7 +291,7 @@ class SanityCheck:
         """
         self.launch_function("fix", self.result)
         set_list.remove_a_set(self.set_name)
-        self.result = SanityCheckResult(State.FIX, self.name+" was fix.", [])
+        self.result = SanityCheckResult(State.FIX, self.name + " has been fixed!", [])
 
     def reset_result(self):
         self.result = SanityCheckResult(State.INIT, "", [])
@@ -320,7 +320,7 @@ class SetList:
         self.root_set_name = "SANITY_CHECK"
         self.controller_names = ['*_anim']
         self.is_compound_asset = False
-        if len(work.asset.casting) > 0:
+        if len(work.get_entity().casting) > 0:
             self.is_compound_asset = True
 
     def is_already_exist(self, name):
