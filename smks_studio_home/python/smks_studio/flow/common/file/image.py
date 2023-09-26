@@ -225,6 +225,11 @@ class ImageConverter(object):
         """
         Call ocioconvert to change the colorspace of given file
         This method assumes that destination folder exists
+
+        if input_space is empty, it will try to detect the colorspace automatically
+
+        raise ValueError if the input_space and the output_space are the same
+
         :param source_file:
         :param destination_file:
         :param str input_space: OCIO config name, can be empty, then it will be detected 
@@ -233,6 +238,8 @@ class ImageConverter(object):
         :param str layer: TODO: extract specific layer
         :param None|tuple[int, int] frames:
         :param dict environ:
+
+        :raises: RuntimeError, ValueError
         """
         tmp_img = ""
         if not environ:
@@ -263,12 +270,7 @@ class ImageConverter(object):
             input_space = InputSpaceChoice.default()
 
         if input_space == output_space:
-            source_dir = os.path.dirname(source_file)
-            for file in os.listdir(source_dir):
-                frame_id = get_frame_id(file)
-                copied_file = destination_file % frame_id
-                shutil.copy(os.path.join(source_dir, file), copied_file)
-            return
+            raise ValueError("Input color space is the same than Output")
 
         source_args = []
         print("FRAMES", frames)

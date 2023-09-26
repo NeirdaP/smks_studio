@@ -1368,6 +1368,7 @@ class ConvertVideo(object):
                     to_convert[file_pattern].append(file)
 
             count = 0
+            success = True
             for file_pattern, files in to_convert.items():
                 logger.info("Converting color {}:{} -> {}...\nprogress:{}".format(
                     os.path.basename(file_pattern),
@@ -1380,6 +1381,9 @@ class ConvertVideo(object):
                         file_pattern, file_pattern + '.png', input_color, "Output - sRGB",
                         frames=(sequence["sequence_start"], sequence["sequence_start"] + sequence["duration"] - 1)
                     )
+                except ValueError as e:
+                    success = False
+                    break
                 except RuntimeError as e:
                     LOGGER.warning("Cannot convert multi frames: {}".format(e))
                     for file in files:
@@ -1393,13 +1397,12 @@ class ConvertVideo(object):
                             try:
                                 ImageConverter.convert_image(file, file + '.png')
                             except RuntimeError as e:  # not a good image
-                                LOGGER.debug(e)
-                                os.remove(file)
-                                sequence["duration"] = count
+                                success = False
                                 break
                         count += 1
 
-            sequence['path'] = os.path.basename(sequence['path']) + '.png'
+            if success:
+                sequence['path'] = os.path.basename(sequence['path']) + '.png'
 
         count = len(sounds)
         for i, sound in enumerate(sounds):
