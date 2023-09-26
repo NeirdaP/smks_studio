@@ -1231,6 +1231,8 @@ class MayaCheckAndPublish(SmksAction):
         )
 
     def _update_flow_data(self):
+        if not self.sanity_ui:
+            return
         self._result = self.sanity_ui.check_view.result_per_status()  # type: dict
         if not self._result:
             return
