@@ -8,7 +8,7 @@ import tempfile
 
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
-from smks_studio.utils.file import IMG_EXTS, find_frame_file, compute_frame_path
+from smks_studio.utils.file import IMG_EXTS, find_frame_file, compute_frame_path, get_frame_id
 
 LOGGER = logging.getLogger("kabaret.smks_studio.image")
 
@@ -227,7 +227,8 @@ class ImageConverter(object):
         This method assumes that destination folder exists
         :param source_file:
         :param destination_file:
-        :param str input_space: OCIO config name, can be empty, then it will be detected and returned
+        :param str input_space: OCIO config name, can be empty, then it will be detected 
+        and returned
         :param str output_space: OCIO config name
         :param str layer: TODO: extract specific layer
         :param None|tuple[int, int] frames:
@@ -260,6 +261,14 @@ class ImageConverter(object):
                 )
         elif input_space.endswith("RGB") and "-" not in input_space:
             input_space = InputSpaceChoice.default()
+
+        if input_space == output_space:
+            source_dir = os.path.dirname(source_file)
+            for file in os.listdir(source_dir):
+                frame_id = get_frame_id(file)
+                copied_file = destination_file % frame_id
+                shutil.copy(os.path.join(source_dir, file), copied_file)
+            return
 
         source_args = []
         print("FRAMES", frames)
