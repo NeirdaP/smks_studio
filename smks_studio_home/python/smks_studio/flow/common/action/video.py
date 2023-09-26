@@ -912,7 +912,7 @@ class ConvertVideo(object):
             video_output_name = "[vid]"
             if filter_complex:
                 filter_complex += ";"
-            filter_complex = supa_burnin + video_output_name
+            filter_complex += supa_burnin + video_output_name
 
         if filter_complex:
             maps += ['-filter_complex', filter_complex]
