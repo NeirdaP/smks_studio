@@ -1344,12 +1344,16 @@ class MayaCheckAndPublish(SmksAction):
         QtCore.QTimer.singleShot(500, self.sanity_ui.check)
 
     def _run_publish(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
         if self.sanity_ui:
             try:
                 self.sanity_ui.close()
             except RuntimeError:  # ui deleted
                 pass
             self.sanity_ui = None
+
+        maya_utils.save_scene()
         self.root().session().show_action_dialog(self._context.supa_save.oid())
 
     def check_and_publish(self):

@@ -42,7 +42,10 @@ def homonyms_fnc(set_list):
     all_transforms = dict()
     for child in children:
         if cmds.objectType(child, isType='transform'):
-            all_transforms[child] = child.split("|")[-1].split(":")[-1]
+            if set_list.is_compound_asset:
+                all_transforms[child] = child.split("|")[-1]
+            else:
+                all_transforms[child] = child.split("|")[-1].split(":")[-1]
 
     all_unique_name = list(set(all_transforms.values()))
 

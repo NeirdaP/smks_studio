@@ -49,6 +49,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.progress_dialog = None
         self._extra_buttons = []
 
+        self.reset_button_state = False
+
         self.setObjectName(self.TOOL_NAME)
         self.setWindowTitle(self.TOOL_NAME)
         self.setMinimumSize(500, 500)
@@ -69,6 +71,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
             cmds.deleteUI(control, control=True)
 
     def _init_widgets(self):
+        self.spacer_item = QtWidgets.QSpacerItem(0, 10)
         self.main_widget = QtWidgets.QWidget()
         self.main_layout = QtWidgets.QVBoxLayout(self.main_widget)
 
@@ -107,7 +110,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.check_view.run_all_button.clicked.connect(self.check)
         self.check_view.tree.currentItemChanged.connect(self.update_view)
         self.check_view.reset_all_button.clicked.connect(self.reset_all_action)
-        self.infos_view.fix_selected_button.clicked.connect(self.fix)
+        self.infos_view.auto_fix_button.clicked.connect(self.fix)
 
     @QtCore.Slot(bool)  # TODO: see if necessary
     def check(self):
@@ -135,7 +138,15 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
                     self.run_all_action()
 
+            self.reset_button_state = True
+            self.update_disable_button_state()
             self.check_ended.emit()
+
+    def update_disable_button_state(self):
+        if self.reset_button_state:
+            self.check_view.reset_all_button.setDisabled(False)
+        else:
+            self.check_view.reset_all_button.setDisabled(True)
 
     @QtCore.Slot(int)
     def progression(self, i):
@@ -211,6 +222,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
             if check_item.checkState(0) == utils.WidgetStates.checked():
                 check_object.reset_result()
                 self.check_view.tree.removeItemWidget(check_item, 1)
+                self.reset_button_state = False
+                self.update_disable_button_state()
                 self.update_view()
 
     def update_description_check(self, check):
@@ -218,35 +231,43 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.infos_view.item_description.setText(check.description)
         self.display_rapport_check(check.result)
         self.infos_view.check = check
-        self.infos_view.select_all_button.setEnabled(False)
-        self.infos_view.fix_selected_button.setVisible(False)
+        self.infos_view.select_all_button.setVisible(False)
+        self.infos_view.auto_fix_button.setVisible(False)
         if self.infos_view.check:
             if len(self.infos_view.check.result.found_items) > 0:
-                self.infos_view.select_all_button.setEnabled(True)
+                self.infos_view.select_all_button.setVisible(True)
                 if self.infos_view.check.has_a_fix():
-                    self.infos_view.fix_selected_button.setVisible(True)
-                    self.infos_view.fix_selected_button.setEnabled(True)
+                    self.infos_view.auto_fix_button.setVisible(True)
+                    self.infos_view.auto_fix_button.setEnabled(True)
 
     def update_description_category(self, category):
         self.infos_view.title.setText(category.name)
         self.infos_view.item_description.setText(category.description)
         self.display_rapport_category(category)
-        self.infos_view.select_all_button.setEnabled(False)
-        self.infos_view.fix_selected_button.setVisible(False)
-        if self.infos_view.check:
-            if len(self.infos_view.check.result.found_items) > 0:
-                self.infos_view.select_all_button.setEnabled(True)
-                if self.infos_view.check.has_a_fix():
-                    self.infos_view.fix_selected_button.setVisible(True)
-                    self.infos_view.fix_selected_button.setEnabled(True)
+        self.infos_view.select_all_button.setVisible(False)
+        self.infos_view.auto_fix_button.setVisible(False)
 
     def display_rapport_check(self, check_result):
         self.infos_view.rapport.clean()
+
         check_state_value = QtWidgets.QLabel(check_result.state.value)
+
+        if check_result.state.value == State.VALID.value:
+            check_state_value.setProperty("cssProperty", "status_valid")
+        elif check_result.state.value == State.WARNING.value:
+            check_state_value.setProperty("cssProperty", "status_warning")
+        elif check_result.state.value == State.BLOCKING.value:
+            check_state_value.setProperty("cssProperty", "status_blocking")
+        elif check_result.state.value == State.ERROR.value:
+            check_state_value.setProperty("cssProperty", "status_error")
+
         check_message = QtWidgets.QLabel(check_result.message)
         check_message.setWordWrap(True)
+
         self.infos_view.rapport.layout.addWidget(check_state_value)
+        self.infos_view.rapport.layout.addSpacerItem(self.spacer_item)
         self.infos_view.rapport.layout.addWidget(check_message)
+        self.infos_view.rapport.layout.addSpacerItem(self.spacer_item)
         for item in check_result.found_items:
             self.infos_view.rapport.layout.addWidget(
                 Link(self.infos_view.rapport.select_item, item, self.infos_view))
@@ -262,16 +283,29 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                 if nb_result == 0:
                     category_message = QtWidgets.QLabel("Summary of checks status:")
                     self.infos_view.rapport.layout.addWidget(category_message)
+                    self.infos_view.rapport.layout.addSpacerItem(self.spacer_item)
                     nb_result = nb_result+1
                 line_widget = QtWidgets.QWidget()
                 line_layout = QtWidgets.QHBoxLayout()
+                status_message = QtWidgets.QLabel(str(result.value))
+
+                if result.value == State.VALID.value:
+                    status_message.setProperty("cssProperty", "status_valid")
+                elif result.value == State.WARNING.value:
+                    status_message.setProperty("cssProperty", "status_warning")
+                elif result.value == State.BLOCKING.value:
+                    status_message.setProperty("cssProperty", "status_blocking")
+                elif result.value == State.ERROR.value:
+                    status_message.setProperty("cssProperty", "status_error")
+
                 line_layout.addWidget(Link(self.check_view.tree.selected_item, name, self))
-                line_layout.addWidget(QtWidgets.QLabel(str(result.value)))
+                line_layout.addWidget(status_message)
                 line_widget.setLayout(line_layout)
                 self.infos_view.rapport.layout.addWidget(line_widget)
         self.infos_view.rapport.setLayout(self.infos_view.rapport.layout)
+        self.infos_view.rapport.layout.addStretch(1)
 
     def fix(self):
         self.infos_view.check.run_fix_function(self.sanity_check_model.set_list)
         self.display_rapport_check(self.infos_view.check.result)
-        self.infos_view.fix_selected_button.setEnabled(False)
+        self.infos_view.auto_fix_button.setEnabled(False)

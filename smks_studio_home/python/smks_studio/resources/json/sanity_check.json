@@ -235,14 +235,14 @@
       "initial_state": true
     },
     {
-      "name": "Mesh",
+      "name": "Item Suffix",
       "tasks": ["Mod"],
       "category": "Nomenclature",
       "parent": "Homonyms",
       "priority": 0,
-      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.mesh_fnc", "fix":""},
+      "functions": {"default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.item_suffix_fnc", "fix":""},
       "description": "Check that all objects are correctly named (using the '_msh' or '_grp' suffix).",
-      "set_name": "mesh",
+      "set_name": "item_suffix",
       "input": "",
       "selection_tool": false,
       "mandatory": false,

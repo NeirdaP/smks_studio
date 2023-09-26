@@ -24,6 +24,7 @@ class InfosView(QtWidgets.QWidget):
         self.item_font = fonts.FontsGUI()
 
         self.tabs = TabModel()
+        self.tabs.setObjectName("tabs_widget")
         self.rapport = RapportTabContentModel()
         self.rapport_scroll = QtWidgets.QScrollArea()
         self.rapport_scroll.setFocusPolicy(QtCore.Qt.NoFocus)
@@ -33,41 +34,47 @@ class InfosView(QtWidgets.QWidget):
         self.rapport_scroll.setWidget(self.rapport)
 
         self.tabs.addTab(self.rapport_scroll, "Rapport")
-        # self.tabs.addTab(InfosTabContentModel("Not implemented yet."), "Information")
 
         self.title = TitleModel()
+        self.title.setObjectName("title")
         self.item_description = DescriptionModel("Select a check to see its description.")
+        self.item_description.setObjectName("description")
+        self.header_spacer = QtWidgets.QSpacerItem(0, 10)
 
-        self.select_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.select_all())
-        self.fix_selected_button = mutual_widgets.ButtonModel("Fix Selected",
-                                                              icon=icons.IconGUI.check_valid())
-        self.select_all_button.setEnabled(False)
-        self.fix_selected_button.setEnabled(False)
-        self.fix_selected_button.setVisible(False)
-        self.fix_selected_button.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
+        self.select_all_button = mutual_widgets.ButtonModel("Select All",
+                                                            icon=icons.IconGUI.select_all())
+        self.auto_fix_button = mutual_widgets.ButtonModel("Auto Fix",
+                                                          icon=icons.IconGUI.auto_fix())
+        self.select_all_button.setVisible(False)
+        self.auto_fix_button.setVisible(False)
+        self.auto_fix_button.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
                                                QtWidgets.QSizePolicy.Preferred)
 
         self.header_widget = QtWidgets.QWidget()
         self.footer_widget = QtWidgets.QWidget()
 
         self.header_layout = QtWidgets.QVBoxLayout()
-        self.footer_layout = QtWidgets.QHBoxLayout()
+        self.footer_layout = QtWidgets.QVBoxLayout()
         self.main_layout = QtWidgets.QVBoxLayout(self)
 
     def _build_ui(self):
-        self.title.setFont(self.item_font.title_font())
+        self.auto_fix_button.setObjectName("fix_button")
+
+        self.tabs.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
+                                QtWidgets.QSizePolicy.Expanding)
+
         self.title.setAlignment(QtCore.Qt.AlignCenter)
-        self.title.setContentsMargins(0, 8, 0, 8)
 
         self.header_layout.setContentsMargins(0, 0, 0, 0)
         self.header_layout.addWidget(self.title)
         self.header_layout.addWidget(self.item_description)
+        self.header_layout.addSpacerItem(self.header_spacer)
 
         self.header_widget.setLayout(self.header_layout)
 
         self.footer_layout.setContentsMargins(0, 0, 0, 0)
         self.footer_layout.addWidget(self.select_all_button)
-        self.footer_layout.addWidget(self.fix_selected_button)
+        self.footer_layout.addWidget(self.auto_fix_button)
 
         self.footer_widget.setLayout(self.footer_layout)
 
@@ -118,8 +125,11 @@ class RapportTabContentModel(QtWidgets.QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent=parent)
-        self.layout = QtWidgets.QVBoxLayout()
-        self.setLayout(self.layout)
+
+        self._init_widgets()
+
+    def _init_widgets(self):
+        self.layout = QtWidgets.QVBoxLayout(self)
 
     @staticmethod
     def select_item(name):

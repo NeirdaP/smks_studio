@@ -23,6 +23,10 @@ class AvailableAovs(AvailableJsonChoice):
     ICON = "renderman"
 
 
+class AvailableRenderLayers(AvailableJsonChoice):
+    ICON = "import_in_maya"
+
+
 class AvailableRenderSettings(AvailableJsonChoice):
     ICON = "renderman"
 
@@ -247,6 +251,32 @@ class ExportAovs(ExportJson):
             maya_utils.export_scene(file_path=maya_file_path, objects=list(custom_aovs))
             maya_file.do_publish(self.description.get(), True)
 
+
+class ImportRenderLayers(ImportFromJson):
+    DEFAULT_MESSAGE = "Import render layers in the current scene"
+    json_name = flow.Param([], AvailableRenderLayers).ui(label="Render Layers")
+
+    def json_map(self):
+        return self.root().project().common_resources.render_layers_library
+
+    def import_json(self, json_path):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        maya_utils.import_render_layers(json_path)
+
+
+class ExportRenderLayers(ExportJson):
+    DEFAULT_MESSAGE = "Export render layers of the current scene"
+
+    def json_map(self):
+        return self.root().project().common_resources.render_layers_library
+
+    def export_json(self, json_path):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        maya_utils.export_render_layers(json_path)
+
+
 class ImportRenderSettings(ImportFromJson):
     DEFAULT_MESSAGE = "Import Aovs in the current scene"
     json_name = flow.Param([], AvailableRenderSettings).ui(label="Render Settings")
@@ -278,6 +308,8 @@ class MayaRenderContext(MayaWorkContext):
     with flow.group("Settings"):
         import_aovs = flow.Child(ImportAovs)
         export_aovs = flow.Child(ExportAovs)
+        import_render_layers = flow.Child(ImportRenderLayers)
+        export_render_layer = flow.Child(ExportRenderLayers)
         import_render_settings = flow.Child(ImportRenderSettings)
         export_render_settings = flow.Child(ExportRenderSettings)
 

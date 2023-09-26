@@ -1627,7 +1627,12 @@ def merge_alembic(alembic_path, merge_list, worker=None):
             destination_mobject = om.MObject()
             destination_sel_list.getDagPath(0, destination_dag_path, destination_mobject)
             destination_mesh_node = destination_dag_path.node()
-            destination_mesh_fn = om.MFnMesh(destination_mesh_node)
+            try:
+                destination_mesh_fn = om.MFnMesh(destination_mesh_node)
+            except Exception as e:
+                worker.warning("WARNING: No geometry found for {}: {}".format(obj, e))
+                continue
+
             destination_points_array = om.MPointArray()
             destination_mesh_fn.getPoints(destination_points_array, om.MSpace.kObject)
 
@@ -2173,6 +2178,38 @@ def import_render_settings(file_path):
         data = json.load(file)
     renderSettings.decode(data)
 
+def import_render_layers(file_path):
+    import maya.app.renderSetup.model.renderSetup as renderSetup
+    import json
+    render_layer_encoding = []
+
+    for layer in renderSetup.instance().getRenderLayers():
+        render_layer_encoding.append(layer.encode())
+
+    with open(file_path, 'r') as file:
+        jdicts = json.load(file)
+
+        for jdict in jdicts:
+            render_layer_encoding.append(jdict)
+
+        renderSetup.instance().decode({'renderSetup': {'renderLayers': render_layer_encoding}},
+                                      renderSetup.DECODE_AND_OVERWRITE, None)
+
+def export_render_layers(file_path):
+    """
+    Exports render layers of the current scene to the given file path (as a json file)
+    :param file_path: full path of the json
+    """
+    import maya.app.renderSetup.model.renderSetup as renderSetup
+    import json
+
+    render_layer_encoding = []
+
+    for layer in renderSetup.instance().getRenderLayers():
+        render_layer_encoding.append(layer.encode())
+
+    with open(file_path, "w+") as file:
+        json.dump(render_layer_encoding, fp=file, indent=2, sort_keys=True)
 
 def export_render_settings(file_path):
     """
