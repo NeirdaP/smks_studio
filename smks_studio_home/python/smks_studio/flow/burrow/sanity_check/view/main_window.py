@@ -142,6 +142,14 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
             self.update_disable_button_state()
             self.check_ended.emit()
 
+    def update_run_button_state(self):
+        status_list = []
+
+        for check_item in self.check_view.tree.checks_objects.values():
+            status_list.append(check_item.checkState(0) == utils.WidgetStates.checked())
+
+        self.check_view.run_all_button.setDisabled(not any(status_list))
+
     def update_disable_button_state(self):
         if self.reset_button_state:
             self.check_view.reset_all_button.setDisabled(False)

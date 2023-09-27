@@ -230,6 +230,8 @@ class TreeModel(QtWidgets.QTreeWidget):
                                 else:
                                     self.checks_objects[child].setDisabled(False)
 
+        self.window.update_run_button_state()
+
     def check_all_action(self):
         for check in self.sanity_check_model.ordered_checks:
             for check_object, check_item in self.checks_objects.items():
