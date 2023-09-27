@@ -812,8 +812,8 @@ class FileHistory(flow.DynamicMap):
             self._entries[entry_name] = row
 
     def ensure_cache_is_updated(self):
-        if self._entries is None:
-            self.refresh_cache()
+        # worked with caches, but we do not need anymore since Versa give History faster
+        self.refresh_cache()
 
     def has_mapped_name(self, name):
         self.ensure_cache_is_updated()
@@ -1184,7 +1184,7 @@ class PublishWorkAction(VersioningAction):
         while parent:
             try:
                 can_validate = parent.can_validate_and_why()
-            except NotImplementedError:
+            except (NotImplementedError, AttributeError):
                 can_validate = None
             if can_validate is not None:
                 return can_validate
@@ -1736,15 +1736,6 @@ class Versionable(smks_flow.SmksObject):
 
     def can_edit(self):
         return self.root().project().versioning_system().can_edit(self)
-
-    def can_validate_and_why(self):
-        """
-        :return: a tuple (bool, str) which tell if we can validate the work. First value
-        is True if it is possible otherwise False. The second one tell why.
-        For example if a sanity check returns some errors, it can return (False, "The sanity check
-        failed !")
-        """
-        return True, ""
 
     def is_versioned(self):
         try:
