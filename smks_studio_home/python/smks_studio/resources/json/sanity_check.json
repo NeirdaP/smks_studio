@@ -152,7 +152,7 @@
       "priority": 0,
       "functions": {
         "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.intermediate_shape_fnc",
-        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.fix_intermediate_shape"
+        "fix":""
       },
       "description": "Check for any intermediate shapes.",
       "set_name": "intermediate_shape",
