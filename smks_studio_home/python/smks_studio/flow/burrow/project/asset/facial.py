@@ -82,6 +82,10 @@ class MayaFacialWork(MayaRigWork):
     def pre_configure_scene(self, job, worker):
         pass
 
+    @classmethod
+    def get_main_output_set_name_from_asset(cls, asset_name):
+        return ""
+
     def pre_build_work(self):
         # Get mod product
         pass
