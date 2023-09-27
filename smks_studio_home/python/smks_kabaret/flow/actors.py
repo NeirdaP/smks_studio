@@ -432,7 +432,7 @@ class UsersRoot(Root):
         """
         if login:
             try:
-                return self.users.get_mapped(login)
+                return self.users.get_mapped(login.replace(".", "_"))
             except flow.MappedNameError:
                 pass
         for user in self.users.mapped_items():

@@ -1549,10 +1549,10 @@ class PublishAll(smks_flow.SmksAction):
                         result[key] = value
             file.touch()
 
-        attachments = [self.thumbnail.get()]
-        self.update_prod_tracker(
-            message, attachments if attachments[0] and os.path.isfile(attachments[0]) else []
-        )
+        # attachments = [self.thumbnail.get()]
+        # self.update_prod_tracker(
+        #     message, attachments if attachments[0] and os.path.isfile(attachments[0]) else []
+        # )
         return result
 
 
@@ -1736,6 +1736,15 @@ class Versionable(smks_flow.SmksObject):
 
     def can_edit(self):
         return self.root().project().versioning_system().can_edit(self)
+
+    def can_validate_and_why(self):
+        """
+        :return: a tuple (bool, str) which tell if we can validate the work. First value
+        is True if it is possible otherwise False. The second one tell why.
+        For example if a sanity check returns some errors, it can return (False, "The sanity check
+        failed !")
+        """
+        return True, ""
 
     def is_versioned(self):
         try:

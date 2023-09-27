@@ -1231,6 +1231,8 @@ class MayaCheckAndPublish(SmksAction):
         )
 
     def _update_flow_data(self):
+        if not self.sanity_ui:
+            return
         self._result = self.sanity_ui.check_view.result_per_status()  # type: dict
         if not self._result:
             return
@@ -1346,6 +1348,9 @@ class MayaCheckAndPublish(SmksAction):
     def _run_publish(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
+        maya_utils.save_scene()
+        self._update_flow_data()
+
         if self.sanity_ui:
             try:
                 self.sanity_ui.close()
@@ -1353,7 +1358,6 @@ class MayaCheckAndPublish(SmksAction):
                 pass
             self.sanity_ui = None
 
-        maya_utils.save_scene()
         self.root().session().show_action_dialog(self._context.supa_save.oid())
 
     def check_and_publish(self):
