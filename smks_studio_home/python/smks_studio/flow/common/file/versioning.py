@@ -1549,10 +1549,10 @@ class PublishAll(smks_flow.SmksAction):
                         result[key] = value
             file.touch()
 
-        # attachments = [self.thumbnail.get()]
-        # self.update_prod_tracker(
-        #     message, attachments if attachments[0] and os.path.isfile(attachments[0]) else []
-        # )
+        attachments = [self.thumbnail.get()]
+        self.update_prod_tracker(
+            message, attachments if attachments[0] and os.path.isfile(attachments[0]) else []
+        )
         return result
 
 
