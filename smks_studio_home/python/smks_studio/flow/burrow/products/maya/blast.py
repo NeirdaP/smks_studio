@@ -145,8 +145,8 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                 shot = shots_map.get_mapped(shot)
 
                 shot_name = shot.name()
-                start = shot.montage.first.get() + start_sequence - 1  # Ex: 1 + 1001 - 1 = 1001
-                last = shot.montage.last.get() + start_sequence - 1
+                start = int(shot.montage.first.get()) + start_sequence - 1  # Ex: 1 + 1001 - 1 = 1001
+                last = int(shot.montage.last.get()) + start_sequence - 1
                 duration = (last - start) + 1  # Take in count the first frame
 
                 shot_id = shot.get_prod_tracker_id()
@@ -207,9 +207,13 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                 version_entry = self._product.get_version_entry(version)
                 try:
                     user = self.root().session().cmds.Flow.find_user(login=version_entry[2])
-                except Exception:
+                    if not user:
+                        raise RuntimeError("Cannot find user for {}".format(version_entry[2]))
+                except Exception as e:
+                    print(e)
                     user_name = version_entry[2]
                 else:
+                    print(user)
                     user_name = user["full_name"]
 
                 try:
@@ -220,7 +224,7 @@ class SendLayoutBlastToProdTracker(SendShotToProdTracker):
                     version = version.replace('\n', ' ').rsplit(' ', 1)[0].rsplit('.', 1)[-1]
 
                 date = time.strftime("%a, %d %b %Y %H:%M:%S", time.localtime(file_modification_date(folder)))
-                supa_burnin = self.generate_supa_burnin_command(
+                supa_burnin, extra_width, extra_height = self.generate_supa_burnin_command(
                     date=date,
                     version=version,
                     user=user_name,

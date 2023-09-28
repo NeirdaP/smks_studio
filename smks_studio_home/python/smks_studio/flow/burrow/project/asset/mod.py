@@ -15,8 +15,8 @@ from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import (
     AddToModOutputAction, RemoveFromModOutputAction,
-    AddSubstanceOutputAction, ShapeRenamer, RemoveFromSetAction, AddToSelectionSetAction,
-    ExportToPainterAction
+    AddSubstanceOutputAction, ShapeRenamer,
+    AddToModFacialOutputAction, RemoveFromModFacialOutputAction
 )
 
 from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, \
@@ -403,12 +403,13 @@ class ExportSubstanceOutputsAction(SmksAction):
 
 
 class MayaModContext(MayaWorkContext):
-    export_to_painter = flow.Child(ExportToPainterAction)
 
     with flow.group("Outputs"):
         add_to_mod_output = flow.Child(AddToModOutputAction)
         remove_from_mod_output = flow.Child(RemoveFromModOutputAction)
         add_to_posing_output = flow.Child(AddToPosingOutputAction)
+        add_to_mod_facial_output = flow.Child(AddToModFacialOutputAction)
+        remove_from_mod_facial_output = flow.Child(RemoveFromModFacialOutputAction)
         remove_from_posing_output = flow.Child(RemoveFromPosingOutputAction)
         add_substance_output = flow.Child(AddSubstanceOutputAction)
         export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
@@ -474,7 +475,7 @@ class MayaModWork(MayaWork):
         """
         Return optional set name for Mod
         """
-        return []#self.asset.get_substance_output_set_name()
+        return []  # self.asset.get_substance_output_set_name()
 
     def posing_sets(self):
         return [self.asset.get_posing_output_set_name()]
