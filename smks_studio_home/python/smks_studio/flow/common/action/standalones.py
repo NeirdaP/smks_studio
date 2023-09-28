@@ -350,6 +350,19 @@ class OpenSubstanceAction(EditAction):
     def _get_edited_object(self):
         return None
 
+    def run(self, button):
+        from smks_studio.utils.file import get_user_folder
+        import shutil
+
+        preset_path = r'Documents\Adobe\Adobe Substance 3D Painter\assets\presets\materials'
+        source_path = self.root().project().common_resources.substance_export_preset.filename.get()
+        file_name = '\\' + self.root().project().name() + '_export_preset.spexp'
+        if not os.path.exists(get_user_folder() + preset_path):
+            os.makedirs(get_user_folder() + preset_path)
+        if not os.path.exists(get_user_folder() + preset_path + file_name):
+            shutil.copyfile(source_path, get_user_folder() + preset_path + file_name)
+        super().run(button)
+
     @classmethod
     def get_default_executable(cls, button):
         return r'I:\bin\Allegorithmic\Substance Painter 2\Substance Painter 2.exe'
