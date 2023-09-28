@@ -1,4 +1,4 @@
-from qtpy import QtWidgets, QtGui
+from qtpy import QtWidgets, QtGui, QtCore
 
 """
 Hold common widgets used multiple times in various part of the sanity check's GUI.
@@ -27,6 +27,7 @@ class ButtonModel(QtWidgets.QPushButton):
 
         if self.icon:
             self.setIcon(QtGui.QIcon(self.icon))
+            self.setIconSize(QtCore.QSize(18, 18))
 
 
 class LineModel(QtWidgets.QFrame):

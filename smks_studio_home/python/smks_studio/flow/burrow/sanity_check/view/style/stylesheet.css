@@ -103,7 +103,7 @@ QPushButton {
     border: 2px solid #6d7274;
     border-radius: 5px;
     font: bold 12px;
-    padding: 5px;
+    padding: 3px;
 }
 QPushButton:hover {
     background-color: #6d7274;
