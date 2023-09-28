@@ -5,10 +5,16 @@
 
 class AssemblyController(object):
 
-    def available_actors_type(self):
+    def available_actors_types(self):
         """
         :return: list of available Actor type
         """
+        raise NotImplementedError()
+
+    def get_actor_type(self, namespace):
+        return NotImplementedError()
+
+    def get_actor_version(self, namespace):
         raise NotImplementedError()
 
     def get_actors_namespaces(self):
@@ -26,9 +32,15 @@ class AssemblyController(object):
         """
         raise NotImplementedError()
 
-    def switch_actor(self, ref, actor_namespace, target_type):
+    def available_actors_versions_for(self, actor_namespace):
         """
-        Switch reference path of the given actor
+        :return: list of available Actors versions
+        """
+        raise NotImplementedError()
+
+    def switch_actor_type(self, ref, actor_namespace, target_type):
+        """
+        Switch reference path of the given actor with the target type
         :param ref: reference node
         :param actor_namespace:
         :param target_type:
@@ -36,10 +48,21 @@ class AssemblyController(object):
         """
         raise NotImplementedError()
 
+    def switch_actor_version(self, ref, actor_namespace, target_version):
+        """
+        Switch reference path of the given actor with the target version
+        :param ref: reference node
+        :param actor_namespace:
+        :param target_version:
+        :return:
+        """
+
+        raise NotImplementedError()
+
 
 class MayaAssemblyController(AssemblyController):
 
-    def available_actors_type(self):
+    def available_actors_types(self):
         return ["GPU", "Layout", "Anim"]
 
     def get_actors_namespaces(self):
@@ -49,7 +72,7 @@ class MayaAssemblyController(AssemblyController):
     def available_actors_types_for(self, actor_namespace):
         return ["GPU", "Layout", "Anim"]
 
-    def switch_actor(self, ref, actor_namespace, target_type):
+    def switch_actor_type(self, ref, actor_namespace, target_type):
         from .maya_functions import replace_reference
         replace_reference(ref, actor=target_type)
 
@@ -62,7 +85,7 @@ class KabaretAssemblyController(AssemblyController):
         self._task = task
         self._work = work
 
-    def available_actors_type(self):
+    def available_actors_types(self):
         return list(self.ACTORS.keys())
 
     def get_actors_namespaces(self):
@@ -84,18 +107,41 @@ class KabaretAssemblyController(AssemblyController):
         else:
             return self._task.inputs.get_mapped(namespace)
 
+    def get_actor_version(self, namespace):
+        actor_input = self.get_input_from_namespace(namespace)
+        if actor_input:
+            return actor_input.version.get()
+
+    def get_actor_type(self, namespace):
+        actor_input = self.get_input_from_namespace(namespace)
+        if actor_input:
+            return actor_input.actor.get()
+
     def available_actors_types_for(self, actor_namespace):
         """
-        return actors types names for the giving actor
+        Returns actors types names for the given actor
         :param actor_namespace:
-        :return: list of available Actor type for given actor
+        :return: list of available Actor types for given actor
         """
         from kabaret import flow
         try:
             return self.get_input_from_namespace(actor_namespace).actor.choices()
         except flow.MappedNameError as e:
             print(e)
-            return self.available_actors_type()
+            return self.available_actors_types()
+
+    def available_actors_versions_for(self, actor_namespace):
+        """
+        Returns available versions for the given actor
+        :return: list of available Actor versions for given actor
+        :rtype: list[str]
+        """
+
+        actor_input = self.get_input_from_namespace(actor_namespace)
+        actor = actor_input.actor.get_actor()
+        versions = [entry.versions.get() for entry in actor.open_history.history.mapped_items()]
+        versions = [item for sublist in versions for item in sublist]
+        return versions
 
     def update_actor_ref_path(self, ref, actor_namespace):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -109,18 +155,35 @@ class KabaretAssemblyController(AssemblyController):
             if path.replace('\\', '/') != utils.reference_path(ref).replace('\\', '/'):
                 utils.light_change_reference(ref, path)
 
-    def switch_actor(self, ref, actor_namespace, target_type):
+    def switch_actor_type(self, ref, actor_namespace, target_type):
         from kabaret import flow
 
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.utils.file import make_smart_path
-        input = self.get_input_from_namespace(actor_namespace)
+        actor_input = self.get_input_from_namespace(actor_namespace)
 
         try:
-            input.actor.set(target_type)
+            actor_input.actor.set(target_type)
         except flow.MappedNameError:
             # TODO: what can we do ?
             pass
+
+        self.change_ref(ref, actor_input, actor_namespace)
+
+    def switch_actor_version(self, ref, actor_namespace, target_version):
+        from kabaret import flow
+
+        actor_input = self.get_input_from_namespace(actor_namespace)
+
+        try:
+            actor_input.version.set(target_version)
+        except flow.MappedNameError:
+            # TODO: what can we do ?
+            pass
+
+        self.change_ref(ref, actor_input, actor_namespace)
+
+    def change_ref(self, ref, actor_input, actor_namespace):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.utils.file import make_smart_path
 
         ref_transforms = utils.cmds.ls("{}:*".format(actor_namespace), type="transform")
         if not ref_transforms:
@@ -129,16 +192,16 @@ class KabaretAssemblyController(AssemblyController):
             original_parent = utils.cmds.listRelatives(utils.roots_of([ref_transforms[0]]), p=True)
 
         if self._work.file.is_local():
-            local_path = input.pull_to_local()
+            local_path = actor_input.pull_to_local()
             new_nodes = utils.change_reference(ref, local_path)
-            self._work.file.notify_local_dependency(local_path, input)
+            self._work.file.notify_local_dependency(local_path, actor_input)
         else:
-            path = make_smart_path(input.get_direct_read_path())
+            path = make_smart_path(actor_input.get_direct_read_path())
             if path.replace('\\', '/') != utils.reference_path(ref).replace('\\', '/'):
                 new_nodes = utils.change_reference(ref, path)
             else:
                 return
-            self._work.file.notify_dependency(path, input)
+            self._work.file.notify_dependency(path, actor_input)
 
         new_nodes = utils.cmds.ls(new_nodes, type="transform")
         if not new_nodes or not original_parent:
@@ -148,7 +211,9 @@ class KabaretAssemblyController(AssemblyController):
         for ref_root in ref_roots:
             ref_parent = utils.cmds.listRelatives(ref_root, p=True)
             if not ref_parent == original_parent[0]:
+                utils.cmds.lockNode(ref_root, l=False)
                 try:
                     utils.cmds.parent(ref_root, original_parent[0])
                 except Exception:
                     pass
+
