@@ -92,7 +92,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
         self.body_parts.addWidget(self.check_view)
         self.body_parts.addWidget(self.infos_view)
-        self.body_parts.setSizes([self.body_parts.size().width() * 1.0,
+        self.body_parts.setStretchFactor(1, 1)
+        self.body_parts.setSizes([self.body_parts.size().width() * 0.5,
                                   self.body_parts.size().width() * 1.0])
 
         self.main_layout.setContentsMargins(0, 0, 0, 0)
