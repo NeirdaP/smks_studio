@@ -288,6 +288,8 @@ class TreeModel(QtWidgets.QTreeWidget):
                 nb_changed = nb_changed + 1
         return nb_changed
 
+        self.window.update_run_button_state()
+
     def check_all_action(self):
         """
         Action for button Check all : all elements are checked
