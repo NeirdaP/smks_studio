@@ -188,7 +188,8 @@ def geometry_meshes_fnc(set_list):
 
 
 def meshes_suffix_fnc(set_list):
-    """Check for any objects that use neither the '_msh' nor the '_grp' suffix.
+    """
+    Check for any objects that use neither the '_msh' nor the '_grp' suffix.
     """
     result = []
     valid_log = "All mesh have good name."

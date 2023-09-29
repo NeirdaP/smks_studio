@@ -114,7 +114,6 @@ class CheckView(QtWidgets.QWidget):
         self.header_layout.setContentsMargins(0, 0, 0, 0)
         self.header_layout.addWidget(self.check_all_button)
         self.header_layout.addWidget(self.uncheck_all_button)
-        self.header_layout.addWidget(self.separator_header)
         self.header_layout.addWidget(self.expand_all_button)
         self.header_layout.addWidget(self.collapse_all_button)
 
@@ -212,7 +211,7 @@ class TreeModel(QtWidgets.QTreeWidget):
 
             check_state = initial_state and parent_initial_state
 
-            check_item.setCheckState(0, utils.WidgetStates.checked() if check_state else States.unchecked())
+            check_item.setCheckState(0, utils.WidgetStates.checked() if check_state else utils.WidgetStates.unchecked())
             check_item.setDisabled(not parent_initial_state)
 
     def _update_checks_states(self):
@@ -222,8 +221,8 @@ class TreeModel(QtWidgets.QTreeWidget):
                     for check_object, check_item in self.checks_objects.items():
                         if check == check_object:
                             for child in self.sanity_check_model.family_tree[check]:
-                                if self.checks_objects[check].checkState(0) == States.unchecked():
-                                    self.checks_objects[child].setCheckState(0, States.unchecked())
+                                if self.checks_objects[check].checkState(0) == utils.WidgetStates.unchecked():
+                                    self.checks_objects[child].setCheckState(0, utils.WidgetStates.unchecked())
                                     self.checks_objects[child].setDisabled(True)
                                 else:
                                     self.checks_objects[child].setDisabled(False)
