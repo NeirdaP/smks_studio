@@ -108,7 +108,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def _init_signals(self):
         self.check_view.run_all_button.clicked.connect(self.check)
-        self.check_view.tree.currentItemChanged.connect(self.update_current_item_view)
+        self.check_view.tree.currentItemChanged.connect(self.update_view)
         self.check_view.reset_all_button.clicked.connect(self.reset_all_action)
         self.infos_view.auto_fix_button.clicked.connect(self.fix)
 
@@ -172,16 +172,32 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         index = 0
         # Run no parent check
         for check in self.sanity_check_model.ordered_checks:
-            if self.check_view.tree.get_check_object(check).is_checked():
-                index = index + 1
-                self.check_action(self.check_view.tree.get_check_object(check))
-                self.progression(index)
+            for check_object, check_item in self.check_view.tree.checks_objects.items():
+                if check == check_object and \
+                        check_item.checkState(0) == utils.WidgetStates.checked():
+                    index = index + 1
+                    self.check_action(check_object, check_item)
+                    self.progression(index)
 
-    def check_action(self, check_object):
-        self.refresh_name(check_object.get_name())
-        check_object.check.run_function(self.sanity_check_model.set_list)
-        check_object.update_check_icon()
-        self.update_checked_view()
+    def check_action(self, check_object, check_item):
+        self.refresh_name(check_object.name)
+
+        item_icon = check_view.TreeItemWidget(False)
+
+        check_object.run_function(self.sanity_check_model.set_list)
+
+        if check_object.result.state == State.VALID:
+            item_icon.set_icon(icons.IconGUI.check_valid())
+        elif check_object.result.state == State.WARNING:
+            item_icon.set_icon(icons.IconGUI.check_warning())
+        elif check_object.result.state == State.BLOCKING:
+            item_icon.set_icon(icons.IconGUI.check_blocking())
+        else:
+            check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(themes.UITheme.light_gray())))
+
+        self.check_view.tree.setItemWidget(check_item, 1, item_icon)
+
+        self.update_view()
 
     def display_solo_run(self, event):
         """
@@ -194,27 +210,23 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.check_view.tree.hovered_item = self.check_view.tree.get_hovered_item(event.pos())
         self.check_view.tree.hovered_item.setText(1, "caca")
 
-    def update_checked_view(self):
-        for check_object in self.check_view.tree.checks_objects:
-            if check_object.is_checked():
-                self.update_description_check(check_object.check)
+    def update_view(self):
+        for check_object, check_item in self.check_view.tree.checks_objects.items():
+            if self.check_view.tree.currentItem() == check_item:
+                self.update_description_check(check_object)
 
-        for category_object in self.check_view.tree.categories_objects:
-            if category_object.is_check():
-                self.update_description_category(category_object.category)
-
-    def update_current_item_view(self):
-        for check_object in self.check_view.tree.checks_objects:
-            if self.check_view.tree.currentItem() == check_object.tree_widget:
-                self.update_description_check(check_object.check)
-
-        for category_object in self.check_view.tree.categories_objects:
-            if self.check_view.tree.currentItem() == category_object.tree_widget:
-                self.update_description_category(category_object.category)
+        for category_object, category_item in self.check_view.tree.categories_objects.items():
+            if self.check_view.tree.currentItem() == category_item:
+                self.update_description_category(category_object)
 
     def reset_all_action(self):
-        self.check_view.tree.reset_all_action()
-        self.update_checked_view()
+        for check_object, check_item in self.check_view.tree.checks_objects.items():
+            if check_item.checkState(0) == utils.WidgetStates.checked():
+                check_object.reset_result()
+                self.check_view.tree.removeItemWidget(check_item, 1)
+                self.reset_button_state = False
+                self.update_disable_button_state()
+                self.update_view()
 
     def update_description_check(self, check):
         self.infos_view.title.setText(check.name)
