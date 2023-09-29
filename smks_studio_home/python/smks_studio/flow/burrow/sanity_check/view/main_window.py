@@ -187,10 +187,13 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
         if check_object.result.state == State.VALID:
             item_icon.set_icon(icons.IconGUI.check_valid())
+            check_item.setForeground(0, self.check_view.tree.row_original_foreground)
         elif check_object.result.state == State.WARNING:
             item_icon.set_icon(icons.IconGUI.check_warning())
+            check_item.setForeground(0, self.check_view.tree.row_original_foreground)
         elif check_object.result.state == State.BLOCKING:
             item_icon.set_icon(icons.IconGUI.check_blocking())
+            check_item.setForeground(0, self.check_view.tree.row_original_foreground)
         else:
             check_item.setForeground(0, QtGui.QBrush(QtGui.QColor(themes.UITheme.light_gray())))
 
@@ -223,6 +226,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
             if check_item.checkState(0) == utils.WidgetStates.checked():
                 check_object.reset_result()
                 self.check_view.tree.removeItemWidget(check_item, 1)
+                check_item.setForeground(0, self.check_view.tree.row_original_foreground)
                 self.reset_button_state = False
                 self.update_disable_button_state()
                 self.update_view()
