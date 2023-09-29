@@ -3,7 +3,7 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.flow import VirtualChild, SmksAction
+from smks_kabaret.flow import VirtualChild, SmksAction, SmksObject
 from smks_kabaret.values.user_value import CustomizableParam
 
 
@@ -210,7 +210,7 @@ class PluginEnvironments(flow.Map):
         return object_type
 
 
-class Environment(flow.Object):
+class Environment(SmksObject):
     DEFAULT_VERSION = ""
     DEFAULT_INSTALL_PATH = ""
 
