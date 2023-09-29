@@ -119,11 +119,13 @@ class CategoryItemWidget(QtWidgets.QWidget):
 
         self.checkbox_item = QtWidgets.QCheckBox()
         self.checkbox_item.setTristate(True)
-        self.checkbox_item.setText(name)
+        self.text = QtWidgets.QLabel(name)
 
         self.main_layout = QtWidgets.QHBoxLayout(self)
         self.main_layout.setContentsMargins(0, 0, 0, 0)
         self.main_layout.addWidget(self.checkbox_item)
+        self.main_layout.addWidget(self.text)
+        self.main_layout.setAlignment(QtCore.Qt.AlignLeft)
 
         self.checkbox_item.clicked.connect(self.on_state_changed)
 
