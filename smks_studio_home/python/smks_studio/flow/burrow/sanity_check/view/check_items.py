@@ -83,13 +83,13 @@ class CheckItem:
         """
         Check the checkbox
         """
-        self.check_item_widget.get_check(True)
+        self.check_item_widget.set_check(True)
 
     def set_uncheck(self):
         """
         Check the checkbox
         """
-        self.check_item_widget.get_check(False)
+        self.check_item_widget.set_check(False)
 
     def set_disabled(self, is_disabled):
         """
