@@ -689,7 +689,10 @@ class MayaWork(Work):
         """
         Return mandatory set name
         """
-        pass
+        main_output = self.get_main_output_set_name()
+        if main_output:
+            return [main_output]
+        return []
 
     def optional_sets(self):
         """
