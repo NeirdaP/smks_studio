@@ -152,6 +152,8 @@ class TreeModel(QtWidgets.QTreeWidget):
         self.progress_dialog = None
         self.hovered_item = None
 
+        self.row_original_foreground = None
+
         self.setMouseTracking(True)
 
         self._build_ui()
@@ -193,7 +195,7 @@ class TreeModel(QtWidgets.QTreeWidget):
                 check_item = QtWidgets.QTreeWidgetItem(category_item)
                 check_item.setFont(0, item_font.check_font())
                 check_item_content = CheckItemWidget(check.name)
-
+                self.row_original_foreground = check_item.foreground(0)
                 self.setItemWidget(check_item, 0, check_item_content)
                 item = CheckItem(check, check_item_content, check_item, category.name)
                 self.checks_objects.append(item)
@@ -392,4 +394,5 @@ class TreeModel(QtWidgets.QTreeWidget):
             if self.get_check_object(check).is_checked():
                 all_check = all_check + 1
         return all_check
+
 

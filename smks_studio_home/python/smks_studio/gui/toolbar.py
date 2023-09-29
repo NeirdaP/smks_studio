@@ -34,7 +34,7 @@ class SmksSessionToolBar(SessionToolBar):
     SUPA_NETWORK_DOC = "https://sites.google.com/supamonks.com/workflows/accueil"
     SUPA_DISCORD = "https://discord.gg/armdDJP"
     SUPAMONKS_LETTER = "https://sites.google.com/supamonks.com/supanewsletter/accueil"
-    SUPA_TICKET_SUPPORT = "https://www.notion.so/supamonks/Tickets-page-d85b23a15c9947feacf4206ab2eca4d5"
+    SUPA_TICKET_SUPPORT = "https://www.notion.so/supamonks/Cr-ation-Ticket-a765b064ffc341fb9cd945991a069938"
     SUPA_DISCORD_COMMAND = os.path.expanduser('~/AppData/Local/Discord/Update.exe')
 
     def __init__(self, session, view_id=None, hidden=False, area=None):

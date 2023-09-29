@@ -234,7 +234,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.infos_view.title.setText(category.name)
         self.infos_view.item_description.setText(category.description)
         self.display_rapport_category(category)
-        self.infos_view.select_all_button.setEnabled(False)
+        self.infos_view.select_all_button.setVisible(False)
         self.infos_view.auto_fix_button.setVisible(False)
         if self.infos_view.check:
             if len(self.infos_view.check.result.found_items) > 0:

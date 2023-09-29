@@ -369,6 +369,9 @@ class SetAlembicFolder(Folder):
         sum_up += "</table>"
         return sum_up
 
+    def get_edit_action(self):
+        return
+
 
 class MayaActorAnimBaked(MayaAnimBaked):
     INGEST_PRIORITY = 200

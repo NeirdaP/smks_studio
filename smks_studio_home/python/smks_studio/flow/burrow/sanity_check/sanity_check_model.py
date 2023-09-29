@@ -1,6 +1,7 @@
 import json
 import logging
 
+from typing import Optional
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State, intersection
 
 try:
@@ -243,7 +244,7 @@ class SanityCheck:
         self.set_input = None
         self.mandatory = None
         self.initial_state = None
-        self.result = None
+        self.result: Optional[SanityCheckResult] = None
         self.reset_result()
 
     def initialization_from_json(self, name, parent, priority, functions, description,
@@ -279,9 +280,21 @@ class SanityCheck:
         Run the default function and do additional treatment
         :param SetList set_list: useful to get mandatory set
         """
-        self.launch_function("default", set_list)
+        try:
+            self.launch_function("default", set_list)
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            self.result.message = "Error when executing {}: {}".format(self.name, e)
+            self.result.state = State.ERROR
+            return
+
         if self.set_name != "":
-            set_list.add_a_set(self.set_name, self.result.found_items)
+            try:
+                set_list.add_a_set(self.set_name, self.result.found_items)
+            except Exception as e:
+                # TODO: Do not use directly logging to log, use logging.getLogger
+                logging.warning("Cannot add new set: {}".format(e))
 
     def run_fix_function(self, set_list):
         """
@@ -291,7 +304,7 @@ class SanityCheck:
         """
         self.launch_function("fix", self.result)
         set_list.remove_a_set(self.set_name)
-        self.result = SanityCheckResult(State.FIX, self.name+" was fix.", [])
+        self.result = SanityCheckResult(State.FIX, self.name + " has been fixed!", [])
 
     def reset_result(self):
         self.result = SanityCheckResult(State.INIT, "", [])
@@ -320,7 +333,7 @@ class SetList:
         self.root_set_name = "SANITY_CHECK"
         self.controller_names = ['*_anim']
         self.is_compound_asset = False
-        if len(work.asset.casting) > 0:
+        if len(work.get_entity().casting) > 0:
             self.is_compound_asset = True
 
     def is_already_exist(self, name):

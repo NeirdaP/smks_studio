@@ -17,6 +17,7 @@ import select
 from kabaret import flow
 from six import string_types as basestring
 
+from smks_kabaret.values.user_value import CustomizableParam
 from smks_studio.utils import file
 from smks_studio.utils.file import file_modification_date, file_size
 from .versioning import VersioningSystem
@@ -67,12 +68,22 @@ class VersaFileWatcher(Thread):
 
 
 class VersaSystem(VersioningSystem):
-    address = flow.Param("").watched()
-    port = flow.Param(10042).watched()
+    address = CustomizableParam("").watched()
+    port = CustomizableParam(10042).watched()
 
     def __init__(self, parent, name):
+        from smks_kabaret.flow.user import UserType
+
         super(VersaSystem, self).__init__(parent, name)
         self.file = ''
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            pass
+        else:
+            if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.SUP):
+                self.initialize()
+
         self.server_address = (self.address.get(), self.port.get())
         self.files_id = dict()
         self.threads = dict()
@@ -174,8 +185,8 @@ class VersaSystem(VersioningSystem):
         while ready[0]:
             count += 1
             data.append(sock.recv(2048))
-            ready = select.select([sock], [], [], 0.001)
-            if count >= 10:
+            ready = select.select([sock], [], [], 0.005)
+            if count >= 15:
                 break
 
         sock.close()
