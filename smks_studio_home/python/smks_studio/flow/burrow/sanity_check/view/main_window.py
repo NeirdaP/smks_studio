@@ -153,7 +153,6 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def update_reset_button_state(self):
         self.check_view.reset_all_button.setDisabled(not self.reset_button_state)
-	self.check_view.reset_all_button.setVisible(self.reset_button_state)
 
     @QtCore.Slot(int)
     def progression(self, i):
@@ -219,7 +218,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def reset_all_action(self):
         self.check_view.tree.reset_all_action()
-	self.reset_button_state = False
+        self.reset_button_state = False
         self.update_reset_button_state()
         self.update_checked_view()
 
