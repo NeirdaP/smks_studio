@@ -241,6 +241,8 @@ class TreeModel(QtWidgets.QTreeWidget):
             for category in self.categories_objects:
                 category.initialize(self.get_numb_check_in_category(category))
 
+        self.window.update_run_button_state()
+
     def _update_category_states(self, category_name):
         """
         Update category's state when user clicks
@@ -288,8 +290,6 @@ class TreeModel(QtWidgets.QTreeWidget):
             if not check_object.is_checked() and check_object.is_enabled():
                 nb_changed = nb_changed + 1
         return nb_changed
-
-        self.window.update_run_button_state()
 
     def check_all_action(self):
         """

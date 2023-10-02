@@ -146,8 +146,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
     def update_run_button_state(self):
         status_list = []
 
-        for check_item in self.check_view.tree.checks_objects.values():
-            status_list.append(check_item.checkState(0) == utils.WidgetStates.checked())
+        for check_item in self.check_view.tree.checks_objects:
+            status_list.append(check_item.is_checked())
 
         self.check_view.run_all_button.setDisabled(not any(status_list))
 
