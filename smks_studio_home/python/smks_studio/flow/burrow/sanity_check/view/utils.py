@@ -1,3 +1,5 @@
+import enum
+
 from qtpy import QtCore
 from contextlib import contextmanager
 
@@ -30,3 +32,12 @@ class WidgetStates:
             cls._checked = QtCore.Qt.CheckState.Checked
 
         return cls._checked
+
+
+class CheckState(enum.Enum):
+    """
+    Define all state for a tristate
+    """
+    UNCHECKED = QtCore.Qt.CheckState.Unchecked
+    PARTIAL = QtCore.Qt.CheckState.PartiallyChecked
+    CHECKED = QtCore.Qt.CheckState.Checked

@@ -485,6 +485,7 @@ class BaseMayaAnimWork(MayaWork):
             trash = cmds.ls("TRASH") or maya_utils.make_transforms('TRASH')
             for namespace in existing:
                 for root in maya_utils.list_root_in_namespaces(namespace):
+                    maya_utils.cmds.lockNode(root, lock=False)
                     try:
                         root = cmds.parent(root, trash)
                     except:
@@ -585,6 +586,7 @@ class BaseMayaAnimWork(MayaWork):
 
                     def reparent_asset(namespace, asset):
                         for root in maya_utils.reference_roots(namespace):
+                            maya_utils.cmds.lockNode(root, l=False)
                             try:
                                 cmds.parent(root, parent)
                             except Exception as e:
@@ -728,6 +730,10 @@ class BaseMayaAnimWork(MayaWork):
             sequence_cam = self._shot.get_settings().global_settings.use_one_cam_per_sequence.get()
             if not sequence_cam:
                 self.load_shot_camera(self._shot, camera_parent, worker.message)
+
+        # Hide all selection sets
+        for selection_set in maya_utils.cmds.ls(type="objectSet"):
+            maya_utils.cmds.setAttr("{}.hiddenInOutliner".format(selection_set), True)
 
     def update_is_available(self):
         return True
