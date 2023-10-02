@@ -112,7 +112,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.check_view.reset_all_button.clicked.connect(self.reset_all_action)
         self.infos_view.auto_fix_button.clicked.connect(self.fix)
 
-    @QtCore.Slot(bool)  # TODO: see if necessary
+    @QtCore.Slot()
     def check(self):
         """
         Launch of sanity checks

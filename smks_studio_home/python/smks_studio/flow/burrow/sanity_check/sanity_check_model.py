@@ -167,7 +167,8 @@ class SanityCheckModel:
                     if item not in self.ordered_checks:
                         self.ordered_checks.append(item)
                     for child in self.family_tree[item]:
-                        self.ordered_checks.append(child)
+                        if child not in self.ordered_checks:
+                            self.ordered_checks.append(child)
 
                     parents_already_check.append(item)
                     list_children = self.list_children(
