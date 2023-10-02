@@ -432,6 +432,17 @@ class MayaModContext(MayaWorkContext):
     def get_turn(self):
         return self.get_task().turns.get_mapped("intern")
 
+    def on_maya_save(self):
+        import maya.cmds as cmds
+        all_scene_sets = cmds.listSets(allSets=True)
+
+        facial_set_name = self._work.asset.name() + '_mod_facial_output'
+
+        if facial_set_name in all_scene_sets:
+            new_product = self._work._task.outputs.get_product_of_type(MayaModAlembicFacial, create=True, strict=True)
+            if not new_product.main_source.get():
+                new_product.main_source.set(self._work)
+
 
 class MayaModWork(MayaWork):
     _maya_context = flow.Child(MayaModContext)
