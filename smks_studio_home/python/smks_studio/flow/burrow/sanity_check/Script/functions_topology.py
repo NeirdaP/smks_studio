@@ -3,6 +3,7 @@ from functools import wraps
 from smks_studio.flow.burrow.sanity_check.Script.functions_output \
     import get_set_output_content, content_list, selected_objects
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
+from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
 
 try:
     import maya.cmds as cmds
@@ -248,3 +249,12 @@ def overlapping_uvs_fnc(set_list):
         "valid log": no_present_log("overlapping UVs"),
         "type of error": State.WARNING
     }
+
+
+def pivot_point_fnc(set_list):
+    message = " ok "
+    return SanityCheckResult(State.VALID, message, [])
+
+
+def fix_pivot_point(result):
+    print("dg")
