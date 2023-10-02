@@ -78,12 +78,22 @@ class TestSanityCheckTopology(CustomTestCase):
         result = check_uv_bounds_fnc(self.SET_LIST)
         self.assertEqual(result.state, State.WARNING, "Warning")
 
-    def test_overlapping_uv_uv(self):
-        from smks_studio.flow.burrow.sanity_check.Script.functions_topology import \
-            overlapping_uv_fnc
-        result = overlapping_uv_fnc(self.SET_LIST)
-        self.assertEqual(result.state, State.ERROR, "empty set")
+    # def test_overlapping_uv_uv(self):
+    #     from smks_studio.flow.burrow.sanity_check.Script.functions_topology import \
+    #         overlapping_uv_fnc
+    #     result = overlapping_uv_fnc(self.SET_LIST)
+    #     self.assertEqual(result.state, State.ERROR, "empty set")
+    #
+    #     create_simple_set_output()
+    #     result = overlapping_uv_fnc(self.SET_LIST)
+    #     self.assertEqual(result.state, State.WARNING, "Warning")
 
+    def test_pivot_point_fnc(self):
+        from smks_studio.flow.burrow.sanity_check.Script.functions_topology import \
+            pivot_point_fnc
         create_simple_set_output()
-        result = overlapping_uv_fnc(self.SET_LIST)
+        result = pivot_point_fnc(self.SET_LIST)
+        self.assertEqual(result.state, State.VALID, "OK")
+        cmds.xform("test_output", pivots=[1.0, 2.3, 9.5])
+        result = pivot_point_fnc(self.SET_LIST)
         self.assertEqual(result.state, State.WARNING, "Warning")

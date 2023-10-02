@@ -252,9 +252,30 @@ def overlapping_uvs_fnc(set_list):
 
 
 def pivot_point_fnc(set_list):
-    message = " ok "
-    return SanityCheckResult(State.VALID, message, [])
+    message_ok = "All pivot points are ok"
+    message_not_ok = "All pivot points aren't ok"
+    result = []
+    origin_local = [(0.0, 0.0, 0.0)]
+    origin_world = [0.0, 0.0, 0.0]
+    sel = cmds.ls(type='transform')
+
+    for obj in sel:
+        if obj not in list_camera():
+            scale_pivot = cmds.getAttr(obj + ".scalePivot")
+            rotate_pivot = cmds.getAttr(obj + ".rotatePivot")
+            world_scale_pivot = cmds.xform(obj, rotatePivot=True, worldSpace=True, query=True)
+            world_rotation_pivot = cmds.xform(obj, scalePivot=True, worldSpace=True, query=True)
+            if (scale_pivot != origin_local or rotate_pivot != origin_local or
+                    world_scale_pivot != origin_world or world_rotation_pivot != origin_world):
+                result.append(obj)
+
+    if len(result) > 0:
+        return SanityCheckResult(State.WARNING, message_not_ok, result)
+    else:
+        return SanityCheckResult(State.VALID, message_ok, [])
 
 
 def fix_pivot_point(result):
-    print("dg")
+    origin_local = [(0.0, 0.0, 0.0)]
+    origin_world = [0.0, 0.0, 0.0]
+    print("dd")
