@@ -198,7 +198,6 @@ class TreeModel(QtWidgets.QTreeWidget):
                 check_item.setFont(0, item_font.check_font())
 
                 self.row_original_foreground = check_item.foreground(0)
-
                 self.checks_objects[check] = check_item
 
         self._init_checks_states()

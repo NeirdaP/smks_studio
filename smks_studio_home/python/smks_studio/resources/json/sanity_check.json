@@ -389,6 +389,40 @@
       "selection_tool": false,
       "mandatory": false,
       "initial_state": true
+    },
+    {
+      "name": "Frozen Transforms",
+      "tasks": ["Mod", "Rig", "Shading"],
+      "category": "Transform",
+      "parent": "",
+      "priority": 0,
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_transform.check_transform",
+        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_transform.freeze_transforms"
+      },
+      "description": "Check for any object with transforms.",
+      "set_name": "non_frozen_objects",
+      "input": "",
+      "selection_tool": false,
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
+      "name": "Frozen Vertices",
+      "tasks": ["Mod", "Rig", "Shading"],
+      "category": "Transform",
+      "parent": "",
+      "priority": 0,
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_transform.check_vertex_transforms",
+        "fix":""
+      },
+      "description": "Check for any vertex with transforms.",
+      "set_name": "non_frozen_vertices",
+      "input": "",
+      "selection_tool": false,
+      "mandatory": true,
+      "initial_state": true
     }
   ],
   "category": [
@@ -416,6 +450,13 @@
     {
       "name": "Rig",
       "tasks": ["Rig", "Shading"],
+      "priority": 0,
+      "description": "",
+      "input": ""
+    },
+    {
+      "name": "Transform",
+      "tasks": ["Mod","Rig", "Shading"],
       "priority": 0,
       "description": "",
       "input": ""
