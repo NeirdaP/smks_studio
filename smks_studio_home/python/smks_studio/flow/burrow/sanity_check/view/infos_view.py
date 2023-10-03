@@ -24,7 +24,6 @@ class InfosView(QtWidgets.QWidget):
         self.item_font = fonts.FontsGUI()
 
         self.tabs = TabModel()
-        self.tabs.setObjectName("tabs-widget")
         self.rapport = RapportTabContentModel()
         self.rapport.setAttribute(QtCore.Qt.WA_StyledBackground)
         self.rapport_scroll = QtWidgets.QScrollArea()

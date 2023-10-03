@@ -54,10 +54,6 @@ QTabBar::tab {
 
 /* Rapport Panel */
 
-#tabs-widget {
-    border-radius: 7px;
-    padding: 10px;
-}
 #rapport-scrollArea {
     border-top-right-radius: 7px;
     border-bottom-right-radius: 7px;
