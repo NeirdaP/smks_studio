@@ -191,7 +191,6 @@ class TreeModel(QtWidgets.QTreeWidget):
             category_item.setFont(0, item_font.category_font())
             category_item.setFlags(category_item.flags() | QtCore.Qt.ItemIsTristate)
             category_item.setBackgroundColor(0, themes.UITheme.mid_gray())
-            category_item.setBackgroundColor(1, themes.UITheme.mid_gray())
 
             category_item_content = CategoryItemWidget(category.name)
             self.setItemWidget(category_item, 0, category_item_content)
