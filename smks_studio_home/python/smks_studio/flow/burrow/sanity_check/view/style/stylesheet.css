@@ -52,15 +52,26 @@ QTabBar::tab {
 }
 
 
-/* RaportPanel */
+/* Rapport Panel */
 
-#tabs_widget QWidget {
-    background: #313334;
+#tabs-widget {
     border-radius: 7px;
+    padding: 10px;
+}
+#rapport-scrollArea {
+    border-top-right-radius: 7px;
+    border-bottom-right-radius: 7px;
+    border-bottom-left-radius: 7px;
+}
+RapportTabContentModel {
+    background: #313334;
+    border-top-right-radius: 7px;
+    border-bottom-right-radius: 7px;
+    border-bottom-left-radius: 7px;
 }
 
 
-/* StatusMessage */
+/* Status Message */
 
 QLabel[cssProperty="status_valid"]{
     color: #51AA31;

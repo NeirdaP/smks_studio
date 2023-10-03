@@ -24,9 +24,11 @@ class InfosView(QtWidgets.QWidget):
         self.item_font = fonts.FontsGUI()
 
         self.tabs = TabModel()
-        self.tabs.setObjectName("tabs_widget")
+        self.tabs.setObjectName("tabs-widget")
         self.rapport = RapportTabContentModel()
+        self.rapport.setAttribute(QtCore.Qt.WA_StyledBackground)
         self.rapport_scroll = QtWidgets.QScrollArea()
+        self.rapport_scroll.setObjectName("rapport-scrollArea")
         self.rapport_scroll.setFocusPolicy(QtCore.Qt.NoFocus)
         self.rapport_scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
         self.rapport_scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
