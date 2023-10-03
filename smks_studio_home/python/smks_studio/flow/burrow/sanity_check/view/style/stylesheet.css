@@ -1,10 +1,10 @@
 /*
 GLOBAL VARIABLES
 
-status-valid: #51AA31;
+status-valid: #21df20;
 status-warning: #df9720;
-status-blocking: #df5441;
-status-error: #df5441;
+status-blocking: #df2020;
+status-error: #df2020;
 
 color-selected: #5285a6;
 color-background: #444444;
@@ -70,7 +70,7 @@ RapportTabContentModel {
 /* Status Message */
 
 QLabel[cssProperty="status_valid"]{
-    color: #51AA31;
+    color: #21df20;
     font: bold;
 }
 QLabel[cssProperty="status_warning"] {
@@ -78,11 +78,11 @@ QLabel[cssProperty="status_warning"] {
     font: bold;
 }
 QLabel[cssProperty="status_blocking"] {
-    color: #df5441;
+    color: #df2020;
     font: bold;
 }
 QLabel[cssProperty="status_error"] {
-    color: #df5441;
+    color: #df2020;
     font: bold;
 }
 
