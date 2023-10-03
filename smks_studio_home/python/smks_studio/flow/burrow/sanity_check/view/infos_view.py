@@ -73,8 +73,8 @@ class InfosView(QtWidgets.QWidget):
         self.header_widget.setLayout(self.header_layout)
 
         self.footer_layout.setContentsMargins(0, 0, 0, 0)
-        self.footer_layout.addWidget(self.select_all_button)
         self.footer_layout.addWidget(self.auto_fix_button)
+        self.footer_layout.addWidget(self.select_all_button)
 
         self.footer_widget.setLayout(self.footer_layout)
         self.footer_widget.setVisible(False)
