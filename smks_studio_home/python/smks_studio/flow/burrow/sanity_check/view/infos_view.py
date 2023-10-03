@@ -1,11 +1,12 @@
 from qtpy import QtWidgets, QtCore
 from smks_studio.flow.burrow.sanity_check.view import mutual_widgets
-from smks_studio.flow.burrow.sanity_check.view.style import (icons,
-                                                             fonts)
+from smks_studio.flow.burrow.sanity_check.view.style import (
+    icons, fonts
+)
 
-"""
-Display all the information about the selected check or category
-(output log, item's information, options, etc).
+
+"""Display all the information about the selected check or category
+(output log, item's information, etc).
 """
 
 
@@ -26,6 +27,7 @@ class InfosView(QtWidgets.QWidget):
         self.tabs = TabModel()
         self.rapport = RapportTabContentModel()
         self.rapport.setAttribute(QtCore.Qt.WA_StyledBackground)
+
         self.rapport_scroll = QtWidgets.QScrollArea()
         self.rapport_scroll.setObjectName("rapport-scrollArea")
         self.rapport_scroll.setFocusPolicy(QtCore.Qt.NoFocus)
@@ -38,8 +40,10 @@ class InfosView(QtWidgets.QWidget):
 
         self.title = TitleModel()
         self.title.setObjectName("title")
+
         self.item_description = DescriptionModel("Select a check to see its description.")
         self.item_description.setObjectName("description")
+
         self.header_spacer = QtWidgets.QSpacerItem(0, 10)
 
         self.select_all_button = mutual_widgets.ButtonModel("Select All",
@@ -87,6 +91,7 @@ class InfosView(QtWidgets.QWidget):
 
     def select_all(self):
         import maya.cmds as cmds
+
         cmds.select(self.check.result.found_items)
 
     def selected_item(self, name):
@@ -139,9 +144,9 @@ class RapportTabContentModel(QtWidgets.QWidget):
         Select item by its name in Maya's outliner panel
         """
         import maya.cmds as cmds
+
         # Help to select with focus
         cmds.outlinerEditor('outlinerPanel1', edit=True, showSelected=True)
-        cmds.select(name)
         cmds.select(name)
 
     def clean(self):
@@ -151,6 +156,7 @@ class RapportTabContentModel(QtWidgets.QWidget):
                 break
 
             widget = child.widget()
+
             if widget:
                 widget.deleteLater()
 
@@ -159,6 +165,7 @@ class InfosTabContentModel(QtWidgets.QTextEdit):
 
     def __init__(self, text, parent=None):
         super().__init__(parent=parent)
+
         self.setText(text)
 
 
@@ -177,8 +184,10 @@ class Link(QtWidgets.QLabel):
 
     def _build_ui(self):
         self.setText("<a href=\".\">" + self.name.split("|")[-1] + "</a>")
-        self.setSizePolicy(QtWidgets.QSizePolicy.Fixed,
-                           QtWidgets.QSizePolicy.Fixed)
+        self.setSizePolicy(
+            QtWidgets.QSizePolicy.Fixed,
+            QtWidgets.QSizePolicy.Fixed
+        )
 
     def mouseReleaseEvent(self, event):
         """

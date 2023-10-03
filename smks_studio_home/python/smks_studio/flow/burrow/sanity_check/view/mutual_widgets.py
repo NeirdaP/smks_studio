@@ -1,8 +1,6 @@
 from qtpy import QtWidgets, QtGui, QtCore
 
-"""
-Hold common widgets used multiple times in various part of the sanity check's GUI.
-"""
+"""Hold common widgets used multiple times in various part of the sanity check's GUI."""
 
 
 class ButtonModel(QtWidgets.QPushButton):

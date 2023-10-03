@@ -144,8 +144,10 @@ class CheckItemWidget(QtWidgets.QWidget):
         """
         if self.line_item is None:
             self.line_item = mutual_widgets.LineModel(1, 1)
-            self.line_item.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
-                                         QtWidgets.QSizePolicy.Preferred)
+            self.line_item.setSizePolicy(
+                QtWidgets.QSizePolicy.Expanding,
+                QtWidgets.QSizePolicy.Preferred
+            )
             self.main_layout.addWidget(self.line_item)
 
         self.item_widget.setPixmap(icon.scaled(
@@ -160,11 +162,12 @@ class CheckItemWidget(QtWidgets.QWidget):
         """
         Delete Line and Icon
         """
+        self.item_widget.deleteLater()
+        self.item_widget = QtWidgets.QLabel()
+
         if self.line_item is not None:
             self.line_item.deleteLater()
             self.line_item = None
-        self.item_widget.deleteLater()
-        self.item_widget = QtWidgets.QLabel()
 
     def is_checked(self):
         return self.checkbox_item.isChecked()
@@ -177,5 +180,3 @@ class CheckItemWidget(QtWidgets.QWidget):
 
     def set_check(self, is_check):
         self.checkbox_item.setChecked(is_check)
-
-

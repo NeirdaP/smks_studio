@@ -1,19 +1,22 @@
-import enum
-
 from qtpy import QtWidgets, QtCore
 
-from smks_studio.flow.burrow.sanity_check.view.category_items import CategoryItem, \
-    CategoryItemWidget
-from smks_studio.flow.burrow.sanity_check.view.check_items import CheckItem, CheckItemWidget
-from smks_studio.flow.burrow.sanity_check.view.style import (icons,
-                                                             fonts,
-                                                             themes)
-from smks_studio.flow.burrow.sanity_check.view import (mutual_widgets,
-                                                       utils)
+from smks_studio.flow.burrow.sanity_check.view.category_items import (
+    CategoryItem, CategoryItemWidget
+)
+from smks_studio.flow.burrow.sanity_check.view.check_items import (
+    CheckItem, CheckItemWidget
+)
+from smks_studio.flow.burrow.sanity_check.view.style import (
+    icons, fonts, themes
+)
+from smks_studio.flow.burrow.sanity_check.view import (
+    mutual_widgets, utils
+)
 from smks_studio.flow.burrow.sanity_check.view.utils import CheckState
 
-"""
-Display the check tree to run and all the check's interactions (selection, run, reset, etc).
+
+"""Draw the tree panel that contains all the checks to run and their interactions
+(selection, run, reset, etc).
 """
 
 
@@ -51,6 +54,7 @@ class CheckView(QtWidgets.QWidget):
         from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 
         result = dict()
+
         for check_item in self.sanity_ui.check_view.tree.checks_objects:
             name = check_item.name
             if not check_item.is_checked():
@@ -58,6 +62,7 @@ class CheckView(QtWidgets.QWidget):
                 continue
 
             result[name] = (check_item.check.result.state, check_item.check.result.message)
+
         return result
 
     def result_per_status(self):
@@ -70,6 +75,7 @@ class CheckView(QtWidgets.QWidget):
             State.INIT.value: [], State.VALID.value: [], State.WARNING.value: [],
             State.ERROR.value: [], State.FIX.value: [], State.BLOCKING.value: []
         })
+
         for check_item in self.tree.checks_objects:
             name = check_item.name
             if not check_item.is_checked() or not check_item.check.result.message:
@@ -78,7 +84,9 @@ class CheckView(QtWidgets.QWidget):
             else:
                 log = check_item.check.result.message
                 status = check_item.check.result.state.value
+
             result[status].append((name, log))
+
         return result
 
     def _init_widgets(self):
@@ -89,13 +97,16 @@ class CheckView(QtWidgets.QWidget):
         self.expand_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.expand_all())
         self.collapse_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.collapse_all())
         self.reset_all_button = mutual_widgets.ButtonModel(icon=icons.IconGUI.reset_all())
-        self.run_all_button = mutual_widgets.ButtonModel("Run Check(s)",
-                                                         icon=icons.IconGUI.run_check())
+        self.run_all_button = mutual_widgets.ButtonModel(
+            "Run Check(s)", icon=icons.IconGUI.run_check()
+        )
 
-        self.spacer_item = QtWidgets.QSpacerItem(0,
-                                                 0,
-                                                 QtWidgets.QSizePolicy.Expanding,
-                                                 QtWidgets.QSizePolicy.Preferred)
+        self.spacer_item = QtWidgets.QSpacerItem(
+            0,
+            0,
+            QtWidgets.QSizePolicy.Expanding,
+            QtWidgets.QSizePolicy.Preferred
+        )
 
         self.header_widget = QtWidgets.QWidget()
         self.footer_widget = QtWidgets.QWidget()
@@ -108,8 +119,10 @@ class CheckView(QtWidgets.QWidget):
         self.reset_all_button.setObjectName("reset_button")
         self.reset_all_button.setDisabled(True)
 
-        self.run_all_button.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
-                                          QtWidgets.QSizePolicy.Preferred)
+        self.run_all_button.setSizePolicy(
+            QtWidgets.QSizePolicy.Expanding,
+            QtWidgets.QSizePolicy.Preferred
+        )
 
         self.header_layout.setContentsMargins(0, 0, 0, 0)
         self.header_layout.addWidget(self.check_all_button)
@@ -191,7 +204,6 @@ class TreeModel(QtWidgets.QTreeWidget):
             category_item.setFont(0, item_font.category_font())
             category_item.setFlags(category_item.flags() | QtCore.Qt.ItemIsTristate)
             category_item.setBackgroundColor(0, themes.UITheme.mid_gray())
-            category_item.setBackgroundColor(1, themes.UITheme.mid_gray())
 
             category_item_content = CategoryItemWidget(category.name)
             self.setItemWidget(category_item, 0, category_item_content)
@@ -202,6 +214,7 @@ class TreeModel(QtWidgets.QTreeWidget):
                 check_item = QtWidgets.QTreeWidgetItem(category_item)
                 check_item.setFont(0, item_font.check_font())
                 check_item_content = CheckItemWidget(check.name)
+
                 self.row_original_foreground = check_item.foreground(0)
                 self.setItemWidget(check_item, 0, check_item_content)
                 item = CheckItem(check, check_item_content, check_item, category.name)
@@ -229,6 +242,7 @@ class TreeModel(QtWidgets.QTreeWidget):
         """
         with utils.block_method_signals(self):
             current_check = self.get_check_object_by_name(check_name)
+
             if current_check.check in self.sanity_check_model.family_tree.keys():
                 for child in self.sanity_check_model.family_tree[current_check.check]:
                     if not current_check.is_checked():
@@ -250,6 +264,7 @@ class TreeModel(QtWidgets.QTreeWidget):
         with utils.block_method_signals(self):
             current_category = self.get_check_category_by_name(category_name)
             category_state = current_category.get_state()
+
             if category_state == CheckState.UNCHECKED.value:
                 for check in current_category.get_all_sanity():
                     self.get_check_object(check).set_uncheck()
@@ -258,6 +273,7 @@ class TreeModel(QtWidgets.QTreeWidget):
                     current_category.pass_partial(True)
             elif category_state == CheckState.PARTIAL.value:
                 nb_changed = self.get_nb_change_in_category(current_category)
+
                 if nb_changed == len(current_category.get_all_sanity()):
                     current_category.pass_partial(False)
                 else:
@@ -270,11 +286,14 @@ class TreeModel(QtWidgets.QTreeWidget):
         :type category: CategoryItem
         """
         nb_changed = 0
+
         for check in category.get_all_sanity():
             check_object = self.get_check_object(check)
+
             if not check_object.is_checked() and check_object.is_enabled():
                 check_object.set_check()
                 nb_changed = nb_changed + 1
+
         return nb_changed
 
     def get_nb_change_in_category(self, category):
@@ -284,10 +303,13 @@ class TreeModel(QtWidgets.QTreeWidget):
         :type category: CategoryItem
         """
         nb_changed = 0
+
         for check in category.get_all_sanity():
             check_object = self.get_check_object(check)
+
             if not check_object.is_checked() and check_object.is_enabled():
                 nb_changed = nb_changed + 1
+
         return nb_changed
 
     def check_all_action(self):
@@ -298,6 +320,7 @@ class TreeModel(QtWidgets.QTreeWidget):
             for check_object in self.checks_objects:
                 if check == check_object.check:
                     check_object.set_check()
+
         for category_item in self.categories_objects:
             category_item.set_check()
 
@@ -307,6 +330,7 @@ class TreeModel(QtWidgets.QTreeWidget):
         """
         for check_item in self.checks_objects:
             check_item.set_uncheck()
+
         for category_item in self.categories_objects:
             category_item.set_uncheck()
 
@@ -340,6 +364,7 @@ class TreeModel(QtWidgets.QTreeWidget):
         for check_item in self.checks_objects:
             if check_item.is_checked():
                 result = result + 1
+
         return result
 
     def selected_item(self, name):
@@ -402,5 +427,5 @@ class TreeModel(QtWidgets.QTreeWidget):
         for check in category.get_all_sanity():
             if self.get_check_object(check).is_checked():
                 all_check = all_check + 1
-        return all_check
 
+        return all_check
