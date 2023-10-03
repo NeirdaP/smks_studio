@@ -114,6 +114,7 @@ class CheckView(QtWidgets.QWidget):
         self.header_layout.setContentsMargins(0, 0, 0, 0)
         self.header_layout.addWidget(self.check_all_button)
         self.header_layout.addWidget(self.uncheck_all_button)
+        self.header_layout.addSpacerItem(self.spacer_item)
         self.header_layout.addWidget(self.expand_all_button)
         self.header_layout.addWidget(self.collapse_all_button)
 
