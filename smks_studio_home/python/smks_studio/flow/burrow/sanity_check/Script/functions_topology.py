@@ -252,14 +252,15 @@ def overlapping_uvs_fnc(set_list):
 
 
 def pivot_point_fnc(set_list):
-    message_ok = "All pivot points are ok"
-    message_not_ok = "All pivot points aren't ok"
+    """
+    Check if the pivot point is in the world center.
+    """
     result = []
     origin_local = [(0.0, 0.0, 0.0)]
     origin_world = [0.0, 0.0, 0.0]
-    sel = cmds.ls(type='transform')
+    obj_in_set = content_list(selected_objects(set_list), mode="transforms")
 
-    for obj in sel:
+    for obj in obj_in_set:
         if obj not in list_camera():
             scale_pivot = cmds.getAttr(obj + ".scalePivot")
             rotate_pivot = cmds.getAttr(obj + ".rotatePivot")
@@ -269,13 +270,14 @@ def pivot_point_fnc(set_list):
                     world_scale_pivot != origin_world or world_rotation_pivot != origin_world):
                 result.append(obj)
 
-    if len(result) > 0:
-        return SanityCheckResult(State.WARNING, message_not_ok, result)
-    else:
-        return SanityCheckResult(State.VALID, message_ok, [])
+    return make_log({"list of result": result, "valid log": "All pivot points are ok",
+                    "type of error": State.WARNING})
 
 
 def fix_pivot_point(result):
-    origin_local = [(0.0, 0.0, 0.0)]
-    origin_world = [0.0, 0.0, 0.0]
-    print("dd")
+    """
+    Fix pivot point : change position
+    """
+    origin = (0.0, 0.0, 0.0)
+    for obj in result.found_items:
+        cmds.xform(obj, pivots=origin)
