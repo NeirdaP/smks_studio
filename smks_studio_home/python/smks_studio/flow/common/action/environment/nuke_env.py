@@ -204,9 +204,15 @@ class NukeEnvironment(Environment):
                 "Cannot find local tools and plugins !"
             )
         else:
-            self._env["OFX_PLUGIN_PATH"] = os.path.join(
+            plugin_dir = os.path.join(
                 os.path.dirname(third_party.nuke_tools.__file__), "nuke", "OFX"
             )
+            print("Install OFX Plugins: {}".format(plugin_dir))
+            if os.path.isdir(plugin_dir):
+                self.logger.debug(os.listdir(plugin_dir))
+                self._env["OFX_PLUGIN_PATH"] = plugin_dir
+            else:
+                self.logger.warning("Cannot find OFX Plugins dir !")
 
     def setup(self, context, for_rendering):
         self.setup_python_path()

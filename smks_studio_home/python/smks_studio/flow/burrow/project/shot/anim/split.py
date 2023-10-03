@@ -204,6 +204,14 @@ class SplitJob(MayaLocalJob):
 
             # shot.load_shot_sounds_in_maya() Disabled until prod need sound, maybe it will need some refacto
             to_keep = list(set(utils.list_set_content(shot_name) + utils.list_set_content(sequence_name)))
+            print(shot_name, sequence_name, to_keep)
+            for ref_to_keep in cmds.ls(to_keep, type="reference"):
+                try:
+                    namespace = cmds.referenceQuery(ref_to_keep, namespace=True).replace(':', '')
+                except Exception as e:  # seems opening without references block getting namespaces
+                    namespace = ref_to_keep[:-2]
+                shot_references[namespace] = True
+
             preroll = shot.montage.get_preroll() or sequence.montage.get_preroll()
             if preroll and previous_shot:
                 preroll = min(preroll, previous_shot.montage.nb_frames.get())
