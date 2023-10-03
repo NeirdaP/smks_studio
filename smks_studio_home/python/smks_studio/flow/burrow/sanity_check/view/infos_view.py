@@ -168,11 +168,14 @@ class Link(QtWidgets.QLabel):
 
     def __init__(self, when_clicked, text, parent=None):
         super().__init__("", parent)
-        self.setText("<a href=\".\">" + text.split("|")[-1] + "</a>")
+
         self.name = text
         self._when_clicked = when_clicked
 
-    def sizeHint(self):
+        self._build_ui()
+
+    def _build_ui(self):
+        self.setText("<a href=\".\">" + self.name.split("|")[-1] + "</a>")
         self.setSizePolicy(QtWidgets.QSizePolicy.Fixed,
                            QtWidgets.QSizePolicy.Fixed)
 

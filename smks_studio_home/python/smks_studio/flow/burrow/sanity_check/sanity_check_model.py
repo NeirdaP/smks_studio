@@ -1,6 +1,7 @@
 import json
 import logging
 
+from typing import Optional
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State, intersection
 
 try:
@@ -166,7 +167,8 @@ class SanityCheckModel:
                     if item not in self.ordered_checks:
                         self.ordered_checks.append(item)
                     for child in self.family_tree[item]:
-                        self.ordered_checks.append(child)
+                        if child not in self.ordered_checks:
+                            self.ordered_checks.append(child)
 
                     parents_already_check.append(item)
                     list_children = self.list_children(
@@ -243,7 +245,7 @@ class SanityCheck:
         self.set_input = None
         self.mandatory = None
         self.initial_state = None
-        self.result = None
+        self.result: Optional[SanityCheckResult] = None
         self.reset_result()
 
     def initialization_from_json(self, name, parent, priority, functions, description,
@@ -279,9 +281,21 @@ class SanityCheck:
         Run the default function and do additional treatment
         :param SetList set_list: useful to get mandatory set
         """
-        self.launch_function("default", set_list)
+        try:
+            self.launch_function("default", set_list)
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            self.result.message = "Error when executing {}: {}".format(self.name, e)
+            self.result.state = State.ERROR
+            return
+
         if self.set_name != "":
-            set_list.add_a_set(self.set_name, self.result.found_items)
+            try:
+                set_list.add_a_set(self.set_name, self.result.found_items)
+            except Exception as e:
+                # TODO: Do not use directly logging to log, use logging.getLogger
+                logging.warning("Cannot add new set: {}".format(e))
 
     def run_fix_function(self, set_list):
         """

@@ -1231,6 +1231,8 @@ class MayaCheckAndPublish(SmksAction):
         )
 
     def _update_flow_data(self):
+        if not self.sanity_ui:
+            return
         self._result = self.sanity_ui.check_view.result_per_status()  # type: dict
         if not self._result:
             return
@@ -1346,6 +1348,9 @@ class MayaCheckAndPublish(SmksAction):
     def _run_publish(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
+        maya_utils.save_scene()
+        self._update_flow_data()
+
         if self.sanity_ui:
             try:
                 self.sanity_ui.close()
@@ -1353,7 +1358,6 @@ class MayaCheckAndPublish(SmksAction):
                 pass
             self.sanity_ui = None
 
-        maya_utils.save_scene()
         self.root().session().show_action_dialog(self._context.supa_save.oid())
 
     def check_and_publish(self):
@@ -1547,6 +1551,20 @@ class AddToModOutputAction(AddToSelectionSetAction):
             pass
 
 
+class AddToModFacialOutputAction(AddToSelectionSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_mod_facial_output_set_name()
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().run(button)
+        try:
+            utils.cmds.addAttr(self.get_selection_set_name(), ln="smooth", at="long", min=1, max=4, dv=1, k=1)
+        except RuntimeError:
+            # Attribute already exists
+            pass
+
+
 class AddSubstanceOutputAction(AddToSelectionSetAction):
     ICON = "substance"
     _set_name = None
@@ -1577,6 +1595,7 @@ class AddSubstanceOutputAction(AddToSelectionSetAction):
             return self.find_available_set_name(prefix, index)
         else:
             return set_name
+
 
 class RemoveFromSetAction(SmksAction):
     ICON = 'selection_set_remove'
@@ -1669,6 +1688,11 @@ class RemoveFromBKSNAction(RemoveFromSetAction):
 class RemoveFromModOutputAction(RemoveFromSetAction):
     def get_selection_set_name(self):
         return self._scene.asset.get_mod_output_set_name()
+
+
+class RemoveFromModFacialOutputAction(RemoveFromSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_mod_facial_output_set_name()
 
 
 class RemoveFromSmoothedModOutput(RemoveFromSetAction):
