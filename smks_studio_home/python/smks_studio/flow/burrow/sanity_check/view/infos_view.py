@@ -24,9 +24,10 @@ class InfosView(QtWidgets.QWidget):
         self.item_font = fonts.FontsGUI()
 
         self.tabs = TabModel()
-        self.tabs.setObjectName("tabs_widget")
         self.rapport = RapportTabContentModel()
+        self.rapport.setAttribute(QtCore.Qt.WA_StyledBackground)
         self.rapport_scroll = QtWidgets.QScrollArea()
+        self.rapport_scroll.setObjectName("rapport-scrollArea")
         self.rapport_scroll.setFocusPolicy(QtCore.Qt.NoFocus)
         self.rapport_scroll.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAsNeeded)
         self.rapport_scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
@@ -73,10 +74,11 @@ class InfosView(QtWidgets.QWidget):
         self.header_widget.setLayout(self.header_layout)
 
         self.footer_layout.setContentsMargins(0, 0, 0, 0)
-        self.footer_layout.addWidget(self.select_all_button)
         self.footer_layout.addWidget(self.auto_fix_button)
+        self.footer_layout.addWidget(self.select_all_button)
 
         self.footer_widget.setLayout(self.footer_layout)
+        self.footer_widget.setVisible(False)
 
         self.main_layout.setContentsMargins(0, 5, 5, 5)
         self.main_layout.addWidget(self.header_widget)

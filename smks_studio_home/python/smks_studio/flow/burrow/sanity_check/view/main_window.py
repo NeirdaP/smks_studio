@@ -92,7 +92,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
         self.body_parts.addWidget(self.check_view)
         self.body_parts.addWidget(self.infos_view)
-        self.body_parts.setSizes([self.body_parts.size().width() * 1.0,
+        self.body_parts.setStretchFactor(1, 1)
+        self.body_parts.setSizes([self.body_parts.size().width() * 0.5,
                                   self.body_parts.size().width() * 1.0])
 
         self.main_layout.setContentsMargins(0, 0, 0, 0)
@@ -103,7 +104,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
             path=os.path.dirname(os.path.realpath(__file__))
         )
 
-        with open(css_style_sheet, "r") as f:
+        with open(css_style_sheet, "r", encoding="utf-8") as f:
             self.setStyleSheet(f.read())
 
     def _init_signals(self):
@@ -227,10 +228,12 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.infos_view.item_description.setText(check.description)
         self.display_rapport_check(check.result)
         self.infos_view.check = check
+        self.infos_view.footer_widget.setVisible(False)
         self.infos_view.select_all_button.setVisible(False)
         self.infos_view.auto_fix_button.setVisible(False)
         if self.infos_view.check:
             if len(self.infos_view.check.result.found_items) > 0:
+                self.infos_view.footer_widget.setVisible(True)
                 self.infos_view.select_all_button.setVisible(True)
                 if self.infos_view.check.has_a_fix():
                     self.infos_view.auto_fix_button.setVisible(True)
@@ -242,6 +245,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.display_rapport_category(category)
         self.infos_view.select_all_button.setVisible(False)
         self.infos_view.auto_fix_button.setVisible(False)
+        self.infos_view.footer_widget.setVisible(False)
         if self.infos_view.check:
             if len(self.infos_view.check.result.found_items) > 0:
                 self.infos_view.select_all_button.setVisible(True)

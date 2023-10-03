@@ -47,6 +47,8 @@ class CheckItem:
             self.check_item_widget.set_icon(icons.IconGUI.check_warning())
         elif self.check.result.state == State.BLOCKING:
             self.check_item_widget.set_icon(icons.IconGUI.check_blocking())
+        elif self.check.result.state == State.ERROR:
+            self.check_item_widget.setEnabled(False)
 
     def reset(self):
         """
@@ -54,6 +56,7 @@ class CheckItem:
         """
         self.check.reset_result()
         self.check_item_widget.reset_line()
+        self.check_item_widget.setEnabled(True)
 
     def is_checked(self):
         """
@@ -117,6 +120,7 @@ class CheckItemWidget(QtWidgets.QWidget):
         self.text = QtWidgets.QLabel(name)
         self.line_item = None
         self.item_widget = QtWidgets.QLabel()
+        self.icon_size = 17
 
         self.main_layout = QtWidgets.QHBoxLayout(self)
         self.main_layout.setContentsMargins(0, 0, 0, 0)
@@ -143,7 +147,13 @@ class CheckItemWidget(QtWidgets.QWidget):
             self.line_item.setSizePolicy(QtWidgets.QSizePolicy.Expanding,
                                          QtWidgets.QSizePolicy.Preferred)
             self.main_layout.addWidget(self.line_item)
-        self.item_widget.setPixmap(icon)
+
+        self.item_widget.setPixmap(icon.scaled(
+            self.icon_size,
+            self.icon_size,
+            QtCore.Qt.KeepAspectRatio,
+            QtCore.Qt.SmoothTransformation
+        ))
         self.main_layout.addWidget(self.item_widget)
 
     def reset_line(self):
