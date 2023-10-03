@@ -2,19 +2,15 @@ import json
 import logging
 
 from typing import Optional
-from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State, intersection
+from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 
 try:
     import maya.cmds as cmds
     import pymel.core as pm
-    import maya.OpenMaya as om
-    import maya.mel as mel
 except ImportError:
-    cmds = pm = om = mel = None
+    cmds = pm = None
 
-"""
-All functions use as sanity check model
-"""
+"""All functions use as sanity check model"""
 
 
 class SanityCheckModel:
@@ -42,19 +38,24 @@ class SanityCheckModel:
         except ValueError as e:
             logging.warning("The file %r is unreadable\n%r" % (path_file, e))
             return
+
         # Initialize all categories
         for item in content.get('category', []):
             if self.task_name in item["tasks"]:
                 category = Category()
+
                 category.initialization_from_json(item["name"],
                                                   item["priority"],
                                                   item["description"],
                                                   item["input"])
+
                 self.categories.append(category)
+
         # Fill categories with sanity check
         for item in content.get('sanity_checks', []):
             if self.task_name in item["tasks"]:
                 sanity_check = SanityCheck()
+
                 sanity_check.initialization_from_json(item["name"],
                                                       item["parent"],
                                                       item["priority"],
@@ -64,7 +65,9 @@ class SanityCheckModel:
                                                       item["input"],
                                                       item["mandatory"],
                                                       item["initial_state"])
+
                 self.add_sanity_check_by_category(sanity_check, item["category"])
+
         self.create_family_tree()
         self.create_all_ordered_check()
 
@@ -86,6 +89,7 @@ class SanityCheckModel:
             for check in cat.all_sanity:
                 if check.parent:
                     parent_obj = self.get_a_sanity_check(check.parent)
+
                     if parent_obj is not None:
                         if parent_obj in self.family_tree.keys():
                             self.family_tree[parent_obj].append(check)
@@ -97,10 +101,12 @@ class SanityCheckModel:
         Create a list of all sanity check without parent check
         """
         result = []
+
         for cat in self.categories:
             for check in cat.all_sanity:
                 if not check.parent:
                     result.append(check)
+
         return result
 
     def list_children(self, list_parent):
@@ -109,8 +115,10 @@ class SanityCheckModel:
         :param list list_parent: a list of check
         """
         result = []
+
         for parent in list_parent:
             result.append(self.family_tree[parent])
+
         return result
 
     def get_a_sanity_check(self, name):
@@ -119,9 +127,11 @@ class SanityCheckModel:
         :param str name: name of a sanity check
         """
         result = None
+
         for cat in self.categories:
             if cat.get_a_sanity_check(name):
                 result = cat.get_a_sanity_check(name)
+
         return result
 
     def parent_initial_state(self, child_name):
@@ -131,6 +141,7 @@ class SanityCheckModel:
         """
         child = self.get_a_sanity_check(child_name)
         parent = self.get_a_sanity_check(child.parent)
+
         if parent:
             return parent.initial_state
 
@@ -160,6 +171,7 @@ class SanityCheckModel:
         all_parents = list(self.family_tree.keys())
         parents_already_check = []
         list_children = self.list_children(all_parents)
+
         while len(all_parents) != len(parents_already_check):
             for item in all_parents:
                 if item not in list_children and item not in parents_already_check:
@@ -173,7 +185,9 @@ class SanityCheckModel:
                     parents_already_check.append(item)
                     list_children = self.list_children(
                         list(set(self.family_tree.keys()) - set(parents_already_check)))
+
                     break
+
         return self.ordered_checks
 
 
@@ -203,8 +217,10 @@ class Category:
         Launch all sanity_check of this category
         """
         log = ""
+
         for check in self.all_sanity:
             log = log + check.run_function(set_list)
+
         return log
 
     def get_a_sanity_check(self, name):
@@ -212,9 +228,11 @@ class Category:
         Return a sanity_check from its name
         """
         result = None
+
         for check in self.all_sanity:
             if check.name == name:
                 result = check
+
         return result
 
     def get_result_dict(self):
@@ -222,11 +240,13 @@ class Category:
         Return a dict : key is sanity check name, value is sanity check's state of result
         """
         result = {}
+
         for check in self.all_sanity:
             if check.result.state == State.INIT:
                 result[check.name] = None
             else:
                 result[check.name] = check.result.state
+
         return result
 
 
@@ -270,6 +290,7 @@ class SanityCheck:
         :param argument: SetList or list useful to execute the function
         """
         import importlib
+
         line = self.functions[name]
         mod_name, func_name = line.rsplit(".", 1)
         mod = importlib.import_module(mod_name)
@@ -288,6 +309,7 @@ class SanityCheck:
             traceback.print_exc()
             self.result.message = "Error when executing {}: {}".format(self.name, e)
             self.result.state = State.ERROR
+
             return
 
         if self.set_name != "":
@@ -325,15 +347,18 @@ class SetList:
         self.optional_sets = work.optional_sets()
         self.root_group = work.root_group()
         self.posing_sets = None
-        if self.task_name == "Rig" or self.task_name == "Mod":
-            self.posing_sets = work.posing_sets()
         self.inputs = task.inputs.mapped_items()
         self.gpu_controller = None
-        if self.task_name == "Rig":
-            self.gpu_controller = work.get_gpu_controller_set()
         self.root_set_name = "SANITY_CHECK"
         self.controller_names = ['*_anim']
         self.is_compound_asset = False
+
+        if self.task_name == "Rig" or self.task_name == "Mod":
+            self.posing_sets = work.posing_sets()
+
+        if self.task_name == "Rig":
+            self.gpu_controller = work.get_gpu_controller_set()
+
         if len(work.get_entity().casting) > 0:
             self.is_compound_asset = True
 
@@ -343,6 +368,7 @@ class SetList:
         """
         if len(cmds.ls(self.root_set_name)) > 0:
             child = cmds.sets(self.root_set_name, q=True) or []
+
             return name in child
 
     def create_root(self):
@@ -359,9 +385,11 @@ class SetList:
         if len(elem_list) > 0:
             if self.is_already_exist(name):
                 cmds.delete(name)
+
             self.create_root()
             neo_set = pm.sets(elem_list, name=name)
             pm.sets(self.root_set_name, add=name)
+
             return True
         else:
             return False
