@@ -405,6 +405,22 @@
       "input": "",
       "mandatory": true,
       "initial_state": true
+    },
+    {
+      "name": "Meshes History",
+      "tasks": ["Mod"],
+      "category": "Topology",
+      "parent": "",
+      "priority": 0,
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.meshes_history_fnc",
+        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.fix_meshes_history"
+      },
+      "description": "Check if meshes history are clean.",
+      "set_name": "meshes_history",
+      "input": "",
+      "mandatory": true,
+      "initial_state": true
     }
   ],
   "category": [

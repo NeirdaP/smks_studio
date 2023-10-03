@@ -262,8 +262,8 @@ def pivot_point_fnc(set_list):
 
     for obj in obj_in_set:
         if obj not in list_camera():
-            scale_pivot = cmds.getAttr(obj + ".scalePivot")
-            rotate_pivot = cmds.getAttr(obj + ".rotatePivot")
+            scale_pivot = cmds.getAttr(f'{obj}.scalePivot')
+            rotate_pivot = cmds.getAttr(f'{obj}.rotatePivot')
             world_scale_pivot = cmds.xform(obj, rotatePivot=True, worldSpace=True, query=True)
             world_rotation_pivot = cmds.xform(obj, scalePivot=True, worldSpace=True, query=True)
             if (scale_pivot != origin_local or rotate_pivot != origin_local or
@@ -271,13 +271,34 @@ def pivot_point_fnc(set_list):
                 result.append(obj)
 
     return make_log({"list of result": result, "valid log": "All pivot points are ok",
-                    "type of error": State.WARNING})
+                     "type of error": State.WARNING})
 
 
 def fix_pivot_point(result):
     """
     Fix pivot point : change position
     """
-    origin = (0.0, 0.0, 0.0)
-    for obj in result.found_items:
-        cmds.xform(obj, pivots=origin)
+    # origin = (0.0, 0.0, 0.0)
+    # for obj in result.found_items:
+    #     # cmds.xform(obj, pivots=origin)
+    #     cmds.move(0, 0, 0, f'{obj}.scalePivot', f'{obj}.rotatePivot')
+    #     cmds.makeIdentity(apply=True)
+    #     cmds.deformer(type='ffd')
+    #     cmds.delete(constructionHistory=True)
+
+
+def meshes_history_fnc(set_list):
+    result = []
+    obj_in_set = content_list(selected_objects(set_list), mode="transforms")
+    for obj in obj_in_set:
+        past = cmds.listHistory(obj)
+        # if len(past) > 1:
+        print(past)
+        result.append(obj)
+
+    return make_log({"list of result": result, "valid log": "All meshes history are clean",
+                     "type of error": State.WARNING})
+
+
+def fix_meshes_history(result):
+    print("tetet")
