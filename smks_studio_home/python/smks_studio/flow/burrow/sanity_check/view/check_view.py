@@ -177,8 +177,6 @@ class TreeModel(QtWidgets.QTreeWidget):
 
     def _build_ui(self):
         self.setHeaderHidden(True)
-        self.setColumnCount(1)
-        self.setAlternatingRowColors(True)
         self.setFocusPolicy(QtCore.Qt.NoFocus)
 
         self._populate_model()
