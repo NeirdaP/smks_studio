@@ -288,17 +288,14 @@ def fix_pivot_point(result):
 
 
 def meshes_history_fnc(set_list):
+    """
+    Check if meshes history are clean.
+    """
     result = []
     obj_in_set = content_list(selected_objects(set_list), mode="transforms")
     for obj in obj_in_set:
-        past = cmds.listHistory(obj)
-        # if len(past) > 1:
-        print(past)
-        result.append(obj)
+        if len(cmds.listHistory(obj)) > 1:
+            result.append(obj)
 
     return make_log({"list of result": result, "valid log": "All meshes history are clean",
                      "type of error": State.WARNING})
-
-
-def fix_meshes_history(result):
-    print("tetet")
