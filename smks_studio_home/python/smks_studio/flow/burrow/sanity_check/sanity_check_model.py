@@ -10,15 +10,18 @@ try:
 except ImportError:
     cmds = pm = None
 
-"""All functions use as sanity check model"""
+
+"""All functions use as sanity check model."""
 
 
 class SanityCheckModel:
-    """
-    Define useful information for Sanity check app.
-    """
 
     def __init__(self, work, task):
+        """Define useful information for Sanity check app.
+
+        :param work: Context used to get work information
+        :param task: Context used to get task information
+        """
         self.categories = []
         self.set_list = SetList(work, task)
         self.task_name = work.get_task().name()
@@ -26,10 +29,9 @@ class SanityCheckModel:
         self.ordered_checks = []
 
     def load(self, path_file):
-        """
-        Transform Json file to category and sanity check objects
+        """Transform Json file to category and sanity check objects.
 
-        :param str path_file: absolute path to json source file
+        :param str path_file: The absolute path to json source file
         """
         with open(path_file, 'r') as fd:
             content = fd.read()
@@ -72,18 +74,18 @@ class SanityCheckModel:
         self.create_all_ordered_check()
 
     def add_sanity_check_by_category(self, sanity_check, category_name):
-        """
-        Add a new sanity check in the correct category
-        :param obj sanity_check: sanity-check object
-        :param str category_name: category name
+        """Add a new sanity check in the correct category.
+
+        :param Object sanity_check: Sanity-check object
+        :param str category_name: Category name
         """
         for item in self.categories:
             if item.name == category_name:
                 item.all_sanity.append(sanity_check)
 
     def create_family_tree(self):
-        """
-        Create a dict, key is check parent and value is a list of all children check
+        """Create a dict containing the parent checks as keys and a list of all their children.
+        as values
         """
         for cat in self.categories:
             for check in cat.all_sanity:
@@ -97,8 +99,7 @@ class SanityCheckModel:
                             self.family_tree[parent_obj] = [check]
 
     def list_have_no_parent(self):
-        """
-        Create a list of all sanity check without parent check
+        """Create a list of all the check that doesn't have parent.
         """
         result = []
 
@@ -110,9 +111,9 @@ class SanityCheckModel:
         return result
 
     def list_children(self, list_parent):
-        """
-        Return the list of all children of a list of parent check
-        :param list list_parent: a list of check
+        """Return a list of all children.
+
+        :param list list_parent: The list of parent check
         """
         result = []
 
@@ -122,9 +123,9 @@ class SanityCheckModel:
         return result
 
     def get_a_sanity_check(self, name):
-        """
-        Return the sanity check associated to name
-        :param str name: name of a sanity check
+        """Return the sanity check associated to the given name.
+
+        :param str name: Name of the sanity check
         """
         result = None
 
@@ -135,9 +136,9 @@ class SanityCheckModel:
         return result
 
     def parent_initial_state(self, child_name):
-        """
-        Return the initial state of the check's parent
-        :param str child_name: name of a sanity check
+        """Return the initial state of the check's parent.
+
+        :param str child_name: Name of the child check
         """
         child = self.get_a_sanity_check(child_name)
         parent = self.get_a_sanity_check(child.parent)
@@ -146,9 +147,9 @@ class SanityCheckModel:
             return parent.initial_state
 
     def get_parent_object(self, child_name):
-        """
-        Return the check object parent
-        :param str child_name: name of a sanity check
+        """Return the object of the parent check.
+
+        :param str child_name: Name of the child check
         """
         child = self.get_a_sanity_check(child_name)
 
@@ -156,16 +157,15 @@ class SanityCheckModel:
             return self.get_a_sanity_check(child.parent)
 
     def run(self):
-        """
-        Launch all Sanity checks
+        """Launch all sanity checks
         """
         for item in self.categories:
             item.run(self.set_list)
 
     def create_all_ordered_check(self):
-        """
-        Initialize ordered_checks with the list of all sanity check with a specific order :
-        first all sanity without parent then parent sanity before her children
+        """Generate a list of all sanity checks in a specific order :
+        1. All checks that doesn't have parent
+        2. All checks that does have parent
         """
         self.ordered_checks = self.list_have_no_parent()
         all_parents = list(self.family_tree.keys())
@@ -192,11 +192,10 @@ class SanityCheckModel:
 
 
 class Category:
-    """
-    Define a sanity check category
-    """
 
     def __init__(self):
+        """Define a category object.
+        """
         self.name = None
         self.all_sanity = []
         self.priority = None
@@ -204,8 +203,12 @@ class Category:
         self.input = None
 
     def initialization_from_json(self, name, priority, description, set_input):
-        """
-        Is used to initialize all attributes from the json source file
+        """Initialize all attributes from the json source file.
+
+        :param str name: The attribute 'name' of the category
+        :param int  priority: The attribute 'priority' of the category
+        :param str description: The attribute 'description' of the category
+        :param str set_input: The attribute 'input' of the category
         """
         self.name = name
         self.priority = priority
@@ -213,8 +216,9 @@ class Category:
         self.input = set_input
 
     def run(self, set_list):
-        """
-        Launch all sanity_check of this category
+        """Launch all sanity checks of this category object.
+
+        :param list set_list: Useful to get mandatory set
         """
         log = ""
 
@@ -224,8 +228,9 @@ class Category:
         return log
 
     def get_a_sanity_check(self, name):
-        """
-        Return a sanity_check from its name
+        """Get a sanity check based on its name.
+
+        :param str name: Name of the check
         """
         result = None
 
@@ -236,8 +241,7 @@ class Category:
         return result
 
     def get_result_dict(self):
-        """
-        Return a dict : key is sanity check name, value is sanity check's state of result
+        """Get all the checks in a dict with their names as key and their state as value.
         """
         result = {}
 
@@ -251,11 +255,10 @@ class Category:
 
 
 class SanityCheck:
-    """
-    Define a sanity check
-    """
 
     def __init__(self):
+        """Define a check object.
+        """
         self.name = None
         self.parent = None
         self.priority = None
@@ -270,8 +273,17 @@ class SanityCheck:
 
     def initialization_from_json(self, name, parent, priority, functions, description,
                                  set_name, set_input, mandatory, initial_state):
-        """
-        Is used to initialize all attributes from the json source file
+        """Initialize all attributes from the json source file.
+
+        :param str name: The attribute 'name' of the check
+        :param str parent: The attribute 'parent' of the check
+        :param int priority: The attribute 'priority' of the check
+        :param str function: The attribute 'function' of the check
+        :param str description: The attribute 'description' of the check
+        :param str set_name: The attribute 'set_name' of the check
+        :param str set_input: The attribute 'input' of the check
+        :param bool mandatory: The attribute 'mandatory' of the check
+        :param bool initial_state: The attribute 'initial_state' of the check
         """
         self.name = name
         self.parent = parent
@@ -284,10 +296,10 @@ class SanityCheck:
         self.initial_state = initial_state
 
     def launch_function(self, name, argument):
-        """
-        Launch and execute a function
-        :param name: str define which function was use
-        :param argument: SetList or list useful to execute the function
+        """Launch and execute a check function.
+
+        :param str name: Define which function is used ('default' or 'fix')
+        :param SetList argument: Useful to execute the function
         """
         import importlib
 
@@ -298,9 +310,9 @@ class SanityCheck:
         self.result = func(argument)
 
     def run_function(self, set_list):
-        """
-        Run the default function and do additional treatment
-        :param SetList set_list: useful to get mandatory set
+        """Run the 'default' function and do additional treatments.
+
+        :param SetList set_list: Useful to get mandatory set
         """
         try:
             self.launch_function("default", set_list)
@@ -320,10 +332,9 @@ class SanityCheck:
                 logging.warning("Cannot add new set: {}".format(e))
 
     def run_fix_function(self, set_list):
-        """
-        Run the fix function and do additional treatment
-        :param SetList set_list: useful to get mandatory set
-        :param list selected: all elements to be fixed
+        """Run the 'fix' function and do additional treatments.
+
+        :param SetList set_list: Useful to get mandatory set
         """
         self.launch_function("fix", self.result)
         set_list.remove_a_set(self.set_name)
@@ -337,11 +348,13 @@ class SanityCheck:
 
 
 class SetList:
-    """
-    Define all set use in the sanity checks
-    """
 
     def __init__(self, work=None, task=None):
+        """Define all set use in the sanity checks.
+
+        :param work: Context used to get work information
+        :param task: Context used to get task information
+        """
         self.task_name = work.get_task().name()
         self.mandatory_sets = work.mandatory_sets()
         self.optional_sets = work.optional_sets()
@@ -363,8 +376,9 @@ class SetList:
             self.is_compound_asset = True
 
     def is_already_exist(self, name):
-        """
-        Check if name is in the set name root_set_name
+        """Check if a set is contained the root selection set.
+
+        :param str name: Selection set name
         """
         if len(cmds.ls(self.root_set_name)) > 0:
             child = cmds.sets(self.root_set_name, q=True) or []
@@ -372,15 +386,17 @@ class SetList:
             return name in child
 
     def create_root(self):
-        """
-        Create the root set in maya with root_set_name like name
+        """Create the Maya root selection set.
         """
         if len(cmds.ls(self.root_set_name)) == 0:
             pm.sets(name=self.root_set_name, empty=True)
 
     def add_a_set(self, name, elem_list):
-        """
-        Create or crush a set with elements content in a list
+        """Create a new selection set using the given elements as a list.
+        Delete the selection set if it already exists.
+
+        :param str name: Selection set name
+        :param list elem_list: List of elements that will be used to create the new set
         """
         if len(elem_list) > 0:
             if self.is_already_exist(name):
@@ -402,10 +418,11 @@ class SetList:
 class SanityCheckResult:
 
     def __init__(self, state, message, found_items):
-        """
-        :param State state:
-        :param str message:
-        :param list found_items:
+        """Generate all the result data at checks launch.
+
+        :param bool state: The status of a launched check
+        :param str message: Message of a launched check
+        :param list found_items: List of all the problematic items found at launch
         """
         self.state = state
         self.message = message
