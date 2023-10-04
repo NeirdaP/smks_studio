@@ -462,35 +462,35 @@
       "name": "Output",
       "tasks": ["Mod", "Rig", "Shading", "Facial"],
       "priority": 0,
-      "description": "",
+      "description": "Holds checks that manage the selection sets used to pass data from one task to another.",
       "input": ""
     },
     {
       "name": "Nomenclature",
       "tasks": ["Mod", "Rig", "Shading", "Facial"],
       "priority": 0,
-      "description": "",
+      "description": "Holds checks that manage the naming of objects within the current scene.",
       "input": ""
     },
     {
       "name": "Topology",
       "tasks": ["Mod", "Rig"],
       "priority": 0,
-      "description": "",
+      "description": "Holds checks that manage the topology elements of objects within the current scene.",
       "input": ""
     },
     {
       "name": "Rig",
       "tasks": ["Rig", "Shading"],
       "priority": 0,
-      "description": "",
+      "description": "Holds checks that manage the RIG related verifications.",
       "input": ""
     },
     {
       "name": "Transform",
       "tasks": ["Mod","Rig", "Shading"],
       "priority": 0,
-      "description": "",
+      "description": "Holds checks that manage the transforms components of objects within the current scene.",
       "input": ""
     }
   ]
