@@ -152,7 +152,8 @@ def ghost_shapes_fnc(set_list):
 
 @decorator
 def uvs_presence_fnc(set_list):
-    """Check for meshes that does not have UV mapping coordinates.
+    """
+    Check for meshes that does not have UV mapping coordinates.
     """
     mesh_without_uv_list = []
     obj_in_set = content_list(selected_objects(set_list))
@@ -172,7 +173,8 @@ def uvs_presence_fnc(set_list):
 
 @decorator
 def uvs_cross_udim_fnc(set_list):
-    """Check for objects that have UV mapping coordinates not in UDIM bounds.
+    """
+    Check for objects that have UV mapping coordinates not in UDIM bounds.
 
     source: https://gist.github.com/SEVEZ/3fb1c14a0dd5d48d8bdcfd6e45ed07ee
     """
@@ -230,7 +232,8 @@ def uvs_cross_udim_fnc(set_list):
 
 @decorator
 def overlapping_uvs_fnc(set_list):
-    """Check for objects that have UV mapping coordinates that overlap.
+    """
+    Check for objects that have UV mapping coordinates that overlap.
     """
     result = []
     obj_in_set = content_list(selected_objects(set_list))
