@@ -428,7 +428,7 @@
       "name": "Pivot Point",
       "tasks": ["Mod"],
       "category": "Topology",
-      "parent": "",
+      "parent": "Frozen Transforms",
       "priority": 0,
       "functions": {
         "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.pivot_point_fnc",
