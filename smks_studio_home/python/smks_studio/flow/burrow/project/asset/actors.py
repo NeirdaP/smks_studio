@@ -516,6 +516,7 @@ class MayaActor(MayaProduct):
         self.clean_eyes()
         self.repath_textures_to_low(worker)
         utils.clean_shape_names()
+        utils.match_shapes_namespaces_with_transforms()
 
         renamed = utils.search_and_replace("_mshShape", "_msh")
         if renamed:
