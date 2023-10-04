@@ -9,14 +9,15 @@ class CheckItem:
     def __init__(self, check, check_item_widget, tree_widget, category_name):
         """
         Define the check model use by the view.
-           :param check: the check data
-           :type check: SanityCheck
-           :param check_item_widget: Define all visuel elements
-           :type check_item_widget: CheckItemWidget
-           :param tree_widget: tree element
-           :type tree_widget: QTreeWidgetItem
-           :param category_name: check's category name
-           :type category_name: str
+
+        :param check: the check data
+        :type check: smks_studio.flow.burrow.sanity_check.sanity_check_model.SanityCheck
+        :param check_item_widget: Define all visuel elements
+        :type check_item_widget: CheckItemWidget
+        :param tree_widget: tree element
+        :type tree_widget: QTreeWidgetItem
+        :param category_name: check's category name
+        :type category_name: str
         """
         self.check = check
         self.check_item_widget = check_item_widget

@@ -44,8 +44,6 @@ class InfosView(QtWidgets.QWidget):
         self.item_description = DescriptionModel("Select a check to see its description.")
         self.item_description.setObjectName("description")
 
-        self.header_spacer = QtWidgets.QSpacerItem(0, 10)
-
         self.select_all_button = mutual_widgets.ButtonModel("Select All",
                                                             icon=icons.IconGUI.select_all())
         self.auto_fix_button = mutual_widgets.ButtonModel("Auto Fix",
@@ -73,7 +71,7 @@ class InfosView(QtWidgets.QWidget):
         self.header_layout.setContentsMargins(0, 0, 0, 0)
         self.header_layout.addWidget(self.title)
         self.header_layout.addWidget(self.item_description)
-        self.header_layout.addSpacerItem(self.header_spacer)
+        self.header_layout.addSpacerItem(QtWidgets.QSpacerItem(0, 10))
 
         self.header_widget.setLayout(self.header_layout)
 
@@ -150,13 +148,12 @@ class RapportTabContentModel(QtWidgets.QWidget):
         cmds.select(name)
 
     def clean(self):
-        while True:
+        while self.layout.count():
             child = self.layout.takeAt(0)
             if not child:
                 break
 
             widget = child.widget()
-
             if widget:
                 widget.deleteLater()
 
