@@ -50,6 +50,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.setObjectName(self.TOOL_NAME)
         self.setWindowTitle(self.TOOL_NAME)
         self.setMinimumSize(500, 500)
+        self.vertical_item_space = 10
 
         self._init_widgets()
         self._build_ui()
@@ -73,8 +74,6 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.body_parts = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
         self.infos_view = infos_view.InfosView(self.sanity_check_model)
         self.check_view = check_view.CheckView(self, self.sanity_check_model, self.infos_view)
-
-        self.spacer_item = QtWidgets.QSpacerItem(0, 10)
 
     def add_extra_button(self, title, callback, icon=""):
         button = mutual_widgets.ButtonModel(title=title, icon=icon)
@@ -211,13 +210,16 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                 self.update_description_category(category_object.category)
 
     def update_current_item_view(self):
+        current_item = self.check_view.tree.currentItem()
         for check_object in self.check_view.tree.checks_objects:
-            if self.check_view.tree.currentItem() == check_object.tree_widget:
+            if current_item == check_object.tree_widget:
                 self.update_description_check(check_object.check)
+                return
 
         for category_object in self.check_view.tree.categories_objects:
-            if self.check_view.tree.currentItem() == category_object.tree_widget:
+            if current_item == category_object.tree_widget:
                 self.update_description_category(category_object.category)
+                return
 
     def reset_all_action(self):
         self.check_view.tree.reset_all_action()
@@ -277,16 +279,16 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         check_message.setWordWrap(True)
 
         self.infos_view.rapport.layout.addWidget(check_state_value)
-        self.infos_view.rapport.layout.addSpacerItem(self.spacer_item)
+        self.infos_view.rapport.layout.addSpacerItem(QtWidgets.QSpacerItem(0, self.vertical_item_space))
         self.infos_view.rapport.layout.addWidget(check_message)
-        self.infos_view.rapport.layout.addSpacerItem(self.spacer_item)
+        self.infos_view.rapport.layout.addSpacerItem(QtWidgets.QSpacerItem(0, self.vertical_item_space))
 
         for item in check_result.found_items:
             self.infos_view.rapport.layout.addWidget(
                 Link(self.infos_view.rapport.select_item, item, self.infos_view)
             )
 
-        self.infos_view.rapport.setLayout(self.infos_view.rapport.layout)
+        # self.infos_view.rapport.setLayout(self.infos_view.rapport.layout)
         self.infos_view.rapport.layout.addStretch(1)
 
     def display_rapport_category(self, category):
@@ -300,7 +302,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                 if nb_result == 0:
                     category_message = QtWidgets.QLabel("Summary of checks status:")
                     self.infos_view.rapport.layout.addWidget(category_message)
-                    self.infos_view.rapport.layout.addSpacerItem(self.spacer_item)
+                    self.infos_view.rapport.layout.addSpacerItem(QtWidgets.QSpacerItem(0, self.vertical_item_space))
                     nb_result = nb_result+1
 
                 line_widget = QtWidgets.QWidget()
