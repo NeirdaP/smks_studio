@@ -490,7 +490,7 @@
       "name": "Transform",
       "tasks": ["Mod","Rig", "Shading"],
       "priority": 0,
-      "description": "",
+      "description": "Holds checks that manage the transforms components of objects within the current scene.",
       "input": ""
     }
   ]
