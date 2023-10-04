@@ -130,17 +130,17 @@ def ghost_shapes_fnc(set_list):
     """
     ghost_shapes_list = []
     obj_in_set = content_list(selected_objects(set_list), mode="transforms")
+    sanity_check_sets = cmds.sets(set_list.root_set_name, q=True)
 
     for obj in obj_in_set:
         shapes = cmds.listRelatives(obj, shapes=True, path=True)
-        if shapes:
-            for shape in shapes:
-                shapes_connections = cmds.listConnections(shape)
-                has_sanity_set = False
-                if len(shapes_connections) == 1 and shapes_connections[0].find("check_") is not -1:
-                    has_sanity_set = True
-
-                if not shapes_connections or has_sanity_set:
+        for shape in shapes:
+            shapes_connections = cmds.listConnections(shape)
+            if not shapes_connections:
+                ghost_shapes_list.append(shape)
+            else:
+                # Test if the only connexions are with sanity_check sets
+                if len(that_is_only_in_list1(shapes_connections, sanity_check_sets)) == 0:
                     ghost_shapes_list.append(shape)
 
     return {

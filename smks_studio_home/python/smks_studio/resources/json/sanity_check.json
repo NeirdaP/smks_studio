@@ -455,6 +455,22 @@
       "input": "",
       "mandatory": true,
       "initial_state": true
+    },
+    {
+      "name": "Ghost Shapes",
+      "tasks": ["Mod"],
+      "category": "Topology",
+      "parent": "",
+      "priority": 0,
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.ghost_shapes_fnc",
+        "fix":""
+      },
+      "description": "Check for shape nodes that doesn't have any connections.",
+      "set_name": "",
+      "input": "",
+      "mandatory": true,
+      "initial_state": true
     }
   ],
   "category": [
