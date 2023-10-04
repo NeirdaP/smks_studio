@@ -1,21 +1,18 @@
 import os
-import maya.cmds as cmds
 
-from qtpy import QtWidgets, QtCore, QtGui
-from qtpy.QtWidgets import QProgressDialog
+import maya.cmds as cmds
 from maya.app.general.mayaMixin import MayaQWidgetDockableMixin
+
+from qtpy import QtWidgets, QtCore
+from qtpy.QtWidgets import QProgressDialog
 
 from smks_studio.flow.burrow.sanity_check.view.infos_view import Link
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
-from smks_studio.flow.burrow.sanity_check.view.style import (icons,
-                                                             themes)
-from smks_studio.flow.burrow.sanity_check.view import (check_view,
-                                                       infos_view,
-                                                       utils, mutual_widgets)
+from smks_studio.flow.burrow.sanity_check.view import (
+    check_view, infos_view, mutual_widgets
+)
 
-"""
-The main sanity check's window that gather all the different parts together.
-"""
+"""The main sanity check's window that gather all the different parts together."""
 
 
 class LongOperation(QtCore.QThread):
@@ -48,7 +45,6 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.long_operation = None
         self.progress_dialog = None
         self._extra_buttons = []
-
         self.reset_button_state = False
 
         self.setObjectName(self.TOOL_NAME)
@@ -71,7 +67,6 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
             cmds.deleteUI(control, control=True)
 
     def _init_widgets(self):
-        self.spacer_item = QtWidgets.QSpacerItem(0, 10)
         self.main_widget = QtWidgets.QWidget()
         self.main_layout = QtWidgets.QVBoxLayout(self.main_widget)
 
@@ -79,10 +74,13 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.infos_view = infos_view.InfosView(self.sanity_check_model)
         self.check_view = check_view.CheckView(self, self.sanity_check_model, self.infos_view)
 
+        self.spacer_item = QtWidgets.QSpacerItem(0, 10)
+
     def add_extra_button(self, title, callback, icon=""):
         button = mutual_widgets.ButtonModel(title=title, icon=icon)
         self.main_layout.addWidget(button)
         button.clicked.connect(callback)
+
         return button
 
     def _build_ui(self):
@@ -92,7 +90,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
         self.body_parts.addWidget(self.check_view)
         self.body_parts.addWidget(self.infos_view)
-        self.body_parts.setSizes([self.body_parts.size().width() * 1.0,
+        self.body_parts.setStretchFactor(1, 1)
+        self.body_parts.setSizes([self.body_parts.size().width() * 0.5,
                                   self.body_parts.size().width() * 1.0])
 
         self.main_layout.setContentsMargins(0, 0, 0, 0)
@@ -103,7 +102,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
             path=os.path.dirname(os.path.realpath(__file__))
         )
 
-        with open(css_style_sheet, "r") as f:
+        with open(css_style_sheet, "r", encoding="utf-8") as f:
             self.setStyleSheet(f.read())
 
     def _init_signals(self):
@@ -112,7 +111,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.check_view.reset_all_button.clicked.connect(self.reset_all_action)
         self.infos_view.auto_fix_button.clicked.connect(self.fix)
 
-    @QtCore.Slot()
+    @QtCore.Slot(bool)  # TODO: see if necessary
     def check(self):
         """
         Launch of sanity checks
@@ -140,24 +139,19 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                     self.run_all_action()
 
             self.reset_button_state = True
-            self.update_disable_button_state()
+            self.update_reset_button_state()
             self.check_ended.emit()
 
     def update_run_button_state(self):
         status_list = []
 
-        for check_item in self.check_view.tree.checks_objects.values():
-            status_list.append(check_item.checkState(0) == utils.WidgetStates.checked())
+        for check_item in self.check_view.tree.checks_objects:
+            status_list.append(check_item.is_checked())
 
         self.check_view.run_all_button.setDisabled(not any(status_list))
 
-    def update_disable_button_state(self):
-        if self.reset_button_state:
-            self.check_view.reset_all_button.setDisabled(False)
-            self.check_view.reset_all_button.setVisible(True)
-        else:
-            self.check_view.reset_all_button.setDisabled(True)
-            self.check_view.reset_all_button.setVisible(False)
+    def update_reset_button_state(self):
+        self.check_view.reset_all_button.setDisabled(not self.reset_button_state)
 
     @QtCore.Slot(int)
     def progression(self, i):
@@ -165,6 +159,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         Refresh progression
         """
         self.progress_dialog.setValue(i)
+
         # force refresh
         QtCore.QCoreApplication.processEvents()
 
@@ -174,15 +169,18 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         Refresh check name
         """
         self.progress_dialog.setLabelText(str(name) + " processing ...")
+
         # force refresh
         QtCore.QCoreApplication.processEvents()
 
     def run_all_action(self):
         index = 0
+
         # Run no parent check
         for check in self.sanity_check_model.ordered_checks:
             if self.check_view.tree.get_check_object(check).is_checked():
                 index = index + 1
+
                 self.check_action(self.check_view.tree.get_check_object(check))
                 self.progression(index)
 
@@ -223,6 +221,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def reset_all_action(self):
         self.check_view.tree.reset_all_action()
+        self.reset_button_state = False
+        self.update_reset_button_state()
         self.update_checked_view()
 
     def update_description_check(self, check):
@@ -230,11 +230,15 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.infos_view.item_description.setText(check.description)
         self.display_rapport_check(check.result)
         self.infos_view.check = check
-        self.infos_view.select_all_button.setEnabled(False)
+        self.infos_view.footer_widget.setVisible(False)
+        self.infos_view.select_all_button.setVisible(False)
         self.infos_view.auto_fix_button.setVisible(False)
+
         if self.infos_view.check:
             if len(self.infos_view.check.result.found_items) > 0:
-                self.infos_view.select_all_button.setEnabled(True)
+                self.infos_view.footer_widget.setVisible(True)
+                self.infos_view.select_all_button.setVisible(True)
+
                 if self.infos_view.check.has_a_fix():
                     self.infos_view.auto_fix_button.setVisible(True)
                     self.infos_view.auto_fix_button.setEnabled(True)
@@ -245,9 +249,12 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.display_rapport_category(category)
         self.infos_view.select_all_button.setVisible(False)
         self.infos_view.auto_fix_button.setVisible(False)
+        self.infos_view.footer_widget.setVisible(False)
+
         if self.infos_view.check:
             if len(self.infos_view.check.result.found_items) > 0:
-                self.infos_view.select_all_button.setEnabled(True)
+                self.infos_view.select_all_button.setVisible(True)
+
                 if self.infos_view.check.has_a_fix():
                     self.infos_view.auto_fix_button.setVisible(True)
                     self.infos_view.auto_fix_button.setEnabled(True)
@@ -273,16 +280,21 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.infos_view.rapport.layout.addSpacerItem(self.spacer_item)
         self.infos_view.rapport.layout.addWidget(check_message)
         self.infos_view.rapport.layout.addSpacerItem(self.spacer_item)
+
         for item in check_result.found_items:
             self.infos_view.rapport.layout.addWidget(
-                Link(self.infos_view.rapport.select_item, item, self.infos_view))
+                Link(self.infos_view.rapport.select_item, item, self.infos_view)
+            )
+
         self.infos_view.rapport.setLayout(self.infos_view.rapport.layout)
         self.infos_view.rapport.layout.addStretch(1)
 
     def display_rapport_category(self, category):
         self.infos_view.rapport.clean()
+
         results_dict = category.get_result_dict()
         nb_result = 0
+
         for name, result in results_dict.items():
             if result:
                 if nb_result == 0:
@@ -290,6 +302,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                     self.infos_view.rapport.layout.addWidget(category_message)
                     self.infos_view.rapport.layout.addSpacerItem(self.spacer_item)
                     nb_result = nb_result+1
+
                 line_widget = QtWidgets.QWidget()
                 line_layout = QtWidgets.QHBoxLayout()
                 status_message = QtWidgets.QLabel(str(result.value))
@@ -307,6 +320,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                 line_layout.addWidget(status_message)
                 line_widget.setLayout(line_layout)
                 self.infos_view.rapport.layout.addWidget(line_widget)
+
         self.infos_view.rapport.setLayout(self.infos_view.rapport.layout)
         self.infos_view.rapport.layout.addStretch(1)
 
