@@ -389,6 +389,72 @@
       "selection_tool": false,
       "mandatory": false,
       "initial_state": true
+    },
+    {
+      "name": "Frozen Transforms",
+      "tasks": ["Mod", "Rig", "Shading"],
+      "category": "Transform",
+      "parent": "",
+      "priority": 0,
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_transform.check_transform",
+        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_transform.freeze_transforms"
+      },
+      "description": "Check for any object with transforms.",
+      "set_name": "non_frozen_objects",
+      "input": "",
+      "selection_tool": false,
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
+      "name": "Frozen Vertices",
+      "tasks": ["Mod", "Rig", "Shading"],
+      "category": "Transform",
+      "parent": "",
+      "priority": 0,
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_transform.check_vertex_transforms",
+        "fix":""
+      },
+      "description": "Check for any vertex with transforms.",
+      "set_name": "non_frozen_vertices",
+      "input": "",
+      "selection_tool": false,
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
+      "name": "Pivot Point",
+      "tasks": ["Mod"],
+      "category": "Topology",
+      "parent": "",
+      "priority": 0,
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.pivot_point_fnc",
+        "fix":""
+      },
+      "description": "Check if the pivot point is in the world center.",
+      "set_name": "pivot_point",
+      "input": "",
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
+      "name": "Meshes History",
+      "tasks": ["Mod"],
+      "category": "Topology",
+      "parent": "",
+      "priority": 0,
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.meshes_history_fnc",
+        "fix":""
+      },
+      "description": "Check if meshes history are clean.",
+      "set_name": "meshes_history",
+      "input": "",
+      "mandatory": true,
+      "initial_state": true
     }
   ],
   "category": [
@@ -418,6 +484,13 @@
       "tasks": ["Rig", "Shading"],
       "priority": 0,
       "description": "References checks that manage the RIG related verifications.",
+      "input": ""
+    },
+    {
+      "name": "Transform",
+      "tasks": ["Mod","Rig", "Shading"],
+      "priority": 0,
+      "description": "",
       "input": ""
     }
   ]
