@@ -279,9 +279,13 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         check_message.setWordWrap(True)
 
         self.infos_view.rapport.layout.addWidget(check_state_value)
-        self.infos_view.rapport.layout.addSpacerItem(QtWidgets.QSpacerItem(0, self.vertical_item_space))
+        spacer_item = QtWidgets.QSpacerItem(0, self.vertical_item_space)
+        self.infos_view.rapport.layout.addSpacerItem(spacer_item)  # each item should be unique in a layout
+
         self.infos_view.rapport.layout.addWidget(check_message)
-        self.infos_view.rapport.layout.addSpacerItem(QtWidgets.QSpacerItem(0, self.vertical_item_space))
+
+        spacer_item = QtWidgets.QSpacerItem(0, self.vertical_item_space)
+        self.infos_view.rapport.layout.addSpacerItem(spacer_item)  # each item should be unique in a layout
 
         for item in check_result.found_items:
             self.infos_view.rapport.layout.addWidget(
