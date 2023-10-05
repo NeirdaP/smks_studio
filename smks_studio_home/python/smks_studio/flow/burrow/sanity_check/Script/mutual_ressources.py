@@ -2,11 +2,8 @@ import enum
 
 try:
     import maya.cmds as cmds
-    import pymel.core as pm
-    import maya.OpenMaya as om
-    import maya.mel as mel
 except ImportError:
-    cmds = pm = om = mel = None
+    cmds = None
 
 
 class State(enum.Enum):
@@ -26,6 +23,7 @@ def make_log(result_dict):
     :rtype: SanityCheckResult
     """
     from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
+
     result_list = result_dict["list of result"]
 
     len_set = len(result_list)
@@ -38,6 +36,7 @@ def make_log(result_dict):
             len=len_set,
             s="s" if len_set > 1 else ""
         )
+
         return SanityCheckResult(result_dict["type of error"], message, result_list)
 
 
@@ -46,10 +45,12 @@ def display_dict(dictionary):
     Transform dict in str
     """
     result = ""
+
     for key in dictionary:
         paragraph = ">> " + str(key) + " :\n"
         paragraph = paragraph + display_list(dictionary[key])
         result = result + paragraph + "\n"
+
     return result
 
 
@@ -58,6 +59,7 @@ def display_list(list_of_items):
     Transform list in str
     """
     list_of_items = [str(item) for item in list_of_items]
+
     return " - " + "\n - ".join(list_of_items)
 
 
@@ -67,8 +69,10 @@ def list_camera():
     """
     result = []
     cameras = cmds.ls(type="camera")
+
     for cam in cameras:
         result.append(cam[:-5])
+
     return result
 
 
@@ -78,6 +82,7 @@ def list_root():
     """
     result = []
     cameras = list_camera()
+
     for items in cmds.ls(type='transform'):
         if cmds.listRelatives(items, parent=True) is None and items not in cameras:
             result.append(items)
@@ -98,9 +103,11 @@ def list_all_no_end_with_suffix(name_list, suffix):
     :return List: a list of all wrong element
     """
     result = []
+
     for name in name_list:
         if is_a_mesh(name) and name.endswith(suffix):
             result.append(name)
+
     return result
 
 

@@ -389,6 +389,88 @@
       "selection_tool": false,
       "mandatory": false,
       "initial_state": true
+    },
+    {
+      "name": "Frozen Transforms",
+      "tasks": ["Mod", "Rig", "Shading"],
+      "category": "Transform",
+      "parent": "",
+      "priority": 0,
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_transform.check_transform",
+        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_transform.freeze_transforms"
+      },
+      "description": "Check for any object with transforms.",
+      "set_name": "non_frozen_objects",
+      "input": "",
+      "selection_tool": false,
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
+      "name": "Frozen Vertices",
+      "tasks": ["Mod", "Rig", "Shading"],
+      "category": "Transform",
+      "parent": "",
+      "priority": 0,
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_transform.check_vertex_transforms",
+        "fix":""
+      },
+      "description": "Check for any vertex with transforms.",
+      "set_name": "non_frozen_vertices",
+      "input": "",
+      "selection_tool": false,
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
+      "name": "Pivot Point",
+      "tasks": ["Mod"],
+      "category": "Topology",
+      "parent": "Frozen Transforms",
+      "priority": 0,
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.pivot_point_fnc",
+        "fix":""
+      },
+      "description": "Check if the pivot point is in the world center.",
+      "set_name": "pivot_point",
+      "input": "",
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
+      "name": "Meshes History",
+      "tasks": ["Mod"],
+      "category": "Topology",
+      "parent": "",
+      "priority": 0,
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.meshes_history_fnc",
+        "fix":""
+      },
+      "description": "Check if meshes history are clean.",
+      "set_name": "meshes_history",
+      "input": "",
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
+      "name": "Ghost Shapes",
+      "tasks": ["Mod"],
+      "category": "Topology",
+      "parent": "",
+      "priority": 0,
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.ghost_shapes_fnc",
+        "fix":""
+      },
+      "description": "Check for shape nodes that doesn't have any connections.",
+      "set_name": "",
+      "input": "",
+      "mandatory": true,
+      "initial_state": true
     }
   ],
   "category": [
@@ -396,28 +478,35 @@
       "name": "Output",
       "tasks": ["Mod", "Rig", "Shading", "Facial"],
       "priority": 0,
-      "description": "",
+      "description": "Holds checks that manage the selection sets used to pass data from one task to another.",
       "input": ""
     },
     {
       "name": "Nomenclature",
       "tasks": ["Mod", "Rig", "Shading", "Facial"],
       "priority": 0,
-      "description": "",
+      "description": "Holds checks that manage the naming of objects within the current scene.",
       "input": ""
     },
     {
       "name": "Topology",
       "tasks": ["Mod", "Rig"],
       "priority": 0,
-      "description": "",
+      "description": "Holds checks that manage the topology elements of objects within the current scene.",
       "input": ""
     },
     {
       "name": "Rig",
       "tasks": ["Rig", "Shading"],
       "priority": 0,
-      "description": "",
+      "description": "Holds checks that manage the RIG related verifications.",
+      "input": ""
+    },
+    {
+      "name": "Transform",
+      "tasks": ["Mod","Rig", "Shading"],
+      "priority": 0,
+      "description": "Holds checks that manage the transforms components of objects within the current scene.",
       "input": ""
     }
   ]
