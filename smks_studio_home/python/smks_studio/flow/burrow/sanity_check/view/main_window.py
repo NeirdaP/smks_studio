@@ -201,13 +201,16 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.check_view.tree.hovered_item.setText(1, "caca")
 
     def update_checked_view(self):
+        current_item = self.check_view.tree.currentItem()
         for check_object in self.check_view.tree.checks_objects:
             if check_object.is_checked():
-                self.update_description_check(check_object.check)
+                if current_item == check_object.tree_widget:
+                    self.update_description_check(check_object.check)
 
         for category_object in self.check_view.tree.categories_objects:
             if category_object.is_check():
-                self.update_description_category(category_object.category)
+                if current_item == category_object.tree_widget:
+                    self.update_description_category(category_object.category)
 
     def update_current_item_view(self):
         current_item = self.check_view.tree.currentItem()
