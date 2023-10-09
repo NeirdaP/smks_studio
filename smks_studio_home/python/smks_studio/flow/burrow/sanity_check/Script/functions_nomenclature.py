@@ -79,30 +79,24 @@ def shape_names_fnc(set_list):
     set_output_name = set_list.mandatory_sets[0]
     obj_in_set = get_set_output_content(set_list).found_items
     result = []
-    from smks_studio.flow.burrow.sanity_check.Script.functions_topology \
-        import intermediate_shape_fnc
-    intermediate_shape_result = intermediate_shape_fnc(set_list)
-    if intermediate_shape_result.state is not State.VALID:
-        message = "Please, fix the 'Intermediate Shape' check before try again this check."
-        return SanityCheckResult(State.ERROR, message, [])
+
+    for obj in obj_in_set:
+        parent_name = obj.split("|")[-2]
+        shape_name = obj.split("|")[-1]
+
+        if set_list.task_name == "Rig" and ":" in parent_name:
+            break
+        if shape_name != "{}Shape".format(parent_name):
+            result.append(obj)
+
+    if not result:
+        message = "All shape names correspond to their parent transform in " \
+            "the set output '{}'.".format(set_output_name)
+        return SanityCheckResult(State.VALID, message, [])
     else:
-        for obj in obj_in_set:
-            parent_name = obj.split("|")[-2]
-            shape_name = obj.split("|")[-1]
-
-            if set_list.task_name == "Rig" and ":" in parent_name:
-                break
-            if shape_name != "{}Shape".format(parent_name):
-                result.append(obj)
-
-        if not result:
-            message = "All shape names correspond to their parent transform in " \
-                "the set output '{}'.".format(set_output_name)
-            return SanityCheckResult(State.VALID, message, [])
-        else:
-            message = "List of objects whose shape names does not match with their parent " \
-                "transform :\n"
-            return SanityCheckResult(State.BLOCKING, message, result)
+        message = "List of objects whose shape names does not match with their parent " \
+            "transform :\n"
+        return SanityCheckResult(State.BLOCKING, message, result)
 
 
 def fix_shape_names(result):

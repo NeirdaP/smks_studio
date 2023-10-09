@@ -68,11 +68,11 @@
       "name": "Shape Names",
       "tasks": ["Mod", "Rig"],
       "category": "Nomenclature",
-      "parent": "Intermediate Shapes",
+      "parent": "",
       "priority": 1,
       "functions": {
         "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.shape_names_fnc",
-        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.fix_shape_names"
+        "fix":""
       },
       "description": "Check that the shape names correspond to their parent transforms.\nE.g. Cube1 (transform) > Cube1Shape (shape)",
       "set_name": "shape_names",
@@ -146,7 +146,7 @@
     },
     {
       "name": "Intermediate Shapes",
-      "tasks": ["Mod", "Rig"],
+      "tasks": ["Mod"],
       "category": "Topology",
       "parent": "Homonyms",
       "priority": 0,
@@ -490,7 +490,7 @@
     },
     {
       "name": "Topology",
-      "tasks": ["Mod", "Rig"],
+      "tasks": ["Mod"],
       "priority": 0,
       "description": "Holds checks that manage the topology elements of objects within the current scene.",
       "input": ""
