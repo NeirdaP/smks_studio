@@ -620,7 +620,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         self._apply_hooks(WhenToExecuteChoice.PUBLISH, **kwargs)
 
     def unit_test(self):
-        local_job = self.initialize()
+        local_job = self.initialize(do_publish=True, do_validate=True)
         local_job.wait()
 
 
