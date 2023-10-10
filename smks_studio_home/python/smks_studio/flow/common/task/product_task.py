@@ -18,7 +18,6 @@ from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import Inputs
 from smks_studio.flow.supa_nexus.dpa.file.product import Products
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Works
-from smks_studio.utils.file import file_size
 from . import Task
 
 
@@ -498,11 +497,7 @@ class ProductTask(Task):
         return self.task_tracker.get_tracked_tasks()[0].get_prod_tracker_id()
 
     def unit_test(self):
-        work = self.get_default_work()
-        work.unit_test()
-        work_path = work.file_path()
-        if file_size(work_path) == 0:
-            raise RuntimeError("Work initialize goes wrong.")
+        self.get_default_work().unit_test()
 
 
 class ProductTypes(flow.values.MultiChoiceValue):

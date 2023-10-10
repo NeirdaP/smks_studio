@@ -32,6 +32,7 @@ from smks_studio.flow.common.jobs.local_job import PythonLocalJob, LocalJob, Sin
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.file.file import Versionable
 from smks_studio.flow.common.file.versioning import PublishAll
+from smks_studio.utils.file import file_size
 
 
 class AvailableWorkType(flow.values.ChoiceValue):
@@ -791,6 +792,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     def unit_test(self):
         local_job = self.initialize(do_publish=True, do_validate=True)
         local_job.wait()
+        if file_size(self.file_path()) == 0:
+            raise RuntimeError("Work initialize goes wrong.")
 
 
 class Work(BaseWork):
