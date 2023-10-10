@@ -1,6 +1,7 @@
 """
 Asset Module
 """
+import getpass
 import logging
 import os
 
@@ -32,7 +33,8 @@ from .ingest import IngestTask
 from .shading import BlenderShadingTask, MayaShadingTask, MayaRenderActor
 from .mod import ModTask
 from .role import AssetRoleValue
-from .rig import RigTask, FacialTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
+from .rig import RigTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
+from .facial import FacialTask
 from .groom import GroomAssetTask
 from .texturing import TexturingTask
 from ..casting import Casting
@@ -83,6 +85,8 @@ class AssetTasks(Tasks):
 
     def _filter_item(self, item_name, filters, extra_filters):
         if item_name.lower() == 'asset_status':
+            return None
+        if item_name.lower() == 'actorize':
             return None
         item = super(AssetTasks, self)._filter_item(item_name, filters, extra_filters)
         if item:
@@ -248,14 +252,14 @@ class Asset(EntityWithMontage):
     sources = flow.Child(AssetSourcesFolder)
     montage = flow.Child(AssetMontage).ui(hidden=True)
     casting = flow.Child(Casting).ui(show_filter=True)
-    tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=100, expanded=True)
+    tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=100, expanded=True)  # type: AssetTasks
 
     change_pack_action = flow.Child(ChangePack).ui(label="Change Pack")
     connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
-    open_mod = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
-    open_texturing = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
-    open_shading = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
-    open_rig = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True)
+    open_mod = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Mod")
+    open_texturing = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Texturing")
+    open_shading = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Shading")
+    open_rig = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Rig")
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenAssetProdTracker)
@@ -302,10 +306,10 @@ class Asset(EntityWithMontage):
         project = self.root().project()
         prod_tracker = self.root().project().production_tracker_client()
         asset_types = project.admin.asset_types
-        prod_tracker_task_types = {PropTask.TYPENAME: asset_types.prop.get(),
-                                   MattePaintingTask.TYPENAME: asset_types.matte_painting.get(),
-                                   CharTask.TYPENAME: asset_types.character.get(),
-                                   SetTask.TYPENAME: asset_types.set.get(),
+        prod_tracker_task_types = {
+            PropTask.TYPENAME: asset_types.prop.get(),
+            MattePaintingTask.TYPENAME: asset_types.matte_painting.get(),
+            CharTask.TYPENAME: asset_types.character.get(),
                                    CameraAsset.TYPENAME: asset_types.camera.get()}
 
         asset_type_name = self.TYPENAME
@@ -322,8 +326,17 @@ class Asset(EntityWithMontage):
 
         self.touch()
 
+    def get_task_of_type(self, task_type, create=False, strict=False):
+        """
+        :param type task_type:
+        :param bool create: create a task of this type if not exists
+        :param bool strict: if True, find exactly this type and not a subclass
+        :rtype: AssetProductTask
+        """
+        return super().get_task_of_type(task_type, create, strict)
+
     def get_child_relative_oid(self, relation):
-        task = ""
+        task = None  # type: None|AssetProductTask
         if relation is Asset.open_mod:
             task = self.get_task_of_type(task_type=ModTask)
         elif relation is Asset.open_texturing:
@@ -339,7 +352,7 @@ class Asset(EntityWithMontage):
         relative = None
         try:
             if task.default_work():
-                relative = task.default_work().edit
+                relative = task.open_work
             else:
                 pass
                 # Todo :Add work
@@ -362,6 +375,10 @@ class Asset(EntityWithMontage):
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
         return "{}{}".format(self.name(), MayaAlembicBaked.SET_SUFFIX)
 
+    def get_mod_facial_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembicFacial
+        return "{}{}".format(self.name(), MayaModAlembicFacial.SET_SUFFIX)
+
     def get_gpu_controller_set_name(self):
         from smks_studio.flow.burrow.project.asset.rig import MayaGPUActor
         return "{}{}".format(self.name(), MayaGPUActor.CONTROLLER_SET_SUFFIX)
@@ -378,7 +395,7 @@ class Asset(EntityWithMontage):
         return "{}{}".format(self.name(), MayaSmoothedModFBX.SET_SUFFIX)
 
     def get_posing_output_set_name(self):
-        from smks_studio.flow.burrow.project.asset.rig import MayaPosingOutputAlembic
+        from .shared import MayaPosingOutputAlembic
         return "{}{}".format(self.name(), MayaPosingOutputAlembic.SET_SUFFIX)
 
     def get_additional_output_set_name(self):
@@ -437,8 +454,18 @@ class Asset(EntityWithMontage):
             else:
                 self._prod_tracker_id.set(task_id)
         super(Asset, self).update_from_prod_tracker()
+        self.clean_tasks()
+
+    def clean_tasks(self):
         self.reset_tasks_types()
         self.tasks.reset_task_order()
+        for name in self.tasks.mapped_names():
+            if name == "Actorize":
+                continue
+
+            type = self.tasks.get_mapped_type(name)
+            if type is AssetProductTask or not issubclass(type, AssetProductTask):
+                self.tasks.remove(name)
 
     def update_casting_from_prod_tracker(self):
         from smks_studio.flow.common.prod_trackers import InvalidIDError
@@ -592,28 +619,28 @@ class SetTask(Asset):
     LONG_TYPE = 'Sets'
 
     TYPENAME = ASSET_TYPE
-
-    def casting_modified(self, items, type):
-        refs = self._mng.refs()
-        session = self.root().session()
-        to_remove = []
-        logger = logging.getLogger("kabaret.smks_studio.casting")
-        for oid in refs:
-            try:
-                parent_oid = session.cmds.Flow.get_parent_oid(oid)
-            except:
-                to_remove.append(oid)
-            else:
-                i = 0
-                while i < 3:
-                    try:
-                        session.cmds.Flow.call(parent_oid, "sub_casting_modified", [items, type], dict())
-                    except Exception as e:
-                        logger.debug("Cannot update %s %s" % (oid, e))
-                        parent_oid = session.cmds.Flow.get_parent_oid(parent_oid)
-                        i += 1
-                    else:
-                        break
+#
+#     def casting_modified(self, items, type):
+#         refs = self._mng.refs()
+#         session = self.root().session()
+#         to_remove = []
+#         logger = logging.getLogger("kabaret.smks_studio.casting")
+#         for oid in refs:
+#             try:
+#                 parent_oid = session.cmds.Flow.get_parent_oid(oid)
+#             except:
+#                 to_remove.append(oid)
+#             else:
+#                 i = 0
+#                 while i < 3:
+#                     try:
+#                         session.cmds.Flow.call(parent_oid, "sub_casting_modified", [items, type], dict())
+#                     except Exception as e:
+#                         logger.debug("Cannot update %s %s" % (oid, e))
+#                         parent_oid = session.cmds.Flow.get_parent_oid(parent_oid)
+#                         i += 1
+#                     else:
+#                         break
 
 
 class CameraAsset(Asset):
@@ -658,6 +685,7 @@ class GlobalSettings(SmksObject):
 
 class AssetsSettings(Settings):
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
+    display_limits = flow.Param(30)
 
     def set_settings(self, settings):
         super(AssetsSettings, self).set_settings(settings)
@@ -688,12 +716,14 @@ class SyncFromProdTracker(ProdTrackerAction):
     """
     Synchronize all the asset from the production tracker
     """
-    _assets = flow.Parent()
+    _assets = flow.Parent()  # type: Assets
     _running = flow.Param()
     only_missing = flow.BoolParam(True)
 
+    USER_RESTRICTION = UserType.SUP
     DEFAULT_MESSAGE = "Synchronize from production tracker:"
     OK = "Synchronize"
+    FORCE = "Force Synchro"
 
     PROD_TRACKER_ASSET_TYPES = {
         "Library": LibraryTask,
@@ -702,8 +732,6 @@ class SyncFromProdTracker(ProdTrackerAction):
         "FX Assets": FXAssetTask,
         "Chars": CharTask,
         "Characters": CharTask,
-        "Sets": SetTask,
-        "Environment": SetTask,
         "Cams": CameraAsset,
     }
 
@@ -713,64 +741,41 @@ class SyncFromProdTracker(ProdTrackerAction):
 
     def get_buttons(self):
         if self._running.get():
-            self.message.set("Synchronizing is currently running by %s" % self._running.get())
-            return [self.CANCEL]
+            self.set_warning_message("Synchronizing is currently running by %s" % self._running.get())
+            return [self.CANCEL, self.FORCE]
         return super(SyncFromProdTracker, self).get_buttons()
 
-    def synchronize_from_prod_tracker(self, prod_tracker_assets, only_missing=True):
+    def synchronize_from_prod_tracker(self):
         import time
 
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.prod_tracker')
-        # self._running.set(getpass.getuser())
+        self._running.set(getpass.getuser())
+
+        prod_tracker_assets = prod_tracker.get_assets()
 
         max = float(len(prod_tracker_assets))
         for i, asset in enumerate(prod_tracker_assets):
+            if i % 20 == 0:
+                self._assets.touch()
+                time.sleep(1)
+
             name = asset['name']
             logger.info("Synchronizing from prod tracker %r \nprogress:%s" % (name, 100 * (i + 1) / max))
             try:
                 if not self._assets.has_mapped_name(name):
-                    asset_object = self._assets.add(name, self.PROD_TRACKER_ASSET_TYPES[asset["type"]])
-                else:
-                    if only_missing:
-                        continue
-                    self._assets.change_type(name, self.PROD_TRACKER_ASSET_TYPES[asset["type"]])
-                    asset_object = self._assets.get_mapped(name)
+                    continue
 
+                asset_object = self._assets.get_mapped(name)
                 asset_object._prod_tracker_id.set(asset['id'])
-                if asset['data']:
-                    if 'source_name' in asset['data']:
-                        asset_object.source_name.set(asset['data']['source_name'])
-                tasks = prod_tracker.get_asset_tasks(asset)
 
-                for task in tasks:
-                    task_name = task['type']['name']
-                    if not asset_object.tasks.has_mapped_name(task_name):
-                        task_object = asset_object.tasks.add(task_name,
-                                                             Asset.TASK_TYPES.get(task_name, AssetProductTask))
-                    else:
-                        asset_object.tasks.change_type(task_name, Asset.TASK_TYPES.get(task_name, AssetProductTask))
-                        task_object = asset_object.tasks.get_mapped(task_name)
-                    task_object._prod_tracker_id.set(task['id'])
-                    asset_object.tasks.set_mapped_score(task_name, task['type']['priority'])
-                    # asset_object.tasks.set_mapped_score(task_name, task['type']['priority'])
-
-                    task_object.assigned.update_from_prod_tracker()
-                    task_object.status.set(prod_tracker.get_tracked_task(task))
-                    if task_object.assigned.get():
-                        task_object.assigned.get().touch()
-
-                if i % 20 == 0:
-                    self._assets.touch()
-                    time.sleep(1)
-                time.sleep(0.05)
-                asset_object.status.update_from_prod_tracker()
+                asset_object.update_from_prod_tracker()
                 asset_object.assigned.update_from_prod_tracker()
             except Exception as err:
                 logger.warning("Cannot synchronize %s: %s" % (name, err))
 
-        # for asset in self._assets.mapped_items():
-        #    asset.update_casting_from_prod_tracker()
+        for asset in self._assets.mapped_items():
+            asset.clean_tasks()
 
         logger.info("Synchronizing Ended !")
 
@@ -783,11 +788,9 @@ class SyncFromProdTracker(ProdTrackerAction):
         if button is self.CANCEL:
             return
 
-        prod_tracker = self.root().project().production_tracker_client()
-        prod_tracker_assets = prod_tracker.get_assets()
-
-        self._sync_process = threading.Thread(target=self.synchronize,
-                                              args=[prod_tracker_assets, self.only_missing.get()])
+        self._sync_process = threading.Thread(
+            target=self.synchronize_from_prod_tracker,
+        )
         self._sync_process.start()
 
     def _fill_ui(self, ui):
@@ -821,8 +824,6 @@ class IngestAssets(SmksAction):
             source_folder = os.path.join(root_folder, PropTask.LONG_TYPE + 'S', name)
             if not os.path.exists(source_folder):
                 source_folder = os.path.join(root_folder, CharTask.LONG_TYPE + 'S', name)
-                if not os.path.exists(source_folder):
-                    source_folder = os.path.join(root_folder, SetTask.LONG_TYPE + 'S', name)
         else:
             source_folder = os.path.join(root_folder, asset.LONG_TYPE + 'S', name)
         return source_folder
@@ -887,15 +888,13 @@ class Assets(Tasks):
     ICON = 'bank'
     TYPENAME = "Bank Production"
 
-    settings = flow.Child(AssetsSettings)
+    settings = flow.Child(AssetsSettings)  # type: AssetsSettings
     default_cam = SmksConnection(CameraAsset)
-
-    display_limits = flow.Param(30)
 
     # ingest = flow.Child(IngestAssets)
     add_task = flow.Child(AddAsset).ui(label="Add Asset")
     edit_settings = flow.Child(GoToSettings)
-    _sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(label="Synchronize From Prod Tracker")
+    sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(label="Synchronize From Prod Tracker")
 
     _prod_tracker_id = flow.Param()
 
@@ -941,7 +940,6 @@ class Assets(Tasks):
             PropTask.TYPENAME: PropTask,
             MattePaintingTask.TYPENAME: MattePaintingTask,
             CharTask.TYPENAME: CharTask,
-            SetTask.TYPENAME: SetTask,
             CameraAsset.TYPENAME: CameraAsset,
         }
 
@@ -980,7 +978,7 @@ class Assets(Tasks):
         except AttributeError:
             return
         if not ui.get('page_size'):
-            ui["page_size"] = self.display_limits.get()
+            ui["page_size"] = self.settings.display_limits.get()
         #   Was useful to expend the map for specific UserType
         # if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST):
         #    ui['expanded'] = True

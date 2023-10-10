@@ -1,22 +1,29 @@
-# """
-#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-# """
+"""
+This module give several functions to manipulate Nuke scene.
+"""
 import os
 
 import logging
 import nuke
+
 logger = None
 
 
-def get_nuke():
-    return nuke
-
-
 def get_node(node_name):
+    """
+    get node from name
+    :param str node_name:
+    :return: nuke.Node
+    """
     return nuke.toNode(node_name)
 
 
 def all_nodes(node_type='*'):
+    """
+    get all nodes of the given type, by default it seek all nodes
+    :param str node_type: type wildcard
+    :return: list[nuke.Node]
+    """
     return nuke.allNodes(node_type)
 
 
@@ -83,6 +90,7 @@ def import_file(scene_path, namespace='', messager=None):
     nuke.nodePaste(scene_path)
     return nuke.selectedNodes()
 
+
 def get_inputs(node):
     """
     Get all the inputs nodes
@@ -96,18 +104,20 @@ def get_inputs(node):
         input_list[i] = node.input(i).name()
     return input_list
 
+
 def replace_node(old_node, new_node, messager=None):
     """
-    This function will replace an existing nuke node by an other given one.
-    /!\ The "new_node" will keep his current input so the order of inputs can change compare  to the "old_node" /!\
+    This function will replace an existing nuke node by another given one.
+    /!\\ The "new_node" will keep his current input so the order of inputs
+    can change compare  to the "old_node" /!\\
     :param old_node: Nuke node that will be replaced
     :param new_node: Nuke node that will replace the old one
-    :param keep_old_input: If false the new_node will loose all his original input (but
     :return: The new_node object
     """
     # Check if they are in the same class
     if not old_node.Class() == new_node.Class():
-        messager("You're trying to replace a node %s by a node %s be carefull" % (old_node.Class(), new_node.Class()))
+        messager("You're trying to replace a node %s by a node %s be carefull" % (
+            old_node.Class(), new_node.Class()))
     else:
         inputs_already_here = get_inputs(new_node)
         if inputs_already_here:
@@ -121,15 +131,16 @@ def replace_node(old_node, new_node, messager=None):
     return new_node
 
 
-def import_template(template_path, shot=None, sequence=None, film=None, namespace='', messager=None):
+def import_template(template_path, shot=None, sequence=None, film=None, namespace='',
+                    messager=None):
     """
     This function will import a Nuke template inside the current scene.	if param shot,sequence and film are given,
     it will try to replace all read node by similar files in the project.
     :param template_path: Path of the Nuke template script scene
-	:param shot: current Kabaret shot
-	:param sequence: current Kabaret sequence
-	:param film: current Kabaret film
-	:param namespace:
+    :param shot: current Kabaret shot
+    :param sequence: current Kabaret sequence
+    :param film: current Kabaret film
+    :param namespace:
     :param messager:
     :return: The selected nodes
     """
@@ -151,7 +162,8 @@ def import_template(template_path, shot=None, sequence=None, film=None, namespac
         # Replace exr in read node by exr of the current shot
         first_frame = shot.montage.first.get()
 
-        all_reads = [x for x in nuke.allNodes() if x.Class() == "Read"]  # Maybe add recurseGroups=True option later
+        all_reads = [x for x in nuke.allNodes() if
+                     x.Class() == "Read"]  # Maybe add recurseGroups=True option later
         for read in all_reads:
             old_path = read['file'].value()
             # Warning : this part of the code can be broke if the nomenclature change too much

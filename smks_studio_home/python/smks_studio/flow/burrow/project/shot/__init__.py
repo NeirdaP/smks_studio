@@ -982,7 +982,7 @@ class Shot(EntityWithMontage):
             try:
                 task.connect_to_prod_tracker()
             except NotImplementedError as e:
-                self.logger.warning("Cannot connect {} to prod tracker: {}".format(task.name(), str(e)))
+                self.logger.debug("Cannot connect {} to prod tracker: {}".format(task.name(), str(e)))
 
         self.touch()
 
@@ -1564,15 +1564,12 @@ class MakeAnimaDelivery(CopyAssetsAction):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
         from ..asset import MayaAnimActor
-        from smks_studio.flow.burrow.project.asset import SetTask
 
         # get all pertinent files from task
         for input in task.inputs.mapped_items():
             if isinstance(input, AssetActorInput):
                 # if the input is an actor, get all actors types
                 asset = input.asset.get()
-                if not asset or isinstance(asset, SetTask):
-                    continue
                 asset_dependencies.add(asset)
 
                 # add sub_tasks
@@ -1620,7 +1617,6 @@ class MakeAnimaDelivery(CopyAssetsAction):
     def _add_anim_task(self, task, to_copy, asset_dependencies, copy_outputs=False):
         import logging
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.project.asset import SetTask
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask, MayaActor
         from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
@@ -1635,7 +1631,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
                     continue
                 # if the input is an actor, get all actors types
                 asset = input.asset.get()
-                if not asset or isinstance(asset, SetTask):
+                if not asset:
                     continue
                 if asset in asset_dependencies:
                     continue

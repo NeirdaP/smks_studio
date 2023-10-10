@@ -12,8 +12,8 @@ class HoudiniEnvironment(Environment):
     """
     _environments = flow.Parent(2)
 
-    DEFAULT_VERSION = "17.5.460"
-    DEFAULT_INSTALL_PATH = r"C:\software\SideEffectsSoftware\houdini\17.5.460"
+    DEFAULT_VERSION = "19.5.569"
+    DEFAULT_INSTALL_PATH = r"C:\software\SideEffectsSoftware\houdini\19.5.569"
 
     version = flow.Param("", value_type=Environment.version.related_type).watched()
     smks_core_path = CustomizableParam(None)
@@ -22,7 +22,7 @@ class HoudiniEnvironment(Environment):
         super(HoudiniEnvironment, self).__init__(parent, name)
 
     def install_folder_name(self):
-        return "SideEffectsSoftware/houdini"
+        return ["SideEffectsSoftware/houdini", "Side Effects Software/Houdini"]
 
     def executable_name(self):
         return 'houdinifx.exe'
@@ -42,6 +42,9 @@ class HoudiniEnvironment(Environment):
         # (which is launched by houdini at startup)
 
         self._env["HOUDINI_PATH"] = self._env.get("HOUDINI_PATH", "&") + ";" + startup_script_path
+
+        # abc reading error: https://www.sidefx.com/forum/topic/44539/#post-199658
+        self._env["HOUDINI_ACCESS_METHOD"] = "2"
         # Add kabaret context python panel path so houdini can find it
         self._env["HOUDINI_PYTHON_PANEL_PATH"] = self._env.get("HOUDINI_PYTHON_PANEL_PATH", "&") + ";" \
             + python_panel_path

@@ -149,16 +149,10 @@ class BlenderShadingTask(AssetDispatcherTask):
     TASK_SHORT_TYPE = "SHD"
 
     def __init__(self, parent, name):
-        from . import SetTask
-
         super(BlenderShadingTask, self).__init__(parent, name)
 
         if not len(self.works.mapped_names()):
             self.works.add('', BlenderShadingWork)
-
-        if isinstance(self._asset, SetTask):
-            self.get_product_of_type(BlenderSceneDescription, create=True)
-            return
 
         if len(self.outputs.mapped_names()) < 2:
             self.get_product_of_type(self.get_default_product_type(), create=True)
@@ -185,11 +179,7 @@ class BlenderShadingTask(AssetDispatcherTask):
         return globals()["{}ShadingWork".format(main_dcc.capitalize())]
 
     def get_default_product_type(self):
-        from . import SetTask
-        if isinstance(self._asset, SetTask):
-            return BlenderSceneDescription
-        else:
-            return ShadingBlenderProduct
+        return ShadingBlenderProduct
 
     def available_product_types(self):
         return [BlenderFBXforSubstance, BlenderModellingFBX, BlenderShadingRenderProduct,
@@ -201,7 +191,6 @@ class BlenderShadingTask(AssetDispatcherTask):
 
     def on_validate(self, validated):
         import threading
-        from . import SetTask
         from .actors import (
             ActorizationTask,
             BlenderActorRenderHI,
@@ -213,29 +202,22 @@ class BlenderShadingTask(AssetDispatcherTask):
         )
 
         super(BlenderShadingTask, self).on_validate(validated)
-        if isinstance(self._asset, SetTask):
-            if isinstance(validated, BlenderShadingWork):
-                self.ensure_product_from_work(validated, BlenderSceneDescription, wait_timeout=2)
-            if isinstance(validated, BlenderSceneDescription):
-                actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-                actor_task.ensure_product_from_work(validated, SceneDescriptionActor, wait_timeout=2)
-        else:
-            if isinstance(validated, BlenderShadingWork):
-                thread = threading.Thread(target=self._create_shading_outputs, args=[validated])
-                thread.start()
-            elif isinstance(validated, ShadingBlenderProduct):
-                self.ensure_product_from_work(validated, BlenderAssetDescription)
-                actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-                actor_task.add_actors([BlenderActorRenderHI,
-                                       BlenderActorRenderLO,
-                                       BlenderActorRenderMDLO,
-                                       BlenderActorRenderMDHI,
-                                       BlenderActorRenderMD])
-            """ # We don't use the modeling of Blender anymore but maybe it will be used with futur template
-            elif isinstance(validated, BlenderModellingFBX):
-                actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-                actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
-            """
+        if isinstance(validated, BlenderShadingWork):
+            thread = threading.Thread(target=self._create_shading_outputs, args=[validated])
+            thread.start()
+        elif isinstance(validated, ShadingBlenderProduct):
+            self.ensure_product_from_work(validated, BlenderAssetDescription)
+            actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
+            actor_task.add_actors([BlenderActorRenderHI,
+                                   BlenderActorRenderLO,
+                                   BlenderActorRenderMDLO,
+                                   BlenderActorRenderMDHI,
+                                   BlenderActorRenderMD])
+        """ # We don't use the modeling of Blender anymore but maybe it will be used with futur template
+        elif isinstance(validated, BlenderModellingFBX):
+            actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
+            actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
+        """
         self.works.touch()
 
     def get_output_basename(self, job):
@@ -274,12 +256,12 @@ class MayaRenderActor(MayaActor):
 
         super(MayaRenderActor, self).post_configure_scene(job, worker)
         # Convert all textures to tx
-        try:
-            lib.updateAllTx(force=True)
-        except Exception as e:
-            import traceback
-            traceback.print_exc()
-            worker.warning("Updating all Tx failed: {}".format(e))
+        # try:
+        #     lib.updateAllTx(force=True)
+        # except Exception as e:
+        #     import traceback
+        #     traceback.print_exc()
+        #     worker.warning("Updating all Tx failed: {}".format(e))
         # disable it, it does not change the colorspace and arnold will fix
         # the auto generate normally
         # self.change_textures_to_tx()

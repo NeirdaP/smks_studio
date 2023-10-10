@@ -181,6 +181,7 @@ def install_standalone_python_environment(gui=True):
         break
 
 
+
 def install_maya_python_environment():
     """
     load virtual envs to run smks_studio in maya
@@ -197,6 +198,33 @@ def install_maya_python_environment():
         sys.modules["typing"] = typing27
     python_dir = get_effective_python_dir()
     remove_existing_site_packages(["maya", "autodesk"])
+
+    try:
+        install_environment(python_dir, CORE_ENV)
+    except RuntimeError as e:
+        try:
+            install_environment(python_dir, NO_QT_ENV)
+        except RuntimeError:
+            big_print("WARNING:", e)
+
+
+def install_nuke_python_environment():
+    """
+    load virtual envs to run smks_studio in nuke
+    it loads packages without PySide cause nuke already bring its Qt
+    """
+    try:
+        import shiboken2
+        import shibokensupport.typing27 as typing27
+    except ImportError:
+        typing27 = None
+    else:
+        # if shiboken is available use it as typing module to avoid two
+        # typing modules which involve troubles
+        sys.modules["typing"] = typing27
+    python_dir = get_effective_python_dir()
+
+    remove_existing_site_packages(["nuke", "thefoundry"])
 
     try:
         install_environment(python_dir, CORE_ENV)

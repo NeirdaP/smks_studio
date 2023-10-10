@@ -1,8 +1,11 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import os
 
 from kabaret import flow
+
+from smks_kabaret.flow import SmksAction
 from smks_studio.flow.burrow.project.asset.turn.turn import CreateTurnAction
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.common.action.maya_client_actions import (
@@ -10,11 +13,40 @@ from smks_studio.flow.common.action.maya_client_actions import (
     RemoveFromPosingOutputAction, RemoveFromAdditionalOutput,
     AddToBakeOutputAction, RemoveFromBakeOutputAction,
     AddToGPUControllerOutputAction, RemoveFromGPUControllerOutputAction,
-    MayaWorkContext, SanityChecksRigAction, ShapeRenamer, SanityChecksAction
+    MayaWorkContext, ShapeRenamer, SanityChecksAction,
+    CreateTexturePreviewAction
 )
 
 
+class ImportFacial(SmksAction):
+    _scene = flow.Parent(2)
+
+    def run(self, button):
+        import logging
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.burrow.project.asset.facial import MayaFacialWork
+        from smks_studio.flow.burrow.project.asset.facial import FacialTask
+        facial = self._scene.asset.get_task_of_type(FacialTask, create = False)
+        if not facial:
+            logging.getLogger('kabaret.smks_studio.maya').error("Facial Task not initialised")
+            return
+
+        facial_work = facial.get_work_of_type(MayaFacialWork, create = False)
+        if not facial_work:
+            logging.getLogger('kabaret.smks_studio.maya').error("Facial Work not initialised")
+            return
+
+        filepath = facial_work.get_direct_read_path()
+        if not cmds.namespace(exists = ":" + os.path.splitext(os.path.basename(filepath))[0].replace(".", "_")):
+            utils.add_reference(facial_work.get_direct_read_path(), 'facial')
+
+
+
 class MayaRigContext(MayaWorkContext):
+
+    with flow.group("Inputs"):
+        import_facial = flow.Child(ImportFacial)
 
     with flow.group("Output"):
         add_to_bake_output = flow.Child(AddToBakeOutputAction)
@@ -34,7 +66,8 @@ class MayaRigContext(MayaWorkContext):
         create_turn = flow.Child(CreateTurnAction)
 
     with flow.group("Tools"):
-        sanity_checks_rig = flow.Child(SanityChecksRigAction)
+        # sanity_checks_rig = flow.Child(SanityChecksRigAction)
+        create_texture_previews = flow.Child(CreateTexturePreviewAction)
         shape_renamer = flow.Child(ShapeRenamer)
 
 
@@ -86,20 +119,6 @@ class MayaRigWork(MayaWork):
         group = ("rig_root_grp", "msh_grp")
         return maya_utils.make_transforms("|".join(group))
 
-    def get_sanity_check(self):
-        """
-        List of all sanity check for Rig
-        """
-        return ["Sets Output",
-                "Sets Output Content",
-                "Bake Output Content",
-                "Root Group",
-                "Homonyms",
-                # "Hierarchy",
-                # "Controllers",
-                "Rotate Order",
-                "Reference Mod"]
-
     def mandatory_sets(self):
         """
         Return mandatory set name for Rig
@@ -114,4 +133,10 @@ class MayaRigWork(MayaWork):
 
     def root_group(self):
         return "rig_root_grp"
+
+    def posing_sets(self):
+        return [self.asset.get_posing_output_set_name()]
+
+    def get_gpu_controller_set(self):
+        return self.asset.get_gpu_controller_set_name()
 

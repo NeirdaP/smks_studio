@@ -24,9 +24,6 @@ from kabaret.flow_button_pages import button_home
 from kabaret.flow_button_pages.button_home import HomeSettings
 from six import text_type as unicode
 
-from smks_studio.flow.common.dispatcher.submit import WidthValue, FrameRateValue, HeightValue
-from smks_studio.flow.common.settings.image import ImageSettings
-from smks_studio.gui.progress_bar import SmksProgressBar
 from .user import Users, User
 
 
@@ -178,7 +175,7 @@ class Find_User(Cmd):
     def _execute(self):
         user = self.actor().find_user(*self._args, **self._kwargs)
         if not user:
-            return dict()
+            return None
         return user.info()
 
 
@@ -435,7 +432,7 @@ class UsersRoot(Root):
         """
         if login:
             try:
-                return self.users.get_mapped(login)
+                return self.users.get_mapped(login.replace(".", "_"))
             except flow.MappedNameError:
                 pass
         for user in self.users.mapped_items():
@@ -567,11 +564,11 @@ class CreateBurrowProjectAction(CreateProjectAction):
     _parent = flow.Parent()
     _action = flow.Parent(2)
 
-    project_type = flow.Param('smks_studio.flow.burrow.project.BurrowProject').ui(
+    project_type = flow.SessionParam('smks_studio.flow.burrow.project.BurrowProject').ui(
         editable=False,
         tooltip="The Project type, it define the workflow and the relations hierarchy"
     )
-    projects_store = flow.Param("M:/KABARET_PROJECTS").ui(
+    projects_store = flow.SessionParam("M:/KABARET_PROJECTS").ui(
         tooltip="The root folder where projects are stored"
     )
     initialize_project = flow.BoolParam(True).ui(
@@ -583,23 +580,23 @@ class CreateBurrowProjectAction(CreateProjectAction):
                 "from the \"Template3D\" project"
     )
 
-    maya_version = flow.Param("2022").ui(
+    maya_version = flow.SessionParam("2022").ui(
         tooltip="Define the Maya version"
     )
 
-    nuke_version = flow.Param("13.2").ui(
+    nuke_version = flow.SessionParam("13.2v1").ui(
         tooltip="Define the Nuke version"
     )
 
-    width = flow.Param("1920").ui(
+    width = flow.SessionParam("1920").ui(
         tooltip="Film resolution by default"
     )
 
-    height = flow.Param("1080").ui(
+    height = flow.SessionParam("1080").ui(
         tooltip="Film resolution by default"
     )
 
-    frame_rate = flow.Param("25").ui(
+    frame_rate = flow.SessionParam("25").ui(
         tooltip="Film fps by default"
     )
 
@@ -1029,12 +1026,20 @@ class SmksFlow(Flow):
             'ProjectSettings', project_name, current_settings
         )
 
-    def remove_project(self, project_name):
+    def remove_project(self, project_name, clean_db=False):
         """
         remove the project from projects list from the redis database
         """
         if not self.has_project(project_name):
             raise ValueError("There is no project named \"%r\"" % project_name)
+
+        if clean_db:
+            project = self.get_project_root(project_name, reload_first=False).project()
+            try:
+                project._destroy()
+            except AttributeError:
+                import traceback
+                traceback.print_exc()
 
         self._project_list_value_store.del_hash_key(
             'ProjectsType', project_name

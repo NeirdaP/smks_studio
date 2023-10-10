@@ -8,7 +8,7 @@ import tempfile
 
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
-from smks_studio.utils.file import IMG_EXTS, find_frame_file, compute_frame_path
+from smks_studio.utils.file import IMG_EXTS, find_frame_file, compute_frame_path, get_frame_id
 
 LOGGER = logging.getLogger("kabaret.smks_studio.image")
 
@@ -29,7 +29,7 @@ class InputSpaceChoice(flow.values.ChoiceValue):
 
     @classmethod
     def default(cls):
-        return "Utility - sRGB - Texture"
+        return "Output - sRGB"
 
     @classmethod
     def default_for_exr(cls):
@@ -62,6 +62,9 @@ class InputSpaceChoice(flow.values.ChoiceValue):
             "Utility - XYZ - D60",
             "Utility - sRGB - Texture",
             "Utility - Raw",
+            "Output - Rec.2020",
+            "Output - Rec.709",
+            "Output - sRGB",
         ]
 
 
@@ -222,13 +225,21 @@ class ImageConverter(object):
         """
         Call ocioconvert to change the colorspace of given file
         This method assumes that destination folder exists
+
+        if input_space is empty, it will try to detect the colorspace automatically
+
+        raise ValueError if the input_space and the output_space are the same
+
         :param source_file:
         :param destination_file:
-        :param str input_space: OCIO config name, can be empty, then it will be detected and returned
+        :param str input_space: OCIO config name, can be empty, then it will be detected 
+        and returned
         :param str output_space: OCIO config name
         :param str layer: TODO: extract specific layer
         :param None|tuple[int, int] frames:
         :param dict environ:
+
+        :raises: RuntimeError, ValueError
         """
         tmp_img = ""
         if not environ:
@@ -257,6 +268,9 @@ class ImageConverter(object):
                 )
         elif input_space.endswith("RGB") and "-" not in input_space:
             input_space = InputSpaceChoice.default()
+
+        if input_space == output_space:
+            raise ValueError("Input color space is the same than Output")
 
         source_args = []
         print("FRAMES", frames)

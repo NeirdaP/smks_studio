@@ -14,7 +14,7 @@ class AddAfterEffectsEnvironment(flow.Action):
 
     _environments = flow.Parent()
     environment_name = flow.SessionParam("")
-    after_effects_version = flow.SessionParam("CC 2019")
+    after_effects_version = flow.SessionParam("").ui(hidden=True)
 
     CANCEL, OK = "Cancel", "Create"
 
@@ -65,7 +65,7 @@ class PhotoshopEnvironments(EditorEnvironments):
 
 
 class AdobeEnvironment(Environment):
-    DEFAULT_VERSION = "2020"
+    DEFAULT_VERSION = ""
     _EXE = ""
     _LONG_NAME = "*"
 

@@ -330,6 +330,7 @@ def error_warning(message='', raiseError=False):
 def create_asset_group(asset_name):
     """
     We create the asset group which will be the export root, and name it with the getAssetNameFromPath() value
+
     the error raised if the group is already created does not break, simple warning.
     """
     assetName = asset_name

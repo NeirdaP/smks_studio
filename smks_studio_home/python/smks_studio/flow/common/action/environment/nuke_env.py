@@ -6,6 +6,7 @@ import os
 
 import fnmatch
 import os
+import shutil
 
 from kabaret import flow
 
@@ -83,6 +84,12 @@ class CustomLicenceServers(SmksMap):
 
 class NukeEnvironment(Environment):
     DEFAULT_VERSION = "13.1v3"
+    LICENCE_FOLDERS = [
+        "~/FoundryLicensing",
+        r"C:\ProgramData\The Foundry\RLM",
+        r"C:\Program Files\The Foundry\RLM",
+        r"C:\Program Files (x86)\The Foundry\RLM"
+    ]
 
     use_local_tools = flow.BoolParam(True).ui(
         tooltip="This option will use tools from the repo https://gitlab.com/smks/nuke_tools \n "
@@ -91,8 +98,8 @@ class NukeEnvironment(Environment):
     td_tools_script_path = CustomizableParam("T:/TOOLZ/SCRIPT/_NUKE")
     additionnal_python_path = CustomizableParam([])
     project_tools_path = flow.Computed()
-    license_server = flow.Param('4101@supafarm01')
-    neat_license_server = flow.Param('25053@supafarm01')
+    license_server = flow.Param('4101@supafarm01.supamonks.lan')
+    neat_license_server = flow.Param('25053@supafarm01.supamonks.lan')
     rsmb_license_server = flow.Param('supafarm01')
     customs_servers = flow.Child(CustomLicenceServers)
     user_away_path = flow.Computed()
@@ -117,7 +124,7 @@ class NukeEnvironment(Environment):
             self.td_tools_script_path.set("T:/TOOLZ/SCRIPT/_NUKE")
 
     def install_folder_name(self):
-        return "TheFoundry/Nuke"
+        return ["TheFoundry/Nuke", "Nuke"]
 
     def executable_name(self):
         version = str(self.version.get())
@@ -143,6 +150,8 @@ class NukeEnvironment(Environment):
         self._env['PYTHONPATH'] = str(';'.join(PYTHONPATH))
 
     def _setup_licences_variables(self, params, for_rendering):
+        for folder in self.LICENCE_FOLDERS:
+            shutil.rmtree(os.path.expanduser(folder), ignore_errors=True)
         self._env['foundry_LICENSE'] = params.license_server.get()
         if True or for_rendering:
             server = params.neat_license_server.get()
@@ -195,9 +204,15 @@ class NukeEnvironment(Environment):
                 "Cannot find local tools and plugins !"
             )
         else:
-            self._env["OFX_PLUGIN_PATH"] = os.path.join(
+            plugin_dir = os.path.join(
                 os.path.dirname(third_party.nuke_tools.__file__), "nuke", "OFX"
             )
+            print("Install OFX Plugins: {}".format(plugin_dir))
+            if os.path.isdir(plugin_dir):
+                self.logger.debug(os.listdir(plugin_dir))
+                self._env["OFX_PLUGIN_PATH"] = plugin_dir
+            else:
+                self.logger.warning("Cannot find OFX Plugins dir !")
 
     def setup(self, context, for_rendering):
         self.setup_python_path()
@@ -207,7 +222,6 @@ class NukeEnvironment(Environment):
 
         # This is to let the TD install their shit. (see smks_studio.flow.common.dcc_scripts.nuke.startup.generic_init())
         self._env['SUPA_TOOLS_ROOT'] = self.td_tools_script_path.get()
-        self.log_env()
         super(NukeEnvironment, self).setup(context, for_rendering)
 
     def empty_file_content(self, filename):
@@ -262,9 +276,6 @@ class MariEnvironment(Environment):
 
     def setup(self, context, for_rendering):
         self.setup_python_path()
-
-        # This is to let the TD install their shit. (see smks_studio.flow.common.dcc_scripts.nuke.startup.generic_init())
-        self.log_env()
         super(MariEnvironment, self).setup(context, for_rendering)
 
     def empty_file_content(self, filename):

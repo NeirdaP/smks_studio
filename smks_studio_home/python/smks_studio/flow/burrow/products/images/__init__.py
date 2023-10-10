@@ -119,7 +119,7 @@ class TexturesFolder(ReviewableFolder):
                         if_exists_behavior=REPLACE_IF_EXISTS)
             logger.debug('Copied folder : {} to {}'.format(old_work_version, new_work_path))
 
-    def do_publish(self, publish_message, also_validate=False):
+    def do_publish(self, publish_message, also_validate=False, trigger_on_validate=True):
         """
         Publish and get the current textures into the new work folder
         :return: an action result which define what to do after publishing
@@ -134,6 +134,9 @@ class TexturesFolder(ReviewableFolder):
 
         if not vs_system.is_versioned(self):
             vs_system.add_to_versioning(self)
+            if also_validate:
+                revision_name = vs_system.get_head_revision(self)
+                vs_system.validate_revision(self, revision_name)
         else:
             vs_system.publish(self, publish_message, also_validate)
 
@@ -146,7 +149,7 @@ class TexturesFolder(ReviewableFolder):
                         skip_pattern='.*')
             logger.debug('Copied folder : {} to {}'.format(old_work_path, new_work_path))
 
-        if also_validate:
+        if also_validate and trigger_on_validate:
             return self.trigger_on_validate()
         return dict()
 
@@ -590,7 +593,12 @@ class SendToProdTracker(ProdTrackerAction):
         if not duration:
             duration = images_count
         directory = os.path.dirname(source_pattern)
-        sources_info = self.get_image_sequences_from_source_info(source_pattern, fps, start, duration)
+        sources_info = self.get_image_sequences_from_source_info(
+            source_pattern, fps, start, duration
+        )
+        if not sources_info:
+            raise RuntimeError("Cannot find any images in {}".format(source_pattern))
+
 
         logger.info("Analyse images\nprogress:10")
         meta_files = glob.glob1(directory, "*.meta")
@@ -663,9 +671,13 @@ class SendToProdTracker(ProdTrackerAction):
             version_entry = render_folder.get_version_entry(version)
             try:
                 user = self.root().session().cmds.Flow.find_user(login=version_entry[2])
-            except Exception:
+                if not user:
+                    raise RuntimeError("Cannot find user for {}".format(version_entry[2]))
+            except Exception as e:
+                print(e)
                 user_name = version_entry[2]
             else:
+                print(user)
                 user_name = user["full_name"]
 
             try:
@@ -812,6 +824,8 @@ class SendToProdTracker(ProdTrackerAction):
 
         current_start = start
         current_frame = start
+        end = start + duration
+
         for file in sorted(os.listdir(directory)):
             # Test if the file is a frame like filename.0001.ext
             if not re.match(frame_pattern_regex, file):
@@ -822,7 +836,7 @@ class SendToProdTracker(ProdTrackerAction):
             except ValueError:
                 continue
 
-            if frame > current_frame + 1:
+            if frame > current_frame + 1:  # Handle gaps (like missing frames)
                 current_end = current_frame
                 current_sequence = dict(
                     path=source_pattern,
@@ -835,15 +849,17 @@ class SendToProdTracker(ProdTrackerAction):
                 current_start = frame
 
             current_frame = frame
+            if current_frame >= end:
+                break
 
-        current_end = start + duration
-        if current_frame < current_end:
+        # If there are frames between current_frame and current_start, make new image sequences
+        if current_frame > current_start:
             current_sequence = dict(
                 path=source_pattern,
                 frame_rate=fps,
                 edit_start=current_start - start,
                 sequence_start=current_start,
-                duration=current_end - current_start
+                duration=current_frame - current_start
             )
             results.append(current_sequence)
         return results
@@ -965,7 +981,7 @@ class SendToProdTracker(ProdTrackerAction):
             import traceback
             traceback.print_exc()
             logging.getLogger("kabaret.smks_studio.image").error(
-                "Error happened when sending to Kitsu: {}".format(e)
+                "Error happened when sending to Kitsu: {}".format(e), exc_info=e
             )
         else:
             source_path = self.get_render_folder().get_direct_read_path(version=self.version.get_version())

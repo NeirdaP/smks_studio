@@ -53,6 +53,20 @@ class MessageBoxLogger(logging.Handler):
         Emit a record.
         """
         try:
+            if record.threadName != threading.current_thread().name:
+                return
+            try:
+                details = str(record.details)
+            except AttributeError:
+                details = ""
+            if record.exc_text:
+                details += "\n\n" + record.exc_text
+                record.exc_text = ""
+            elif record.exc_info:
+                import traceback
+                details += "\n\n" + "".join(traceback.format_exception(*record.exc_info))
+                record.exc_info = None
+
             try:
                 msg = record.message % record.args
             except:
@@ -61,14 +75,9 @@ class MessageBoxLogger(logging.Handler):
                 except:
                     msg = self.format(record)
 
-            if record.threadName != threading.current_thread().name:
-                return
-            try:
-                details = str(record.details)
-            except AttributeError:
-                details = ""
             if not record.name:
                 raise RuntimeError(msg + " " + record.name)
+
             self.message_box(msg, record.levelno, namespace=record.name, details=details)
 
         except (KeyboardInterrupt, SystemExit):

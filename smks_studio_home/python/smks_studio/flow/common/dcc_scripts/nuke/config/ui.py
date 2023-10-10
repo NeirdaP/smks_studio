@@ -34,7 +34,6 @@ _TICK_TIMER = None
 class NukeMessageBoxLogger(MessageBoxLogger):
     pass
 
-
 class FlowObjectPanel(QtWidgets.QWidget, ViewMixin):
     '''
     Overrides the FlowContextView to allow existing w/o a main_window and using the
