@@ -207,7 +207,7 @@ class SmksProject(SmksObject, FolderMixin):
 
         # monkey_patch = flow.Child(MonkeyPatch)
         smks_repo_path = flow.Param(r"P:\DEV\dev\smks_studio").ui(hidden=True).ordered(100)
-        remove_project = flow.Child(RemoveProject).ordered(100)
+        remove_project = flow.Child(RemoveProject).ordered(100).ui(hidden=True).ordered(150)
 
     with flow.group("Management"):
         team = flow.Child(ProjectTeam).ordered(120)
