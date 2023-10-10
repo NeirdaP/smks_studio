@@ -203,13 +203,14 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
     def update_checked_view(self):
         current_item = self.check_view.tree.currentItem()
         for check_object in self.check_view.tree.checks_objects:
-            if check_object.is_checked():
-                if current_item == check_object.tree_widget:
-                    self.update_description_check(check_object.check)
+            if check_object.is_checked() and current_item == check_object.tree_widget:
+                self.update_description_check(check_object.check)
+                return
 
         for category_object in self.check_view.tree.categories_objects:
             if current_item == category_object.tree_widget:
                 self.update_description_category(category_object.category)
+                return
 
     def update_current_item_view(self):
         current_item = self.check_view.tree.currentItem()
