@@ -619,6 +619,10 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         from smks_studio.flow.burrow.project.hook import WhenToExecuteChoice
         self._apply_hooks(WhenToExecuteChoice.PUBLISH, **kwargs)
 
+    def unit_test(self):
+        local_job = self.initialize()
+        local_job.wait()
+
 
 class Work(BaseWork):
 
