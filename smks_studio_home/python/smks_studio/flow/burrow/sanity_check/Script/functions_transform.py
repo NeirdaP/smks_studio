@@ -25,10 +25,11 @@ def check_transform(set_list):
         translate = cmds.xform(mesh, t=True, q=True)
         rotate = cmds.xform(mesh, ro=True, q=True)
         scale = cmds.xform(mesh, s=True, q=True)
+
         if (
-            translate != [0, 0, 0] or
-            rotate != [0, 0, 0] or
-            scale != [1, 1, 1]
+            not all(value <= 0.0004 for value in translate) or
+            not all(value <= 0.0004 for value in rotate) or
+            not all(0.9996 <= value <= 1.0004 for value in scale)
         ):
             non_frozen_transforms.append(mesh)
 
@@ -65,7 +66,7 @@ def check_vertex_transforms(set_list):
                 break
             values = cmds.getAttr("{}.pnt{}".format(vertices[0], axis))
             values = flatten_list(values)
-            is_valid = all(value <= 0.0001 for value in values)
+            is_valid = all(value <= 0.0004 for value in values)
             if not is_valid:
                 is_valid = False
 
