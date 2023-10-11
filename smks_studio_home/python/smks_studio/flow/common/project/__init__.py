@@ -395,9 +395,14 @@ class SmksProject(SmksObject, FolderMixin):
             attempt += 1
 
         logger.info("Download smks code\nprogress:60")
+        os.makedirs(self.get_system_path(), exist_ok=True)
         subprocess.check_output(
             ["git", "clone", repo_url, "--branch", branch, new_repo_path],
             stderr=subprocess.STDOUT
+        )
+        subprocess.check_output(
+            ["git", "submodule", "update", "--init"],
+            stderr=subprocess.STDOUT, cwd=new_repo_path
         )
 
         logger.info("Update configuration\nprogress:75")
