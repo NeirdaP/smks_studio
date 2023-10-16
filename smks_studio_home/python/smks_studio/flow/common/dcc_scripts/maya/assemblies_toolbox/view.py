@@ -144,7 +144,10 @@ class ViewInterface(QtWidgets.QDialog):
             else:
                 print("No actors for {}".format(namespace))
         if selection:
-            cmds.select(selection, r=True)
+            try:
+                cmds.select(selection, r=True)
+            except Exception:
+                pass
         if errors:
             QtWidgets.QMessageBox.critical(self, "Error", '\n'.join(errors))
         else:
