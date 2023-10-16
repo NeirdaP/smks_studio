@@ -287,22 +287,22 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         check_message = QtWidgets.QLabel(check_result.message)
         check_message.setWordWrap(True)
 
-        self.infos_view.rapport.main_layout.addWidget(check_state_value)
+        self.infos_view.rapport.layout.addWidget(check_state_value)
         spacer_item = QtWidgets.QSpacerItem(0, self.vertical_item_space)
-        self.infos_view.rapport.main_layout.addSpacerItem(spacer_item)  # each item should be unique in a layout
+        self.infos_view.rapport.layout.addSpacerItem(spacer_item)  # each item should be unique in a layout
 
-        self.infos_view.rapport.main_layout.addWidget(check_message)
+        self.infos_view.rapport.layout.addWidget(check_message)
 
         spacer_item = QtWidgets.QSpacerItem(0, self.vertical_item_space)
-        self.infos_view.rapport.main_layout.addSpacerItem(spacer_item)  # each item should be unique in a layout
+        self.infos_view.rapport.layout.addSpacerItem(spacer_item)  # each item should be unique in a layout
 
         for item in check_result.found_items:
-            self.infos_view.rapport.main_layout.addWidget(
+            self.infos_view.rapport.layout.addWidget(
                 Link(self.infos_view.rapport.select_item, item, self.infos_view)
             )
 
         # self.infos_view.rapport.setLayout(self.infos_view.rapport.layout)
-        self.infos_view.rapport.main_layout.addStretch(1)
+        self.infos_view.rapport.layout.addStretch(1)
 
     def display_rapport_category(self, category):
         self.infos_view.rapport.clean()
@@ -314,8 +314,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
             if result:
                 if nb_result == 0:
                     category_message = QtWidgets.QLabel("Summary of checks status:")
-                    self.infos_view.rapport.main_layout.addWidget(category_message)
-                    self.infos_view.rapport.main_layout.addSpacerItem(QtWidgets.QSpacerItem(0, self.vertical_item_space))
+                    self.infos_view.rapport.layout.addWidget(category_message)
+                    self.infos_view.rapport.layout.addSpacerItem(QtWidgets.QSpacerItem(0, self.vertical_item_space))
                     nb_result = nb_result+1
 
                 line_widget = QtWidgets.QWidget()
@@ -334,10 +334,10 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                 line_layout.addWidget(Link(self.check_view.tree.selected_item, name, self))
                 line_layout.addWidget(status_message)
                 line_widget.setLayout(line_layout)
-                self.infos_view.rapport.main_layout.addWidget(line_widget)
+                self.infos_view.rapport.layout.addWidget(line_widget)
 
         self.infos_view.rapport.setLayout(self.infos_view.rapport.layout)
-        self.infos_view.rapport.main_layout.addStretch(1)
+        self.infos_view.rapport.layout.addStretch(1)
 
     def fix(self):
         self.infos_view.check.run_fix_function(self.sanity_check_model.set_list)

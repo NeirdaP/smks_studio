@@ -134,7 +134,7 @@ class RapportTabContentModel(QtWidgets.QWidget):
         self._init_widgets()
 
     def _init_widgets(self):
-        self.main_layout = QtWidgets.QVBoxLayout(self)
+        self.layout = QtWidgets.QVBoxLayout(self)
 
     @staticmethod
     def select_item(name):
@@ -148,8 +148,8 @@ class RapportTabContentModel(QtWidgets.QWidget):
         cmds.select(name)
 
     def clean(self):
-        while self.main_layout.count():
-            child = self.main_layout.takeAt(0)
+        while self.layout.count():
+            child = self.layout.takeAt(0)
             if not child:
                 break
 
