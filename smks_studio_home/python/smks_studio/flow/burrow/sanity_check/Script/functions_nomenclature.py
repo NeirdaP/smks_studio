@@ -32,12 +32,16 @@ def decorator(function):
 
 @decorator
 def homonyms_fnc(set_list):
-    """Check for identically named objects.
     """
-    set_output_name = set_list.mandatory_sets[0]
-
+    Check for identically named objects.
+    """
+    set_output_name = "in the set output '{}'".format(set_list.mandatory_sets[0])
     # Create list of all children
     children = list_set_content(set_list.mandatory_sets, True)
+
+    if set_list.task_name == "Rig":
+        set_output_name = ""
+        children = cmds.ls()
 
     # Create a dict of all transforms key: full path value: name
     all_transforms = dict()
@@ -59,16 +63,14 @@ def homonyms_fnc(set_list):
             dict_result[item] = result
 
     if len(dict_result) == 0:
-        message = "There is no homonym present in the set output '{}'.".format(set_output_name)
+        message = "There is no homonym present {}.".format(set_output_name)
         return SanityCheckResult(State.VALID, message, [])
     else:
         result = []
         for items in dict_result.values():
             for item in items:
                 result.append(item)
-        message = "List of objects with the same name in the set output '{}' :\n".format(
-            set_output_name
-        )
+        message = "List of objects with the same name {} :\n".format(set_output_name)
         return SanityCheckResult(State.BLOCKING, message, result)
 
 
