@@ -49,6 +49,7 @@ class CheckItem:
         elif self.check.result.state == State.BLOCKING:
             self.check_item_widget.set_icon(icons.IconGUI.check_blocking())
         elif self.check.result.state == State.ERROR:
+            self.check_item_widget.set_icon(icons.IconGUI.check_error())
             self.check_item_widget.text.setEnabled(False)
 
     def reset(self):
