@@ -184,13 +184,14 @@ class ViewInterface(QtWidgets.QDialog):
 
         actor = self.actors_types_combo_box.currentText()
         is_selection = self.selection_choice.isChecked()
-
+        selection = []
         if not actor:
             return
 
         errors = []
         if is_selection:
-            refs = utils.get_reference_of(utils.get_selection())
+            selection = utils.get_selection()
+            refs = utils.get_reference_of(selection)
         else:
             refs = utils.get_all_references()
 
@@ -214,7 +215,11 @@ class ViewInterface(QtWidgets.QDialog):
                     errors.append("Error when changing actor %s: %s" % (namespace, str(e)))
             else:
                 print("No actors for {}".format(namespace))
-
+        if selection:
+            try:
+                utils.cmds.select(selection, r=True)
+            except Exception:
+                pass
         if errors:
             QtWidgets.QMessageBox.critical(self, "Error", '\n'.join(errors))
         else:
@@ -228,13 +233,14 @@ class ViewInterface(QtWidgets.QDialog):
 
         version = self.actors_versions_combo_box.currentText()
         is_selection = self.selection_choice.isChecked()
-
+        selection = []
         if not version:
             return
 
         errors = []
         if is_selection:
-            refs = utils.get_reference_of(utils.get_selection())
+            selection = utils.get_selection()
+            refs = utils.get_reference_of(selection)
         else:
             refs = utils.get_all_references()
 
@@ -259,6 +265,11 @@ class ViewInterface(QtWidgets.QDialog):
             else:
                 print("No actors for {}".format(namespace))
 
+        if selection:
+            try:
+                utils.cmds.select(selection, r=True)
+            except Exception:
+                pass
         if errors:
             QtWidgets.QMessageBox.critical(self, "Error", '\n'.join(errors))
         else:
