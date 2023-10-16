@@ -24,6 +24,7 @@ from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
 from smks_studio.flow.burrow.work_files.blender.shading import BlenderShadingWork
 from smks_studio.flow.burrow.work_files.maya.shading import MayaShadingWork
 from smks_studio.flow.common.task.status import TaskTracker
+from smks_studio.flow.burrow.project.asset.actors import MayaUSD
 
 
 class ShadingBlenderProduct(BlenderProduct):
@@ -127,7 +128,11 @@ class MayaShadingTask(AssetDispatcherTask):
 
     def available_product_types(self):
         return [
-            MayaRenderActor, MayaBifrostActor, MayaDisplayShader, MayaShadingRenderProduct
+            MayaRenderActor,
+            MayaBifrostActor,
+            MayaDisplayShader,
+            MayaShadingRenderProduct,
+            MayaShadingUSD
         ]
 
     def on_validate(self, validated):
@@ -136,6 +141,7 @@ class MayaShadingTask(AssetDispatcherTask):
             self.ensure_product_from_work(validated, MayaRenderActor)
             self.ensure_product_from_work(validated, MayaBifrostActor)
             self.ensure_product_from_work(validated, MayaDisplayShader)
+            self.ensure_product_from_work(validated, MayaUSD)
 
 
 class BlenderShadingTask(AssetDispatcherTask):
@@ -225,6 +231,12 @@ class BlenderShadingTask(AssetDispatcherTask):
         output_file = job.attributeGetString("BLENDEROUTPUTFILE")
         basename = os.path.splitext(output_file)[0]
         return basename
+
+
+class MayaShadingUSD(MayaUSD):
+
+    def export_set_name(self):
+        return self.get_asset().get_render_actor_set_name()
 
 
 class MayaRenderActor(MayaActor):
