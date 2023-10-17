@@ -36,6 +36,8 @@ class CheckView(QtWidgets.QWidget):
         self.window = window
         self.sanity_check_model = sanity_check_model
         self.infos_view = infos_view
+        self.tree = None  # type: TreeModel
+        self.sanity_ui = None  # type: SanityUI
 
         self._init_widgets()
         self._build_ui()
@@ -55,8 +57,8 @@ class CheckView(QtWidgets.QWidget):
 
         result = dict()
 
-        for check_item in self.sanity_ui.check_view.tree.checks_objects:
-            name = check_item.name
+        for check_item in self.tree.checks_objects:
+            name = check_item.check.name
             if not check_item.is_checked():
                 result[name] = (State.INIT, "")
                 continue
@@ -77,7 +79,7 @@ class CheckView(QtWidgets.QWidget):
         })
 
         for check_item in self.tree.checks_objects:
-            name = check_item.name
+            name = check_item.check.name
             if not check_item.is_checked() or not check_item.check.result.message:
                 status = State.INIT.value
                 log = ""
@@ -101,13 +103,6 @@ class CheckView(QtWidgets.QWidget):
             "Run Check(s)", icon=icons.IconGUI.run_check()
         )
 
-        self.spacer_item = QtWidgets.QSpacerItem(
-            0,
-            0,
-            QtWidgets.QSizePolicy.Expanding,
-            QtWidgets.QSizePolicy.Preferred
-        )
-
         self.header_widget = QtWidgets.QWidget()
         self.footer_widget = QtWidgets.QWidget()
 
@@ -127,7 +122,10 @@ class CheckView(QtWidgets.QWidget):
         self.header_layout.setContentsMargins(0, 0, 0, 0)
         self.header_layout.addWidget(self.check_all_button)
         self.header_layout.addWidget(self.uncheck_all_button)
-        self.header_layout.addSpacerItem(self.spacer_item)
+        self.header_layout.addSpacerItem(QtWidgets.QSpacerItem(
+            0, 0,
+            QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Preferred
+        ))
         self.header_layout.addWidget(self.expand_all_button)
         self.header_layout.addWidget(self.collapse_all_button)
 
@@ -163,7 +161,7 @@ class TreeModel(QtWidgets.QTreeWidget):
         self.infos_view = infos_view
 
         self.categories_objects = []
-        self.checks_objects = []
+        self.checks_objects = []  # type: list[CheckItem]
 
         self.long_operation = None
         self.progress_dialog = None

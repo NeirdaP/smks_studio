@@ -47,9 +47,7 @@ class SanityCheckModel:
                 category = Category()
 
                 category.initialization_from_json(item["name"],
-                                                  item["priority"],
-                                                  item["description"],
-                                                  item["input"])
+                                                  item["description"])
 
                 self.categories.append(category)
 
@@ -60,11 +58,9 @@ class SanityCheckModel:
 
                 sanity_check.initialization_from_json(item["name"],
                                                       item["parent"],
-                                                      item["priority"],
                                                       item["functions"],
                                                       item["description"],
                                                       item["set_name"],
-                                                      item["input"],
                                                       item["mandatory"],
                                                       item["initial_state"])
 
@@ -84,8 +80,8 @@ class SanityCheckModel:
                 item.all_sanity.append(sanity_check)
 
     def create_family_tree(self):
-        """Create a dict containing the parent checks as keys and a list of all their children.
-        as values
+        """Create a dict containing the parent checks as keys and a list of all their children
+        as values.
         """
         for cat in self.categories:
             for check in cat.all_sanity:
@@ -198,22 +194,16 @@ class Category:
         """
         self.name = None
         self.all_sanity = []
-        self.priority = None
         self.description = None
-        self.input = None
 
     def initialization_from_json(self, name, priority, description, set_input):
         """Initialize all attributes from the json source file.
 
         :param str name: The attribute 'name' of the category
-        :param int  priority: The attribute 'priority' of the category
         :param str description: The attribute 'description' of the category
-        :param str set_input: The attribute 'input' of the category
         """
         self.name = name
-        self.priority = priority
         self.description = description
-        self.input = set_input
 
     def run(self, set_list):
         """Launch all sanity checks of this category object.
@@ -261,37 +251,31 @@ class SanityCheck:
         """
         self.name = None
         self.parent = None
-        self.priority = None
         self.functions = {}
         self.description = None
         self.set_name = None
-        self.set_input = None
         self.mandatory = None
         self.initial_state = None
         self.result: Optional[SanityCheckResult] = None
         self.reset_result()
 
-    def initialization_from_json(self, name, parent, priority, functions, description,
-                                 set_name, set_input, mandatory, initial_state):
+    def initialization_from_json(self, name, parent, functions, description,
+                                 set_name, mandatory, initial_state):
         """Initialize all attributes from the json source file.
 
         :param str name: The attribute 'name' of the check
         :param str parent: The attribute 'parent' of the check
-        :param int priority: The attribute 'priority' of the check
         :param str function: The attribute 'function' of the check
         :param str description: The attribute 'description' of the check
         :param str set_name: The attribute 'set_name' of the check
-        :param str set_input: The attribute 'input' of the check
         :param bool mandatory: The attribute 'mandatory' of the check
         :param bool initial_state: The attribute 'initial_state' of the check
         """
         self.name = name
         self.parent = parent
-        self.priority = priority
         self.functions = functions
         self.description = description
         self.set_name = set_name
-        self.set_input = set_input
         self.mandatory = mandatory
         self.initial_state = initial_state
 

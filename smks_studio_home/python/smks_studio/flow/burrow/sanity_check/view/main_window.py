@@ -11,6 +11,7 @@ from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 from smks_studio.flow.burrow.sanity_check.view import (
     check_view, infos_view, mutual_widgets
 )
+import time
 
 """The main sanity check's window that gather all the different parts together."""
 
@@ -50,6 +51,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.setObjectName(self.TOOL_NAME)
         self.setWindowTitle(self.TOOL_NAME)
         self.setMinimumSize(500, 500)
+        self.vertical_item_space = 10
 
         self._init_widgets()
         self._build_ui()
@@ -73,8 +75,6 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.body_parts = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
         self.infos_view = infos_view.InfosView(self.sanity_check_model)
         self.check_view = check_view.CheckView(self, self.sanity_check_model, self.infos_view)
-
-        self.spacer_item = QtWidgets.QSpacerItem(0, 10)
 
     def add_extra_button(self, title, callback, icon=""):
         button = mutual_widgets.ButtonModel(title=title, icon=icon)
@@ -184,11 +184,13 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                 self.check_action(self.check_view.tree.get_check_object(check))
                 self.progression(index)
 
+        self.update_checked_category_view()
+
     def check_action(self, check_object):
         self.refresh_name(check_object.get_name())
         check_object.check.run_function(self.sanity_check_model.set_list)
         check_object.update_check_icon()
-        self.update_checked_view()
+        self.update_checked_check_view()
 
     def display_solo_run(self, event):
         """
@@ -201,29 +203,38 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.check_view.tree.hovered_item = self.check_view.tree.get_hovered_item(event.pos())
         self.check_view.tree.hovered_item.setText(1, "caca")
 
-    def update_checked_view(self):
+    def update_checked_check_view(self):
+        current_item = self.check_view.tree.currentItem()
         for check_object in self.check_view.tree.checks_objects:
-            if check_object.is_checked():
+            if check_object.is_checked() and current_item == check_object.tree_widget:
                 self.update_description_check(check_object.check)
+                return
 
+    def update_checked_category_view(self):
+        current_item = self.check_view.tree.currentItem()
         for category_object in self.check_view.tree.categories_objects:
-            if category_object.is_check():
+            if current_item == category_object.tree_widget:
                 self.update_description_category(category_object.category)
+                return
 
     def update_current_item_view(self):
+        current_item = self.check_view.tree.currentItem()
         for check_object in self.check_view.tree.checks_objects:
-            if self.check_view.tree.currentItem() == check_object.tree_widget:
+            if current_item == check_object.tree_widget:
                 self.update_description_check(check_object.check)
+                return
 
         for category_object in self.check_view.tree.categories_objects:
-            if self.check_view.tree.currentItem() == category_object.tree_widget:
+            if current_item == category_object.tree_widget:
                 self.update_description_category(category_object.category)
+                return
 
     def reset_all_action(self):
         self.check_view.tree.reset_all_action()
         self.reset_button_state = False
         self.update_reset_button_state()
-        self.update_checked_view()
+        self.update_checked_check_view()
+        self.update_checked_category_view()
 
     def update_description_check(self, check):
         self.infos_view.title.setText(check.name)
@@ -277,16 +288,20 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         check_message.setWordWrap(True)
 
         self.infos_view.rapport.layout.addWidget(check_state_value)
-        self.infos_view.rapport.layout.addSpacerItem(self.spacer_item)
+        spacer_item = QtWidgets.QSpacerItem(0, self.vertical_item_space)
+        self.infos_view.rapport.layout.addSpacerItem(spacer_item)  # each item should be unique in a layout
+
         self.infos_view.rapport.layout.addWidget(check_message)
-        self.infos_view.rapport.layout.addSpacerItem(self.spacer_item)
+
+        spacer_item = QtWidgets.QSpacerItem(0, self.vertical_item_space)
+        self.infos_view.rapport.layout.addSpacerItem(spacer_item)  # each item should be unique in a layout
 
         for item in check_result.found_items:
             self.infos_view.rapport.layout.addWidget(
                 Link(self.infos_view.rapport.select_item, item, self.infos_view)
             )
 
-        self.infos_view.rapport.setLayout(self.infos_view.rapport.layout)
+        # self.infos_view.rapport.setLayout(self.infos_view.rapport.layout)
         self.infos_view.rapport.layout.addStretch(1)
 
     def display_rapport_category(self, category):
@@ -300,7 +315,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                 if nb_result == 0:
                     category_message = QtWidgets.QLabel("Summary of checks status:")
                     self.infos_view.rapport.layout.addWidget(category_message)
-                    self.infos_view.rapport.layout.addSpacerItem(self.spacer_item)
+                    self.infos_view.rapport.layout.addSpacerItem(QtWidgets.QSpacerItem(0, self.vertical_item_space))
                     nb_result = nb_result+1
 
                 line_widget = QtWidgets.QWidget()
