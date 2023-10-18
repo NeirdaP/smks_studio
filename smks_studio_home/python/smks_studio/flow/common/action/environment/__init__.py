@@ -280,7 +280,12 @@ class Environment(SmksObject):
         raise NotImplementedError()
 
     def get_install_paths(self):
-        install_disks = ["C:\\software", "D:\\", "C:\\", "C:\\Program Files", "E:\\", "I:\\bin"]
+        install_disks = ["C:\\software", "D:\\", "C:\\", "E:\\", "I:\\bin"]
+        if os.environ.get("PROGRAMFILES"):
+            install_disks = [
+                os.environ.get("PROGRAMFILES", ""), os.environ.get("PROGRAMFILES(x86)", "")
+            ] + install_disks
+
         paths = []
         version = str(self.get_value(self.version))
         for disk in install_disks:
@@ -353,21 +358,21 @@ class Environment(SmksObject):
 
     def find_exe(self):
         exe = os.path.join(self.find_install_path(), self.executable_name())
+        errors = []
         try:
             self.check_executable(exe)
         except Exception as e:
-            self.logger.debug(e)
-            self.logger.debug(exe)
+            errors.append(e)
         else:
             return exe
         exe = os.path.join(self.find_install_path(), 'bin', self.executable_name())
         try:
             self.check_executable(exe)
         except Exception as e:
-            self.logger.debug(e)
-            self.logger.debug(exe)
+            errors.append(e)
         else:
             return exe
+        self.logger.debug(errors)
         raise RuntimeError(
             'The application {} (version: {}) is not installed, '
             '<b>Please Contact the IT department</b>'.format(
