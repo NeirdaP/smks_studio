@@ -314,23 +314,32 @@ class Environment(SmksObject):
 
     def find_install_path(self):
         import glob
-        logger = logging.getLogger('kabaret.smks_studio')
         install_path = None
+        not_found = []
+
         for path in self.get_install_paths():
             path = os.path.join(path, self.executable_name())
             found = glob.glob(path)
             if found:
                 install_path = found[0]
                 break
+            not_found.append(path)
+
         for path in self.get_install_paths():
             found = glob.glob(path)
             if found:
                 install_path = found[0]
                 break
+            not_found.append(path)
 
         if install_path is None:
             if self.DEFAULT_INSTALL_PATH:
                 return self.DEFAULT_INSTALL_PATH
+            self.logger.debug(
+                "{} not found, list of search path:\n - {}".format(
+                    self.executable_name(), "\n - ".join(not_found)
+                )
+            )
             raise RuntimeError('The application %s is not installed, '
                                '<b>Please Contact the IT department</b>' % self.executable_name())
         return install_path
