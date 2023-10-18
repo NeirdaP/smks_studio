@@ -355,15 +355,17 @@ class Environment(SmksObject):
         exe = os.path.join(self.find_install_path(), self.executable_name())
         try:
             self.check_executable(exe)
-        except Exception:
-            pass
+        except Exception as e:
+            self.logger.debug(e)
+            self.logger.debug(exe)
         else:
             return exe
         exe = os.path.join(self.find_install_path(), 'bin', self.executable_name())
         try:
             self.check_executable(exe)
-        except Exception:
-            pass
+        except Exception as e:
+            self.logger.debug(e)
+            self.logger.debug(exe)
         else:
             return exe
         raise RuntimeError(
