@@ -1,5 +1,8 @@
 from kabaret.app import resources
-from smks_studio.resources import gui
+from smks_studio.resources import gui  # Used to initialize icons -> DO NOT DELETE!
+
+
+"""Hold icons used in various part of the GUI."""
 
 
 class IconGUI:

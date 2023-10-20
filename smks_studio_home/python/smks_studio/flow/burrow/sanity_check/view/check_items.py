@@ -7,17 +7,12 @@ from smks_studio.flow.burrow.sanity_check.view.style import icons
 class CheckItem:
 
     def __init__(self, check, check_item_widget, tree_widget, category_name):
-        """
-        Define the check model use by the view.
+        """Define the check model use by the view.
 
-        :param check: the check data
-        :type check: smks_studio.flow.burrow.sanity_check.sanity_check_model.SanityCheck
-        :param check_item_widget: Define all visuel elements
-        :type check_item_widget: CheckItemWidget
-        :param tree_widget: tree element
-        :type tree_widget: QTreeWidgetItem
-        :param category_name: check's category name
-        :type category_name: str
+        :param SanityCheck check: The actual check object
+        :param CheckItemWidget check_item_widget: The combined elements that constitute the QWidget
+        :param QTreeWidgetItem tree_widget: QTreeItem that hold the check_item_widget
+        :param str category_name: The check's category name
         """
         self.check = check
         self.check_item_widget = check_item_widget
@@ -25,22 +20,19 @@ class CheckItem:
         self.category_name = category_name
 
     def connect_to(self, function):
-        """
-        Connect check_item_widget to the check_view's function
+        """Connect the check_item_widget to update the check state.
         """
         self.check_item_widget.state_check_changed.connect(function)
 
     def initialize(self, parent_initial_state):
-        """
-        Initialize the checkbox
+        """Initialize the checkboxes initial states.
         """
         check_state = self.check.initial_state and parent_initial_state
         self.check_item_widget.checkbox_item.setChecked(check_state)
         self.check_item_widget.checkbox_item.setDisabled(not parent_initial_state)
 
     def update_check_icon(self):
-        """
-        Define icon in function of the result state
+        """Update the icon and widget state used depending of the result state.
         """
         if self.check.result.state == State.VALID:
             self.check_item_widget.set_icon(icons.IconGUI.check_valid())
@@ -53,66 +45,57 @@ class CheckItem:
             self.check_item_widget.text.setEnabled(False)
 
     def reset(self):
-        """
-        Reset all elements
+        """Reset all elements to their initial state.
         """
         self.check.reset_result()
         self.check_item_widget.reset_line()
         self.check_item_widget.text.setEnabled(True)
 
     def is_checked(self):
-        """
-        Return if the checkbox is checked
+        """Get the current check state of the widget checkbox.
         """
         return self.check_item_widget.is_checked()
 
     def is_enabled(self):
-        """
-        Return if the checkbox is enabled
+        """Get the current state of the widget checkbox.
         """
         return self.check_item_widget.is_enabled()
 
     def get_name(self):
-        """
-        Return Check name
+        """Get the name of the current check object.
         """
         return self.check.name
 
     def get_category_name(self):
-        """
-        Return category name
+        """Get the name of the current check object.
         """
         return self.category_name
 
     def set_check(self):
-        """
-        Check the checkbox
+        """Set the checkbox check state as True.
         """
         self.check_item_widget.set_check(True)
 
     def set_uncheck(self):
-        """
-        Check the checkbox
+        """Set the checkbox check state as False.
         """
         self.check_item_widget.set_check(False)
 
-    def set_disabled(self, is_disabled):
+    def set_disabled(self, state):
+        """Set the checkbox widget state.
+
+        :param bool state: The wanted checkbox state
         """
-        Make checkbox usable or not
-        :param is_disabled: define if checkbox is usable
-        :type is_disabled: bool
-        """
-        self.check_item_widget.checkbox_item.setDisabled(is_disabled)
+        self.check_item_widget.checkbox_item.setDisabled(state)
 
 
 class CheckItemWidget(QtWidgets.QWidget):
     state_check_changed = QtCore.Signal(str)
 
     def __init__(self, name, parent=None):
-        """
-        Define all visual elements use in the check line.
-        :param name: Define the check name
-        :type name: str
+        """Combined widgets that compose a QTreeWidgetItem.
+
+        :param str name: Name of the current check
         """
         super().__init__(parent=parent)
 
@@ -133,16 +116,14 @@ class CheckItemWidget(QtWidgets.QWidget):
         self.checkbox_item.stateChanged.connect(self._on_state_changed)
 
     def _on_state_changed(self):
-        """
-        Emits a signal to announce a change for the category
+        """Emits a signal that is passed to the parent category.
         """
         self.state_check_changed.emit(self.name)
 
     def set_icon(self, icon):
-        """
-        Add Line (if it's not actually here) and Icon
-        :param icon: the icon
-        :type icon: IconGUI
+        """Set the icon and a line to the current check.
+
+        :param QPixmap icon: The icon to be set
         """
         if self.line_item is None:
             self.line_item = mutual_widgets.LineModel(1, 1)
@@ -161,8 +142,7 @@ class CheckItemWidget(QtWidgets.QWidget):
         self.main_layout.addWidget(self.item_widget)
 
     def reset_line(self):
-        """
-        Delete Line and Icon
+        """Reset the line and icon widgets to None
         """
         self.item_widget.deleteLater()
         self.item_widget = QtWidgets.QLabel()
@@ -172,13 +152,31 @@ class CheckItemWidget(QtWidgets.QWidget):
             self.line_item = None
 
     def is_checked(self):
+        """Get the current check state of the widget checkbox.
+
+        :return: The checkbox widget check state
+        :rtype: bool
+        """
         return self.checkbox_item.isChecked()
 
     def is_enabled(self):
+        """Get the current state of the widget checkbox.
+
+        :return: The state of the checkbox widget
+        :rtype: bool
+        """
         return self.checkbox_item.isEnabled()
 
-    def set_disabled(self, is_disabled):
-        self.checkbox_item.setDisabled(is_disabled)
+    def set_disabled(self, state):
+        """Set the checkbox widget state.
 
-    def set_check(self, is_check):
-        self.checkbox_item.setChecked(is_check)
+        :param bool state: The wanted checkbox state
+        """
+        self.checkbox_item.setDisabled(state)
+
+    def set_check(self, check_state):
+        """Set the checkbox widget check state.
+
+        :param bool check_state: The wanted check state
+        """
+        self.checkbox_item.setChecked(check_state)
