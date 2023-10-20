@@ -207,7 +207,7 @@ class SmksProject(SmksObject, FolderMixin):
 
         # monkey_patch = flow.Child(MonkeyPatch)
         smks_repo_path = flow.Param(r"P:\DEV\dev\smks_studio").ui(hidden=True).ordered(100)
-        remove_project = flow.Child(RemoveProject).ordered(100)
+        remove_project = flow.Child(RemoveProject).ordered(100).ui(hidden=True).ordered(150)
 
     with flow.group("Management"):
         team = flow.Child(ProjectTeam).ordered(120)
@@ -395,9 +395,14 @@ class SmksProject(SmksObject, FolderMixin):
             attempt += 1
 
         logger.info("Download smks code\nprogress:60")
+        os.makedirs(self.get_system_path(), exist_ok=True)
         subprocess.check_output(
             ["git", "clone", repo_url, "--branch", branch, new_repo_path],
             stderr=subprocess.STDOUT
+        )
+        subprocess.check_output(
+            ["git", "submodule", "update", "--init"],
+            stderr=subprocess.STDOUT, cwd=new_repo_path
         )
 
         logger.info("Update configuration\nprogress:75")

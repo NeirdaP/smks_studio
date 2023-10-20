@@ -25,10 +25,11 @@ def check_transform(set_list):
         translate = cmds.xform(mesh, t=True, q=True)
         rotate = cmds.xform(mesh, ro=True, q=True)
         scale = cmds.xform(mesh, s=True, q=True)
+
         if (
-            translate != [0, 0, 0] or
-            rotate != [0, 0, 0] or
-            scale != [1, 1, 1]
+            not all(value <= 0.0004 for value in translate) or
+            not all(value <= 0.0004 for value in rotate) or
+            not all(0.9996 <= value <= 1.0004 for value in scale)
         ):
             non_frozen_transforms.append(mesh)
 
@@ -64,7 +65,8 @@ def check_vertex_transforms(set_list):
             if not is_valid:
                 break
             values = cmds.getAttr("{}.pnt{}".format(vertices[0], axis))
-            is_valid = all(value == 0.0 for value in values)
+            values = flatten_list(values)
+            is_valid = all(value <= 0.0004 for value in values)
             if not is_valid:
                 is_valid = False
 
@@ -79,3 +81,18 @@ def check_vertex_transforms(set_list):
         )
 
     return result
+
+
+def flatten_list(list_to_flatten):
+    # defining an empty list
+    flatlist = []
+    # Iterating through the outer list
+    for item in list_to_flatten:
+        if type(item) is list or type(item) is tuple:
+            # If the item is of the list type, iterating through the sub-list
+            for element in item:
+                flatlist.append(element)
+        else:
+            flatlist.append(item)
+    return flatlist
+

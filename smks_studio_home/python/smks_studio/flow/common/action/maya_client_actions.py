@@ -853,8 +853,8 @@ class MayaSupaSaveClientAction(SupaSaveClientAction):
             self._task.set_thumbnail(thumbnail_file)
             try:
                 publish_action.thumbnail.set(thumbnail_file)
-            except AttributeError:
-                pass
+            except AttributeError as e:
+                print(e)
 
         return super(MayaSupaSaveClientAction, self).run(button)
 
