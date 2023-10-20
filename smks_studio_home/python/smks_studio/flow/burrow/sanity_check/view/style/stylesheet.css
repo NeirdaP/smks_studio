@@ -82,7 +82,7 @@ QLabel[cssProperty="status_blocking"] {
     font: bold;
 }
 QLabel[cssProperty="status_error"] {
-    color: #df20a0;
+    color: #df2020;
     font: bold;
 }
 
