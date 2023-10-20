@@ -738,13 +738,13 @@ class PythonLocalJob(LocalJob):
         import os
         import sys
         import smks_studio
-        import smks_studio.flow.common.jobs.worker.organ_worker as organ_worker
+        import smks_studio.flow.common.jobs.worker.python_worker as python_worker
 
         python = sys.executable
         if "python" not in python:
             python = os.path.join(os.getenv("PYTHONDIR", "I:/bin/Python3KBR"), "python")
 
-        command_args = [python, '-m', organ_worker.__name__, self.oid()]
+        command_args = [python, '-m', python_worker.__name__, self.oid()]
         env_dict = os.environ.copy()
         for key in list(env_dict):
             if 'python' in key.lower():
@@ -752,7 +752,7 @@ class PythonLocalJob(LocalJob):
 
         env_dict['PYTHONPATH'] = ';'.join((
             os.path.dirname(os.path.dirname(smks_studio.__file__)),
-            os.path.dirname(organ_worker.__file__)
+            os.path.dirname(python_worker.__file__)
         ))
 
         shell = False

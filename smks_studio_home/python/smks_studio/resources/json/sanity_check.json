@@ -2,7 +2,7 @@
   "sanity_checks": [
     {
       "name": "Sets Output",
-      "tasks": ["Mod", "Rig", "Shading", "Facial"],
+      "tasks": ["Mod", "Rig", "Shading"],
       "category": "Output",
       "parent": "",
       "functions": {
@@ -419,7 +419,7 @@
   "category": [
     {
       "name": "Output",
-      "tasks": ["Mod", "Rig", "Shading", "Facial"],
+      "tasks": ["Mod", "Rig", "Shading"],
       "description": "Holds checks that manage the selection sets used to pass data from one task to another."
     },
     {

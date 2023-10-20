@@ -30,18 +30,20 @@ def decorator(function):
     return check_input
 
 
-@decorator
 def homonyms_fnc(set_list):
     """
     Check for identically named objects.
     """
-    set_output_name = "in the set output '{}'".format(set_list.mandatory_sets[0])
-    # Create list of all children
-    children = list_set_content(set_list.mandatory_sets, True)
+    set_output_name = ""
+    children = cmds.ls()
 
-    if set_list.task_name == "Rig":
-        set_output_name = ""
-        children = cmds.ls()
+    if set_list.task_name != "Facial":
+        output_content = get_set_output_content(set_list)
+        if output_content.state == State.ERROR:
+            return output_content
+        else:
+            set_output_name = "in the set output '{}'".format(set_list.mandatory_sets[0])
+            children = list_set_content(set_list.mandatory_sets, True)
 
     # Create a dict of all transforms key: full path value: name
     all_transforms = dict()

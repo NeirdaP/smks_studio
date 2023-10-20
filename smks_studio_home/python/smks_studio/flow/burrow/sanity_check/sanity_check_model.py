@@ -101,7 +101,7 @@ class SanityCheckModel:
 
         for cat in self.categories:
             for check in cat.all_sanity:
-                if not check.parent:
+                if not check.parent or check.parent not in cat.all_sanity:
                     result.append(check)
 
         return result
