@@ -331,7 +331,7 @@
 	{
       "name": "Posing Output",
       "tasks": ["Mod", "Rig"],
-      "category": "Nomenclature",
+      "category": "Output",
       "parent": "Sets Output",
       "functions": {
         "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.posing_output_fnc",
