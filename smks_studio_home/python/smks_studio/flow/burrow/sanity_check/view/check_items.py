@@ -101,7 +101,7 @@ class CheckItem:
         :param is_disabled: define if checkbox is usable
         :type is_disabled: bool
         """
-        self.check_item_widget.checkbox_item.setDisabled(is_disabled)
+        self.check_item_widget.setDisabled(is_disabled)
 
 
 class CheckItemWidget(QtWidgets.QWidget):
@@ -175,9 +175,6 @@ class CheckItemWidget(QtWidgets.QWidget):
 
     def is_enabled(self):
         return self.checkbox_item.isEnabled()
-
-    def set_disabled(self, is_disabled):
-        self.checkbox_item.setDisabled(is_disabled)
 
     def set_check(self, is_check):
         self.checkbox_item.setChecked(is_check)
