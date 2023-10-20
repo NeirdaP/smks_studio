@@ -196,7 +196,7 @@ class Category:
         self.all_sanity = []
         self.description = None
 
-    def initialization_from_json(self, name, priority, description, set_input):
+    def initialization_from_json(self, name, description):
         """Initialize all attributes from the json source file.
 
         :param str name: The attribute 'name' of the category
