@@ -208,7 +208,7 @@ class Run_Action(Cmd):
 
     ANALYTICS_DATA = None  # type: dict[str, dict[str, int|dict]]
     ANALYTICS_DATA_FILE = None
-    ANALYTICS_FOLDER = r"P:\SYSTEM\NEW_K_Analytics"
+    ANALYTICS_FOLDER = r""  # TODO: put a new folder for analytics
 
     @classmethod
     def init_analytics(cls):
@@ -226,6 +226,8 @@ class Run_Action(Cmd):
         """
         save analytics data to store the data collect
         """
+        if not cls.ANALYTICS_FOLDER:
+            return
         if not os.path.isdir(cls.ANALYTICS_FOLDER):
             os.makedirs(cls.ANALYTICS_FOLDER)
         if cls.ANALYTICS_DATA_FILE:

@@ -496,6 +496,9 @@ class ProductTask(Task):
     def get_prod_tracker_id(self):
         return self.task_tracker.get_tracked_tasks()[0].get_prod_tracker_id()
 
+    def unit_test(self):
+        self.get_default_work().unit_test()
+
 
 class ProductTypes(flow.values.MultiChoiceValue):
     """
