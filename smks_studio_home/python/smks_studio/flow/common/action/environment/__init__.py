@@ -280,7 +280,7 @@ class Environment(SmksObject):
         raise NotImplementedError()
 
     def get_install_paths(self):
-        install_disks = ["C:\\software", "D:\\", "C:\\", "E:\\", "I:\\bin"]
+        install_disks = ["C:\\software", "D:\\", "C:\\", "E:\\", "R:\\third_party", "I:\\bin"]
         if os.environ.get("PROGRAMFILES"):
             install_disks = [
                 os.environ.get("PROGRAMFILES", ""), os.environ.get("PROGRAMFILES(x86)", "")
@@ -609,7 +609,10 @@ class AbstractEnvironment(object):
         raise NotImplementedError()
 
     def get_install_paths(self):
-        install_disks = ["C:\\software", "D:\\", "C:\\", "C:\\Program Files", "E:\\", "I:\\bin"]
+        install_disks = [
+            "C:\\software", "D:\\", "C:\\",
+            "C:\\Program Files", "E:\\", "I:\\bin", "R:\\third_party"
+        ]
         mayas = []
         version = self.version
         install_folder_name = self.install_folder_name()

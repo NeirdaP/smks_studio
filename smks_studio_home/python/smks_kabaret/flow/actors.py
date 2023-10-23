@@ -870,7 +870,7 @@ class FlowSettings(flow.Object):
     _maya_licenses = flow.HashParam()
     _licenses_sheet_last_update = flow.Param(0)
 
-    project_folder_template = flow.Param(r"I:\PIPE\[KABARET_PROJECT_TEMPLATE]")
+    project_folder_template = flow.Param(r"L:\[KABARET_PROJECT_TEMPLATE]")
 
     def __init__(self, parent, name):
         super(FlowSettings, self).__init__(parent, name)

@@ -12,7 +12,7 @@ def install_python_environment():
     import os
     import sys
 
-    DEFAULT_PYTHON3_DIR = r"I:\bin\Python3KBR"
+    DEFAULT_PYTHON3_DIR = r"R:\third_party\Python3KBR"
 
     system_python_dir = os.getenv("PYTHONDIR")
     if not system_python_dir or not os.path.isdir(system_python_dir):

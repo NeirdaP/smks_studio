@@ -100,7 +100,7 @@ class CustomPluginEnvironment(PluginEnvironment):
 
 
 class VrayEnvironment(PluginEnvironment):
-    vray_root = flow.Param('I:/bin/_OFFICIALVRAY')  # type: flow.values.Value
+    vray_root = flow.Param('')  # type: flow.values.Value
     local_vray_root = flow.Param('C:/software/_OFFICIALVRAY')  # type: flow.values.Value
     vray_version = CustomizableParam("43000")  # type: CustomizableValue
     custom_plugins_path = flow.Param('T:/TOOLZ/vray/custom_plugins')  # type: flow.values.Value
@@ -441,7 +441,7 @@ class RenderManEnvironment(PluginEnvironment):
     """
 
     renderman_version = CustomizableParam('24.4')  # type: CustomizableValue
-    license_path = CustomizableParam(r"I:\bin\Renderman\pixar.license")
+    license_path = CustomizableParam(r"")
 
     # custom_plugins_path = flow.Param('T:/TOOLZ/vray/custom_plugins')
 
@@ -744,7 +744,7 @@ class StickerFaceEnvironment(PluginEnvironment):
 
 class GolaemEnvironment(PluginEnvironment):
     golaem_version = CustomizableParam('7.3.11')
-    golaem_root = CustomizableParam('I:/bin/Golaem/')
+    golaem_root = CustomizableParam("R:/third_party/Golaem/")
     license_server = CustomizableParam('4101@SUPAFARM01')
 
     def get_golaem_dir(self, maya_version):
@@ -801,7 +801,7 @@ class GolaemEnvironment(PluginEnvironment):
 
 
 class YetiEnvironment(PluginEnvironment):
-    yeti_root = CustomizableParam('I:/bin/Yeti')
+    yeti_root = CustomizableParam(r"R:\third_party\Yeti")
     yeti_version = CustomizableParam("2.0.25")
     license_server = CustomizableParam('4101@SUPAFARM01')
 
