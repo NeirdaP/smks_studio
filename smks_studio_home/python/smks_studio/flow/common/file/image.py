@@ -113,7 +113,7 @@ class ImageConverter(object):
     IINFO_EXE = r"I:\bin\OpenImageIO\bin\iinfo.exe"
     OIIO_EXE = r"I:\bin\OpenImageIO\bin\oiiotool.exe"
     EXIF_EXE = r"I:\bin\ExifTool\current\exiftool.exe"
-    DEFAULT_CONFIG = r"P:\SYSTEM\OpenColorIO-Configs\aces_1.2\config.ocio"
+    DEFAULT_CONFIG = r"R:\third_party\OpenColorIO-Configs\aces_1.2\config.ocio"
 
     @classmethod
     def get_ocio(cls):
@@ -388,7 +388,7 @@ class ColorSpaceConvertAction(SmksAction):
     ICON = 'colorspace'
 
     EXE = r"I:\bin\OpenColorIO\bin\ocioconvert.exe"
-    DEFAULT_CONFIG = r"P:\SYSTEM\OpenColorIO-Configs\aces_1.2\config.ocio"
+    DEFAULT_CONFIG = r"R:\third_party\OpenColorIO-Configs\aces_1.2\config.ocio"
 
     source = flow.Param('').ui(editor='path', mode='r', filters='*.exr;*.png;*.jpg;*.jpeg;*.bmp')
 

@@ -37,7 +37,6 @@ class SmksFlowCmds(FlowCmds):
 
     ```python
     global_settings = self.root().session().cmds.Flow.get_global_settings()
-    maya_license_info = global_settings.get("maya_license_info")
     ```
 
     While the commands are planned for working in separated front and back, the
@@ -864,7 +863,6 @@ class FlowSettings(flow.Object):
     """
     Cross-projects settings, when fetching settings with FlowSettings.as_dict,
     you can find:
-     * maya_license_info: the maya licence info of the current session
      * project_folder_template: path of the project folder template we can be used
      to initialize a project
     """
@@ -872,16 +870,13 @@ class FlowSettings(flow.Object):
     _maya_licenses = flow.HashParam()
     _licenses_sheet_last_update = flow.Param(0)
 
-    maya_licenses_sheet = flow.Param(r"P:\SYSTEM\MayaLicWorkstation.csv")
     project_folder_template = flow.Param(r"I:\PIPE\[KABARET_PROJECT_TEMPLATE]")
 
     def __init__(self, parent, name):
         super(FlowSettings, self).__init__(parent, name)
-        self.refresh_licenses_credentials()
 
     def as_dict(self):
         return dict(
-            maya_license_info=self.get_maya_license_info(),
             project_folder_template=self.project_folder_template.get()
         )
 
@@ -895,29 +890,13 @@ class FlowSettings(flow.Object):
         import csv
 
         from smks_studio.utils.file import file_modification_date
-
-        licenses_path = self.maya_licenses_sheet.get()
-        if licenses_path and os.path.isfile(licenses_path):
-            modif_date = file_modification_date(licenses_path)
-            if modif_date <= self._licenses_sheet_last_update.get():
-                return
-            self._licenses_sheet_last_update.set(time.time())
-            with open(licenses_path, 'r') as csvfile:
-                csv_reader = csv.reader(csvfile, delimiter=':')
-                for row in csv_reader:
-                    self._maya_licenses.set_key(row[0].lower(), row[1:])
-            logging.getLogger('kabaret.smks_studio.sequence').debug(
-                "CSV imported from %r" % licenses_path)
+        logging.getLogger("kabaret.smks_studio.actors").debug("refresh_licenses_credentials() is deprecated")
 
     def get_maya_license_info(self):
         """
         get the current session credential for Maya
         """
-        hostname = os.getenv("HOSTNAME") or os.getenv("COMPUTERNAME")
-        try:
-            return self._maya_licenses.get_key(hostname.lower())
-        except (ValueError, KeyError):
-            return ""
+        return ""
 
 
 class SettingsRoot(Root):
