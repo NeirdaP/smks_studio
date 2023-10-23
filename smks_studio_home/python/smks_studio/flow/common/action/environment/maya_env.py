@@ -80,7 +80,7 @@ class MayaEnvironment(Environment):
 
     DEFAULT_VERSION = "2022"
     version = flow.Param("", value_type=Environment.version.related_type).watched()
-    script_root_path = CustomizableParam(r"P:\DEV\dev\maya_tools")
+    script_root_path = CustomizableParam(r"R:\supamonks\production\homemade_softwares\maya_tools")
     users_scripts_path = flow.Param("")
     smks_core_path = CustomizableParam(None)
     additionnal_python_path = CustomizableParam("")
