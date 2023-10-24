@@ -177,7 +177,9 @@ class MayaEnvironment(Environment):
 
         #
         # CONFIGURE MAYA ENV VARS
+        
         script_root_path = self.get_value(self.script_root_path)
+        print(script_root_path)
         self._env["MAYA_FILE_ICON_PATH"] = script_root_path + "/Icons"
         self._env["MAYA_PLUG_IN_PATH"] = script_root_path + "/Plugins"
         self._env["MAYA_MRFM_SHOW_CUSTOM_SHADERS"] = '1'

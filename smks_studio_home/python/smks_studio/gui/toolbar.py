@@ -158,7 +158,7 @@ class SmksSessionToolBar(SessionToolBar):
         icon = resources.get_icon(('icons.flow', 'supanotion'))
         self.supa_notion_btn.setIcon(icon)
         self.supa_notion_btn.clicked.connect(self.open_supa_notion)
-        self.supa_notion_btn.setToolTip("Supa Notion")
+        self.supa_notion_btn.setToolTip("Supa Notion") 
 
         icon = resources.get_icon(("icons.flow", "supadocs"))
         self.supa_docs_btn.setIcon(icon)
@@ -539,7 +539,7 @@ class SmksSessionToolBar(SessionToolBar):
             content="%s send:\n\n%s" % (getpass.getuser(), message_text.toPlainText())
         )))
 
-    def open_launcher(self):
+    def open_launcher(self): 
         from qtpy import QtWidgets
 
         from smks_studio import launcher_dialog

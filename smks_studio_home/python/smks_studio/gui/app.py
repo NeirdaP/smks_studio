@@ -534,6 +534,7 @@ def configuration_from_preset(preset_name):
 
 def run_session(session_name, host, port, cluster_name, db, password, debug,
                 window_width_ratio=0.7, window_height_ratio=0.75):
+    
     session = SmksGuiSession(session_name=session_name, debug=debug)
     session.cmds.Cluster.connect(host, port, cluster_name, db, password)
     session.start(window_width_ratio, window_height_ratio)
