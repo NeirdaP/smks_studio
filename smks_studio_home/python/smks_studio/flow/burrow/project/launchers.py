@@ -18,6 +18,8 @@ class Launchers(SmksObject):
     substance = flow.Child(OpenSubstanceAction).ui(group='3D', hidden=OpenSubstanceAction.get_default_executable('') is None)
     blender = flow.Child(OpenBlenderAction).ui(group='3D', hidden=OpenBlenderAction.get_default_executable('') is None)
     mush3d = flow.Child(OpenMush3DAction).ui(group='3D')
+    houdini = flow.Child(OpenEmptyHoudiniAction).ui(group='3D', hidden=OpenEmptyHoudiniAction.get_default_executable('') is None)
+    houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='3D', hidden=OpenHoudiniCoreAction.get_default_executable('') is None)
 
     resolve = flow.Child(OpenEmptyResolveAction).ui(group='Edit')
     a_e = flow.Child(OpenEmptyAEAction).ui(group='Edit')
@@ -27,13 +29,12 @@ class Launchers(SmksObject):
 
     pd_player = flow.Child(OpenEmptyPDPlayer).ui(group='2D')
     djv_player = flow.Child(OpenEmptyDJV).ui(group='2D')
+    rv_player = flow.Child(OpenEmptyRV).ui(group='2D')
     photoshop = flow.Child(OpenPhotoshopAction).ui(group='2D', hidden=OpenPhotoshopAction.get_default_executable('') is None)
     krita = flow.Child(OpenKritaAction).ui(group='2D', hidden=OpenKritaAction.get_default_executable('') is None)
 
     kabaret = flow.Child(OpenKabaretAction).ui(group='Others')
     vrak = flow.Child(OpenEmptyVrakAction).ui(group='Others')
-    houdini = flow.Child(OpenEmptyHoudiniAction).ui(group='Others', hidden=OpenEmptyHoudiniAction.get_default_executable('') is None)
-    houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='Others', hidden=OpenHoudiniCoreAction.get_default_executable('') is None)
     dispatcher = SmksRelative(default_type=SmksAction).ui(group='Others')
     video_converter = flow.Child(OpenVideoConverter).ui(group='Others')
     color_space_converter = flow.Child(ColorSpaceConvertAction).ui(group='Others')
