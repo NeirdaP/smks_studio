@@ -14,11 +14,9 @@ class Launchers(SmksObject):
 
     maya = flow.Child(OpenEmptyMayaAction).ui(group='3D')
     rumba = flow.Child(OpenEmptyRumbaAction).ui(group='3D')
-    guerilla = flow.Child(OpenGuerillaAction).ui(group='3D', hidden=OpenGuerillaAction.get_default_executable('') is None)
     z_brush = flow.Child(OpenZbrushAction).ui(group='3D', hidden=OpenZbrushAction.get_default_executable('') is None)
     substance = flow.Child(OpenSubstanceAction).ui(group='3D', hidden=OpenSubstanceAction.get_default_executable('') is None)
     blender = flow.Child(OpenBlenderAction).ui(group='3D', hidden=OpenBlenderAction.get_default_executable('') is None)
-    mari = flow.Child(OpenMariAction).ui(group='3D')
     mush3d = flow.Child(OpenMush3DAction).ui(group='3D')
     houdini = flow.Child(OpenEmptyHoudiniAction).ui(group='3D', hidden=OpenEmptyHoudiniAction.get_default_executable('') is None)
     houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='3D', hidden=OpenHoudiniCoreAction.get_default_executable('') is None)
@@ -34,7 +32,6 @@ class Launchers(SmksObject):
     rv_player = flow.Child(OpenEmptyRV).ui(group='2D')
     photoshop = flow.Child(OpenPhotoshopAction).ui(group='2D', hidden=OpenPhotoshopAction.get_default_executable('') is None)
     krita = flow.Child(OpenKritaAction).ui(group='2D', hidden=OpenKritaAction.get_default_executable('') is None)
-    open_toonz = flow.Child(OpenToonzAction).ui(group='2D', hidden=OpenToonzAction.get_default_executable('') is None)
 
     kabaret = flow.Child(OpenKabaretAction).ui(group='Others')
     vrak = flow.Child(OpenEmptyVrakAction).ui(group='Others')
@@ -43,7 +40,7 @@ class Launchers(SmksObject):
     color_space_converter = flow.Child(ColorSpaceConvertAction).ui(group='Others')
     make_tx = flow.Child(MakeTXAction).ui(group='Others')
     make_tx_ui = flow.Child(MakeTXUIAction).ui(group='Others')
-    open_library = flow.Child(OpenLibraryBrowserAction).ui(group='Others')
+
     mayapy = flow.Child(OpenEmptyMayapyAction).ui(group='Others')
 
     nuke = flow.Child(OpenEmptyNukeAction).ui(group='Comp')

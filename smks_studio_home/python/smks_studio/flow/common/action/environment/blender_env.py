@@ -234,7 +234,7 @@ class BlenderEnvironment(Environment):
     _environments = flow.Parent(2)
 
     DEFAULT_VERSION = "Blender 2.90"
-    DEFAULT_INSTALL_PATH = r"I:\bin\blender\VALID"
+    DEFAULT_INSTALL_PATH = r"R:\third_party\blender\VALID"
 
     version = flow.Param("", value_type=Environment.version.related_type).watched()
     smks_core_path = CustomizableParam(None)

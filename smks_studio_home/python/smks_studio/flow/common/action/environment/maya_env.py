@@ -80,8 +80,8 @@ class MayaEnvironment(Environment):
 
     DEFAULT_VERSION = "2022"
     version = flow.Param("", value_type=Environment.version.related_type).watched()
-    script_root_path = CustomizableParam(r"R:\supamonks\production\homemade_softwares\maya_tools")
-    users_scripts_path = flow.Param("")
+    script_root_path = CustomizableParam(r"R:\supamonks\production\homemade_softwares\maya_tools")  # type: flow.values.Value
+    users_scripts_path = flow.Param("")  # type: flow.values.Value
     smks_core_path = CustomizableParam(None)
     additionnal_python_path = CustomizableParam("")
     project_tools_path = OverridableComputed()
@@ -92,6 +92,9 @@ class MayaEnvironment(Environment):
 
     def __init__(self, parent, name):
         super(MayaEnvironment, self).__init__(parent, name)
+        maya_tools_path = self.script_root_path.get()
+        if maya_tools_path is None or not os.path.isdir(maya_tools_path):
+            self.script_root_path.revert_to_default()
         if self.version.get():
             self.update_paths()
 

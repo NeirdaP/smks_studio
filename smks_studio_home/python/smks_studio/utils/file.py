@@ -640,7 +640,7 @@ def find_program_folder(sub_folder):
     """
     Seek the sub_folder into some folder intended for softwares.
     For now at supamonks it should into one of these:
-    C:/software, C:/, D:/, Windows program folders, I:/bin
+    C:/software, C:/, D:/, Windows program folders, R:/third_party
 
     :param sub_folder:
     :return: if a folder is found, return its path, empty string otherwise
@@ -651,7 +651,8 @@ def find_program_folder(sub_folder):
     if 'win' in system:
         folders = [
             "C:\\software", "D:\\", "C:\\", os.environ["PROGRAMFILES"],
-            os.environ["PROGRAMDATA"], os.environ["PROGRAMFILES(X86)"], "I:\\bin"
+            os.environ["PROGRAMDATA"], os.environ["PROGRAMFILES(X86)"], "I:\\bin",
+            "R:\\third_party"
         ]
     else:
         raise NotImplementedError("Not implemented this OS")

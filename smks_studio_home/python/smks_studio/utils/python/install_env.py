@@ -9,8 +9,8 @@ import sys
 DEFAULT_PYTHON_DIR = r"C:\software\PythonKBR"
 DEFAULT_PYTHON3_DIR = r"C:\software\Python3KBR"
 
-DEFAULT_SERVER_PYTHON_DIR = r"I:\bin\PythonKBR"
-DEFAULT_SERVER_PYTHON3_DIR = r"I:\bin\Python3KBR"
+DEFAULT_SERVER_PYTHON_DIR = r"R:\third_party\PythonKBR"
+DEFAULT_SERVER_PYTHON3_DIR = r"R:\third_party\Python3KBR"
 
 NO_QT_ENV = "maya_env"
 QT_ENV = "smks_env"
