@@ -11,6 +11,7 @@ from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 from smks_studio.flow.burrow.sanity_check.view import (
     check_view, infos_view, mutual_widgets
 )
+import time
 
 """The main sanity check's window that gather all the different parts together."""
 
@@ -183,11 +184,13 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                 self.check_action(self.check_view.tree.get_check_object(check))
                 self.progression(index)
 
+        self.update_checked_category_view()
+
     def check_action(self, check_object):
         self.refresh_name(check_object.get_name())
         check_object.check.run_function(self.sanity_check_model.set_list)
         check_object.update_check_icon()
-        self.update_checked_view()
+        self.update_checked_check_view()
 
     def display_solo_run(self, event):
         """
@@ -200,14 +203,19 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.check_view.tree.hovered_item = self.check_view.tree.get_hovered_item(event.pos())
         self.check_view.tree.hovered_item.setText(1, "caca")
 
-    def update_checked_view(self):
+    def update_checked_check_view(self):
+        current_item = self.check_view.tree.currentItem()
         for check_object in self.check_view.tree.checks_objects:
-            if check_object.is_checked():
+            if check_object.is_checked() and current_item == check_object.tree_widget:
                 self.update_description_check(check_object.check)
+                return
 
+    def update_checked_category_view(self):
+        current_item = self.check_view.tree.currentItem()
         for category_object in self.check_view.tree.categories_objects:
-            if category_object.is_check():
+            if current_item == category_object.tree_widget:
                 self.update_description_category(category_object.category)
+                return
 
     def update_current_item_view(self):
         current_item = self.check_view.tree.currentItem()
@@ -225,7 +233,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.check_view.tree.reset_all_action()
         self.reset_button_state = False
         self.update_reset_button_state()
-        self.update_checked_view()
+        self.update_checked_check_view()
+        self.update_checked_category_view()
 
     def update_description_check(self, check):
         self.infos_view.title.setText(check.name)

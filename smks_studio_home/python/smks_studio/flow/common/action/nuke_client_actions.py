@@ -379,7 +379,7 @@ class NukeContextTools(flow.Object):
     _task = flow.Parent(4)
 
     library = flow.Child(NukeLibraryView).ui(hidden=True)
-    open_library = flow.Child(OpenLibraryBrowserAction)
+    # open_library = flow.Child(OpenLibraryBrowserAction)
     supa_save = flow.Child(SupaSaveAction)
     read_manager = flow.Child(ShowReadManagerAction)
     local_render = flow.Child(NukeLocalRenderFromNukeGUIAction)\

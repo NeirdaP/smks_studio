@@ -1138,11 +1138,6 @@ class PublishWorkAction(VersioningAction):
     def _file_object(self):
         return self._file
 
-    def allow_context(self, context):
-        if not super(PublishWorkAction, self).allow_context(context):
-            return False
-        return self._file_object().is_versioned()
-
     def get_child_relative_oid(self, relation):
         """
         :param kabaret.flow.object._Relation relation:

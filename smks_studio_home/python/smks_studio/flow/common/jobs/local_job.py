@@ -742,7 +742,7 @@ class PythonLocalJob(LocalJob):
 
         python = sys.executable
         if "python" not in python:
-            python = os.path.join(os.getenv("PYTHONDIR", "I:/bin/Python3KBR"), "python")
+            python = os.path.join(os.getenv("PYTHONDIR", r"R:\third_party\Python3KBR"), "python")
 
         command_args = [python, '-m', python_worker.__name__, self.oid()]
         env_dict = os.environ.copy()
