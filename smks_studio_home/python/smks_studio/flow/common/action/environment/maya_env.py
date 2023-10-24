@@ -93,8 +93,8 @@ class MayaEnvironment(Environment):
     def __init__(self, parent, name):
         super(MayaEnvironment, self).__init__(parent, name)
         maya_tools_path = self.script_root_path.get()
-        if not os.path.isdir(maya_tools_path):
-            self.script_root_path.set(self.script_root_path.revert_to_default())
+        if maya_tools_path is None or not os.path.isdir(maya_tools_path):
+            self.script_root_path.revert_to_default()
         if self.version.get():
             self.update_paths()
 
