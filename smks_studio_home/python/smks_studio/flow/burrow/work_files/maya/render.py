@@ -125,7 +125,6 @@ class ExportJson(SmksAction):
 
 class ImportAovs(ImportFromJson):
 
-    print("importing aovs dialog")
     DEFAULT_MESSAGE = "Import Aovs in the current scene"
     json_name = flow.Param([], AvailableAovs).ui(label="Aovs")
 
