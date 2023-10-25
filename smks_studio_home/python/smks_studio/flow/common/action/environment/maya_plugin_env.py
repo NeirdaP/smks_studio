@@ -14,7 +14,7 @@ from smks_studio.flow.common.action.environment import (
 
 
 class CustomPluginEnvironment(PluginEnvironment):
-    plugin_root = flow.Param('T:/TOOLZ/SCRIPT/Maya/PLUGINS/')  # type: flow.values.Value
+    plugin_root = flow.Param('M:/fabLibrary/TD/Maya/PLUGINS/')  # type: flow.values.Value
     plugin_version = flow.Param('')  # type: flow.values.Value
     plugin_module = flow.Param('module.mll')  # type: flow.values.Value
 
@@ -604,7 +604,7 @@ class VrayNextEnvironment(VrayEnvironment):
 
 
 class BCSEnvironment(PluginEnvironment):
-    bcs_root = flow.Param('T:/TOOLZ/SCRIPT/Maya/PLUGINS/DPK_BCS')
+    bcs_root = flow.Param('M:/fabLibrary/TD/Maya/PLUGINS/DPK_BCS')
     bcs_version = CustomizableParam('1.3.3')
 
     def _install_plugin(self, maya_version):
@@ -651,7 +651,7 @@ class BCSEnvironment(PluginEnvironment):
 
 
 class SOuPEnvironment(PluginEnvironment):
-    soup_root = CustomizableParam('T:/TOOLZ/SCRIPT/Maya/PLUGINS/SOuP')
+    soup_root = CustomizableParam('M:/fabLibrary/TD/Maya/PLUGINS/SOuP')
     soup_version = CustomizableParam("2016")
 
     def _install_plugin(self, maya_version):

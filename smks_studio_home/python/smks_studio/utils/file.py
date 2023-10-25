@@ -692,8 +692,8 @@ def make_smart_path(path, environ=None, path_key_suffix="_PATH"):
     Replaces some parts of the path with matching environment variables (with $)
 
     Example:
-    path = "P:/all_projects/YoloProject/my_asset.ma"
-    env = {"PROJECTS_ROOT_PATH": "P:/all_projects", "PROJECT_BASENAME_PATH": "YoloProject"}
+    path = "M:/all_projects/YoloProject/my_asset.ma"
+    env = {"PROJECTS_ROOT_PATH": "M:/all_projects", "PROJECT_BASENAME_PATH": "YoloProject"}
     smart_path = make_smart_path(path, env)
     print(smart_path)  >>> "$PROJECT_ROOT_PATH/$PROJECT_BASENAME_PATH/my_asset.ma"
 
@@ -726,9 +726,9 @@ def resolve_smart_path(path, environ=None, path_key_suffix="_PATH"):
 
     Example:
     path = "$PROJECTS_ROOT_PATH/$PROJECT_BASENAME_PATH/my_asset.ma"
-    env = {"PROJECTS_ROOT_PATH": "P:/all_projects", "PROJECT_BASENAME_PATH": "YoloProject"}
+    env = {"PROJECTS_ROOT_PATH": "M:/all_projects", "PROJECT_BASENAME_PATH": "YoloProject"}
     real_path = resolve_smart_path(path, env)
-    print(smart_path)  >>> "P:/all_projects/YoloProject/my_asset.ma"
+    print(smart_path)  >>> "M:/all_projects/YoloProject/my_asset.ma"
 
     :param path:
     :param environ: Environment dict if None it will use current system environment (os.environ)
@@ -804,8 +804,8 @@ def find_common_dirs(files, depth_lower_limit=3):
 
     :param files:
     :param depth_lower_limit: find common dirs which depth is at least depth_limit
-        (ex: depth_lower_limit=3, P:/KABARET_PROJECTS/TED will not be returned but
-        P:/KABARET_PROJECTS/TED/banks will be)
+        (ex: depth_lower_limit=3, M:/KABARET_PROJECTS/TED will not be returned but
+        M:/KABARET_PROJECTS/TED/banks will be)
     :return:
     """
     import os

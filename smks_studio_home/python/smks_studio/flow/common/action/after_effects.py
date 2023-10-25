@@ -35,7 +35,7 @@ class AfterEffectsEdit(EditAction):
     ICON = 'after_effects'
 
     EDITOR_NAME = 'AfterEffects'
-    PLUGINS_PATH = r"T:\TOOLZ\plugins\AE"
+    PLUGINS_PATH = r""
 
     _after_effects_file = flow.Parent()
 
