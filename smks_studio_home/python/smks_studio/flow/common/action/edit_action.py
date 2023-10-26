@@ -551,7 +551,7 @@ class TextPadEditor(AbstractEditor):
 
     @classmethod
     def get_default_executable(cls):
-        return r"I:\bin\TextPad\TextPad.exe"
+        return r"R:\third_party\Textpad\TextPad.exe"
 
     def get_executable(self):
         return self.get_default_executable()
@@ -564,7 +564,7 @@ class SublimeTextEditor(AbstractEditor):
 
     @classmethod
     def get_default_executable(cls):
-        return r'I:\bin\SublimeText\current\sublime_text.exe'
+        return r"R:\third_party\SublimeText\current\sublime_text.exe"
 
     def get_executable(self):
         return self.get_default_executable()

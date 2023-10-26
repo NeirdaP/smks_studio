@@ -733,6 +733,7 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
                     self.adjust_media_size()
 
     def _player_update(self):
+        return  # not used for now
         if self._animation_timer.state() == QtCore.QTimeLine.Running:
             if not self.isVisible() or \
                     not self.window().isVisible() or not self.window().isActiveWindow():

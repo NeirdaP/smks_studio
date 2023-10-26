@@ -35,7 +35,7 @@ class InitializeCommonResourceAction(flow.Action):
         if not os.path.exists(os.path.dirname(path)):
             os.makedirs(os.path.dirname(path))
 
-        source_file = r"I:\PIPE\[KABARET_PROJECT_TEMPLATE]\COMMON_RESOURCES\{0}".format(file_name)
+        source_file = r"L:\[KABARET_PROJECT_TEMPLATE]\COMMON_RESOURCES\{0}".format(file_name)
 
         if not os.path.exists(source_file):
             raise RuntimeError(

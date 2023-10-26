@@ -1,6 +1,7 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import os
 
 from kabaret import flow
 
@@ -17,7 +18,35 @@ from smks_studio.flow.common.action.maya_client_actions import (
 )
 
 
+class ImportFacial(SmksAction):
+    _scene = flow.Parent(2)
+
+    def run(self, button):
+        import logging
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.burrow.project.asset.facial import MayaFacialWork
+        from smks_studio.flow.burrow.project.asset.facial import FacialTask
+        facial = self._scene.asset.get_task_of_type(FacialTask, create = False)
+        if not facial:
+            logging.getLogger('kabaret.smks_studio.maya').error("Facial Task not initialised")
+            return
+
+        facial_work = facial.get_work_of_type(MayaFacialWork, create = False)
+        if not facial_work:
+            logging.getLogger('kabaret.smks_studio.maya').error("Facial Work not initialised")
+            return
+
+        filepath = facial_work.get_direct_read_path()
+        if not cmds.namespace(exists = ":" + os.path.splitext(os.path.basename(filepath))[0].replace(".", "_")):
+            utils.add_reference(facial_work.get_direct_read_path(), 'facial')
+
+
+
 class MayaRigContext(MayaWorkContext):
+
+    with flow.group("Inputs"):
+        import_facial = flow.Child(ImportFacial)
 
     with flow.group("Output"):
         add_to_bake_output = flow.Child(AddToBakeOutputAction)

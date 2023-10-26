@@ -11,13 +11,13 @@ class TestSanityCheckRig(CustomTestCase):
         """
         clean_maya_scene()
 
-    def test_controllers_in_set_fnc(self):
+    def test_controllers_containment_fnc(self):
         from smks_studio.flow.burrow.sanity_check.Script.functions_rig import \
-            controllers_in_set_fnc
+            controllers_containment_fnc
 
-        self.assertEqual(controllers_in_set_fnc(self.SET_LIST).state, State.ERROR, "Empty scene")
+        self.assertEqual(controllers_containment_fnc(self.SET_LIST).state, State.ERROR, "Empty scene")
         create_joint()
-        self.assertEqual(controllers_in_set_fnc(self.SET_LIST).state, State.WARNING, "Base")
+        self.assertEqual(controllers_containment_fnc(self.SET_LIST).state, State.WARNING, "Base")
 
     def test_rotate_order_fnc(self):
         from smks_studio.flow.burrow.sanity_check.Script.functions_rig import \
@@ -33,41 +33,41 @@ class TestSanityCheckRig(CustomTestCase):
 
     def test_reference_mod_fnc(self):
         from smks_studio.flow.burrow.sanity_check.Script.functions_rig import \
-            reference_mod_fnc
+            references_mod_fnc
 
-        self.assertEqual(reference_mod_fnc(self.SET_LIST).state, State.ERROR, "Empty scene")
+        self.assertEqual(references_mod_fnc(self.SET_LIST).state, State.VALID, "Empty scene")
         create_joint()
-        self.assertEqual(reference_mod_fnc(self.SET_LIST).state, State.VALID, "Base")
+        self.assertEqual(references_mod_fnc(self.SET_LIST).state, State.VALID, "Base")
 
-    def test_sets_gpu_controller_fnc(self):
+    def test_gpu_controller_fnc(self):
         from smks_studio.flow.burrow.sanity_check.Script.functions_rig import \
-            sets_gpu_controller_fnc
-        self.assertEqual(sets_gpu_controller_fnc(self.SET_LIST).state, State.BLOCKING,
+            gpu_controller_fnc
+        self.assertEqual(gpu_controller_fnc(self.SET_LIST).state, State.BLOCKING,
                          "Empty scene")
         cmds.polyCube(n="test")
         cmds.sets("test", n='test_gpu_controller')
-        self.assertEqual(sets_gpu_controller_fnc(self.SET_LIST).state, State.VALID, "valid")
+        self.assertEqual(gpu_controller_fnc(self.SET_LIST).state, State.VALID, "valid")
 
-    def test_sets_gpu_controller_content_fnc(self):
+    def test_gpu_controller_content_fnc(self):
         from smks_studio.flow.burrow.sanity_check.Script.functions_rig import \
-            sets_gpu_controller_content_fnc
-        self.assertEqual(sets_gpu_controller_content_fnc(self.SET_LIST).state, State.ERROR,
+            gpu_controller_content_fnc
+        self.assertEqual(gpu_controller_content_fnc(self.SET_LIST).state, State.ERROR,
                          "Empty scene")
         cmds.sets(n='test_gpu_controller')
-        self.assertEqual(sets_gpu_controller_content_fnc(self.SET_LIST).state, State.BLOCKING,
+        self.assertEqual(gpu_controller_content_fnc(self.SET_LIST).state, State.BLOCKING,
                          "Empty")
         clean_maya_scene()
         cmds.polyCube(n="test")
         cmds.sets("test", n='test_gpu_controller')
         cmds.sets(n='test_gpu_controller')
-        self.assertEqual(sets_gpu_controller_content_fnc(self.SET_LIST).state, State.VALID,
+        self.assertEqual(gpu_controller_content_fnc(self.SET_LIST).state, State.VALID,
                          "valid")
 
-    def test_change_coordinates_ref_fnc(self):
+    def test_reference_edits_coordinates_fnc(self):
         from smks_studio.flow.burrow.sanity_check.Script.functions_rig import\
-            change_coordinates_ref_fnc
-        self.assertEqual(change_coordinates_ref_fnc(self.SET_LIST).state, State.VALID, "Empty")
+            reference_edits_coordinates_fnc
+        self.assertEqual(reference_edits_coordinates_fnc(self.SET_LIST).state, State.VALID, "Empty")
 
     def test_change_uv_ref_fnc(self):
-        from smks_studio.flow.burrow.sanity_check.Script.functions_rig import change_uv_ref_fnc
-        self.assertEqual(change_uv_ref_fnc(self.SET_LIST).state, State.VALID, "Empty")
+        from smks_studio.flow.burrow.sanity_check.Script.functions_rig import reference_edits_uvs_fnc
+        self.assertEqual(reference_edits_uvs_fnc(self.SET_LIST).state, State.VALID, "Empty")

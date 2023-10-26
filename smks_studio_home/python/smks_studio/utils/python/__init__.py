@@ -267,5 +267,5 @@ def get_python():
     import os
     python = sys.executable
     if "python" not in python:
-        python = os.path.join(os.getenv("PYTHONDIR", "I:/bin/Python3KBR"), "python")
+        python = os.path.join(os.getenv("PYTHONDIR", r"R:\third_party\Python3KBR"), "python")
     return python
