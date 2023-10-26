@@ -290,7 +290,7 @@ class SmksDialogPage(SmksFlowPage):
         info = QtWidgets.QHBoxLayout()
         info.addWidget(self.message_label)
         info.addSpacerItem(QtWidgets.QSpacerItem(30, 0, hData=QtWidgets.QSizePolicy.MinimumExpanding))
-        self.help_button = QtWidgets.QPushButton("?")
+        self.help_button = QtWidgets.QPushButton(resources.get_icon(('icons.flow', 'help')), '', self)
         self.help_button.setFixedSize(QtCore.QSize(40, 30))
         self.help_button.clicked.connect(self.execute_help)
         info.addWidget(self.help_button)
