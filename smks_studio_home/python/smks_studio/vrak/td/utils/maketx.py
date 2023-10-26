@@ -28,7 +28,7 @@ class MakeTx(Util):
     MIPMAP_STORE = 'LOCAL_MIPMAP_STORE'
 
     EXE = r"I:\bin\OpenImageIO\bin\maketx.exe"
-    DEFAULT_CONFIG = r"P:\SYSTEM\OpenColorIO-Configs\aces_1.2\config.ocio"
+    DEFAULT_CONFIG = r"R:\third_party\OpenColorIO-Configs\aces_1.2\config.ocio"
     
     local = BoolParam(False)
     handle_color_space = BoolParam(True)

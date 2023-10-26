@@ -518,13 +518,14 @@ class MayaAnimActor(MayaActor):
 
         job.set_progress(0, 100, "Initialize")
 
-        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager = worker.message)
+        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
 
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
             self.retrieve_shader()
 
         super(MayaAnimActor, self).pre_configure_scene(job, worker)
+
 
 class MayaGPUActor(MayaActor):
     """
