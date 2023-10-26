@@ -19,15 +19,16 @@ class SubstanceContext(flow.Object):
 
     def install_context(self, env):
         """
-        :param smks_studio.flow.common.action.environment.Environment env:
+        :param smks_studio.flow.common.action.environment.Environment env: callback called when the context
+        has been installed
         """
         logging.getLogger("kabaret.smks_studio.substance").debug("Nothing to install")
 
     def install_plugin(self, environment, plugin_folder, parameters=None):
         """
         :param smks_studio.flow.common.action.environment.substance_env.SubstanceEnvironment environment:
-        :param str parameters: parameters to send to the plugin
-        :param dict plugin_folder: plugin folder path
+        :param dict parameters: parameters to send to the plugin.
+        :param str plugin_folder: plugin folder path.
         """
         import shutil
 

@@ -532,6 +532,7 @@ class BaseMayaAnimWork(MayaWork):
             trash = cmds.ls("TRASH") or maya_utils.make_transforms('TRASH')
             for namespace in existing:
                 for root in maya_utils.list_root_in_namespaces(namespace):
+                    maya_utils.cmds.lockNode(root, lock=False)
                     try:
                         root = cmds.parent(root, trash)
                     except:
@@ -573,7 +574,7 @@ class BaseMayaAnimWork(MayaWork):
         import maya.cmds as cmds
 
         input_path = input.get_direct_read_path()
-        missing_asset_path = self.root().project().common_resources.maya_missing_actor
+        # missing_asset_path = self.root().project().common_resources.maya_missing_actor
 
         ext = os.path.splitext(input_path)[1]
         namespace = input.namespace.get()
@@ -607,9 +608,9 @@ class BaseMayaAnimWork(MayaWork):
                             try:
                                 maya_utils.change_reference(namespace, input_path, messager=worker.message)
                             except RuntimeError as e:
-                                worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
-                                maya_utils.change_reference(namespace, missing_asset_path.path(),
-                                                            messager=worker.message)
+                                worker.warning("Error on asset %s due to %s" % (namespace, e))
+                                # maya_utils.change_reference(namespace, missing_asset_path.path(),
+                                #                             messager=worker.message)
                         else:
                             worker.message("%s is already loaded" % ref_node)
                     else:
@@ -626,6 +627,7 @@ class BaseMayaAnimWork(MayaWork):
 
                     def reparent_asset(namespace, asset):
                         for root in maya_utils.reference_roots(namespace):
+                            maya_utils.cmds.lockNode(root, l=False)
                             try:
                                 cmds.parent(root, parent)
                             except Exception as e:
@@ -769,6 +771,10 @@ class BaseMayaAnimWork(MayaWork):
             sequence_cam = self._shot.get_settings().global_settings.use_one_cam_per_sequence.get()
             if not sequence_cam:
                 self.load_shot_camera(self._shot, camera_parent, worker.message)
+
+        # Hide all selection sets
+        for selection_set in maya_utils.cmds.ls(type="objectSet"):
+            maya_utils.cmds.setAttr("{}.hiddenInOutliner".format(selection_set), True)
 
     def update_is_available(self):
         return True
