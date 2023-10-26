@@ -35,7 +35,7 @@ class AfterEffectsEdit(EditAction):
     ICON = 'after_effects'
 
     EDITOR_NAME = 'AfterEffects'
-    PLUGINS_PATH = r"T:\TOOLZ\plugins\AE"
+    PLUGINS_PATH = r""
 
     _after_effects_file = flow.Parent()
 
@@ -48,10 +48,10 @@ class AfterEffectsEdit(EditAction):
         env_dict = super(AfterEffectsEdit, self).get_environment_dict(button, for_rendering)
         ae_extension_folder = os.path.join(os.path.dirname(self._get_executable(button)), "Plug-ins", "Extensions")
 
-        for file in glob.glob(os.path.join(self.PLUGINS_PATH, "*.aex")):
-            destination = os.path.join(ae_extension_folder, os.path.basename(file))
-            if not os.path.exists(destination):
-                shutil.copyfile(os.path.join(self.PLUGINS_PATH, file), destination)
+        # for file in glob.glob(os.path.join(self.PLUGINS_PATH, "*.aex")):
+        #     destination = os.path.join(ae_extension_folder, os.path.basename(file))
+        #     if not os.path.exists(destination):
+        #         shutil.copyfile(os.path.join(self.PLUGINS_PATH, file), destination)
         return env_dict
 
 

@@ -5,6 +5,7 @@ import logging
 import os
 
 import kabaret.flow as flow
+from smks_kabaret.flow.user import UserType
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, SmksRelative
 
@@ -203,6 +204,34 @@ class FilmSettings(Settings):
         return result_dict
 
 
+class RemoveFilmAction(SmksAction):
+    ICON = 'delete'
+    USER_RESTRICTION = UserType.PROD
+
+    _films = flow.Parent(2)
+    _film = flow.Parent()
+    confirm = flow.SessionParam(False).ui(editor='bool')
+    OK = 'Remove it !'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set('Are you sure to remove %s' % self._film.name())
+        return super(RemoveFilmAction, self).get_buttons()
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        if not self.confirm.get():
+            self.message.set('<font color=red>Enter "Confirm" !</font>')
+            return self.get_result(close=False)
+
+        films = self._films
+        films.remove(self._film.name())
+        films.touch()
+
+
 class Film(SmksObject, FolderMixin):
     HELP_LINK = "https://supadocs.supamonks.com/link/17#bkmrk-page-title"
     ICON = 'sequence'
@@ -215,6 +244,7 @@ class Film(SmksObject, FolderMixin):
     settings = flow.Child(FilmSettings)
 
     _prod_tracker_id = flow.Param()
+    remove = flow.Child(RemoveFilmAction)
 
     def get_child_relative_oid(self, relation):
         if relation is Film.open_edit:
@@ -315,16 +345,6 @@ class Film(SmksObject, FolderMixin):
                     source_range=time_range
                 ))
                 last_end = clip["last"]
-
-        adapters.write_to_file(
-            timeline,
-            r"E:\system\profiles\firegreen\Desktop\tmp\resolve\{}.aaf".format(self.name()),
-            use_empty_mob_ids=True
-        )
-        adapters.write_to_file(
-            timeline,
-            r"E:\system\profiles\firegreen\Desktop\tmp\resolve\{}.fcpxml".format(self.name())
-        )
 
 
 class FilmTypeChoice(flow.values.ChoiceValue):

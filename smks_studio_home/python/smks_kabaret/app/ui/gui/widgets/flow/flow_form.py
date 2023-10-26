@@ -428,6 +428,17 @@ class SmksFlowForm(FlowForm):
         if update:
             self.scheduleDelayedItemsLayout()
 
+    def stop_building(self):
+        self._builders = []
+        if self._build_timer:
+            self._build_timer.stop()
+
+    def refresh(self):
+        for child in range(self.topLevelItemCount()):
+            child = self.topLevelItem(child)
+            if isinstance(child, FlowField):
+                child.update_content()
+
     def create_field(self, parent_item, related_oid, name,
                      relation_type, is_action, is_map, ui_config):
         session = self.page.session

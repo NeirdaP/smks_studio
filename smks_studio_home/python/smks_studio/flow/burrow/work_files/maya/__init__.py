@@ -685,19 +685,14 @@ class MayaWork(Work):
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()
 
-    def get_sanity_checks(self):
-        """
-        List of all sanity check which should be executed for this work
-
-        .. seealso:: smks_studio.flow.common.action.sanity_check_model.filtered_check_list
-        """
-        return []
-
     def mandatory_sets(self):
         """
         Return mandatory set name
         """
-        pass
+        main_output = self.get_main_output_set_name()
+        if main_output:
+            return [main_output]
+        return []
 
     def optional_sets(self):
         """

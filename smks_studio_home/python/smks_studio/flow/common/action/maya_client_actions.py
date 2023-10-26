@@ -16,6 +16,7 @@ from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsLis
 from .images import PDPlayer
 from .in_dcc_actions import SupaSaveClientAction
 from .video import QuickTime
+from smks_studio.resources import json  # do dot remove this import
 
 from smks_studio.utils.color import (
     GREEN_BUTTON_COLOR, GRAY_BUTTON_COLOR, ORANGE_BUTTON_COLOR, RED_BUTTON_COLOR,
@@ -44,7 +45,8 @@ class MayaToolActionScript(flow.Action):
         import logging
 
         super(MayaToolActionScript, self).__init__(parent, name)
-        logging.getLogger('kabaret.smks_studio.maya').debug("WARNING: MayaToolActionScript should not be used anymore")
+        logging.getLogger('kabaret.smks_studio.maya').debug(
+            "WARNING: MayaToolActionScript should not be used anymore")
 
 
 class ExportSelectionAction(flow.Action):
@@ -123,7 +125,8 @@ class ExportSelectionAction(flow.Action):
         dialog.file_browse_btn.setEnabled(False)
         dialog.file_edit.setText(cmds.file(q=True, sn=True) or "Untitled.ma")
         dialog.fill_data()
-        dialog.file_form.category_box.setItemText(dialog.file_form.category_box.currentIndex(), "Shaders")
+        dialog.file_form.category_box.setItemText(dialog.file_form.category_box.currentIndex(),
+                                                  "Shaders")
         dialog.show()
         info = cmds.fileInfo(query=True)
         editor = None
@@ -165,7 +168,8 @@ class ExportSelectionAction(flow.Action):
         dependencies = maya_utils.dependencies_of(shaders)
         to_export = objects + shaders + dependencies
 
-        files_dependencies = [dependency for dependency in dependencies if 'file' in cmds.nodeType(dependency).lower()]
+        files_dependencies = [dependency for dependency in dependencies if
+                              'file' in cmds.nodeType(dependency).lower()]
 
         if files_dependencies:
             dep_folder = os.path.join(destination_folder, destination_name + '.dependencies')
@@ -219,24 +223,27 @@ class ExportSelectionAction(flow.Action):
 
         frame = cmds.currentTime(q=True)
         tmp_thumb_folder = tempfile.mkdtemp()
-        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(None, None,
-                                                                                                        None, None, '',
-                                                                                                        tmp_thumb_folder,
-                                                                                                        cmds.file(
-                                                                                                            sn=True,
-                                                                                                            q=True))
+        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(
+            None, None,
+            None, None, '',
+            tmp_thumb_folder,
+            cmds.file(
+                sn=True,
+                q=True))
 
         to_export = self.to_export()
         hidden = cmds.ls(visible=True, geometry=True)
         cmds.hide(hidden)
         cmds.showHidden(to_export)
-        blast = manager.blast(type=playblast_manager.SEQ, camera='', sound=None, start=frame, end=frame,
+        blast = manager.blast(type=playblast_manager.SEQ, camera='', sound=None, start=frame,
+                              end=frame,
                               width=512, height=512,
                               scale=1, bg_color=None,
                               display_types='', display_options=[], hud_options=None)
         cmds.showHidden(hidden)
         cmds.select(to_export)
-        dialog.file_form.set_thumbnail(os.path.join(blast.seq_path(), os.listdir(blast.seq_path())[0]))
+        dialog.file_form.set_thumbnail(
+            os.path.join(blast.seq_path(), os.listdir(blast.seq_path())[0]))
         cmds.currentTime(frame)
         shutil.rmtree(tmp_thumb_folder)
 
@@ -274,7 +281,8 @@ class ExportSelectionAsModelAction(ExportSelectionAction):
 
         super(ExportSelectionAsModelAction, self).configure_dialog(dialog)
         thumbnail_action = QtWidgets.QAction('Set From Maya View', dialog.file_form.thumbnail_label)
-        thumbnail_action.triggered.connect(lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
+        thumbnail_action.triggered.connect(
+            lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
         dialog.file_form.thumbnail_label.addAction(thumbnail_action)
 
 
@@ -300,7 +308,8 @@ class ExportSelectionAsSceneAction(ExportSelectionAction):
 
         super(ExportSelectionAsSceneAction, self).configure_dialog(dialog)
         thumbnail_action = QtWidgets.QAction('Set From Maya View', dialog.file_form.thumbnail_label)
-        thumbnail_action.triggered.connect(lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
+        thumbnail_action.triggered.connect(
+            lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
         dialog.file_form.thumbnail_label.addAction(thumbnail_action)
 
 
@@ -334,7 +343,8 @@ class ExportSelectionAsLightAction(ExportSelectionAction):
 
         super(ExportSelectionAsLightAction, self).configure_dialog(dialog)
         thumbnail_action = QtWidgets.QAction('Set From Maya View', dialog.file_form.thumbnail_label)
-        thumbnail_action.triggered.connect(lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
+        thumbnail_action.triggered.connect(
+            lambda _dialog=dialog: self.set_thumbnail_from_playblast(_dialog))
         dialog.file_form.thumbnail_label.addAction(thumbnail_action)
 
 
@@ -361,8 +371,10 @@ class ExportSelectionAsShaderAction(ExportSelectionAction):
         from smks_studio.flow.supalib.browser.file_dialog import QtWidgets
 
         super(ExportSelectionAsShaderAction, self).configure_dialog(dialog)
-        thumbnail_action = QtWidgets.QAction('Render Template Thumbnail', dialog.file_form.thumbnail_label)
-        thumbnail_action.triggered.connect(lambda _dialog=dialog: self.set_thumbnail_from_rendering(_dialog))
+        thumbnail_action = QtWidgets.QAction('Render Template Thumbnail',
+                                             dialog.file_form.thumbnail_label)
+        thumbnail_action.triggered.connect(
+            lambda _dialog=dialog: self.set_thumbnail_from_rendering(_dialog))
         dialog.file_form.thumbnail_label.addAction(thumbnail_action)
 
     def set_thumbnail_from_rendering(self, dialog):
@@ -499,7 +511,8 @@ class AssignInMayaAction(flow.Action):
                     print("Error when assign matertials: %r" % str(e))
                 cmds.connectAttr('%s.outColor' % shader, '%s.surfaceShader' % object_shd_group)
                 try:
-                    cmds.connectAttr('%s.displacement' % shader, '%s.displacementShader' % object_shd_group)
+                    cmds.connectAttr('%s.displacement' % shader,
+                                     '%s.displacementShader' % object_shd_group)
                 except RuntimeError:
                     pass
             break
@@ -606,19 +619,21 @@ class BlastThumbnailAction(ThumbnailAction):
 
         frame = cmds.currentTime(q=True)
         tmp_thumb_folder = tempfile.mkdtemp()
-        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(None, None,
-                                                                                                        None, None,
-                                                                                                        None, None, '',
-                                                                                                        tmp_thumb_folder,
-                                                                                                        cmds.file(
-                                                                                                            sn=True,
-                                                                                                            q=True))
+        manager = smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_manager.MayaBlastManager(
+            None, None,
+            None, None,
+            None, None, '',
+            tmp_thumb_folder,
+            cmds.file(
+                sn=True,
+                q=True))
 
         selected = cmds.ls(selection=True)
         hidden = cmds.ls(visible=True, geometry=True)
         cmds.hide(hidden)
         cmds.showHidden(selected)
-        blast = manager.blast(type=playblast_manager.SEQ, camera='', sound=None, start=frame, end=frame,
+        blast = manager.blast(type=playblast_manager.SEQ, camera='', sound=None, start=frame,
+                              end=frame,
                               width=512, height=512,
                               scale=1, bg_color=None,
                               display_types='', display_options=[], hud_options=None)
@@ -651,7 +666,8 @@ class MayaFile(LibraryFile):
         imported = []
         if isinstance(self._files, (ModelsList, ShadersList, ActorsList, LightsList)):
             imported = cmds.file(path, i=True, groupReference=True, groupName=self.namespace.get(),
-                                 mergeNamespacesOnClash=False, namespace=self.namespace.get(), returnNewNodes=True)
+                                 mergeNamespacesOnClash=False, namespace=self.namespace.get(),
+                                 returnNewNodes=True)
             imported_transform = cmds.ls(imported, transforms=True)
 
             if imported_transform:
@@ -667,11 +683,14 @@ class MayaFile(LibraryFile):
                     pass
                 else:
                     if not connections:
-                        object_shd_group = cmds.sets(name='%sSG' % object, empty=True, renderable=True,
+                        object_shd_group = cmds.sets(name='%sSG' % object, empty=True,
+                                                     renderable=True,
                                                      noSurfaceShader=True)
-                        cmds.connectAttr('%s.outColor' % object, '%s.surfaceShader' % object_shd_group)
+                        cmds.connectAttr('%s.outColor' % object,
+                                         '%s.surfaceShader' % object_shd_group)
                         try:
-                            cmds.connectAttr('%s.displacement' % object, '%s.displacementShader' % object_shd_group)
+                            cmds.connectAttr('%s.displacement' % object,
+                                             '%s.displacementShader' % object_shd_group)
                         except RuntimeError:
                             pass
 
@@ -834,8 +853,8 @@ class MayaSupaSaveClientAction(SupaSaveClientAction):
             self._task.set_thumbnail(thumbnail_file)
             try:
                 publish_action.thumbnail.set(thumbnail_file)
-            except AttributeError:
-                pass
+            except AttributeError as e:
+                print(e)
 
         return super(MayaSupaSaveClientAction, self).run(button)
 
@@ -850,7 +869,8 @@ class SetStatusToWipAction(SmksAction):
     def run(self, button):
         if button == self.CANCEL:
             return
-        self._context.status.set(self.root().project().admin.task_statuses.work_in_progress.get().upper())
+        self._context.status.set(
+            self.root().project().admin.task_statuses.work_in_progress.get().upper())
 
 
 class SanityChecksAction(SmksAction):
@@ -860,84 +880,19 @@ class SanityChecksAction(SmksAction):
     _task = flow.Parent(4)
 
     def __init__(self, parent, name):
-        super(SanityChecksAction, self).__init__(parent, name)
-        self.maya_window = None
-        self.to_check = None
-        self.set_list = None
+        super().__init__(parent, name)
         self.sanity_ui = None
-
-    def reset(self):
-        self.set_list.delete_all_list()
-        self.sanity_ui.reset()
-
-    def check(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        with utils.not_undoable():
-            self.sanity_ui.check()
-
-    def result_per_status(self):
-        """
-        TODO: move this method into Sanity Checks classes
-        :return: dict of sanity check results grouped by logging levels
-        """
-        from qtpy import QtCore
-
-        result = dict({
-            logging.NOTSET: [], logging.DEBUG: [], logging.INFO: [],
-            logging.WARNING: [], logging.CRITICAL: []
-        })
-        for check_item, function_call in self.sanity_ui.checkbox_actor.items():
-            name = check_item.text(0)
-            if check_item.checkState(0) != QtCore.Qt.Checked or not check_item.return_log:
-                status = logging.NOTSET
-                log = ""
-            else:
-                log = check_item.return_log
-                if check_item.return_log.startswith("Valid"):
-                    status = logging.INFO
-                elif check_item.return_log.startswith("Warning"):
-                    status = logging.WARNING
-                elif check_item.return_log.startswith("Blocking"):
-                    status = logging.CRITICAL
-                else:
-                    status = logging.NOTSET
-            if status != logging.NOTSET:
-                result[status].append((name, log))
-        return result
-
-    def _update_flow_data(self):
-        self._result = self.result_per_status()  # type: dict
-        if not self._result:
-            return
-        self._result["timestamp"] = time.time()
-        self._context.get_work().set_sanity_result(self._result)
+        self.sanity_check_model = None
 
     def run(self, button):
-        from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
-        from smks_studio.flow.common.action import sanity_check_model as SCModel
-        from smks_studio.flow.common.action import sanity_check_view as SCView
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model import (SanityCheckModel)
+        from smks_studio.flow.burrow.sanity_check.view.main_window import MainWindow
 
-        sanity_checks = self._work.get_sanity_checks()
-
-        self.maya_window = find_main_window()
-        self.to_check = SCModel.filtered_check_list(sanity_checks)
-        self.set_list = SCModel.SetList(self._work.mandatory_sets(),
-                                        self._work.optional_sets(),
-                                        self._work.root_group(),
-                                        self._task.inputs.mapped_items(),
-                                        self._work.get_task().name())
-
-        self.sanity_ui = SCView.SanityUI(self.to_check, self.set_list, self.maya_window)
-
-        # TODO: do refacto with sanity V2
-        self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
-        self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
-        self.sanity_ui.run_checks.clicked.connect(self.check)
-        self.sanity_ui.reset_checks.clicked.connect(self.reset)
-        self.sanity_ui.check_ended.connect(self._update_flow_data)
-
-        self.sanity_ui.refresh_log()
-        self.sanity_ui.show()
+        sanity_check_datas = resources.get("json", "sanity_check")
+        self.sanity_check_model = SanityCheckModel(self._work, self._task)
+        self.sanity_check_model.load(sanity_check_datas)
+        self.sanity_ui = MainWindow(self.sanity_check_model)
+        self.sanity_ui.show(dockable=True)
 
 
 class ShapeRenamer(SmksAction):
@@ -1019,54 +974,17 @@ class ShapeRenamer(SmksAction):
                         renamed_shapes.append(shape + "  ---->  " + name + "")
 
         return renamed_shapes
+
+
 class AnimShaderMaker(SmksAction):
 
     def run(self, button):
         import sys
-        script_path = r"T:\TOOLZ\SCRIPT\Maya\MAYA_2022\anim_shader_maker\script"
+        script_path = r"M:\fabLibrary\TD\Maya\MAYA_2022\anim_shader_maker\script"
         sys.path.append(script_path)
 
         import anim_shader_maker_V03
         anim_shader_maker_V03.anim_shader_maker()
-
-
-class SanityChecksShadingAction(SmksAction):
-    ICON = "safety_helmet"
-    _context = flow.Parent()
-
-    def run(self, button):
-        from smks_studio.flow.common.action import sanity_checks_shading as SCS
-
-        SCS.sanity_checks_shading_V01()
-
-
-class SanityChecksRigAction(SmksAction):
-    ICON = "safety_helmet"
-    _context = flow.Parent()
-
-    def run(self, button):
-        from smks_studio.flow.common.action import sanity_checks_rig as SCR
-
-        SCR.sanity_checks_rig()
-
-
-class SanityChecksFacialAction(SmksAction):
-    ICON = "safety_helmet"
-    _context = flow.Parent()
-
-    def run(self, button):
-        from smks_studio.flow.common.action import sanity_checks_facial as SCF
-
-        SCF.sanity_checks_facial()
-
-
-class SanityChecksModAction(SmksAction):
-    _context = flow.Parent()
-
-    def run(self, button):
-        from smks_studio.flow.common.action import sanity_checks_modeling as SCM
-
-        SCM.sanity_checks_modeling_V03()
 
 
 class UpdateInputsAction(SmksAction):
@@ -1263,6 +1181,7 @@ class MayaCheckAndPublish(SmksAction):
         self._validate_btn = None  # type: "None|QtWidgets.QPushButton"
         self._force_btn = None  # type: "None|QtWidgets.QPushButton"
         self._result = dict()
+        self.sanity_check_model = None
 
     def _save_before_publish(self):
         from qtpy import QtCore
@@ -1295,64 +1214,7 @@ class MayaCheckAndPublish(SmksAction):
         QtCore.QTimer.singleShot(500, self.check_and_publish)
 
     def reset(self):
-        self.sanity_ui.set_list.delete_all_list()
-        self.sanity_ui.reset()
-
-    def result_per_check(self):
-        from qtpy import QtCore
-
-        result = dict()
-        for check_item, function_call in self.sanity_ui.checkbox_actor.items():
-            name = check_item.text()
-            if check_item.checkState(0) != QtCore.Qt.Checked:
-                result[name] = (logging.NOTSET, "")
-                continue
-
-            if check_item.return_log.startswith("Valid"):
-                status = logging.INFO
-            elif check_item.return_log.startswith("Warning"):
-                status = logging.WARNING
-            elif check_item.return_log.startswith("Blocking"):
-                status = logging.CRITICAL
-            else:
-                status = logging.DEBUG
-            result[name] = (status, check_item.return_log)
-        return result
-
-    def result_per_status(self):
-        """
-        TODO: move this method into Sanity Checks classes
-        :return: dict of sanity check results grouped by logging levels
-        """
-        from qtpy import QtCore
-
-        result = dict({
-            logging.NOTSET: [], logging.DEBUG: [], logging.INFO: [],
-            logging.WARNING: [], logging.CRITICAL: []
-        })
-        for check_item, function_call in self.sanity_ui.checkbox_actor.items():
-            name = check_item.text(0)
-            if check_item.checkState(0) != QtCore.Qt.Checked or not check_item.return_log:
-                status = logging.NOTSET
-                log = ""
-            else:
-                log = check_item.return_log
-                if check_item.return_log.startswith("Valid"):
-                    status = logging.INFO
-                elif check_item.return_log.startswith("Warning"):
-                    status = logging.WARNING
-                elif check_item.return_log.startswith("Blocking"):
-                    status = logging.CRITICAL
-                else:
-                    status = logging.NOTSET
-            if status != logging.NOTSET:
-                result[status].append((name, log))
-        return result
-
-    def check(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        with utils.not_undoable():
-            self.sanity_ui.check()
+        self.sanity_ui.check_view.tree.reset_all_action()
 
     def _set_validate_button_color(self, background, border="#000"):
         from qtpy import QtGui
@@ -1371,7 +1233,9 @@ class MayaCheckAndPublish(SmksAction):
         )
 
     def _update_flow_data(self):
-        self._result = self.result_per_status()  # type: dict
+        if not self.sanity_ui:
+            return
+        self._result = self.sanity_ui.check_view.result_per_status()  # type: dict
         if not self._result:
             return
         self._result["timestamp"] = time.time()
@@ -1380,6 +1244,8 @@ class MayaCheckAndPublish(SmksAction):
         self._update_validate_button()
 
     def _update_validate_button(self):
+        from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
+
         self._validate_btn.setEnabled(False)
         self._validate_btn.setToolTip("Please run the sanity check first !")
         self._set_validate_button_color(GRAY_BUTTON_COLOR)
@@ -1388,63 +1254,50 @@ class MayaCheckAndPublish(SmksAction):
         if not self._result:
             return
 
-        if self._result.get(logging.CRITICAL):
+        if self._result.get(State.BLOCKING.value) or self._result.get(State.ERROR.value):
             self._validate_btn.setEnabled(False)
             self._validate_btn.setToolTip("Cannot publish with errors !")
             self._validate_btn.setText(
-                "{} ({} errors)".format(self.VALIDATE_TEXT, len(self._result.get(logging.CRITICAL)))
+                "{} ({} errors)".format(self.VALIDATE_TEXT, len(self._result.get(State.ERROR.value)))
             )
             self._set_validate_button_color(GRAY_BUTTON_COLOR, RED_BUTTON_COLOR)
             self._force_btn.setVisible(True)
-        elif self._result.get(logging.WARNING):
+        elif self._result.get(State.WARNING.value):
             self._validate_btn.setEnabled(True)
             self._validate_btn.setToolTip("The sanity reports some warnings !")
             self._validate_btn.setText(
-                "{} ({} warnings)".format(self.VALIDATE_TEXT, len(self._result.get(logging.WARNING)))
+                "{} ({} warnings)".format(self.VALIDATE_TEXT, len(self._result.get(State.WARNING.value)))
             )
             self._set_validate_button_color(ORANGE_BUTTON_COLOR)
             self._force_btn.setVisible(False)
-        elif self._result.get(logging.INFO):
+        elif self._result.get(State.VALID.value) or self._result.get(State.FIX.value):
             self._validate_btn.setEnabled(True)
             self._validate_btn.setToolTip("All good you can continue !")
             self._set_validate_button_color(GREEN_BUTTON_COLOR)
             self._force_btn.setVisible(False)
 
     def run_sanity_check(self):
+        from kabaret.app import resources
         from qtpy import QtWidgets, QtGui, QtCore
         from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
-        from smks_studio.flow.common.action import sanity_check_model
-        from smks_studio.flow.common.action import sanity_check_view
-        from smks_studio.flow.common.action.sanity_check_view import UIColors
+        from smks_studio.flow.burrow.sanity_check.view.main_window import MainWindow
 
-        from kabaret.app import resources
+        self.sanity_ui = MainWindow(self.sanity_check_model)
+        self.sanity_ui.show(dockable=True)
 
-        work = self._context._work
-        task = work.get_task()
-
-        to_check = sanity_check_model.filtered_check_list(work.get_sanity_checks())
-        set_list = sanity_check_model.SetList(
-            work.mandatory_sets(),
-            work.optional_sets(),
-            work.root_group(),
-            task.inputs.mapped_items(),
-            work.get_task().name()
+        self._validate_btn = self.sanity_ui.add_extra_button(
+            self.VALIDATE_TEXT, callback=self._run_publish,
+            icon=resources.get("icons.flow", self.get_ui_icon())
         )
-
-        self._result = dict()
-        self.sanity_ui = sanity_check_view.SanityUI(
-            to_check, set_list, find_main_window()
-        )
-
-        self._validate_btn = QtWidgets.QPushButton(self.VALIDATE_TEXT)
         style = self._validate_btn.style()
         icon_size = int(style.pixelMetric(style.PM_LargeIconSize) / 1.5)
-        self._validate_btn.setIcon(resources.get_icon(("icons.flow", self.get_ui_icon())))
         self._validate_btn.setIconSize(QtCore.QSize(icon_size, icon_size))
         self._validate_btn.setToolTip("Please run sanity check before publishing !")
 
-        self._force_btn = QtWidgets.QPushButton("Force Publish")
-        self._force_btn.setIcon(resources.get_icon(("icons.flow", "supa_kick")))
+        self._force_btn = self.sanity_ui.add_extra_button(
+            "Force Publish", callback=self._run_publish,
+            icon=resources.get("icons.flow", "supa_kick")
+        )
         self._force_btn.setStyleSheet(
             """
             QPushButton:!hover:!pressed {{
@@ -1456,31 +1309,13 @@ class MayaCheckAndPublish(SmksAction):
         )
         self._force_btn.setVisible(False)  # disable for now
 
-        main_layout = self.sanity_ui.layout()
-        main_widget = QtWidgets.QWidget(self.sanity_ui)
-        main_widget.setLayout(main_layout)  # unparent main_layout
-
-        new_layout = QtWidgets.QVBoxLayout(self.sanity_ui)
-        new_layout.addWidget(main_widget)
-        new_layout.addWidget(self._validate_btn)
-        new_layout.addWidget(self._force_btn)
-        self.sanity_ui.setLayout(new_layout)
-
-        self.sanity_ui.check_all.clicked.connect(self.sanity_ui.check_all_lines)
-        self.sanity_ui.uncheck_all.clicked.connect(self.sanity_ui.uncheck_all_lines)
-        self.sanity_ui.run_checks.clicked.connect(self.check)
-        self.sanity_ui.reset_checks.clicked.connect(self.reset)
-        self._validate_btn.clicked.connect(self._run_publish)
-        self._force_btn.clicked.connect(self._run_publish)
-
-        self.sanity_ui.run_checks.setStyleSheet(
+        self.sanity_ui.check_view.run_all_button.setStyleSheet(
             "border: 2px solid {}; font-weight: bold;".format(GREEN_BUTTON_COLOR)
         )
 
         self.sanity_ui.check_ended.connect(self._update_flow_data)
         self.sanity_ui.check_ended.connect(self._update_validate_button)
 
-        self.sanity_ui.refresh_log()
         size = self.sanity_ui.sizeHint()
         size.setHeight(
             size.height() + self._validate_btn.sizeHint().height()
@@ -1490,48 +1325,54 @@ class MayaCheckAndPublish(SmksAction):
         self.sanity_ui.show()
         self._update_validate_button()
 
-        self.sanity_ui.setStyleSheet(
-            """
-            QPushButton {{
-                background-color: palette(button);
-                border-radius: 5px;
-                padding: 5px;
-                border: 1px solid {border_color};
-            }}
-            QPushButton:hover {{
-                background-color: {hover_color};
-            }}
-            QPushButton:pressed {{
-                background-color: {pressed_color};
-            }}
-            """.format(
-                border_color=UIColors.dark_gray,
-                hover_color=UIColors.light_gray,
-                pressed_color=UIColors.mid_gray
-            )
-        )
+        # self.sanity_ui.setStyleSheet(
+        #     """
+        #     QPushButton {{
+        #         background-color: palette(button);
+        #         border-radius: 5px;
+        #         padding: 5px;
+        #         border: 1px solid {border_color};
+        #     }}
+        #     QPushButton:hover {{
+        #         background-color: {hover_color};
+        #     }}
+        #     QPushButton:pressed {{
+        #         background-color: {pressed_color};
+        #     }}
+        #     """.format(
+        #         border_color=UIColors.dark_gray,
+        #         hover_color=UIColors.light_gray,
+        #         pressed_color=UIColors.mid_gray
+        #     )
+        # )
         QtCore.QTimer.singleShot(500, self.sanity_ui.check)
 
     def _run_publish(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        maya_utils.save_scene()
+        self._update_flow_data()
+
         if self.sanity_ui:
             try:
                 self.sanity_ui.close()
             except RuntimeError:  # ui deleted
                 pass
             self.sanity_ui = None
+
         self.root().session().show_action_dialog(self._context.supa_save.oid())
 
     def check_and_publish(self):
-        from qtpy import QtWidgets, QtCore, QtGui
-        from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
-        from smks_studio.utils.color import (
-            GREEN_BUTTON_COLOR, GRAY_BUTTON_COLOR, ORANGE_BUTTON_COLOR
-        )
-        time.sleep(0.5)
+        from kabaret.app import resources
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model import (SanityCheckModel)
 
-        work = self._context._work
-        sanity_checks = work.get_sanity_checks()
-        if not sanity_checks:
+        sanity_check_datas = resources.get("json", "sanity_check")
+        work = self._context.get_work()
+        task = work.get_task()
+        self.sanity_check_model = SanityCheckModel(work, task)
+        self.sanity_check_model.load(sanity_check_datas)
+
+        if not self.sanity_check_model.ordered_checks:
             return self._run_publish()
 
         # run sanity check in all cases, see old commits to get confirm dialog
@@ -1712,6 +1553,20 @@ class AddToModOutputAction(AddToSelectionSetAction):
             pass
 
 
+class AddToModFacialOutputAction(AddToSelectionSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_mod_facial_output_set_name()
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().run(button)
+        try:
+            utils.cmds.addAttr(self.get_selection_set_name(), ln="smooth", at="long", min=1, max=4, dv=1, k=1)
+        except RuntimeError:
+            # Attribute already exists
+            pass
+
+
 class AddSubstanceOutputAction(AddToSelectionSetAction):
     ICON = "substance"
     _set_name = None
@@ -1835,6 +1690,11 @@ class RemoveFromBKSNAction(RemoveFromSetAction):
 class RemoveFromModOutputAction(RemoveFromSetAction):
     def get_selection_set_name(self):
         return self._scene.asset.get_mod_output_set_name()
+
+
+class RemoveFromModFacialOutputAction(RemoveFromSetAction):
+    def get_selection_set_name(self):
+        return self._scene.asset.get_mod_facial_output_set_name()
 
 
 class RemoveFromSmoothedModOutput(RemoveFromSetAction):
@@ -1998,9 +1858,11 @@ class ExportToAssetMod(flow.Action):
             parents.append(nodes[0])
 
         cmds.select(cmds.ls(visible=True))
-        cmds.file(destination, exportSelected=True, constructionHistory=False, constraints=False, force=True,
+        cmds.file(destination, exportSelected=True, constructionHistory=False, constraints=False,
+                  force=True,
                   type='mayaAscii')
-        cmds.file(destination, ignoreVersion=False, open=True, options="v=0;", force=True, type="mayaAscii")
+        cmds.file(destination, ignoreVersion=False, open=True, options="v=0;", force=True,
+                  type="mayaAscii")
 
         to_select = []
         for object in bksn_content:
@@ -2060,7 +1922,8 @@ class ExportVRayAttributesToAsset(flow.Action):
     to_setup = flow.Param(True).ui(editor="bool")
 
     open_scene_after_export = flow.Param(False).ui(editor="bool")
-    publish_n_validate_after_export = flow.Param(False).ui(editor="bool", label="Publish & Validate After")
+    publish_n_validate_after_export = flow.Param(False).ui(editor="bool",
+                                                           label="Publish & Validate After")
 
     CANCEL, OK = 'Cancel', 'Export !'
 
@@ -2086,7 +1949,8 @@ class ExportVRayAttributesToAsset(flow.Action):
         except Exception:
             self.message.set("Cannot find corresponding asset !")
         else:
-            self.message.set("You are about to export VRay attributes to %s" % self._task.get_case_asset().name())
+            self.message.set(
+                "You are about to export VRay attributes to %s" % self._task.get_case_asset().name())
             return [self.CANCEL, self.OK]
         return [self.CANCEL]
 
@@ -2168,9 +2032,11 @@ class ExportVRayAttributesToAsset(flow.Action):
             cmds.file(save=True)
             message.append("<font color='green'>Export of %s succeed</font>" % dest_path)
             if self.publish_n_validate_after_export.get():
-                why, ok = utils.publish_file(dest_path, "Publish After updating VRay attributes", False, lambda x: None)
+                why, ok = utils.publish_file(dest_path, "Publish After updating VRay attributes",
+                                             False, lambda x: None)
                 if not ok:
-                    message.append("<font color='orange'>Cannot Publish %s: %s</font>" % (dest_path, why))
+                    message.append(
+                        "<font color='orange'>Cannot Publish %s: %s</font>" % (dest_path, why))
                 else:
                     rvs = utils.get_rvs(dest_path, lambda x: None)
                     rvs.validate_version('HEAD')
@@ -2277,7 +2143,8 @@ class ShowPlayBlastManager(flow.Action):
         scene_dir, base = os.path.split(scene_path)
 
         user_disk = os.path.splitdrive(get_app_data_folder())[0] + os.sep
-        blast_path = scene_dir.replace(os.path.dirname(self.root().project().path()), "LOCAL_STORE_P")
+        blast_path = scene_dir.replace(os.path.dirname(self.root().project().path()),
+                                       "LOCAL_STORE_P")
 
         local_path = os.path.join(user_disk, blast_path, str(base.split('.', 1)[0]))
 

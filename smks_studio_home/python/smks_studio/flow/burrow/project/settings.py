@@ -251,6 +251,7 @@ class Settings(BaseSettings):
         result_dict = super(Settings, self).as_dict()
         result_dict.update(self.global_settings.as_dict())
         result_dict.update(self.rendering.as_dict())
+        result_dict.update(self.image.as_dict())
         result_dict.update(self.compositing.as_dict())
         return result_dict
 
