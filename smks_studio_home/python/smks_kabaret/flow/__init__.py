@@ -215,6 +215,20 @@ class SmksDocumented(six.with_metaclass(flow.object.ObjectType, object)):
     def __init__(self, *args, **kwargs):
         super(SmksDocumented, self).__init__(*args, **kwargs)
 
+    def get_doc_url(self):
+        home = self.root().session().get_actor("Flow").get_object("/Home")
+        custom_doc_url = home.global_data.custom_doc_urls.get().get(self.__class__.__name__)
+        if custom_doc_url:
+            return custom_doc_url
+        else:
+            return self.HELP_LINK
+
+    def set_doc_url(self, new_doc_url):
+        home = self.root().session().get_actor("Flow").get_object("/Home")
+        custom_doc_url = home.global_data.custom_doc_urls.get()
+        custom_doc_url[self.__class__.__name__] = new_doc_url
+        home.global_data.custom_doc_urls.set(custom_doc_url)
+
 
 class EditMonkeyPatch(flow.Action):
     """
@@ -367,20 +381,6 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
 
     help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
     _DERIVED = []  # for with_default_values()
-
-    def get_doc_url(self):
-        home = self.root().session().get_actor("Flow").get_object("/Home")
-        custom_doc_url = home.global_data.custom_doc_urls.get().get(self.__class__.__name__)
-        if custom_doc_url:
-            return custom_doc_url
-        else:
-            return self.HELP_LINK
-
-    def set_doc_url(self, new_doc_url):
-        home = self.root().session().get_actor("Flow").get_object("/Home")
-        custom_doc_url = home.global_data.custom_doc_urls.get()
-        custom_doc_url[self.__class__.__name__] = new_doc_url
-        home.global_data.custom_doc_urls.set(custom_doc_url)
 
     def __init__(self, parent, name):
         super(SmksObject, self).__init__(parent, name)
@@ -694,22 +694,6 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
             foreground="white",
             icon=button_icon
         )
-
-    def get_doc_url(self):
-        home = self.root().session().get_actor("Flow").get_object("/Home")
-        custom_doc_url = home.global_data.custom_doc_urls.get().get(self.__class__.__name__)
-        if custom_doc_url:
-            return custom_doc_url
-        else:
-            return self.HELP_LINK
-
-    def set_doc_url(self, new_doc_url):
-        home = self.root().session().get_actor("Flow").get_object("/Home")
-        custom_doc_url = home.global_data.custom_doc_urls.get()
-        if not custom_doc_url:
-            custom_doc_url = dict()
-        custom_doc_url[self.__class__.__name__] = new_doc_url
-        home.global_data.custom_doc_urls.set(custom_doc_url)
 
     def __init__(self, parent, name):
         super(SmksAction, self).__init__(parent, name)
