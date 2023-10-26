@@ -1,16 +1,18 @@
+import logging
+
 from smks_studio.utils.file import copy_folder, UPDATE_IF_EXISTS
 import sys
 import os
 import time
 import threading
 
+
 def install_python_environment():
 
     import os
     import sys
 
-    SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
-    DEFAULT_PYTHON3_DIR = r"I:\bin\Python3KBR"
+    DEFAULT_PYTHON3_DIR = r"R:\third_party\Python3KBR"
 
     system_python_dir = os.getenv("PYTHONDIR")
     if not system_python_dir or not os.path.isdir(system_python_dir):
@@ -25,7 +27,7 @@ def install_python_environment():
     try:
         import smks_studio
     except ImportError:
-        sys.path.append(SMKS_PYTHON_PATH)
+        logging.getLogger("kabaret.smks_studio.python").debug("install_environment: Cannot find smks studio")
 
 
 if __name__ == '__main__':

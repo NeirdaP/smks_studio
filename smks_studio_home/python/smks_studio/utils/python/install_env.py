@@ -1,17 +1,16 @@
 from __future__ import print_function
 
+import logging
 import os
 import subprocess
 
 import sys
 
-SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
-
 DEFAULT_PYTHON_DIR = r"C:\software\PythonKBR"
 DEFAULT_PYTHON3_DIR = r"C:\software\Python3KBR"
 
-DEFAULT_SERVER_PYTHON_DIR = r"I:\bin\PythonKBR"
-DEFAULT_SERVER_PYTHON3_DIR = r"I:\bin\Python3KBR"
+DEFAULT_SERVER_PYTHON_DIR = r"R:\third_party\PythonKBR"
+DEFAULT_SERVER_PYTHON3_DIR = r"R:\third_party\Python3KBR"
 
 NO_QT_ENV = "maya_env"
 QT_ENV = "smks_env"
@@ -98,7 +97,7 @@ def install_environment(python_dir, env_name):
     try:
         import smks_studio
     except ImportError:
-        sys.path.append(SMKS_PYTHON_PATH)
+        logging.getLogger("kabaret.smks_studio.python").debug("install_environment: Cannot find smks studio")
 
 
 def install_python_environment(env_name=QT_ENV):

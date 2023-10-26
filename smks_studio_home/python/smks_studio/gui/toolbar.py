@@ -34,7 +34,7 @@ class SmksSessionToolBar(SessionToolBar):
     SUPA_NETWORK_DOC = "https://sites.google.com/supamonks.com/workflows/accueil"
     SUPA_DISCORD = "https://discord.gg/armdDJP"
     SUPAMONKS_LETTER = "https://sites.google.com/supamonks.com/supanewsletter/accueil"
-    SUPA_TICKET_SUPPORT = "https://www.notion.so/supamonks/Tickets-page-d85b23a15c9947feacf4206ab2eca4d5"
+    SUPA_TICKET_SUPPORT = "https://www.notion.so/supamonks/Cr-ation-Ticket-a765b064ffc341fb9cd945991a069938"
     SUPA_DISCORD_COMMAND = os.path.expanduser('~/AppData/Local/Discord/Update.exe')
 
     def __init__(self, session, view_id=None, hidden=False, area=None):
@@ -49,7 +49,7 @@ class SmksSessionToolBar(SessionToolBar):
                            "}")
         self.launcher_dialog = None  # lazy init
         self.supa_notion_btn = QtWidgets.QPushButton(self)
-        self.bookstack_btn = QtWidgets.QPushButton(self)
+        self.supa_docs_btn = QtWidgets.QPushButton(self)
         self.supa_newsletter_btn = QtWidgets.QPushButton(self)
         self.supa_discord_btn = QtWidgets.QPushButton(self)
         self.supa_ticket_support_btn = QtWidgets.QPushButton(self)
@@ -70,7 +70,7 @@ class SmksSessionToolBar(SessionToolBar):
             self.message_btn,
             self.launcher_btn,
             self.supa_notion_btn,
-            self.bookstack_btn,
+            self.supa_docs_btn,
             self.supa_newsletter_btn,
             self.supa_ticket_support_btn,
             self.supa_discord_btn,
@@ -155,15 +155,15 @@ class SmksSessionToolBar(SessionToolBar):
 
         size = self.height() * 0.8
 
-        icon = resources.get_icon(('icons.flow', 'notion'))
+        icon = resources.get_icon(('icons.flow', 'supanotion'))
         self.supa_notion_btn.setIcon(icon)
         self.supa_notion_btn.clicked.connect(self.open_supa_notion)
         self.supa_notion_btn.setToolTip("Supa Notion")
 
-        icon = resources.get_icon(("icons.flow", "bookstack"))
-        self.bookstack_btn.setIcon(icon)
-        self.bookstack_btn.clicked.connect(self.open_bookstack)
-        self.bookstack_btn.setToolTip("Bookstack")
+        icon = resources.get_icon(("icons.flow", "supadocs"))
+        self.supa_docs_btn.setIcon(icon)
+        self.supa_docs_btn.clicked.connect(self.open_bookstack)
+        self.supa_docs_btn.setToolTip("Supa Docs")
 
         icon = resources.get_icon(('icons.gui', 'supamonks_letter'))
         self.supa_newsletter_btn.setIcon(icon)
@@ -338,88 +338,6 @@ class SmksSessionToolBar(SessionToolBar):
         clipboard.clear()
         clipboard.setText(text)
         return clipboard
-
-    def user_licence_dialog(self):
-        """
-        Initialization of user's licence windows that permit to copyclipboard logging licences informations
-        :return:
-        """
-        from qtpy.QtWidgets import QDialog, QGridLayout, QGroupBox
-        from qtpy.QtCore import Qt
-        global_settings = self.session.cmds.Flow.get_global_settings()
-
-        dialog = QDialog(self.parentWidget())
-
-        dialog.setWindowTitle("User's licence")
-        dialog.setFixedSize(370, 140)
-
-        global_layout = QGridLayout()
-
-        maya_group = QGroupBox("Maya")
-        maya_layout = QGridLayout()
-
-        #Login Label
-        login_lbl = QLabel()
-        login_lbl.setText("<b>Login </b>")
-
-        #Password Label
-        password_lbl = QLabel()
-        password_lbl.setText("<b>Password </b>")
-
-        # Maya Account Label
-        lbl_maya_licence = QLabel()
-        maya_login = global_settings.get("maya_license_info")[1]
-        lbl_maya_licence.setText("<i>"+maya_login+"</i>")
-        #   Make it Selectable
-        lbl_maya_licence.setTextInteractionFlags(
-            QtCore.Qt.TextSelectableByMouse | QtCore.Qt.TextSelectableByKeyboard
-        )
-
-        # Maya Password Label
-        lbl_maya_password = QLabel()
-        maya_password = global_settings.get("maya_license_info")[3]
-        lbl_maya_password.setText("<i>"+maya_password+"</i>")
-        #   Make it Selectable
-        lbl_maya_password.setTextInteractionFlags(
-            QtCore.Qt.TextSelectableByMouse | QtCore.Qt.TextSelectableByKeyboard
-        )
-
-        clipboard_icon = resources.get_icon(('icons.gui', 'copy_clipboard'))
-
-        # Copy Clipboard Maya Licence Account Button
-        btn_clipboard_maya_licence_account = QPushButton()
-        btn_clipboard_maya_licence_account.setIcon(clipboard_icon)
-        btn_clipboard_maya_licence_account.setToolTip("Copy to clipboard")
-        btn_clipboard_maya_licence_account.setCursor(QCursor(Qt.PointingHandCursor))
-        btn_clipboard_maya_licence_account.clicked.connect(lambda: self.copy_to_clipboard(maya_login))
-        btn_clipboard_maya_licence_account.setMinimumSize(25, 30)
-
-        # Copy Clipboard Maya Licence Password Button
-        btn_clipboard_maya_password = QPushButton()
-        btn_clipboard_maya_password.setIcon(clipboard_icon)
-        btn_clipboard_maya_password.setToolTip("Copy to clipboard")
-        btn_clipboard_maya_password.setCursor(QCursor(Qt.PointingHandCursor))
-        btn_clipboard_maya_password.clicked.connect(lambda: self.copy_to_clipboard(maya_password))
-        btn_clipboard_maya_licence_account.setMinimumSize(25, 30)
-
-        # Placement in the layout
-
-        # First line from left to right
-        maya_layout.addWidget(login_lbl, 0, 0)
-        maya_layout.addWidget(lbl_maya_licence, 0, 1)
-        maya_layout.addWidget(btn_clipboard_maya_licence_account, 0, 2)
-
-        # Second line from left to right
-        maya_layout.addWidget(password_lbl, 1, 0)
-        maya_layout.addWidget(lbl_maya_password, 1, 1)
-        maya_layout.addWidget(btn_clipboard_maya_password, 1, 2)
-
-        maya_group.setLayout(maya_layout)
-
-        global_layout.addWidget(maya_group)
-        dialog.setLayout(global_layout)
-
-        dialog.exec_()
 
     def change_user_dialog(self):
         from qtpy.QtWidgets import QDialog, QVBoxLayout, QFormLayout, QDialogButtonBox, QLineEdit, QMessageBox

@@ -4,8 +4,7 @@ from smks_kabaret.flow import SmksAction
 from smks_studio.flow.burrow.project.asset import AssetProductTask, MayaAnimActor, MayaLayoutActor, \
     MayaGPUActor
 from smks_studio.flow.burrow.work_files.maya.rig import MayaRigWork
-from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, \
-    SanityChecksFacialAction, ShapeRenamer
+from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, ShapeRenamer
 
 
 class ImportFacialMod(SmksAction):
@@ -83,6 +82,10 @@ class MayaFacialWork(MayaRigWork):
     def pre_configure_scene(self, job, worker):
         pass
 
+    @classmethod
+    def get_main_output_set_name_from_asset(cls, asset_name):
+        return ""
+
     def pre_build_work(self):
         # Get mod product
         pass
@@ -100,7 +103,7 @@ class MayaFacialWork(MayaRigWork):
         # pre_lighting_input = self._task.inputs.add_input_from_work(alembic_facial)
         # pre_lighting_input.namespace.set(mod_task.TYPENAME.lower())
 
-    def get_sanity_check(self):
+    def get_sanity_checks(self):
         """
         List of all sanity check for Facial
         """

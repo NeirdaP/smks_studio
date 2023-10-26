@@ -8,6 +8,8 @@ from qtpy import QtCore, QtWidgets
 
 import hou
 
+from smks_studio.resources import gui as _  # Import resources, Do not remove
+
 
 class HoudiniWindowManager(SmksWindowManager):
 

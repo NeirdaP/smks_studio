@@ -1,3 +1,5 @@
+import cProfile
+import io
 import logging
 import os
 import functools
@@ -10,6 +12,9 @@ from qtpy import QtWidgets, QtGui, QtCore  # those import are also to ease custo
 from kabaret import flow
 from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView, FlowPage, NavigationBar, CustomPageHost, FlowDialogView
 from kabaret.app.ui.gui.widgets.flow.navigator import Navigator
+
+from smks_studio.resources import gui as _  # Import resources, Do not remove
+from smks_studio.resources import flow as _  # Import resources, Do not remove
 
 
 from .flow_form import (
@@ -83,7 +88,6 @@ class SmksFlowPage(FlowPage):
             self.custom_page_host.unhost()
             self.form.show()
             self.form.build_roots(oid)
-
 
     def store_current_oid(self):
         self.settings.setValue("page.oid", self.current_oid())
@@ -239,7 +243,7 @@ class SmksDialogPage(SmksFlowPage):
         self._load_last_page = False
         self._color_regex = None  # type: None|re.Pattern
 
-        self.view = view
+        self.view = view  # type: SmksDialogView
         self.session = view.session
         self._update_timer = QtCore.QTimer(self)
         self._update_timer.setInterval(60)
@@ -356,9 +360,6 @@ class SmksDialogPage(SmksFlowPage):
         result = result or {}
 
         # Default result management
-        if result.get('refresh', False):
-            self.refresh()
-
         default_view_type = 'Flow'
         goto_oid = result.get('goto')
         if goto_oid is not None:
@@ -373,6 +374,13 @@ class SmksDialogPage(SmksFlowPage):
 
         if action_oid == self.current_oid() and result.get('close', True):
             self.view.on_action_result_close()
+            if result.get("refresh", False):
+                view = self.session.find_view(
+                    view_id=self._source_view_id
+                )
+                if view:
+                    view.ensure_visible()
+                    view.refresh()
         elif result.get("refresh", False):
             self.refresh()
         else:
@@ -619,8 +627,8 @@ class SmksDialogView(FlowDialogView):
             self.flow_page.form.hide()
         else:
             self.flow_page.form.show()
-            self.flow_page.form.header().setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeToContents)
-            self.flow_page.form.header().setSectionResizeMode(0, QtWidgets.QHeaderView.Stretch)
+            self.flow_page.form.header().setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeToContents)
+            self.flow_page.form.header().setSectionResizeMode(1, QtWidgets.QHeaderView.Stretch)
 
         size = self.flow_page.sizeHint()  # type: QtCore.QSize
         desktop = QtWidgets.QApplication.desktop()
@@ -659,6 +667,9 @@ class SmksDialogView(FlowDialogView):
         if not self._scripted_move:
             self._position = event.pos()
 
+    def refresh(self):
+        self.flow_page.form.refresh()
+
 
 class SmksFlowView(FlowView):
 
@@ -685,6 +696,12 @@ class SmksFlowView(FlowView):
 
         self.flow_page.form.resizeColumnToContents(1)
         self.flow_page.form.resizeColumnToContents(0)
+
+    def refresh(self):
+        try:
+            self.flow_page.refresh()
+        except AttributeError:
+            pass
 
     def add_header_tool(self, tool_id, label, tooltip, f):
         pass

@@ -80,6 +80,42 @@ def temporary_context():
         if e:
             raise e
 
+@contextlib.contextmanager
+def excluded_from_context():
+    """
+    Excludes all instructions within the context (in the "with" instruction)
+    """
+    cmds.undoInfo(stateWithoutFlush=False)
+    try:
+        yield
+    finally:
+        cmds.undoInfo(stateWithoutFlush=True)
+
+@contextlib.contextmanager
+def undoable():
+    """
+    Makes all instructions within the context (in the "with" instruction) undoable, if 
+    a undo is performed after that, all these instructions will be cancelled
+    """
+    cmds.undoInfo(openChunk=True)
+    try:
+        yield
+    finally:
+        cmds.undoInfo(closeChunk=True)
+
+
+@contextlib.contextmanager
+def not_undoable():
+    """
+    Makes all instructions within the context (in the "with" instruction) not undoable
+    these instructions cannot be undo
+    """
+    cmds.undoInfo(stateWithoutFlush=False)
+    try:
+        yield
+    finally:
+        cmds.undoInfo(stateWithoutFlush=True)
+
 
 def remove_transforms(objects):
     for object in objects:
@@ -339,8 +375,8 @@ def apply_maya_settings(settings, messager):
 
     set_frame_rate(frame_rate)
 
-    w = settings.get('width', 10)
-    h = settings.get('height', 10)
+    w = int(settings.get('width', 10))
+    h = int(settings.get('height', 10))
     if w != -1:
         cmds.setAttr("defaultResolution.width", w)
     if h != -1:
@@ -864,7 +900,7 @@ def delete_others(to_keep, messager=None):
     messager = messager or print_message
 
     to_keep = set(
-        cmds.ls(to_keep, l=True) +
+        cmds.ls(to_keep, l=True) or [] +
         cmds.listRelatives(to_keep, shapes=True, f=True) or [] +
         cmds.listConnections(to_keep, d=True, s=False) or []
     )
@@ -1618,7 +1654,12 @@ def merge_alembic(alembic_path, merge_list, worker=None):
             destination_mobject = om.MObject()
             destination_sel_list.getDagPath(0, destination_dag_path, destination_mobject)
             destination_mesh_node = destination_dag_path.node()
-            destination_mesh_fn = om.MFnMesh(destination_mesh_node)
+            try:
+                destination_mesh_fn = om.MFnMesh(destination_mesh_node)
+            except Exception as e:
+                worker.warning("WARNING: No geometry found for {}: {}".format(obj, e))
+                continue
+
             destination_points_array = om.MPointArray()
             destination_mesh_fn.getPoints(destination_points_array, om.MSpace.kObject)
 
@@ -1926,7 +1967,7 @@ def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload
                 cmds.lockNode(root, lock=False)
                 cmds.parent(root, parent)
                 cmds.lockNode(root, lock=locked)
-            except RuntimeError:
+            except (RuntimeError, ValueError):
                 pass
     return cmds.referenceQuery(node, nodes=True, dagPath=True)
 
@@ -3569,27 +3610,34 @@ def clean_maya_covid():
 
 
 def take_snapshot(file_path):
-    frame = cmds.currentTime(q=True)
-    path = cmds.playblast(
+    frame = int(cmds.currentTime(q=True))
+
+    if "." in os.path.basename(file_path):
+        file_path = file_path.rsplit(".", 1)[0]
+
+    padding = 4
+
+    snapshot_path = cmds.playblast(
         format="image",
         filename=file_path,
         clearCache=1,
-        startTime=frame, endTime=frame,
+        startTime=frame,
+        endTime=frame,
         viewer=0,
         showOrnaments=0,
         offScreen=True,
-        fp=4,
+        framePadding=padding,
         w=910, h=512,
         percent=100,
         compression="png",
         quality=100
     )
-    basename = os.path.basename(file_path)
-    matcher = re.compile(r"{}.\w+.png".format(basename))
-    for p in os.listdir(os.path.dirname(path)):
-        if matcher.match(p):
-            return os.path.join(os.path.dirname(file_path), p)
-    raise RuntimeError("Cannot find the created blast")
+
+    snapshot_path = snapshot_path.replace('#'*padding, str(frame).zfill(padding))
+
+    if os.path.isfile(snapshot_path):
+        return snapshot_path
+    raise RuntimeError("Cannot find the created blast {}".format(snapshot_path))
 
 
 def check_histories(objects=None):
