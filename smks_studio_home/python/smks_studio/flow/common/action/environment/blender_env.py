@@ -53,7 +53,7 @@ class AddBlenderEnvironment(flow.Action):
 
 
 class CustomPluginEnvironment(PluginEnvironment):
-    plugin_root = flow.Param('T:/TOOLZ/SCRIPT/Blender/PLUGINS/')
+    plugin_root = flow.Param('M:/fabLibrary/TD//Blender/PLUGINS/')
     plugin_version = flow.Param('')
     plugin_module = flow.Param('module.mll')
 
@@ -234,12 +234,12 @@ class BlenderEnvironment(Environment):
     _environments = flow.Parent(2)
 
     DEFAULT_VERSION = "Blender 2.90"
-    DEFAULT_INSTALL_PATH = r"I:\bin\blender\VALID"
+    DEFAULT_INSTALL_PATH = r"R:\third_party\blender\VALID"
 
     version = flow.Param("", value_type=Environment.version.related_type).watched()
     smks_core_path = CustomizableParam(None)
     additionnal_python_path = CustomizableParam("")
-    addon_folder = flow.Param(r"T:\TOOLZ\SCRIPT\Blender\Addon")
+    addon_folder = flow.Param(r"M:\fabLibrary\TD\\Blender\Addon")
     blender_project_path = flow.Computed()
     user_away_path = flow.Computed()
 
