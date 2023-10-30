@@ -270,6 +270,7 @@ class ProductTask(Task):
     _references = flow.Child(References).ui(inline_view=True, expanded=True)  # Maybe useless so we hide it for now
     task_tracker = indexed_relation(flow.Child(TaskTracker), 1)
     connect_to_prod_tracker_action = flow.Child(ConnectTaskToProdTrackerAction)
+
     works = flow.Child(Works).ui(expanded=True)  # type: Works
     inputs = flow.Child(Inputs).ui(expanded=False)
     outputs = flow.Child(Products).ui(expanded=False)

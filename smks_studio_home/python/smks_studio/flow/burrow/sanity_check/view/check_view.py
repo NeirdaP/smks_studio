@@ -351,8 +351,8 @@ class TreeModel(QtWidgets.QTreeWidget):
         Reset the results of the checked lines
         """
         for check_object in self.checks_objects:
-            if check_object.is_checked():
-                check_object.reset()
+            check_object.reset()
+            self.sanity_check_model.set_list.remove_a_set(check_object.check.set_name)
 
     def get_number_of_checked(self):
         """

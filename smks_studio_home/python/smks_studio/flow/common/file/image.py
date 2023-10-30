@@ -109,11 +109,11 @@ class DeliverySpaceChoice(flow.values.ChoiceValue):
 
 class ImageConverter(object):
 
-    EXE = r"I:\bin\OpenColorIO\bin\ocioconvert.exe"
-    IINFO_EXE = r"I:\bin\OpenImageIO\bin\iinfo.exe"
-    OIIO_EXE = r"I:\bin\OpenImageIO\bin\oiiotool.exe"
-    EXIF_EXE = r"I:\bin\ExifTool\current\exiftool.exe"
-    DEFAULT_CONFIG = r"P:\SYSTEM\OpenColorIO-Configs\aces_1.2\config.ocio"
+    EXE = r"R:\third_party\OpenColorIO\bin\ocioconvert.exe"
+    IINFO_EXE = r"R:\third_party\OpenImageIO\bin\iinfo.exe"
+    OIIO_EXE = r"R:\third_party\OpenImageIO\bin\oiiotool.exe"
+    EXIF_EXE = r"R:\third_party\ExifTool\current\exiftool.exe"
+    DEFAULT_CONFIG = r"R:\third_party\OpenColorIO-Configs\aces_1.2\config.ocio"
 
     @classmethod
     def get_ocio(cls):
@@ -387,8 +387,8 @@ class ColorSpaceConvertAction(SmksAction):
 
     ICON = 'colorspace'
 
-    EXE = r"I:\bin\OpenColorIO\bin\ocioconvert.exe"
-    DEFAULT_CONFIG = r"P:\SYSTEM\OpenColorIO-Configs\aces_1.2\config.ocio"
+    EXE = r"R:\third_party\OpenColorIO\bin\ocioconvert.exe"
+    DEFAULT_CONFIG = r"R:\third_party\OpenColorIO-Configs\aces_1.2\config.ocio"
 
     source = flow.Param('').ui(editor='path', mode='r', filters='*.exr;*.png;*.jpg;*.jpeg;*.bmp')
 
@@ -546,7 +546,7 @@ class MakeTXAction(SmksAction):
 
     ICON = 'maketx'
 
-    EXE = r"I:\bin\OpenImageIO\bin\maketx.exe"
+    EXE = r"R:\third_party\OpenImageIO\bin\maketx.exe"
     DEFAULT_CONFIG = ColorSpaceConvertAction.DEFAULT_CONFIG
 
     source = flow.Param('').ui(editor='path', mode='r', filters='*.exr;*.png;*.jpg;*.jpeg;*.bmp')
@@ -638,7 +638,7 @@ class MakeTXUIAction(SmksAction):
 
     ICON = 'maketx'
 
-    EXE = r"I:\bin\OpenImageIO\bin\maketx.exe"
+    EXE = r"R:\third_party\OpenImageIO\bin\maketx.exe"
     EXT = ('.jpg', '.png', '.bmp', '.raw', '.exr', '.tif', '.tiff', '.tx')
     DEFAULT_CONFIG = ColorSpaceConvertAction.DEFAULT_CONFIG
 
@@ -789,7 +789,7 @@ class ConvertImageAction(SmksAction):
 
     ICON = 'convert_image'
 
-    EXE = r"I:\bin\OpenImageIO\bin\iconvert.exe"
+    EXE = r"R:\third_party\OpenImageIO\bin\iconvert.exe"
     DEFAULT_OCIO_CONFIG = ColorSpaceConvertAction.DEFAULT_CONFIG
     FILE_FILTERS = ';'.join('*%s' % ext for ext in IMG_EXTS)
 

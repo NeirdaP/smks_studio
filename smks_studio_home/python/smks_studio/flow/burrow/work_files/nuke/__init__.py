@@ -378,18 +378,13 @@ class SubmitCompRenderMirror(ActionMirror):
 class TemplatesChoices(SmksMultiChoice):
     _action = flow.Parent()
 
-    TEMPLATES_DIR = r"T:\TOOLZ\SCRIPT\_NUKE\NODEGRAPHS"
-
     def __init__(self, parent, name):
         super(TemplatesChoices, self).__init__(parent, name)
         self._choices = dict()
 
     def update_choices(self):
         self._choices = dict()
-        for file in os.listdir(self.TEMPLATES_DIR):
-            if file.endswith('.nk'):
-                file_name = file.rsplit('.', 1)[0].replace('TEMPLATE_', '')
-                self._choices[file_name] = os.path.join(self.TEMPLATES_DIR, file)
+        raise RuntimeError("Deprecated, the template choices should be discussed")
 
     def unfiltered_choices(self):
         self.update_choices()
@@ -405,16 +400,16 @@ class TemplatesChoices(SmksMultiChoice):
 class InitializeNukeAction(InitializeWorkAction):
     _task = flow.Parent(3)
 
-    templates = flow.Param([], TemplatesChoices).ui(hidden=True)  # Maybe we need to implement it in another way
+    # templates = flow.Param([], TemplatesChoices).ui(hidden=True)  # Maybe we need to implement it in another way
 
     def run(self, button):
         if button is self.CANCEL:
             return
-        templates = self.templates.get_template_file()
-        if templates:
-            self._work.use_keyshot.set(False)
-            for template in templates:
-                self._task.inputs.add_input_from_file(template)
+        # templates = self.templates.get_template_file()
+        # if templates:
+        #     self._work.use_keyshot.set(False)
+        #     for template in templates:
+        #         self._task.inputs.add_input_from_file(template)
         return super(InitializeNukeAction, self).run(button)
 
     def get_shot(self):
@@ -458,6 +453,7 @@ class NukeWork(Work):
             self.logger.debug(
                 "{} does not have update_flow_data_flow_dcc()".format(self.get_task())
             )
+
     def set_ocio_config(self, worker, nuke, image_settings):
         color_config = image_settings.get("ocio_config_file")
         print(image_settings)
