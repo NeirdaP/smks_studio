@@ -50,13 +50,8 @@ def freeze_transforms(result):
 def check_vertex_transforms(set_list):
     obj_in_set = functions_output.content_list(functions_output.selected_objects(set_list))
 
+    message = "All vertices are frozen."
     invalid_objects = []
-
-    result = SanityCheckResult(
-        mutual_ressources.State.VALID,
-        "All vertices are frozen",
-        []
-    )
 
     for obj in obj_in_set:
         is_valid = True
@@ -73,14 +68,11 @@ def check_vertex_transforms(set_list):
         if not is_valid:
             invalid_objects.append(obj)
 
-    if invalid_objects:
-        result = SanityCheckResult(
-            mutual_ressources.State.BLOCKING,
-            "These objects have non frozen vertices",
-            invalid_objects
-        )
-
-    return result
+    return mutual_ressources.make_log({
+        "list of result": invalid_objects,
+        "valid log": message,
+        "type of error": mutual_ressources.State.WARNING
+    })
 
 
 def flatten_list(list_to_flatten):
