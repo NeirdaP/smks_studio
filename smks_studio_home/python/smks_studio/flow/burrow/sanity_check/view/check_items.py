@@ -88,6 +88,13 @@ class CheckItem:
         """
         self.check_item_widget.setDisabled(state)
 
+    def set_initial_state(self, initial_state):
+        """Set the checkbox widget check state as the check initial state.
+
+        :param bool initial_state: The initial state to be set
+        """
+        self.check_item_widget.set_check(initial_state)
+
 
 class CheckItemWidget(QtWidgets.QWidget):
     state_check_changed = QtCore.Signal(str)
