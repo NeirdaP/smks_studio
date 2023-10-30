@@ -12,12 +12,13 @@ def check_transform(set_list):
     """
     Check for any transforms on the given list
     """
-    result = SanityCheckResult(
-        mutual_ressources.State.VALID,
-        "All transforms are frozen",
-        []
-    )
+    # result = SanityCheckResult(
+    #     mutual_ressources.State.VALID,
+    #     "All transforms are frozen",
+    #     []
+    # )
 
+    message = "All transforms are frozen."
     non_frozen_transforms = []
     obj_in_set = functions_output.content_list(functions_output.selected_objects(set_list), mode="transforms")
 
@@ -33,14 +34,18 @@ def check_transform(set_list):
         ):
             non_frozen_transforms.append(mesh)
 
-    if non_frozen_transforms:
-        result = SanityCheckResult(
-            mutual_ressources.State.BLOCKING,
-            "These objects are not frozen",
-            non_frozen_transforms
-        )
+    # if non_frozen_transforms:
+    #     result = SanityCheckResult(
+    #         mutual_ressources.State.BLOCKING,
+    #         "These objects are not frozen",
+    #         non_frozen_transforms
+    #     )
 
-    return result
+    return mutual_ressources.make_log({
+        "list of result": non_frozen_transforms,
+        "valid log": message,
+        "type of error": mutual_ressources.State.BLOCKING
+    })
 
 
 def freeze_transforms(result):
