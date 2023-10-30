@@ -134,7 +134,7 @@ class OpenEmptyPDPlayer(PDPlayer):
 class OpenEmptyRV(RVPlayer):
 
     def _get_command_args(self, button):
-        '''Overridden to not use any filename'''
+        """Overridden to not use any filename"""
         executable = self._get_executable(button)
         return [executable]
 
@@ -142,7 +142,7 @@ class OpenEmptyRV(RVPlayer):
         return None
 
     def _get_edited_path(self, button):
-        return ''
+        return ""
 
 class OpenMrViewer(MrViewer):
 

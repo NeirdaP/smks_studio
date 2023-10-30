@@ -132,17 +132,17 @@ class RVPlayer(EditAction):
 
     TRACK_PROCESS = False
 
-    ICON = 'rv'
+    ICON = "rv"
 
-    EDITOR_NAME = 'RV'
+    EDITOR_NAME = "RV"
 
     @classmethod
     def get_default_executable(cls, button):
-        return r'C:\software\OpenRV\bin\rv.exe'
+        return r"C:\software\OpenRV\bin\rv.exe"
 
     def _get_edited_path(self, button):
         path = self._item.get_first_frame_full_path()
-        path = path.replace('/', '\\')
+        path = path.replace("/", "\\")
         return path
 
     def _get_edited_object(self):
