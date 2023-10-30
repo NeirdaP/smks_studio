@@ -12,11 +12,6 @@ def check_transform(set_list):
     """
     Check for any transforms on the given list
     """
-    # result = SanityCheckResult(
-    #     mutual_ressources.State.VALID,
-    #     "All transforms are frozen",
-    #     []
-    # )
 
     message = "All transforms are frozen."
     non_frozen_transforms = []
@@ -33,13 +28,6 @@ def check_transform(set_list):
             not all(0.9996 <= value <= 1.0004 for value in scale)
         ):
             non_frozen_transforms.append(mesh)
-
-    # if non_frozen_transforms:
-    #     result = SanityCheckResult(
-    #         mutual_ressources.State.BLOCKING,
-    #         "These objects are not frozen",
-    #         non_frozen_transforms
-    #     )
 
     return mutual_ressources.make_log({
         "list of result": non_frozen_transforms,
