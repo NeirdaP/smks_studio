@@ -95,7 +95,7 @@ class NukeEnvironment(Environment):
         tooltip="This option will use tools from the repo https://gitlab.com/smks/nuke_tools \n "
                 "It will load the plugin quickly. If you want to add more tools in it, please \n"
                 "Look at the notion documentation : https://www.notion.so/supamonks/Optimize-nuke-tools-loading-50fb2766a2a64ea0baf132398a8081d8#88ad92472b5844a097a1d0414320962b")
-    td_tools_script_path = CustomizableParam("T:/TOOLZ/SCRIPT/_NUKE")
+    td_tools_script_path = CustomizableParam()
     additionnal_python_path = CustomizableParam([])
     project_tools_path = flow.Computed()
     license_server = flow.Param('4101@supafarm01.supamonks.lan')
@@ -120,8 +120,7 @@ class NukeEnvironment(Environment):
             super(NukeEnvironment, self).compute_child_value(child_value)
 
     def update_paths(self):
-        if not self.td_tools_script_path.get():
-            self.td_tools_script_path.set("T:/TOOLZ/SCRIPT/_NUKE")
+        pass
 
     def install_folder_name(self):
         return ["TheFoundry/Nuke", "Nuke"]
@@ -199,9 +198,12 @@ class NukeEnvironment(Environment):
     def setup_plugins(self):
         try:
             import third_party.nuke_tools
+            if not third_party.nuke_tools.__file__ or not os.path.isfile(third_party.nuke_tools.__file__):
+                raise ImportError("Cannot importe nuke_tools")
         except ImportError:
+            import third_party
             logging.getLogger("kabaret.smks_studio.nuke").warning(
-                "Cannot find local tools and plugins !"
+                "Cannot find local nuke tools and plugins ({}) !".format(third_party.__file__)
             )
         else:
             plugin_dir = os.path.join(
@@ -221,7 +223,7 @@ class NukeEnvironment(Environment):
         self.setup_plugins()
 
         # This is to let the TD install their shit. (see smks_studio.flow.common.dcc_scripts.nuke.startup.generic_init())
-        self._env['SUPA_TOOLS_ROOT'] = self.td_tools_script_path.get()
+        # self._env['SUPA_TOOLS_ROOT'] = self.td_tools_script_path.get()
         super(NukeEnvironment, self).setup(context, for_rendering)
 
     def empty_file_content(self, filename):

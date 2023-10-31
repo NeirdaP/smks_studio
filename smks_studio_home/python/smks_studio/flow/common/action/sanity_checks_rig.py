@@ -34,7 +34,7 @@ class sanity_checks_rig(object):
         win = cmds.window(self.version ,titleBarMenu=True , menuBar=True , title=self.version , rtf=True)
         
         
-        self.ico_path = 'T:\\TOOLZ\\SCRIPT\\Maya\\MAYA_2022\\sanity_checks\\ico\\'
+        self.ico_path = 'M:\\fabLibrary\\TD\\Maya\\\MAYA_2022\\sanity_checks\\ico\\'
         
         self.columnLayout_general = cmds.columnLayout(adj=True)
         

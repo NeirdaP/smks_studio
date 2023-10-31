@@ -88,34 +88,6 @@ class FakeAfterEffectsWorker(FakeWorker):
     pass
 
 
-class TemplatesChoices(SmksMultiChoice):
-
-    _action = flow.Parent()
-
-    TEMPLATES_DIR = r"T:\TOOLZ\SCRIPT\_NUKE\NODEGRAPHS"
-
-    def __init__(self, parent, name):
-        super(TemplatesChoices, self).__init__(parent, name)
-        self._choices = dict()
-
-    def update_choices(self):
-        self._choices = dict()
-        for file in os.listdir(self.TEMPLATES_DIR):
-            if file.endswith('.nk'):
-                file_name = file.rsplit('.', 1)[0].replace('TEMPLATE_', '')
-                self._choices[file_name] = os.path.join(self.TEMPLATES_DIR, file)
-
-    def unfiltered_choices(self):
-        self.update_choices()
-        return sorted(self._choices.keys())
-
-    def get_template_file(self):
-        if not self._action.get_shot().is_master_shot():
-            return []
-        self.update_choices()
-        return [self._choices[template] for template in self.get()]
-
-
 class AfterEffectsWork(Work):
 
     NODE_MARGINS = (40, 60)
