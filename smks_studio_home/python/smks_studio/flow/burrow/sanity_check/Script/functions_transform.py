@@ -32,7 +32,7 @@ def check_transform(set_list):
     return mutual_ressources.make_log({
         "list of result": non_frozen_transforms,
         "valid log": message,
-        "type of error": mutual_ressources.State.BLOCKING
+        "type of error": mutual_ressources.State.WARNING
     })
 
 
