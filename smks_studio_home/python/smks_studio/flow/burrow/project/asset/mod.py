@@ -283,6 +283,12 @@ class MayaModAlembic(MayaAlembicBaked):
     TYPENAME = "ModOutput"
     SET_SUFFIX = "_mod_output"
 
+    def pre_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().pre_configure_scene(job, worker)
+
+        utils.freeze_vertices_transforms(self.get_objects_to_export())
+
     def get_objects_to_export(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
@@ -504,7 +510,6 @@ class MayaModAlembicFacial(MayaAlembicBaked):
 
     def get_export_set_name(self):
         return self.get_asset().get_mod_facial_output_set_name()
-
 
 
 class ModTask(AssetDispatcherTask):

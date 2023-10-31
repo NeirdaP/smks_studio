@@ -514,17 +514,12 @@ class MayaAnimActor(MayaActor):
 
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        main_source = self.main_source.get()
+        super().pre_configure_scene(job, worker)
 
-        job.set_progress(0, 100, "Initialize")
+        self.retrieve_shader()
 
-        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
-
-        if main_source:
-            utils.import_file(main_source.get_direct_read_path())
-            self.retrieve_shader()
-
-        super(MayaAnimActor, self).pre_configure_scene(job, worker)
+        objects = utils.list_set_content(self.get_asset().get_bake_output_set_name())
+        utils.freeze_vertices_transforms(objects)
 
 
 class MayaGPUActor(MayaActor):
