@@ -79,6 +79,10 @@ def install_kabaret_ui_client():
             "acanis",
             "erenault",
             "lbonnefoy"
+            "rdebrie",
+            "eserriere",
+            "simon.leprat",
+
             "lam.lethan",
             "raphael.bandet",
             "simon.reynaud",

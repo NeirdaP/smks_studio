@@ -243,7 +243,7 @@ class SmksDialogPage(SmksFlowPage):
         self._load_last_page = False
         self._color_regex = None  # type: None|re.Pattern
 
-        self.view = view
+        self.view = view  # type: SmksDialogView
         self.session = view.session
         self._update_timer = QtCore.QTimer(self)
         self._update_timer.setInterval(60)
@@ -360,9 +360,6 @@ class SmksDialogPage(SmksFlowPage):
         result = result or {}
 
         # Default result management
-        if result.get('refresh', False):
-            self.refresh()
-
         default_view_type = 'Flow'
         goto_oid = result.get('goto')
         if goto_oid is not None:
@@ -377,6 +374,13 @@ class SmksDialogPage(SmksFlowPage):
 
         if action_oid == self.current_oid() and result.get('close', True):
             self.view.on_action_result_close()
+            if result.get("refresh", False):
+                view = self.session.find_view(
+                    view_id=self._source_view_id
+                )
+                if view:
+                    view.ensure_visible()
+                    view.refresh()
         elif result.get("refresh", False):
             self.refresh()
         else:
@@ -662,6 +666,9 @@ class SmksDialogView(FlowDialogView):
         super(SmksDialogView, self).moveEvent(event)
         if not self._scripted_move:
             self._position = event.pos()
+
+    def refresh(self):
+        self.flow_page.form.refresh()
 
 
 class SmksFlowView(FlowView):

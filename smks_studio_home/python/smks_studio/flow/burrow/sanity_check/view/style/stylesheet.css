@@ -1,0 +1,142 @@
+/*
+GLOBAL VARIABLES
+
+status-valid: #21df20;
+status-warning: #df9720;
+status-blocking: #df2020;
+status-error: #df2020;
+
+color-selected: #5285a6;
+color-background: #444444;
+color-body: #313334;
+color-border: #6d7274;
+
+value-radius: 7px;
+*/
+
+
+
+
+/* QTreeView */
+
+QTreeView {
+    background-color: #313334;
+    border-radius: 7px;
+    border: none;
+    padding: 10px;
+}
+QTreeView::item {
+    padding: 5px;
+}
+QTreeView::item:hover {
+    background-color: #3b3d3e;
+}
+QTreeView::item:selected {
+    background-color: #5285a6;
+}
+
+
+/* QTabWidget */
+
+QTabWidget::pane {
+    background-color: #313334;
+    border-top-right-radius: 7px;
+    border-bottom-right-radius: 7px;
+    border-bottom-left-radius: 7px;
+}
+QTabBar::tab {
+    background-color: #313334;
+    border-top-left-radius: 7px;
+    border-top-right-radius: 7px;
+    padding: 5px;
+}
+
+
+/* Rapport Panel */
+
+#rapport-scrollArea {
+    border-top-right-radius: 7px;
+    border-bottom-right-radius: 7px;
+    border-bottom-left-radius: 7px;
+}
+RapportTabContentModel {
+    background: #313334;
+    border-top-right-radius: 7px;
+    border-bottom-right-radius: 7px;
+    border-bottom-left-radius: 7px;
+}
+
+
+/* Status Message */
+
+QLabel[cssProperty="status_valid"]{
+    color: #21df20;
+    font: bold;
+}
+QLabel[cssProperty="status_warning"] {
+    color: #df9720;
+    font: bold;
+}
+QLabel[cssProperty="status_blocking"] {
+    color: #df2020;
+    font: bold;
+}
+QLabel[cssProperty="status_error"] {
+    color: #df2020;
+    font: bold;
+}
+
+
+/* Title */
+
+#title {
+    color: #8c8c8c;
+    font: bold 22px;
+}
+
+
+/* Description */
+
+#description {
+    color: #8c8c8c;
+    font: bold 12px;
+}
+
+
+/* QPushButton */
+
+QPushButton {
+    background-color: #313334;
+    border: 2px solid #6d7274;
+    border-radius: 5px;
+    font: bold 12px;
+    padding: 3px;
+}
+QPushButton:hover {
+    background-color: #6d7274;
+}
+QPushButton:pressed {
+    background-color: #444444;
+}
+QPushButton:disabled {
+    background-color: #313334;
+    border: 2px solid #313334;
+}
+
+QPushButton#reset_button:hover {
+    background-color: #DF5441;
+    border: 2px solid #DF5441;
+}
+QPushButton#reset_button:pressed {
+    background-color: #444444;
+}
+
+QPushButton#fix_button {
+    border: 2px solid #51AA31;
+}
+QPushButton#fix_button:hover {
+    background-color: #51AA31;
+}
+QPushButton#fix_button:pressed {
+    background-color: #444444;
+}

@@ -11,7 +11,7 @@ from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob, MayaWork
-from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext
+from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, ShapeRenamer
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
@@ -149,9 +149,8 @@ class RigProduct(MayaProduct):
                 try:
                     is_mesh = cmds.objectType(child, i='mesh')
                 except:
-                    cmds.error(
-                        '"%s" is not a unique name, please use the "get homonyms" tool in the mod section '
-                        'of the supa tools and fix all clashing names before validate' % child)
+                    cmds.error('"%s" is not a unique name, please use the "get homonyms" tool in the mod section '
+                               'of the supa tools and fix all clashing names before validate' % child)
 
                 if is_mesh:
                     obj_list.append(grp)
@@ -162,6 +161,7 @@ class RigProduct(MayaProduct):
 
 
 class ForRigInput(VersionableInput):
+
     source = flow.Connection(Product)
 
     _maya_context = flow.Child(MayaWorkContext)
@@ -260,6 +260,7 @@ class AddForRigInput(SmksAction):
     OK = "Add"
 
     def run(self, button):
+        from ...products.cross_dcc.modelling import ModAlembic
         from ...products.blender.modelling import BlenderModellingFBX
 
         if button is self.CANCEL:
@@ -503,7 +504,7 @@ class MayaLayoutActor(MayaActor):
 
         worker.set_progress(9, 10, "Saving")
 
-        utils.export_scene(str(self.file_path()), objects=world_ctrls + meshes,
+        utils.export_scene(str(self.file_path()), objects=world_ctrls+meshes,
                            messager=worker.message)
         self._publish_from_job(worker, job)
 
@@ -567,6 +568,7 @@ class MayaGPUActor(MayaActor):
     def actorize_cache(self, source_path, cache_node, worker):
         import maya.cmds as cmds
 
+        from smks_core.rigging.actor import actorize
         try:
             from smks_core.naming_conventions import get_convention
         except ImportError as e:
@@ -626,8 +628,7 @@ class MayaGPUActor(MayaActor):
         utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
 
         worker.set_progress(3, 10, "Import Cache {}".format(main_source))
-        node = bake.import_gpu_cache(source_path,
-                                     "{}Cache".format(self._asset.name(), messager=worker.message))
+        node = bake.import_gpu_cache(source_path, "{}Cache".format(self._asset.name(), messager=worker.message))
         cmds.setAttr("%s.overrideEnabled" % node, False)
         cmds.setAttr("%s.overrideDisplayType" % node, 2)
 
