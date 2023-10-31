@@ -5,7 +5,7 @@ Artists:
 - dinosoftlabs
 - Hilmy Abiyyu A. : Gpu icon
 - Creatype : Warning icons
+- Kiranshastry
 
 Websites:
 - flaticon.com
-

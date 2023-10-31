@@ -88,6 +88,8 @@ class ClassDoc(Doc):
         return "%s/.%s.rst" % (self._class.__module__.replace('.', '/'), self.name)
 
     def make(self, root_path):
+        if "organ" in root_path:
+            return
         path = os.path.join(root_path, self.rst_path())
 
         header = make_header(self.name, self.manual_path(path))
@@ -101,13 +103,12 @@ class ClassDoc(Doc):
 %s
 
 .. inheritance-diagram:: %s
-   
+
 .. autoclass:: %s
    :members:
-   :show-inheritance:
-   :undoc-members:\n
-""" % (header, self._ref, self._ref)
-            )
+   :private-members:
+   :show-inheritance:\n
+""" % (header, self._ref, self._ref))
 
 
 class ModuleDoc(Doc):
@@ -137,6 +138,14 @@ class ModuleDoc(Doc):
                 classes = classes + list(member.all_classes())
         return classes
 
+    def all_modules(self):
+        modules = []
+        for member in self.modules.values():
+            if isinstance(member, ModuleDoc):
+                modules.append(member)
+                modules += list(member.all_modules())
+        return modules
+
     def modules_hierarchy_as_dict(self):
         children = dict()
         for member in self.modules.values():
@@ -150,6 +159,8 @@ class ModuleDoc(Doc):
         return member
 
     def make(self, root_path):
+        if "organ" in root_path:
+            return
         path = os.path.join(root_path, self.rst_path())
         print("Generating RST for %s (%s)" % (self.name, path))
 
@@ -189,17 +200,13 @@ Module %s
         modules_title = "{} Modules Index".format(self.name)
 
         with open(classes_path, "w") as fp:
-            fp.write("""
-%s 
-%s\n
-""" % (class_title, '=' * len(class_title)))
-            fp.write(self.make_toc_tree("", sorted(self.all_classes(), key=lambda x: x.name), root_path))
+            fp.write("%s\n%s\n\n" % (class_title, '=' * len(class_title)))
+            fp.write(self.make_toc_tree(
+                "", sorted(self.all_classes(), key=lambda x: x.name), root_path
+            ))
 
         with open(modules_path, "w") as fp:
-            fp.write("""
-%s
-%s\n
-""" % (modules_title, '=' * len(modules_title)))
+            fp.write("%s\n%s\n\n" % (modules_title, '=' * len(modules_title)))
             fp.write(self.make_modules_tree("", self.modules_hierarchy_as_dict(), root_path))
 
     def make_toc_tree(self, toc_name, doc_items, root_path):
@@ -222,24 +229,24 @@ Module %s
         return '\n'.join(result) + '\n'
 
     def make_fake_tree(self, toc_name, doc_items, root_path):
-            result = ["\n%s\n%s\n" % (toc_name, '*' * len(toc_name))]
+        result = ["\n%s\n%s\n" % (toc_name, '*' * len(toc_name))]
 
-            self_rst_path = self.rst_path().rsplit('/', 1)[0] + '/'
-            rst_path_len = len(self_rst_path)
-            for doc_item in doc_items:
-                doc_item.make(root_path)
-                rst_path = doc_item.rst_path()
-                if os.path.exists(os.path.join(root_path, rst_path)):
-                    if rst_path.startswith(self_rst_path):
-                        rst_path = rst_path[rst_path_len:]
-                    else:
-                        rst_path = '/' + rst_path
+        self_rst_path = self.rst_path().rsplit('/', 1)[0] + '/'
+        rst_path_len = len(self_rst_path)
+        for doc_item in doc_items:
+            doc_item.make(root_path)
+            rst_path = doc_item.rst_path()
+            if os.path.exists(os.path.join(root_path, rst_path)):
+                if rst_path.startswith(self_rst_path):
+                    rst_path = rst_path[rst_path_len:]
+                else:
+                    rst_path = '/' + rst_path
 
-                    if rst_path.endswith('.rst'):
-                        rst_path = rst_path[:-4]
+                if rst_path.endswith('.rst'):
+                    rst_path = rst_path[:-4]
 
-                    result.append(" * :doc:`./%s`" % rst_path)
-            return '\n'.join(result) + '\n'
+                result.append(" * :doc:`./%s`" % rst_path)
+        return '\n'.join(result) + '\n'
 
     def make_modules_tree(self, tree_name, modules_tree, root_path, level=0):
         if tree_name:

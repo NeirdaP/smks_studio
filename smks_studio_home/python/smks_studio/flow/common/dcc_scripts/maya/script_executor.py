@@ -5,6 +5,7 @@ maya and execute the script file passed in command line
 Usage:
     >> python -m script_executor my_script [arg1] [arg2] ...
 """
+import importlib
 import os
 import sys
 import logging
@@ -12,7 +13,7 @@ import logging
 LOGGER = logging.getLogger('kabaret.smks_studio.maya')
 
 
-def run_script_with_mayapy(mayapy, script, script_args, env=None):
+def run_script_with_mayapy(mayapy, script, script_args, working_directory=None, env=None):
     """
     Run mayapy with a light worker which initialize maya context and run the
     given script
@@ -29,12 +30,15 @@ def run_script_with_mayapy(mayapy, script, script_args, env=None):
         si = subprocess.STARTUPINFO()
         si.dwFlags = subprocess.CREATE_NEW_PROCESS_GROUP
     except (AttributeError, NameError):
-        popen = subprocess.Popen(command_args, env=env)  # Not windows
+        popen = subprocess.Popen(command_args, env=env, cwd=working_directory,
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)  # Not windows
     else:
         try:
-            popen = subprocess.Popen(command_args, env=env, startupinfo=si)
+            popen = subprocess.Popen(command_args, env=env, startupinfo=si, cwd=working_directory,
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         except OSError as e:
-            popen = subprocess.Popen(command_args, env=env)
+            popen = subprocess.Popen(command_args, env=env, cwd=working_directory,
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     return popen
 
 
@@ -62,25 +66,24 @@ if __name__ == '__main__':
     return_code = 0
     sys.argv = sys.argv[1:]
 
-    if os.path.isfile(script_path):
-        with open(script_path) as fp:
-            script_code = fp.read()
-    else:
-        script_code = script_path
-
-    print("SCRIPT CODE: ", script_code)
-
     try:
-        six.exec_(
-            script_code,
-            dict(  # globals
-                __name__="__main__",
-                __file__=script_path,
-                args=sys.argv[1:],
-                sys=sys
-            ),
-            dict()  # locals
-        )
+        print("execute", os.path.abspath(script_path))
+        if os.path.isfile(script_path):
+            spec = importlib.util.spec_from_file_location("__main__", script_path)
+            startup = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(startup)
+        else:
+            script_code = script_path
+            six.exec_(
+                script_code,
+                dict(  # globals
+                    __name__="__main__",
+                    __file__=script_path,
+                    args=sys.argv[1:],
+                    sys=sys
+                ),
+                dict()  # locals
+            )
     except SystemExit as e:
         return_code = e.code
     except Exception as e:

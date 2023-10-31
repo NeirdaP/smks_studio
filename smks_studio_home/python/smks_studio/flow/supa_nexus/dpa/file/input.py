@@ -1,3 +1,8 @@
+"""
+This module contains some classes to list the inputs we want to generate a work.
+
+An "Input" should refer to a Work, a Product or a not "piped" file
+"""
 import os
 
 from kabaret import flow

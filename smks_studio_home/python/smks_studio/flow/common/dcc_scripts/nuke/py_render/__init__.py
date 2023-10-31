@@ -89,6 +89,9 @@ def prepare_write_node(write_node):
         config.apply(write_node)
         extension = write_node['file_type'].value()
 
+        if extension is not None:
+            extension = extension.strip()
+
     if out_sequence:
         out_sequence = out_sequence.replace('__MUSTERENV_EQUAL__', '=')
         if out_sequence is None:
@@ -105,7 +108,7 @@ def prepare_write_node(write_node):
                 out_sequence += '.' + extension
         if "exr" in extension:
             write_node["metadata"].setValue("all metadata")
-        if not out_sequence.endswith(extension):
+        if extension and not out_sequence.endswith(extension):
             out_sequence += "." + extension
 
         print_nuke('Organ setting output path:', out_sequence)

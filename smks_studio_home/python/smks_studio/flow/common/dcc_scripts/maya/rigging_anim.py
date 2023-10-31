@@ -36,6 +36,15 @@ def has_keyframes(first, last):
 
 
 def remove_keys(first, last, attributes=None, messager=None, changes=None):
+    """
+    :param int first: first frame of the range to delete
+    :param int last: last frame of the range to delete
+    :param list[str] attributes: list of all attributes from which we delete keyframes, if None, it will remove all
+    keyframes of the scene
+    :param (str)->None messager: function to use to display some info
+    :param maya.api.OpenMayaAnim.MAnimCurveChange changes: all changes involved by some programmed modification
+    of animCurves, it allows to undo these changes after doing all modifications
+    """
     import maya.api.OpenMaya as om
     import maya.api.OpenMayaAnim as oma
 
@@ -351,9 +360,9 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     """
     Cut a scene according to given range and send it to a new scene.
     The animations are shifted to bring the given range to the start of the scene.
-    It Also unloads references that are not used.
+    It Also removed references that are not used.
 
-    :param preroll:
+    :param preroll: preroll frames to add in the scene range
     :param layout_scene: source scene file to split
     :param anim_scene: destination scene
     :param shots_start_frame: start frame.
@@ -386,6 +395,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     original_duration = original_last - original_first
     to_keep = to_keep or []
 
+    # load all needed references
     for namespace, to_load in references.items():
         if not to_load:
             continue
@@ -398,10 +408,10 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
             ))
         else:
             ref_node = namespace if namespace.endswith("RN") else namespace + "RN"
-            to_keep += cmds.referenceQuery(ref_node, nodes=True)[:2]
+            to_keep += cmds.referenceQuery(ref_node, nodes=True)
 
-    messager("Set new range...")
     with utils.temporary_context():
+        messager("Set new range...")
         if shots_start_frame:
             # destination - start
             offset_value = shots_start_frame - first
@@ -412,15 +422,14 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                 offset_time(start_frame_to_keep, end_frame_to_keep, offset_value, messager)
 
             first, last = shots_start_frame, shots_start_frame + duration
-            utils.set_range(first, last, messager)
-        else:
-            utils.set_range(first, last, messager)
+
+        utils.set_range(first, last, messager)
 
         messager("Get animated attributes...")
         attributes = animated_attributes(first-original_duration, last+original_duration)
 
-        messager("Bake {} attributes at frame {}".format(len(attributes), first - preroll))
-        cmds.currentTime(first - preroll)
+        messager("Bake {} attributes at the first frame {}".format(len(attributes), first - preroll))
+        cmds.currentTime(first)
         for attribute in attributes:
             try:
                 value = cmds.getAttr(attribute)
@@ -433,8 +442,8 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
             object, attribute = attribute.split(".", 1)
             cmds.setKeyframe(object, attribute=attribute, time=first - preroll, value=value)
 
-        messager("Bake {} attributes at frame {}".format(len(attributes), last + preroll))
-        cmds.currentTime(last + preroll)
+        messager("Bake {} attributes at the last frame {}".format(len(attributes), last + preroll))
+        cmds.currentTime(last)
         for attribute in attributes:
             try:
                 value = cmds.getAttr(attribute)
