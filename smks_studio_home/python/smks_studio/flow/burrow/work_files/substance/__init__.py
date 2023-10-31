@@ -24,6 +24,9 @@ class SubstanceWorkContext(SubstanceContext):
     _task = flow.Parent(3)
 
     def install_context(self, env):
+        """
+        :param SubstanceEnvironment env: pass
+        """
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
         project = self.root().project()
         textures_product = self._task.get_product_of_type(TexturesFolderProduct, create=True)

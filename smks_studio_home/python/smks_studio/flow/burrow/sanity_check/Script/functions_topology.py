@@ -3,6 +3,7 @@ from functools import wraps
 from smks_studio.flow.burrow.sanity_check.Script.functions_output \
     import get_set_output_content, content_list, selected_objects
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
+from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
 
 try:
     import maya.cmds as cmds
@@ -31,8 +32,7 @@ def decorator(function):
 
 @decorator
 def triangle_fnc(set_list):
-    """
-    Check all faces of a mesh and add in set which are triangles.
+    """ Check for any triangles on the objects.
     """
     triangle_set = []
     obj_in_set = content_list(selected_objects(set_list))
@@ -45,14 +45,16 @@ def triangle_fnc(set_list):
             if (len(pm.polyInfo(fe=True)[0].split()) - 2) == 3:
                 triangle_set.append(face)
 
-    return {"list of result": triangle_set, "valid log": no_present_log("triangle"),
-            "type of error": State.WARNING}
+    return {
+        "list of result": triangle_set,
+        "valid log": no_present_log("triangle"),
+        "type of error": State.WARNING
+    }
 
 
 @decorator
 def ngon_fnc(set_list):
-    """
-    Check all faces of a mesh and add in set which are ngons (more than 4 edges).
+    """Check for any faces that have more than 4 vertices on the objects.
     """
     ngon_set = []
     obj_in_set = content_list(selected_objects(set_list))
@@ -65,14 +67,16 @@ def ngon_fnc(set_list):
             if (len(pm.polyInfo(fe=True)[0].split()) - 2) > 4:
                 ngon_set.append(face)
 
-    return {"list of result": ngon_set, "valid log": no_present_log("n_gon"),
-            "type of error": State.WARNING}
+    return {
+        "list of result": ngon_set,
+        "valid log": no_present_log("n_gon"),
+        "type of error": State.WARNING
+    }
 
 
 @decorator
 def stars_fnc(set_list):
-    """
-    List of all vertices bind to at least 5 edges.
+    """Check for any vertices that are connected to at least 5 edges on the objects.
     """
     stars_set = []
     obj_in_set = content_list(selected_objects(set_list))
@@ -85,14 +89,16 @@ def stars_fnc(set_list):
             if (len(pm.polyInfo(ve=True)[0].split()) - 2) > 5:
                 stars_set.append(vertex)
 
-    return {"list of result": stars_set, "valid log": no_present_log("star"),
-            "type of error": State.WARNING}
+    return {
+        "list of result": stars_set,
+        "valid log": no_present_log("star"),
+        "type of error": State.WARNING
+    }
 
 
 @decorator
 def intermediate_shape_fnc(set_list):
-    """
-    Check existence of intermediate shape.
+    """ Check for any intermediate shapes.
     """
     result = []
     obj_in_set = content_list(selected_objects(set_list))
@@ -103,8 +109,11 @@ def intermediate_shape_fnc(set_list):
             if ":" not in item:
                 result.append(item)
 
-    return {"list of result": result, "valid log": no_present_log("intermediate shape"),
-            "type of error": State.WARNING}
+    return {
+        "list of result": result,
+        "valid log": no_present_log("intermediate shape"),
+        "type of error": State.WARNING
+    }
 
 
 def fix_intermediate_shape(result):
@@ -121,27 +130,30 @@ def ghost_shapes_fnc(set_list):
     """
     ghost_shapes_list = []
     obj_in_set = content_list(selected_objects(set_list), mode="transforms")
+    sanity_check_sets = cmds.sets(set_list.root_set_name, q=True)
 
     for obj in obj_in_set:
         shapes = cmds.listRelatives(obj, shapes=True, path=True)
-        if shapes:
-            for shape in shapes:
-                shapes_connections = cmds.listConnections(shape)
-                has_sanity_set = False
-                if len(shapes_connections) == 1 and shapes_connections[0].find("check_") is not -1:
-                    has_sanity_set = True
-
-                if not shapes_connections or has_sanity_set:
+        for shape in shapes:
+            shapes_connections = cmds.listConnections(shape)
+            if not shapes_connections:
+                ghost_shapes_list.append(shape)
+            else:
+                # Test if the only connexions are with sanity_check sets
+                if len(that_is_only_in_list1(shapes_connections, sanity_check_sets)) == 0:
                     ghost_shapes_list.append(shape)
 
-    return {"list of result": ghost_shapes_list, "valid log": no_present_log("ghost shape"),
-            "type of error": State.BLOCKING}
+    return {
+        "list of result": ghost_shapes_list,
+        "valid log": no_present_log("ghost shape"),
+        "type of error": State.BLOCKING
+    }
 
 
 @decorator
-def mesh_without_uv_fnc(set_list):
+def uvs_presence_fnc(set_list):
     """
-    Check all mesh and return whose has not UV.
+    Check for meshes that does not have UV mapping coordinates.
     """
     mesh_without_uv_list = []
     obj_in_set = content_list(selected_objects(set_list))
@@ -151,16 +163,19 @@ def mesh_without_uv_fnc(set_list):
         if has_uv == 0:
             mesh_without_uv_list.append(shape)
 
-    #
-    return {"list of result": mesh_without_uv_list,
-            "valid log": "All the meshes in the set output have UVs.",
-            "type of error": State.BLOCKING}
+    message = "All the meshes present in the set output have UV mapping coordinates."
+    return {
+        "list of result": mesh_without_uv_list,
+        "valid log": message,
+        "type of error": State.BLOCKING
+    }
 
 
 @decorator
-def check_uv_bounds_fnc(set_list):
+def uvs_cross_udim_fnc(set_list):
     """
-    Check if each UV are in UDIM bounds.
+    Check for objects that have UV mapping coordinates not in UDIM bounds.
+
     source: https://gist.github.com/SEVEZ/3fb1c14a0dd5d48d8bdcfd6e45ed07ee
     """
     result = []
@@ -206,15 +221,19 @@ def check_uv_bounds_fnc(set_list):
                             break
     result_unique = []
     [result_unique.append(path) for path in result if path not in result_unique]
-    return {"list of result": result_unique,
-            "valid log": "All UVs present in the set output are in UDIM bounds.",
-            "type of error": State.WARNING}
+
+    message = "All objects present in the set output have UV mapping coordinates in UDIM bounds."
+    return {
+        "list of result": result_unique,
+        "valid log": message,
+        "type of error": State.WARNING
+    }
 
 
 @decorator
-def overlapping_uv_fnc(set_list):
+def overlapping_uvs_fnc(set_list):
     """
-    Check all mesh and return whose has overlapping uv.
+    Check for objects that have UV mapping coordinates that overlap.
     """
     result = []
     obj_in_set = content_list(selected_objects(set_list))
@@ -228,5 +247,58 @@ def overlapping_uv_fnc(set_list):
         if nb_overlapping_uv > 0:
             result.append(mesh)
 
-    return {"list of result": result, "valid log": no_present_log("overlapping UVs"),
-            "type of error": State.WARNING}
+    return {
+        "list of result": result,
+        "valid log": no_present_log("overlapping UVs"),
+        "type of error": State.WARNING
+    }
+
+
+def pivot_point_fnc(set_list):
+    """
+    Check if the pivot point is in the world center.
+    """
+    result = []
+    origin_local = [(0.0, 0.0, 0.0)]
+    origin_world = [0.0, 0.0, 0.0]
+    obj_in_set = content_list(selected_objects(set_list), mode="transforms")
+
+    for obj in obj_in_set:
+        if obj not in list_camera():
+            scale_pivot = cmds.getAttr(f'{obj}.scalePivot')
+            rotate_pivot = cmds.getAttr(f'{obj}.rotatePivot')
+            world_scale_pivot = cmds.xform(obj, rotatePivot=True, worldSpace=True, query=True)
+            world_rotation_pivot = cmds.xform(obj, scalePivot=True, worldSpace=True, query=True)
+            if (scale_pivot != origin_local or rotate_pivot != origin_local or
+                    world_scale_pivot != origin_world or world_rotation_pivot != origin_world):
+                result.append(obj)
+
+    return make_log({"list of result": result, "valid log": "All pivot points are ok",
+                     "type of error": State.WARNING})
+
+
+def fix_pivot_point(result):
+    """
+    Fix pivot point : change position
+    """
+    # origin = (0.0, 0.0, 0.0)
+    # for obj in result.found_items:
+    #     # cmds.xform(obj, pivots=origin)
+    #     cmds.move(0, 0, 0, f'{obj}.scalePivot', f'{obj}.rotatePivot')
+    #     cmds.makeIdentity(apply=True)
+    #     cmds.deformer(type='ffd')
+    #     cmds.delete(constructionHistory=True)
+
+
+def meshes_history_fnc(set_list):
+    """
+    Check if meshes history are clean.
+    """
+    result = []
+    obj_in_set = content_list(selected_objects(set_list), mode="transforms")
+    for obj in obj_in_set:
+        if len(cmds.listHistory(obj)) > 1:
+            result.append(obj)
+
+    return make_log({"list of result": result, "valid log": "All meshes history are clean",
+                     "type of error": State.WARNING})

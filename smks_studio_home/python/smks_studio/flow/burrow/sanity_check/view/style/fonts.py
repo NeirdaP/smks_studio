@@ -1,6 +1,9 @@
 from qtpy import QtGui
 
 
+"""Hold and define fonts rules used in various part of the GUI."""
+
+
 class FontsGUI:
     _category_font = None
     _check_font = None
