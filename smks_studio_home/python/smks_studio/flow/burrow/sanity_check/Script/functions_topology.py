@@ -269,9 +269,22 @@ def pivot_point_fnc(set_list):
             rotate_pivot = cmds.getAttr(f'{obj}.rotatePivot')
             world_scale_pivot = cmds.xform(obj, rotatePivot=True, worldSpace=True, query=True)
             world_rotation_pivot = cmds.xform(obj, scalePivot=True, worldSpace=True, query=True)
-            if (scale_pivot != origin_local or rotate_pivot != origin_local or
-                    world_scale_pivot != origin_world or world_rotation_pivot != origin_world):
+
+            if (
+                not all(0.9991 <= value <= 1.0001 for value in scale_pivot[0])
+                or not all(value <= 0.0001 for value in rotate_pivot[0])
+                or not all(0.9991 <= value <= 1.0001 for value in world_scale_pivot)
+                or not all(value <= 0.0001 for value in world_rotation_pivot)
+            ):
+                print(scale_pivot)
+                print(rotate_pivot)
+                print(world_scale_pivot)
+                print(world_rotation_pivot)
                 result.append(obj)
+
+            # if (scale_pivot != origin_local or rotate_pivot != origin_local or
+            #         world_scale_pivot != origin_world or world_rotation_pivot != origin_world):
+            #     result.append(obj)
 
     return make_log({"list of result": result, "valid log": "All pivot points are ok",
                      "type of error": State.WARNING})
