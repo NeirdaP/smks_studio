@@ -30,7 +30,7 @@ class OpenMonitor(SmksAction):
 
         environ = dict((key, value) for key, value in os.environ.items() if 'py' not in key.lower())
         subprocess.Popen(["deadlinemonitor",
-                          "-imageviewer1", "C:/OpenRV/bin/rv.exe",
+                          "-imageviewer1", "C:/Software/OpenRV/bin/rv.exe",
                           "-imageviewerargs1", "{SEQ#}",
                           "-imageviewername1", "RV",
                           "-preferredviewer", "1"],
