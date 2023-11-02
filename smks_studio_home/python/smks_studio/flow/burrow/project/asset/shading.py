@@ -366,21 +366,26 @@ class MayaDisplayShader(MayaProduct):
 
         job.set_progress(0, 100, "Initialize")
 
-        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager = worker.message)
+        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
 
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
 
-        # Remove link between SG and render shader
-        for shadingGroup in cmds.ls(type = 'shadingEngine'):
-            connection = cmds.listConnections(shadingGroup + ".aiSurfaceShader", source = True, plugs = True)
-            if connection:
-                cmds.disconnectAttr(connection[0], shadingGroup + ".aiSurfaceShader")
-            connection = cmds.listConnections(shadingGroup + ".displacementShader", source = True, plugs = True)
+        # Delete the render shader and rename the display shader with the name of the corresponding render shader
+        for shadingGroup in cmds.ls(type='shadingEngine'):
+            render_shader = cmds.listConnections(shadingGroup + ".aiSurfaceShader", source=True)
+            if render_shader:
+                display_shader = cmds.listConnections(shadingGroup + ".surfaceShader", source=True)
+                if display_shader:
+                    cmds.delete(render_shader[0])
+                    cmds.rename(display_shader[0], render_shader[0])
+
+            connection = cmds.listConnections(shadingGroup + ".displacementShader", source=True, plugs=True)
             if connection:
                 cmds.disconnectAttr(connection[0], shadingGroup + ".displacementShader")
 
         shader_list = self.get_shader()
+        print("shader list: ", shader_list)
 
         utils.export_scene(self.file.path(), shader_list)
 

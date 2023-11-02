@@ -628,12 +628,12 @@ class MayaActor(MayaProduct):
             return
 
         print("Importing", file_path)
-        utils.import_file(file_path, namespace = 'MayaDisplayShader')
+        utils.import_file(file_path)
 
-        list_shader = cmds.ls(type = "shadingEngine")
+        list_shader = cmds.ls(type="shadingEngine")
 
         for shading_engine in list_shader:
-            shader = cmds.listConnections(shading_engine+".surfaceShader", source = True)
+            shader = cmds.listConnections(shading_engine+".surfaceShader", source=True)
 
             if not shader:
                 continue
@@ -645,12 +645,12 @@ class MayaActor(MayaProduct):
             casting = list(self._asset.casting.get_casting_info().keys())
 
             for obj in assignation.split(";"):
-                shapes = cmds.ls("*" + obj.split(":")[-1], recursive = True)
+                shapes = cmds.ls("*" + obj.split(":")[-1], recursive=True)
 
                 for shape in shapes:
                     if shape.split(":")[0] not in casting:  # exclude shapes from casting
-                        relative = cmds.listRelatives(shape, parent = True, fullPath = True)
-                        cmds.sets(relative, e = True, forceElement = shading_engine)
+                        relative = cmds.listRelatives(shape, parent=True, fullPath=True)
+                        cmds.sets(relative, e=True, forceElement=shading_engine)
 
     def send_to_actorize_task(self):
         actorize_task = self.get_asset().get_task_of_type(ActorizationTask, create=True)
