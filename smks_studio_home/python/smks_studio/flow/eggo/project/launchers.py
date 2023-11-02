@@ -32,6 +32,7 @@ class Launchers(SmksObject):
     sublime = flow.Child(SublimeTextEditor).ui(group='Text')
     text_pad = flow.Child(TextPadEditor).ui(group='Text')
 
+    rv_player = flow.Child(OpenEmpty)
     pd_player = flow.Child(OpenEmptyPDPlayer).ui(group='2D')
     djv_player = flow.Child(OpenEmptyDJV).ui(group='2D')
     mr_viewer = flow.Child(OpenMrViewer).ui(group='2D')

@@ -29,7 +29,12 @@ class OpenMonitor(SmksAction):
         bin_folder = os.path.join(self._deadline.client_path.get(), "bin")
 
         environ = dict((key, value) for key, value in os.environ.items() if 'py' not in key.lower())
-        subprocess.Popen(["deadlinemonitor"], cwd=bin_folder, shell=True, env=environ)
+        subprocess.Popen(["deadlinemonitor",
+                          "-imageviewer1", "C:/OpenRV/bin/rv.exe",
+                          "-imageviewerargs1", "{SEQ#}",
+                          "-imageviewername1", "RV",
+                          "-preferredviewer", "1"],
+                         cwd=bin_folder, shell=True, env=environ)
         time.sleep(2)
 
         try:

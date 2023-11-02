@@ -106,6 +106,16 @@ class PDPlayer(_Player):
     )
 
 
+class RVPlayer(_Player):
+    ICON = 'rvplayer'
+    EDITOR_NAME = 'RV Player'
+    LABEL = EDITOR_NAME
+
+    EXES = (
+        r'C:\OpenRV\bin'
+    )
+
+
 class QuickTime(_Player):
     ICON = 'quicktime'
     EDITOR_NAME = 'QuickTime'
