@@ -23,8 +23,8 @@ def check_transform(set_list):
         scale = cmds.xform(mesh, s=True, q=True)
 
         if (
-            not all(value <= 0.0004 for value in translate) or
-            not all(value <= 0.0004 for value in rotate) or
+            not all(-0.0004 <= value <= 0.0004 for value in translate) or
+            not all(-0.0004 <= value <= 0.0004 for value in rotate) or
             not all(0.9996 <= value <= 1.0004 for value in scale)
         ):
             non_frozen_transforms.append(mesh)
@@ -32,7 +32,7 @@ def check_transform(set_list):
     return mutual_ressources.make_log({
         "list of result": non_frozen_transforms,
         "valid log": message,
-        "type of error": mutual_ressources.State.BLOCKING
+        "type of error": mutual_ressources.State.WARNING
     })
 
 
