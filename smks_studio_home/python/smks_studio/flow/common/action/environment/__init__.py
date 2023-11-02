@@ -3,7 +3,7 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.flow import VirtualChild, SmksAction
+from smks_kabaret.flow import VirtualChild, SmksAction, SmksObject
 from smks_kabaret.values.user_value import CustomizableParam
 
 
@@ -210,11 +210,11 @@ class PluginEnvironments(flow.Map):
         return object_type
 
 
-class Environment(flow.Object):
+class Environment(SmksObject):
     DEFAULT_VERSION = ""
     DEFAULT_INSTALL_PATH = ""
 
-    version = CustomizableParam("")
+    version = CustomizableParam("")  # type: "smks_kabaret.values.user_value.CustomizableValue"
     make_default = flow.Child(MakeDefaultAction).ui(hidden=True)
     is_default = flow.Param(False).ui(editor='bool', editable=False)
     install_path = flow.Computed()
@@ -280,7 +280,12 @@ class Environment(flow.Object):
         raise NotImplementedError()
 
     def get_install_paths(self):
-        install_disks = ["C:\\software", "D:\\", "C:\\", "C:\\Program Files", "E:\\", "I:\\bin"]
+        install_disks = ["C:\\software", "D:\\", "C:\\", "E:\\", "R:\\third_party", "I:\\bin"]
+        if os.environ.get("PROGRAMFILES"):
+            install_disks = [
+                os.environ.get("PROGRAMFILES", ""), os.environ.get("PROGRAMFILES(x86)", "")
+            ] + install_disks
+
         paths = []
         version = str(self.get_value(self.version))
         for disk in install_disks:
@@ -314,24 +319,34 @@ class Environment(flow.Object):
 
     def find_install_path(self):
         import glob
-        logger = logging.getLogger('kabaret.smks_studio')
         install_path = None
+        not_found = []
+
         for path in self.get_install_paths():
             path = os.path.join(path, self.executable_name())
             found = glob.glob(path)
             if found:
                 install_path = found[0]
                 break
+            not_found.append(path)
+
         for path in self.get_install_paths():
             found = glob.glob(path)
             if found:
                 install_path = found[0]
                 break
+            not_found.append(path)
 
         if install_path is None:
             if self.DEFAULT_INSTALL_PATH:
                 return self.DEFAULT_INSTALL_PATH
-            raise RuntimeError('Could not find installation path of %s' % self.oid())
+            self.logger.debug(
+                "{} not found, list of search path:\n - {}".format(
+                    self.executable_name(), "\n - ".join(not_found)
+                )
+            )
+            raise RuntimeError('The application %s is not installed, '
+                               '<b>Please Contact the IT department</b>' % self.executable_name())
         return install_path
 
     @classmethod
@@ -343,21 +358,26 @@ class Environment(flow.Object):
 
     def find_exe(self):
         exe = os.path.join(self.find_install_path(), self.executable_name())
+        errors = []
         try:
             self.check_executable(exe)
-        except Exception:
-            pass
+        except Exception as e:
+            errors.append(e)
         else:
             return exe
         exe = os.path.join(self.find_install_path(), 'bin', self.executable_name())
         try:
             self.check_executable(exe)
-        except Exception:
-            pass
+        except Exception as e:
+            errors.append(e)
         else:
             return exe
-        raise RuntimeError("Cannot find {} executable".format(
-            self.__class__.__name__.replace("Environment", ""))
+        self.logger.debug(errors)
+        raise RuntimeError(
+            'The application {} (version: {}) is not installed, '
+            '<b>Please Contact the IT department</b>'.format(
+                self.executable_name(), self.get_value(self.version)
+            )
         )
 
     def get_env(self, context, for_rendering=False, base_environment=None):
@@ -589,7 +609,10 @@ class AbstractEnvironment(object):
         raise NotImplementedError()
 
     def get_install_paths(self):
-        install_disks = ["C:\\software", "D:\\", "C:\\", "C:\\Program Files", "E:\\", "I:\\bin"]
+        install_disks = [
+            "C:\\software", "D:\\", "C:\\",
+            "C:\\Program Files", "E:\\", "I:\\bin", "R:\\third_party"
+        ]
         mayas = []
         version = self.version
         install_folder_name = self.install_folder_name()
@@ -614,7 +637,7 @@ class AbstractEnvironment(object):
                 install_path = path
                 break
         if install_path is None:
-            raise RuntimeError('Could not find installation path of %s' % self.oid())
+            raise RuntimeError('Could not find installation path of %s' % self.executable_name())
         return install_path
 
     @classmethod

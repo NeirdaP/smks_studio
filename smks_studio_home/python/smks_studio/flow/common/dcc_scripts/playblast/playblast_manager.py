@@ -314,7 +314,13 @@ class BlastInfo(object):
         info_path = path + "/" + self.INFO_FILENAME
 
         if os.path.exists(info_path):
-            exec(open(info_path).read(), {}, {"blast": self})
+            try:
+                exec(open(info_path).read(), {}, {"blast": self})
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                print("ERROR when getting blast {}".format(info_path))
+                return
 
         self.check_results()
 

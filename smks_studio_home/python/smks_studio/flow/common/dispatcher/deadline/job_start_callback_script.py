@@ -42,7 +42,7 @@ def __main__(job_plugin, *args):
 
     python_dir = os.getenv("PYTHON3DIR", "C:/software/Python3KBR")
     if not os.path.isdir(python_dir):
-        python_dir = "I:/bin/Python3KBR"
+        python_dir = "R:/third_party/Python3KBR"
 
     args = [
         "{}/{}".format(python_dir, "python"), "-m",

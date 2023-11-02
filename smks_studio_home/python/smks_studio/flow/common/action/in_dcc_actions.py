@@ -13,19 +13,25 @@ class SupaSaveClientAction(PublishWorkAction):
     """
     Supa Save Action, it reflects the task publish action to allow publishing in
     the dcc
+
+    .. seealso: :py:class:`smks_studio.flow.common.file.versioning.PublishAll`
     """
 
     ICON = 'rvs_publish'
 
     _work = flow.Parent(2)
     _context = flow.Parent()
+    # type: "smks_studio.flow.common.action.maya_client_actions.MayaContext"
+
+    # reflect action message parameter
+    message = indexed_relation(SmksRelative(default_type=flow.values.Value), 1)
 
     # reflect all publish parameters
-    message = indexed_relation(SmksRelative(default_type=flow.values.Value), 1)
-    publish_message = indexed_relation(SmksRelative(default_type=flow.values.Value), 2)
+    extra_message = indexed_relation(SmksRelative(default_type=flow.values.Value), 2)
+    publish_message = indexed_relation(SmksRelative(default_type=flow.values.Value), 3)
     validate = indexed_relation(SmksRelative(default_type=flow.values.Value), 4)
-    on_validate_options = indexed_relation(SmksRelative(default_type=flow.Object), 5)
-    status = indexed_relation(SmksRelative(default_type=flow.values.Value), 6)
+    on_validate_options = indexed_relation(SmksRelative(default_type=flow.Object), 6)
+    status = indexed_relation(SmksRelative(default_type=flow.values.Value), 7)
 
     CANCEL, OK = 'Cancel', 'Publish'
 
@@ -60,6 +66,8 @@ class SupaSaveClientAction(PublishWorkAction):
                 return None
         if relation is SupaSaveClientAction.publish_message:
             return original_action.publish_message.oid()
+        if relation is SupaSaveClientAction.extra_message:
+            return original_action.extra_message.oid()
         if relation is SupaSaveClientAction.validate:
             return original_action.validate.oid()
         if relation is SupaSaveClientAction.message:
@@ -87,7 +95,10 @@ class SupaSaveClientAction(PublishWorkAction):
                                      "%s\n\nPublish aborted. " % err)
             return [self.CANCEL]
         publish_action = self._get_publish_action()
-        return publish_action.get_buttons()
+        buttons = publish_action.get_buttons()
+        self.message.set(publish_action.message.get())
+        self._post_action_message.set(publish_action._post_action_message.get())
+        return buttons
 
     def _get_publish_action(self):
         try:
@@ -103,4 +114,3 @@ class SupaSaveClientAction(PublishWorkAction):
     def run(self, button):
         publish_action = self._get_publish_action()
         return publish_action.run(button)
-

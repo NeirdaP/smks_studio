@@ -1,3 +1,9 @@
+"""
+This module contains the base class of "product" object.
+A "Product" is an object which contains a file which should be automatically
+generated based on some works or other products.
+"""
+
 import logging
 import os
 
@@ -220,7 +226,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
     _products = flow.Parent()
     _task = flow.Parent(2)
-    _asset = flow.Parent(4)
+    _asset = flow.Parent(4)  # type: EntityWithMontage
 
     basename = flow.Param("").ui(hidden=True).watched()
     main_source = SmksConnection(flow.Object)
@@ -263,7 +269,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
             try:
                 edit_action = self.file.get_edit_action()
             except AttributeError:
-                return None
+                edit_action = None
             return edit_action.oid() if edit_action else None
         elif relation is BaseProduct.validate_last_version:
             return self.file.validate_last_version.oid()

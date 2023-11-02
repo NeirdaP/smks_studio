@@ -375,9 +375,6 @@ class OpenSelectedAssetAction(SmksAction):
     _main_asset = flow.Parent(6)
 
     def allow_context(self, context):
-        from smks_studio.flow.burrow.project.asset import SetTask
-        if not isinstance(self._main_asset, SetTask):
-            return False
         return True
 
     def run(self, button):
@@ -416,9 +413,6 @@ class ReloadOpenedAsset(SmksAction):
     _main_asset = flow.Parent(6)
 
     def allow_context(self, context):
-        from smks_studio.flow.burrow.project.asset import SetTask
-        if not isinstance(self._main_asset, SetTask):
-            return False
         return True
 
     def run(self, button):
@@ -451,14 +445,11 @@ class ShadingSupaSaveAction(SupaSaveAction):
 
     def run(self, button):
         from smks_studio.utils.file import file_modification_date
-        from smks_studio.flow.burrow.project.asset import SetTask
         import bpy
 
         work_lib = dict()
 
-        if not isinstance(self._context._asset, SetTask):
-            super(ShadingSupaSaveAction, self).run(button)
-            return
+        return super(ShadingSupaSaveAction, self).run(button)
 
         # Feature only for Sets : switching all assets that has been opened to the valid file before saving and reswitch after
         for library in bpy.data.libraries:
@@ -497,9 +488,6 @@ class PublishSelectedAssetsAction(SmksAction):
     OK = "Publish and validate"
 
     def allow_context(self, context):
-        from smks_studio.flow.burrow.project.asset import SetTask
-        if not isinstance(self._main_asset, SetTask):
-            return False
         return True
 
     def needs_dialog(self):

@@ -17,7 +17,7 @@ class SmksBoolEditor(BoolValueEditor):
 
         self.setCursor(QtGui.QCursor(QtCore.Qt.PointingHandCursor))
 
-        self.primary_color = QtCore.Qt.white
+        self.primary_color = QtGui.QColor(QtCore.Qt.white)
         self.secondary_color = QtGui.QColor(color.SILVER_CHALICE)
 
         self.enabled_bg_color = QtGui.QColor(color.PRIMARY_COLOR)
@@ -50,10 +50,15 @@ class SmksBoolEditor(BoolValueEditor):
         QtCore.QTimer.singleShot(0, self.init_start_pos)
 
     def get_background_color(self):
+        """
+        :rtype: QtGui.Qt.QColor
+        """
         return self._current_bg_color
 
     def set_background_color(self, background_color):
-
+        """
+        :param QtGui.Qt.QColor  background_color:
+        """
         self._current_bg_color = background_color
         self.update()
 
@@ -104,6 +109,8 @@ class SmksBoolEditor(BoolValueEditor):
         super(SmksBoolEditor, self).apply()
 
     def mouseReleaseEvent(self, event):
+        if not self.isEnabled():
+            return
         self.click()
 
     def sizeHint(self):
@@ -119,7 +126,9 @@ class SmksBoolEditor(BoolValueEditor):
 
         # Background
         toggle_rect = self.rect()
-        painter.setBrush(QtGui.QBrush(self.background_color))
+        painter.setBrush(QtGui.QBrush(
+            self.background_color if self.isEnabled() else self.background_color.darker()
+        ))
         painter.drawRoundedRect(toggle_rect, toggle_rect.height()/2, toggle_rect.height()/2)
 
         # Center of circle
@@ -132,8 +141,12 @@ class SmksBoolEditor(BoolValueEditor):
             center.x() + self.radius,
             center.y() + self.radius
         )
-        outer_gradient.setColorAt(0, self.primary_color)
-        outer_gradient.setColorAt(1, self.secondary_color)
+        outer_gradient.setColorAt(
+            0, self.primary_color if self.isEnabled() else self.primary_color.darker()
+        )
+        outer_gradient.setColorAt(
+            1, self.secondary_color if self.isEnabled() else self.primary_color.darker()
+        )
         painter.setBrush(outer_gradient)
         painter.drawEllipse(center, self.radius - self.circle_margin, self.radius - self.circle_margin)
 
@@ -145,8 +158,12 @@ class SmksBoolEditor(BoolValueEditor):
             center.x(),
             center.y()
         )
-        inner_gradient.setColorAt(0, self.secondary_color)
-        inner_gradient.setColorAt(1, self.primary_color)
+        inner_gradient.setColorAt(
+            1, self.primary_color if self.isEnabled() else self.primary_color.darker()
+        )
+        inner_gradient.setColorAt(
+            0, self.secondary_color if self.isEnabled() else self.primary_color.darker()
+        )
         painter.setBrush(inner_gradient)
         painter.drawEllipse(center, inner_radius, inner_radius)
 

@@ -550,7 +550,7 @@ class BlastSubmitJobs(dispatcher_submit.DispatcherSubmitGroup):
 
         job_ids = dispatcher.submit_script_job(
             scene_object,
-            r"I:/bin/Python273_KBR/python.exe", args, dept, scene_object, env=env, pools=pools,
+            r"R:\third_party\PythonKBR\python.exe", args, dept, scene_object, env=env, pools=pools,
             priority=priority, packet_size=packet_size, paused=paused
         )
         return job_ids

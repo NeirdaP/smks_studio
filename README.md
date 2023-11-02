@@ -8,11 +8,11 @@ It is based on [Kabaret](https://kabaret.readthedocs.io/en/latest/).
 
 ### Virtualenv and dependencies
 
-Use `venv` to install dependencies in a `virtualenv` environment: 
+Install and activate a virtual environment to install the dependencies: 
 
 ```bash
 $ cd smks_studio
-$ python -m venv env
+$ python -m virtualenv smks_env
 $ ./env/Scripts/activate
 ```
 
@@ -25,7 +25,7 @@ $ pip install -r ./requirements_dev.txt # Use development dependencies
 
 (The `--find-links` option allow Pip to search packages into a folder)
 
-> You can also run the `smks_studio_home/bin/Install_dev_env.bat` file to do that automatically
+> You can also run the `install/install_dev_env.bat` file to do that automatically
 
 ### Run tests
 
