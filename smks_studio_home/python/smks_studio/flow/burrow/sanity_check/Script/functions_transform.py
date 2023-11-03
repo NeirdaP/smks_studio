@@ -40,34 +40,6 @@ def freeze_transforms(result):
     cmds.makeIdentity(cmds.ls(type="transform"), a=True)
 
 
-def check_vertex_transforms(set_list):
-    obj_in_set = functions_output.content_list(functions_output.selected_objects(set_list))
-
-    message = "All vertices are frozen."
-    invalid_objects = []
-
-    for obj in obj_in_set:
-        is_valid = True
-        vertices = cmds.ls("{}.vtx[*]".format(obj))
-        for axis in ("x", "y", "z"):
-            if not is_valid:
-                break
-            values = cmds.getAttr("{}.pnt{}".format(vertices[0], axis))
-            values = flatten_list(values)
-            is_valid = all(value <= 0.0004 for value in values)
-            if not is_valid:
-                is_valid = False
-
-        if not is_valid:
-            invalid_objects.append(obj)
-
-    return mutual_ressources.make_log({
-        "list of result": invalid_objects,
-        "valid log": message,
-        "type of error": mutual_ressources.State.WARNING
-    })
-
-
 def flatten_list(list_to_flatten):
     # defining an empty list
     flatlist = []
@@ -80,4 +52,3 @@ def flatten_list(list_to_flatten):
         else:
             flatlist.append(item)
     return flatlist
-
