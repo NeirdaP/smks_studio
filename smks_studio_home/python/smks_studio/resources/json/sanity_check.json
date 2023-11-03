@@ -331,7 +331,7 @@
 	{
       "name": "Posing Output",
       "tasks": ["Mod", "Rig"],
-      "category": "Output",
+      "category": "Nomenclature",
       "parent": "Sets Output",
       "functions": {
         "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.posing_output_fnc",
@@ -432,8 +432,13 @@
   "category": [
     {
       "name": "Output",
-      "tasks": ["Mod", "Rig", "Shading", "Facial"],
-      "description": "","Holds checks that manage the selection sets used to pass data from one task to another."
+      "tasks": ["Mod", "Rig", "Shading"],
+      "description": "Holds checks that manage the selection sets used to pass data from one task to another."
+    },
+    {
+      "name": "Shading",
+      "tasks": ["Shading"],
+      "description": ""
     },
     {
       "name": "Nomenclature",
