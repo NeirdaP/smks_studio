@@ -271,13 +271,13 @@ def pivot_point_fnc(set_list):
             world_rotation_pivot = cmds.xform(obj, scalePivot=True, worldSpace=True, query=True)
 
             if (
-                not all(0.9991 <= value <= 1.0001 for value in scale_pivot[0])
-                or not all(value <= 0.0001 for value in rotate_pivot[0])
-                or not all(0.9991 <= value <= 1.0001 for value in world_scale_pivot)
-                or not all(value <= 0.0001 for value in world_rotation_pivot)
+                not all(0.9996 <= value <= 1.0004 for value in scale_pivot[0])
+                or not all(-0.0004 <= value <= 0.0004 for value in rotate_pivot[0])
+                or not all(0.9996 <= value <= 1.0004 for value in world_scale_pivot)
+                or not all(-0.0004 <= value <= 0.0004 for value in world_rotation_pivot)
             ):
-                print(scale_pivot)
-                print(rotate_pivot)
+                print(scale_pivot[0])
+                print(rotate_pivot[0])
                 print(world_scale_pivot)
                 print(world_rotation_pivot)
                 result.append(obj)
