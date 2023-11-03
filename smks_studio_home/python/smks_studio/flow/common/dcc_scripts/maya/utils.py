@@ -284,6 +284,15 @@ def apply_transforms(objects):
         )
 
 
+def freeze_vertices_transforms(objects):
+    """
+    Apply vertices transforms of the given objects
+    """
+    for object in objects:
+        cmds.lattice(object, objectCentered=True)
+        cmds.delete(object, constructionHistory=True)
+
+
 def clear_transforms(objects):
     for object in objects:
         set_transformations(object, translates=(0, 0, 0), rotates=(0, 0, 0), scales=(1, 1, 1))

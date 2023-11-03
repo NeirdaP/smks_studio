@@ -231,6 +231,13 @@ class MayaRenderActor(MayaActor):
     SET_SUFFIX = "_render_actor"
     TYPENAME = "ActorRender"
 
+    def pre_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        super().pre_configure_scene(job, worker)
+
+        objects = utils.list_set_content(self.get_asset().get_bake_output_set_name())
+        utils.freeze_vertices_transforms(objects)
+
     def get_environment_namespace(self):
         return "Lighting"
 
