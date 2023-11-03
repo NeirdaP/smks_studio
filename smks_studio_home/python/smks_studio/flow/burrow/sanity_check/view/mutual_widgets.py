@@ -1,6 +1,7 @@
 from qtpy import QtWidgets, QtGui, QtCore
 
-"""Hold common widgets used multiple times in various part of the sanity check's GUI."""
+
+"""Hold common widgets used multiple times in various parts of the sanity check's GUI."""
 
 
 class ButtonModel(QtWidgets.QPushButton):
@@ -8,10 +9,8 @@ class ButtonModel(QtWidgets.QPushButton):
     def __init__(self, title=None, icon=None, parent=None):
         """Generate basic button model.
 
-        :param title: Define the actual title of the button, default to None
-        :type title: str
-        :param icon: The icon object to inject, default to None
-        :type icon: QPixmap
+        :param str title: Define the actual title of the button, default to None
+        :param QPixman icon: The icon object to inject, default to None
         """
         super().__init__(parent=parent)
 
@@ -33,12 +32,10 @@ class LineModel(QtWidgets.QFrame):
     def __init__(self, line_orient=0, line_style=0, parent=None):
         """Generate a simple line.
 
-        :param line_orient: Set the line orientation style to be used
+        :param int line_orient: Set the line orientation style to be used
             (vertical = 0 or horizontal = 1), defaults to 0
-        :type line_orient: int
-        :param line_style: Set the line drawing style to be used (plain = 0 or raised = 1 ),
+        :param int line_style: Set the line drawing style to be used (plain = 0 or raised = 1 ),
             default to 0
-        :type line_style: int
         """
         super().__init__(parent=parent)
 

@@ -199,7 +199,8 @@ def gpu_controller_content_fnc(set_list):
 
 
 def reference_edits_coordinates_fnc(set_list):
-    """Check for any coordinates edits on references (translate, rotate and scale).
+    """
+    Check for any coordinates edits on references (translate, rotate and scale).
     """
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
     # retrieve useful references
@@ -208,7 +209,7 @@ def reference_edits_coordinates_fnc(set_list):
     result = []
     for ref in pm.listReferences():
         if str(ref.refNode) in filter_ref:
-            for edit in ref.getReferenceEdits(editCommand='setAttr'):
+            for edit in ref.getReferenceEdits(editCommand='setAttr', failedEdits=False):
                 if "translate" in edit or "rotate" in edit or "scale" in edit:
                     # splitting the line to retrieve the path
                     long_path = edit.split()[1].split(".")[0]

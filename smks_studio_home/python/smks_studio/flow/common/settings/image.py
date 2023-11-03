@@ -76,7 +76,7 @@ class ColorspaceSettings(flow.Object):
     ICON = "colorspace"
 
     active = flow.BoolParam(False)
-    config_path = flow.Param(r"P:\SYSTEM\OpenColorIO-Configs")
+    config_path = flow.Param(r"R:\third_party\OpenColorIO-Configs")
     config_name = flow.Param("aces_1.2")
     rendering_space = flow.Param(RenderingSpaceChoice.default(), RenderingSpaceChoice)
     monitor_space = flow.Param(DeliverySpaceChoice.default_monitor(), RenderingSpaceChoice)

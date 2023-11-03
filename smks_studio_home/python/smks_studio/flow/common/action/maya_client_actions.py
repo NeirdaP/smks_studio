@@ -974,11 +974,13 @@ class ShapeRenamer(SmksAction):
                         renamed_shapes.append(shape + "  ---->  " + name + "")
 
         return renamed_shapes
+
+
 class AnimShaderMaker(SmksAction):
 
     def run(self, button):
         import sys
-        script_path = r"T:\TOOLZ\SCRIPT\Maya\MAYA_2022\anim_shader_maker\script"
+        script_path = r"M:\fabLibrary\TD\Maya\MAYA_2022\anim_shader_maker\script"
         sys.path.append(script_path)
 
         import anim_shader_maker_V03
