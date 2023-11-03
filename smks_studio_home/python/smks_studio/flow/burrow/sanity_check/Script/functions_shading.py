@@ -15,28 +15,24 @@ except ImportError:
 All the functions present in 'Shading' category.
 """
 
+
 def viewport_shaders(set_list):
-    from smks_core.utils.maya.surfacing import shading
-
-    # meshes = cmds.ls(type='mesh')
-
     cmds.select(set_list.mandatory_sets[0])
     cmds.select(cmds.listRelatives(set_list.mandatory_sets[0], ad=True), add=True)
     meshes = cmds.ls(type='mesh', selection=True)
-    assignation = shading.get_shaders_assignations(meshes)[0]
 
     list_items = []
 
-    for shader in assignation.keys():
+    for shape in meshes:
+        shading_engine = cmds.listConnections(shape, type='shadingEngine')
+        shader = cmds.listConnections(shading_engine[0] + '.surfaceShader', s=True)
+        if not shader:
+            list_items.append(shading_engine[0])
+            continue
         if not cmds.nodeType(shader).startswith("ai"):
             continue
-        shading_engines = cmds.listConnections(shader + ".outColor", d=True, p=True)
-        for shading_engine in shading_engines:
-            connection = shading_engine.rsplit('.')
-            if not connection[-1] == 'surfaceShader':
-                continue
-            if shading_engine not in list_items:
-                list_items.append(connection[-2])
+        if shading_engine not in list_items:
+            list_items.append(shading_engine[0])
 
     if not list_items:
         return SanityCheckResult(State.VALID, "", [])
