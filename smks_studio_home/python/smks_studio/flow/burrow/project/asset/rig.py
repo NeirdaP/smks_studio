@@ -539,7 +539,6 @@ class MayaAnimActor(MayaActor):
 
         except Exception as e:
             print("Add version attribute failed: {}".format(e))
-            pass
 
         self.retrieve_shader()
 
