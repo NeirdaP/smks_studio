@@ -359,21 +359,6 @@
       "initial_state": true
     },
     {
-      "name": "Frozen Vertices",
-      "tasks": ["Mod", "Rig", "Shading"],
-      "category": "Transform",
-      "parent": "",
-      "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_transform.check_vertex_transforms",
-        "fix":""
-      },
-      "description": "Check for any vertex with transforms.",
-      "set_name": "non_frozen_vertices",
-      "selection_tool": false,
-      "mandatory": true,
-      "initial_state": true
-    },
-    {
       "name": "Pivot Point",
       "tasks": ["Mod"],
       "category": "Topology",
