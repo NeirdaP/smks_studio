@@ -302,7 +302,11 @@ class Asset(EntityWithMontage):
                 pack_name = ""
             prod_tracker.change_pack(self.name(), pack_name)
 
-    def connect_to_prod_tracker(self):
+    def connect_to_prod_tracker(self, update_children=True):
+        """
+        Connects the asset to prod tracker
+        :param bool update_children: If True, also updates the tasks of the asset
+        """
         project = self.root().project()
         prod_tracker = self.root().project().production_tracker_client()
         asset_types = project.admin.asset_types
@@ -320,9 +324,10 @@ class Asset(EntityWithMontage):
         self.set_prod_tracker_id(asset["id"])
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         logger.debug("Successfully connected asset '{}' to prod tracker".format(self.name()))
-        # Also connect all tasks of asset
-        for task in self.tasks.mapped_items():
-            task.connect_to_prod_tracker()
+        if update_children:
+            # Also connect all tasks of asset
+            for task in self.tasks.mapped_items():
+                task.connect_to_prod_tracker()
 
         self.touch()
 

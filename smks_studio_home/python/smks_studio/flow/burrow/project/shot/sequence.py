@@ -437,7 +437,11 @@ class Sequence(Entity):
     def full_name(self):
         return "{}_{}".format(self.get_film().name(), self.name())
 
-    def connect_to_prod_tracker(self):
+    def connect_to_prod_tracker(self, update_children=True):
+        """
+        Connects the sequence to prod tracker
+        :param bool update_children: If True, also updates the tasks and shots of the sequence
+        """
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         prod_tracker_settings = project.admin.production_tracker
@@ -455,15 +459,14 @@ class Sequence(Entity):
 
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         logger.debug("Successfully connected sequence '{}' to prod tracker".format(self.name()))
+        if update_children:
+            # Connect all shots of sequence
+            for shot in self.shots.mapped_items():
+                shot.connect_to_prod_tracker()
 
-        # Connect all shots of sequence
-        for shot in self.shots.mapped_items():
-            shot.connect_to_prod_tracker()
-
-        # Also connect all tasks of sequence
-        for task in self.tasks.mapped_items():
-            task.connect_to_prod_tracker()
-
+            # Also connect all tasks of sequence
+            for task in self.tasks.mapped_items():
+                task.connect_to_prod_tracker()
 
     def unit_test(self):
         self.shots.add_task.task_name.set("SH0010")
