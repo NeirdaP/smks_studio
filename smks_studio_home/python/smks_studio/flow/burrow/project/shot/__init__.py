@@ -4,6 +4,7 @@ Shot Module
 import logging
 import os
 
+import gazu.shot
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksAction, SmksDynamicMap
@@ -972,7 +973,14 @@ class Shot(EntityWithMontage):
 
         film_name = self.get_film().name()
         sequence_name = self.get_sequence().name()
-        shot = prod_tracker.ensure_shot_exists(film_name, sequence_name, self.name())
+        shot = prod_tracker.ensure_shot_exists(
+            film_name,
+            sequence_name,
+            self.name(),
+            frame_in=self.montage.first.get(),
+            frame_out=self.montage.last.get()
+        )
+
         self.set_prod_tracker_id(shot["id"])
 
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")

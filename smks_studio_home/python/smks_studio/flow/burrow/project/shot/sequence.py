@@ -247,7 +247,7 @@ class Sequence(Entity):
     index = flow.Param(0).ui(hidden=True)
     montage = flow.Child(Montage)
     status = flow.Child(ShotStatus).ui(hidden=True)
-
+    connect = flow.Child(ConnectToProdTrackerAction)
     casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=100, expanded=True)
     shots = flow.Child(Shots).ui(expanded=True, default_height=300)
@@ -444,14 +444,26 @@ class Sequence(Entity):
         film_name = self.get_film().name()
         sequence_name = self.name()
         shot_name = prod_tracker_settings.sequence_name.get()
-        shot = prod_tracker.ensure_shot_exists(film_name, sequence_name, shot_name)
+        shot = prod_tracker.ensure_shot_exists(
+            film_name,
+            sequence_name,
+            shot_name,
+            frame_in=self.montage.first.get(),
+            frame_out=self.montage.last.get()
+        )
         self.set_prod_tracker_id(shot["id"])
 
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         logger.debug("Successfully connected sequence '{}' to prod tracker".format(self.name()))
+
+        # Connect all shots of sequence
+        for shot in self.shots.mapped_items():
+            shot.connect_to_prod_tracker()
+
         # Also connect all tasks of sequence
         for task in self.tasks.mapped_items():
             task.connect_to_prod_tracker()
+
 
     def unit_test(self):
         self.shots.add_task.task_name.set("SH0010")
