@@ -520,6 +520,7 @@ class MayaAnimActor(MayaActor):
 
         objects = utils.list_set_content(self.get_asset().get_bake_output_set_name())
         utils.freeze_vertices_transforms(objects)
+        utils.apply_transforms(objects)
 
 
 class MayaGPUActor(MayaActor):
