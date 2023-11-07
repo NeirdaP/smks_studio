@@ -226,9 +226,9 @@ class TreeModel(QtWidgets.QTreeWidget):
                 item = CheckItem(check, check_item_content, check_item, category.name)
                 self.checks_objects.append(item)
 
-        self._init_checks_states()
+        self.init_checks_states()
 
-    def _init_checks_states(self):
+    def init_checks_states(self):
         """
         Initialize all check's state and category's state for the beginning
         """

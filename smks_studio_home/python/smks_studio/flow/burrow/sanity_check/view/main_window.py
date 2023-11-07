@@ -238,10 +238,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.update_checked_category_view()
 
     def reset_initial_state(self):
-        for check in self.sanity_check_model.ordered_checks:
-            for check_object in self.check_view.tree.checks_objects:
-                if check == check_object.check:
-                    check_object.set_initial_state(check_object.check.initial_state)
+        self.check_view.tree.init_checks_states()
 
     def update_description_check(self, check):
         self.infos_view.title.setText(check.name)
