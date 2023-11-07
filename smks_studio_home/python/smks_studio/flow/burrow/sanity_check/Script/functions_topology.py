@@ -259,8 +259,6 @@ def pivot_point_fnc(set_list):
     Check if the pivot point is in the world center.
     """
     result = []
-    origin_local = [(0.0, 0.0, 0.0)]
-    origin_world = [0.0, 0.0, 0.0]
     obj_in_set = content_list(selected_objects(set_list), mode="transforms")
 
     for obj in obj_in_set:
@@ -269,8 +267,13 @@ def pivot_point_fnc(set_list):
             rotate_pivot = cmds.getAttr(f'{obj}.rotatePivot')
             world_scale_pivot = cmds.xform(obj, rotatePivot=True, worldSpace=True, query=True)
             world_rotation_pivot = cmds.xform(obj, scalePivot=True, worldSpace=True, query=True)
-            if (scale_pivot != origin_local or rotate_pivot != origin_local or
-                    world_scale_pivot != origin_world or world_rotation_pivot != origin_world):
+
+            if (
+                not all(-0.0004 <= value <= 0.0004 for value in scale_pivot[0])
+                or not all(-0.0004 <= value <= 0.0004 for value in rotate_pivot[0])
+                or not all(-0.0004 <= value <= 0.0004 for value in world_scale_pivot)
+                or not all(-0.0004 <= value <= 0.0004 for value in world_rotation_pivot)
+            ):
                 result.append(obj)
 
     return make_log({"list of result": result, "valid log": "All pivot points are ok",
