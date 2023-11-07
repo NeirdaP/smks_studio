@@ -109,6 +109,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.check_view.run_all_button.clicked.connect(self.check)
         self.check_view.tree.currentItemChanged.connect(self.update_current_item_view)
         self.check_view.reset_all_button.clicked.connect(self.reset_all_action)
+        self.check_view.reset_initial_state_button.clicked.connect(self.reset_initial_state)
         self.infos_view.auto_fix_button.clicked.connect(self.fix)
 
     @QtCore.Slot(bool)  # TODO: see if necessary
@@ -236,6 +237,9 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.update_checked_check_view()
         self.update_checked_category_view()
 
+    def reset_initial_state(self):
+        self.check_view.tree.init_checks_states()
+
     def update_description_check(self, check):
         self.infos_view.title.setText(check.name)
         self.infos_view.item_description.setText(check.description)
@@ -341,5 +345,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def fix(self):
         self.infos_view.check.run_fix_function(self.sanity_check_model.set_list)
+        check_name = self.infos_view.check.name
+        self.check_view.tree.get_check_object_by_name(check_name).update_check_icon()
         self.display_rapport_check(self.infos_view.check.result)
         self.infos_view.auto_fix_button.setEnabled(False)

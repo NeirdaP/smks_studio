@@ -23,8 +23,8 @@ def check_transform(set_list):
         scale = cmds.xform(mesh, s=True, q=True)
 
         if (
-            not all(value <= 0.0004 for value in translate) or
-            not all(value <= 0.0004 for value in rotate) or
+            not all(-0.0004 <= value <= 0.0004 for value in translate) or
+            not all(-0.0004 <= value <= 0.0004 for value in rotate) or
             not all(0.9996 <= value <= 1.0004 for value in scale)
         ):
             non_frozen_transforms.append(mesh)
@@ -32,40 +32,12 @@ def check_transform(set_list):
     return mutual_ressources.make_log({
         "list of result": non_frozen_transforms,
         "valid log": message,
-        "type of error": mutual_ressources.State.BLOCKING
+        "type of error": mutual_ressources.State.WARNING
     })
 
 
 def freeze_transforms(result):
     cmds.makeIdentity(cmds.ls(type="transform"), a=True)
-
-
-def check_vertex_transforms(set_list):
-    obj_in_set = functions_output.content_list(functions_output.selected_objects(set_list))
-
-    message = "All vertices are frozen."
-    invalid_objects = []
-
-    for obj in obj_in_set:
-        is_valid = True
-        vertices = cmds.ls("{}.vtx[*]".format(obj))
-        for axis in ("x", "y", "z"):
-            if not is_valid:
-                break
-            values = cmds.getAttr("{}.pnt{}".format(vertices[0], axis))
-            values = flatten_list(values)
-            is_valid = all(value <= 0.0004 for value in values)
-            if not is_valid:
-                is_valid = False
-
-        if not is_valid:
-            invalid_objects.append(obj)
-
-    return mutual_ressources.make_log({
-        "list of result": invalid_objects,
-        "valid log": message,
-        "type of error": mutual_ressources.State.WARNING
-    })
 
 
 def flatten_list(list_to_flatten):
@@ -80,4 +52,3 @@ def flatten_list(list_to_flatten):
         else:
             flatlist.append(item)
     return flatlist
-
