@@ -430,10 +430,15 @@ class BaseMayaAnimWork(MayaWork):
         return settings
 
     def pre_build_work(self):
+        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
+
         self._task.inputs.update_from_casting()
         for i in self.get_task().inputs.mapped_items():
             if isinstance(i, AssetActorInput):
                 i.actor.set_actor_type(MayaAnimActor)
+            if isinstance(i, SetActorInput):
+                for j in i.actors.mapped_items():
+                    j.actor.set_actor_type(MayaAnimActor)
 
         if self._shot.get_settings().global_settings.use_one_cam_per_sequence.get():
             cam = self.root().project().assets.get_default_cam()
