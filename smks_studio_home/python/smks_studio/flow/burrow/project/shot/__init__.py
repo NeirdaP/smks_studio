@@ -988,7 +988,7 @@ class Shot(EntityWithMontage):
         casting_dict = {}  # group id with number of occurrences
         for item in self.casting.mapped_items():
             item_id = item.casted.get().get_prod_tracker_id()
-            if item_id in casting_dict:
+            if item_id != 0 and item_id in casting_dict:
                 casting_dict[item_id] = casting_dict[item_id] + 1
             else:
                 casting_dict[item_id] = 1
@@ -2582,8 +2582,10 @@ class Shots(Tasks):
             os.makedirs(img_seq_dest)
         except OSError:
             pass
-        img_seq_source = os.path.join(folder, 'Animation', 'OUTPUTS', os.path.split(folder)[1] + '-Blast')
-        logger.debug('Copy Image Sequence blasts from {} to {}'.format(img_seq_source, img_seq_dest))
+        img_seq_source = os.path.join(folder, 'Animation', 'OUTPUTS',
+                                      os.path.split(folder)[1] + '-Blast')
+        logger.debug(
+            'Copy Image Sequence blasts from {} to {}'.format(img_seq_source, img_seq_dest))
 
         for file in os.listdir(img_seq_source):
             shutil.copyfile(os.path.join(img_seq_source, file), os.path.join(img_seq_dest, file))
@@ -2591,7 +2593,8 @@ class Shots(Tasks):
         product.auto_send_to_prod_tracker.set(False)
         product.folder.do_publish("Anima Delivery", True)
 
-    def add_previews_to_kitsu(self, sequence_name, shot_name, previews, task_name, is_main_preview=False, status=None,
+    def add_previews_to_kitsu(self, sequence_name, shot_name, previews, task_name,
+                              is_main_preview=False, status=None,
                               force=False):
         # Add blasts to Kitsu
         logger = logging.getLogger('kabaret.smks_studio.ingest')
@@ -2602,10 +2605,13 @@ class Shots(Tasks):
             if task['task_type_name'] == task_name:
                 task_id = task['id']
         try:
-            prod_tracker.add_previews(task_id, previews, is_main_preview=is_main_preview, status=status, force=force)
-            logger.debug('Added previews to {} for shot {}_{}'.format(task_name, sequence_name, shot_name))
+            prod_tracker.add_previews(task_id, previews, is_main_preview=is_main_preview,
+                                      status=status, force=force)
+            logger.debug(
+                'Added previews to {} for shot {}_{}'.format(task_name, sequence_name, shot_name))
         except NameError:
-            logger.error('Cannot update previews for {}_{} {}'.format(sequence_name, shot_name, task_name))
+            logger.error(
+                'Cannot update previews for {}_{} {}'.format(sequence_name, shot_name, task_name))
 
     def ingest_do_confo_anim(self, task):
         logger = logging.getLogger("kabaret.smks_studio.ingest")
@@ -2631,7 +2637,8 @@ class Shots(Tasks):
                     anim_folders[os.path.join(root, folder)] = dict()
         return anim_folders
 
-    def ingest_from_ubisoft(self, source_folders, ingest_edits=True, ingest_boards=True, ingest_cameras=True,
+    def ingest_from_ubisoft(self, source_folders, ingest_edits=True, ingest_boards=True,
+                            ingest_cameras=True,
                             ingest_previz=True, ingest_sounds=True, wait_jobs=False):
         import tempfile
         from smks_studio.utils.file import file_size
@@ -2667,11 +2674,13 @@ class Shots(Tasks):
 
         for seq_folder, folders in seq_folders.items():
             handled = dict()
-            logger.info("Ingest %s\nprogress:%d" % (os.path.basename(seq_folder), 100 * step / steps))
+            logger.info(
+                "Ingest %s\nprogress:%d" % (os.path.basename(seq_folder), 100 * step / steps))
 
             edit_folder = os.path.join(seq_folder, "Edit")
             if ingest_edits and os.path.isdir(edit_folder):
-                logger.info("Ingest %s XML Edit\nprogress:%d" % (os.path.basename(seq_folder), 100 * step / steps))
+                logger.info("Ingest %s XML Edit\nprogress:%d" % (
+                os.path.basename(seq_folder), 100 * step / steps))
                 timeline_file, result = self.ingest_edit(seq_folder, edit_folder, prod_tracker)
                 handled[timeline_file] = [result]
 
@@ -2686,16 +2695,19 @@ class Shots(Tasks):
                     if ingest_cameras and "camera" in root.lower():
                         handled[file_path] = [self.ingest_camera(file_path, file, shots, cam_shots)]
                     elif ingest_boards and "edit" in root.lower() and file.endswith(".mp4"):
-                        handled[file_path] = self.ingest_sequence_preview(file_path, file, sequences, shots)
+                        handled[file_path] = self.ingest_sequence_preview(file_path, file,
+                                                                          sequences, shots)
                     elif file.endswith(".xml"):
                         sequence = self.get_sequence_from_filename(sequences,
-                                                                   os.path.basename(os.path.dirname(root)))
+                                                                   os.path.basename(
+                                                                       os.path.dirname(root)))
                         if sequence[0]:
                             try:
                                 references = sequence[0].get_task("Reference S")
                             except flow.MappedNameError:
                                 references = sequence[0].add_task("Reference S", ProductTask)
-                            input = references.inputs.add_input_from_file(os.path.join(root, file), "Ubi_Montage",
+                            input = references.inputs.add_input_from_file(os.path.join(root, file),
+                                                                          "Ubi_Montage",
                                                                           copy=True)
                             if file not in handled:
                                 handled[file_path] = [input.path()]
@@ -2709,14 +2721,16 @@ class Shots(Tasks):
                                 handled[file_path] = []
                     elif ingest_previz and file.endswith(".blend"):
                         if "PVZ" in file:
-                            handled[file_path] = [self.ingest_previz(file_path, file, sequences, jobs)]
+                            handled[file_path] = [
+                                self.ingest_previz(file_path, file, sequences, jobs)]
             if ingest_cameras:
                 for shot in cam_shots:
                     cam_task = shot.get_task("Camera")
                     if len(cam_task.inputs.mapped_names()) < 2:
                         if "Camera" not in handled:
                             handled["Camera"] = []
-                        handled["Camera"].append("ERROR: missing one or more camera files for %s" % shot.name())
+                        handled["Camera"].append(
+                            "ERROR: missing one or more camera files for %s" % shot.name())
                         continue
                     self.build_camera(cam_task, shot, jobs)
                     jobs[-1].wait(5)
@@ -2877,7 +2891,8 @@ class Shots(Tasks):
                             shot_name = seq_name
                             seq_name = act_name
                         duration = item.duration()
-                        timecode = frames_to_timecode(duration.value, duration.rate, milliseconds=False)
+                        timecode = frames_to_timecode(duration.value, duration.rate,
+                                                      milliseconds=False)
                         data = dict(
                             seq_in=range[0],
                             seq_out=range[1],
@@ -2889,7 +2904,8 @@ class Shots(Tasks):
                             frames=duration.value
                         )
                         data["1-edit-order"] = i + 1
-                        shot._prod_tracker_id.set(prod_tracker.add_shot(seq_name, shot_name, **data))
+                        shot._prod_tracker_id.set(
+                            prod_tracker.add_shot(seq_name, shot_name, **data))
                         # shot.update_from_prod_tracker()
                         shot.touch()
                         shot_count += 1
