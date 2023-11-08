@@ -270,6 +270,7 @@ class ProductTask(Task):
     _references = flow.Child(References).ui(inline_view=True, expanded=True)  # Maybe useless so we hide it for now
     task_tracker = indexed_relation(flow.Child(TaskTracker), 1)
     connect_to_prod_tracker_action = flow.Child(ConnectTaskToProdTrackerAction)
+
     works = flow.Child(Works).ui(expanded=True)  # type: Works
     inputs = flow.Child(Inputs).ui(expanded=False)
     outputs = flow.Child(Products).ui(expanded=False)
@@ -495,6 +496,9 @@ class ProductTask(Task):
 
     def get_prod_tracker_id(self):
         return self.task_tracker.get_tracked_tasks()[0].get_prod_tracker_id()
+
+    def unit_test(self):
+        self.get_default_work().unit_test()
 
 
 class ProductTypes(flow.values.MultiChoiceValue):

@@ -221,7 +221,6 @@ class ViewInterface(QtWidgets.QDialog):
                 utils.cmds.select(selection, r=True)
             except Exception:
                 logger = logging.getLogger("kabaret.smks_studio")
-                print("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
                 logger.info("Selection {} does not exist anymore, skipping selection".format(selection))
 
         if errors:

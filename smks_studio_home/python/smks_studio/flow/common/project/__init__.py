@@ -206,8 +206,8 @@ class SmksProject(SmksObject, FolderMixin):
         local_store = flow.Param(None, UserValue).ui(hidden=True).ordered(100)
 
         # monkey_patch = flow.Child(MonkeyPatch)
-        smks_repo_path = flow.Param(r"P:\DEV\dev\smks_studio").ui(hidden=True).ordered(100)
-        remove_project = flow.Child(RemoveProject).ordered(100)
+        smks_repo_path = flow.Param("").ui(hidden=True).ordered(100)
+        remove_project = flow.Child(RemoveProject).ordered(100).ui(hidden=True).ordered(150)
 
     with flow.group("Management"):
         team = flow.Child(ProjectTeam).ordered(120)
@@ -366,6 +366,12 @@ class SmksProject(SmksObject, FolderMixin):
         ).decode().strip(" \n")
         logger.info("Cleaning before init\nprogress:50")
 
+        subprocess.check_call(
+            [
+                "git", "config", "--global", "--add", "safe.directory",
+                repo_path.replace("\\", "/")
+             ], cwd=repo_path
+        )
         # clone repo
         # we do not copy the folder, because if a dev run the init_folders, it
         # will copy some shitty stuff and may be heavy for nothing
@@ -382,7 +388,10 @@ class SmksProject(SmksObject, FolderMixin):
                 old_directory = os.path.join(os.path.dirname(new_repo_path), "OLD")
                 shutil.rmtree(old_directory, onerror=file.handle_rmtree_error)
                 os.makedirs(old_directory)
-                shutil.move(new_repo_path, old_directory)
+                try:
+                    shutil.move(new_repo_path, old_directory)
+                except OSError as e:
+                    logger.debug("Error while resetting smks repo: {}".format(e))
                 break
             try:
                 shutil.rmtree(os.path.join(new_repo_path, ".git"))
@@ -395,9 +404,14 @@ class SmksProject(SmksObject, FolderMixin):
             attempt += 1
 
         logger.info("Download smks code\nprogress:60")
+        os.makedirs(self.get_system_path(), exist_ok=True)
         subprocess.check_output(
             ["git", "clone", repo_url, "--branch", branch, new_repo_path],
             stderr=subprocess.STDOUT
+        )
+        subprocess.check_output(
+            ["git", "submodule", "update", "--init"],
+            stderr=subprocess.STDOUT, cwd=new_repo_path
         )
 
         logger.info("Update configuration\nprogress:75")

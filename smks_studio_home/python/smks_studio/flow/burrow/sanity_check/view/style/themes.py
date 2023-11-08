@@ -1,4 +1,6 @@
 
+"""Hold colors used to style all the GUI elements."""
+
 
 class UITheme:
     _dark_gray = None
