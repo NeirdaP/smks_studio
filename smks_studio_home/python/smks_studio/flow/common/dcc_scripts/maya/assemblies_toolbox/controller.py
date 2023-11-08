@@ -1,6 +1,8 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import logging
+from kabaret import flow
 
 
 class AssemblyController(object):
@@ -94,6 +96,7 @@ class KabaretAssemblyController(AssemblyController):
                 if isinstance(input, AssetActorInput)]
 
     def get_input_from_namespace(self, namespace):
+        logger = logging.getLogger("kabaret.smks_studio")
         if namespace.startswith(":"):
             namespace = namespace[1:]
         if ":" in namespace:
@@ -102,15 +105,30 @@ class KabaretAssemblyController(AssemblyController):
             except ValueError:
                 raise RuntimeError("Namespace {} is not handled by the pipe".format(namespace))
             else:
-                set_input = self._task.inputs.get_mapped(set_input_name)
-                return set_input.actors.get_mapped(ref_actor_name)
+                try:
+                    set_input = self._task.inputs.get_mapped(set_input_name)
+                except flow.MappedNameError:
+                    logger.info("No Set input found for namespace {} in task{}".format(namespace, self._task))
+                    return
+                try:
+                    return set_input.actors.get_mapped(ref_actor_name)
+                except flow.MappedNameError:
+                    logger.info("No input found for namespace {} in set input {}".format(namespace, set_input))
+                    return
         else:
-            return self._task.inputs.get_mapped(namespace)
+            try:
+                return self._task.inputs.get_mapped(namespace)
+            except flow.MappedNameError:
+                logger.info("No input found for namespace {} in task {}".format(namespace, self._task))
+                return
 
     def get_actor_version(self, namespace):
         actor_input = self.get_input_from_namespace(namespace)
         if actor_input:
             return actor_input.version.get()
+        else:
+            logger = logging.getLogger("kabaret.smks_studio")
+            logger.info("No input found for namespace {}".format(namespace))
 
     def get_actor_type(self, namespace):
         actor_input = self.get_input_from_namespace(namespace)
@@ -139,8 +157,8 @@ class KabaretAssemblyController(AssemblyController):
 
         actor_input = self.get_input_from_namespace(actor_namespace)
         actor = actor_input.actor.get_actor()
-        versions = [entry.versions.get() for entry in actor.open_history.history.mapped_items()]
-        versions = [item for sublist in versions for item in sublist]
+        versions_nested_list = [entry.versions.get() for entry in actor.open_history.history.mapped_items()]
+        versions = [item for sublist in versions_nested_list for item in sublist]
         return versions
 
     def update_actor_ref_path(self, ref, actor_namespace):
@@ -156,28 +174,25 @@ class KabaretAssemblyController(AssemblyController):
                 utils.light_change_reference(ref, path)
 
     def switch_actor_type(self, ref, actor_namespace, target_type):
-        from kabaret import flow
-
         actor_input = self.get_input_from_namespace(actor_namespace)
 
-        try:
-            actor_input.actor.set(target_type)
-        except flow.MappedNameError:
-            # TODO: what can we do ?
-            pass
+        if not actor_input:
+            logger = logging.getLogger("kabaret.smks_studio")
+            logger.error("No input found for namespace {} in task {} when switching actor type".format(actor_namespace, self._task))
+            return
 
+        actor_input.actor.set(target_type)
         self.change_ref(ref, actor_input, actor_namespace)
 
     def switch_actor_version(self, ref, actor_namespace, target_version):
-        from kabaret import flow
 
         actor_input = self.get_input_from_namespace(actor_namespace)
-
-        try:
-            actor_input.version.set(target_version)
-        except flow.MappedNameError:
-            # TODO: what can we do ?
-            pass
+        if not actor_input:
+            logger = logging.getLogger("kabaret.smks_studio")
+            logger.error("No input found for namespace {} in task {} when switching actor version".format(
+                actor_namespace, self._task))
+            return
+        actor_input.version.set(target_version)
 
         self.change_ref(ref, actor_input, actor_namespace)
 

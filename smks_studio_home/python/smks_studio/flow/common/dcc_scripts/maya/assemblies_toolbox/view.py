@@ -4,6 +4,7 @@ __author__ = 'PHILIPART Boris'
 __maintainer__ = 'PHILIPART Boris and DURAND Zoe'
 __email__ = 'boris.prt@gmail.com'
 
+import logging
 import sys
 
 from qtpy import QtWidgets, QtCore
@@ -219,7 +220,10 @@ class ViewInterface(QtWidgets.QDialog):
             try:
                 utils.cmds.select(selection, r=True)
             except Exception:
-                pass
+                logger = logging.getLogger("kabaret.smks_studio")
+                print("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+                logger.info("Selection {} does not exist anymore, skipping selection".format(selection))
+
         if errors:
             QtWidgets.QMessageBox.critical(self, "Error", '\n'.join(errors))
         else:
