@@ -1251,6 +1251,13 @@ class KitsuClient(ProdTrackerClient):
         return casting
 
     @handle_route_error
+    def set_casting(self, shot, casting):
+        """
+        Crush kitsu casting with Kabaret casting
+        """
+        gazu.casting.update_shot_casting(self.project, shot, casting)
+
+    @handle_route_error
     def get_shot_casting(self, shot):
         if not isinstance(shot, dict):
             shot = gazu.shot.get_shot(shot)
