@@ -17,7 +17,10 @@ from smks_studio.flow.burrow.products.images import TexturesFolder
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
 from smks_studio.flow.burrow.project.asset.asset_task import AssetInputs
+from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+
 from smks_studio.flow.common.file.file import File
+from smks_studio.flow.common.file.json_file import JsonFile
 from smks_studio.flow.common.jobs.local_job import (
     PythonLocalJob, RunJobAction, SingleRunningJobs, ShowWarning, ShowFormattedLog
 )
@@ -735,6 +738,38 @@ class MayaAssemblyActor(MayaActor):
                               newRepLabel='GPU')
 
         self.save_and_publish(worker, job)
+
+
+class ActorsJson(JsonFile):
+    _work = flow.Parent()
+
+    def build(self):
+        import json
+
+        self.add_to_versioning()
+
+        actors_dict = {}
+        for task_input in self._work.get_task().inputs.mapped_items():
+            if isinstance(task_input, AssetActorInput):
+                version = task_input.version.get()
+                actor_type = task_input.actor.get()
+                if not version or not actor_type:
+                    continue
+                if version == "VALID":
+                    actor = task_input.actor.get_actor()
+                    concrete_version = actor.get_valid_versions()[-1]
+                    version = "{} ({})".format(version, concrete_version)
+                actors_dict[task_input.name()] = {
+                    "type": actor_type,
+                    "version": version
+                }
+
+        with open(self.path(), 'w') as json_file:
+            json.dump(actors_dict, json_file, indent=4)
+
+        work_version = self._work.get_valid_versions()[-1]
+
+        self.do_publish("Work: {}".format(work_version), also_validate=True, trigger_on_validate=False)
 
 
 class SceneDescriptionActor(SceneDescriptionJson):
