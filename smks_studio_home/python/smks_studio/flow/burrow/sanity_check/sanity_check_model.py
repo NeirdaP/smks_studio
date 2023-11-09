@@ -2,7 +2,8 @@ import json
 import logging
 
 from typing import Optional
-from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
+from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State, \
+    that_is_only_in_list1
 
 try:
     import maya.cmds as cmds
@@ -388,8 +389,15 @@ class SetList:
                 cmds.delete(name)
 
             self.create_root()
-            neo_set = pm.sets(elem_list, name=name)
-            pm.sets(self.root_set_name, add=name)
+            list_error = []
+            for item in elem_list:
+                attr = item + ".intermediateObject"
+                if pm.getAttr(attr):
+                    list_error.append(item)
+            list_to_save = that_is_only_in_list1(elem_list, list_error)
+            if len(list_to_save)>0:
+                cmds.sets(list_to_save, name=name)
+                pm.sets(self.root_set_name, add=name)
 
             return True
         else:
