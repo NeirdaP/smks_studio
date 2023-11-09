@@ -453,6 +453,24 @@ class Sequence(Entity):
         for task in self.tasks.mapped_items():
             task.connect_to_prod_tracker()
 
+        casting_dict = {}  # group id with number of occurrences
+        for item in self.casting.mapped_items():
+            item_id = item.casted.get().get_prod_tracker_id()
+            if item_id != 0:
+                if item_id in casting_dict:
+                    casting_dict[item_id] = casting_dict[item_id] + 1
+                else:
+                    casting_dict[item_id] = 1
+
+        casting_kitsu = []  # format information for kitsu
+        for key in casting_dict.keys():
+            casting_kitsu.append({"asset_id": key, "nb_occurences": casting_dict[key]})
+
+        try:
+            prod_tracker.set_casting(shot, casting_kitsu)
+        except NotImplementedError as e:
+            self.logger.debug(e)
+
     def unit_test(self):
         self.shots.add_task.task_name.set("SH0010")
         self.shots.add_task.connect_to_prod_tracker.set(False)
