@@ -9,7 +9,7 @@ from qtpy.QtWidgets import QProgressDialog
 from smks_studio.flow.burrow.sanity_check.view.infos_view import Link
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 from smks_studio.flow.burrow.sanity_check.view import (
-    check_view, infos_view, mutual_widgets
+    check_view, infos_view, mutual_widgets, utils
 )
 import time
 
@@ -109,8 +109,13 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.check_view.run_all_button.clicked.connect(self.check)
         self.check_view.tree.currentItemChanged.connect(self.update_current_item_view)
         self.check_view.reset_all_button.clicked.connect(self.reset_all_action)
-        self.check_view.reset_initial_state_button.clicked.connect(self.reset_initial_state)
         self.infos_view.auto_fix_button.clicked.connect(self.fix)
+        self.check_view.reset_initial_state_button.clicked.connect(self.reset_initial_state)
+
+        for item in self.check_view.tree.checks_objects:
+            item.check_item_widget.checkbox_item.stateChanged.connect(
+                self.update_reset_initial_state_button_state
+            )
 
     @QtCore.Slot(bool)  # TODO: see if necessary
     def check(self):
@@ -153,6 +158,17 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def update_reset_button_state(self):
         self.check_view.reset_all_button.setDisabled(not self.reset_button_state)
+
+    def update_reset_initial_state_button_state(self):
+        state_list = []
+
+        for item in self.check_view.tree.checks_objects:
+            current_state = item.check_item_widget.checkbox_item.checkState()
+            initial_state = item.check.initial_state
+            state_list.append(current_state == initial_state)
+
+        with utils.block_method_signals(self):
+            self.check_view.reset_initial_state_button.setEnabled(not all(state_list))
 
     @QtCore.Slot(int)
     def progression(self, i):
@@ -239,6 +255,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def reset_initial_state(self):
         self.check_view.tree.init_checks_states()
+        self.check_view.reset_initial_state_button.setDisabled(True)
 
     def update_description_check(self, check):
         self.infos_view.title.setText(check.name)
