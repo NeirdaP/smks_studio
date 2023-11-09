@@ -336,7 +336,7 @@ class MayaSmoothedModFBX(MayaModAlembic):
 
 
 class MayaSubstanceFBX(MayaSmoothedModFBX):
-    TYPENAME = "SubstanceOutput"
+    TYPENAME = "ForSubstanceOutput"
     SET_SUFFIX = "_substance_output"
 
     selection_set_name = flow.Param("")
