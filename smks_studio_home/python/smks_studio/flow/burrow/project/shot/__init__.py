@@ -988,10 +988,11 @@ class Shot(EntityWithMontage):
         casting_dict = {}  # group id with number of occurrences
         for item in self.casting.mapped_items():
             item_id = item.casted.get().get_prod_tracker_id()
-            if item_id != 0 and item_id in casting_dict:
-                casting_dict[item_id] = casting_dict[item_id] + 1
-            else:
-                casting_dict[item_id] = 1
+            if item_id != 0:
+                if item_id in casting_dict:
+                    casting_dict[item_id] = casting_dict[item_id] + 1
+                else:
+                    casting_dict[item_id] = 1
 
         casting_kitsu = []  # format information for kitsu
         for key in casting_dict.keys():
