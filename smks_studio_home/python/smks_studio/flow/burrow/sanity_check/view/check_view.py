@@ -119,6 +119,7 @@ class CheckView(QtWidgets.QWidget):
         self.reset_all_button.setDisabled(True)
 
         self.reset_initial_state_button.setObjectName("reset_initial_state")
+        self.reset_initial_state_button.setDisabled(True)
 
         self.run_all_button.setSizePolicy(
             QtWidgets.QSizePolicy.Expanding,
