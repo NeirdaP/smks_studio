@@ -283,6 +283,13 @@ class MayaModAlembic(MayaAlembicBaked):
     TYPENAME = "ModOutput"
     SET_SUFFIX = "_mod_output"
 
+    def pre_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        super().pre_configure_scene(job, worker)
+        # Freeze objects before exporting
+        objects = self.get_objects_to_export()
+        maya_utils.cmds.makeIdentity(objects, a=True)
+
     def get_objects_to_export(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
