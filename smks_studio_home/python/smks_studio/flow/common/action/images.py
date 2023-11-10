@@ -330,12 +330,12 @@ class VersionChoice(flow.values.ChoiceValue):
         return v
 
 
-class PDPlayerVersions(PDPlayer):
+class RVPlayerVersions(RVPlayer):
     '''
     NB: This will only work with png images :/
     '''
 
-    EDITOR_NAME = 'PDPlayer Versions'
+    EDITOR_NAME = 'RVPlayer Versions'
 
     version = flow.Param('', VersionChoice)
 
