@@ -1,8 +1,10 @@
+import logging
 from kabaret import flow
 
+from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerAction
 from smks_studio.flow.burrow.project.casting import Casting
-from smks_studio.flow.burrow.project.asset import ActorizationTask
-from smks_studio.flow.burrow.project.set.set_dress import SetDressTask
+from smks_studio.flow.burrow.project.asset import ActorizationTask, SyncFromProdTracker
+from smks_studio.flow.burrow.project.set.set_dress import SetDressTask, SetProductTask
 from smks_studio.flow.burrow.project.set.lighting import MayaPreLightingSetTask
 from smks_studio.flow.burrow.project.shot import MayaPreLightingTask, MayaLightingTask
 from smks_studio.flow.common.task.tasks import Tasks
@@ -46,6 +48,7 @@ class Set(EntityWithMontage):
     }
 
     casting = flow.Child(SetCasting).ui(show_filter=True)
+    pack = flow.Param("").ui(hidden=True)
     tasks = flow.Child(SetTasks).ui(inline_view=True, expanded=True, default_height=100)
 
     def __init__(self, parent, name):
@@ -90,6 +93,60 @@ class Set(EntityWithMontage):
     def get_bksn_set_name(self):
         return "{}_BKSN".format(self.name())
 
+    def reset_tasks_types(self):
+        for name in self.tasks.mapped_names():
+            type = self.task_types.get(name, SetProductTask)
+            self.tasks.change_type(name, type)
+
+    def clean_tasks(self):
+        self.reset_tasks_types()
+        self.tasks.reset_task_order()
+        for name in self.tasks.mapped_names():
+            if name == "Actorize":
+                continue
+
+            type = self.tasks.get_mapped_type(name)
+            if type is SetProductTask or not issubclass(type, SetProductTask):
+                self.tasks.remove(name)
+
+    def connect_to_prod_tracker(self):
+        project = self.root().project()
+        prod_tracker = self.root().project().production_tracker_client()
+
+        prod_tracker_set_type_name = project.admin.asset_types.set.get()
+        set = prod_tracker.ensure_asset_exists(self.name(), prod_tracker_set_type_name,
+                                             episode_name=self.pack.get() or None)
+        self.set_prod_tracker_id(set["id"])
+        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
+        logger.debug("Successfully connected asset '{}' to prod tracker".format(self.name()))
+        # Also connect all tasks of asset
+        for task in self.tasks.mapped_items():
+            try:
+                task.connect_to_prod_tracker()
+            except NotImplementedError as e:
+                self.logger.debug(
+                    "Cannot connect {} to prod tracker: {}".format(task.name(), str(e)))
+
+        casting_dict = {}  # group id with number of occurrences"Actorize
+        for item in self.casting.mapped_items():
+            item_id = item.casted.get().get_prod_tracker_id()
+            if item_id != 0:
+                if item_id in casting_dict:
+                    casting_dict[item_id] = casting_dict[item_id] + 1
+                else:
+                    casting_dict[item_id] = 1
+
+        casting_kitsu = []  # format information for kitsu
+        for key in casting_dict.keys():
+            casting_kitsu.append({"asset_id": key, "nb_occurences": casting_dict[key]})
+
+        try:
+            prod_tracker.set_casting(set, casting_kitsu)
+        except NotImplementedError as e:
+            self.logger.debug(e)
+
+        self.touch()
+
 
 class AddSet(AddTask):
     ICON = "add"
@@ -121,6 +178,8 @@ class Sets(Tasks):
     FOLDER = "SHOTS"
 
     add_task = flow.Child(AddSet).ui(label="Add Set")
+    sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(
+        label="Synchronize From Prod Tracker")
 
     @classmethod
     def mapped_type(cls):

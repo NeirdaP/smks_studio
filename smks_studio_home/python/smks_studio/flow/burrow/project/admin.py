@@ -193,6 +193,7 @@ class ProdTrackerSettings(SmksObject):
     groom_shot_task_name = flow.Param("Groom Shot")
     texturing_task_name = flow.Param("Texturing")
     animatic_task_name = flow.Param("Animatic")
+    set_dress_task_name = flow.Param("Set Dress")
 
     def __init__(self, parent, name):
         super(ProdTrackerSettings, self).__init__(parent, name)
