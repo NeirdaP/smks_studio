@@ -1064,7 +1064,6 @@ class ExportToPainterAction(SmksAction):
             warning_message = None
 
             for node in valid_objects:
-                transform_list = set()
                 node_full_path = cmds.listRelatives(
                     node, allDescendents=True, type='mesh', fullPath=True
                     ) or []
@@ -1072,14 +1071,12 @@ class ExportToPainterAction(SmksAction):
                 if not node_full_path:
                     item_shape = cmds.listRelatives(node, shapes=True, fullPath=True) or []
                     obj_to_raise.append(item_shape[0] if item_shape else node)
-
-                for item in node_full_path:
-                    transform = cmds.listRelatives(item, parent=True, fullPath=True)
-                    transform_list.update(transform)
-
-                for transform in list(transform_list):
-                    shape = cmds.listRelatives(transform, shapes=True, fullPath=True)[0]
-                    obj_to_export.append(shape)
+                else:
+                    for item in node_full_path:
+                        # Return the objects full path.
+                        transform = cmds.listRelatives(item, parent=True, fullPath=True)
+                        shape = cmds.listRelatives(transform, shapes=True, fullPath=True)[0]
+                        obj_to_export.append(shape)
 
             if not obj_to_export:
                 # Stops the script and return a RuntimeError.
@@ -1091,8 +1088,6 @@ class ExportToPainterAction(SmksAction):
                                   "{obj_list}".format(
                                     s="" if len(obj_to_raise) < 2 else "s",
                                     obj_list=" - " + "\n - ".join(obj_to_raise))
-
-                cmds.select(obj_to_export, replace=True)
 
             return base_selection, warning_message
 
