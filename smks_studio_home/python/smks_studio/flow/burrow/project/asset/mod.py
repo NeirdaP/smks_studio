@@ -16,7 +16,8 @@ from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
 from smks_studio.flow.common.action.maya_client_actions import (
     AddToModOutputAction, RemoveFromModOutputAction,
     AddSubstanceOutputAction, ShapeRenamer,
-    AddToModFacialOutputAction, RemoveFromModFacialOutputAction
+    AddToModFacialOutputAction, RemoveFromModFacialOutputAction,
+    ExportToPainterAction
 )
 
 from smks_studio.flow.common.action.maya_client_actions import MayaWorkContext, \
@@ -415,6 +416,9 @@ class MayaModContext(MayaWorkContext):
         export_substance_outputs = flow.Child(ExportSubstanceOutputsAction)
     # submit_group = flow.Child(MayaTurnRenderSubmitGroup).ui(hidden=True)
     # submit = SmksRelative(default_type=flow.Action)
+
+    with flow.group("Surfacing"):
+        export_to_painter = flow.Child(ExportToPainterAction)
 
     with flow.group("Turn"):
         create_turn = flow.Child(CreateTurnAction)
