@@ -520,8 +520,8 @@ def configuration_from_preset(preset_name):
     host = "BDD_redis.supamonks.lan"
     port = "6379"
     cluster = "SMKS"
-    session = "dev"
-    password = "Overbuilt=Resort=Hardly6"
+    session = "zergzrg"
+    password = "zergzerg"
     database = '0'
     debug = False
 
