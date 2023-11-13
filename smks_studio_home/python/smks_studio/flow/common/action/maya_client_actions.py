@@ -1101,7 +1101,6 @@ class ExportToPainterAction(SmksAction):
 
     def generate_painter_project(self):
         import subprocess
-        import time
         from ..dcc_scripts import substance_painter
 
         environ = os.environ.copy()
@@ -1148,7 +1147,6 @@ class ExportToPainterAction(SmksAction):
 
         base_selection, warning_message = self.get_object_selection()
         self.export_selection_to_fbx()
-        # self.generate_painter_plugin()
         self.generate_painter_project()
 
         if warning_message:
