@@ -1051,18 +1051,17 @@ class ExportToPainterAction(SmksAction):
         import maya.cmds as cmds
 
         base_selection = set(cmds.ls(selection=True, long=True))
-        intermediates = cmds.listRelatives(
+        shape_objects = cmds.listRelatives(
             base_selection, allDescendents=True, shapes=True, path=True
         )
-        intermediates = set(cmds.ls(intermediates, intermediateObjects=True))
-        filter_intermediates = base_selection - intermediates
+        intermediates = set(cmds.ls(shape_objects, intermediateObjects=True))
 
         if base_selection:
             obj_to_export = []
             obj_to_raise = []
             warning_message = None
 
-            for node in filter_intermediates:
+            for node in valid_objects:
                 transform_list = set()
                 node_full_path = cmds.listRelatives(
                     node, allDescendents=True, type='mesh', fullPath=True
