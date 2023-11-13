@@ -1056,7 +1056,9 @@ class ExportToPainterAction(SmksAction):
         )
         intermediates = set(cmds.ls(shape_objects, intermediateObjects=True))
 
-        if base_selection:
+        if not base_selection:
+            cmds.error("Nothing selected.\nPlease, select at least one object.")
+        else:
             obj_to_export = []
             obj_to_raise = []
             warning_message = None
@@ -1093,9 +1095,6 @@ class ExportToPainterAction(SmksAction):
                 cmds.select(obj_to_export, replace=True)
 
             return base_selection, warning_message
-
-        else:
-            cmds.error("Nothing selected.\nPlease, select at least one object.")
 
     def export_selection_to_fbx(self):
         import maya.cmds as cmds
