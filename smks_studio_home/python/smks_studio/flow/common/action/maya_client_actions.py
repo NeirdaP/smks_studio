@@ -1044,7 +1044,7 @@ class ExportToPainterAction(SmksAction):
         self.root_path = None
         self.export_path = None
         self.path_to_fbx = None
-        self.formated_path = None
+        self.formatted_path = None
         self.painter_plugin_path = None
 
     @classmethod
@@ -1108,7 +1108,7 @@ class ExportToPainterAction(SmksAction):
         import maya.mel as mel
 
         cmds.loadPlugin('fbxmaya.mll')
-        mel.eval('FBXExport -f "{}" -s'.format(self.formated_path))
+        mel.eval('FBXExport -f "{}" -s'.format(self.formatted_path))
         print("Object exported successfully at '{}' !".format(self.export_path))
 
     def generate_painter_project(self):
@@ -1122,7 +1122,7 @@ class ExportToPainterAction(SmksAction):
 
         # Use the exported FBX file to generate a Substance Painter project.
         process = subprocess.Popen([
-            self.edit_action, "--split-by-udim", "--mesh", self.formated_path
+            self.edit_action, "--split-by-udim", "--mesh", self.formatted_path
         ], env=environ)
         print("Substance Painter project created successfully !")
         print("Opening project...")
@@ -1160,7 +1160,7 @@ class ExportToPainterAction(SmksAction):
             asset_name=self.asset.name(),
             task_name=self.task.name()
         )
-        self.formated_path = self.path_to_fbx.replace("\\", "/")
+        self.formatted_path = self.path_to_fbx.replace("\\", "/")
         self.painter_plugin_path = "{}/Adobe/Adobe Substance 3D Painter/python/plugins/" \
                                    "save_painter_project.py".format(self.root_path)
 
