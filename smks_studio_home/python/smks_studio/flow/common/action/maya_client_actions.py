@@ -1048,6 +1048,9 @@ class ExportToPainterAction(SmksAction):
 
     @classmethod
     def get_object_selection(cls):
+        """Get the user Maya selection, filter the intermediates shapes and exclude
+        the non-mesh type objects.
+        """
         import maya.cmds as cmds
 
         base_selection = set(cmds.ls(selection=True, long=True))
@@ -1055,6 +1058,8 @@ class ExportToPainterAction(SmksAction):
             base_selection, allDescendents=True, shapes=True, path=True
         )
         intermediates = set(cmds.ls(shape_objects, intermediateObjects=True))
+        # Exculde intermediates meshes from selection.
+        valid_objects = base_selection - intermediates
 
         if not base_selection:
             cmds.error("Nothing selected.\nPlease, select at least one object.")
@@ -1064,11 +1069,14 @@ class ExportToPainterAction(SmksAction):
             warning_message = None
 
             for node in valid_objects:
+                # Get the objects long name and all their descendants or return an empty list.
+                # Filter only mesh type.
                 node_full_path = cmds.listRelatives(
                     node, allDescendents=True, type='mesh', fullPath=True
                     ) or []
 
                 if not node_full_path:
+                    # List item that are not of mesh type and report them.
                     item_shape = cmds.listRelatives(node, shapes=True, fullPath=True) or []
                     obj_to_raise.append(item_shape[0] if item_shape else node)
                 else:
@@ -1103,16 +1111,19 @@ class ExportToPainterAction(SmksAction):
         import subprocess
         from ..dcc_scripts import substance_painter
 
+        # Create new environment variables entries.
         environ = os.environ.copy()
         environ["SMKS_TEXTURING_PATH"] = self.texture_work.file_path()
         environ["SUBSTANCE_PAINTER_PLUGINS_PATH"] = os.path.dirname(substance_painter.__file__)
 
+        # Use the exported FBX file to generate a Substance Painter project.
         process = subprocess.Popen([
             self.edit_action, "--split-by-udim", "--mesh", self.path_to_fbx
         ], env=environ)
         print("Substance Painter project created successfully !")
         print("Opening project...")
 
+        # Wait to process completion to publish the task scene or return a code error.
         time.sleep(2)
         if process.poll() is not None:
             print("The program ended with code", process.poll())
@@ -1129,6 +1140,7 @@ class ExportToPainterAction(SmksAction):
         self.texture_work = self.texturing.get_default_work(create=True)
         self.edit_action = self.texture_work.edit._get_executable("")
 
+        # Generate export paths.
         self.root_path = os.path.expanduser("~")
         self.export_path = "{root_path}/{asset_name}/{task_name}/".format(
             root_path=self.root_path,
