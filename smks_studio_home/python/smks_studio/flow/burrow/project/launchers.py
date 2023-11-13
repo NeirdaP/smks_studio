@@ -27,9 +27,8 @@ class Launchers(SmksObject):
     sublime = flow.Child(SublimeTextEditor).ui(group="Text")
     text_pad = flow.Child(TextPadEditor).ui(group="Text")
 
-    pd_player = flow.Child(OpenEmptyPDPlayer).ui(group="2D")
-    djv_player = flow.Child(OpenEmptyDJV).ui(group="2D")
     rv_player = flow.Child(OpenEmptyRV).ui(group="2D")
+    djv_player = flow.Child(OpenEmptyDJV).ui(group="2D")
     photoshop = flow.Child(OpenPhotoshopAction).ui(group="2D", hidden=OpenPhotoshopAction.get_default_executable("") is None)
     krita = flow.Child(OpenKritaAction).ui(group="2D", hidden=OpenKritaAction.get_default_executable("") is None)
 
