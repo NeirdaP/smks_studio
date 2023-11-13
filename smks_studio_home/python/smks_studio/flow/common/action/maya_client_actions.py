@@ -1071,7 +1071,6 @@ class ExportToPainterAction(SmksAction):
         else:
             obj_to_export = []
             obj_to_raise = []
-            warning_message = None
 
             for node in valid_objects:
                 # Get the objects long name and all their descendants or return an empty list.
