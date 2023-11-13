@@ -1054,6 +1054,8 @@ class ExportToPainterAction(SmksAction):
         """
         import maya.cmds as cmds
 
+        base_selection = error_message = warning_message = None
+
         base_selection = set(cmds.ls(selection=True, long=True))
         shape_objects = cmds.listRelatives(
             base_selection, allDescendents=True, shapes=True, path=True
@@ -1063,7 +1065,9 @@ class ExportToPainterAction(SmksAction):
         valid_objects = base_selection - intermediates
 
         if not base_selection:
-            cmds.error("Nothing selected.\nPlease, select at least one object.")
+            error_message = "Nothing selected.\nPlease, select at least one object."
+
+            return base_selection, error_message, warning_message
         else:
             obj_to_export = []
             obj_to_raise = []
@@ -1098,7 +1102,7 @@ class ExportToPainterAction(SmksAction):
                                     s="" if len(obj_to_raise) < 2 else "s",
                                     obj_list=" - " + "\n - ".join(obj_to_raise))
 
-            return base_selection, warning_message
+            return base_selection, error_message, warning_message
 
     def export_selection_to_fbx(self):
         import maya.cmds as cmds
@@ -1131,6 +1135,10 @@ class ExportToPainterAction(SmksAction):
         else:
             self.texture_work.file.do_publish("", True)
 
+    def execute_functions(self):
+        self.export_selection_to_fbx()
+        self.generate_painter_project()
+
     def run(self, button):
         import maya.cmds as cmds
         from smks_studio.flow.burrow.project.asset.texturing import TexturingTask
@@ -1159,13 +1167,17 @@ class ExportToPainterAction(SmksAction):
 
         os.makedirs(self.export_path, exist_ok=True)
 
-        base_selection, warning_message = self.get_object_selection()
-        self.export_selection_to_fbx()
-        self.generate_painter_project()
+        base_selection, error_message, warning_message = self.get_object_selection()
 
-        if warning_message:
+        if error_message:
+            cmds.confirmDialog(title='Error !', message=error_message, button=['Ok'],
+                               defaultButton='Ok', icon='critical')
+        elif warning_message:
             cmds.confirmDialog(title='Warning !', message=warning_message, button=['Ok'],
                                defaultButton='Ok', icon='warning')
+            self.execute_functions()
+        else:
+            self.execute_functions()
 
         # Select back the originally selected items.
         cmds.select(base_selection, replace=True)
