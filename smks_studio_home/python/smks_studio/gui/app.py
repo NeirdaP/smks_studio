@@ -597,7 +597,6 @@ def configuration_from_preset(preset_name):
     port = "6379"
     cluster = "SMKS"
     session = "Supamonks"
-    username = ""
     password = "Overbuilt=Resort=Hardly6"
     database = "0"
     debug = False
@@ -606,20 +605,20 @@ def configuration_from_preset(preset_name):
         debug = True
         session = "TEST_BETA"
 
-    return session, host, port, cluster, database, username, password, debug
+    return session, host, port, cluster, database, password, debug
 
 
-def run_session(session_name, host, port, cluster_name, db, username, password, debug,
+def run_session(session_name, host, port, cluster_name, db, password, debug,
                 window_width_ratio=0.7, window_height_ratio=0.75):
     session = SmksGuiSession(session_name=session_name, debug=debug)
-    session.cmds.Cluster.smksconnect(host, port, cluster_name, db, username, password)
+    session.cmds.Cluster.smksconnect(host, port, cluster_name, db, password)
     session.start(window_width_ratio, window_height_ratio)
 
 
 if __name__ == '__main__':
     argv = sys.argv[1:]
-    session_name, host, port, cluster_name, db, username, password, debug = configuration_from_preset(
+    session_name, host, port, cluster_name, db, password, debug = configuration_from_preset(
         argv[0] if argv else ''
     )
-    run_session(session_name, host, port, cluster_name, db, username, password, debug)
+    run_session(session_name, host, port, cluster_name, db, password, debug)
 
