@@ -1,13 +1,16 @@
+import getpass
 import logging
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow.user import UserType
 from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerAction
 from smks_studio.flow.burrow.project.casting import Casting
-from smks_studio.flow.burrow.project.asset import ActorizationTask, SyncFromProdTracker, PackValue
+from smks_studio.flow.burrow.project.asset import ActorizationTask, PackValue
 from smks_studio.flow.burrow.project.set.set_dress import SetDressTask, SetProductTask
 from smks_studio.flow.burrow.project.set.lighting import MayaPreLightingSetTask
 from smks_studio.flow.burrow.project.shot import MayaPreLightingTask, MayaLightingTask
+from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.task.tasks import Tasks
 from smks_studio.flow.common.entity import Entity, EntityWithMontage
 from smks_studio.flow.common.task.tasks import AddTask
@@ -212,13 +215,97 @@ class AddSet(AddTask):
             return self.get_result(close=False)
 
 
+class SyncFromProdTracker(ProdTrackerAction):
+    """
+    Synchronize all the set from the production tracker
+    """
+    _sets = flow.Parent()  # type: Sets
+    _running = flow.Param()
+    only_missing = flow.BoolParam(True)
+
+    USER_RESTRICTION = UserType.SUP
+    DEFAULT_MESSAGE = "Synchronize from production tracker:"
+    OK = "Synchronize"
+    FORCE = "Force Synchro"
+
+    PROD_TRACKER_SET_TYPES = {
+        "Set": Set
+    }
+
+    def __init__(self, parent, name):
+        super(SyncFromProdTracker, self).__init__(parent, name)
+        self._sync_process = None
+
+    def get_buttons(self):
+        if self._running.get():
+            self.set_warning_message(
+                "Synchronizing is currently running by %s" % self._running.get())
+            return [self.CANCEL, self.FORCE]
+        return super(SyncFromProdTracker, self).get_buttons()
+
+    def synchronize_from_prod_tracker(self):
+        import time
+
+        prod_tracker = self.root().project().production_tracker_client()
+        logger = logging.getLogger('kabaret.smks_studio.prod_tracker')
+        self._running.set(getpass.getuser())
+
+        prod_tracker_sets = prod_tracker.get_sets()
+
+        max = float(len(prod_tracker_sets))
+        for i, set in enumerate(prod_tracker_sets):
+            if i % 20 == 0:
+                self._sets.touch()
+                time.sleep(1)
+
+            name = set['name']
+            logger.info(
+                "Synchronizing from prod tracker %r \nprogress:%s" % (name, 100 * (i + 1) / max))
+            try:
+                if not self._sets.has_mapped_name(name):
+                    continue
+
+                set_object = self._sets.get_mapped(name)
+                set_object._prod_tracker_id.set(set['id'])
+
+                set_object.update_from_prod_tracker()
+                set_object.assigned.update_from_prod_tracker()
+            except Exception as err:
+                logger.warning("Cannot synchronize %s: %s" % (name, err))
+
+        for set in self._sets.mapped_items():
+            set.clean_tasks()
+
+        logger.info("Synchronizing Ended !")
+
+        self._running.set("")
+        self._sets.touch()
+
+    def run(self, button):
+        import threading
+
+        if button is self.CANCEL:
+            return
+
+        self._sync_process = threading.Thread(
+            target=self.synchronize_from_prod_tracker,
+        )
+        self._sync_process.start()
+
+    def _fill_ui(self, ui):
+        super(SyncFromProdTracker, self)._fill_ui(ui)
+        prod_tracker = self.root().project().production_tracker_client(False)
+        prod_tracker._fill_ui(ui)
+        ui['icon'] = prod_tracker.ICON
+
+
 class Sets(Tasks):
     ICON = "set"
     FOLDER = "SHOTS"
 
     add_task = flow.Child(AddSet).ui(label="Add Set")
-    sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(
-        label="Synchronize From Prod Tracker")
+    # sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(
+    #     label="Synchronize From Prod Tracker")
 
     @classmethod
     def mapped_type(cls):

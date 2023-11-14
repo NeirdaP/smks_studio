@@ -354,6 +354,14 @@ class KitsuClient(ProdTrackerClient):
             assets.append(asset)
         return assets
 
+    def get_sets(self):
+        sets = []
+        for asset in gazu.asset.all_assets_for_project(self.project):
+            type = asset["entity_type_id"]
+            if gazu.asset.get_asset_type(type)["name"] == "Set":
+                sets.append(asset)
+        return sets
+
     def get_sequences(self):
         return gazu.shot.all_sequences_for_project(self.project)
 
