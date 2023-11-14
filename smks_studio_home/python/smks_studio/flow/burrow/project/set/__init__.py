@@ -1,9 +1,10 @@
 import logging
 from kabaret import flow
 
+from smks_kabaret.flow import SmksAction
 from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerAction
 from smks_studio.flow.burrow.project.casting import Casting
-from smks_studio.flow.burrow.project.asset import ActorizationTask, SyncFromProdTracker
+from smks_studio.flow.burrow.project.asset import ActorizationTask, SyncFromProdTracker, PackValue
 from smks_studio.flow.burrow.project.set.set_dress import SetDressTask, SetProductTask
 from smks_studio.flow.burrow.project.set.lighting import MayaPreLightingSetTask
 from smks_studio.flow.burrow.project.shot import MayaPreLightingTask, MayaLightingTask
@@ -13,7 +14,6 @@ from smks_studio.flow.common.task.tasks import AddTask
 
 
 class SetTasks(Tasks):
-
     TASK_COLORS = {
         SetDressTask.TYPENAME: (142, 155, 69, 255),
         MayaPreLightingTask.TYPENAME: (91, 69, 155, 255),
@@ -35,6 +35,30 @@ class SetCasting(Casting):
     pass
 
 
+class ChangePack(SmksAction):
+    from smks_kabaret.flow import SmksRelative
+    _set = flow.Parent()
+    _sets = flow.Parent(2)
+    pack = SmksRelative()
+
+    ICON = "package"
+
+    def get_child_relative_oid(self, relation):
+        if relation is ChangePack.pack:
+            # be sure to use correctly class attributes cause it refer to the Relation
+            return self._sets.add_task.pack.oid()
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        else:
+            self._set.change_pack(self.pack.get())
+            self._set.root().project().sets.touch()
+
+
 class Set(EntityWithMontage):
     ICON = "set"
     TYPENAME = "Set"
@@ -50,6 +74,8 @@ class Set(EntityWithMontage):
     casting = flow.Child(SetCasting).ui(show_filter=True)
     pack = flow.Param("").ui(hidden=True)
     tasks = flow.Child(SetTasks).ui(inline_view=True, expanded=True, default_height=100)
+    change_pack_action = flow.Child(ChangePack).ui(label="Change Pack")
+    connect_to_prod_tracker_action = flow.Child(ConnectToProdTrackerAction)
 
     def __init__(self, parent, name):
         super(Set, self).__init__(parent, name)
@@ -109,13 +135,22 @@ class Set(EntityWithMontage):
             if type is SetProductTask or not issubclass(type, SetProductTask):
                 self.tasks.remove(name)
 
+    def change_pack(self, pack_name):
+        project = self.root().project()
+        self.pack.set(pack_name)
+        if self.is_connected():
+            prod_tracker = project.production_tracker_client()
+            if pack_name == project.name():
+                pack_name = ""
+            prod_tracker.change_pack(self.name(), pack_name)
+
     def connect_to_prod_tracker(self):
         project = self.root().project()
         prod_tracker = self.root().project().production_tracker_client()
 
         prod_tracker_set_type_name = project.admin.asset_types.set.get()
         set = prod_tracker.ensure_asset_exists(self.name(), prod_tracker_set_type_name,
-                                             episode_name=self.pack.get() or None)
+                                               episode_name=self.pack.get() or None)
         self.set_prod_tracker_id(set["id"])
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         logger.debug("Successfully connected asset '{}' to prod tracker".format(self.name()))
@@ -155,6 +190,10 @@ class AddSet(AddTask):
     _sets = flow.Parent()
     task_type = flow.Param("").ui(hidden=True)
     task_name = flow.Param("beach").ui(label="Set Name")
+    pack = flow.Param("", PackValue).ui(tooltip="Define specific pack for this asset, \n"
+                                                "for now, existing packs corresponds to movies,\n"
+                                                "set it to the name of the project if you don't want "
+                                                "to assign it to a specific pack")
 
     def get_buttons(self):
         self.message.set("Create a new set")
@@ -192,6 +231,22 @@ class Sets(Tasks):
         return {
             Set.TYPENAME: Set,
         }
+
+    def columns(self):
+        columns = super(Sets, self).columns()
+        columns.extend(["Pack", "Connected"])
+        return columns
+
+    def _fill_row_cells(self, row, task):
+        from smks_studio.utils import color
+        super(Sets, self)._fill_row_cells(row, task)
+        if task.is_connected():
+            message = "<font color={}>Yes<font/>".format(color.VALID_COLOR)
+        else:
+            message = "<font color={}>No<font/>".format(color.SECONDARY_COLOR)
+
+        row["Pack"] = task.pack.get()
+        row["Connected"] = message
 
     def _fill_row_style(self, style, task, row):
         style["Title_icon"] = ("icons.flow", task.ICON)
