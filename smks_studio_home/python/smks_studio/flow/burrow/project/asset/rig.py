@@ -290,6 +290,54 @@ class RigTaskTracker(TaskTracker):
         return [rig]
 
 
+class MayaShaderCheck(MayaProduct):
+    def build(self, job, worker):
+        """
+        One of the main methods, it is used in the initialisation process/job to build the file.
+        Use worker to notify the progression of your build
+        It's run in a mayapy process so you can use maya.cmds
+        :param LocalJob job: the Job object describing and running the initialisation process
+        :param worker.WorkerSession worker: Kabaret session which host the job
+        """
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
+
+        super(MayaProduct, self).build(job, worker)
+
+        source = self.main_source.get()
+        product_file = self.file.path()
+
+        STEPS = 5
+
+        worker.set_progress(0, STEPS, 'Initializing Scene.')
+        if source:
+            maya_assets_module.open_scene(source.get_direct_read_path(), self.get_maya_settings(),
+                                          worker.message)
+            # for my_referenced_object in cmds.ls(type='mesh'):
+            #     shadingGrps = shading.get_shaders_from_objects([my_referenced_object])
+        else:
+            maya_assets_module.open_new_scene(product_file, self.get_maya_settings(),
+                                              worker.message)
+
+        worker.set_progress(1, STEPS, "Pre configure...")
+        self.pre_configure_scene(job, worker)
+        worker.set_progress(2, STEPS, 'Processing Scene.')
+        self._process_scene(job, worker)
+        worker.set_progress(3, STEPS, 'Post configure...')
+        self.post_configure_scene(job, worker)
+
+        worker.set_progress(4, STEPS, 'Publishing Scene.')
+        maya_assets_module.save_scene(product_file, worker.message)
+        if job.do_publish.get():
+            try:
+                message = job.publish_message.get()
+            except AttributeError:
+                message = ""
+            if not message:
+                message = "Initialize Product"
+            self.file.do_publish(message, job.do_validate.get())
+            self.file.touch()
+
+
 class RigTask(AssetProductTask):
     TYPENAME = 'Rig'
     TASK_SHORT_TYPE = "RIG"
@@ -364,6 +412,7 @@ class RigTask(AssetProductTask):
             self.ensure_product_from_work(product, MayaGPUCacheActor)
             self.ensure_product_from_work(product, MayaPosingOutputAlembic)
             self.ensure_product_from_work(product, MayaAdditionalOutputAlembic)
+            self.ensure_product_from_work(product, MayaShaderCheck)
 
         if isinstance(product, MayaGPUCacheActor):
             self.ensure_product_from_work(product, MayaGPUActor)
