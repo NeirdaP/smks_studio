@@ -127,7 +127,7 @@ class MayaShadingTask(AssetDispatcherTask):
 
     def available_product_types(self):
         return [
-            MayaRenderActor, MayaBifrostActor, MayaDisplayShader, MayaShadingRenderProduct
+            MayaRenderActor, MayaBifrostActor, MayaDisplayShader, MayaShadingRenderProduct, MayaShadingFBX
         ]
 
     def on_validate(self, validated):
@@ -136,6 +136,7 @@ class MayaShadingTask(AssetDispatcherTask):
             self.ensure_product_from_work(validated, MayaRenderActor)
             self.ensure_product_from_work(validated, MayaBifrostActor)
             self.ensure_product_from_work(validated, MayaDisplayShader)
+            self.ensure_product_from_work(validated, MayaShadingFBX)
 
 
 class BlenderShadingTask(AssetDispatcherTask):
@@ -284,6 +285,63 @@ class MayaRenderActor(MayaActor):
             bifrost_export_content
         )
         maya_bifrost_actor.do_publish("", True)
+
+
+class MayaShadingFBX(MayaProduct):
+    SET_SUFFIX = "_fbx"
+    TYPENAME = "FBX"
+    
+    def _injection_provider(self, slot_name, default_type):
+        from smks_studio.flow.common.file.fbx import FBXScene
+        return FBXScene
+
+    def get_environment_namespace(self):
+        return "Lighting"
+    
+    """
+    def get_objects_to_export(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        shade_output_name = self.get_asset().get_shade_output_name()
+        objects = maya_utils.list_set_content(shade_output_name)
+        
+        print("Exporting objects:")
+        print(objects)
+        return objects
+    """
+        
+    def export(self):
+        import maya.cmds as cmds
+        import maya.mel as mel
+
+        cmds.loadPlugin("fbxmaya.dll", quiet=True)
+
+        product_file = self.file.path().replace("\\", "/")
+
+        # First pass, export all, not selection based
+        #objects = self.get_objects_to_export()
+        #if objects:
+        #cmds.select(objects, replace=True)
+        mel.eval('FBXExport -f "{}"'.format(product_file))
+
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        self.file.add_to_versioning()
+        with open(self.file.path(), 'w'):
+            pass
+
+        source = self.main_source.get()
+
+        worker.set_progress(0.5, 2, 'Opening Scene.')
+        maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+        self.pre_configure_scene(job, worker)
+        worker.set_progress(1, 2, 'Baking Scene.')
+
+        self.export()
+        worker.set_progress(2, 2, 'Publishing Bake.')
+        self._publish_from_job(worker, job)
 
 
 class MayaDisplayShader(MayaProduct):
