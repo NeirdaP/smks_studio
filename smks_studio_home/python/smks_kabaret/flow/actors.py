@@ -8,6 +8,7 @@ import logging
 import os
 import sys
 import threading
+import redis
 import time
 
 from kabaret import flow
@@ -17,11 +18,14 @@ from kabaret.app.actors.flow.actor import ProjectRoot
 from kabaret.app.actors.flow.generic_home_flow import AbstractHomeRoot
 from kabaret.app.actors.flow.generic_home_flow import ProjectsMap, CreateProjectAction, \
     ProjectStatusChoiceValue
+from kabaret.app.actors.cluster import ClusterCmds
+
 from kabaret.app.actors.flow.utils import import_object
 from kabaret.flow import MemoryValueStore
 from kabaret.flow.object import Root
 from kabaret.flow_button_pages import button_home
 from kabaret.flow_button_pages.button_home import HomeSettings
+from kabaret.app.actors.cluster import Connect
 from six import text_type as unicode
 
 from .user import Users, User
@@ -910,6 +914,46 @@ class SettingsRoot(Root):
         ui['editable'] = current_user.type.get() >= UserType.LEAD_ARTIST
         if self.use_custom_page:
             ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
+
+@ClusterCmds.cmd
+class SmksConnect(Connect):
+
+    def _decode(self, host, port, cluster_name, db_index, username=None, password=None):
+        super()._decode(host, port, cluster_name, db_index, password)
+        self.username = username
+
+    def _execute(self):
+        actor = self.actor()
+        actor.log('Connecting to %s port:%r, index:%r' %
+                  (self.host, self.port, self.db_index))
+
+        actor.host = self.host
+        actor.port = self.port
+        actor.db_index = self.db_index
+        actor.password = self.password
+
+        # We add those to environment so that subprocesses' session can use connect_from_env():
+        os.environ.update(dict(
+            KABARET_HOST=self.host,
+            KABARET_PORT=self.port,
+            KABARET_CLUSTER_NAME=self.cluster_name,
+            KABARET_DB=self.db_index,
+            KABARET_USERNAME=self.username or "",
+            KABARET_PASS=self.password or "",
+        ))
+
+        # NOTE: decode_responses is needed with python 3 who wont accept bytes as string.
+        actor.set_db(
+            redis.StrictRedis(
+                host=self.host,
+                port=self.port,
+                db=self.db_index,
+                username=self.username,
+                password=self.password,
+                decode_responses=True,
+            ),
+            self.cluster_name
+        )
 
 
 class SmksFlow(Flow):

@@ -111,12 +111,12 @@ class MayaSetActor(MayaActor):
             original_actor_type = ipt.actor.get()
             for available_actor in available_actors:
                 try:
-                    actors_manager.switch_actor(ref, namespace, available_actor)
+                    actors_manager.switch_actor_type(ref, namespace, available_actor)
                 except Exception as e:
                     worker.warning("Error when changing actor {}: {}".format(namespace, e))
 
             # Switch back to original actor type
-            actors_manager.switch_actor(ref, namespace, original_actor_type)
+            actors_manager.switch_actor_type(ref, namespace, original_actor_type)
 
 
 class SetDressTaskTracker(TaskTracker):
