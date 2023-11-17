@@ -4,6 +4,7 @@
 import os
 
 from kabaret import flow
+from smks_studio.flow.common.file.json_file import JsonFile
 
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.flow import indexed_relation
@@ -149,8 +150,9 @@ class RigProduct(MayaProduct):
                 try:
                     is_mesh = cmds.objectType(child, i='mesh')
                 except:
-                    cmds.error('"%s" is not a unique name, please use the "get homonyms" tool in the mod section '
-                               'of the supa tools and fix all clashing names before validate' % child)
+                    cmds.error(
+                        '"%s" is not a unique name, please use the "get homonyms" tool in the mod section '
+                        'of the supa tools and fix all clashing names before validate' % child)
 
                 if is_mesh:
                     obj_list.append(grp)
@@ -161,7 +163,6 @@ class RigProduct(MayaProduct):
 
 
 class ForRigInput(VersionableInput):
-
     source = flow.Connection(Product)
 
     _maya_context = flow.Child(MayaWorkContext)
@@ -291,6 +292,17 @@ class RigTaskTracker(TaskTracker):
 
 
 class MayaShaderCheck(MayaProduct):
+
+    def display_info(self):
+        import maya.cmds as cmds
+        dict_res = {}
+        for item in cmds.ls(type='shape'):
+            print(item)
+            shading_engine = cmds.listConnections(item, type='shadingEngine')
+            res = cmds.ls(cmds.listConnections(shading_engine, d=False, s=True), materials=True)
+            print(res)
+            dict_res[item] = res
+
     def build(self, job, worker):
         """
         One of the main methods, it is used in the initialisation process/job to build the file.
@@ -312,30 +324,15 @@ class MayaShaderCheck(MayaProduct):
         if source:
             maya_assets_module.open_scene(source.get_direct_read_path(), self.get_maya_settings(),
                                           worker.message)
-            # for my_referenced_object in cmds.ls(type='mesh'):
-            #     shadingGrps = shading.get_shaders_from_objects([my_referenced_object])
-        else:
-            maya_assets_module.open_new_scene(product_file, self.get_maya_settings(),
-                                              worker.message)
+            JSON_path = self.file.path()
+            print("jslfghmqlksdgjqmlkhjsdg")
+            print(self.display_info())
 
-        worker.set_progress(1, STEPS, "Pre configure...")
-        self.pre_configure_scene(job, worker)
-        worker.set_progress(2, STEPS, 'Processing Scene.')
-        self._process_scene(job, worker)
-        worker.set_progress(3, STEPS, 'Post configure...')
-        self.post_configure_scene(job, worker)
-
-        worker.set_progress(4, STEPS, 'Publishing Scene.')
-        maya_assets_module.save_scene(product_file, worker.message)
-        if job.do_publish.get():
-            try:
-                message = job.publish_message.get()
-            except AttributeError:
-                message = ""
-            if not message:
-                message = "Initialize Product"
-            self.file.do_publish(message, job.do_validate.get())
+            self.file.do_publish("ssssssss", job.do_validate.get())
             self.file.touch()
+
+    def _injection_provider(self, slot_name, default_type):
+        return JsonFile
 
 
 class RigTask(AssetProductTask):
@@ -553,7 +550,7 @@ class MayaLayoutActor(MayaActor):
 
         worker.set_progress(9, 10, "Saving")
 
-        utils.export_scene(str(self.file_path()), objects=world_ctrls+meshes,
+        utils.export_scene(str(self.file_path()), objects=world_ctrls + meshes,
                            messager=worker.message)
         self._publish_from_job(worker, job)
 
@@ -571,7 +568,8 @@ class MayaAnimActor(MayaActor):
         naming_convention = DEFAULT_NAMING_CONVENTION
         core_name = naming_convention.get_first_controller_name()
 
-        first_controller_name = naming_convention.get_name(core_name=core_name, item_type=RigElements.CONTROLLER,
+        first_controller_name = naming_convention.get_name(core_name=core_name,
+                                                           item_type=RigElements.CONTROLLER,
                                                            side=None, extra_part='')
         try:
             maya_utils.cmds.addAttr(
@@ -693,7 +691,8 @@ class MayaGPUActor(MayaActor):
         utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
 
         worker.set_progress(3, 10, "Import Cache {}".format(main_source))
-        node = bake.import_gpu_cache(source_path, "{}Cache".format(self._asset.name(), messager=worker.message))
+        node = bake.import_gpu_cache(source_path,
+                                     "{}Cache".format(self._asset.name(), messager=worker.message))
         cmds.setAttr("%s.overrideEnabled" % node, False)
         cmds.setAttr("%s.overrideDisplayType" % node, 2)
 
