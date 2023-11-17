@@ -598,7 +598,7 @@ def configuration_from_preset(preset_name):
     cluster = "SMKS"
     session = "Supamonks"
     username = ""
-    password = "Overbuilt=Resort=Hardly6"
+    password = "Lividly=Shimmy9=Skincare"
     database = "0"
     debug = False
 
