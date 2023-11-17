@@ -11,11 +11,12 @@ from maya import cmds, mel
 from . import utils
 
 
-def export_alembic(alembic_filepath, objects_list, start=0, end=0, root=True, messenger=None):
+def export_alembic(alembic_filepath, objects_list, attributes_list, start=0, end=0, root=True, messenger=None):
     """
     Export an alembic
     :param str alembic_filepath: alembic output filepath
     :param list[str] objects_list: all objects to export, all children of these objects are exported too
+    :param list[str] attributes_list: all the attributes to export
     :param int start: first frame
     :param int end: last frame
     :param bool root: if True, objects in the objects_list will be exported as roots
@@ -39,11 +40,17 @@ def export_alembic(alembic_filepath, objects_list, start=0, end=0, root=True, me
             tmp_path, start, end
         )
     cmd += " -attrPrefix smks_ "
+
     selection = []
 
     if root:
         for obj in objects_list:
             cmd += "-root {} ".format(obj)
+
+    if attributes_list:
+        for attr in attributes_list:
+            cmd += "-attr {} ".format(attr)
+
     else:
         # Get shapes as selection export will only take the given object and above,
         # ignoring its shape if it has one shape
