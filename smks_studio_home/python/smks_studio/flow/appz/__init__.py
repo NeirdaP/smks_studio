@@ -150,11 +150,9 @@ class Launchers(flow.Map):
 class Applications(flow.Object):
     maya = flow.Child(OpenEmptyMayaAction).ui(group='3D')
     rumba = flow.Child(OpenEmptyRumbaAction).ui(group='3D')
-    guerilla = flow.Child(OpenGuerillaAction).ui(group='3D')
     z_brush = flow.Child(OpenZbrushAction).ui(group='3D')
     substance = flow.Child(OpenSubstanceAction).ui(group='3D')
     blender = flow.Child(OpenBlenderAction).ui(group='3D')
-    mari = flow.Child(OpenMariAction).ui(group='3D')
     mush3d = flow.Child(OpenMush3DAction).ui(group='3D')
 
     resolve = flow.Child(OpenEmptyResolveAction).ui(group='Edit')
@@ -167,7 +165,6 @@ class Applications(flow.Object):
     djv_player = flow.Child(OpenEmptyDJV).ui(group='2D')
     photoshop = flow.Child(OpenPhotoshopAction).ui(group='2D')
     krita = flow.Child(OpenKritaAction).ui(group='2D')
-    open_toonz = flow.Child(OpenToonzAction).ui(group='2D')
 
     kabaret = flow.Child(OpenKabaretAction).ui(group='Others')
     vrak = flow.Child(OpenEmptyVrakAction).ui(group='Others')

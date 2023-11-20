@@ -136,34 +136,38 @@ class TestSanityCheckOutput(CustomTestCase):
         self.assertEquals(result.state, State.WARNING, result.message)
 
     def test_other_mesh(self):
-        from smks_studio.flow.burrow.sanity_check.Script.functions_output import other_mesh_fnc
+        from smks_studio.flow.burrow.sanity_check.Script.functions_output import geometry_meshes_fnc
         create_simple_set_output("cube")
-        result = other_mesh_fnc(self.SET_LIST)
+        result = geometry_meshes_fnc(self.SET_LIST)
         self.assertEquals(result.state, State.VALID, result.found_items)
         cmds.polyCube(n="cube_geo")
-        result = other_mesh_fnc(self.SET_LIST)
+        result = geometry_meshes_fnc(self.SET_LIST)
         self.assertEquals(result.state, State.VALID, result.found_items)
 
         clean_maya_scene()
         create_simple_set_output("cube_geo")
-        result = other_mesh_fnc(self.SET_LIST)
+        result = geometry_meshes_fnc(self.SET_LIST)
         self.assertEquals(result.state, State.WARNING, result.found_items)
 
         clean_maya_scene()
         cmds.polyCube(n="name_geo")
-        result = other_mesh_fnc(self.SET_LIST)
+        result = geometry_meshes_fnc(self.SET_LIST)
         self.assertEquals(result.state, State.VALID, result.message)
 
-    def test_mesh(self):
-        from smks_studio.flow.burrow.sanity_check.Script.functions_output import mesh_fnc
-        cmds.polyCube(n="cube_msh")
-        result = mesh_fnc(self.SET_LIST)
+    def test_meshes_suffix(self):
+        from smks_studio.flow.burrow.sanity_check.Script.functions_output import meshes_suffix_fnc
+        create_simple_set_output("cube_msh")
+        result = meshes_suffix_fnc(self.SET_LIST)
         self.assertEquals(result.state, State.VALID, result.found_items)
         cmds.polyCube(n="tree")
-        result = mesh_fnc(self.SET_LIST)
+        result = meshes_suffix_fnc(self.SET_LIST)
+        self.assertEquals(result.state, State.VALID, result.found_items)
+        clean_maya_scene()
+        create_simple_set_output("tree")
+        result = meshes_suffix_fnc(self.SET_LIST)
         self.assertEquals(result.state, State.WARNING, result.found_items)
         clean_maya_scene()
-        cmds.polyCube(n="cube_grp")
-        result = mesh_fnc(self.SET_LIST)
+        create_simple_set_output("cube_grp")
+        result = meshes_suffix_fnc(self.SET_LIST)
         self.assertEquals(result.state, State.VALID, result.found_items)
 

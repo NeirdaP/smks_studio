@@ -1,12 +1,18 @@
-from qtpy import QtCore
+import enum
+
 from contextlib import contextmanager
+from qtpy import QtCore
+
+
+"""Hold common GUI intended elements used multiple times in various parts of the program."""
 
 
 @contextmanager
 def block_method_signals(qt_object):
-    """
-    Block any Qt signals.
+    """Block any Qt signals.
     Should be implemented using the 'with' statement.
+
+    :param QObject qt_object: Qt object that will not emit signals
     """
     qt_object.blockSignals(True)
     yield
@@ -14,6 +20,8 @@ def block_method_signals(qt_object):
 
 
 class WidgetStates:
+    """Define all possible widgets states.
+    """
     _unchecked = None
     _checked = None
 
@@ -30,3 +38,11 @@ class WidgetStates:
             cls._checked = QtCore.Qt.CheckState.Checked
 
         return cls._checked
+
+
+class CheckState(enum.Enum):
+    """Define all possible checkboxes states.
+    """
+    UNCHECKED = QtCore.Qt.CheckState.Unchecked
+    PARTIAL = QtCore.Qt.CheckState.PartiallyChecked
+    CHECKED = QtCore.Qt.CheckState.Checked

@@ -375,6 +375,10 @@ class Asset(EntityWithMontage):
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
         return "{}{}".format(self.name(), MayaAlembicBaked.SET_SUFFIX)
 
+    def get_mod_facial_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembicFacial
+        return "{}{}".format(self.name(), MayaModAlembicFacial.SET_SUFFIX)
+
     def get_gpu_controller_set_name(self):
         from smks_studio.flow.burrow.project.asset.rig import MayaGPUActor
         return "{}{}".format(self.name(), MayaGPUActor.CONTROLLER_SET_SUFFIX)
@@ -543,9 +547,12 @@ class Asset(EntityWithMontage):
         return mod_task.get_product_of_type(MayaModAlembic)
 
     def unit_test(self):
-        self.get_task_of_type(task_type=ModTask, create=True)
-        self.get_task_of_type(task_type=RigTask, create=True)
-        self.get_task_of_type(task_type=MayaShadingTask, create=True)
+        mod_task = self.get_task_of_type(task_type=ModTask, create=True)
+        mod_task.unit_test()
+        rig_task = self.get_task_of_type(task_type=RigTask, create=True)
+        rig_task.unit_test()
+        shading_task = self.get_task_of_type(task_type=MayaShadingTask, create=True)
+        shading_task.unit_test()
 
 
 class LibraryTask(Asset):

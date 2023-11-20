@@ -4,8 +4,6 @@ Utils to run a script with nuke
 
 import os
 
-SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
-
 
 def run_script_with_nuke(nuke, script, script_args):
     """

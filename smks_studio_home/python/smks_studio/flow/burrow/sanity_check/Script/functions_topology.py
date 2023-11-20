@@ -3,6 +3,7 @@ from functools import wraps
 from smks_studio.flow.burrow.sanity_check.Script.functions_output \
     import get_set_output_content, content_list, selected_objects
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
+from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
 
 try:
     import maya.cmds as cmds
@@ -129,17 +130,17 @@ def ghost_shapes_fnc(set_list):
     """
     ghost_shapes_list = []
     obj_in_set = content_list(selected_objects(set_list), mode="transforms")
+    sanity_check_sets = cmds.sets(set_list.root_set_name, q=True)
 
     for obj in obj_in_set:
         shapes = cmds.listRelatives(obj, shapes=True, path=True)
-        if shapes:
-            for shape in shapes:
-                shapes_connections = cmds.listConnections(shape)
-                has_sanity_set = False
-                if len(shapes_connections) == 1 and shapes_connections[0].find("check_") is not -1:
-                    has_sanity_set = True
-
-                if not shapes_connections or has_sanity_set:
+        for shape in shapes:
+            shapes_connections = cmds.listConnections(shape)
+            if not shapes_connections:
+                ghost_shapes_list.append(shape)
+            else:
+                # Test if the only connexions are with sanity_check sets
+                if len(that_is_only_in_list1(shapes_connections, sanity_check_sets)) == 0:
                     ghost_shapes_list.append(shape)
 
     return {
@@ -151,7 +152,8 @@ def ghost_shapes_fnc(set_list):
 
 @decorator
 def uvs_presence_fnc(set_list):
-    """Check for meshes that does not have UV mapping coordinates.
+    """
+    Check for meshes that does not have UV mapping coordinates.
     """
     mesh_without_uv_list = []
     obj_in_set = content_list(selected_objects(set_list))
@@ -171,7 +173,8 @@ def uvs_presence_fnc(set_list):
 
 @decorator
 def uvs_cross_udim_fnc(set_list):
-    """Check for objects that have UV mapping coordinates not in UDIM bounds.
+    """
+    Check for objects that have UV mapping coordinates not in UDIM bounds.
 
     source: https://gist.github.com/SEVEZ/3fb1c14a0dd5d48d8bdcfd6e45ed07ee
     """
@@ -229,7 +232,8 @@ def uvs_cross_udim_fnc(set_list):
 
 @decorator
 def overlapping_uvs_fnc(set_list):
-    """Check for objects that have UV mapping coordinates that overlap.
+    """
+    Check for objects that have UV mapping coordinates that overlap.
     """
     result = []
     obj_in_set = content_list(selected_objects(set_list))
@@ -248,3 +252,62 @@ def overlapping_uvs_fnc(set_list):
         "valid log": no_present_log("overlapping UVs"),
         "type of error": State.WARNING
     }
+
+
+def pivot_point_fnc(set_list):
+    """
+    Check if the pivot point is in the world center.
+    """
+    result = []
+    origin_local = [(0.0, 0.0, 0.0)]
+    origin_world = [0.0, 0.0, 0.0]
+    obj_in_set = content_list(selected_objects(set_list), mode="transforms")
+
+    for obj in obj_in_set:
+        if obj not in list_camera():
+            scale_pivot = cmds.getAttr(f'{obj}.scalePivot')
+            rotate_pivot = cmds.getAttr(f'{obj}.rotatePivot')
+            world_scale_pivot = cmds.xform(obj, rotatePivot=True, worldSpace=True, query=True)
+            world_rotation_pivot = cmds.xform(obj, scalePivot=True, worldSpace=True, query=True)
+            if (scale_pivot != origin_local or rotate_pivot != origin_local or
+                    world_scale_pivot != origin_world or world_rotation_pivot != origin_world):
+                result.append(obj)
+
+    return make_log({"list of result": result, "valid log": "All pivot points are ok",
+                     "type of error": State.WARNING})
+
+
+def fix_pivot_point(result):
+    """
+    Fix pivot point : change position
+    """
+    # origin = (0.0, 0.0, 0.0)
+    # for obj in result.found_items:
+    #     # cmds.xform(obj, pivots=origin)
+    #     cmds.move(0, 0, 0, f'{obj}.scalePivot', f'{obj}.rotatePivot')
+    #     cmds.makeIdentity(apply=True)
+    #     cmds.deformer(type='ffd')
+    #     cmds.delete(constructionHistory=True)
+
+
+def meshes_history_fnc(set_list):
+    """
+    Check if meshes history are clean.
+    """
+    result = []
+    obj_in_set = content_list(selected_objects(set_list), mode="transforms")
+
+    for obj in obj_in_set:
+        counter = 0
+        history_list = cmds.listHistory(obj, interestLevel=2)
+
+        if len(history_list) > 1:
+            for item in history_list:
+                if cmds.nodeType(item) != "shadingEngine":
+                    counter += 1
+
+        if counter > 1:
+            result.append(obj)
+
+    return make_log({"list of result": result, "valid log": "All meshes history are clean",
+                     "type of error": State.WARNING})

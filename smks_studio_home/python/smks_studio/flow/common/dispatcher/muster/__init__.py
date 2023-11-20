@@ -135,7 +135,7 @@ class MusterConfig(flow.Object):
         elif os.path.isdir(r"C:\software\muster\9.0.12"):
             install_path = r"C:\software\muster\9.0.12"
         else:
-            install_path = r'I:\bin\MUSTER9\Muster9.0.12'
+            raise RuntimeError("Cannot find Muster")
         if child_value is self.install_path:
             self.install_path.set(install_path)
         elif child_value is self.sdk_path:

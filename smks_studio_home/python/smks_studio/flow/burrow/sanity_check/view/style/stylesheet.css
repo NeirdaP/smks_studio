@@ -1,3 +1,22 @@
+/*
+GLOBAL VARIABLES
+
+status-valid: #21df20;
+status-warning: #df9720;
+status-blocking: #df2020;
+status-error: #df2020;
+
+color-selected: #5285a6;
+color-background: #444444;
+color-body: #313334;
+color-border: #6d7274;
+
+value-radius: 7px;
+*/
+
+
+
+
 /* QTreeView */
 
 QTreeView {
@@ -33,30 +52,37 @@ QTabBar::tab {
 }
 
 
-/* RaportPanel */
+/* Rapport Panel */
 
-#tabs_widget QWidget {
+#rapport-scrollArea {
+    border-top-right-radius: 7px;
+    border-bottom-right-radius: 7px;
+    border-bottom-left-radius: 7px;
+}
+RapportTabContentModel {
     background: #313334;
-    border-radius: 7px;
+    border-top-right-radius: 7px;
+    border-bottom-right-radius: 7px;
+    border-bottom-left-radius: 7px;
 }
 
 
-/* StatusMessage */
+/* Status Message */
 
 QLabel[cssProperty="status_valid"]{
-    color: green;
+    color: #21df20;
     font: bold;
 }
 QLabel[cssProperty="status_warning"] {
-    color: orange;
+    color: #df9720;
     font: bold;
 }
 QLabel[cssProperty="status_blocking"] {
-    color: red;
+    color: #df2020;
     font: bold;
 }
 QLabel[cssProperty="status_error"] {
-    color: red;
+    color: #df2020;
     font: bold;
 }
 
@@ -84,7 +110,7 @@ QPushButton {
     border: 2px solid #6d7274;
     border-radius: 5px;
     font: bold 12px;
-    padding: 5px;
+    padding: 3px;
 }
 QPushButton:hover {
     background-color: #6d7274;

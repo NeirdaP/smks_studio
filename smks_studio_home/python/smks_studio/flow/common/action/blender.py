@@ -259,7 +259,7 @@ class BlenderEdit(EditAction):
 
     @classmethod
     def get_default_executable(cls, button):
-        return r"I:\bin\blender\VALID\blender.exe"
+        return r"R:\third_party\blender\VALID\blender.exe"
 
     def initialize_blender_template(self, button):
         """

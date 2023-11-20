@@ -601,7 +601,9 @@ class ValidateAction(smks_flow.SmksAction):
 
         self._history._file.touch()  # update parent summary
         self._history.touch()
-        return self._history._file.trigger_on_validate()
+        result = self._history._file.trigger_on_validate() or dict()
+        result["refresh"] = True
+        return result
 
 
 class UseThisVersionAsWorkAction(smks_flow.SmksAction):
@@ -650,7 +652,7 @@ class UseThisVersionAsWorkAction(smks_flow.SmksAction):
                 message = "Reset to %s" % time.strftime("%d %b %H:%M", time.localtime(timestamp))
             file.do_publish(message, False)
         file.touch()
-        return self.get_result(goto=file.oid(), goto_target="Versa")
+        return self.get_result(goto=file.oid(), refresh=True)
 
 
 class AddVersionAction(smks_flow.SmksAction):
@@ -794,12 +796,6 @@ class FileHistory(flow.DynamicMap):
             if "VALID" in versions:
                 return i
 
-    def clear_cache(self):
-        '''
-        Remove all Objects from the Map.
-        '''
-        self._entries = OrderedDict()
-
     def refresh_cache(self):
         if not self._vs_system.is_versioned(self._file):
             return
@@ -811,8 +807,13 @@ class FileHistory(flow.DynamicMap):
             entry_name = 'H_%04d' % index
             self._entries[entry_name] = row
 
+        for child in self._mng.children.values():
+            if isinstance(child, self.mapped_type()):
+                self._configure_child(child)
+
     def ensure_cache_is_updated(self):
-        if self._entries is None:
+        # worked with caches, but we do not need anymore since Versa give History faster
+        if not self._entries:
             self.refresh_cache()
 
     def has_mapped_name(self, name):
@@ -824,17 +825,15 @@ class FileHistory(flow.DynamicMap):
         return self._entries.keys()
 
     def _configure_child(self, child):
-        if not child._id:
-            entry = self._entries[child.name()]
-            child.set_id(entry[0])
-            child.timestamp.set(entry[1])
-            child.owner.set(entry[2])
-            child.message.set(entry[3])
-            child.versions.set(entry[4])
+        entry = self._entries[child.name()]
+        child.set_id(entry[0])
+        child.timestamp.set(entry[1])
+        child.owner.set(entry[2])
+        child.message.set(entry[3])
+        child.versions.set(entry[4])
 
     def get_mapped(self, name):
-        if not self._entries:
-            self.refresh_cache()
+        self.ensure_cache_is_updated()
         return super(FileHistory, self).get_mapped(name)
 
     def _get_mapped_item_type(self, mapped_name):
@@ -866,6 +865,10 @@ class FileHistory(flow.DynamicMap):
         else:
             style['icon'] = 'rvs_ver'
 
+    def rows(self):
+        self.refresh_cache()
+        return super().rows()
+
 
 class HistoryGroup(flow.Object):
     _file = flow.Parent()
@@ -874,9 +877,6 @@ class HistoryGroup(flow.Object):
 
     def columns(self):
         return self.versions.columns()
-
-    def clear_cache(self):
-        self.versions.clear_cache()
 
     def has_mapped_name(self, name):
         return self.versions.has_mapped_name(name)
@@ -1115,6 +1115,8 @@ class PublishWorkAction(VersioningAction):
     _file = flow.Parent()
 
     publish_message = flow.Param('')
+
+    thumbnail = flow.Param("").ui(hidden=True)
     extra_message = flow.Computed(computed_value_type=ExtraMessageValue).ui(
         tooltip="Automatic extra comment from pipe", editor="label", format="markdown",
         label="Extra Comment", icon="message"
@@ -1135,11 +1137,6 @@ class PublishWorkAction(VersioningAction):
 
     def _file_object(self):
         return self._file
-
-    def allow_context(self, context):
-        if not super(PublishWorkAction, self).allow_context(context):
-            return False
-        return self._file_object().is_versioned()
 
     def get_child_relative_oid(self, relation):
         """
@@ -1184,7 +1181,7 @@ class PublishWorkAction(VersioningAction):
         while parent:
             try:
                 can_validate = parent.can_validate_and_why()
-            except NotImplementedError:
+            except (NotImplementedError, AttributeError):
                 can_validate = None
             if can_validate is not None:
                 return can_validate
@@ -1549,10 +1546,10 @@ class PublishAll(smks_flow.SmksAction):
                         result[key] = value
             file.touch()
 
-        # attachments = [self.thumbnail.get()]
-        # self.update_prod_tracker(
-        #     message, attachments if attachments[0] and os.path.isfile(attachments[0]) else []
-        # )
+        attachments = [self.thumbnail.get()]
+        self.update_prod_tracker(
+            message, attachments if attachments[0] and os.path.isfile(attachments[0]) else []
+        )
         return result
 
 
@@ -1736,15 +1733,6 @@ class Versionable(smks_flow.SmksObject):
 
     def can_edit(self):
         return self.root().project().versioning_system().can_edit(self)
-
-    def can_validate_and_why(self):
-        """
-        :return: a tuple (bool, str) which tell if we can validate the work. First value
-        is True if it is possible otherwise False. The second one tell why.
-        For example if a sanity check returns some errors, it can return (False, "The sanity check
-        failed !")
-        """
-        return True, ""
 
     def is_versioned(self):
         try:

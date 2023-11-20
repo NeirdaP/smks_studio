@@ -3583,27 +3583,34 @@ def clean_maya_covid():
 
 
 def take_snapshot(file_path):
-    frame = cmds.currentTime(q=True)
-    path = cmds.playblast(
+    frame = int(cmds.currentTime(q=True))
+
+    if "." in os.path.basename(file_path):
+        file_path = file_path.rsplit(".", 1)[0]
+
+    padding = 4
+
+    snapshot_path = cmds.playblast(
         format="image",
         filename=file_path,
         clearCache=1,
-        startTime=frame, endTime=frame,
+        startTime=frame,
+        endTime=frame,
         viewer=0,
         showOrnaments=0,
         offScreen=True,
-        fp=4,
+        framePadding=padding,
         w=910, h=512,
         percent=100,
         compression="png",
         quality=100
     )
-    basename = os.path.basename(file_path)
-    matcher = re.compile(r"{}.\w+.png".format(basename))
-    for p in os.listdir(os.path.dirname(path)):
-        if matcher.match(p):
-            return os.path.join(os.path.dirname(file_path), p)
-    raise RuntimeError("Cannot find the created blast")
+
+    snapshot_path = snapshot_path.replace('#'*padding, str(frame).zfill(padding))
+
+    if os.path.isfile(snapshot_path):
+        return snapshot_path
+    raise RuntimeError("Cannot find the created blast {}".format(snapshot_path))
 
 
 def check_histories(objects=None):
