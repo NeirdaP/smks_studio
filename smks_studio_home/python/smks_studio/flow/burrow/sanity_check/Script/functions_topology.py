@@ -296,8 +296,17 @@ def meshes_history_fnc(set_list):
     """
     result = []
     obj_in_set = content_list(selected_objects(set_list), mode="transforms")
+
     for obj in obj_in_set:
-        if len(cmds.listHistory(obj)) > 1:
+        counter = 0
+        history_list = cmds.listHistory(obj, interestLevel=2)
+
+        if len(history_list) > 1:
+            for item in history_list:
+                if cmds.nodeType(item) != "shadingEngine":
+                    counter += 1
+
+        if counter > 1:
             result.append(obj)
 
     return make_log({"list of result": result, "valid log": "All meshes history are clean",
