@@ -2,11 +2,12 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import json
 
 from kabaret import flow
-from smks_studio.flow.common.file.json_file import JsonFile
 
 from smks_kabaret.flow import SmksAction
+from smks_studio.flow.common.file.json_file import JsonFile
 from smks_kabaret.flow import indexed_relation
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya import MayaProduct
@@ -291,50 +292,6 @@ class RigTaskTracker(TaskTracker):
         return [rig]
 
 
-class MayaShaderCheck(MayaProduct):
-
-    def display_info(self):
-        import maya.cmds as cmds
-        dict_res = {}
-        for item in cmds.ls(type='shape'):
-            print(item)
-            shading_engine = cmds.listConnections(item, type='shadingEngine')
-            res = cmds.ls(cmds.listConnections(shading_engine, d=False, s=True), materials=True)
-            print(res)
-            dict_res[item] = res
-
-    def build(self, job, worker):
-        """
-        One of the main methods, it is used in the initialisation process/job to build the file.
-        Use worker to notify the progression of your build
-        It's run in a mayapy process so you can use maya.cmds
-        :param LocalJob job: the Job object describing and running the initialisation process
-        :param worker.WorkerSession worker: Kabaret session which host the job
-        """
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
-
-        super(MayaProduct, self).build(job, worker)
-
-        source = self.main_source.get()
-        product_file = self.file.path()
-
-        STEPS = 5
-
-        worker.set_progress(0, STEPS, 'Initializing Scene.')
-        if source:
-            maya_assets_module.open_scene(source.get_direct_read_path(), self.get_maya_settings(),
-                                          worker.message)
-            JSON_path = self.file.path()
-            print("jslfghmqlksdgjqmlkhjsdg")
-            print(self.display_info())
-
-            self.file.do_publish("ssssssss", job.do_validate.get())
-            self.file.touch()
-
-    def _injection_provider(self, slot_name, default_type):
-        return JsonFile
-
-
 class RigTask(AssetProductTask):
     TYPENAME = 'Rig'
     TASK_SHORT_TYPE = "RIG"
@@ -409,7 +366,7 @@ class RigTask(AssetProductTask):
             self.ensure_product_from_work(product, MayaGPUCacheActor)
             self.ensure_product_from_work(product, MayaPosingOutputAlembic)
             self.ensure_product_from_work(product, MayaAdditionalOutputAlembic)
-            self.ensure_product_from_work(product, MayaShaderCheck)
+            self.ensure_product_from_work(product, MayaAnimActorCheck)
 
         if isinstance(product, MayaGPUCacheActor):
             self.ensure_product_from_work(product, MayaGPUActor)
@@ -553,6 +510,46 @@ class MayaLayoutActor(MayaActor):
         utils.export_scene(str(self.file_path()), objects=world_ctrls + meshes,
                            messager=worker.message)
         self._publish_from_job(worker, job)
+
+
+class MayaAnimActorCheck(MayaProduct):
+
+    def display_info(self):
+        import maya.cmds as cmds
+        dict_res = {}
+        for item in cmds.ls(type='shape'):
+            shading_engine = cmds.listConnections(item, type='shadingEngine')
+            res = cmds.ls(cmds.listConnections(shading_engine, d=False, s=True), materials=True)
+            if res:
+                dict_res[item] = res
+        return dict_res
+
+    def build(self, job, worker):
+        """
+        One of the main methods, it is used in the initialisation process/job to build the file.
+        Use worker to notify the progression of your build
+        It's run in a mayapy process so you can use maya.cmds
+        :param LocalJob job: the Job object describing and running the initialisation process
+        :param worker.WorkerSession worker: Kabaret session which host the job
+        """
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
+
+        super(MayaProduct, self).build(job, worker)
+        product_file = self.file.path()
+        source = self.main_source.get()
+
+        worker.set_progress(0, 2, 'Initializing Scene.')
+        if source:
+            maya_assets_module.open_scene(source.get_direct_read_path(), self.get_maya_settings(),
+                                          worker.message)
+            sd = self.display_info()
+            with open(product_file, 'w') as json_file:
+                json.dump(sd, json_file, indent=4)
+            self.file.do_publish("Check Shader", job.do_validate.get())
+            self.file.touch()
+
+    def _injection_provider(self, slot_name, default_type):
+        return JsonFile
 
 
 class MayaAnimActor(MayaActor):

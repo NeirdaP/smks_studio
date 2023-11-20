@@ -4,8 +4,10 @@
 import os
 import shutil
 import tempfile
+import json
 
 from kabaret import flow
+from smks_studio.flow.common.file.json_file import JsonFile
 
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
@@ -14,7 +16,8 @@ from smks_studio.flow.burrow.products.blender.attributes_json import BlenderAttr
 from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 from smks_studio.flow.burrow.products.blender.texturing import BlenderFBXforSubstance
 from smks_studio.flow.burrow.products.images import SendShotToProdTracker, SendAssetToProdTracker
-from smks_studio.flow.burrow.products.images.render import BlenderShadingRenderProduct, RenderProduct
+from smks_studio.flow.burrow.products.images.render import BlenderShadingRenderProduct, \
+    RenderProduct
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.scene_description.blender import (
     BlenderSceneDescription,
@@ -24,6 +27,49 @@ from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
 from smks_studio.flow.burrow.work_files.blender.shading import BlenderShadingWork
 from smks_studio.flow.burrow.work_files.maya.shading import MayaShadingWork
 from smks_studio.flow.common.task.status import TaskTracker
+
+
+class MayaShaderCheck(MayaProduct):
+
+    def display_info(self):
+        import maya.cmds as cmds
+        dict_res = {}
+        for item in cmds.ls(type='shape'):
+            shading_engine = cmds.listConnections(item, type='shadingEngine')
+            res = cmds.ls(cmds.listConnections(shading_engine, d=False, s=True), materials=True)
+            if res:
+                dict_res[item] = res
+        return dict_res
+
+    def build(self, job, worker):
+        """
+        One of the main methods, it is used in the initialisation process/job to build the file.
+        Use worker to notify the progression of your build
+        It's run in a mayapy process so you can use maya.cmds
+        :param LocalJob job: the Job object describing and running the initialisation process
+        :param worker.WorkerSession worker: Kabaret session which host the job
+        """
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
+
+        super(MayaProduct, self).build(job, worker)
+        product_file = self.file.path()
+        source = self.main_source.get()
+
+        worker.set_progress(0, 2, 'Initializing Scene.')
+        if source:
+            maya_assets_module.open_scene(source.get_direct_read_path(), self.get_maya_settings(),
+                                          worker.message)
+            # print("Test Shader")
+            # print(source)
+            sd = self.display_info()
+            with open(product_file, 'w') as json_file:
+                json.dump(sd, json_file, indent=4)
+            # self.file.
+            self.file.do_publish("Build Work", job.do_validate.get())
+            self.file.touch()
+
+    def _injection_provider(self, slot_name, default_type):
+        return JsonFile
 
 
 class ShadingBlenderProduct(BlenderProduct):
@@ -131,7 +177,6 @@ class MayaShadingTask(AssetDispatcherTask):
         ]
 
     def on_validate(self, validated):
-        from smks_studio.flow.burrow.project.asset.rig import MayaShaderCheck
         super(MayaShadingTask, self).on_validate(validated)
         if isinstance(validated, MayaShadingWork):
             self.ensure_product_from_work(validated, MayaRenderActor)
@@ -368,17 +413,19 @@ class MayaDisplayShader(MayaProduct):
 
         job.set_progress(0, 100, "Initialize")
 
-        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager = worker.message)
+        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
 
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
 
         # Remove link between SG and render shader
-        for shadingGroup in cmds.ls(type = 'shadingEngine'):
-            connection = cmds.listConnections(shadingGroup + ".aiSurfaceShader", source = True, plugs = True)
+        for shadingGroup in cmds.ls(type='shadingEngine'):
+            connection = cmds.listConnections(shadingGroup + ".aiSurfaceShader", source=True,
+                                              plugs=True)
             if connection:
                 cmds.disconnectAttr(connection[0], shadingGroup + ".aiSurfaceShader")
-            connection = cmds.listConnections(shadingGroup + ".displacementShader", source = True, plugs = True)
+            connection = cmds.listConnections(shadingGroup + ".displacementShader", source=True,
+                                              plugs=True)
             if connection:
                 cmds.disconnectAttr(connection[0], shadingGroup + ".displacementShader")
 
@@ -392,11 +439,13 @@ class MayaDisplayShader(MayaProduct):
             except AttributeError:
                 message = ""
             if not message:
-                message = "Initialize Product From {}:{}".format(main_source, main_source.get_valid_versions())
+                message = "Initialize Product From {}:{}".format(main_source,
+                                                                 main_source.get_valid_versions())
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
 
         self.update_rig_actors()
+
 
 class MayaBifrostActor(MayaActor):
     SET_SUFFIX = "_bifrost_output"
