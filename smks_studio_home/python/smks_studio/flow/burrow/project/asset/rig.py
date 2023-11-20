@@ -366,7 +366,10 @@ class RigTask(AssetProductTask):
             self.ensure_product_from_work(product, MayaGPUCacheActor)
             self.ensure_product_from_work(product, MayaPosingOutputAlembic)
             self.ensure_product_from_work(product, MayaAdditionalOutputAlembic)
-            self.ensure_product_from_work(product, MayaAnimActorCheck)
+
+        product_anim_actor = self.get_product_of_type(MayaAnimActor)
+        if isinstance(product_anim_actor, MayaAnimActor):
+            self.ensure_product_from_work(product_anim_actor, MayaAnimActorCheck)
 
         if isinstance(product, MayaGPUCacheActor):
             self.ensure_product_from_work(product, MayaGPUActor)
@@ -514,15 +517,29 @@ class MayaLayoutActor(MayaActor):
 
 class MayaAnimActorCheck(MayaProduct):
 
-    def display_info(self):
+    def dict_shader(self, attribut):
         import maya.cmds as cmds
         dict_res = {}
         for item in cmds.ls(type='shape'):
             shading_engine = cmds.listConnections(item, type='shadingEngine')
-            res = cmds.ls(cmds.listConnections(shading_engine, d=False, s=True), materials=True)
-            if res:
-                dict_res[item] = res
+            if shading_engine:
+                shader = f'{shading_engine[0]}.{attribut}'
+                res = cmds.listConnections(shader, source=True)
+                if res:
+                    dict_res[item] = res[0]
         return dict_res
+
+    def compare_dict(self, actor_anim_shaders, shading_shaders):
+        result = []
+        if actor_anim_shaders and shading_shaders:
+            for key in actor_anim_shaders.keys():
+                if key in shading_shaders.keys():
+                    if actor_anim_shaders[key] != shading_shaders[key]:
+                        result.append([key, actor_anim_shaders[key], shading_shaders[key]])
+        if len(result) > 0:
+            return {"Error": result}
+        else:
+            return {"OK": result}
 
     def build(self, job, worker):
         """
@@ -533,20 +550,32 @@ class MayaAnimActorCheck(MayaProduct):
         :param worker.WorkerSession worker: Kabaret session which host the job
         """
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
 
         super(MayaProduct, self).build(job, worker)
         product_file = self.file.path()
         source = self.main_source.get()
+        actor_anim_shaders = {}
+        entity = self.get_task().get_entity()
+        shading_work = entity.get_task_of_type(MayaShadingTask).get_default_work()
+        path_shading_work = shading_work.get_direct_read_path()
+        shading_shaders = {}
 
-        worker.set_progress(0, 2, 'Initializing Scene.')
+        worker.set_progress(0, 2, 'Check Actor Anim Scene.')
         if source:
             maya_assets_module.open_scene(source.get_direct_read_path(), self.get_maya_settings(),
                                           worker.message)
-            sd = self.display_info()
-            with open(product_file, 'w') as json_file:
-                json.dump(sd, json_file, indent=4)
-            self.file.do_publish("Check Shader", job.do_validate.get())
-            self.file.touch()
+            actor_anim_shaders = self.dict_shader("surfaceShader")
+        worker.set_progress(1, 2, 'Check Shading Scene.')
+        if shading_work:
+            maya_assets_module.open_scene(path_shading_work, self.get_maya_settings(),
+                                          worker.message)
+            shading_shaders = self.dict_shader("aiSurfaceShader")
+
+        with open(product_file, 'w') as json_file:
+            json.dump(self.compare_dict(actor_anim_shaders, shading_shaders), json_file, indent=4)
+        self.file.do_publish("Check Done", job.do_validate.get())
+        self.file.touch()
 
     def _injection_provider(self, slot_name, default_type):
         return JsonFile
