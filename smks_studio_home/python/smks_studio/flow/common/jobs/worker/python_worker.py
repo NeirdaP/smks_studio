@@ -5,10 +5,10 @@ if __name__ == '__main__':
     import sys
     import logging
 
-    from smks_studio.utils.python.install_env import install_python_environment
+    from smks_studio.utils.python.install_env import install_standalone_python_environment
 
     logging.debug("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
-    install_python_environment()
+    install_standalone_python_environment(gui=False)
 
     from worker import execute_job
 

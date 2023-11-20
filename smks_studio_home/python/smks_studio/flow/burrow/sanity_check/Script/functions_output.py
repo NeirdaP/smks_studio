@@ -188,12 +188,15 @@ def geometry_meshes_fnc(set_list):
 
 
 def meshes_suffix_fnc(set_list):
-    """Check for any objects that use neither the '_msh' nor the '_grp' suffix.
+    """
+    Check for any objects that use neither the '_msh' nor the '_grp' suffix.
     """
     result = []
     valid_log = "All mesh have good name."
     all_geometry = cmds.ls(geometry=True, long=True)
-    for item in all_geometry:
+    all_obj_in_bake_output = list_set_content(set_list.mandatory_sets, True)
+    utils_elements = intersection(all_geometry, all_obj_in_bake_output)
+    for item in utils_elements:
         if not item.endswith("_grpShape") and not item.endswith("_mshShape"):
             result.append(item)
 

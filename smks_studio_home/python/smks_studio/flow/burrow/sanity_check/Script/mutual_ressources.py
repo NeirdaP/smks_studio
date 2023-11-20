@@ -2,14 +2,16 @@ import enum
 
 try:
     import maya.cmds as cmds
-    import pymel.core as pm
-    import maya.OpenMaya as om
-    import maya.mel as mel
 except ImportError:
-    cmds = pm = om = mel = None
+    cmds = None
+
+
+"""Hold common core intended elements used multiple times in various parts of the program."""
 
 
 class State(enum.Enum):
+    """Define all the possible check states.
+    """
     INIT = ""
     VALID = "Valid"
     BLOCKING = "Blocking"
@@ -19,13 +21,13 @@ class State(enum.Enum):
 
 
 def make_log(result_dict):
-    """
-    Format the log message
-    :param result_dict: list of elements retrieve by the function
-    :return: the state, the message and the list
-    :rtype: SanityCheckResult
+    """Generate a formatted log message.
+
+    :param dict result_dict: List of elements retrieve by the function
+    :return SanityCheckResult: The state, the message and the list
     """
     from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
+
     result_list = result_dict["list of result"]
 
     len_set = len(result_list)
@@ -38,46 +40,53 @@ def make_log(result_dict):
             len=len_set,
             s="s" if len_set > 1 else ""
         )
+
         return SanityCheckResult(result_dict["type of error"], message, result_list)
 
 
 def display_dict(dictionary):
-    """
-    Transform dict in str
+    """Transform dict into str.
+
+    :param dict dictionary: Input dict to transform
     """
     result = ""
+
     for key in dictionary:
         paragraph = ">> " + str(key) + " :\n"
         paragraph = paragraph + display_list(dictionary[key])
         result = result + paragraph + "\n"
+
     return result
 
 
 def display_list(list_of_items):
-    """
-    Transform list in str
+    """Transform list into str.
+
+    :param list list_of_items: Input list to transform
     """
     list_of_items = [str(item) for item in list_of_items]
+
     return " - " + "\n - ".join(list_of_items)
 
 
 def list_camera():
-    """
-    List all camera
+    """List all cameras.
     """
     result = []
     cameras = cmds.ls(type="camera")
+
     for cam in cameras:
         result.append(cam[:-5])
+
     return result
 
 
 def list_root():
-    """
-    List all root group (group without parent) except camera
+    """List all root groups (groups without parents) except cameras.
     """
     result = []
     cameras = list_camera()
+
     for items in cmds.ls(type='transform'):
         if cmds.listRelatives(items, parent=True) is None and items not in cameras:
             result.append(items)
@@ -86,40 +95,49 @@ def list_root():
 
 
 def is_a_mesh(name):
-    """
-    Check if name corresponding to a mesh
+    """Check if the given name is of type 'mesh'.
     """
     return len(cmds.ls(name, type="mesh")) > 0
 
 
 def list_all_no_end_with_suffix(name_list, suffix):
-    """
-    Check if each element of the list is a rendering mesh (is mesh and ends with "_msh")
-    :return List: a list of all wrong element
+    """Check if each element of the given list ends with the given suffix.
+
+    :param list name_list: List of all elements to check
+    :param str suffix: The given suffix that will be used a condition
+    :return list: A list that contains all the elements that doesn't conform
     """
     result = []
+
     for name in name_list:
         if is_a_mesh(name) and name.endswith(suffix):
             result.append(name)
+
     return result
 
 
 def diff(list1, list2):
-    """
-    Return list of all elements are neither in list1 nor in list2
+    """Get all elements that are neither in list1 nor in list2.
+
+    :param list list1: First list to compare against
+    :param list list2: Second list to compare against
     """
     return [i for i in list1 + list2 if i not in list1 or i not in list2]
 
 
 def that_is_only_in_list1(list1, list2):
-    """
-    Return list of all elements are in list 1 but not in list2
+    """Get all elements that are contained in list 1 but not in list2.
+
+    :param list List1: First list to compare against
+    :param list List2: Second list to compare against
     """
     return [i for i in list1 if i not in list2]
 
 
 def intersection(list1, list2):
-    """
-    Return list of all elements are list1 and in list2
+    """Get all elements that are contained in list1 and in list2.
+
+    :param list List1: First list to compare against
+    :param list List2: Second list to compare against
     """
     return [i for i in list1 if i in list2]

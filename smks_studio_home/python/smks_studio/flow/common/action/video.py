@@ -102,7 +102,7 @@ class PDPlayer(_Player):
     LABEL = EDITOR_NAME
 
     EXES = (
-        r'I:/bin/Pdplayer/pdplayer.exe',
+        r'R:\third_party\Pdplayer\pdplayer.exe',
     )
 
 
@@ -335,6 +335,9 @@ class AddExportPresetConnectAction(flow.ConnectAction):
 
 
 class ConversionPresets(flow.Map):
+
+    ICON = "sequence"
+
     add_preset = flow.Child(AddExportPresetAction)
     _add_preset = flow.Child(AddExportPresetConnectAction)
 
@@ -373,7 +376,7 @@ class ConvertVideo(object):
 
     @classmethod
     def executable(cls):
-        return r"I:\bin\ffmpeg\current\bin\ffmpeg.exe"
+        return r"R:\third_party\ffmpeg\current\bin\ffmpeg.exe"
 
     @classmethod
     def is_valid_video(cls, file):

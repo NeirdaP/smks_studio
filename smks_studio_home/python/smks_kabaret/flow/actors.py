@@ -8,6 +8,7 @@ import logging
 import os
 import sys
 import threading
+import redis
 import time
 
 from kabaret import flow
@@ -17,11 +18,14 @@ from kabaret.app.actors.flow.actor import ProjectRoot
 from kabaret.app.actors.flow.generic_home_flow import AbstractHomeRoot
 from kabaret.app.actors.flow.generic_home_flow import ProjectsMap, CreateProjectAction, \
     ProjectStatusChoiceValue
+from kabaret.app.actors.cluster import ClusterCmds
+
 from kabaret.app.actors.flow.utils import import_object
 from kabaret.flow import MemoryValueStore
 from kabaret.flow.object import Root
 from kabaret.flow_button_pages import button_home
 from kabaret.flow_button_pages.button_home import HomeSettings
+from kabaret.app.actors.cluster import Connect
 from six import text_type as unicode
 
 from .user import Users, User
@@ -37,7 +41,6 @@ class SmksFlowCmds(FlowCmds):
 
     ```python
     global_settings = self.root().session().cmds.Flow.get_global_settings()
-    maya_license_info = global_settings.get("maya_license_info")
     ```
 
     While the commands are planned for working in separated front and back, the
@@ -208,7 +211,7 @@ class Run_Action(Cmd):
 
     ANALYTICS_DATA = None  # type: dict[str, dict[str, int|dict]]
     ANALYTICS_DATA_FILE = None
-    ANALYTICS_FOLDER = r"P:\SYSTEM\NEW_K_Analytics"
+    ANALYTICS_FOLDER = r""  # TODO: put a new folder for analytics
 
     @classmethod
     def init_analytics(cls):
@@ -226,6 +229,8 @@ class Run_Action(Cmd):
         """
         save analytics data to store the data collect
         """
+        if not cls.ANALYTICS_FOLDER:
+            return
         if not os.path.isdir(cls.ANALYTICS_FOLDER):
             os.makedirs(cls.ANALYTICS_FOLDER)
         if cls.ANALYTICS_DATA_FILE:
@@ -862,7 +867,6 @@ class FlowSettings(flow.Object):
     """
     Cross-projects settings, when fetching settings with FlowSettings.as_dict,
     you can find:
-     * maya_license_info: the maya licence info of the current session
      * project_folder_template: path of the project folder template we can be used
      to initialize a project
     """
@@ -870,16 +874,13 @@ class FlowSettings(flow.Object):
     _maya_licenses = flow.HashParam()
     _licenses_sheet_last_update = flow.Param(0)
 
-    maya_licenses_sheet = flow.Param(r"P:\SYSTEM\MayaLicWorkstation.csv")
-    project_folder_template = flow.Param(r"I:\PIPE\[KABARET_PROJECT_TEMPLATE]")
+    project_folder_template = flow.Param(r"L:\[KABARET_PROJECT_TEMPLATE]")
 
     def __init__(self, parent, name):
         super(FlowSettings, self).__init__(parent, name)
-        self.refresh_licenses_credentials()
 
     def as_dict(self):
         return dict(
-            maya_license_info=self.get_maya_license_info(),
             project_folder_template=self.project_folder_template.get()
         )
 
@@ -893,29 +894,13 @@ class FlowSettings(flow.Object):
         import csv
 
         from smks_studio.utils.file import file_modification_date
-
-        licenses_path = self.maya_licenses_sheet.get()
-        if licenses_path and os.path.isfile(licenses_path):
-            modif_date = file_modification_date(licenses_path)
-            if modif_date <= self._licenses_sheet_last_update.get():
-                return
-            self._licenses_sheet_last_update.set(time.time())
-            with open(licenses_path, 'r') as csvfile:
-                csv_reader = csv.reader(csvfile, delimiter=':')
-                for row in csv_reader:
-                    self._maya_licenses.set_key(row[0].lower(), row[1:])
-            logging.getLogger('kabaret.smks_studio.sequence').debug(
-                "CSV imported from %r" % licenses_path)
+        logging.getLogger("kabaret.smks_studio.actors").debug("refresh_licenses_credentials() is deprecated")
 
     def get_maya_license_info(self):
         """
         get the current session credential for Maya
         """
-        hostname = os.getenv("HOSTNAME") or os.getenv("COMPUTERNAME")
-        try:
-            return self._maya_licenses.get_key(hostname.lower())
-        except (ValueError, KeyError):
-            return ""
+        return ""
 
 
 class SettingsRoot(Root):
@@ -929,6 +914,46 @@ class SettingsRoot(Root):
         ui['editable'] = current_user.type.get() >= UserType.LEAD_ARTIST
         if self.use_custom_page:
             ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
+
+@ClusterCmds.cmd
+class SmksConnect(Connect):
+
+    def _decode(self, host, port, cluster_name, db_index, username=None, password=None):
+        super()._decode(host, port, cluster_name, db_index, password)
+        self.username = username
+
+    def _execute(self):
+        actor = self.actor()
+        actor.log('Connecting to %s port:%r, index:%r' %
+                  (self.host, self.port, self.db_index))
+
+        actor.host = self.host
+        actor.port = self.port
+        actor.db_index = self.db_index
+        actor.password = self.password
+
+        # We add those to environment so that subprocesses' session can use connect_from_env():
+        os.environ.update(dict(
+            KABARET_HOST=self.host,
+            KABARET_PORT=self.port,
+            KABARET_CLUSTER_NAME=self.cluster_name,
+            KABARET_DB=self.db_index,
+            KABARET_USERNAME=self.username or "",
+            KABARET_PASS=self.password or "",
+        ))
+
+        # NOTE: decode_responses is needed with python 3 who wont accept bytes as string.
+        actor.set_db(
+            redis.StrictRedis(
+                host=self.host,
+                port=self.port,
+                db=self.db_index,
+                username=self.username,
+                password=self.password,
+                decode_responses=True,
+            ),
+            self.cluster_name
+        )
 
 
 class SmksFlow(Flow):
