@@ -315,7 +315,7 @@ class Sequence(Entity):
         return self.task_types
 
     def files_prefix(self):
-        return "{}_{}".format(self.root().project().name(), self.name())
+        return "{}_{}_{}".format(self.root().project().name(), self.get_film().name(), self.name())
 
     def get_sequence_shots(self, get_sorted=True):
         shots = self.shots.mapped_items()
