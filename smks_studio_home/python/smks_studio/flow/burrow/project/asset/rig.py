@@ -325,7 +325,8 @@ class RigTask(AssetProductTask):
                 MayaGPUActor,
                 MayaGPUCacheActor,
                 MayaPosingOutputAlembic,
-                MayaAdditionalOutputAlembic]
+                MayaAdditionalOutputAlembic,
+                MayaAnimActorCheck]
 
     def get_default_product_type(self):
         return None
@@ -516,6 +517,7 @@ class MayaLayoutActor(MayaActor):
 
 
 class MayaAnimActorCheck(MayaProduct):
+    TYPENAME = "ActorAnimCheck"
 
     def dict_shader(self, attribut):
         import maya.cmds as cmds
