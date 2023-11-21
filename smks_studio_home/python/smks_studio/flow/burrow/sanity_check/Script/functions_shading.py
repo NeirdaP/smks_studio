@@ -24,14 +24,23 @@ def viewport_shaders(set_list):
     list_items = []
 
     for shape in meshes:
+        # don't test intermediate shapes
+        if cmds.getAttr(shape+'.intermediateObject'):
+            continue
+
         shading_engine = cmds.listConnections(shape, type='shadingEngine')
+
+        if not shading_engine:
+            continue
+
         shader = cmds.listConnections(shading_engine[0] + '.surfaceShader', s=True)
+
         if not shader:
-            list_items.append(shading_engine[0])
+            if shading_engine[0] not in list_items:
+                list_items.append(shading_engine[0])
             continue
-        if not cmds.nodeType(shader).startswith("ai"):
-            continue
-        if shading_engine not in list_items:
+
+        if cmds.nodeType(shader).startswith("ai") and shading_engine[0] not in list_items:
             list_items.append(shading_engine[0])
 
     if not list_items:
