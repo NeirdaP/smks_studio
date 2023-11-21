@@ -292,9 +292,19 @@ class ReadItem(QtWidgets.QTreeWidgetItem):
         folder = os.path.basename(os.path.dirname(path))
         leaf = os.path.basename(path)
 
-        base, v = folder.rsplit('.', 1)
+        base_folder, v = folder.rsplit('.', 1)
+        leaf_split = leaf.split('.', 1)
+
         for name in sorted(os.listdir(root)):
-            if base + "." + version == name:
+
+            if base_folder + "." + version == name:
+
+                # check if filename contains the version (ex 'CLSH_SEQ001_SH0010_LGT.V030_RGB_Utilities.####.exr')
+                leaf_has_version = (leaf_split[1][0:4] == v[-4:])
+                if leaf_has_version:
+                    leaf_split[1] = version[-4:] + leaf_split[1][4:]
+                    leaf = '.'.join(leaf_split)  # update leaf with new version number
+
                 return root + '/' + name + '/' + leaf
 
     def set_path(self, path):
