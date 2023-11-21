@@ -5,6 +5,7 @@ from smks_studio.flow.burrow.project.asset import ActorizationTask
 from smks_studio.flow.burrow.project.set.set_dress import SetDressTask
 from smks_studio.flow.burrow.project.set.lighting import MayaPreLightingSetTask
 from smks_studio.flow.burrow.project.shot import MayaPreLightingTask, MayaLightingTask
+from smks_studio.flow.burrow.project.shot.lighting import MayaSetLightingTask
 from smks_studio.flow.common.task.tasks import Tasks
 from smks_studio.flow.common.entity import Entity, EntityWithMontage
 from smks_studio.flow.common.task.tasks import AddTask
@@ -15,7 +16,7 @@ class SetTasks(Tasks):
     TASK_COLORS = {
         SetDressTask.TYPENAME: (142, 155, 69, 255),
         MayaPreLightingTask.TYPENAME: (91, 69, 155, 255),
-        MayaLightingTask.TYPENAME: (155, 69, 154, 255),
+        MayaSetLightingTask.TYPENAME: (155, 69, 154, 255),
         ActorizationTask.TYPENAME: (78, 78, 78, 255)
     }
 
@@ -41,12 +42,13 @@ class Set(EntityWithMontage):
     TASKS_ORDER = {
         SetDressTask: 50,
         MayaPreLightingSetTask: 55,
-        MayaLightingTask: 60,
+        MayaSetLightingTask: 60,
         ActorizationTask: 70
     }
 
     casting = flow.Child(SetCasting).ui(show_filter=True)
     tasks = flow.Child(SetTasks).ui(inline_view=True, expanded=True, default_height=100)
+    _film = flow.Parent(2)
 
     def __init__(self, parent, name):
         super(Set, self).__init__(parent, name)
@@ -55,7 +57,7 @@ class Set(EntityWithMontage):
         self.task_types = {
             "SetDress": SetDressTask,
             "PreLighting": MayaPreLightingSetTask,
-            "Lighting": self.root().project().settings.get_lighting_task_type(),
+            "Lighting": MayaSetLightingTask,
         }
 
         # Create SetDress task by default
@@ -64,6 +66,9 @@ class Set(EntityWithMontage):
 
     def get_casting(self):
         return self.casting
+
+    def get_film(self):
+        return self._film
 
     def get_task_order(self, task):
         return self.TASKS_ORDER.get(task.__class__, 50) + (
