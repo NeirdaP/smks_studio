@@ -456,7 +456,6 @@ class BaseMayaAnimWork(MayaWork):
 
             self.file.dependencies.lock.set(True)
             self.post_configure_scene(worker, True)
-            logger.info('Update Ended')
 
     def get_casting_info(self, base_casting=None):
         return self._shot.get_casting_info(base_casting)
@@ -687,7 +686,6 @@ class BaseMayaAnimWork(MayaWork):
             camera_parent = camera_parent[0]
 
         if not self._shot.is_sequence():  # If Anim Shot and not cam per shot
-            self.load_shot_sounds()
             sequence_cam = self._shot.get_settings().global_settings.use_one_cam_per_sequence.get()
             if not sequence_cam:
                 self.load_shot_camera(self._shot, camera_parent, worker.message)

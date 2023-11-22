@@ -20,11 +20,11 @@ class AvailableJsonChoice(SmksChoiceValue):
 
 
 class AvailableAovs(AvailableJsonChoice):
-    ICON = "renderman"
+    ICON = "arnold"
 
 
 class AvailableRenderSettings(AvailableJsonChoice):
-    ICON = "renderman"
+    ICON = "arnold"
 
 
 class ImportFromJson(SmksAction):

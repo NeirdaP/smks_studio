@@ -76,7 +76,7 @@ class KitsuService(KabaretSession):
     def connect_to_kitsu(self):
         args = self.parse_command_line_args(sys.argv[1:])
 
-        self.cmds.Cluster.connect(*args[1:6])
+        self.cmds.Cluster.smksconnect(*args[1:6])
 
         kitsu_url = "https://supamonks.cg-wire.com"
         gazu.set_host("{}/api".format(kitsu_url))
