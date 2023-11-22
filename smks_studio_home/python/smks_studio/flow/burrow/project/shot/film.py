@@ -345,16 +345,6 @@ class Film(SmksObject, FolderMixin):
                 ))
                 last_end = clip["last"]
 
-        adapters.write_to_file(
-            timeline,
-            r"E:\system\profiles\firegreen\Desktop\tmp\resolve\{}.aaf".format(self.name()),
-            use_empty_mob_ids=True
-        )
-        adapters.write_to_file(
-            timeline,
-            r"E:\system\profiles\firegreen\Desktop\tmp\resolve\{}.fcpxml".format(self.name())
-        )
-
 
 class FilmTypeChoice(flow.values.ChoiceValue):
     DEFAULT = "Normal"

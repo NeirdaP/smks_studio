@@ -32,7 +32,12 @@ _TICK_TIMER = None
 
 
 class NukeMessageBoxLogger(MessageBoxLogger):
-    pass
+
+    def message_box(self, msg, info_level, namespace, details=''):
+        if "progress:" in msg:
+            return
+        return super().message_box(msg, info_level, namespace, details)
+
 
 class FlowObjectPanel(QtWidgets.QWidget, ViewMixin):
     '''
