@@ -182,3 +182,23 @@ def posing_output_fnc(set_list):
     else:
         error_message = "No posing output found."
         return SanityCheckResult(State.ERROR, error_message, [])
+
+
+def compound_group_fnc(set_list):
+    """
+    Check, for compound asset, modeling_compound_grp doesn't be in mod_output
+    """
+    valid_result = SanityCheckResult(State.VALID, "The modeling_compound_grp set is ok.", [])
+    if set_list.is_compound_asset:
+        output_content = get_set_output_content(set_list)
+        if output_content.state == State.ERROR:
+            return output_content
+        else:
+            child = cmds.listConnections(set_list.mandatory_sets)
+            if set_list.group_name in child:
+                message = "The modeling_compound_grp set is in set output."
+                return SanityCheckResult(State.WARNING, message, [])
+            else:
+                return valid_result
+    else:
+        return valid_result
