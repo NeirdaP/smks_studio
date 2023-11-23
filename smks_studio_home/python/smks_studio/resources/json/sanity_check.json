@@ -385,6 +385,20 @@
       "set_name": "",
       "mandatory": true,
       "initial_state": true
+    },
+    {
+      "name": "Compound Group",
+      "tasks": ["Mod"],
+      "category": "Nomenclature",
+      "parent": "Sets Output Content",
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.compound_group_fnc",
+        "fix":""
+      },
+      "description": "Check, for compound asset, modeling_compound_grp doesn't be in mod_output",
+      "set_name": "",
+      "mandatory": true,
+      "initial_state": true
     }
   ],
   "category": [
