@@ -264,7 +264,6 @@ class Sequence(Entity):
 
     with flow.group("Pipe Stuff"):
         make_maya_cameras = flow.Child(MakeMayaCamerasJobs)
-        sequence_camera = SmksConnection(CameraAsset)
 
     def __init__(self, parent, name):
         super(Sequence, self).__init__(parent, name)
@@ -274,11 +273,6 @@ class Sequence(Entity):
             "Lighting": lighting_task_type,
             "Compositing": CompTask
         }
-
-    def get_sequence_camera(self):
-        if not self.sequence_camera.get():
-            self.sequence_camera.set(self.root().project().assets.get_default_cam())
-        return self.sequence_camera.get()
 
     def get_task_order(self, task):
         return Shot.TASKS_ORDER.get(task.__class__, 50) + (1 if 'confo' in task.name().lower() else 0)
