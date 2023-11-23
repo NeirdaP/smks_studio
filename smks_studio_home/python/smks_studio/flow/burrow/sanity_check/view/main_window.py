@@ -30,7 +30,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
     TOOL_NAME = "Sanity Check"
     check_ended = QtCore.Signal()
 
-    def __init__(self, sanity_check_model, parent=None):
+    def __init__(self, sanity_check_model, validate=False, parent=None):
         """Main frame of the sanity check's GUI that act like the controller for view stuff.
 
         :param sanity_check_model: Model that contain all the information about
@@ -42,6 +42,10 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         super().__init__(parent=parent)
 
         self.sanity_check_model = sanity_check_model
+        self.validate = validate
+        task_name = self.sanity_check_model.set_list.task_name
+        if task_name != "Rig" and task_name != "Mod" and task_name != "Shading":
+            self.validate = False
 
         self.long_operation = None
         self.progress_dialog = None
@@ -201,7 +205,22 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                 self.check_action(self.check_view.tree.get_check_object(check))
                 self.progression(index)
 
+        if self.validate:
+            self.delete_all_set()
         self.update_checked_category_view()
+
+    def delete_all_set(self):
+        """
+        Delete all set included in SANITY_CHECK set
+        """
+        if len(cmds.ls("SANITY_CHECK")) > 0:
+            attribute = f'{self.sanity_check_model.set_list.root_set_name}.dnSetMembers'
+            members = cmds.listConnections(attribute, s=True)
+            if members:
+                for member in members:
+                    cmds.delete(member)
+            else:
+                cmds.delete(self.sanity_check_model.set_list.root_set_name)
 
     def check_action(self, check_object):
         self.refresh_name(check_object.get_name())
