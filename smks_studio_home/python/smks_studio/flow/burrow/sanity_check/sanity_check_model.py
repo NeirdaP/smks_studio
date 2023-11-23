@@ -309,7 +309,7 @@ class SanityCheck:
 
             return
 
-        if self.set_name != "":
+        if len(self.result.found_items) > 0 and self.set_name != "":
             try:
                 set_list.add_a_set(self.set_name, self.result.found_items)
             except Exception as e:
@@ -395,7 +395,7 @@ class SetList:
                 if pm.getAttr(attr):
                     list_error.append(item)
             list_to_save = that_is_only_in_list1(elem_list, list_error)
-            if len(list_to_save)>0:
+            if len(list_to_save) > 0:
                 cmds.sets(list_to_save, name=name)
                 pm.sets(self.root_set_name, add=name)
 
