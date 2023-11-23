@@ -361,6 +361,10 @@ class SetList:
         if len(work.get_entity().casting) > 0:
             self.is_compound_asset = True
 
+        self.group_name = None
+        if self.task_name == "Mod":
+            self.group_name = work.group_name
+
     def is_already_exist(self, name):
         """Check if a set is contained the root selection set.
 
@@ -413,7 +417,7 @@ class SanityCheckResult:
     def __init__(self, state, message, found_items):
         """Generate all the result data at checks launch.
 
-        :param bool state: The status of a launched check
+        :param State state: The status of a launched check
         :param str message: Message of a launched check
         :param list found_items: List of all the problematic items found at launch
         """
