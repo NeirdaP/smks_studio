@@ -391,6 +391,18 @@ class MayaUSD(MayaProduct):
         return None
 
 
+class MayaSmoothedUSD(MayaUSD):
+
+    def pre_configure_scene(self, job, worker):
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
+        for obj in self.get_export_content():
+            try:
+                maya_utils.cmds.polySmooth(obj)
+            except RuntimeError as e:
+                logger = logging.getLogger("kabaret.smks_studio")
+                logger.debug("Smoothing failed on {}, skipping".format(obj))
+
+
 class MayaActor(MayaProduct):
 
     def pre_make_product(self):
