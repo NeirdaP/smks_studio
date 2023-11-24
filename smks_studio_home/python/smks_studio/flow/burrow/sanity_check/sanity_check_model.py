@@ -413,7 +413,7 @@ class SanityCheckResult:
     def __init__(self, state, message, found_items):
         """Generate all the result data at checks launch.
 
-        :param bool state: The status of a launched check
+        :param State state: The status of a launched check
         :param str message: Message of a launched check
         :param list found_items: List of all the problematic items found at launch
         """
