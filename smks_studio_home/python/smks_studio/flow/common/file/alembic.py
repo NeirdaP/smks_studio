@@ -69,5 +69,5 @@ class USDFile(File):
     ICON = "usd"
 
     def path_extension(self):
-        return "usd"
+        return "usdc"
 

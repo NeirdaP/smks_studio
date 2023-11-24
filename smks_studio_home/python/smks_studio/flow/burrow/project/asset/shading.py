@@ -141,7 +141,7 @@ class MayaShadingTask(AssetDispatcherTask):
             self.ensure_product_from_work(validated, MayaRenderActor)
             self.ensure_product_from_work(validated, MayaBifrostActor)
             self.ensure_product_from_work(validated, MayaDisplayShader)
-            self.ensure_product_from_work(validated, MayaUSD)
+            self.ensure_product_from_work(validated, MayaShadingUSD)
 
 
 class BlenderShadingTask(AssetDispatcherTask):
