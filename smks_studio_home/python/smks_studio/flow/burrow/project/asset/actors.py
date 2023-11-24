@@ -17,7 +17,10 @@ from smks_studio.flow.burrow.products.images import TexturesFolder
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
 from smks_studio.flow.burrow.project.asset.asset_task import AssetInputs
+from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+
 from smks_studio.flow.common.file.file import File
+from smks_studio.flow.common.file.json_file import JsonFile
 from smks_studio.flow.common.jobs.local_job import (
     PythonLocalJob, RunJobAction, SingleRunningJobs, ShowWarning, ShowFormattedLog
 )
@@ -708,6 +711,7 @@ class MayaAssemblyActor(MayaActor):
     def build(self, job, worker):
         import maya.cmds as cmds
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+
         from .rig import MayaAlembicBaked
 
         super(MayaProduct, self).build(job, worker)
@@ -735,6 +739,59 @@ class MayaAssemblyActor(MayaActor):
                               newRepLabel='GPU')
 
         self.save_and_publish(worker, job)
+
+
+class ActorsJson(JsonFile):
+    """
+    Json file designed to be a child of a work
+    References in the json all the actors found in the inputs of the task,
+    with some info on their current version, type, and namespace
+    """
+    _work = flow.Parent()
+
+    def build(self):
+        import json
+        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
+
+        self.add_to_versioning()
+
+        actors_dict = {}
+        for task_input in self._work.get_task().inputs.mapped_items():
+            if isinstance(task_input, AssetActorInput):
+                actor_dict = self.get_dict_from_actor_input(actor_input=task_input)
+                actors_dict[task_input.name()] = actor_dict
+
+                if type(task_input) is SetActorInput:
+                    set_actors_dict = {}
+                    set_actors = task_input.actors.mapped_items()
+
+                    for set_actor in set_actors:
+                        set_actors_dict[set_actor.name()] = self.get_dict_from_actor_input(set_actor)
+
+                    actor_dict["actors"] = set_actors_dict
+
+        with open(self.path(), 'w') as json_file:
+            json.dump(actors_dict, json_file, indent=4)
+
+        work_version = self._work.get_valid_versions()[-1]
+
+        self.do_publish("Work: {}".format(work_version), also_validate=True, trigger_on_validate=False)
+
+    def get_dict_from_actor_input(self, actor_input):
+        version = actor_input.version.get()
+        actor_type = actor_input.actor.get()
+        if not version or not actor_type:
+            return
+        if version == "VALID":
+            actor = actor_input.actor.get_actor()
+            concrete_version = actor.get_valid_versions()[-1]
+            version = "{} ({})".format(version, concrete_version)
+
+        actor_dict = {
+            "type": actor_type,
+            "version": version
+        }
+        return actor_dict
 
 
 class SceneDescriptionActor(SceneDescriptionJson):
