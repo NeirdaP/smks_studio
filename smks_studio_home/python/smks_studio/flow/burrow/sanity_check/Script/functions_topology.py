@@ -316,3 +316,63 @@ def meshes_history_fnc(set_list):
 
     return make_log({"list of result": result, "valid log": "All meshes history are clean",
                      "type of error": State.WARNING})
+
+
+@decorator
+def number_of_uv_sets_fnc(set_list):
+    """
+    Check each mesh has only one UV set.
+    """
+    mesh_with_more_than_one_uv_list = []
+    obj_in_set = content_list(selected_objects(set_list))
+
+    for shape in obj_in_set:
+        indices = cmds.polyUVSet(shape, query=True, allUVSetsIndices=True)
+        if len(indices) != 1:
+            mesh_with_more_than_one_uv_list.append(shape)
+
+    message = "All the meshes present in the set output have only one UV."
+    return {
+        "list of result": mesh_with_more_than_one_uv_list,
+        "valid log": message,
+        "type of error": State.WARNING
+    }
+
+
+def name_of_uv_sets_fnc(set_list):
+    """
+    Check each mesh has only one UV set named map1.
+    """
+    mesh_with_more_than_one_uv_list = []
+    obj_in_set = content_list(selected_objects(set_list))
+
+    if number_of_uv_sets_fnc(set_list).state != State.VALID:
+        return SanityCheckResult(State.ERROR, "Some mesh have more than one UV Set.", [])
+
+    for shape in obj_in_set:
+        indices = cmds.polyUVSet(shape, query=True, allUVSetsIndices=True)
+        if len(indices) == 1:
+            name = cmds.getAttr(shape + ".uvSet[0].uvSetName")
+            if name != "map1":
+                mesh_with_more_than_one_uv_list.append(shape)
+
+    len_set = len(mesh_with_more_than_one_uv_list)
+    if len_set == 0:
+        message = "All the meshes present in the set output have an UV set named map1."
+        return SanityCheckResult(State.VALID, message, [])
+    else:
+        message = "There {is_are} {len} problematic element{s} :".format(
+            is_are="are" if len_set > 1 else "is",
+            len=len_set,
+            s="s" if len_set > 1 else ""
+        )
+        return SanityCheckResult(State.WARNING, message, mesh_with_more_than_one_uv_list)
+
+
+def fix_name_of_uv_sets(result):
+    """
+    Check each mesh has only one UV set named map1.
+    """
+    for obj in result.found_items:
+        name = cmds.getAttr(obj + ".uvSet[0].uvSetName")
+        cmds.polyUVSet(rename=True, newUVSet='map1', uvSet=name)
