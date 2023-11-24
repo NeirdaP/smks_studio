@@ -197,8 +197,13 @@ def compound_group_fnc(set_list):
             child = cmds.listConnections(set_list.mandatory_sets)
             if set_list.group_name in child:
                 message = "The modeling_compound_grp set is in set output."
-                return SanityCheckResult(State.WARNING, message, [])
+                result = [set_list.group_name, set_list.mandatory_sets[0]]
+                return SanityCheckResult(State.WARNING, message, result)
             else:
                 return valid_result
     else:
         return valid_result
+
+
+def fix_compound_group(result):
+    cmds.sets(result.found_items[0], rm=result.found_items[1])

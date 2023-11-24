@@ -393,7 +393,7 @@
       "parent": "Sets Output Content",
       "functions": {
         "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.compound_group_fnc",
-        "fix":""
+        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.fix_compound_group"
       },
       "description": "Check, for compound asset, modeling_compound_grp doesn't be in mod_output",
       "set_name": "",
