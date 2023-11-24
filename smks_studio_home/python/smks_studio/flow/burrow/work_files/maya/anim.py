@@ -433,7 +433,16 @@ class BaseMayaAnimWork(MayaWork):
         return settings
 
     def pre_build_work(self):
+        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
+
         self._task.inputs.update_from_casting()
+        for i in self.get_task().inputs.mapped_items():
+            if isinstance(i, AssetActorInput):
+                i.actor.set_actor_type(MayaAnimActor)
+            if isinstance(i, SetActorInput):
+                for j in i.actors.mapped_items():
+                    j.actor.set_actor_type(MayaAnimActor)
+
         if self._shot.get_settings().global_settings.use_one_cam_per_sequence.get():
             cam = self.root().project().assets.get_default_cam()
             input = self._task.inputs.add_input_from_asset(cam)
@@ -498,7 +507,6 @@ class BaseMayaAnimWork(MayaWork):
 
             self.file.dependencies.lock.set(True)
             self.post_configure_scene(worker, True)
-            logger.info('Update Ended')
 
     def get_casting_info(self, base_casting=None):
         return self._shot.get_casting_info(base_casting)
@@ -729,7 +737,6 @@ class BaseMayaAnimWork(MayaWork):
             camera_parent = camera_parent[0]
 
         if not self._shot.is_sequence():  # If Anim Shot and not cam per shot
-            self.load_shot_sounds()
             sequence_cam = self._shot.get_settings().global_settings.use_one_cam_per_sequence.get()
             if not sequence_cam:
                 self.load_shot_camera(self._shot, camera_parent, worker.message)
