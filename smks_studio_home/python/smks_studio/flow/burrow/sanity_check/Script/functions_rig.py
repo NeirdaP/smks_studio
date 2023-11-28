@@ -73,7 +73,11 @@ def controllers_containment_fnc(set_list):
 
 def fix_controllers_containment(result):
     if result.state == State.BLOCKING:
-        cmds.sets(result.found_items, n="all_anim_set")
+        name = "all_anim_set"
+        if len(cmds.ls(name)) > 0:
+            pm.sets(name, include=result.found_items)
+        else:
+            cmds.sets(result.found_items, n=name)
     else:
         cmds.delete(result.found_items)
 
