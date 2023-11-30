@@ -306,7 +306,6 @@ class SanityCheck:
             traceback.print_exc()
             self.result.message = "Error when executing {}: {}".format(self.name, e)
             self.result.state = State.ERROR
-
             return
 
         if self.set_name != "":
@@ -321,7 +320,11 @@ class SanityCheck:
 
         :param SetList set_list: Useful to get mandatory set
         """
-        self.launch_function("fix", self.result)
+        try:
+            self.launch_function("fix", self.result)
+        except Exception as e:
+            import maya.cmds as cmds
+            cmds.ScriptEditor()
         set_list.remove_a_set(self.set_name)
         self.result = SanityCheckResult(State.FIX, self.name + " has been fixed!", [])
         self.run_function(set_list)
