@@ -395,12 +395,22 @@ class MayaSmoothedUSD(MayaUSD):
 
     def pre_configure_scene(self, job, worker):
         import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
-        for obj in self.get_export_content():
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
+        for obj in maya_utils.filter_objects(self.get_export_content(), all_descendants=True):
+            print("IIIIIIIIIIIII")
+            print(obj)
             try:
-                maya_utils.cmds.polySmooth(obj)
-            except RuntimeError as e:
-                logger = logging.getLogger("kabaret.smks_studio")
-                logger.debug("Smoothing failed on {}, skipping".format(obj))
+                divisions = maya_utils.cmds.getAttr("{}.{}".format(obj, MayaModAlembic.SMOOTH_ATTR))
+            except ValueError as e:
+                print("AAAAAAAAAAAAAAA")
+                print(e)
+                continue
+            else:
+                try:
+                    maya_utils.cmds.polySmooth(obj, divisions=divisions)
+                except RuntimeError as e:
+                    logger = logging.getLogger("kabaret.smks_studio")
+                    logger.debug("Smoothing failed on {}, skipping".format(obj))
 
 
 class MayaActor(MayaProduct):
