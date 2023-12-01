@@ -302,18 +302,13 @@ class SanityCheck:
         try:
             self.launch_function("default", set_list)
         except Exception as e:
-            import traceback
-            traceback.print_exc()
-            self.result.message = "Error when executing {}: {}".format(self.name, e)
-            self.result.state = State.ERROR
-            return
-
-        if self.set_name != "":
-            try:
-                set_list.add_a_set(self.set_name, self.result.found_items)
-            except Exception as e:
-                # TODO: Do not use directly logging to log, use logging.getLogger
-                logging.warning("Cannot add new set: {}".format(e))
+            raise e
+        else:
+            if self.set_name != "":
+                try:
+                    set_list.add_a_set(self.set_name, self.result.found_items)
+                except Exception as e:
+                    raise e
 
     def run_fix_function(self, set_list):
         """Run the 'fix' function and do additional treatments.
@@ -323,11 +318,14 @@ class SanityCheck:
         try:
             self.launch_function("fix", self.result)
         except Exception as e:
-            import maya.cmds as cmds
-            cmds.ScriptEditor()
-        set_list.remove_a_set(self.set_name)
-        self.result = SanityCheckResult(State.FIX, self.name + " has been fixed!", [])
-        self.run_function(set_list)
+            raise e
+        else:
+            set_list.remove_a_set(self.set_name)
+            self.result = SanityCheckResult(State.FIX, self.name + " has been fixed!", [])
+            try:
+                self.run_function(set_list)
+            except Exception as e:
+                raise e
 
     def reset_result(self):
         self.result = SanityCheckResult(State.INIT, "", [])

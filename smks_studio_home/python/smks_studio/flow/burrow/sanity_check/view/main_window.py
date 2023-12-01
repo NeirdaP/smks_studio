@@ -13,6 +13,8 @@ from smks_studio.flow.burrow.sanity_check.view import (
 )
 import time
 
+from smks_studio.flow.burrow.sanity_check.view.maya_error_pop_up import MayaErrorPopUp
+
 """The main sanity check's window that gather all the different parts together."""
 
 
@@ -205,9 +207,13 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def check_action(self, check_object):
         self.refresh_name(check_object.get_name())
-        check_object.check.run_function(self.sanity_check_model.set_list)
-        check_object.update_check_icon()
-        self.update_checked_check_view()
+        try:
+            check_object.check.run_function(self.sanity_check_model.set_list)
+        except Exception as e:
+            MayaErrorPopUp(str(e))
+        else:
+            check_object.update_check_icon()
+            self.update_checked_check_view()
 
     def display_solo_run(self, event):
         """
@@ -361,8 +367,12 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.infos_view.rapport.layout.addStretch(1)
 
     def fix(self):
-        self.infos_view.check.run_fix_function(self.sanity_check_model.set_list)
-        check_name = self.infos_view.check.name
-        self.check_view.tree.get_check_object_by_name(check_name).update_check_icon()
-        self.display_rapport_check(self.infos_view.check.result)
-        self.infos_view.auto_fix_button.setEnabled(False)
+        try:
+            self.infos_view.check.run_fix_function(self.sanity_check_model.set_list)
+        except Exception as e:
+            MayaErrorPopUp(str(e))
+        else:
+            check_name = self.infos_view.check.name
+            self.check_view.tree.get_check_object_by_name(check_name).update_check_icon()
+            self.display_rapport_check(self.infos_view.check.result)
+            self.infos_view.auto_fix_button.setEnabled(False)
