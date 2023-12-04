@@ -517,11 +517,11 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
 
 def configuration_from_preset(preset_name):
-    host = "supa-redis.supamonks.lan"
+    host = "BDD_redis.supamonks.lan"
     port = "6379"
     cluster = "SMKS"
-    session = "Supamonks"
-    password = None
+    session = "zergzrg"
+    password = "zergzerg"
     database = '0'
     debug = False
 
