@@ -4,16 +4,13 @@ import maya.cmds as cmds
 from maya.app.general.mayaMixin import MayaQWidgetDockableMixin
 
 from qtpy import QtWidgets, QtCore
-from qtpy.QtWidgets import QProgressDialog
+from qtpy.QtWidgets import QProgressDialog, QMessageBox
 
 from smks_studio.flow.burrow.sanity_check.view.infos_view import Link
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 from smks_studio.flow.burrow.sanity_check.view import (
     check_view, infos_view, mutual_widgets, utils
 )
-import time
-
-from smks_studio.flow.burrow.sanity_check.view.maya_error_pop_up import MayaErrorPopUp
 
 """The main sanity check's window that gather all the different parts together."""
 
@@ -26,6 +23,15 @@ class LongOperation(QtCore.QThread):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+
+
+class MayaErrorPopUp(QMessageBox):
+
+    def __init__(self, text):
+        super().__init__()
+        self.setWindowTitle("Error Maya")
+        self.setText(text)
+        self.exec_()
 
 
 class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
@@ -131,7 +137,6 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
             if number_of_sanity_check > 0:
                 if self.long_operation is None or not self.long_operation.isRunning():
-
                     # Initialize progress dialog
                     self.progress_dialog = QProgressDialog("Checks in progress...", "cancel", 0,
                                                            number_of_sanity_check, self)
@@ -316,12 +321,14 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
         self.infos_view.rapport.layout.addWidget(check_state_value)
         spacer_item = QtWidgets.QSpacerItem(0, self.vertical_item_space)
-        self.infos_view.rapport.layout.addSpacerItem(spacer_item)  # each item should be unique in a layout
+        self.infos_view.rapport.layout.addSpacerItem(
+            spacer_item)  # each item should be unique in a layout
 
         self.infos_view.rapport.layout.addWidget(check_message)
 
         spacer_item = QtWidgets.QSpacerItem(0, self.vertical_item_space)
-        self.infos_view.rapport.layout.addSpacerItem(spacer_item)  # each item should be unique in a layout
+        self.infos_view.rapport.layout.addSpacerItem(
+            spacer_item)  # each item should be unique in a layout
 
         for item in check_result.found_items:
             self.infos_view.rapport.layout.addWidget(
@@ -342,8 +349,9 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
                 if nb_result == 0:
                     category_message = QtWidgets.QLabel("Summary of checks status:")
                     self.infos_view.rapport.layout.addWidget(category_message)
-                    self.infos_view.rapport.layout.addSpacerItem(QtWidgets.QSpacerItem(0, self.vertical_item_space))
-                    nb_result = nb_result+1
+                    self.infos_view.rapport.layout.addSpacerItem(
+                        QtWidgets.QSpacerItem(0, self.vertical_item_space))
+                    nb_result = nb_result + 1
 
                 line_widget = QtWidgets.QWidget()
                 line_layout = QtWidgets.QHBoxLayout()
