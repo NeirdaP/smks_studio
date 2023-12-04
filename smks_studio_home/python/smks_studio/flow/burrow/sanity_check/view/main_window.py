@@ -212,13 +212,9 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
     def check_action(self, check_object):
         self.refresh_name(check_object.get_name())
-        try:
-            check_object.check.run_function(self.sanity_check_model.set_list)
-        except Exception as e:
-            MayaErrorPopUp(str(e))
-        else:
-            check_object.update_check_icon()
-            self.update_checked_check_view()
+        check_object.check.run_function(self.sanity_check_model.set_list)
+        check_object.update_check_icon()
+        self.update_checked_check_view()
 
     def display_solo_run(self, event):
         """
@@ -315,6 +311,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
             check_state_value.setProperty("cssProperty", "status_blocking")
         elif check_result.state.value == State.ERROR.value:
             check_state_value.setProperty("cssProperty", "status_error")
+        elif check_result.state.value == State.EXCEPTION.value:
+            check_state_value.setProperty("cssProperty", "status_exception")
 
         check_message = QtWidgets.QLabel(check_result.message)
         check_message.setWordWrap(True)
@@ -375,12 +373,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.infos_view.rapport.layout.addStretch(1)
 
     def fix(self):
-        try:
-            self.infos_view.check.run_fix_function(self.sanity_check_model.set_list)
-        except Exception as e:
-            MayaErrorPopUp(str(e))
-        else:
-            check_name = self.infos_view.check.name
-            self.check_view.tree.get_check_object_by_name(check_name).update_check_icon()
-            self.display_rapport_check(self.infos_view.check.result)
-            self.infos_view.auto_fix_button.setEnabled(False)
+        self.infos_view.check.run_fix_function(self.sanity_check_model.set_list)
+        check_name = self.infos_view.check.name
+        self.check_view.tree.get_check_object_by_name(check_name).update_check_icon()
+        self.display_rapport_check(self.infos_view.check.result)
+        self.infos_view.auto_fix_button.setEnabled(False)

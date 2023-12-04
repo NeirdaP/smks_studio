@@ -302,13 +302,13 @@ class SanityCheck:
         try:
             self.launch_function("default", set_list)
         except Exception as e:
-            raise e
+            self.exception_result(str(e))
         else:
             if self.set_name != "":
                 try:
                     set_list.add_a_set(self.set_name, self.result.found_items)
                 except Exception as e:
-                    raise e
+                    self.exception_result(str(e))
 
     def run_fix_function(self, set_list):
         """Run the 'fix' function and do additional treatments.
@@ -318,20 +318,23 @@ class SanityCheck:
         try:
             self.launch_function("fix", self.result)
         except Exception as e:
-            raise e
+            self.exception_result(str(e))
         else:
             set_list.remove_a_set(self.set_name)
             self.result = SanityCheckResult(State.FIX, self.name + " has been fixed!", [])
             try:
                 self.run_function(set_list)
             except Exception as e:
-                raise e
+                self.exception_result(str(e))
 
     def reset_result(self):
         self.result = SanityCheckResult(State.INIT, "", [])
 
     def has_a_fix(self):
         return len(self.functions["fix"]) > 0
+
+    def exception_result(self, info):
+        self.result = SanityCheckResult(State.EXCEPTION, info, [])
 
 
 class SetList:
