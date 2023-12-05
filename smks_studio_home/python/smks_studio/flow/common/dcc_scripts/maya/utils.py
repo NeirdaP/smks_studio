@@ -3689,6 +3689,7 @@ def add_image_plane(path="", camera=None):
     image_plane = cmds.createNode("imagePlane")
     cmds.setAttr("{}.imageName".format(image_plane), path, type="string")
     cmds.setAttr("{}.useFrameExtension".format(image_plane), True)
+    cmds.setAttr("{}.fit".format(image_plane), 0)
 
     if camera:
         cmds.connectAttr("{}.message".format(image_plane), "{}.imagePlane".format(camera))
