@@ -998,6 +998,43 @@ class UpdateInputsAction(SmksAction):
     def needs_dialog(self):
         return True
 
+    @staticmethod
+    def get_audio_node():
+        """Get all the audio nodes that are present in the scene.
+
+        :return: Audio path by node name.
+        :rtype: dict
+        """
+        import maya.cmds as cmds
+
+        audio_path_by_node = {}
+        audio_node_list = cmds.ls(type="audio", long=True)  # Filter only audio node
+
+        if not audio_node_list:
+            return
+        else:
+            for node in audio_node_list:
+                path_attr = cmds.getAttr("{}.filename".format(node))    # Get audio node file path
+
+                if not audio_path_by_node.get(node):    # If current node is not in the dict yet...
+                    audio_path_by_node[node] = path_attr    # ...create a new entry from it
+
+        return audio_path_by_node
+
+    @staticmethod
+    def create_audio_node(audio_nodes):
+        """Recreate an audio node based on the provided informations.
+
+        :param dict audio_nodes: Audio track path filtered by track name.
+        """
+        import maya.cmds as cmds
+
+        if not audio_nodes:
+            return
+        else:
+            for name, path in audio_nodes.items():
+                cmds.sound(name=name, file=path)    # Create an audio node type
+
     def run(self, button):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         import logging
@@ -1008,6 +1045,9 @@ class UpdateInputsAction(SmksAction):
         logger = logging.getLogger("kabaret.smks_studio.maya")
         asset_actor_inputs = {}
         inputs = self._task.inputs
+        audio_node = self.get_audio_node()
+        print(audio_node)
+
         for ipt in inputs.mapped_items():
             if isinstance(ipt, AssetActorInput):
                 asset_actor_inputs[ipt.name()] = ipt.actor.get_actor_type()
@@ -1019,6 +1059,7 @@ class UpdateInputsAction(SmksAction):
                     continue
                 ipt.actor.set_actor_type(actor_type)
 
+        self.create_audio_node(audio_node)
         self._work.update(only_missing=True)
 
         logger.info("Update Ended")
