@@ -233,7 +233,10 @@ class MakeMayaCamerasJobs(SingleRunningJobs):
 
 class SequenceAnimatic(SmksObject):
     ICON = "supa_prod"
-    path = flow.Param(None).ui(tooltip="Path of the animatic's image sequence's first frame")
+    path = flow.Param(None).ui(tooltip="Path of the animatic's image sequence's first frame",
+                               editor="path",
+                               mode="r"
+                               )
 
 
 class Sequence(Entity):
