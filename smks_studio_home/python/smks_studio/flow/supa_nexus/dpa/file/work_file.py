@@ -321,7 +321,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     basename = flow.Param("").ui(hidden=True).watched()
     file = indexed_relation(flow.Child(Versionable), 50).injectable(inherit_default=False).ui(
         expanded=True)
-    initialize_action = flow.Child(InitializeWorkAction).ui(label="Initialize...")  # type: InitializeWorkAction
+    initialize_action = flow.Child(InitializeWorkAction).ui(
+        label="Initialize...")  # type: InitializeWorkAction
     edit = smks_flow.SmksRelative(default_type=flow.Action)  # Hidden for non-contextual menu
 
     last_sanity_check_result = flow.Param(None).ui(hidden=True)  # type: flow.values.Value
@@ -516,7 +517,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
             except Exception as e:
                 self.logger.warning("Cannot apply hooks: {}".format(e))
         return self.file.do_publish(message, also_validate, trigger_on_validate=trigger_on_validate)
-    
+
     def get_additional_publish_message(self):
         """
         some info which can add in a publishing message given the state of the work.
@@ -864,7 +865,13 @@ class Works(SmksMap, FolderMixin):
         return super(Works, self).path_basename().upper()
 
     def columns(self):
-        return ['Name', 'Type', 'Summary', 'Date']
+        return ['Name', 'Type', 'Summary', 'Last validation', 'Last saved']
+
+    def format_date(self, date):
+        if date:
+            return datetime.datetime.fromtimestamp(date).strftime('%Y/%m/%d %Hh%M')
+        else:
+            return "?"
 
     def _fill_row_cells(self, row, item):
         import datetime
@@ -874,11 +881,11 @@ class Works(SmksMap, FolderMixin):
             row['Name'] = os.path.relpath(item.path(), self.path())
         row['Type'] = item.type_name()
         row['Summary'] = item.summary()
-        date = item.file.last_modification.get()
-        if date:
-            row['Date'] = datetime.datetime.fromtimestamp(date).strftime('%Y/%m/%d %Hh%M')
-        else:
-            row['Date'] = "?"
+
+        row['Last saved'] = self.format_date(item.file.last_modification.get())
+
+        last_version = item.file.get_valid_versions()[-1]
+        row['Last validation'] = self.format_date(item.file.get_version_entry(last_version)[1])
 
     def _fill_row_style(self, style, item, row):
         item.file._fill_ui(style)
@@ -912,7 +919,8 @@ class Works(SmksMap, FolderMixin):
             if work.basename.get() == basename:
                 version_id += 1
 
-        mapped_name = basename.replace(' ', '').replace('.', '_').replace('-', '_') + '%02d' % version_id
+        mapped_name = basename.replace(' ', '').replace('.', '_').replace('-',
+                                                                          '_') + '%02d' % version_id
         try:
             new_entry = super(Works, self).add(mapped_name, object_type)
         except (ValueError, TypeError):
