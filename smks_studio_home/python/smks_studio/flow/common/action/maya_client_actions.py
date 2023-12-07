@@ -1050,7 +1050,6 @@ class UpdateInputsAction(SmksAction):
         asset_actor_inputs = {}
         inputs = self._task.inputs
         audio_node = self.get_audio_node()
-        print(audio_node)
 
         for ipt in inputs.mapped_items():
             if isinstance(ipt, AssetActorInput):
