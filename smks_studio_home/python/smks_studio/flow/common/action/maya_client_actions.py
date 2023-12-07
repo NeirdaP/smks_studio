@@ -1028,12 +1028,16 @@ class UpdateInputsAction(SmksAction):
         :param dict audio_nodes: Audio track path filtered by track name.
         """
         import maya.cmds as cmds
+        import maya.mel as mel
 
         if not audio_nodes:
             return
         else:
+            play_back_slider = mel.eval("$tmpVar=$gPlayBackSlider") # Get the default timeControl node
+
             for name, path in audio_nodes.items():
-                cmds.sound(name=name, file=path)    # Create an audio node type
+                cmds.sound(name=name, file=path)    # Create an audio node type...
+                cmds.timeControl(play_back_slider, sound=name, edit=True, displaySound=True)    # ...and display it in the timeline
 
     def run(self, button):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
@@ -1059,8 +1063,8 @@ class UpdateInputsAction(SmksAction):
                     continue
                 ipt.actor.set_actor_type(actor_type)
 
-        self.create_audio_node(audio_node)
         self._work.update(only_missing=True)
+        self.create_audio_node(audio_node)
 
         logger.info("Update Ended")
 
