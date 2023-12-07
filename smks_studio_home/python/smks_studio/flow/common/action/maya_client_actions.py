@@ -1039,6 +1039,8 @@ class UpdateInputsAction(SmksAction):
                 cmds.sound(name=name, file=path)    # Create an audio node type...
                 cmds.timeControl(play_back_slider, sound=name, edit=True, displaySound=True)    # ...and display it in the timeline
 
+            cmds.scriptEditorInfo(suppressErrors=True)
+
     def run(self, button):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         import logging
