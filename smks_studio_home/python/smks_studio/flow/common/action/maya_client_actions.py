@@ -1258,18 +1258,23 @@ class MayaCheckAndPublish(SmksAction):
             self._validate_btn.setEnabled(False)
             self._validate_btn.setToolTip("Cannot publish with errors !")
             self._validate_btn.setText(
-                "{} ({} errors)".format(self.VALIDATE_TEXT, len(self._result.get(State.ERROR.value)))
+                "{} ({} errors)".format(
+                    self.VALIDATE_TEXT, len(self._result.get(State.BLOCKING.value)) \
+                    + len(self._result.get(State.ERROR.value)))
             )
             self._set_validate_button_color(GRAY_BUTTON_COLOR, RED_BUTTON_COLOR)
             self._force_btn.setVisible(True)
+
         elif self._result.get(State.WARNING.value):
             self._validate_btn.setEnabled(True)
             self._validate_btn.setToolTip("The sanity reports some warnings !")
             self._validate_btn.setText(
-                "{} ({} warnings)".format(self.VALIDATE_TEXT, len(self._result.get(State.WARNING.value)))
+                "{} ({} warnings)".format(
+                    self.VALIDATE_TEXT, len(self._result.get(State.WARNING.value)))
             )
-            self._set_validate_button_color(ORANGE_BUTTON_COLOR)
+            self._set_validate_button_color(GREEN_BUTTON_COLOR)
             self._force_btn.setVisible(False)
+
         elif self._result.get(State.VALID.value) or self._result.get(State.FIX.value):
             self._validate_btn.setEnabled(True)
             self._validate_btn.setToolTip("All good you can continue !")
