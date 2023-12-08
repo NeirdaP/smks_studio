@@ -1216,20 +1216,30 @@ class MayaCheckAndPublish(SmksAction):
     def reset(self):
         self.sanity_ui.check_view.tree.reset_all_action()
 
-    def _set_validate_button_color(self, background, border="#000"):
+    def _set_validate_button_color(self, background, border, pressed):
         from qtpy import QtGui
 
         self._validate_btn.setStyleSheet(
-            "QPushButton:!hover:!pressed {{ "
-            "background-color: {}; "
-            "border: 1px solid {};"
+            "QPushButton:hover {{"
+            "background-color: {background};"
+            "border: 2px solid {border};"
             "}}\n"
-            "QPushButton:hover:!pressed {{ "
-            "background-color: {}; "
-            "}}"
-            .format(
-                background, border, QtGui.QColor(background).lighter(120).name()
-            )
+            "QPushButton:pressed {{"
+            "background-color: {pressed};"
+            "}}".format(background=background, border=border, pressed=pressed)
+        )
+
+    def _set_force_button_color(self, background, border, pressed):
+        from qtpy import QtGui
+
+        self._force_btn.setStyleSheet(
+            "QPushButton:hover {{"
+            "background-color: {background};"
+            "border: 2px solid {border};"
+            "}}\n"
+            "QPushButton:pressed {{"
+            "background-color: {pressed};"
+            "}}".format(background=background, border=border, pressed=pressed)
         )
 
     def _update_flow_data(self):
@@ -1248,7 +1258,7 @@ class MayaCheckAndPublish(SmksAction):
 
         self._validate_btn.setEnabled(False)
         self._validate_btn.setToolTip("Please run the sanity check first !")
-        self._set_validate_button_color(GRAY_BUTTON_COLOR)
+
         self._validate_btn.setText(self.VALIDATE_TEXT)
 
         if not self._result:
@@ -1262,7 +1272,6 @@ class MayaCheckAndPublish(SmksAction):
                     self.VALIDATE_TEXT, len(self._result.get(State.BLOCKING.value)) \
                     + len(self._result.get(State.ERROR.value)))
             )
-            self._set_validate_button_color(GRAY_BUTTON_COLOR, RED_BUTTON_COLOR)
             self._force_btn.setVisible(True)
 
         elif self._result.get(State.WARNING.value):
@@ -1272,13 +1281,13 @@ class MayaCheckAndPublish(SmksAction):
                 "{} ({} warnings)".format(
                     self.VALIDATE_TEXT, len(self._result.get(State.WARNING.value)))
             )
-            self._set_validate_button_color(GREEN_BUTTON_COLOR)
+            self._set_validate_button_color("#51AA31", "#51AA31", "#444444")
             self._force_btn.setVisible(False)
 
         elif self._result.get(State.VALID.value) or self._result.get(State.FIX.value):
             self._validate_btn.setEnabled(True)
             self._validate_btn.setToolTip("All good you can continue !")
-            self._set_validate_button_color(GREEN_BUTTON_COLOR)
+            self._set_validate_button_color("#51AA31", "#51AA31", "#444444")
             self._force_btn.setVisible(False)
 
     def run_sanity_check(self):
@@ -1286,6 +1295,7 @@ class MayaCheckAndPublish(SmksAction):
         from qtpy import QtWidgets, QtGui, QtCore
         from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
         from smks_studio.flow.burrow.sanity_check.view.main_window import MainWindow
+        from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 
         self.sanity_ui = MainWindow(self.sanity_check_model)
         self.sanity_ui.show(dockable=True)
@@ -1294,62 +1304,20 @@ class MayaCheckAndPublish(SmksAction):
             self.VALIDATE_TEXT, callback=self._run_publish,
             icon=resources.get("icons.flow", self.get_ui_icon())
         )
-        style = self._validate_btn.style()
-        icon_size = int(style.pixelMetric(style.PM_LargeIconSize) / 1.5)
-        self._validate_btn.setIconSize(QtCore.QSize(icon_size, icon_size))
         self._validate_btn.setToolTip("Please run sanity check before publishing !")
 
         self._force_btn = self.sanity_ui.add_extra_button(
-            "Force Publish", callback=self._run_publish,
-            icon=resources.get("icons.flow", "supa_kick")
-        )
-        self._force_btn.setStyleSheet(
-            """
-            QPushButton:!hover:!pressed {{
-            border: 1px solid {};
-            background-color: palette(button);
-            color: {};
-            font-weight: normal;
-            }}""".format(LIGHT_ORANGE_BUTTON_COLOR, LIGHT_ORANGE_BUTTON_COLOR)
-        )
-        self._force_btn.setVisible(False)  # disable for now
-
-        self.sanity_ui.check_view.run_all_button.setStyleSheet(
-            "border: 2px solid {}; font-weight: bold;".format(GREEN_BUTTON_COLOR)
-        )
+                "Force Publish", callback=self._run_publish,
+                icon=resources.get("icons.flow", "supa_kick")
+            )
+        self._set_force_button_color("#df9720", "#df9720", "#444444")
+        self._force_btn.setToolTip("Force at your own risks !")
 
         self.sanity_ui.check_ended.connect(self._update_flow_data)
         self.sanity_ui.check_ended.connect(self._update_validate_button)
 
-        size = self.sanity_ui.sizeHint()
-        size.setHeight(
-            size.height() + self._validate_btn.sizeHint().height()
-            + self._force_btn.sizeHint().height()
-        )
-        self.sanity_ui.resize(size)
-        self.sanity_ui.show()
         self._update_validate_button()
 
-        # self.sanity_ui.setStyleSheet(
-        #     """
-        #     QPushButton {{
-        #         background-color: palette(button);
-        #         border-radius: 5px;
-        #         padding: 5px;
-        #         border: 1px solid {border_color};
-        #     }}
-        #     QPushButton:hover {{
-        #         background-color: {hover_color};
-        #     }}
-        #     QPushButton:pressed {{
-        #         background-color: {pressed_color};
-        #     }}
-        #     """.format(
-        #         border_color=UIColors.dark_gray,
-        #         hover_color=UIColors.light_gray,
-        #         pressed_color=UIColors.mid_gray
-        #     )
-        # )
         QtCore.QTimer.singleShot(500, self.sanity_ui.check)
 
     def _run_publish(self):
