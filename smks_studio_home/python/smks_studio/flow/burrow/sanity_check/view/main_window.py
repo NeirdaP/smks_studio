@@ -1,4 +1,5 @@
 import os
+import math
 
 from qtpy import QtWidgets, QtCore
 from qtpy.QtWidgets import QProgressDialog
@@ -49,6 +50,8 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.progress_dialog = None
         self.reset_button_state = False
 
+        self.total_active_checks = None
+
         self.setObjectName(self.TOOL_NAME)
         self.setWindowTitle(self.TOOL_NAME)
         self.setMinimumSize(500, 500)
@@ -70,58 +73,34 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
             cmds.deleteUI(control, control=True)
 
     def _init_widgets(self):
-        self.extra_region_widget = QtWidgets.QWidget()
         self.main_widget = QtWidgets.QWidget()
-
-        self.line_separator = mutual_widgets.LineModel(1)
-        self.separator_widget = QtWidgets.QWidget()
-        self.separator_layout = QtWidgets.QHBoxLayout()
-
-        self.separator_label = QtWidgets.QLabel()
-
-        self.extra_region_layout = QtWidgets.QVBoxLayout()
         self.main_layout = QtWidgets.QVBoxLayout(self.main_widget)
 
         self.body_parts = QtWidgets.QSplitter(QtCore.Qt.Horizontal)
         self.infos_view = infos_view.InfosView(self.sanity_check_model)
         self.check_view = check_view.CheckView(self, self.sanity_check_model, self.infos_view)
 
+        self.total_active_checks = self.check_view.tree.get_number_of_checked()
+        self.publish_region = PublishArea("Publish Area", 3, self.total_active_checks)
+
     def _build_ui(self):
         self.setCentralWidget(self.main_widget)
 
-        self.separator_label.setText("Publish Area")
-        self.separator_label.setSizePolicy(
-            QtWidgets.QSizePolicy.Fixed,
-            QtWidgets.QSizePolicy.Fixed
-        )
-        self.separator_label.setObjectName("title")
+        self.publish_region.setVisible(False)
 
-        self.separator_layout.setContentsMargins(5, 5, 5, 0)
-        self.separator_layout.addWidget(self.separator_label)
-        self.separator_layout.addWidget(self.line_separator)
-
-        self.separator_widget.setLayout(self.separator_layout)
-        self.separator_widget.setVisible(False)
-
-        self.extra_region_layout.setContentsMargins(5, 0, 5, 5)
-
-        self.extra_region_widget.setLayout(self.extra_region_layout)
-        self.extra_region_widget.setVisible(False)
-
-        self.body_parts.setSizePolicy(
-            QtWidgets.QSizePolicy.Expanding,
-            QtWidgets.QSizePolicy.Expanding
-        )
         self.body_parts.addWidget(self.check_view)
         self.body_parts.addWidget(self.infos_view)
         self.body_parts.setStretchFactor(1, 1)
         self.body_parts.setSizes([self.body_parts.size().width() * 0.5,
                                   self.body_parts.size().width() * 1.0])
+        self.body_parts.setSizePolicy(
+            QtWidgets.QSizePolicy.Expanding,
+            QtWidgets.QSizePolicy.Expanding
+        )
 
         self.main_layout.setContentsMargins(0, 0, 0, 0)
         self.main_layout.addWidget(self.body_parts)
-        self.main_layout.addWidget(self.separator_widget)
-        self.main_layout.addWidget(self.extra_region_widget)
+        self.main_layout.addWidget(self.publish_region)
 
     def _init_style_sheet(self):
         css_style_sheet = "{path}/style/stylesheet.css".format(
@@ -130,16 +109,6 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
         with open(css_style_sheet, "r", encoding="utf-8") as f:
             self.setStyleSheet(f.read())
-
-    def add_extra_button(self, title, callback, icon=""):
-        self.separator_widget.setVisible(True)
-        self.extra_region_widget.setVisible(True)
-
-        button = mutual_widgets.ButtonModel(title=title, icon=icon)
-        self.extra_region_layout.addWidget(button)
-        button.clicked.connect(callback)
-
-        return button
 
     def _init_signals(self):
         self.check_view.run_all_button.clicked.connect(self.check)
@@ -402,3 +371,72 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.check_view.tree.get_check_object_by_name(check_name).update_check_icon()
         self.display_rapport_check(self.infos_view.check.result)
         self.infos_view.auto_fix_button.setEnabled(False)
+
+
+class PublishArea(QtWidgets.QWidget):
+
+    def __init__(self, header_title, valid_checks, total_active, parent=None):
+        """Generate a publish header that display the percentage of valid checks.
+
+        :param str header_title: The title of the header.
+        :param int valid_checks: The total number of valid checks.
+        :param int total_active: The total number of active checks.
+        """
+        super().__init__(parent)
+
+        self.header_title = header_title
+        self.valid_checks = valid_checks
+        self.total_active = total_active
+
+        self._init_widgets()
+        self._build_ui()
+
+    def _init_widgets(self):
+        self.title_label = QtWidgets.QLabel()
+        self.line_separator = mutual_widgets.LineModel(1)
+        self.score_label = QtWidgets.QLabel()
+
+        self.header_widget = QtWidgets.QWidget()
+        self.header_layout = QtWidgets.QHBoxLayout()
+
+        self.main_layout = QtWidgets.QVBoxLayout(self)
+
+    def _build_ui(self):
+        self.title_label.setObjectName("title")
+        self.title_label.setText(self.header_title)
+        self.title_label.setSizePolicy(
+            QtWidgets.QSizePolicy.Fixed,
+            QtWidgets.QSizePolicy.Fixed
+        )
+
+        self.score_label.setObjectName("description")
+        self.score_label.setText(
+            "{}/{}  |  {}%".format(
+                self.valid_checks,
+                self.total_active,
+                math.ceil(self.valid_checks / self.total_active * 100)
+            )
+        )
+        self.score_label.setSizePolicy(
+            QtWidgets.QSizePolicy.Fixed,
+            QtWidgets.QSizePolicy.Fixed
+        )
+
+        self.header_widget.setLayout(self.header_layout)
+
+        self.header_layout.setContentsMargins(5, 5, 5, 0)
+        self.header_layout.addWidget(self.title_label)
+        self.header_layout.addWidget(self.line_separator)
+        self.header_layout.addWidget(self.score_label)
+
+        self.main_layout.setContentsMargins(5, 0, 5, 5)
+        self.main_layout.addWidget(self.header_widget)
+
+    def extra_button(self, title, callback, icon=""):
+        self.setVisible(True)
+
+        button = mutual_widgets.ButtonModel(title=title, icon=icon)
+        self.main_layout.addWidget(button)
+        button.clicked.connect(callback)
+
+        return button

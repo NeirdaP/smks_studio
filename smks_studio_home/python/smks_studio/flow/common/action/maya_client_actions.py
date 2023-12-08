@@ -1300,13 +1300,13 @@ class MayaCheckAndPublish(SmksAction):
         self.sanity_ui = MainWindow(self.sanity_check_model)
         self.sanity_ui.show(dockable=True)
 
-        self._validate_btn = self.sanity_ui.add_extra_button(
+        self._validate_btn = self.sanity_ui.publish_region.extra_button(
             self.VALIDATE_TEXT, callback=self._run_publish,
             icon=resources.get("icons.flow", self.get_ui_icon())
         )
         self._validate_btn.setToolTip("Please run sanity check before publishing !")
 
-        self._force_btn = self.sanity_ui.add_extra_button(
+        self._force_btn = self.sanity_ui.publish_region.extra_button(
                 "Force Publish", callback=self._run_publish,
                 icon=resources.get("icons.flow", "supa_kick")
             )
