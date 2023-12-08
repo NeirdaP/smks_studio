@@ -592,8 +592,6 @@ class MayaActor(MayaProduct):
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
 
-        self.send_to_actorize_task()
-
     def export_set_name(self):
         """
         Implement this by returning the name of a set you want the content to be exported
