@@ -405,10 +405,14 @@ class PublishArea(QtWidgets.QWidget):
 
     def _init_widgets(self):
         self.title_label = QtWidgets.QLabel()
+        self.progress_bar = QtWidgets.QProgressBar()
         self.score_label = QtWidgets.QLabel()
 
         self.header_widget = QtWidgets.QWidget()
         self.header_layout = QtWidgets.QHBoxLayout()
+
+        self.progress_widget = QtWidgets.QWidget()
+        self.progress_layout = QtWidgets.QHBoxLayout()
 
         self.main_layout = QtWidgets.QVBoxLayout(self)
 
@@ -419,6 +423,9 @@ class PublishArea(QtWidgets.QWidget):
             QtWidgets.QSizePolicy.Fixed,
             QtWidgets.QSizePolicy.Fixed
         )
+
+        self.progress_bar.setValue(0)
+        self.progress_bar.setTextVisible(False)
 
         self.score_label.setObjectName("description")
         self.score_label.setSizePolicy(
@@ -432,10 +439,15 @@ class PublishArea(QtWidgets.QWidget):
         self.header_layout.addWidget(self.title_label)
         self.header_layout.addStretch(1)
 
-        self.header_layout.addWidget(self.score_label)
+        self.progress_widget.setLayout(self.progress_layout)
+
+        self.progress_layout.setContentsMargins(5, 0, 5, 0)
+        self.progress_layout.addWidget(self.progress_bar)
+        self.progress_layout.addWidget(self.score_label)
 
         self.main_layout.setContentsMargins(5, 0, 5, 5)
         self.main_layout.addWidget(self.header_widget)
+        self.main_layout.addWidget(self.progress_widget)
 
     def update_score(self, valid_checks, total_active):
         self.valid_checks = valid_checks
@@ -444,12 +456,10 @@ class PublishArea(QtWidgets.QWidget):
         self.score_value(self.valid_checks, self.total_active)
 
     def score_value(self, valid_checks, total_active):
-        score_value = "{}/{}  |  {}%".format(
-            valid_checks,
-            total_active,
-            math.ceil(valid_checks / total_active * 100)
-        )
+        score_value = "{}/{}".format(valid_checks, total_active)
+        progress_value = math.ceil(valid_checks / total_active * 100)
 
+        self.progress_bar.setValue(progress_value)
         self.score_label.setText(score_value)
 
     def extra_button(self, title, callback, icon=""):

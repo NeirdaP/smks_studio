@@ -140,3 +140,16 @@ QPushButton#fix_button:hover {
 QPushButton#fix_button:pressed {
     background-color: #444444;
 }
+
+
+/* QProgressBar */
+
+QProgressBar {
+    height: 6px;
+    background-color: #313334;
+    border-radius: 6px;
+}
+QProgressBar::chunk {
+    background-color: #5285a6;
+    border-radius: 6px;
+}
