@@ -6,8 +6,8 @@ from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.products.maya.render import RibProduct
 from smks_studio.flow.burrow.work_files.maya.render import MayaRenderContext
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
-from smks_studio.flow.common.dispatcher.submit import DispatcherSettingsGroup, FileFormatValue, DoPublishValue, \
-    SettingValue
+from smks_studio.flow.common.dispatcher.submit import DispatcherSettingsGroup, FileFormatValue, \
+    DoPublishValue, RenderJobSettingsGroup
 from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup, CameraValue, \
     RenderLayersChoices
 from .render import SubmitTurnAction
@@ -75,14 +75,12 @@ class MayaRenderSettingsGroup(DispatcherSettingsGroup):
 
 class SubmitMayaTurnAction(SubmitTurnAction):
 
+    job_settings = copy_child(SubmitTurnAction.job_settings, override_type=RenderJobSettingsGroup)\
+        .ui(expanded=True)
     render_settings = copy_child(SubmitTurnAction.render_settings, override_type=MayaRenderSettingsGroup)\
         .ui(expanded=True)
 
     publish_n_validate = flow.BoolParam(True, DoPublishValue)  # type: DoPublishValue
-    check_frames_job = flow.Param(True, SettingValue).ui(
-        editor="bool",
-        tooltip="Create an additional job with only the first, middle and last frame with a high priority."
-    )
 
     def as_dict(self):
         result = super(SubmitMayaTurnAction, self).as_dict()
@@ -110,6 +108,7 @@ class SubmitMayaTurnAction(SubmitTurnAction):
 class MayaTurnRenderSubmitGroup(MayaRenderSubmitGroup):
     _parent = flow.Parent()  # type: MayaTurn
 
+    # submit = copy_child(MayaRenderSubmitGroup.submit)
     submit = copy_child(MayaRenderSubmitGroup.submit, override_type=SubmitMayaTurnAction)
 
     def get_render_file_object(self):
