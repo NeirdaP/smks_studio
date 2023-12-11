@@ -51,6 +51,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.reset_button_state = False
 
         self.total_active_checks = None
+        self.valid_checks = None
 
         self.setObjectName(self.TOOL_NAME)
         self.setWindowTitle(self.TOOL_NAME)
@@ -80,8 +81,11 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.infos_view = infos_view.InfosView(self.sanity_check_model)
         self.check_view = check_view.CheckView(self, self.sanity_check_model, self.infos_view)
 
-        self.total_active_checks = self.check_view.tree.get_number_of_checked()
-        self.publish_region = PublishArea("Publish Area", 3, self.total_active_checks)
+        self.publish_region = PublishArea(
+            "Publish Area",
+            self.valid_checks,
+            self.total_active_checks
+        )
 
     def _build_ui(self):
         self.setCentralWidget(self.main_widget)
@@ -151,6 +155,13 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
             self.reset_button_state = True
             self.update_reset_button_state()
+
+            number_of_valid_checks = self.check_view.result_per_status()
+            self.publish_region.update_score(
+                len(number_of_valid_checks.get(State.VALID.value)),
+                number_of_sanity_check
+            )
+
             self.check_ended.emit()
 
     def update_run_button_state(self):
@@ -409,13 +420,6 @@ class PublishArea(QtWidgets.QWidget):
         )
 
         self.score_label.setObjectName("description")
-        self.score_label.setText(
-            "{}/{}  |  {}%".format(
-                self.valid_checks,
-                self.total_active,
-                math.ceil(self.valid_checks / self.total_active * 100)
-            )
-        )
         self.score_label.setSizePolicy(
             QtWidgets.QSizePolicy.Fixed,
             QtWidgets.QSizePolicy.Fixed
@@ -426,10 +430,26 @@ class PublishArea(QtWidgets.QWidget):
         self.header_layout.setContentsMargins(5, 5, 5, 0)
         self.header_layout.addWidget(self.title_label)
         self.header_layout.addStretch(1)
+
         self.header_layout.addWidget(self.score_label)
 
         self.main_layout.setContentsMargins(5, 0, 5, 5)
         self.main_layout.addWidget(self.header_widget)
+
+    def update_score(self, valid_checks, total_active):
+        self.valid_checks = valid_checks
+        self.total_active = total_active
+
+        self.score_value(self.valid_checks, self.total_active)
+
+    def score_value(self, valid_checks, total_active):
+        score_value = "{}/{}  |  {}%".format(
+            valid_checks,
+            total_active,
+            math.ceil(valid_checks / total_active * 100)
+        )
+
+        self.score_label.setText(score_value)
 
     def extra_button(self, title, callback, icon=""):
         self.setVisible(True)
