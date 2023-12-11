@@ -393,7 +393,6 @@ class PublishArea(QtWidgets.QWidget):
 
     def _init_widgets(self):
         self.title_label = QtWidgets.QLabel()
-        self.line_separator = mutual_widgets.LineModel(1)
         self.score_label = QtWidgets.QLabel()
 
         self.header_widget = QtWidgets.QWidget()
@@ -426,7 +425,7 @@ class PublishArea(QtWidgets.QWidget):
 
         self.header_layout.setContentsMargins(5, 5, 5, 0)
         self.header_layout.addWidget(self.title_label)
-        self.header_layout.addWidget(self.line_separator)
+        self.header_layout.addStretch(1)
         self.header_layout.addWidget(self.score_label)
 
         self.main_layout.setContentsMargins(5, 0, 5, 5)
