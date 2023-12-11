@@ -50,9 +50,6 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.progress_dialog = None
         self.reset_button_state = False
 
-        self.total_active_checks = None
-        self.valid_checks = None
-
         self.setObjectName(self.TOOL_NAME)
         self.setWindowTitle(self.TOOL_NAME)
         self.setMinimumSize(500, 500)
@@ -81,11 +78,7 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.infos_view = infos_view.InfosView(self.sanity_check_model)
         self.check_view = check_view.CheckView(self, self.sanity_check_model, self.infos_view)
 
-        self.publish_region = PublishArea(
-            "Publish Area",
-            self.valid_checks,
-            self.total_active_checks
-        )
+        self.publish_region = PublishArea("Publish Area")
 
     def _build_ui(self):
         self.setCentralWidget(self.main_widget)
@@ -386,18 +379,14 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
 
 class PublishArea(QtWidgets.QWidget):
 
-    def __init__(self, header_title, valid_checks, total_active, parent=None):
+    def __init__(self, header_title, parent=None):
         """Generate a publish header that display the percentage of valid checks.
 
         :param str header_title: The title of the header.
-        :param int valid_checks: The total number of valid checks.
-        :param int total_active: The total number of active checks.
         """
         super().__init__(parent)
 
         self.header_title = header_title
-        self.valid_checks = valid_checks
-        self.total_active = total_active
 
         self._init_widgets()
         self._build_ui()
@@ -449,11 +438,8 @@ class PublishArea(QtWidgets.QWidget):
         self.main_layout.addWidget(self.progress_widget)
 
     def update_score(self, valid_checks, total_active):
-        self.valid_checks = valid_checks
-        self.total_active = total_active
-
-        score_value = "{}/{}".format(self.valid_checks, self.total_active)
-        progress_value = math.ceil(self.valid_checks / self.total_active * 100)
+        score_value = "{}/{}".format(valid_checks, total_active)
+        progress_value = math.ceil(valid_checks / total_active * 100)
 
         self.progress_bar.setValue(progress_value)
         self.score_label.setText(score_value)
