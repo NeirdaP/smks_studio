@@ -268,7 +268,6 @@ class MainWindow(MayaQWidgetDockableMixin, QtWidgets.QMainWindow):
         self.update_reset_button_state()
         self.update_checked_check_view()
         self.update_checked_category_view()
-        self.publish_region.score_label.setText("")
 
     def reset_initial_state(self):
         self.check_view.tree.init_checks_states()
