@@ -13,6 +13,7 @@ from smks_studio.flow.burrow.project.asset.actors import MayaActor
 from smks_kabaret.flow import SmksMap
 from smks_studio.flow.burrow.project.asset import MayaAnimActor, MayaGPUActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+from smks_studio.flow.burrow.project.asset.actors import MayaSmoothedUSD
 
 
 class SetRefActors(SmksMap):
@@ -141,7 +142,8 @@ class SetDressTask(SetProductTask):
         return [
             MayaActorAnimBaked,
             MayaActorGPUBaked,
-            MayaSetActor
+            MayaSetActor,
+            MayaSetUSD
         ]
 
     @classmethod
@@ -157,5 +159,11 @@ class SetDressTask(SetProductTask):
     def on_validate(self, product):
         if isinstance(product, MayaSetDressWork):
             self.ensure_product_from_work(product, MayaSetActor)
+            self.ensure_product_from_work(product, MayaSetUSD)
             self.export_set_dress_data.generate_bakes()
 
+
+class MayaSetUSD(MayaSmoothedUSD):
+
+    def get_export_content(self):
+        return ["|ASSETS"]

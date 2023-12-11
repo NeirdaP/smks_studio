@@ -11,7 +11,7 @@ from maya import cmds, mel
 from . import utils
 
 
-def export_alembic(alembic_filepath, objects_list, attributes_list=None, start=0, end=0, root=True, messenger=None):
+def export_alembic(alembic_filepath, objects_list, attributes_list, start=0, end=0, root=True, messenger=None):
     """
     Export an alembic
     :param str alembic_filepath: alembic output filepath
