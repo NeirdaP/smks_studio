@@ -1295,7 +1295,6 @@ class MayaCheckAndPublish(SmksAction):
         from qtpy import QtWidgets, QtGui, QtCore
         from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
         from smks_studio.flow.burrow.sanity_check.view.main_window import MainWindow
-        from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 
         self.sanity_ui = MainWindow(self.sanity_check_model)
         self.sanity_ui.show(dockable=True)
@@ -1314,9 +1313,6 @@ class MayaCheckAndPublish(SmksAction):
         self._force_btn.setToolTip("Force at your own risks !")
 
         self.sanity_ui.check_ended.connect(self._update_flow_data)
-        self.sanity_ui.check_ended.connect(self._update_validate_button)
-
-        self._update_validate_button()
 
         QtCore.QTimer.singleShot(500, self.sanity_ui.check)
 
