@@ -452,11 +452,8 @@ class PublishArea(QtWidgets.QWidget):
         self.valid_checks = valid_checks
         self.total_active = total_active
 
-        self.score_value(self.valid_checks, self.total_active)
-
-    def score_value(self, valid_checks, total_active):
-        score_value = "{}/{}".format(valid_checks, total_active)
-        progress_value = math.ceil(valid_checks / total_active * 100)
+        score_value = "{}/{}".format(self.valid_checks, self.total_active)
+        progress_value = math.ceil(self.valid_checks / self.total_active * 100)
 
         self.progress_bar.setValue(progress_value)
         self.score_label.setText(score_value)
