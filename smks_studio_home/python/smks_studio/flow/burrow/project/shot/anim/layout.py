@@ -125,7 +125,7 @@ class MayaLayoutWork(BaseMayaAnimWork):
 
     _sequence = flow.Parent(4)
     _maya_context = flow.Child(MayaLayoutContext)
-    actors_json = flow.Child(Actors_json)
+    actors_json = flow.Child(ActorsJson)
 
     @staticmethod
     def get_camera_parent():
