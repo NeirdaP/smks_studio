@@ -282,6 +282,7 @@ class ModInputs(AssetInputs):
 class MayaModAlembic(MayaAlembicBaked):
     TYPENAME = "ModOutput"
     SET_SUFFIX = "_mod_output"
+    SMOOTH_ATTR = "subdivision_level"
 
     def get_objects_to_export(self, all_descendants=False):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -296,7 +297,7 @@ class MayaModAlembic(MayaAlembicBaked):
         return self.get_asset().get_mod_output_set_name()
 
     def get_attributes_to_export(self):
-        return ["subdivision_level"]
+        return [self.SMOOTH_ATTR]
 
     def pre_configure_scene(self, job, worker):
         super().pre_configure_scene(job, worker)
