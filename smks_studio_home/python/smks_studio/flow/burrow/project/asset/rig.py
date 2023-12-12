@@ -517,7 +517,7 @@ class MayaAnimActor(MayaActor):
         from smks_core.naming_conventions import DEFAULT_NAMING_CONVENTION
         from smks_core.rigging.elements import RigElements
 
-        super(MayaAnimActor, self).pre_configure_scene(job, worker)
+        super(MayaAnimActor, self).post_configure_scene(job, worker)
 
         naming_convention = DEFAULT_NAMING_CONVENTION
         core_name = naming_convention.get_first_controller_name()
