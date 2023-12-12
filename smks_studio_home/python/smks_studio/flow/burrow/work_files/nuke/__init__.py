@@ -215,6 +215,7 @@ class CompSequenceSettings(dispatcher_submit.SequenceSettingsGroup):
 
     def parameters(self):
         return dict([
+            (self.custom_frames.name(), self.custom_frames),
             (self.first.name(), self.first),
             (self.last.name(), self.last),
             (self.step.name(), self.step),
@@ -337,6 +338,7 @@ class CompDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         all_in_one = settings_dict['render.all_in_one']
         first = settings_dict['sequence.first']
         last = settings_dict['sequence.last']
+        custom_frames = settings_dict['sequence.custom_frames']
         step = settings_dict['sequence.step']
         image_extension = settings_dict['sequence.extension']
         width = settings_dict['image.width']
@@ -349,11 +351,15 @@ class CompDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
 
         job_prefix = self.get_job_prefix()
 
+        if not custom_frames:
+            frames = dispatcher.format_frames_value_from_range(first, last, step)
+        else:
+            frames = custom_frames
+
         job_ids = dispatcher.submit_nuke_job(
             0, dept, project_tools_path, scene_object,
             render_folders, "",
-            render_node_names=render_node_names, first=first,
-            last=last, step=step, image_extension=image_extension,
+            render_node_names=render_node_names, frames=frames, step=step, image_extension=image_extension,
             environment=environment, width=width, height=height,
             color_space=color_space, pools=pools,
             priority=priority, packet_size=packet_size,

@@ -437,7 +437,9 @@ class SequenceSettingsGroup(DispatcherSettingsGroup):
     first = flow.Param("", FirstFrameValue).ui(placeholder="Montage settings by default")
     last = flow.Param("", LastFrameValue).ui(placeholder="Montage settings by default")
     step = flow.Param(1, StepFrameValue)
-    custom_frames = flow.Param("", CustomFramesValue)
+    custom_frames = flow.Param("", CustomFramesValue).ui(
+        tooltip="'Custom frame' parameter override 'First' and 'Last' parameters"
+    )
 
     def default_namespace(self):
         return "sequence"
