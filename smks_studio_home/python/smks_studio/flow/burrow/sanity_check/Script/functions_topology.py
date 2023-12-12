@@ -286,13 +286,13 @@ def fix_pivot_point(result):
     """
     Fix pivot point : change position
     """
-    # origin = (0.0, 0.0, 0.0)
-    # for obj in result.found_items:
-    #     # cmds.xform(obj, pivots=origin)
-    #     cmds.move(0, 0, 0, f'{obj}.scalePivot', f'{obj}.rotatePivot')
-    #     cmds.makeIdentity(apply=True)
-    #     cmds.deformer(type='ffd')
-    #     cmds.delete(constructionHistory=True)
+    origin = (0.0, 0.0, 0.0)
+    for obj in result.found_items:
+        # cmds.xform(obj, pivots=origin)
+        cmds.move(0, 0, 0, f'{obj}.scalePivot', f'{obj}.rotatePivot')
+        cmds.makeIdentity(apply=True)
+        cmds.deformer(type='ffd')
+        cmds.delete(constructionHistory=True)
 
 
 def meshes_history_fnc(set_list):

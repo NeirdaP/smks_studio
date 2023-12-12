@@ -351,7 +351,7 @@
       "parent": "Frozen Transforms",
       "functions": {
         "default":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.pivot_point_fnc",
-        "fix":""
+        "fix":"smks_studio.flow.burrow.sanity_check.Script.functions_topology.fix_pivot_point"
       },
       "description": "Check if the pivot point is in the world center.",
       "set_name": "pivot_point",
