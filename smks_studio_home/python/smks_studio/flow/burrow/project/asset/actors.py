@@ -648,7 +648,9 @@ class MayaActor(MayaProduct):
         worker.set_progress(10, 100, "Open {}".format(main_source))
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
-            utils.cmds.lockNode('rig_root_grp', lock=False)
+            rig_root_grp = cmds.ls('rig_root_grp')
+            if rig_root_grp:
+                utils.cmds.lockNode('rig_root_grp', lock=False)
 
             if main_source.get_direct_read_path().endswith(".abc"):
                 utils.apply_transforms(utils.ls("|*"))
