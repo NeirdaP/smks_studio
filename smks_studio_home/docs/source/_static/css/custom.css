@@ -121,7 +121,6 @@ p {
 @media screen and (min-width: 700px) {
 
     .rst-content .section ul, .rst-content .toctree-wrapper ul, .wy-plain-list-disc, article ul {
-        max-height: 400px;
         margin: 0;
         padding: 10px;
         columns: 1;

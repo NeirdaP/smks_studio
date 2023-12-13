@@ -20,11 +20,11 @@ class AvailableJsonChoice(SmksChoiceValue):
 
 
 class AvailableAovs(AvailableJsonChoice):
-    ICON = "renderman"
+    ICON = "arnold"
 
 
 class AvailableRenderSettings(AvailableJsonChoice):
-    ICON = "renderman"
+    ICON = "arnold"
 
 
 class ImportFromJson(SmksAction):
@@ -275,10 +275,11 @@ class ExportRenderSettings(ExportJson):
 class MayaRenderContext(MayaWorkContext):
     PARTIAL_LOAD = False
 
-    import_aovs = flow.Child(ImportAovs)
-    export_aovs = flow.Child(ExportAovs)
-    import_render_settings = flow.Child(ImportRenderSettings)
-    export_render_settings = flow.Child(ExportRenderSettings)
+    with flow.group("Settings"):
+        import_aovs = flow.Child(ImportAovs)
+        export_aovs = flow.Child(ExportAovs)
+        import_render_settings = flow.Child(ImportRenderSettings)
+        export_render_settings = flow.Child(ExportRenderSettings)
 
     def _update_flow_data(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils

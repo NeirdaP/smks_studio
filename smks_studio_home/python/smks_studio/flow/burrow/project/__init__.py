@@ -162,10 +162,11 @@ class BurrowProject(SmksProject):
         if self._prod_tracker_attempt < 1 and auto_connect and not client.is_connected():
             try:
                 client.connect()
-            except Exception:
+            except Exception as e:
                 self._prod_tracker_attempt += 1
-                traceback.print_exc()
-                logging.getLogger('kabaret.smks_studio').error("Cannot connect Prod Tracker Client")
+                logging.getLogger('kabaret.smks_studio').error(
+                    "Cannot connect Prod Tracker Client", exc_info=e
+                )
             else:
                 statuses = self.admin.task_statuses
                 relations = statuses._mng.relations()
