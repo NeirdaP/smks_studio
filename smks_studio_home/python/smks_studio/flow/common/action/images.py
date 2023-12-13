@@ -148,6 +148,21 @@ class RVPlayer(EditAction):
     def _get_edited_object(self):
         return self._item
 
+    def _get_command_args(self, button):
+        fps = self.get_image_settings().frame_rate.get()
+        to_open = [self._get_edited_path(button)]
+        executable = self._get_executable(button)
+        cmd = [executable, '-fps', str(fps)] + to_open
+        return cmd
+
+    def get_image_settings(self):
+        parent = self._mng.parent
+        while parent is not None:
+            try:
+                return parent.get_image_settings()
+            except (AttributeError, NotImplementedError):
+                parent = parent._mng.parent
+        return self.root().project().get_settings().image
 
 class BABPDPlayer(PDPlayer):
 

@@ -12,7 +12,7 @@ from smks_kabaret.utils import find_attr_in_parents
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.file.reviewable import ReviewableFolder, ExportSequenceAction
-from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer
+from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer, RVPlayer
 from smks_studio.flow.common.action.blender import BABBlenderEdit, BABBlenderContext
 from smks_studio.flow.common.action.nuke import NukePlayer
 from smks_studio.flow.common.file.versioning import ValidateLastVersionAction
@@ -140,8 +140,8 @@ class RenderFolderBlenderEdit(BABBlenderEdit):
 
 
 class PlayerProgramChoice(flow.values.ChoiceValue):
-    BLENDER, DJV, NUKE, MR_VIEWER = 'Blender', "DJV", "Nuke", "MrViewer"
-    CHOICES = [BLENDER, DJV, NUKE, MR_VIEWER]
+    BLENDER, DJV, NUKE, MR_VIEWER, RV = 'Blender', "DJV", "Nuke", "MrViewer", "RV"
+    CHOICES = [BLENDER, DJV, NUKE, MR_VIEWER, RV]
 
     @classmethod
     def get_default(cls):
@@ -166,7 +166,14 @@ class RenderFolderDJVPlayer(DJVPlayer):
 
     def _get_edited_path(self, button):
         return self._open_with.get_images()[1]
+    
+class RenderFolderRVPlayer(RVPlayer):
+    _open_with = flow.Parent()
 
+    def _get_edited_path(self, button):
+        from smks_studio.utils.file import get_ffmpeg_sequence_pattern
+        path = self._open_with.get_images()[1]
+        return get_ffmpeg_sequence_pattern(path)
 
 class RenderFolderMRViewer(MrViewer):
     _open_with = flow.Parent()
@@ -210,6 +217,7 @@ class OpenRenderWith(SmksAction):
     _mr_viewer = flow.Child(RenderFolderMRViewer)
     _djview = flow.Child(RenderFolderDJVPlayer)
     _blender = flow.Child(RenderFolderBlenderEdit)
+    _rv_player = flow.Child(RenderFolderRVPlayer)
 
     player = flow.Param(PlayerProgramChoice.get_default(), PlayerProgramChoice)
 
@@ -260,6 +268,8 @@ class OpenRenderWith(SmksAction):
             return self._blender.run('')
         if self.player.get() == PlayerProgramChoice.MR_VIEWER:
             return self._mr_viewer.run('')
+        if self.player.get() == PlayerProgramChoice.RV:
+            return self._rv_player.run('')
 
 
 class ValidateLastVersionNoDialogAction(ValidateLastVersionAction):
