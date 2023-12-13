@@ -1,9 +1,3 @@
-# """
-#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-# """
-
-# lib imports
-
 import os
 import logging
 
@@ -16,9 +10,8 @@ class KritaEdit(EditAction):
     EDITOR_NAME = 'Krita'
 
     EXES = (
+        r"C:\Program Files\Krita (x64)\bin\krita.exe",
         r'C:\software\krita\*\bin\krita.exe',
-        r'I:\bin\krita\bin\krita.exe',
-        r'D:\krita\bin\krita.exe'
     )
 
     _document = flow.Parent()

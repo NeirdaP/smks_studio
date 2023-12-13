@@ -15,22 +15,8 @@ except ImportError:
     logging.getLogger("kabaret.smks_studio.maya").warning("Cannot import cmds ! You should use this module in Maya")
     cmds = None
     mel = None
-"""
-def force_vray_in_maya_env():
-    import os
 
-    vray_for_maya = "I:/bin/_OFFICIALVRAY/vray_adv_43003_maya2018_x64/maya_vray/plug-ins"
-    maya_env = os.getenv('MAYA_PLUG_IN_PATH')
-    maya_env = '%s;%s' % (maya_env, vray_for_maya)
 
-    preset_vray_path = "I:/bin/_OFFICIALVRAY/vray_adv_43000_maya2018_x64/maya_vray/scripts"
-    preset_path = os.getenv("MAYA_PRESET_PATH")
-    preset_path = '%s;%s' % (preset_path, preset_vray_path)
-
-    os.environ['MAYA_PLUG_IN_PATH'] = maya_env
-    os.environ['MAYA_PRESET_PATH'] = preset_path
-
-"""
 def ensure_vray_loaded(messager, force=False):
     messager('Ensuring VRAY plugins is loaded.')
 
@@ -47,7 +33,6 @@ def ensure_vray_loaded(messager, force=False):
                 cmds.loadPlugin('vrayformaya')
     else:
         messager('  -> Already loaded.')
-
 
 
 def apply_vray_settings(settings, messager=None):

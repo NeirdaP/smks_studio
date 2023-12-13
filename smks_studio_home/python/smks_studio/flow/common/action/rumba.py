@@ -14,7 +14,7 @@ class RumbaEdit(EditAction):
     ICON = 'rumba'
 
     EDITOR_NAME = 'Rumba'
-    EXES_PATH = [r"C:\software\Rumba", r"I:\bin\Rumba\1.0-beta"]
+    EXES_PATH = [r"C:\software\Rumba"]
 
     _rumba_file = flow.Parent()
 

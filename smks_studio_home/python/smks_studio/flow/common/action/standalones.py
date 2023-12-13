@@ -22,7 +22,7 @@ from smks_studio.flow.common.action.after_effects import AfterEffectsEdit
 from smks_studio.flow.common.action.vrak import VrakEdit
 from smks_studio.flow.common.action.nuke import NukeEdit, NukeXEdit
 from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
-from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer
+from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, RVPlayer, MrViewer
 from smks_studio.flow.common.action.video import ConvertVideoAction
 from smks_studio.flow.common.file.image import ColorSpaceConvertAction, MakeTXAction, MakeTXUIAction, ConvertImageAction
 from smks_studio.utils.file import is_image
@@ -131,6 +131,19 @@ class OpenEmptyPDPlayer(PDPlayer):
         return ''
 
 
+class OpenEmptyRV(RVPlayer):
+
+    def _get_command_args(self, button):
+        """Overridden to not use any filename"""
+        executable = self._get_executable(button)
+        return [executable]
+
+    def _get_edited_object(self):
+        return None
+
+    def _get_edited_path(self, button):
+        return ""
+
 class OpenMrViewer(MrViewer):
 
     def _get_command_args(self, button):
@@ -184,7 +197,7 @@ class TextPadEditor(EditAction):
 
     @classmethod
     def get_default_executable(cls, button):
-        return r"I:\bin\TextPad\TextPad.exe"
+        return r"R:\third_party\Textpad\TextPad.exe"
 
     def _get_edited_object(self):
         return None
@@ -196,7 +209,7 @@ class SublimeTextEditor(EditAction):
 
     @classmethod
     def get_default_executable(cls, button):
-        return r'I:\bin\SublimeText\current\sublime_text.exe'
+        return r"R:\third_party\SublimeText\current\sublime_text.exe"
 
     def _get_edited_object(self):
         return None
@@ -298,11 +311,6 @@ class _NullableNoArgExecution(_NoArgExecution):
             subprocess.Popen(command_args, env=env, startupinfo=si, cwd=self.cwd(command_args))
 
 
-class OpenSmedgeAction(_NoArgExecution):
-    ICON = 'smedge'
-    EXE = r'I:\bin\Smedge3\SmedgeGui.exe'
-
-
 class OpenPhotoshopAction(_NullableNoArgExecution):
     EDITOR_NAME = "Photoshop"
 
@@ -312,15 +320,6 @@ class OpenPhotoshopAction(_NullableNoArgExecution):
         r'C:\Program Files\Adobe\Adobe Photoshop 2021\Photoshop.exe',
         r'C:\software\Adobe\Adobe Photoshop 2020\Photoshop.exe',
         r'C:\Program Files\Adobe\Adobe Photoshop 2020\Photoshop.exe',
-    )
-
-
-class OpenGuerillaAction(_NullableNoArgExecution):
-    EDITOR_NAME = "Guerilla"
-
-    ICON = 'guerilla'
-    EXES = (
-        r'I:\bin\GuerillaRender\2.1.0b19_smks\guerilla.exe',
     )
 
 
@@ -352,34 +351,7 @@ class OpenSubstanceAction(EditAction):
 
     @classmethod
     def get_default_executable(cls, button):
-        return r'I:\bin\Allegorithmic\Substance Painter 2\Substance Painter 2.exe'
-
-
-class OpenMariAction(EditAction):
-    ICON = 'mari'
-
-    EDITOR_NAME = 'Mari'
-
-    _item = flow.Parent()
-
-    def _get_edited_object(self):
-        return None
-
-    def get_default_executable(cls, button):
-        return r'I:\bin\TheFoundry\Mari4.0v1\Bundle\bin\Mari4.0v1.exe'
-
-    def _get_child_env(self, button):
-        import os
-        env = os.environ.copy()
-        env['foundry_LICENSE'] = '4101@supafarm01'
-        return env
-
-
-class OpenToonzAction(_NullableNoArgExecution):
-    ICON = 'open_toonz'
-    EXES = (
-        r'I:\bin\OpenToonz\OpenToonz.exe',
-    )
+        return r''
 
 
 class OpenEmptyHoudiniAction(HoudiniEdit):
@@ -395,19 +367,18 @@ class OpenEmptyHoudiniAction(HoudiniEdit):
         return None
 
 
+class OpenHoudiniCoreAction(OpenEmptyHoudiniAction):
 
-class OpenHoudiniCoreAction(_NullableNoArgExecution):
-    ICON = 'houdini'
-    EXES = (
-        r"C:\Program Files\Side Effects Software\Houdini 17.5.173\bin\houdinicore.exe",
-        r'D:\Side Effects Software\Houdini 17.0.352\bin\houdinicore.exe',
-    )
+    ICON = "action"  # TODO: find houdini core icon
+
+    def _get_executable(self, button):
+        return super()._get_executable(button).replace("houdinifx.", "houdinicore.")
 
 
 class OpenMush3DAction(_NullableNoArgExecution):
     ICON = 'mush3d'
     EXES = (
-        r'I:\bin\Mush3d\Mush3d.exe',
+        r'R:\third_party\Mush3d\Mush3d.exe',
     )
 
     def get_environment_dict(self, button, for_rendering=False):

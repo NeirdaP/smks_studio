@@ -1,0 +1,184 @@
+from functools import wraps
+
+from smks_studio.flow.burrow.sanity_check.Script.functions_output import get_set_output_content
+from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
+from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
+from smks_studio.flow.common.dcc_scripts.maya.utils import list_set_content
+
+try:
+    import maya.cmds as cmds
+    import pymel.core as pm
+    import maya.OpenMaya as om
+    import maya.mel as mel
+except ImportError:
+    cmds = pm = om = mel = None
+
+"""
+All the functions present in the 'Nomenclature' category.
+"""
+
+
+def decorator(function):
+    @wraps(function)  # essential to conserve the doc
+    def check_input(set_list, option=""):
+        output_content = get_set_output_content(set_list, option)
+        if output_content.state == State.ERROR:
+            return output_content
+        else:
+            return function(set_list)
+
+    return check_input
+
+
+def homonyms_fnc(set_list):
+    """
+    Check for identically named objects.
+    """
+    set_output_name = ""
+    children = cmds.ls()
+
+    if set_list.task_name != "Facial":
+        output_content = get_set_output_content(set_list)
+        if output_content.state == State.ERROR:
+            return output_content
+        else:
+            set_output_name = "in the set output '{}'".format(set_list.mandatory_sets[0])
+            children = list_set_content(set_list.mandatory_sets, True)
+
+    # Create a dict of all transforms key: full path value: name
+    all_transforms = dict()
+    for child in children:
+        if cmds.objectType(child, isType='transform'):
+            if set_list.is_compound_asset:
+                all_transforms[child] = child.split("|")[-1]
+            else:
+                all_transforms[child] = child.split("|")[-1].split(":")[-1]
+
+    all_unique_name = list(set(all_transforms.values()))
+
+    dict_result = dict()
+    for item in all_unique_name:
+        # List all path(=key) with the same name(=value)
+        result = [path for (path, name) in all_transforms.items() if name == item]
+
+        if len(result) > 1:
+            dict_result[item] = result
+
+    if len(dict_result) == 0:
+        message = "There is no homonym present {}.".format(set_output_name)
+        return SanityCheckResult(State.VALID, message, [])
+    else:
+        result = []
+        for items in dict_result.values():
+            for item in items:
+                result.append(item)
+        message = "List of objects with the same name {} :\n".format(set_output_name)
+        return SanityCheckResult(State.BLOCKING, message, result)
+
+
+@decorator
+def shape_names_fnc(set_list):
+    """Check that the shape names correspond to their parent transforms.
+    """
+    set_output_name = set_list.mandatory_sets[0]
+    obj_in_set = get_set_output_content(set_list).found_items
+    result = []
+
+    for obj in obj_in_set:
+        parent_name = obj.split("|")[-2]
+        shape_name = obj.split("|")[-1]
+
+        if set_list.task_name == "Rig" and ":" in parent_name:
+            break
+        if shape_name != "{}Shape".format(parent_name):
+            result.append(obj)
+
+    if not result:
+        message = "All shape names correspond to their parent transform in " \
+            "the set output '{}'.".format(set_output_name)
+        return SanityCheckResult(State.VALID, message, [])
+    else:
+        message = "List of objects whose shape names does not match with their parent " \
+            "transform :\n"
+        return SanityCheckResult(State.BLOCKING, message, result)
+
+
+def fix_shape_names(result):
+    """Fix for 'shape_name_fnc'.
+    """
+    for obj in result.found_items:
+        parent_name = obj.split("|")[-2]
+        new_name = "{}Shape".format(parent_name)
+        cmds.rename(obj, new_name)
+
+
+def root_group_fnc(set_list):
+    """Check that the root group exists, is unique and contains at least one element.
+    """
+    root_group_name = set_list.root_group
+    selection = cmds.ls(root_group_name)
+    roots = list_root()
+    if selection is not None and not selection:
+        message = "Root group '{}' does not exist.".format(root_group_name)
+        return SanityCheckResult(State.BLOCKING, message, [])
+    else:
+        node = cmds.listRelatives(selection[0], children=True)
+        if not node:
+            message = "Root group '{}' is empty.".format(root_group_name)
+            if set_list.task_name == "Rig":
+                return SanityCheckResult(State.WARNING, message, [])
+            else:
+                return SanityCheckResult(State.BLOCKING, message, [])
+        else:
+            if root_group_name in roots:
+                message = "Root group '{}' is the only root group.".format(root_group_name)
+                if set_list.task_name == "Rig":
+                    if len(roots) != 1:
+                        message = "Root group '{}' is not the only root group.".format(
+                                        root_group_name
+                                    )
+                        return SanityCheckResult(State.WARNING, message, roots)
+                    else:
+                        return SanityCheckResult(State.VALID, message, [])
+                else:
+                    return SanityCheckResult(State.VALID, message, [])
+            else:
+                message = "Root group '{}' is not a root group.".format(root_group_name)
+                return SanityCheckResult(State.BLOCKING, message, [])
+
+
+def posing_output_fnc(set_list):
+    """If posing output exists, check for any elements that are shared with the task's set output.
+    """
+    if len(set_list.posing_sets) > 0:
+        posing_output = set_list.posing_sets[0]
+        selection = cmds.ls(posing_output)
+        if len(selection) > 0:
+            node = cmds.listRelatives(selection, children=True)
+            node_output = cmds.listRelatives(set_list.mandatory_sets, children=True)
+            result = []
+            for item in node:
+                if item in node_output:
+                    result.append(item)
+            if len(result) > 0:
+                blocking_message = "The following element{s} {is_are} shared between the posing " \
+                    "output '{posing_output}' and the set output '{set_output}' :".format(
+                        s="s" if len(result) > 1 else "",
+                        is_are="s" if len(result) > 1 else "",
+                        posing_output=posing_output,
+                        set_output=set_list.mandatory_sets
+                    )
+                return SanityCheckResult(State.BLOCKING, blocking_message, result)
+            else:
+                valid_message = "The posing output '{posing_output}' and the set output " \
+                    "'{set_output}' does not share any element.".format(
+                        posing_output=posing_output,
+                        set_output=set_list.mandatory_sets
+                    )
+                return SanityCheckResult(State.VALID, valid_message, [])
+        else:
+            valid_message = "The posing output '{}' is empty.".format(posing_output)
+            return SanityCheckResult(State.VALID, valid_message, [])
+    else:
+        error_message = "No posing output found."
+        return SanityCheckResult(State.ERROR, error_message, [])

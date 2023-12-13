@@ -160,7 +160,6 @@ class ProjectButton(QtWidgets.QPushButton):
         self.setFixedSize(button_size, button_size)
         self.customContextMenuRequested[QtCore.QPoint].connect(self.on_context_menu)
 
-
     def resizeEvent(self, event):
         orig_size = self.thumbnail.size()
         w = min(orig_size.width(), self.width()*0.8)
@@ -216,6 +215,7 @@ class SmksButtonHomePage(ButtonHomePage):
         self.highlithed_font = QtGui.QFont(self.normal_font)
         self.highlithed_font.setBold(True)
         self._filter_edit.editingFinished.connect(self.update_buttons_visibility)
+        self._action_oids = []
 
     def _get_project_infos(self):
         flow_actor = self.session.get_actor('Flow')
@@ -252,6 +252,7 @@ class SmksButtonHomePage(ButtonHomePage):
         )
 
         result = []
+        self._action_oids = []
 
         for (child_oid, name, relation_type, is_action, is_map, ui_config) in relations:
             if is_action:
@@ -276,12 +277,15 @@ class SmksButtonHomePage(ButtonHomePage):
                     action.setStatusTip(tooltip)
                 action.triggered.connect(functools.partial(self.page.show_action_dialog, child_oid))
                 result.append(action)
+                self._action_oids.append(child_oid)
         return result
 
     def on_touch_event(self, oid):
         if not self.oid:
             return
         if not oid.startswith(self.oid):
+            return
+        if any(a_oid in oid for a_oid in self._action_oids):
             return
         self.refresh_content()
 

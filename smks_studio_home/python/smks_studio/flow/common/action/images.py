@@ -31,7 +31,7 @@ class PDPlayer(EditAction):
 
     @classmethod
     def get_default_executable(cls, button):
-        return 'I:/bin/Pdplayer/pdplayer.exe'
+        return r"R:\third_party\Pdplayer\pdplayer.exe"
 
     def _get_shot(self):
         '''
@@ -116,11 +116,33 @@ class DJVPlayer(EditAction):
 
     @classmethod
     def get_default_executable(cls, button):
-        return r'I:\bin\DJV\VALID\bin\djv.exe'
+        return r"R:\third_party\DJV\VALID\bin\djv.exe"
 
     def _get_edited_path(self, button):
         path = self._item.get_first_frame_full_path()
         path = path.replace('/', '\\')
+        return path
+
+    def _get_edited_object(self):
+        return self._item
+
+
+class RVPlayer(EditAction):
+    _item = flow.Parent()
+
+    TRACK_PROCESS = False
+
+    ICON = "rv"
+
+    EDITOR_NAME = "RV"
+
+    @classmethod
+    def get_default_executable(cls, button):
+        return r"C:\software\OpenRV\bin\rv.exe"
+
+    def _get_edited_path(self, button):
+        path = self._item.get_first_frame_full_path()
+        path = path.replace("/", "\\")
         return path
 
     def _get_edited_object(self):
@@ -348,7 +370,7 @@ class MrViewer(EditAction):
 
     @classmethod
     def get_default_executable(cls, button):
-        return 'I:/bin/mrViewer/VALID/bin/mrViewer.exe'
+        return r'R:\third_party\mrViewer\VALID\bin\mrViewer.exe'
 
     def _get_edited_object(self):
         return None
