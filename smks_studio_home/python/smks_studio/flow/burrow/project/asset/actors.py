@@ -653,6 +653,8 @@ class MayaActor(MayaProduct):
             if rig_root_grp:
                 utils.cmds.lockNode('rig_root_grp', lock=False)
 
+            utils.cmds.lockNode('rig_root_grp', lock=False)
+
             if main_source.get_direct_read_path().endswith(".abc"):
                 utils.apply_transforms(utils.ls("|*"))
                 utils.remove_transforms(utils.ls("*"))
