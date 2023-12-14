@@ -14,7 +14,7 @@ def run_script_with_nuke(nuke, script, script_args):
     """
     import subprocess
     nuke_env = os.environ.copy()
-    nuke_env["foundry_LICENSE"] = "4101@supafarm01"
+    nuke_env["foundry_LICENSE"] = "4101@win-srv01"
     process = subprocess.Popen([nuke, '--safe', '-V', '2', '-t', __file__, script] + script_args,
                                env=nuke_env)
     return process
