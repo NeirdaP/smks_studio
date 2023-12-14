@@ -1261,7 +1261,7 @@ class KitsuClient(ProdTrackerClient):
     @handle_route_error
     def set_casting(self, shot, casting):
         """
-        Crush kitsu casting with Kabaret casting
+        Replace kitsu casting with Kabaret casting
         """
         gazu.casting.update_shot_casting(self.project, shot, casting)
 

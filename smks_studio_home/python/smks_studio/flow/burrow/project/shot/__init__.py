@@ -976,14 +976,13 @@ class Shot(EntityWithMontage):
         self.set_prod_tracker_id(shot["id"])
 
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
-        logger.debug("Successfully connected shot '{}' to prod tracker".format(self.name()))
+        logger.debug(f"Successfully connected shot '{self.name()}' to prod tracker")
         # Also connect all tasks of asset
         for task in self.tasks.mapped_items():
             try:
                 task.connect_to_prod_tracker()
-            except NotImplementedError as e:
-                self.logger.debug(
-                    "Cannot connect {} to prod tracker: {}".format(task.name(), str(e)))
+            except Exception as e:
+                self.logger.debug(f"Cannot connect {task.name()} to prod tracker: {str(e)}")
 
         casting_dict = {}  # group id with number of occurrences
         for item in self.casting.mapped_items():
@@ -2608,11 +2607,9 @@ class Shots(Tasks):
         try:
             prod_tracker.add_previews(task_id, previews, is_main_preview=is_main_preview,
                                       status=status, force=force)
-            logger.debug(
-                'Added previews to {} for shot {}_{}'.format(task_name, sequence_name, shot_name))
+            logger.debug(f'Added previews to {task_name} for shot {sequence_name}_{shot_name}')
         except NameError:
-            logger.error(
-                'Cannot update previews for {}_{} {}'.format(sequence_name, shot_name, task_name))
+            logger.error(f'Cannot update previews for {sequence_name}_{shot_name} {task_name}')
 
     def ingest_do_confo_anim(self, task):
         logger = logging.getLogger("kabaret.smks_studio.ingest")

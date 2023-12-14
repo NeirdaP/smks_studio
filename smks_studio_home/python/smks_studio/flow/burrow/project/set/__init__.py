@@ -156,19 +156,18 @@ class Set(EntityWithMontage):
                                                episode_name=self.pack.get() or None)
         self.set_prod_tracker_id(set["id"])
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
-        logger.debug("Successfully connected asset '{}' to prod tracker".format(self.name()))
+        logger.debug(f"Successfully connected asset '{self.name()}' to prod tracker")
         # Also connect all tasks of asset
         for task in self.tasks.mapped_items():
             try:
                 task.connect_to_prod_tracker()
-            except NotImplementedError as e:
-                self.logger.debug(
-                    "Cannot connect {} to prod tracker: {}".format(task.name(), str(e)))
+            except Exception as e:
+                self.logger.debug(f"Cannot connect {task.name()} to prod tracker: {str(e)}")
 
-        casting_dict = {}  # group id with number of occurrences"Actorize
+        casting_dict = {}  # group id with number of occurrences"
         for item in self.casting.mapped_items():
             item_id = item.casted.get().get_prod_tracker_id()
-            if item_id != 0:
+            if item_id:
                 if item_id in casting_dict:
                     casting_dict[item_id] = casting_dict[item_id] + 1
                 else:
@@ -180,7 +179,7 @@ class Set(EntityWithMontage):
 
         try:
             prod_tracker.set_casting(set, casting_kitsu)
-        except NotImplementedError as e:
+        except Exception as e:
             self.logger.debug(e)
 
         self.touch()
