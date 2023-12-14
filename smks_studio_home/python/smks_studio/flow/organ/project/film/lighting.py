@@ -1048,7 +1048,7 @@ class EXRFolderChoice(flow.values.ChoiceValue):
 
 
 class ExportCameraData(flow.Action):
-    CAFE_PATH = r"I:\bin\SMKS_BIN\cafe"
+    CAFE_PATH = r"\\supafiles.isi01.supamonks.lan\IT\bin\cafe"
 
     render_layer_folder = flow.Parent()
     exr_folder = flow.Param('', EXRFolderChoice)

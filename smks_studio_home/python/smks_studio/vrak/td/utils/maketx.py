@@ -27,7 +27,7 @@ def lock_file(file_pathc):
 class MakeTx(Util):
     MIPMAP_STORE = 'LOCAL_MIPMAP_STORE'
 
-    EXE = r"I:\bin\OpenImageIO\bin\maketx.exe"
+    EXE = r"\\supafiles.isi01.supamonks.lan\IT\bin\OpenImageIO\bin\maketx.exe"
     DEFAULT_CONFIG = r"R:\third_party\OpenColorIO-Configs\aces_1.2\config.ocio"
     
     local = BoolParam(False)

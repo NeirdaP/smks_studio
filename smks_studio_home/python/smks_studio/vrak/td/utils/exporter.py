@@ -59,7 +59,7 @@ class TD_Render(Render):
             set VRAY_OSL_PATH_x64=%%VRAY_VERSION%%vray\opensl
             echo VRAY_OSL_PATH_x64
             echo %%VRAY_OSL_PATH_x64%%
-            set VRAY_AUTH_CLIENT_FILE_PATH=I:\bin\_OFFICIALVRAY
+            set VRAY_AUTH_CLIENT_FILE_PATH=\\supafiles.isi01.supamonks.lan\IT\bin\vray
             echo VRAY_AUTH_CLIENT_FILE_PATH
             echo %%VRAY_AUTH_CLIENT_FILE_PATH%%
             set PEREGRINEL_LICENSE=I:\bin\_TMP\Yeti\rlm\yeti.lic
