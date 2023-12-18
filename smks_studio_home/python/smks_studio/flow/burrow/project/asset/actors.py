@@ -17,13 +17,17 @@ from smks_studio.flow.burrow.products.images import TexturesFolder
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
 from smks_studio.flow.burrow.project.asset.asset_task import AssetInputs
+from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+
 from smks_studio.flow.common.file.file import File
+from smks_studio.flow.common.file.json_file import JsonFile
 from smks_studio.flow.common.jobs.local_job import (
     PythonLocalJob, RunJobAction, SingleRunningJobs, ShowWarning, ShowFormattedLog
 )
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from .asset_task import AssetProductTask
+from smks_studio.flow.common.file.usd import USDFile
 
 REPATH_REGEX = None
 
@@ -320,6 +324,96 @@ class BlenderActorRenderProxy(BlenderActor):
                     bpy.ops.object.modifier_apply(modifier=modifier.name)
 
 
+class MayaUSD(MayaProduct):
+    TYPENAME = "MayaUSD"
+
+    def _injection_provider(self, slot_name, default_type):
+        return USDFile
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        # Here i don't call super as i found out it is not necessary,
+        # and more importantly it's making the usd export fail in this precise scenario
+        # Usd will try to create the usd file himself, by exporting in a temp file, then renaming it to the right name.
+        # But if the official file is already created by Kabaret (as the super would do) it fails to do the renaming.
+
+        main_source = self.main_source.get()
+        self.file.trash_local()
+        job.set_progress(0, 100, "Initialize")
+        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
+
+        worker.set_progress(10, 100, "Open {}".format(main_source))
+        if main_source:
+            utils.import_file(main_source.get_direct_read_path())
+
+            if main_source.get_direct_read_path().endswith(".abc"):
+                utils.apply_transforms(utils.ls("|*"))
+                utils.remove_transforms(utils.ls("*"))
+                utils.apply_transforms(utils.ls("*"))
+                utils.conform_objects_names(messager=worker.message)
+        else:
+            raise RuntimeError("No source found")
+
+        worker.set_progress(30, 100, "Pre Configure")
+        self.pre_configure_scene(job, worker)
+
+        self.export()
+
+        worker.set_progress(90, 100, "Save")
+        if job.do_publish.get():
+            worker.set_progress(95, 100, "Publish")
+            try:
+                message = job.publish_message.get()
+            except AttributeError:
+                message = ""
+            if not message:
+                message = "Initialize Product From {}:{}".format(main_source, main_source.get_valid_versions())
+            self.file.do_publish(message, job.do_validate.get())
+            self.file.touch()
+
+    def export(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        utils.cmds.loadPlugin("mayaUsdPlugin")
+        utils.export_usd(self.file.path(), self.get_export_content())
+
+    def get_export_content(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        export_content = []
+        if self.get_export_set_name():
+            export_content = utils.list_set_content(
+                self.get_export_set_name()
+            )
+        return export_content
+
+    def get_export_set_name(self):
+        """
+        Implement this by returning the name of a set you want the content to be exported
+        If None is returned, will export the whole scene
+        :return: Name of the set
+        :rtype: str or None
+        """
+        return None
+
+
+class MayaSmoothedUSD(MayaUSD):
+
+    def pre_configure_scene(self, job, worker):
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
+        for obj in maya_utils.filter_objects(self.get_export_content(), all_descendants=True):
+            try:
+                divisions = maya_utils.cmds.getAttr("{}.{}".format(obj, MayaModAlembic.SMOOTH_ATTR))
+            except ValueError as e:
+                print(e)
+                continue
+            else:
+                try:
+                    maya_utils.cmds.polySmooth(obj, divisions=divisions)
+                except RuntimeError as e:
+                    logger = logging.getLogger("kabaret.smks_studio")
+                    logger.debug("Smoothing failed on {}, skipping".format(obj))
+
+
 class MayaActor(MayaProduct):
 
     def pre_make_product(self):
@@ -532,9 +626,9 @@ class MayaActor(MayaProduct):
     def get_export_content(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         export_content = []
-        if self.export_set_name():
+        if self.get_export_set_name():
             export_content = utils.list_set_content(
-                self.export_set_name()
+                self.get_export_set_name()
             )
         return export_content
 
@@ -554,6 +648,9 @@ class MayaActor(MayaProduct):
         worker.set_progress(10, 100, "Open {}".format(main_source))
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
+            rig_root_grp = utils.cmds.ls('rig_root_grp')
+            if rig_root_grp:
+                utils.cmds.lockNode('rig_root_grp', lock=False)
 
             if main_source.get_direct_read_path().endswith(".abc"):
                 utils.apply_transforms(utils.ls("|*"))
@@ -594,7 +691,7 @@ class MayaActor(MayaProduct):
 
         self.send_to_actorize_task()
 
-    def export_set_name(self):
+    def get_export_set_name(self):
         """
         Implement this by returning the name of a set you want the content to be exported
         If None is returned, will export the whole scene
@@ -708,6 +805,7 @@ class MayaAssemblyActor(MayaActor):
     def build(self, job, worker):
         import maya.cmds as cmds
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+
         from .rig import MayaAlembicBaked
 
         super(MayaProduct, self).build(job, worker)
@@ -735,6 +833,59 @@ class MayaAssemblyActor(MayaActor):
                               newRepLabel='GPU')
 
         self.save_and_publish(worker, job)
+
+
+class ActorsJson(JsonFile):
+    """
+    Json file designed to be a child of a work
+    References in the json all the actors found in the inputs of the task,
+    with some info on their current version, type, and namespace
+    """
+    _work = flow.Parent()
+
+    def build(self):
+        import json
+        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
+
+        self.add_to_versioning()
+
+        actors_dict = {}
+        for task_input in self._work.get_task().inputs.mapped_items():
+            if isinstance(task_input, AssetActorInput):
+                actor_dict = self.get_dict_from_actor_input(actor_input=task_input)
+                actors_dict[task_input.name()] = actor_dict
+
+                if type(task_input) is SetActorInput:
+                    set_actors_dict = {}
+                    set_actors = task_input.actors.mapped_items()
+
+                    for set_actor in set_actors:
+                        set_actors_dict[set_actor.name()] = self.get_dict_from_actor_input(set_actor)
+
+                    actor_dict["actors"] = set_actors_dict
+
+        with open(self.path(), 'w') as json_file:
+            json.dump(actors_dict, json_file, indent=4)
+
+        work_version = self._work.get_valid_versions()[-1]
+
+        self.do_publish("Work: {}".format(work_version), also_validate=True, trigger_on_validate=False)
+
+    def get_dict_from_actor_input(self, actor_input):
+        version = actor_input.version.get()
+        actor_type = actor_input.actor.get()
+        if not version or not actor_type:
+            return
+        if version == "VALID":
+            actor = actor_input.actor.get_actor()
+            concrete_version = actor.get_valid_versions()[-1]
+            version = "{} ({})".format(version, concrete_version)
+
+        actor_dict = {
+            "type": actor_type,
+            "version": version
+        }
+        return actor_dict
 
 
 class SceneDescriptionActor(SceneDescriptionJson):

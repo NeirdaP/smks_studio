@@ -14,6 +14,7 @@ from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask
 from smks_studio.flow.burrow.work_files.maya.anim import BaseMayaAnimWork, BaseMayaContextTools
 from smks_studio.flow.burrow.project.shot.anim.split import SplitMirror, SplitGroup
 from smks_studio.flow.burrow.project.asset import CameraAsset
+from smks_studio.flow.burrow.project.asset.actors import ActorsJson
 from smks_studio.flow.common.action.maya_client_actions import ShowPlayBlastManager
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.common.task.status import TaskTracker
@@ -124,6 +125,7 @@ class MayaLayoutWork(BaseMayaAnimWork):
 
     _sequence = flow.Parent(4)
     _maya_context = flow.Child(MayaLayoutContext)
+    actors_json = flow.Child(ActorsJson)
 
     @staticmethod
     def get_camera_parent():

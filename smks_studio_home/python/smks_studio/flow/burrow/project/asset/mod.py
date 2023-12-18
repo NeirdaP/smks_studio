@@ -282,18 +282,42 @@ class ModInputs(AssetInputs):
 class MayaModAlembic(MayaAlembicBaked):
     TYPENAME = "ModOutput"
     SET_SUFFIX = "_mod_output"
+    SMOOTH_ATTR = "subdivision_level"
 
-    def get_objects_to_export(self):
+    def get_objects_to_export(self, all_descendants=False):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         bksn_set_name = self._asset.get_bksn_set_name()
         mod_output_set_name = self.get_export_set_name()
-        objects = maya_utils.list_set_content(bksn_set_name) + \
-                  maya_utils.list_set_content(mod_output_set_name)
+        objects = maya_utils.list_set_content(bksn_set_name, all_descendants) + \
+                  maya_utils.list_set_content(mod_output_set_name, all_descendants)
         return objects
 
     def get_export_set_name(self):
         return self.get_asset().get_mod_output_set_name()
+
+    def get_attributes_to_export(self):
+        return [self.SMOOTH_ATTR]
+
+    def pre_configure_scene(self, job, worker):
+        super().pre_configure_scene(job, worker)
+
+        import maya.cmds as cmds
+
+        selection = self.get_objects_to_export(True)
+        cmds.select(selection, replace=True)
+
+        for node in selection:
+            if cmds.nodeType(node) == "mesh":
+                for attribute in self.get_attributes_to_export():
+                    attr_exists = cmds.attributeQuery(attribute, node=node, exists=True)
+                    smooth_attr = cmds.getAttr("{}.smoothLevel".format(node))
+
+                    if not attr_exists:
+                        cmds.addAttr(node, longName=attribute, defaultValue=smooth_attr)
+                        cmds.setAttr("{}.{}".format(node, attribute), channelBox=True)
+                    else:
+                        cmds.setAttr("{}.{}".format(node, attribute), smooth_attr, channelBox=True)
 
 
 class MayaSmoothedModFBX(MayaModAlembic):
