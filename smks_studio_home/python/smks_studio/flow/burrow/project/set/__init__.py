@@ -193,7 +193,7 @@ class AddSet(AddTask):
     task_type = flow.Param("").ui(hidden=True)
     task_name = flow.Param("beach").ui(label="Set Name")
     pack = flow.Param("", PackValue).ui(tooltip="Define specific pack for this asset, \n"
-                                                "for now, existing packs corresponds to movies,\n"
+                                                "for now, existing packs corresponds to films,\n"
                                                 "set it to the name of the project if you don't want "
                                                 "to assign it to a specific pack")
 
