@@ -134,8 +134,8 @@ class Set(EntityWithMontage):
             if name == "Actorize":
                 continue
 
-            type = self.tasks.get_mapped_type(name)
-            if type is SetProductTask or not issubclass(type, SetProductTask):
+            type_ = self.tasks.get_mapped_type(name)
+            if type_ is SetProductTask or not issubclass(type_, SetProductTask):
                 self.tasks.remove(name)
 
     def change_pack(self, pack_name):
