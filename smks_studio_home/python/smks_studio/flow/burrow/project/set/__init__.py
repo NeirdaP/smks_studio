@@ -124,8 +124,8 @@ class Set(EntityWithMontage):
 
     def reset_tasks_types(self):
         for name in self.tasks.mapped_names():
-            type = self.task_types.get(name, SetProductTask)
-            self.tasks.change_type(name, type)
+            type_ = self.task_types.get(name, SetProductTask)
+            self.tasks.change_type(name, type_)
 
     def clean_tasks(self):
         self.reset_tasks_types()
