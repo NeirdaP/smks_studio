@@ -10,9 +10,10 @@ from smks_studio.flow.burrow.work_files.maya.set_dress import MayaSetDressWork
 from smks_studio.flow.common.task.input import CastingInputs
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.burrow.project.asset.actors import MayaActor
-from smks_kabaret.flow import SmksMap
+from smks_kabaret.flow import SmksMap, indexed_relation
 from smks_studio.flow.burrow.project.asset import MayaAnimActor, MayaGPUActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.burrow.project.asset.actors import MayaSmoothedUSD
 
 
@@ -119,10 +120,21 @@ class MayaSetActor(MayaActor):
             actors_manager.switch_actor_type(ref, namespace, original_actor_type)
 
 
+class SetDressTaskTracker(TaskTracker):
+
+    def tracked_task_names(self):
+        prod_tracker = self.root().project().admin.production_tracker
+        set_dress = prod_tracker.set_dress_task_name.get()
+
+        return [set_dress]
+
+
 class SetDressTask(SetProductTask):
     TYPENAME = "SetDress"
     TASK_SHORT_TYPE = "SDR"
     ICON = "set"
+
+    task_tracker = indexed_relation(flow.Child(SetDressTaskTracker), 1)
 
     with flow.group("Export Stuff"):
         export_set_dress_data = flow.Child(ExportData)
