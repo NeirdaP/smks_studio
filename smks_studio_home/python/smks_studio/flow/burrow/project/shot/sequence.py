@@ -468,7 +468,7 @@ class Sequence(Entity):
 
         try:
             prod_tracker.set_casting(shot, casting_kitsu)
-        except NotImplementedError as e:
+        except Exception as e:
             self.logger.debug(e)
 
     def unit_test(self):
