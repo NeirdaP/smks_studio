@@ -276,7 +276,7 @@ class SyncFromProdTracker(ProdTrackerAction):
         for set in self._sets.mapped_items():
             set.clean_tasks()
 
-        logger.info("Synchronizing Ended !")
+        logger.info("Update from production tracker ended !")
 
         self._running.set("")
         self._sets.touch()
