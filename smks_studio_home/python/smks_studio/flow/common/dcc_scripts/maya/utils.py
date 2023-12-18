@@ -3678,6 +3678,7 @@ def show_only(patterns):
 
 
 def export_usd(path, objects):
+    print("running export usd utils")
     cmds.select(objects)
     cmds.mayaUSDExport(
         file=path,
