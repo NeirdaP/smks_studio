@@ -408,8 +408,7 @@ class MayaSmoothedUSD(MayaUSD):
                 continue
             else:
                 try:
-                    print("Running poly smooth update")
-                    maya_utils.cmds.polySmooth(obj, divisions=divisions, ofb=1)
+                    maya_utils.cmds.polySmooth(obj, divisions=divisions, sdt=2, ofb=1)
                 except RuntimeError as e:
                     logger = logging.getLogger("kabaret.smks_studio")
                     logger.debug("Smoothing failed on {}, skipping".format(obj))
