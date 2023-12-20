@@ -408,7 +408,8 @@ class MayaSmoothedUSD(MayaUSD):
                 continue
             else:
                 try:
-                    maya_utils.cmds.polySmooth(obj, divisions=divisions)
+                    # Ensure open subdiv catmull-clark and preserve edges & corners 
+                    maya_utils.cmds.polySmooth(obj, divisions=divisions, subdivisionType=2, osdFvarBoundary=1)
                 except RuntimeError as e:
                     logger = logging.getLogger("kabaret.smks_studio")
                     logger.debug("Smoothing failed on {}, skipping".format(obj))
