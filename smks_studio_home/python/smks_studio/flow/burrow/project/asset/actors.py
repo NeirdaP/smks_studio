@@ -837,10 +837,6 @@ class MayaAssemblyActor(MayaActor):
 
 
 class ActorsJson(JsonFile):
-    """
-    Json file that references all the actors found in the inputs of the task,
-    with some info on their version, type, and namespace
-    """
     _work = flow.Parent()
 
     def build(self):
