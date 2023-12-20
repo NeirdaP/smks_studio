@@ -296,16 +296,8 @@ class MayaModAlembic(MayaAlembicBaked):
     def get_export_set_name(self):
         return self.get_asset().get_mod_output_set_name()
 
-<<<<<<< HEAD
-    def get_attributes_to_export(self):
-        return [self.SMOOTH_ATTR]
-
     def pre_configure_scene(self, job, worker):
         super().pre_configure_scene(job, worker)
-=======
-    def post_configure_scene(self, job, worker):
-        super().post_configure_scene(job, worker)
->>>>>>> parent of 12ad763e9 (* chg: refactor attributes creation and attribution & * add: complete  alembic export command to accept attributes)
 
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
