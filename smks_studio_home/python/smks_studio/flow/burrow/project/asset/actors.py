@@ -806,7 +806,6 @@ class MayaAssemblyActor(MayaActor):
     def build(self, job, worker):
         import maya.cmds as cmds
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-
         from .rig import MayaAlembicBaked
 
         super(MayaProduct, self).build(job, worker)
@@ -841,24 +840,24 @@ class ActorsJson(JsonFile):
 
     def build(self):
         import json
-        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
 
         self.add_to_versioning()
 
         actors_dict = {}
         for task_input in self._work.get_task().inputs.mapped_items():
             if isinstance(task_input, AssetActorInput):
-                actor_dict = self.get_dict_from_actor_input(actor_input=task_input)
-                actors_dict[task_input.name()] = actor_dict
-
-                if type(task_input) is SetActorInput:
-                    set_actors_dict = {}
-                    set_actors = task_input.actors.mapped_items()
-
-                    for set_actor in set_actors:
-                        set_actors_dict[set_actor.name()] = self.get_dict_from_actor_input(set_actor)
-
-                    actor_dict["actors"] = set_actors_dict
+                version = task_input.version.get()
+                actor_type = task_input.actor.get()
+                if not version or not actor_type:
+                    continue
+                if version == "VALID":
+                    actor = task_input.actor.get_actor()
+                    concrete_version = actor.get_valid_versions()[-1]
+                    version = "{} ({})".format(version, concrete_version)
+                actors_dict[task_input.name()] = {
+                    "type": actor_type,
+                    "version": version
+                }
 
         with open(self.path(), 'w') as json_file:
             json.dump(actors_dict, json_file, indent=4)
@@ -866,22 +865,6 @@ class ActorsJson(JsonFile):
         work_version = self._work.get_valid_versions()[-1]
 
         self.do_publish("Work: {}".format(work_version), also_validate=True, trigger_on_validate=False)
-
-    def get_dict_from_actor_input(self, actor_input):
-        version = actor_input.version.get()
-        actor_type = actor_input.actor.get()
-        if not version or not actor_type:
-            return
-        if version == "VALID":
-            actor = actor_input.actor.get_actor()
-            concrete_version = actor.get_valid_versions()[-1]
-            version = "{} ({})".format(version, concrete_version)
-
-        actor_dict = {
-            "type": actor_type,
-            "version": version
-        }
-        return actor_dict
 
 
 class SceneDescriptionActor(SceneDescriptionJson):
