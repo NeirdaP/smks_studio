@@ -513,12 +513,20 @@ class MayaAnimActor(MayaActor):
     TYPENAME = "ActorAnim"
 
     def pre_configure_scene(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_core.naming_conventions import DEFAULT_NAMING_CONVENTION
-        from smks_core.rigging.elements import RigElements
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        main_source = self.main_source.get()
+
+        job.set_progress(0, 100, "Initialize")
+
+        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
+
+        if main_source:
+            utils.import_file(main_source.get_direct_read_path())
+            self.retrieve_shader()
 
         super(MayaAnimActor, self).post_configure_scene(job, worker)
 
+<<<<<<< HEAD
         naming_convention = DEFAULT_NAMING_CONVENTION
         core_name = naming_convention.get_first_controller_name()
 
@@ -542,6 +550,8 @@ class MayaAnimActor(MayaActor):
 
         self.retrieve_shader()
 
+=======
+>>>>>>> parent of a3f2800ab (* add: Version of the rig in an attribute on the main controller in the ActorAnim)
 
 class MayaGPUActor(MayaActor):
     """
