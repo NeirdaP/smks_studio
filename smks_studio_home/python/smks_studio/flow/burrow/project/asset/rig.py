@@ -526,33 +526,6 @@ class MayaAnimActor(MayaActor):
 
         super(MayaAnimActor, self).post_configure_scene(job, worker)
 
-<<<<<<< HEAD
-        naming_convention = DEFAULT_NAMING_CONVENTION
-        core_name = naming_convention.get_first_controller_name()
-
-        first_controller_name = naming_convention.get_name(core_name=core_name, item_type=RigElements.CONTROLLER,
-                                                           side=None, extra_part='')
-        try:
-            maya_utils.cmds.addAttr(
-                first_controller_name,
-                ln="version",
-                dataType="string",
-            )
-            maya_utils.cmds.setAttr(
-                "{}.version".format(first_controller_name),
-                self.file.compute_new_version(),
-                type="string",
-                lock=True
-            )
-
-        except Exception as e:
-            print("Add version attribute failed: {}".format(e))
-
-        self.retrieve_shader()
-
-=======
->>>>>>> parent of a3f2800ab (* add: Version of the rig in an attribute on the main controller in the ActorAnim)
-
 class MayaGPUActor(MayaActor):
     """
     Maya Actor which contains GPU Cache and setup it with main controllers WORLD, WALK, FLY
