@@ -472,7 +472,8 @@ class Shot(EntityWithMontage):
             "FX": FXTask
         }
 
-        self.reset_tasks_types()
+        self.reset_tasks_types()        
+        # Sync preroll field to upstream sequence field if not already set
         if not self.montage.simulation_preroll.get():
             self.montage.simulation_preroll.set(self._sequence.montage.simulation_preroll.get())
 

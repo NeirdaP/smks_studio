@@ -247,8 +247,11 @@ class Film(SmksObject, FolderMixin):
 
     def __init__(self, parent, name):
         super().__init__(parent, name)
+        # Sync preroll field to upstream project field if not already set
         if not self.settings.global_settings.simulation_preroll.get():
-            self.settings.global_settings.simulation_preroll.set(self.project.settings.global_settings.simulation_preroll.get())
+            self.settings.global_settings.simulation_preroll.set(
+                self.project.settings.global_settings.simulation_preroll.get()
+            )
 
     def get_child_relative_oid(self, relation):
         if relation is Film.open_edit:

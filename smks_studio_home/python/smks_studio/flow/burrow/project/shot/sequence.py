@@ -274,6 +274,7 @@ class Sequence(Entity):
             "Lighting": lighting_task_type,
             "Compositing": CompTask
         }
+        # Sync preroll field to upstream film field if not already set
         if not self.montage.simulation_preroll.get():
             self.montage.simulation_preroll.set(self.film.settings.global_settings.simulation_preroll.get())
 
