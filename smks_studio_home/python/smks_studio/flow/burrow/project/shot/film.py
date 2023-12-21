@@ -245,6 +245,11 @@ class Film(SmksObject, FolderMixin):
     _prod_tracker_id = flow.Param()
     remove = flow.Child(RemoveFilmAction)
 
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+        if not self.settings.global_settings.simulation_preroll.get():
+            self.settings.global_settings.simulation_preroll.set(self.project.settings.global_settings.simulation_preroll.get())
+
     def get_child_relative_oid(self, relation):
         if relation is Film.open_edit:
             return self.edit.open_edit.oid()

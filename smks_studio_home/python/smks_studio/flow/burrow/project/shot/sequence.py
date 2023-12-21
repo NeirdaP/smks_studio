@@ -274,6 +274,8 @@ class Sequence(Entity):
             "Lighting": lighting_task_type,
             "Compositing": CompTask
         }
+        if not self.montage.simulation_preroll.get():
+            self.montage.simulation_preroll.set(self.film.settings.global_settings.simulation_preroll.get())
 
     def get_sequence_camera(self):
         if not self.sequence_camera.get():

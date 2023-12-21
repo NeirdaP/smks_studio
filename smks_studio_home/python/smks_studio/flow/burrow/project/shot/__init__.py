@@ -473,6 +473,8 @@ class Shot(EntityWithMontage):
         }
 
         self.reset_tasks_types()
+        if not self.montage.simulation_preroll.get():
+            self.montage.simulation_preroll.set(self._sequence.montage.simulation_preroll.get())
 
     def get_task_order(self, task):
         return self.TASKS_ORDER.get(task.__class__, 50) + (1 if 'confo' in task.name().lower() else 0)
