@@ -349,7 +349,7 @@ class ConnectToProdTrackerAction(SmksAction):
 
     def get_buttons(self):
         if self._parent.is_connected():
-            self.message.set("Update this with prod tracker info? \n"
+            self.message.set("Update prod tracker with these data ? \n"
                              "(Will force all tasks to be updated")
 
             self.OK = "Update"
