@@ -1,4 +1,5 @@
 from functools import wraps
+import math
 
 from smks_studio.flow.burrow.sanity_check.Script.functions_output \
     import get_set_output_content, content_list, selected_objects
@@ -198,27 +199,29 @@ def uvs_cross_udim_fnc(set_list):
             u_array = om.MFloatArray()
             v_array = om.MFloatArray()
             uv_shell_ids = om.MIntArray()
+
             # fill variables
             shape.getUVs(u_array, v_array, uvset)
             shape.getUvShellsIds(uv_shell_ids, nb_uv_shells, uvset)
+
             # sort indexes by shell
             shells = {}
-            for index, n in enumerate(uv_shell_ids):
-                if n in shells:
-                    shells[n].append(index)
+            for index, shell in enumerate(uv_shell_ids):
+                if shell in shells:
+                    shells[shell].append(index)
                 else:
-                    shells[n] = [index]
+                    shells[shell] = [index]
+
             # check on one shell u and v
-            for n in shells:
-                for index in shells[n]:
-                    if u_array[index] < 0. or u_array[index] > 10. or v_array[index] < 0.:
-                        result.append(mesh)
-                        break
-                    else:
-                        if int(u_array[index]) is not int(u_array[0]) \
-                                or int(v_array[index]) is not int(v_array[0]):
-                            result.append(mesh)
-                            break
+            for shell in shells:
+                u_vertices_coordinates_units = set()
+                v_vertices_coordinates_units = set()
+                for index in shells[shell]:
+                    u_vertices_coordinates_units.add(math.floor(u_array[index]))
+                    v_vertices_coordinates_units.add(math.floor(v_array[index]))
+                if len(u_vertices_coordinates_units) > 1 or len(v_vertices_coordinates_units) > 1:
+                    result.append(mesh)
+
     result_unique = []
     [result_unique.append(path) for path in result if path not in result_unique]
 
