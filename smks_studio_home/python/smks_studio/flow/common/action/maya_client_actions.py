@@ -22,7 +22,7 @@ from smks_studio.utils.color import (
     GREEN_BUTTON_COLOR, GRAY_BUTTON_COLOR, ORANGE_BUTTON_COLOR, RED_BUTTON_COLOR,
     LIGHT_ORANGE_BUTTON_COLOR
 )
-
+from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckSetList
 # lib imports
 
 def _do_add_selection_to_set(name):
@@ -836,6 +836,16 @@ class MayaSupaSaveClientAction(SupaSaveClientAction):
 
         if button == self.CANCEL:
             return
+
+        if (
+                maya_utils.cmds.objExists(SanityCheckSetList.ROOT_SET_NAME) and
+                maya_utils.cmds.objectType(SanityCheckSetList.ROOT_SET_NAME) == "objectSet"
+        ):
+            set_content = maya_utils.list_set_content(SanityCheckSetList.ROOT_SET_NAME)
+            print(set_content)
+            for obj in set_content:
+                if maya_utils.cmds.objectType(obj) == "objectSet":
+                    maya_utils.cmds.delete(obj)
 
         publish_action = self._get_publish_action()
         try:

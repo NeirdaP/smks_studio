@@ -23,7 +23,7 @@ class SanityCheckModel:
         :param task: Context used to get task information
         """
         self.categories = []
-        self.set_list = SetList(work, task)
+        self.set_list = SanityCheckSetList(work, task)
         self.task_name = work.get_task().name()
         self.family_tree = {}
         self.ordered_checks = []
@@ -283,7 +283,7 @@ class SanityCheck:
         """Launch and execute a check function.
 
         :param str name: Define which function is used ('default' or 'fix')
-        :param SetList argument: Useful to execute the function
+        :param SanityCheckSetList argument: Useful to execute the function
         """
         import importlib
 
@@ -296,7 +296,7 @@ class SanityCheck:
     def run_function(self, set_list):
         """Run the 'default' function and do additional treatments.
 
-        :param SetList set_list: Useful to get mandatory set
+        :param SanityCheckSetList set_list: Useful to get mandatory set
         """
         try:
             self.launch_function("default", set_list)
@@ -318,7 +318,7 @@ class SanityCheck:
     def run_fix_function(self, set_list):
         """Run the 'fix' function and do additional treatments.
 
-        :param SetList set_list: Useful to get mandatory set
+        :param SanityCheckSetList set_list: Useful to get mandatory set
         """
         self.launch_function("fix", self.result)
         set_list.remove_a_set(self.set_name)
@@ -331,7 +331,9 @@ class SanityCheck:
         return len(self.functions["fix"]) > 0
 
 
-class SetList:
+class SanityCheckSetList:
+
+    ROOT_SET_NAME = "SANITY_CHECK"
 
     def __init__(self, work=None, task=None):
         """Define all set use in the sanity checks.
@@ -346,7 +348,6 @@ class SetList:
         self.posing_sets = None
         self.inputs = task.inputs.mapped_items()
         self.gpu_controller = None
-        self.root_set_name = "SANITY_CHECK"
         self.controller_names = ['*_anim']
         self.is_compound_asset = False
 
@@ -364,16 +365,16 @@ class SetList:
 
         :param str name: Selection set name
         """
-        if len(cmds.ls(self.root_set_name)) > 0:
-            child = cmds.sets(self.root_set_name, q=True) or []
+        if len(cmds.ls(self.ROOT_SET_NAME)) > 0:
+            child = cmds.sets(self.ROOT_SET_NAME, q=True) or []
 
             return name in child
 
     def create_root(self):
         """Create the Maya root selection set.
         """
-        if len(cmds.ls(self.root_set_name)) == 0:
-            pm.sets(name=self.root_set_name, empty=True)
+        if len(cmds.ls(self.ROOT_SET_NAME)) == 0:
+            pm.sets(name=self.ROOT_SET_NAME, empty=True)
 
     def add_a_set(self, name, elem_list):
         """Create a new selection set using the given elements as a list.
@@ -388,7 +389,7 @@ class SetList:
 
             self.create_root()
             neo_set = pm.sets(elem_list, name=name)
-            pm.sets(self.root_set_name, add=name)
+            pm.sets(self.ROOT_SET_NAME, add=name)
 
             return True
         else:
