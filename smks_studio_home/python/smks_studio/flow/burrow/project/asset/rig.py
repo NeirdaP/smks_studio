@@ -530,15 +530,24 @@ class MayaAnimActor(MayaActor):
                 ln="version",
                 dataType="string",
             )
-            maya_utils.cmds.setAttr(
-                "{}.version".format(first_controller_name),
-                self.file.compute_new_version(),
-                type="string",
-                lock=True
-            )
 
         except Exception as e:
             print("Add version attribute failed: {}".format(e))
+
+        for controller in maya_utils.cmds.ls(first_controller_name, recursive=True):
+            try:
+                maya_utils.cmds.setAttr(
+                    "{}.version".format(controller),
+                    lock=False
+                )
+                maya_utils.cmds.setAttr(
+                    "{}.version".format(controller),
+                    self.file.compute_new_version(),
+                    type="string",
+                    lock=True
+                )
+            except Exception as e:
+                print("Set verstion attribute failed: {}".format(e))
 
         self.retrieve_shader()
 
