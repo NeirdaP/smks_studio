@@ -296,8 +296,8 @@ class MayaModAlembic(MayaAlembicBaked):
     def get_export_set_name(self):
         return self.get_asset().get_mod_output_set_name()
 
-    def pre_configure_scene(self, job, worker):
-        super().pre_configure_scene(job, worker)
+    def post_configure_scene(self, job, worker):
+        super().post_configure_scene(job, worker)
 
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
