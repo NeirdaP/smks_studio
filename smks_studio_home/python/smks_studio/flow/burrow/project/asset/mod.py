@@ -296,26 +296,6 @@ class MayaModAlembic(MayaAlembicBaked):
     def get_export_set_name(self):
         return self.get_asset().get_mod_output_set_name()
 
-    def post_configure_scene(self, job, worker):
-        super().post_configure_scene(job, worker)
-
-        import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-
-        attr_name = "subdivision_level"
-        selection_set = utils.list_set_content(self.mandatory_sets(), True)
-
-        for node in selection_set:
-            subdiv_attr = cmds.attributQuery(attr_name, node=node, exists=True)
-            smooth_attr = cmds.getAttr("{}.smoothLevel".format(node))
-
-            if not subdiv_attr:
-                cmds.addAttr(longName=attr_name, defaultValue=smooth_attr)
-                cmds.setAttr("{}.{}".format(node, attr_name), channelBox=True)
-            else:
-                cmds.setAttr("{}.{}".format(node, attr_name), smooth_attr, channelBox=True)
-
-
 class MayaSmoothedModFBX(MayaModAlembic):
     TYPENAME = "SmoothedModOutput"
 
