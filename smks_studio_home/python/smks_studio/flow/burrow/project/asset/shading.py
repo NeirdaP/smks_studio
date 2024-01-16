@@ -235,7 +235,7 @@ class BlenderShadingTask(AssetDispatcherTask):
 
 class MayaShadingUSD(MayaUSD):
 
-    def get_export_set_name(self):
+    def export_set_name(self):
         return self.get_asset().get_render_actor_set_name()
 
 
@@ -246,7 +246,7 @@ class MayaRenderActor(MayaActor):
     def get_environment_namespace(self):
         return "Lighting"
 
-    def get_export_set_name(self):
+    def export_set_name(self):
         return self.get_asset().get_render_actor_set_name()
 
     def change_textures_to_tx(self):
@@ -415,7 +415,7 @@ class MayaBifrostActor(MayaActor):
     def get_environment_namespace(self):
         return "Lighting"
 
-    def get_export_set_name(self):
+    def export_set_name(self):
         return self.get_asset().get_bifrost_actor_set_name()
 
     def export_all_when_no_content(self):

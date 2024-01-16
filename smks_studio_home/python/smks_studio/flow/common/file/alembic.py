@@ -65,3 +65,9 @@ class AlembicArchive(File):
         return 'abc'
 
 
+class USDFile(File):
+    ICON = "usd"
+
+    def path_extension(self):
+        return "usdc"
+

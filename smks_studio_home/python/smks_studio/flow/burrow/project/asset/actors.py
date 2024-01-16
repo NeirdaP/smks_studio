@@ -24,8 +24,7 @@ from smks_studio.flow.common.jobs.local_job import (
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from .asset_task import AssetProductTask
-from smks_studio.flow.common.file.usd import USDFile
-
+from smks_studio.flow.common.file.alembic import USDFile
 REPATH_REGEX = None
 
 
@@ -375,13 +374,13 @@ class MayaUSD(MayaProduct):
     def get_export_content(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         export_content = []
-        if self.get_export_set_name():
+        if self.export_set_name():
             export_content = utils.list_set_content(
-                self.get_export_set_name()
+                self.export_set_name()
             )
         return export_content
 
-    def get_export_set_name(self):
+    def export_set_name(self):
         """
         Implement this by returning the name of a set you want the content to be exported
         If None is returned, will export the whole scene
@@ -603,9 +602,9 @@ class MayaActor(MayaProduct):
     def get_export_content(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         export_content = []
-        if self.get_export_set_name():
+        if self.export_set_name():
             export_content = utils.list_set_content(
-                self.get_export_set_name()
+                self.export_set_name()
             )
         return export_content
 
@@ -668,7 +667,7 @@ class MayaActor(MayaProduct):
 
         self.send_to_actorize_task()
 
-    def get_export_set_name(self):
+    def export_set_name(self):
         """
         Implement this by returning the name of a set you want the content to be exported
         If None is returned, will export the whole scene
