@@ -269,7 +269,6 @@ class SyncFromProdTracker(ProdTrackerAction):
 
                 set_object.update_from_prod_tracker()
                 set_object.assigned.update_from_prod_tracker()
-            except Exception as err:
             except Exception as e:
                 logger.warning(f"Cannot update info from production tracker to Kabaret for set {name}: {e}")
 

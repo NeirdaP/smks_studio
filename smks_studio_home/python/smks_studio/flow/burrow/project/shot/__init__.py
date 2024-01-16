@@ -2593,7 +2593,7 @@ class Shots(Tasks):
         product.auto_send_to_prod_tracker.set(False)
         product.folder.do_publish("Anima Delivery", True)
 
-    def add_previews_to_kitsu(self, sequence_name, shot_name, previews, task_name, is_main_preview=False, status=None, force=False)
+    def add_previews_to_kitsu(self, sequence_name, shot_name, previews, task_name, is_main_preview=False, status=None, force=False):
         # Add blasts to Kitsu
         logger = logging.getLogger('kabaret.smks_studio.ingest')
         prod_tracker = self.root().project().production_tracker_client()
