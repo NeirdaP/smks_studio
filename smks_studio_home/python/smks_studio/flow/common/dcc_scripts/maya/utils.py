@@ -3677,8 +3677,7 @@ def show_only(patterns):
     cmds.hide()
 
 
-def export_usd(path, objects):
-    cmds.select(objects)
+def export_usd(path):
     cmds.mayaUSDExport(
         file=path,
         exportUVs=True,
@@ -3694,7 +3693,7 @@ def export_usd(path, objects):
         eulerFilter=False,
         staticSingleSample=True,
         frameStride=1.0,
-        defaultUSDFormat="usdc",
+        defaultUSDFormat="usd",
         parentScope="root",
         shadingMode="useRegistry",
         convertMaterialsTo="[UsdPreviewSurface]",

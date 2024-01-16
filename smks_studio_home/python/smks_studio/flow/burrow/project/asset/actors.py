@@ -329,13 +329,11 @@ class MayaUSD(MayaProduct):
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        # Here i don't call super as i found out it is not necessary,
-        # and more importantly it's making the usd export fail in this precise scenario
-        # Usd will try to create the usd file himself, by exporting in a temp file, then renaming it to the right name.
-        # But if the official file is already created by Kabaret (as the super would do) it fails to do the renaming.
 
+        super(MayaProduct, self).build(job, worker)
         main_source = self.main_source.get()
         self.file.trash_local()
+
         job.set_progress(0, 100, "Initialize")
         utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
 
@@ -371,7 +369,8 @@ class MayaUSD(MayaProduct):
     def export(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         utils.cmds.loadPlugin("mayaUsdPlugin")
-        utils.export_usd(self.file.path(), self.get_export_content())
+        utils.cmds.select(self.get_export_content())
+        utils.export_usd(self.file.path())
 
     def get_export_content(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
