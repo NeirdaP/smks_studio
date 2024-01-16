@@ -391,26 +391,6 @@ class MayaUSD(MayaProduct):
         return None
 
 
-class MayaSmoothedUSD(MayaUSD):
-
-    def pre_configure_scene(self, job, worker):
-        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
-        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
-        for obj in maya_utils.filter_objects(self.get_export_content(), all_descendants=True):
-            try:
-                divisions = maya_utils.cmds.getAttr("{}.{}".format(obj, MayaModAlembic.SMOOTH_ATTR))
-            except ValueError as e:
-                print(e)
-                continue
-            else:
-                try:
-                    # Ensure open subdiv catmull-clark and preserve edges & corners 
-                    maya_utils.cmds.polySmooth(obj, divisions=divisions, subdivisionType=2, osdFvarBoundary=1)
-                except RuntimeError as e:
-                    logger = logging.getLogger("kabaret.smks_studio")
-                    logger.debug("Smoothing failed on {}, skipping".format(obj))
-
-
 class MayaActor(MayaProduct):
 
     def pre_make_product(self):

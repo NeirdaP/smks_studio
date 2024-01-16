@@ -24,7 +24,7 @@ from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
 from smks_studio.flow.burrow.work_files.blender.shading import BlenderShadingWork
 from smks_studio.flow.burrow.work_files.maya.shading import MayaShadingWork
 from smks_studio.flow.common.task.status import TaskTracker
-from smks_studio.flow.burrow.project.asset.actors import MayaSmoothedUSD
+from smks_studio.flow.burrow.project.asset.actors import MayaUSD
 
 
 class ShadingBlenderProduct(BlenderProduct):
@@ -233,7 +233,7 @@ class BlenderShadingTask(AssetDispatcherTask):
         return basename
 
 
-class MayaShadingUSD(MayaSmoothedUSD):
+class MayaShadingUSD(MayaUSD):
 
     def get_export_set_name(self):
         return self.get_asset().get_render_actor_set_name()
