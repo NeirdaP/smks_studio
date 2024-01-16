@@ -3675,32 +3675,3 @@ def show_only(patterns):
     cmds.showHidden()
     cmds.select(cmds.ls(type="transform"), toggle=True)
     cmds.hide()
-
-
-def export_usd(path):
-    cmds.mayaUSDExport(
-        file=path,
-        exportUVs=True,
-        exportSkels="none",
-        exportSkin="none",
-        exportBlendShapes=False,
-        exportDisplayColor=True,
-        filterTypes="nurbsCurve",
-        exportColorSets=False,
-        exportComponentTags=False,
-        exportRefsAsInstanceable=True,
-        defaultMeshScheme="catmullClark",
-        eulerFilter=False,
-        staticSingleSample=True,
-        frameStride=1.0,
-        defaultUSDFormat="usd",
-        parentScope="root",
-        shadingMode="useRegistry",
-        convertMaterialsTo="[UsdPreviewSurface]",
-        exportVisibility=True,
-        selection=True,
-        mergeTransformAndShape=True,
-        stripNamespaces=False,
-        worldspace=True,
-        verbose=True,
-    )

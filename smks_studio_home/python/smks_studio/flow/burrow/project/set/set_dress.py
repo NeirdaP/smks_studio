@@ -152,8 +152,7 @@ class SetDressTask(SetProductTask):
         return [
             MayaActorAnimBaked,
             MayaActorGPUBaked,
-            MayaSetActor,
-            MayaSetUSD
+            MayaSetActor
         ]
 
     @classmethod
@@ -169,11 +168,5 @@ class SetDressTask(SetProductTask):
     def on_validate(self, product):
         if isinstance(product, MayaSetDressWork):
             self.ensure_product_from_work(product, MayaSetActor)
-            self.ensure_product_from_work(product, MayaSetUSD)
             self.export_set_dress_data.generate_bakes()
 
-
-class MayaSetUSD(MayaUSD):
-
-    def get_export_content(self):
-        return ["|ASSETS"]

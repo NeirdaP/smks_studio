@@ -24,7 +24,7 @@ from smks_studio.flow.common.jobs.local_job import (
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from .asset_task import AssetProductTask
-from smks_studio.flow.common.file.alembic import USDFile
+
 REPATH_REGEX = None
 
 
@@ -318,76 +318,6 @@ class BlenderActorRenderProxy(BlenderActor):
                 utils.set_object_as_current(object)
                 if bpy.context.object is object:
                     bpy.ops.object.modifier_apply(modifier=modifier.name)
-
-
-class MayaUSD(MayaProduct):
-    TYPENAME = "MayaUSD"
-
-    def _injection_provider(self, slot_name, default_type):
-        return USDFile
-
-    def build(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-
-        super(MayaProduct, self).build(job, worker)
-        main_source = self.main_source.get()
-        self.file.trash_local()
-
-        job.set_progress(0, 100, "Initialize")
-        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
-
-        worker.set_progress(10, 100, "Open {}".format(main_source))
-        if main_source:
-            utils.import_file(main_source.get_direct_read_path())
-
-            if main_source.get_direct_read_path().endswith(".abc"):
-                utils.apply_transforms(utils.ls("|*"))
-                utils.remove_transforms(utils.ls("*"))
-                utils.apply_transforms(utils.ls("*"))
-                utils.conform_objects_names(messager=worker.message)
-        else:
-            raise RuntimeError("No source found")
-
-        worker.set_progress(30, 100, "Pre Configure")
-        self.pre_configure_scene(job, worker)
-
-        self.export()
-
-        worker.set_progress(90, 100, "Save")
-        if job.do_publish.get():
-            worker.set_progress(95, 100, "Publish")
-            try:
-                message = job.publish_message.get()
-            except AttributeError:
-                message = ""
-            if not message:
-                message = "Initialize Product From {}:{}".format(main_source, main_source.get_valid_versions())
-            self.file.do_publish(message, job.do_validate.get())
-            self.file.touch()
-
-    def export(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        utils.cmds.loadPlugin("mayaUsdPlugin")
-        utils.cmds.select(self.get_export_content())
-        utils.export_usd(self.file.path())
-
-    def get_export_content(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        export_content = []
-        if self.export_set_name():
-            export_content = utils.list_set_content(
-                self.export_set_name()
-            )
-        return export_content
-
-    def export_set_name(self):
-        """
-        Implement this by returning the name of a set you want the content to be exported
-        If None is returned, will export the whole scene
-        :return: Name of the set
-        :rtype: str or None
-        """
-        return None
 
 
 class MayaActor(MayaProduct):
