@@ -524,7 +524,7 @@ class MayaAnimActor(MayaActor):
             utils.import_file(main_source.get_direct_read_path())
             self.retrieve_shader()
 
-        super(MayaAnimActor, self).post_configure_scene(job, worker)
+        super(MayaAnimActor, self).pre_configure_scene(job, worker)
 
 class MayaGPUActor(MayaActor):
     """
