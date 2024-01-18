@@ -106,6 +106,9 @@ class MayaSetActor(MayaActor):
 
             namespace = maya_functions.cmds.referenceQuery(ref, namespace=True)
             available_actors = actors_manager.available_actors_types_for(namespace)
+            if not available_actors:
+                worker.warning("No actor found for namespace {}".format(namespace))
+                continue
             ipt = actors_manager.get_input_from_namespace(namespace)
             original_actor_type = ipt.actor.get()
             for available_actor in available_actors:

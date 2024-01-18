@@ -141,12 +141,11 @@ class KabaretAssemblyController(AssemblyController):
         :param actor_namespace:
         :return: list of available Actor types for given actor
         """
-        from kabaret import flow
         try:
             return self.get_input_from_namespace(actor_namespace).actor.choices()
-        except flow.MappedNameError as e:
+        except AttributeError as e:
             print(e)
-            return self.available_actors_types()
+            return
 
     def available_actors_versions_for(self, actor_namespace):
         """
