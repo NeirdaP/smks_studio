@@ -297,7 +297,9 @@ class MayaActorGPUBaked(MayaAnimBaked):
 
         maya_utils.bake_visibility(gpus, export_range[0], export_range[1])
         print("Exporting {} GPU transforms for {}".format(len(gpus), namespaces))
-        abc.export_alembic(self.file_path(), objects_list=[], gpus, attributes_list=start=export_range[0], end=export_range[1])
+        abc.export_alembic(
+            self.file_path(), objects_list=gpus, attributes_list=[], start=export_range[0], end=export_range[1]
+        )
 
     def link_assets(self):
         from smks_studio.flow.burrow.project.asset import MayaGPUActor
