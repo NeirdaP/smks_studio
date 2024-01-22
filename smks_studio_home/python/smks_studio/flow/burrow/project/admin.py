@@ -295,6 +295,7 @@ class AssetTypes(SmksObject):
     matte_painting = flow.Param("Matte Painting")
     prop = flow.Param("Props_set")
     set = flow.Param("Set")
+    fx = flow.Param("FX")
 
 
 class Admin(SmksObject):
