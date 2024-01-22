@@ -342,8 +342,9 @@ class MayaActor(MayaProduct):
 
     def reap_references(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-
-        utils.reap_references(rmv_namespace=True, messager=worker.message)
+        from smks_studio.flow.burrow.project.asset import CharTask
+        if self.get_asset().TYPENAME == CharTask.TYPENAME:
+            utils.reap_references(rmv_namespace=True, messager=worker.message)
 
     def should_reap_references(self):
         return True
