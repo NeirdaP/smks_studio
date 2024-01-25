@@ -853,7 +853,7 @@ class SendToProdTracker(ProdTrackerAction):
                 break
 
         # If there are frames between current_frame and current_start, make new image sequences
-        if current_frame > current_start:
+        if current_frame >= current_start:
             current_sequence = dict(
                 path=source_pattern,
                 frame_rate=fps,

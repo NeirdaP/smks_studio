@@ -1382,7 +1382,7 @@ class ConvertVideo(object):
                 try:
                     ImageConverter.convert_color(
                         file_pattern, file_pattern + '.png', input_color, "Output - sRGB",
-                        frames=(sequence["sequence_start"], sequence["sequence_start"] + sequence["duration"] - 1)
+                        frames=(sequence["sequence_start"], sequence["sequence_start"] + sequence["duration"])
                     )
                 except ValueError as e:
                     success = False

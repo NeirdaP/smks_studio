@@ -526,7 +526,6 @@ class MayaAnimActor(MayaActor):
 
         super(MayaAnimActor, self).pre_configure_scene(job, worker)
 
-
 class MayaGPUActor(MayaActor):
     """
     Maya Actor which contains GPU Cache and setup it with main controllers WORLD, WALK, FLY

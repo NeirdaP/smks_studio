@@ -282,6 +282,7 @@ class ModInputs(AssetInputs):
 class MayaModAlembic(MayaAlembicBaked):
     TYPENAME = "ModOutput"
     SET_SUFFIX = "_mod_output"
+    SMOOTH_ATTR = "subdivision_level"
 
     def get_objects_to_export(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -294,7 +295,6 @@ class MayaModAlembic(MayaAlembicBaked):
 
     def get_export_set_name(self):
         return self.get_asset().get_mod_output_set_name()
-
 
 class MayaSmoothedModFBX(MayaModAlembic):
     TYPENAME = "SmoothedModOutput"
