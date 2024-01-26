@@ -354,6 +354,14 @@ class KitsuClient(ProdTrackerClient):
             assets.append(asset)
         return assets
 
+    def get_sets(self):
+        sets = []
+        for asset in gazu.asset.all_assets_for_project(self.project):
+            type_ = asset["entity_type_id"]
+            if gazu.asset.get_asset_type(type_)["name"] == "Set":
+                sets.append(asset)
+        return sets
+
     def get_sequences(self):
         return gazu.shot.all_sequences_for_project(self.project)
 
@@ -1249,6 +1257,13 @@ class KitsuClient(ProdTrackerClient):
             for i in range(casted.get("nb_occurences", 1)):
                 casting.append((casted["asset_name"], casted["asset_id"]))
         return casting
+
+    @handle_route_error
+    def set_casting(self, shot, casting):
+        """
+        Replace kitsu casting with Kabaret casting
+        """
+        gazu.casting.update_shot_casting(self.project, shot, casting)
 
     @handle_route_error
     def get_shot_casting(self, shot):
