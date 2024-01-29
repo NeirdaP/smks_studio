@@ -152,9 +152,9 @@ class Set(EntityWithMontage):
         prod_tracker = self.root().project().production_tracker_client()
 
         prod_tracker_set_type_name = project.admin.asset_types.set.get()
-        set_ = prod_tracker.ensure_asset_exists(self.name(), prod_tracker_set_type_name,
+        prod_tracker_set = prod_tracker.ensure_asset_exists(self.name(), prod_tracker_set_type_name,
                                                episode_name=self.pack.get() or None)
-        self.set_prod_tracker_id(set["id"])
+        self.set_prod_tracker_id(prod_tracker_set["id"])
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         logger.debug(f"Successfully connected asset '{self.name()}' to prod tracker")
         # Also connect all tasks of asset
@@ -178,7 +178,7 @@ class Set(EntityWithMontage):
             casting_kitsu.append({"asset_id": key, "nb_occurences": casting_dict[key]})
 
         try:
-            prod_tracker.set_casting(set_, casting_kitsu)
+            prod_tracker.set_casting(prod_tracker_set, casting_kitsu)
         except Exception as e:
             self.logger.debug(e)
 
