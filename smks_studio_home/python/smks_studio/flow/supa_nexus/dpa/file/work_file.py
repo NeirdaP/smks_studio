@@ -874,7 +874,6 @@ class Works(SmksMap, FolderMixin):
             return "?"
 
     def _fill_row_cells(self, row, item):
-        import datetime
         try:
             row['Name'] = os.path.relpath(item.file.path(), self.path())
         except:
@@ -884,8 +883,14 @@ class Works(SmksMap, FolderMixin):
 
         row['Last saved'] = self.format_date(item.file.last_modification.get())
 
-        last_version = item.file.get_valid_versions()[-1]
-        row['Last validation'] = self.format_date(item.file.get_version_entry(last_version)[1])
+        last_validation = "None"
+        valid_versions = item.file.get_valid_versions()
+        if valid_versions:
+            last_version = valid_versions[-1]
+
+            last_validation = self.format_date(item.file.get_version_entry(last_version)[1])
+
+        row['Last validation'] = last_validation
 
     def _fill_row_style(self, style, item, row):
         item.file._fill_ui(style)
