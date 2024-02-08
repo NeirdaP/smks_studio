@@ -745,7 +745,7 @@ class StickerFaceEnvironment(PluginEnvironment):
 class GolaemEnvironment(PluginEnvironment):
     golaem_version = CustomizableParam('7.3.11')
     golaem_root = CustomizableParam("R:/third_party/Golaem/")
-    license_server = CustomizableParam('4101@SUPAFARM01')
+    license_server = CustomizableParam('4101@win-srv01')
 
     def get_golaem_dir(self, maya_version):
         return os.path.join(self.golaem_root.get(), self.golaem_version.get(), "Maya%s" % maya_version)
@@ -803,7 +803,7 @@ class GolaemEnvironment(PluginEnvironment):
 class YetiEnvironment(PluginEnvironment):
     yeti_root = CustomizableParam(r"R:\third_party\Yeti")
     yeti_version = CustomizableParam("2.0.25")
-    license_server = CustomizableParam('4101@SUPAFARM01')
+    license_server = CustomizableParam('4101@win-srv01')
 
     def _install_plugin(self, maya_version):
         import tempfile
