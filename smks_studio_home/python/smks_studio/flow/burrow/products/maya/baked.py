@@ -82,6 +82,7 @@ class MayaAlembicBaked(MayaProduct):
                 utils.add_objects_to_set(meshes_group, bake_output)
                 worker.warning("msh_grp is not in in {}".format(bake_output))
 
+        utils.reset_pivots(self.get_objects_to_export())
         utils.clean_shape_names()
         utils.match_shapes_namespaces_with_transforms()
     

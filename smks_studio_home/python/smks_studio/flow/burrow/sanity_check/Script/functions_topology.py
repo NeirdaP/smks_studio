@@ -286,13 +286,8 @@ def fix_pivot_point(result):
     """
     Fix pivot point : change position
     """
-    origin = (0.0, 0.0, 0.0)
-    for obj in result.found_items:
-        # cmds.xform(obj, pivots=origin)
-        cmds.move(0, 0, 0, f'{obj}.scalePivot', f'{obj}.rotatePivot')
-        cmds.makeIdentity(apply=True)
-        cmds.deformer(type='ffd')
-        cmds.delete(constructionHistory=True)
+    from smks_studio.flow.common.dcc_scripts.maya import utils
+    utils.reset_pivots(result.found_items)
 
 
 def meshes_history_fnc(set_list):
