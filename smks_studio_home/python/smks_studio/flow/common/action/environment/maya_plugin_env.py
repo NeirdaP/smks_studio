@@ -338,6 +338,9 @@ class MayaUSDEnvironment(PluginEnvironment):
             "USD_LOCATION",
             self.get_maya_usd_version_path() + "/mayausd/USD3/")
 
+    def _load_plugin(self, maya_version):
+        self.load_plugin("mayaUsdPlugin")
+
     def status(self, editor_version):
         maya_usd_version_path = self.get_maya_usd_version_path()
 
