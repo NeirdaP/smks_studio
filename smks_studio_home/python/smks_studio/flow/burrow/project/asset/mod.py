@@ -296,6 +296,7 @@ class MayaModAlembic(MayaAlembicBaked):
     def get_export_set_name(self):
         return self.get_asset().get_mod_output_set_name()
 
+<<<<<<< HEAD
     def get_attributes_to_export(self):
         return [self.SMOOTH_ATTR]
 
@@ -320,6 +321,8 @@ class MayaModAlembic(MayaAlembicBaked):
                     else:
                         maya_utils.cmds.setAttr("{}.{}".format(node, attribute), smooth_attr, channelBox=True)
 
+=======
+>>>>>>> 2343c25f5 (* fix: set minimum value of smooth attr to 0 and dont smooth if smooth value is 0)
 
 class MayaSmoothedModFBX(MayaModAlembic):
     TYPENAME = "SmoothedModOutput"
@@ -338,9 +341,13 @@ class MayaSmoothedModFBX(MayaModAlembic):
         try:
             smooth = maya_utils.cmds.getAttr(smooth_plug)
         except ValueError:
-            smooth = 1
+            smooth = 0
+
+        if not smooth:
+            return
 
         for obj in maya_utils.filter_objects(self.get_objects_to_export(), object_types=["mesh"]):
+
             maya_utils.cmds.polySmooth(
                 obj, mth=0, sdt=2, ovb=1, ofb=3, ofc=0, ost=0, ocr=0, dv=smooth, bnr=1,
                 c=1, kb=1, ksb=1, khe=1, kt=1, kmb=1, suv=1, peh=0, sl=1, dpe=1,

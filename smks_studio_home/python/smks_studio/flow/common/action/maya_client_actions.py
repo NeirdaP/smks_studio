@@ -1546,7 +1546,7 @@ class AddToModOutputAction(AddToSelectionSetAction):
         try:
             utils.cmds.addAttr(
                 self.get_selection_set_name(), ln="smooth", at="long",
-                min=1, max=4, dv=1, k=1
+                min=0, max=4, dv=1, k=1
             )
         except RuntimeError:
             # Attribute already exists
