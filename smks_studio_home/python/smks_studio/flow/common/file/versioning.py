@@ -1487,7 +1487,7 @@ class PublishAll(smks_flow.SmksAction):
     def apply_status(self, comment="", attachments=None):
         task = self._parent.get_task()
         task_status = task.task_tracker.get_tracked_tasks()[0]
-        task_status.publish_status(self.status.get(), comment=comment, attachments=attachments)
+        task_status.publish_status(self.status.get(), comment=comment, attachments=None)
 
     def run(self, button):
         if button == self.CANCEL:
