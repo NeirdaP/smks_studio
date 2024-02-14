@@ -296,34 +296,6 @@ class MayaModAlembic(MayaAlembicBaked):
     def get_export_set_name(self):
         return self.get_asset().get_mod_output_set_name()
 
-<<<<<<< HEAD
-    def get_attributes_to_export(self):
-        return [self.SMOOTH_ATTR]
-
-    def pre_configure_scene(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        super().pre_configure_scene(job, worker)
-
-        selection = self.get_objects_to_export(True)
-        maya_utils.cmds.select(selection, replace=True)
-
-        for node in selection:
-            if maya_utils.cmds.nodeType(node) == "mesh":
-                for attribute in self.get_attributes_to_export():
-                    attr_exists = maya_utils.cmds.attributeQuery(attribute, node=node, exists=True)
-                    smooth_attr = maya_utils.cmds.getAttr("{}.smoothLevel".format(node))
-                    if not maya_utils.cmds.getAttr("{}.displaySmoothMesh".format(node)):
-                        smooth_attr = 0
-
-                    if not attr_exists:
-                        maya_utils.cmds.addAttr(node, longName=attribute, defaultValue=smooth_attr)
-                        maya_utils.cmds.setAttr("{}.{}".format(node, attribute), channelBox=True)
-                    else:
-                        maya_utils.cmds.setAttr("{}.{}".format(node, attribute), smooth_attr, channelBox=True)
-
-=======
->>>>>>> 2343c25f5 (* fix: set minimum value of smooth attr to 0 and dont smooth if smooth value is 0)
-
 class MayaSmoothedModFBX(MayaModAlembic):
     TYPENAME = "SmoothedModOutput"
 
