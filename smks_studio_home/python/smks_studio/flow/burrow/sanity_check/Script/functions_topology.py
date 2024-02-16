@@ -265,15 +265,11 @@ def pivot_point_fnc(set_list):
 
     for obj in obj_in_set:
         if obj not in list_camera():
-            scale_pivot = cmds.getAttr(f'{obj}.scalePivot')
-            rotate_pivot = cmds.getAttr(f'{obj}.rotatePivot')
             world_scale_pivot = cmds.xform(obj, rotatePivot=True, worldSpace=True, query=True)
             world_rotation_pivot = cmds.xform(obj, scalePivot=True, worldSpace=True, query=True)
 
             if (
-                not all(-0.0004 <= value <= 0.0004 for value in scale_pivot[0])
-                or not all(-0.0004 <= value <= 0.0004 for value in rotate_pivot[0])
-                or not all(-0.0004 <= value <= 0.0004 for value in world_scale_pivot)
+                not all(-0.0004 <= value <= 0.0004 for value in world_scale_pivot)
                 or not all(-0.0004 <= value <= 0.0004 for value in world_rotation_pivot)
             ):
                 result.append(obj)
@@ -287,6 +283,8 @@ def fix_pivot_point(result):
     Fix pivot point : change position
     """
     from smks_studio.flow.common.dcc_scripts.maya import utils
+    print("AAAAAAAAAAAAAAAAAA")
+    print(result.found_items)
     utils.reset_pivots(result.found_items)
 
 
