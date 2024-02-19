@@ -299,7 +299,7 @@ class MayaModAlembic(MayaAlembicBaked):
     def get_attributes_to_export(self):
         return [self.SMOOTH_ATTR]
     
-        def pre_configure_scene(self, job, worker):
+    def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         super().pre_configure_scene(job, worker)
 
