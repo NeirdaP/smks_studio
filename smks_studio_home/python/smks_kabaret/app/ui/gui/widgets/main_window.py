@@ -7,7 +7,6 @@ from kabaret.app.ui.gui.widgets.editors import editor_factory
 from kabaret.app.ui.gui.widgets.main_window import MainWindowManager, MainWindow
 from kabaret.app.ui.gui.styles import StylesManager
 from kabaret.app.session import KabaretSession
-
 from .subtitlebar import SmksTitleBar
 
 
@@ -90,7 +89,10 @@ class SmksWindowManager(MainWindowManager):
 
         self.dialogs = dict()
         self.progress_dialog = None
+        self.job_window = None
+
         self._messages = []
+        self._jobs = []
         self.main_window = main_window  # type: SmksMainWindow
 
         editor_factory().register_editor_type(SmksPythonValueEditor)
@@ -117,6 +119,11 @@ class SmksWindowManager(MainWindowManager):
         StylesManager.get().apply_default_style(dialog)
         return dialog
 
+    def make_job_window(self):
+        from qt_utils.job_manager import JobManagerWindow
+        job_window = JobManagerWindow(self.main_window)
+        return job_window
+
     def update_progress(self, id, progress, msg):
         from smks_studio.gui.progress_bar import SmksProgressDialog
         if not self.progress_dialog:
@@ -131,6 +138,9 @@ class SmksWindowManager(MainWindowManager):
     def message_box(self, msg, detail=None, progress=None, info_level=None, id="0", action_oids=None):
         action_oids = [] if action_oids is None else action_oids
         self._messages.append((msg, detail, progress, info_level, id, action_oids))
+
+    def display_job(self, job_data):
+        self._jobs.append(job_data)
 
     def _message_box(self, msg, detail=None, progress=None, info_level=None, id="0", action_oids=None):
         from smks_kabaret.app.ui.gui.widgets.flow.flow_view import SmksFlowView
@@ -186,6 +196,13 @@ class SmksWindowManager(MainWindowManager):
         dialog.raise_()
         return dialog
 
+    def _job_window(self, job_data):
+
+        if not self.job_window:
+            self.job_window = self.make_job_window()
+        self.job_window.add_job(job_data)
+        self.job_window.show()
+
     def clean(self):
         for dialog_id in list(self.dialogs):
             dialog = self.dialogs[dialog_id]
@@ -197,7 +214,26 @@ class SmksWindowManager(MainWindowManager):
             self.progress_dialog = None
 
     def show_messages(self):
+        """
+        Shows the stored messages using the SmksMessageBox
+        qt_utils.message_box.SmksMessageBox
+        This function is called by the tick method of the main app:
+        smks_studio.gui.app.SmksGuiSession.tick
+        """
         for message_args in self._messages:
             self._message_box(*message_args)
         self.clean()
         self._messages = []
+
+    def show_finished_jobs(self):
+        """
+        Shows the finished jobs using the JobManagerWindow:
+        qt_utils.job_manager.JobManagerWindow
+        This function is called by the tick method of the main app:
+        smks_studio.gui.app.SmksGuiSession.tick
+        """
+        for job in self._jobs:
+            self._job_window(job)
+        if self.job_window and not self.job_window.isVisible():
+            self.job_window = None
+        self._jobs = []

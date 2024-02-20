@@ -340,6 +340,7 @@ def install_kabaret_ui_client():
         def tick(self):
             super(SmksMayaSession, self).tick()
             self.main_window_manager.show_messages()
+            self.main_window_manager.show_finished_jobs()
 
         def _on_cluster_connected(self):
             super(SmksMayaSession, self)._on_cluster_connected()
