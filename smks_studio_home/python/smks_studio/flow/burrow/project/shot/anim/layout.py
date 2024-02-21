@@ -130,13 +130,12 @@ class MayaLayoutWork(BaseMayaAnimWork):
         logger = logging.getLogger("kabaret.smks_studio")
         casting = self.get_casting().mapped_items()
 
-        for item in casting:
-            if item.casted.source_object.ASSET_TYPE == 'Cam':
-                super(MayaLayoutWork, self).initialize(force=False, **kwargs)
-                return
-
-        logger.warning("No camera in casting: layout initialised without camera.")
+        asset_types = [asset.casted.source_object.ASSET_TYPE for asset in casting]
+        if 'CAM' not in asset_types:
+            logger.warning("No camera in casting: layout initialised without camera.")
         super(MayaLayoutWork, self).initialize(force=False, **kwargs)
+
+
 
     @staticmethod
     def get_camera_parent():
