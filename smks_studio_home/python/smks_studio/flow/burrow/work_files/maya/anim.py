@@ -431,10 +431,6 @@ class BaseMayaAnimWork(MayaWork):
 
     def pre_build_work(self):
         self._task.inputs.update_from_casting()
-        if self._shot.get_settings().global_settings.use_one_cam_per_sequence.get():
-            cam = self.root().project().assets.get_default_cam()
-            input = self._task.inputs.add_input_from_asset(cam)
-            input.actor.set_actor_type(MayaAnimActor)
 
     def build(self, job, worker):
         super(BaseMayaAnimWork, self).build(job, worker)
