@@ -193,6 +193,7 @@ class ProdTrackerSettings(SmksObject):
     groom_shot_task_name = flow.Param("Groom Shot")
     texturing_task_name = flow.Param("Texturing")
     animatic_task_name = flow.Param("Animatic")
+    set_dress_task_name = flow.Param("Set Dress")
 
     def __init__(self, parent, name):
         super(ProdTrackerSettings, self).__init__(parent, name)
@@ -294,6 +295,7 @@ class AssetTypes(SmksObject):
     matte_painting = flow.Param("Matte Painting")
     prop = flow.Param("Props_set")
     set = flow.Param("Set")
+    fx = flow.Param("FX")
 
 
 class Admin(SmksObject):
@@ -348,7 +350,7 @@ class ConnectToProdTrackerAction(SmksAction):
 
     def get_buttons(self):
         if self._parent.is_connected():
-            self.message.set("Update this with prod tracker info? \n"
+            self.message.set("Update prod tracker with these data ? \n"
                              "(Will force all tasks to be updated")
 
             self.OK = "Update"

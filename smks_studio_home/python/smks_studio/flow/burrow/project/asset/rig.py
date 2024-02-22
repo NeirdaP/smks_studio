@@ -512,19 +512,54 @@ class MayaLayoutActor(MayaActor):
 class MayaAnimActor(MayaActor):
     TYPENAME = "ActorAnim"
 
-    def pre_configure_scene(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
+    def post_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_core.naming_conventions import DEFAULT_NAMING_CONVENTION
+        from smks_core.rigging.elements import RigElements
+
+        super(MayaAnimActor, self).post_configure_scene(job, worker)
+
+        naming_convention = DEFAULT_NAMING_CONVENTION
+        core_name = naming_convention.get_first_controller_name()
         main_source = self.main_source.get()
 
-        job.set_progress(0, 100, "Initialize")
+        first_controller_name = naming_convention.get_name(core_name=core_name, item_type=RigElements.CONTROLLER,
+                                                           side=None, extra_part='')
+        # Add version attribute
+        try:
+            maya_utils.cmds.addAttr(
+                first_controller_name,
+                ln="version",
+                dataType="string",
+            )
 
-        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
+        except Exception as e:
+            print("Add version attribute failed: {}".format(e))
+
+        # Set version attribute
+        for controller in maya_utils.cmds.ls(first_controller_name, recursive=True):
+            try:
+                maya_utils.cmds.setAttr(
+                    "{}.version".format(controller),
+                    lock=False
+                )
+                maya_utils.cmds.setAttr(
+                    "{}.version".format(controller),
+                    self.file.compute_new_version(),
+                    type="string",
+                    lock=True
+                )
+            except Exception as e:
+                print("Set verstion attribute failed: {}".format(e))
 
         if main_source:
-            utils.import_file(main_source.get_direct_read_path())
-            self.retrieve_shader()
+            # Unlock rig_root_grp
+            rig_root_grp = maya_utils.cmds.ls("rig_root_grp")
+            if rig_root_grp:
+                maya_utils.cmds.lockNode("rig_root_grp", lock=False)
 
-        super(MayaAnimActor, self).pre_configure_scene(job, worker)
+            # Retrieve shaders
+            self.retrieve_shader()
 
 
 class MayaGPUActor(MayaActor):
@@ -544,6 +579,32 @@ class MayaGPUActor(MayaActor):
         if gpu_cache:
             self.main_source.set(gpu_cache)
             return
+
+    def post_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_core.naming_conventions import DEFAULT_NAMING_CONVENTION
+        from smks_core.rigging.elements import RigElements
+
+        naming_convention = DEFAULT_NAMING_CONVENTION
+        core_name = naming_convention.get_first_controller_name()
+
+        first_controller_name = naming_convention.get_name(core_name=core_name, item_type=RigElements.CONTROLLER,
+                                                           side=None, extra_part='')
+        try:
+            maya_utils.cmds.addAttr(
+                first_controller_name,
+                ln="version",
+                dataType="string",
+            )
+            maya_utils.cmds.setAttr(
+                "{}.version".format(first_controller_name),
+                self.file.compute_new_version(),
+                type="string",
+                lock=True
+            )
+
+        except Exception as e:
+            print("Add version attribute failed: {}".format(e))
 
     def process_actor_dimension(self, source_path, worker):
         import maya.cmds as cmds
