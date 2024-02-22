@@ -295,7 +295,7 @@ class Asset(EntityWithMontage):
         return self.casting
     
     def get_tags(self):
-        return [x.strip() for x in self.tags.get().lower().split(",")]
+        return [tag.strip() for tag in self.tags.get().lower().split(",")]
     
     def change_pack(self, pack_name):
         project = self.root().project()
