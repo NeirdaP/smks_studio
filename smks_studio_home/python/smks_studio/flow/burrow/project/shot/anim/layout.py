@@ -125,18 +125,6 @@ class MayaLayoutWork(BaseMayaAnimWork):
     _sequence = flow.Parent(4)
     _maya_context = flow.Child(MayaLayoutContext)
 
-    def initialize(self, force=False, **kwargs):
-
-        logger = logging.getLogger("kabaret.smks_studio")
-        casting = self.get_casting().mapped_items()
-
-        asset_types = [asset.casted.source_object.ASSET_TYPE for asset in casting]
-        if 'CAM' not in asset_types:
-            logger.warning("No camera in casting: layout initialised without camera.")
-        super(MayaLayoutWork, self).initialize(force=False, **kwargs)
-
-
-
     @staticmethod
     def get_camera_parent():
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
