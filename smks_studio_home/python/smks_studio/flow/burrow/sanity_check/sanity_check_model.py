@@ -24,6 +24,7 @@ class SanityCheckModel:
         """
         self.categories = []
         self.set_list = SetList(work, task)
+        self.work = work
         self.task_name = work.get_task().name()
         self.family_tree = {}
         self.ordered_checks = []
@@ -56,19 +57,44 @@ class SanityCheckModel:
             if self.task_name in item["tasks"]:
                 sanity_check = SanityCheck()
 
+                # Check if current context should exclude this sanity check
+                exclude_context = self.check_context_exclusion(item.get("exclude_contexts") or [], 
+                                                               self.work.root().project().name().lower(), 
+                                                               self.task_name.lower(), self.work._asset)
                 sanity_check.initialization_from_json(item["name"],
                                                       item["parent"],
                                                       item["functions"],
                                                       item["description"],
                                                       item["set_name"],
                                                       item["mandatory"],
-                                                      item["initial_state"])
+                                                      False if exclude_context else item["initial_state"])                
 
                 self.add_sanity_check_by_category(sanity_check, item["category"])
 
         self.create_family_tree()
         self.create_all_ordered_check()
 
+    def check_context_exclusion(self, contexts, project_name, task_name, asset):
+        """
+        Given the exclusion contexts from the json, determine if any matches the current context. 
+        Currently compare contexts by comparing project name, task name, and asset tags
+        :param list [dict] contexts: List of dictionaries specifying contexts 
+        :param str project_name: Current project
+        :param str task_name: Current task
+        :param Asset asset: Current asset
+        """
+        exclude_context = None
+        asset_tags = asset.get_tags()
+        for context in contexts:
+            if context.get("project").lower() == project_name:
+                if context.get("tasks") and (task_name not in context.get("tasks")):
+                    continue
+                if context.get("tags") and (not (any (item in asset_tags for item in context.get("tags")))):
+                    continue
+                exclude_context = True
+                break
+        return exclude_context
+    
     def add_sanity_check_by_category(self, sanity_check, category_name):
         """Add a new sanity check in the correct category.
 
