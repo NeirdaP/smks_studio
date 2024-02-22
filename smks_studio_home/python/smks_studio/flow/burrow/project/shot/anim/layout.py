@@ -125,6 +125,18 @@ class MayaLayoutWork(BaseMayaAnimWork):
     _sequence = flow.Parent(4)
     _maya_context = flow.Child(MayaLayoutContext)
 
+    def initialize(self, force=False, **kwargs):
+
+        logger = logging.getLogger("kabaret.smks_studio")
+        casting = self.get_casting().mapped_items()
+
+        asset_types = [asset.casted.source_object.ASSET_TYPE for asset in casting]
+        if 'CAM' not in asset_types:
+            logger.warning("No camera in casting: layout initialised without camera.")
+        super(MayaLayoutWork, self).initialize(force=False, **kwargs)
+
+
+
     @staticmethod
     def get_camera_parent():
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -169,34 +181,6 @@ class MayaLayoutWork(BaseMayaAnimWork):
         for shot in cmds.sequenceManager(listShots=True) or []:
             cmds.shot(shot, edit=True, lock=True)
 
-    def create_n_import_camera(self, camera_parent, messager):
-        from smks_studio.utils.file import make_smart_path
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from maya import cmds
-
-        sequence = self._sequence
-        camera = sequence.get_sequence_camera().get_maya_cam_actor()
-        camera_path = camera.get_direct_read_path()
-        messager("Camera path: %s" % camera_path)
-
-        camera_short_name = CameraAsset.ASSET_SHORT_TYPE
-        namespace = ':{}_{}'.format(camera_short_name, sequence.name())
-
-        camera_smart_path = make_smart_path(camera_path)
-        ref_node = None
-        try:
-            ref_node = cmds.referenceQuery(camera_smart_path, referenceNode=True)
-        except RuntimeError:  # No corresponding reference
-            pass
-        if ref_node:
-            utils.reload_reference(camera_smart_path, namespace=namespace, messager=messager)
-        else:
-            utils.add_reference(camera_smart_path, namespace=namespace, parent=camera_parent, messager=messager)
-
-        # Add into dependencies list
-        self.file.dependencies.list.add_item_from(camera_smart_path, camera.file)
-        # Todo: Build sequencer with the lonely camera
-
     def post_configure_scene(self, worker, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
@@ -215,8 +199,6 @@ class MayaLayoutWork(BaseMayaAnimWork):
 
         if not self.get_task().get_settings().global_settings.use_one_cam_per_sequence.get():
             self.create_n_import_cameras(camera_parent, sequence_in, worker)
-        else:
-            self.create_n_import_camera(camera_parent, messager)
 
 
 class LayoutTaskTracker(TaskTracker):
