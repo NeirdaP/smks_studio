@@ -111,11 +111,21 @@ class MayaAlembicBaked(MayaProduct):
 
         objects = self.get_objects_to_export()
         product_file = self.file.path()
+        attributes_list = self.get_attributes_to_export()
 
         if objects:
             generate_alembic.export_alembic(
-                product_file, objects_list=objects, root=self.get_export_objects_as_root()
+                product_file, objects_list=objects, attributes_list=attributes_list,
+                root=self.get_export_objects_as_root()
             )
+
+    def get_attributes_to_export(self):
+        """
+        Specify the attributes to export within the alembic
+
+        :rtype list[str]: all the attributes to export
+        """
+        return []
 
     def get_export_objects_as_root(self):
         """
@@ -133,7 +143,7 @@ class MayaAlembicBaked(MayaProduct):
         """
         return True
 
-    def get_objects_to_export(self):
+    def get_objects_to_export(self, all_descendants=False):
         """
         :return: list of objects to be exported
         :rtype: list()
@@ -297,7 +307,9 @@ class MayaActorGPUBaked(MayaAnimBaked):
 
         maya_utils.bake_visibility(gpus, export_range[0], export_range[1])
         print("Exporting {} GPU transforms for {}".format(len(gpus), namespaces))
-        abc.export_alembic(self.file_path(), objects_list=gpus, start=export_range[0], end=export_range[1])
+        abc.export_alembic(
+            self.file_path(), objects_list=gpus, attributes_list=[], start=export_range[0], end=export_range[1]
+        )
 
     def link_assets(self):
         from smks_studio.flow.burrow.project.asset import MayaGPUActor
@@ -466,7 +478,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
         meshes = self.get_meshes_to_bake()
         shot_range = self._task.get_shot().get_range_with_preroll()
         abc.export_alembic(
-            filepath, objects_list=meshes, start=shot_range[0], end=shot_range[1],
+            filepath, objects_list=meshes, attributes_list=[], start=shot_range[0], end=shot_range[1],
             messenger=self.logger.info
         )
 

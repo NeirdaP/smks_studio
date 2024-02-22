@@ -282,18 +282,43 @@ class ModInputs(AssetInputs):
 class MayaModAlembic(MayaAlembicBaked):
     TYPENAME = "ModOutput"
     SET_SUFFIX = "_mod_output"
+    SMOOTH_ATTR = "subdivision_level"
 
-    def get_objects_to_export(self):
+    def get_objects_to_export(self, all_descendants=False):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         bksn_set_name = self._asset.get_bksn_set_name()
         mod_output_set_name = self.get_export_set_name()
-        objects = maya_utils.list_set_content(bksn_set_name) + \
-                  maya_utils.list_set_content(mod_output_set_name)
+        objects = maya_utils.list_set_content(bksn_set_name, all_descendants) + \
+                  maya_utils.list_set_content(mod_output_set_name, all_descendants)
         return objects
 
     def get_export_set_name(self):
         return self.get_asset().get_mod_output_set_name()
+
+    def get_attributes_to_export(self):
+        return [self.SMOOTH_ATTR]
+    
+    def pre_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        super().pre_configure_scene(job, worker)
+
+        selection = self.get_objects_to_export(True)
+        maya_utils.cmds.select(selection, replace=True)
+
+        for node in selection:
+            if maya_utils.cmds.nodeType(node) == "mesh":
+                for attribute in self.get_attributes_to_export():
+                    attr_exists = maya_utils.cmds.attributeQuery(attribute, node=node, exists=True)
+                    smooth_attr = maya_utils.cmds.getAttr("{}.smoothLevel".format(node))
+                    if not maya_utils.cmds.getAttr("{}.displaySmoothMesh".format(node)):
+                        smooth_attr = 0
+
+                    if not attr_exists:
+                        maya_utils.cmds.addAttr(node, longName=attribute, defaultValue=smooth_attr)
+                        maya_utils.cmds.setAttr("{}.{}".format(node, attribute), channelBox=True)
+                    else:
+                        maya_utils.cmds.setAttr("{}.{}".format(node, attribute), smooth_attr, channelBox=True)
 
 
 class MayaSmoothedModFBX(MayaModAlembic):
@@ -313,9 +338,13 @@ class MayaSmoothedModFBX(MayaModAlembic):
         try:
             smooth = maya_utils.cmds.getAttr(smooth_plug)
         except ValueError:
-            smooth = 1
+            smooth = 0
+
+        if not smooth:
+            return
 
         for obj in maya_utils.filter_objects(self.get_objects_to_export(), object_types=["mesh"]):
+
             maya_utils.cmds.polySmooth(
                 obj, mth=0, sdt=2, ovb=1, ofb=3, ofc=0, ost=0, ocr=0, dv=smooth, bnr=1,
                 c=1, kb=1, ksb=1, khe=1, kt=1, kmb=1, suv=1, peh=0, sl=1, dpe=1,
