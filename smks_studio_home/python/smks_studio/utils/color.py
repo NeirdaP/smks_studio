@@ -44,6 +44,8 @@ MIDNIGHT_EXPRESS = "#1E1E32"  # rgb(30, 30, 50) Hue: Blue
 BLACK_ROCK = "#323246"  # rgb(50, 50, 70) Hue: Blue
 LICORICE = "#323250"  # rgb(50, 50, 80) Hue: Blue
 GOVERNOR_BAY = "#575993"  # rgb(90, 90, 150) Hue: Blue
+POSEIDON = "#133955"  # rgb (19, 57, 85) Hue: Blue
+COMET = "#505078"
 
 # VIOLET
 VALHALLA = "#28283C"  # rgb(40, 40, 60) Hue: Violet
@@ -51,6 +53,10 @@ GUN_POWDER = "#46465A"  # rgb(70, 70, 90) Hue: Violet
 
 # YELLOW
 LIGHT_YELLOW = "#FFFFE0"  # rgb(255, 255, 224) Hue: Yellow
+
+# GREEN
+FOREST_GREEN = "#228B22"  # rgb(34, 139, 34) Hue: Green
+SEA_GREEN = "#2E8B57"  # rgb(46, 139, 87) Hue: Green
 
 # RED
 COGNAC = "#A0503C"  # rgb(160, 80, 60) Hue: Red

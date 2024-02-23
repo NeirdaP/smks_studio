@@ -560,7 +560,7 @@ class BaseMayaAnimWork(MayaWork):
             return
 
         if isinstance(input, AssetActorInput):
-            parent = self.make_parent_object_from_actor_input(input)
+            parent = self.make_parent_object_from_asset_input(input)
 
             anim_input = input.actor.get_actor()
             try:

@@ -9,7 +9,6 @@ from smks_kabaret.flow import SmksAction
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.project.asset.turn.turn import AssetTurns
 from smks_studio.flow.burrow.project.dispatcher import DispatcherTaskMixin
-from smks_studio.flow.common.task.input import CastingInputs
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.supa_nexus.dpa.file.input import AddProductConnectAction, ProductRefInput
 from smks_studio.flow.common.task.input import CastingInputs
@@ -22,7 +21,7 @@ class AddAssetAsInputConnectAction(flow.ConnectAction):
 
     def accept_label(self, objects, urls):
         from . import Asset
-        from ..casting import CastingItem
+        from smks_studio.flow.burrow.project.casting.casting_items import CastingItem
 
         files = []
         for o in objects:
@@ -34,7 +33,7 @@ class AddAssetAsInputConnectAction(flow.ConnectAction):
 
     def run(self, objects, urls):
         from . import Asset
-        from ..casting import CastingItem
+        from smks_studio.flow.burrow.project.casting.casting_items import CastingItem
 
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
         from smks_studio.flow.burrow.project.asset.rig import MayaModAlembic
@@ -223,9 +222,6 @@ class AssetInputs(CastingInputs):
     _task = flow.Parent()
     _asset = flow.Parent(3)
 
-    _add_input_from_asset_connection = flow.Child(AddAssetAsInputConnectAction)
-
-    _add_product_connect_action = flow.Child(AddAssetProductConnectAction)
     add_geometry_input = flow.Child(AddGeometryInput)
 
 

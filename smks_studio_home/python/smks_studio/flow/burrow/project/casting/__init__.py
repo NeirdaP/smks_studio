@@ -1,14 +1,19 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-import getpass
+import logging
+
+from kabaret.app import resources
+from qtpy import QtWidgets, QtCore, QtGui
+
 
 from kabaret import flow
 from six import string_types as basestring
-from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection
+from smks_kabaret.flow import SmksAction
 
 from smks_kabaret.flow import SmksMap
 from smks_kabaret.flow.user import UserType
+from smks_studio.utils import color
 
 
 class DuplicateCastingItemAction(SmksAction):
@@ -57,7 +62,7 @@ class RemoveCastingItemAction(SmksAction):
         if button is self.CANCEL:
             return
 
-        casting = self._casting_item._casting
+        casting = self._casting_item._parent_casting
         name = self._casting_item.name()
         casting.remove(name)
         casting.notify_modification([name], 'remove')
@@ -150,209 +155,6 @@ class ToggleCastingItemAction(SmksAction):
         self._casted.enabled.set(not self._casted.enabled.get())
         self._casting.touch()
 
-class CastingItem(SmksObject):
-    ICON = 'asset'
-
-    _casting = flow.Parent()
-
-    casted = SmksConnection(flow.Object).ui(editable=False)
-    enabled = flow.BoolParam(True)
-
-    cast_id = flow.Param(1).ui(editable=False, hidden=True)
-    reference_id = flow.Param('').ui(editable=False)
-    comment = flow.Param('').ui(hidden=True)
-
-    origin = flow.Param('')
-    parent = SmksConnection(flow.Object)
-    child_id = flow.Param()
-
-    toggle_this_asset = flow.Child(ToggleCastingItemAction).ui(hidden=True)
-    duplicate_this_asset = flow.Child(DuplicateCastingItemAction).ui(hidden=True)
-    remove_this_asset = flow.Child(RemoveCastingItemAction).ui(hidden=True)
-
-    import_sub_casting_action = flow.Child(ImportSubCastingAction).ui(label="Import Sub Casting")
-    clean_sub_casting_action = flow.Child(CleanSubCastingAction).ui(label="Clean Sub Casting")
-    pending_update = flow.Param(dict())
-
-    def __init__(self, parent, name):
-        super(CastingItem, self).__init__(parent, name)
-        self.asset = self.casted  # compatibility
-        self.namespace = self.reference_id
-        if self.casted.get() and not self.reference_id.get():
-            self.reference_id.set("%s_id%s" % (self.casted.get().name(), self.cast_id.get()))
-
-    def get_casting_info(self, base_casting=None):
-        ref_namespace = self.namespace.get()
-        ref_id = self.cast_id.get()
-
-        asset = self.casted.get()
-        return dict(
-            asset_oid=asset.oid(), ref_id=ref_id, namespace=ref_namespace
-        )
-
-    def get_namespace(self, suffix=''):
-        return self.namespace.get() + suffix
-
-    def update_existing_items(self, asset_name, sub_id, enabled, existing=None, matching_items=None):
-        if not existing:
-            existing = dict((name, None) for name in self._casting.mapped_names())
-
-        if not matching_items:
-            matching_items = [existing_item for existing_item in existing.keys() if asset_name in existing_item]
-
-        added = False
-        for existing_name in matching_items:
-            existing_item = existing[existing_name]
-            if not existing_item:
-                existing_item = self._casting.get_mapped(existing_name)
-                existing[existing_name] = existing[existing_name]
-            elif existing_item == 'TMP':
-                continue
-
-            origin = existing_item.origin.get()
-            if not origin:
-                existing_item.enabled.set(enabled)
-                existing_item.origin.set("%s Casting" % self.name())
-                existing_item.parent.set(self)
-                existing_item.child_id.set(sub_id)
-                added = True
-                break
-            if existing_item.parent.get() is self:
-                child_id = existing_item.child_id.get()
-                if child_id is None:
-                    existing_item.child_id.set(sub_id)
-                elif child_id != sub_id:
-                    continue
-                added = True
-                break
-        return added
-
-    def sub_casting_modified(self, items, type):
-        if type == 'add':
-            casted = self.casted.get()
-            enabled = False
-            existing = dict((name, None) for name in self._casting.mapped_names())
-
-            to_cast = []
-            for sub_item in items:
-                asset_name, cast_id = casted.casting.split_namespace(sub_item.name())
-                sub_id = int(cast_id)
-                matching_items = [existing_item for existing_item in existing.keys() if asset_name in existing_item]
-
-                if not self.update_existing_items(asset_name, sub_id, enabled, existing, matching_items):
-                    asset = sub_item.casted.get()
-                    if not asset:
-                        continue
-                    cast_id = len(matching_items) + 1
-                    to_cast.append(dict(asset=asset, cast_id=cast_id, child_id=sub_id,
-                                        enabled=enabled and sub_item.enabled.get()))
-                    existing[self._casting.make_namespace(asset.name(), cast_id)] = 'TMP'
-
-            if to_cast:
-                if self._casting.enable_auto_casting_update():
-                    self._casting.add_assets(to_cast,
-                                             origin="%s Casting" % self.name(),
-                                             parent=self, enabled=enabled)
-                else:
-                    pending_update = self.pending_update.get() or dict()
-                    for sub_item in to_cast:
-                        pending_update[sub_item[0].name()] = [type, sub_item[0].name(), sub_item[1]]
-                    self.pending_update.set(pending_update)
-            self._casting.touch()
-        elif type == 'remove':
-            to_remove = []
-            for sub_item in items:
-                if self._casting.has_mapped_name(sub_item):
-                    to_remove.append(sub_item)
-
-            if to_remove:
-                if self._casting.enable_auto_casting_update():
-                    self._casting.remove_assets(to_remove)
-                else:
-                    pending_update = self.pending_update.get() or dict()
-                    for sub_item in to_remove:
-                        pending_update[sub_item] = [type, sub_item, 0]
-                    self.pending_update.set(pending_update)
-            self._casting.touch()
-
-    def import_pending_update(self):
-        pending_update = self.pending_update.get()
-        self.pending_update.set(dict())
-
-        assets = self.root().project().assets
-
-        added = []
-        removed = []
-
-        for update_type, asset_name, cast_id in pending_update.values():
-            if update_type == 'add':
-                casted = self.casted.get()
-                enabled = False
-                asset = assets.get_mapped(asset_name)
-                new_item = self._casting.add_asset(asset, cast_id,
-                                                 origin="%s Casting" % self.name(),
-                                                 parent=self, enabled=enabled, notify=False)
-                added.append(dict(asset=asset, cast_id=cast_id))
-            elif update_type == 'remove':
-                self._casting.remove(asset_name)
-        if added:
-            self._casting.notify_modification(added, 'add')
-        if removed:
-            self._casting.notify_modification(removed, 'remove')
-
-    def clean_sub_casting(self):
-        for item in self._casting.mapped_items():
-            if self.name() in item.origin.get():
-                self._casting.remove(item.name())
-        self.import_sub_casting()
-
-    def import_sub_casting(self, only_missing=True):
-        casted = self.casted.get()
-
-        enabled = False
-
-        sub_casting = casted.casting.mapped_names()
-
-        if only_missing:
-            existing = dict((name, None) for name in self._casting.mapped_names())
-        else:
-            existing = dict()
-
-        to_cast = []
-        for sub_item_name in sub_casting:
-            asset_name, cast_id = casted.casting.split_namespace(sub_item_name)
-
-            if asset_name == casted.name():
-                continue
-
-            sub_id = int(cast_id)
-            matching_items = [existing_item for existing_item in existing.keys() if asset_name in existing_item]
-
-            if not self.update_existing_items(asset_name, sub_id, enabled, existing, matching_items):
-                sub_item = casted.casting.get_mapped(sub_item_name)
-                asset = sub_item.casted.get()
-                if not asset:
-                    continue
-                cast_id = len(matching_items)+1
-                to_cast.append(dict(asset=asset, cast_id=cast_id, child_id=sub_id,
-                                    enabled=enabled and sub_item.enabled.get()))
-                existing[self._casting.make_namespace(asset.name(), cast_id)] = 'TMP'
-
-        if to_cast:
-            self._casting.add_assets(to_cast, origin="%s Casting" % self.name(), parent=self)
-        self._casting.touch()
-
-
-class AddSetAndContentToCasting(flow.ConnectAction):
-
-    _casting = flow.Parent()
-
-    def accept_label(self, objects, urls):
-        return None
-
-    def run(self, objects, urls):
-        return
-
 
 class UpdateSetContentInCasting(flow.ConnectAction):
 
@@ -363,6 +165,10 @@ class UpdateSetContentInCasting(flow.ConnectAction):
         return dropable_objects
 
     def accept_label(self, objects, urls):
+        from smks_studio.flow.burrow.project.casting.casting_items import CastingItem
+        if not self._casting.allow_drag_and_drop():
+            return
+
         dropable_objects = self.get_existing_sets(objects)
         if not dropable_objects:
             return None
@@ -388,7 +194,11 @@ class AddAssetToCasting(flow.ConnectAction):
     _casting = flow.Parent()
 
     def accept_label(self, objects, urls):
+        from smks_studio.flow.burrow.project.casting.casting_items import CastingItem
         from ..asset import Asset
+
+        if not self._casting.allow_drag_and_drop():
+            return
         dropable_objects = [o for o in objects
                             if isinstance(o, (Asset, CastingItem)) and not o.oid().startswith(self._casting.oid())]
         if not dropable_objects:
@@ -398,6 +208,7 @@ class AddAssetToCasting(flow.ConnectAction):
 
     def run(self, objects, urls):
         from ..asset import Asset
+        from smks_studio.flow.burrow.project.casting.casting_items import CastingItem
 
         for o in objects:
             asset = None
@@ -419,9 +230,12 @@ class AddSetToCasting(flow.ConnectAction):
 
     def accept_label(self, objects, urls):
         from smks_studio.flow.burrow.project.set import Set
+        from smks_studio.flow.burrow.project.casting.casting_items import CastingItem
+        if not self._casting.allow_drag_and_drop():
+            return
 
         droppable_objects = [o for o in objects
-                            if isinstance(o, (Set, CastingItem)) and not o.oid().startswith(self._casting.oid())]
+                             if isinstance(o, (Set, CastingItem)) and not o.oid().startswith(self._casting.oid())]
         if not droppable_objects:
             return None
         labels = [o.name().rsplit('_', 1)[0] for o in droppable_objects]
@@ -429,6 +243,7 @@ class AddSetToCasting(flow.ConnectAction):
 
     def run(self, objects, urls):
         from smks_studio.flow.burrow.project.set import Set
+        from smks_studio.flow.burrow.project.casting.casting_items import CastingItem
 
         for o in objects:
             set = None
@@ -450,6 +265,7 @@ class AddMissingAssetToCasting(flow.ConnectAction):
 
     def accept_label(self, objects, urls):
         from ..asset import Asset
+        from smks_studio.flow.burrow.project.casting.casting_items import CastingItem
 
         dropable_objects = []
         existing_assets = {item.asset.get().name() for item in self._casting.mapped_items() if item.asset.get()}
@@ -470,6 +286,7 @@ class AddMissingAssetToCasting(flow.ConnectAction):
 
     def run(self, objects, urls):
         from ..asset import Asset
+        from smks_studio.flow.burrow.project.casting.casting_items import CastingItem
 
         existing_assets = {item.asset.get().name() for item in self._casting.mapped_items() if item.asset.get()}
         for o in objects:
@@ -603,15 +420,33 @@ class CleanCastingAction(SmksAction):
         self._casting.touch()
 
 
+class ManageCastingAction(SmksAction):
+    ICON = "casting"
+    _casting = flow.Parent()
+
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+        self.casting_manager = None
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+
+        main_window = self.root().session().main_window_manager.main_window
+        entity = self._casting.get_entity()
+        casted = entity.casted.get()
+        self.casting_manager = CastingManager(ref_entity=casted, managed_entity=entity, parent=main_window).show()
+
+
 class Casting(SmksMap):
 
     # Todo: set the proper link
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/casting"
     ICON = 'casting'
 
-    _group = flow.Parent()
+    entity = flow.Parent()
 
-    _add_set_and_content = flow.Child(AddSetAndContentToCasting)
     _update_set_content = flow.Child(UpdateSetContentInCasting)
     _add_asset = flow.Child(AddAssetToCasting)
     _add_set = flow.Child(AddSetToCasting)
@@ -623,6 +458,8 @@ class Casting(SmksMap):
 
     @classmethod
     def mapped_type(cls):
+        from smks_studio.flow.burrow.project.casting.casting_items import CastingItem
+
         return CastingItem
 
     def __init__(self, *args, **kwargs):
@@ -670,7 +507,7 @@ class Casting(SmksMap):
         :return:
         """
         try:
-            self._group.casting_modified(items, type)
+            self.entity.casting_modified(items, type)
         except AttributeError:
             pass
 
@@ -737,27 +574,39 @@ class Casting(SmksMap):
         return ret
 
     def columns(self):
-        return ["Namespace", "Origin", "Type"]
+        return ["Namespace", "Origin", "Type", "Variation"]
 
     def _fill_row_cells(self, row, item):
         typename = None
         casted = item.casted.get()
         if casted:
             typename = casted.TYPENAME
+
         row.update(dict(
             Namespace=item.namespace.get() if casted else '/!\\ GHOST /!\\',
             Origin=item.origin.get(),
-            Type=typename
+            Type=typename,
+            Variation=item.is_variation()
         ))
 
     def _fill_row_style(self, style, item, row):
         casted = item.casted.get()
+
         if casted:
             style["Namespace_icon"] = ("icons.flow", casted.ICON)
+
         if not item.enabled.get():
             style['foreground-color'] = (80, 80, 80)
-            style['Origin_foreground-color'] = (80, 80, 80)
-            style['Type_foreground-color'] = (80, 80, 80)
+            if item.is_compound():
+                style["foreground-color"] = color.COMET
+            elif item.is_variation():
+                style["foreground-color"] = color.SEA_GREEN
+
+        else:
+            if item.is_compound():
+                style['foreground-color'] = color.INFO_COLOR
+            elif item.is_variation():
+                style["foreground-color"] = color.FOREST_GREEN
 
     def get_next_id(self, asset_name):
         names = self.mapped_names()
@@ -799,6 +648,13 @@ class Casting(SmksMap):
         return None
 
     def add(self, asset, cast_id=None, origin='', parent=None, enabled=True):
+        from smks_studio.flow.burrow.project.casting.casting_items import CastingItem
+        if asset is self.get_entity():
+            logging.getLogger("kabaret.smks_studio").warning(
+                "Cant add {} to its own casting".format(asset.name())
+            )
+            return
+
         if isinstance(asset, flow.Object):
             asset_name = asset.name()
         else:
@@ -815,6 +671,9 @@ class Casting(SmksMap):
         casting_item.origin.set(origin)
         casting_item.parent.set(parent)
         casting_item.enabled.set(enabled)
+
+        for item in asset.casting.mapped_items():
+            casting_item.casting.add(item.casted.get())
 
         return casting_item
 
@@ -834,6 +693,7 @@ class Casting(SmksMap):
 
     def add_asset(self, asset, cast_id=None, origin='', parent=None, enabled=True, notify=True):
         casting_item = self.add(asset, cast_id, origin=origin, parent=parent, enabled=enabled)
+
         if notify:
             self.notify_modification([dict(asset=asset, cast_id=cast_id, enabled=enabled)], 'add')
         return casting_item
@@ -918,4 +778,362 @@ class Casting(SmksMap):
         for name in self.mapped_names():
             if name.startswith(asset.name() + '_id'):
                 return True
+        return False
+
+    def get_entity(self):
+        return self.entity
+
+    def allow_drag_and_drop(self):
+        return True
+
+
+class CastingManager(QtWidgets.QWidget):
+
+    def __init__(self, ref_entity, managed_entity, parent=None):
+        from kabaret.app import resources
+        super().__init__(parent, QtCore.Qt.Window)
+
+        self.setWindowTitle("Casting Manager")
+        self.setWindowIcon(resources.get_icon(("icons.flow", "casting")))
+
+        self.setLayout(QtWidgets.QVBoxLayout())
+        casting_manager_widget = CastingManagerWidget(ref_entity, managed_entity)
+        self.layout().addWidget(casting_manager_widget)
+
+
+ARROW_ICON = resources.get_icon(("icons.flow", "arrow"))
+ARROW_PIXMAP = resources.get_pixmap("icons.flow", "arrow")
+
+
+class CastingList(QtWidgets.QListWidget):
+
+    def __init__(self, parent=None):
+        super(CastingList, self).__init__(parent)
+        self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+        self._item_context_menu_callback = None
+
+    def set_item_context_callback(self, callback):
+        self._item_context_menu_callback = callback
+
+    def contextMenuEvent(self, event):
+        pos = event.pos()
+        item_widget = self.itemAt(pos)
+        if item_widget and self._item_context_menu_callback:
+            self._item_context_menu_callback(item_widget)
+
+    def selectionChanged(self, selected, deselected):
+        super(CastingList, self).selectionChanged(selected, deselected)
+
+        try:
+            import maya.cmds as cmds
+            len(cmds.fileInfo(query=True))  # handle completion kit
+        except (ImportError, TypeError):
+            pass
+        else:
+            from ..utils import list_objects_in_namespace
+            selected_contents = []
+            for selected in self.selectedItems():
+                meshes = []
+                for mesh in cmds.ls(cmds.namespaceInfo(selected.text(), ls=True), visible=True):
+                    shape = cmds.listRelatives(mesh, shapes=True, fullPath=True)
+                    if shape:
+                        shape = shape[-1]
+                        shape_type = cmds.nodeType(shape) or ''
+                        try:
+                            if 'mesh' in (cmds.nodeType(shape) or ''):
+                                meshes.append(mesh)
+                            if 'gpu' in shape_type:
+                                meshes.append(mesh)
+                                meshes += cmds.listRelatives(mesh, p=True)
+                        except RuntimeError:
+                            pass
+                        else:
+                            if len(meshes) > 10:
+                                break
+                selected_contents += meshes
+            cmds.select(list(selected_contents))
+
+
+class CastingLists(QtWidgets.QWidget):
+
+    def __init__(self, casting_manager):
+        super(CastingLists, self).__init__(casting_manager)
+        self.setStyleSheet("QWidget {"
+                           "    background: rgb(30, 30, 50);"
+                           "    color: rgb(255, 255, 224);"
+                           "}"
+                           
+                           "QToolTip {"
+                           "   background-color: rgb(255, 255, 255"
+                           "   color: rgb(255, 255, 224);"
+                           "}"
+                           )
+        self._items = []
+        self._casting_manager = casting_manager
+
+        layout = QtWidgets.QHBoxLayout()
+        self.setLayout(layout)
+        self._uncasted_list = CastingList()
+        self._casted_list = CastingList()
+        self._add_button = QtWidgets.QPushButton()
+        self._add_button.setToolTip("Add to casting")
+        self._add_button.setIcon(ARROW_ICON)
+        self._remove_button = QtWidgets.QPushButton()
+        self._remove_button.setToolTip("Remove from casting")
+        t = QtGui.QTransform()
+        t.rotate(180)
+        _image = QtGui.QPixmap(ARROW_PIXMAP)
+        _transformed_image = _image.transformed(t)
+        self._remove_button.setIcon(_transformed_image)
+
+        buttons = QtWidgets.QWidget()
+        buttons.setStyleSheet("QAbstractButton {"
+                              "     background: rgb(50, 50, 80);"
+                              "}"
+                              "QAbstractButton::checked {"
+                              "     background: rgb(20, 20, 50);"
+                              )
+
+        buttons_layout = QtWidgets.QVBoxLayout()
+        buttons.setLayout(buttons_layout)
+
+        casted_group = QtWidgets.QGroupBox("Casted")
+        casted_group.setLayout(QtWidgets.QVBoxLayout())
+        casted_group.layout().addWidget(self._casted_list)
+
+        uncasted_group = QtWidgets.QGroupBox("Uncasted")
+        uncasted_group.setLayout(QtWidgets.QVBoxLayout())
+        uncasted_group.layout().addWidget(self._uncasted_list)
+
+        buttons_layout.addStretch()
+        buttons_layout.addWidget(self._add_button)
+        buttons_layout.addWidget(self._remove_button)
+        buttons_layout.addStretch()
+
+        layout.addWidget(uncasted_group, 40)
+        layout.addWidget(buttons, 10)
+        layout.addWidget(casted_group, 40)
+
+        self.configure_widgets()
+
+    def configure_widgets(self):
+        for list in (self._uncasted_list, self._casted_list):
+            list.setSortingEnabled(True)
+            list.setSelectionMode(list.ExtendedSelection)
+        self._add_button.clicked.connect(self.cast_selected)
+        self._remove_button.clicked.connect(self.uncast_selected)
+        # self._uncasted_list.customContextMenuRequested.connect(self._on_casting_tree_context_menu)
+
+    def cast_selected(self):
+        casted = dict()
+        for selected in self._uncasted_list.selectedItems():
+            self._uncasted_list.takeItem(self._uncasted_list.row(selected))
+            self._casted_list.addItem(selected)
+            casted[selected._namespace] = selected._casting_info
+        self._casting_manager.cast(casted)
+
+    def uncast_selected(self):
+        casted = dict()
+        for selected in self._casted_list.selectedItems():
+            self._casted_list.takeItem(self._casted_list.row(selected))
+            self._uncasted_list.addItem(selected)
+            casted[selected._namespace] = selected._casting_info
+        self._casting_manager.uncast(casted)
+
+    def apply_filter(self, filter):
+        filter = filter.lower()
+        if not filter:
+            for item in self._items:
+                item.setHidden(False)
+        else:
+            for item in self._items:
+                if filter in item.text().lower():
+                    item.setHidden(False)
+                else:
+                    item.setHidden(True)
+
+    def clear(self):
+        self._uncasted_list.clear()
+        self._casted_list.clear()
+
+    def set_casting(self, casting):
+        self._items = []
+
+        for namespace, info in casting.items():
+            item = QtWidgets.QListWidgetItem()
+            self._uncasted_list.addItem(item)
+            item.setText(namespace)
+            item._casting_info = info
+            item._namespace = namespace
+            self._items.append(item)
+
+    def enable(self):
+        self._add_button.setEnabled(True)
+        self._remove_button.setEnabled(True)
+
+    def disable(self):
+        self._add_button.setEnabled(False)
+        self._remove_button.setEnabled(False)
+
+    def update_casted(self, casting):
+        to_cast = []
+        to_uncast = []
+
+        count = self._casted_list.count()
+        row = 0
+        while row < count:
+            item = self._casted_list.item(row)
+            if item.text() not in casting:
+                item = self._casted_list.takeItem(row)
+                count -= 1
+                to_uncast.append(item)
+            else:
+                row += 1
+
+        count = self._uncasted_list.count()
+        row = 0
+        while row < count:
+            item = self._uncasted_list.item(row)
+            if item.text() in casting:
+                item = self._uncasted_list.takeItem(row)
+                count -= 1
+                to_cast.append(item)
+            else:
+                row += 1
+
+        for item in to_cast:
+            self._casted_list.addItem(item)
+        for item in to_uncast:
+            self._uncasted_list.addItem(item)
+
+
+class CastingManagerWidget(QtWidgets.QWidget):
+
+    def __init__(self, ref_entity, managed_entity, parent=None):
+        super().__init__(parent)
+        self.ref_entity_with_casting = ref_entity
+        self.managed_entity = managed_entity
+        self._casting_info = None
+
+        self.setLayout(QtWidgets.QVBoxLayout())
+
+        self.casting_lists = CastingLists(self)
+        self.filter_field = QtWidgets.QLineEdit(self)
+        self.filter_field.setPlaceholderText("Filter...")
+        self.filter_field.editingFinished.connect(self._filter_casting)
+        self.filter_field.setShortcutEnabled(QtGui.QKeySequence.Undo, False)
+
+        self.layout().addWidget(self.filter_field)
+        self.layout().addWidget(self.casting_lists)
+
+        self.init_casting()
+
+    def init_casting(self):
+        self.update_casting()
+        self.casting_lists.update_casted(self.managed_entity.casting.mapped_names())
+
+    def _filter_casting(self):
+        self.apply_filter(self.filter_field.text())
+
+    def apply_filter(self, string_filter):
+        self.casting_lists.apply_filter(string_filter)
+
+    def cast(self, casted):
+        for item in casted.values():
+
+            kabaret_object = self.managed_entity.root().get_object(item["asset_oid"])
+
+            self.managed_entity.casting.add(
+                kabaret_object,
+                item["ref_id"]
+            )
+
+    def uncast(self, casted):
+        print(casted)
+        for item in casted.values():
+            if self.managed_entity.casting.has_mapped_name(item["namespace"]):
+                self.managed_entity.casting.remove(item["namespace"])
+
+    def update_casting(self):
+        self.casting_lists.clear()
+
+        if not self._casting_info:
+            self._casting_info = self.ref_entity_with_casting.get_casting_info()
+        self.casting_lists.set_casting(self._casting_info)
+
+    def get_casting_info(self):
+        return self._casting_info
+
+
+class ItemCasting(Casting):
+
+    casting_item = flow.Parent()
+    manage_casting_action = flow.Child(ManageCastingAction)
+
+
+    def add(self, asset, cast_id=None, origin='', parent=None, enabled=True):
+        from smks_studio.flow.burrow.project.asset import Asset
+        parent_casted_assets = self.get_parents_items_casted_assets()
+
+        grand_parent = self.get_root_item().get_entity().get_entity()
+        if isinstance(asset, Asset):
+            parent_casted_assets.append(grand_parent)
+
+        if asset in parent_casted_assets:
+            logging.getLogger("kabaret.smks_studio").warning(
+                "Asset {} is already casted in one of it's parents, "
+                "can't add it to casting of {} (would create an infinite cycle)".format(
+                    asset.name(),
+                    self.casting_item.name()
+                )
+            )
+            return
+        super().add(asset, cast_id, origin, parent, enabled)
+
+    def get_parents_items_casted_assets(self):
+
+        parent_items = self.casting_item.get_recursive_parents_items()
+        parent_items.append(self.casting_item)
+        parent_items_casted_assets = [item.casted.get() for item in parent_items if item.casted.get()]
+        return parent_items_casted_assets
+
+    # def get_item_recursive_casting(self, item, asset_list=None):
+    #     """
+    #     Gets casting of item and casting of all of its casted items recursively
+    #     """
+    #     if not asset_list:
+    #         asset_list = []
+    #     for casting_item in item.casting.mapped_items():
+    #         casted = casting_item.casted.get()
+    #         if casted:
+    #             asset_list.append(casted)
+    #         asset_list.append(casted)
+    #         return self.get_item_recursive_casting(casting_item, asset_list)
+    #     return asset_list
+
+    def get_root_item(self):
+        from smks_studio.flow.burrow.project.casting.casting_items import CastingItem
+        root_entity = self
+        while isinstance(root_entity.get_entity(), CastingItem):
+            root_entity = root_entity.get_entity()
+        return root_entity
+
+    def is_already_casted_by_parents(self, asset):
+        """
+        Checks if given asset is already casted by one of its parents
+        """
+        # Get all assets in casting recursively
+        asset_recursive_casting = self.get_asset_recursive_casting(asset)
+
+        casted_parent_asset = self.casting_item.casted.get()
+        if casted_parent_asset == asset:
+            return True
+
+        casting_item_parent = self.casting_item.get_entity()
+        if isinstance(casting_item_parent, ItemCasting):
+            return self.is_already_casted_by_parents(asset)
+        else:
+            return False
+
+    def allow_drag_and_drop(self):
         return False

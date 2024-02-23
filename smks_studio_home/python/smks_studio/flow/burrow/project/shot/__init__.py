@@ -14,7 +14,8 @@ from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, 
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaAlembicBaked
 from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerAction
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
-from smks_studio.flow.burrow.project.casting import Casting, CastingItem
+from smks_studio.flow.burrow.project.casting import Casting
+from smks_studio.flow.burrow.project.casting.casting_items import CastingItem
 from smks_studio.flow.burrow.project.shot.anim.camera import CameraTask, CameraMayaProduct, CameraBaked
 from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask, ConfoLayoutTask
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
@@ -510,15 +511,6 @@ class Shot(EntityWithMontage):
 
     def get_film(self):
         return self._film
-
-    def get_casting_info(self, base_casting=None):
-        '''
-        Return a dict of:
-             casted_id -> [bank, asset_type, name, index, namespace, for_anim]
-
-        Used by some clients with client.cmds.Projects.call()
-        '''
-        return self.get_casting().get_casting_info(base_casting)
 
     def get_shots_info(self, base_casting=None):
         '''
