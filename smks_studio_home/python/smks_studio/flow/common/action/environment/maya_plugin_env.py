@@ -200,7 +200,6 @@ class MayaUSDVersionChoiceValue(SmksChoiceValue):
         if os.path.exists(maya_usd_root_path):
             found_versions = os.listdir(maya_usd_root_path)
         if self.get() not in found_versions:
-
             found_versions.append(self.get())
         return found_versions
 
@@ -218,9 +217,7 @@ class MayaUSDEnvironment(PluginEnvironment):
         return "{}/{}".format(self.get_maya_usd_root_path(), self.maya_usd_version.get())
 
     def _install_plugin(self, maya_version):
-
         # Remove integrated usd
-
         for key, value in list(os.environ.items()):
             if "mayausd" in value.lower():
                 if ';' in value:
