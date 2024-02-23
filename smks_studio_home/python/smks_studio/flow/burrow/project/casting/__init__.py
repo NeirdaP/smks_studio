@@ -693,7 +693,8 @@ class Casting(SmksMap):
 
     def add_asset(self, asset, cast_id=None, origin='', parent=None, enabled=True, notify=True):
         casting_item = self.add(asset, cast_id, origin=origin, parent=parent, enabled=enabled)
-
+        if casting_item:
+            casting_item.variation.set(True)
         if notify:
             self.notify_modification([dict(asset=asset, cast_id=cast_id, enabled=enabled)], 'add')
         return casting_item

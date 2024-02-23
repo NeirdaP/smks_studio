@@ -622,7 +622,27 @@ class MayaActor(MayaProduct):
             utils.cmds.delete(utils.list_set_content(
                 self._asset.get_posing_output_set_name())
             )
+
+        self.remove_all_namespaces()
         super(MayaActor, self).post_configure_scene(job, worker)
+
+    def remove_all_namespaces(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        # Set root namespace
+        utils.cmds.namespace(setNamespace=':')
+
+        # Collect all namespaces except for the Maya built ins.
+        all_namespaces = [x for x in utils.cmds.namespaceInfo(
+            listOnlyNamespaces=True, recurse=True) if x != "UI" and x != "shared"]
+
+        if all_namespaces:
+            # Sort by hierarchy, deepest first.
+            all_namespaces.sort(key=len, reverse=True)
+            for namespace in all_namespaces:
+                # When a deep namespace is removed, it also removes the root. So check here to see if these still exist.
+                if utils.cmds.namespace(exists=namespace) is True:
+                    utils.cmds.namespace(removeNamespace=namespace, mergeNamespaceWithRoot=True)
 
     def get_export_content(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils

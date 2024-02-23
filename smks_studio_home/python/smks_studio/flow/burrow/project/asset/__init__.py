@@ -208,6 +208,25 @@ class AssetMontage(Montage):
         return 1, 250
 
 
+class GenerateAssetAction(SmksAction):
+    ICON = "factory"
+    _asset = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        for task_type in [RigTask, MayaShadingTask]:
+            task = self._asset.get_task_of_type(task_type, create=True)
+            work = task.get_default_work(create=True)
+            work.initialize(
+                force=True, do_publish=True, do_validate=True
+            )
+
+
 class Asset(EntityWithMontage):
     """
     Asset Object
@@ -260,6 +279,7 @@ class Asset(EntityWithMontage):
     open_texturing = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Texturing")
     open_shading = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Shading")
     open_rig = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Rig")
+    generate_asset = flow.Child(GenerateAssetAction)
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenAssetProdTracker)
