@@ -12,6 +12,7 @@ from smks_studio.flow.common.action.maya_client_actions import (
 from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
 from .render import MayaRenderContext
 from ...project.asset.turn.turn import CreateTurnAction
+from smks_studio.flow.burrow.project.casting.variation_input import VariationInput
 
 
 class MayaShadingContext(MayaRenderContext):
@@ -138,6 +139,24 @@ class MayaShadingWork(MayaWork):
             path = render_settings.get_direct_read_path()
             if os.path.isfile(path):
                 maya_utils.import_render_settings(path)
+
+        meshes = set()
+        for item in self.get_task().inputs.mapped_items():
+            if not isinstance(item, VariationInput):
+                continue
+            asset = item.asset.get()
+            if not asset:
+                continue
+            namespace = item.namespace.get()
+            selection_sets = maya_utils.cmds.ls("{}:{}".format(namespace, asset.get_render_actor_set_name()), type="objectSet")
+            for selection_set in selection_sets:
+                meshes.update(maya_utils.list_set_content(selection_set))
+
+        maya_utils.add_objects_to_set(
+            list(meshes),
+            self.asset.get_render_actor_set_name(),
+            worker.message
+        )
 
     def add_inputs_from_asset(self, asset, namespace=""):
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
