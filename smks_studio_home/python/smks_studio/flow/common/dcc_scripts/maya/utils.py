@@ -1314,6 +1314,25 @@ def filter_objects(content, all_descendants=True, object_types=None):
     return result
 
 
+def remove_all_namespaces():
+    from smks_studio.flow.common.dcc_scripts.maya import utils
+
+    # Set root namespace
+    utils.cmds.namespace(setNamespace=':')
+
+    # Collect all namespaces except for the Maya built ins.
+    all_namespaces = [x for x in utils.cmds.namespaceInfo(
+        listOnlyNamespaces=True, recurse=True) if x != "UI" and x != "shared"]
+
+    if all_namespaces:
+        # Sort by hierarchy, deepest first.
+        all_namespaces.sort(key=len, reverse=True)
+        for namespace in all_namespaces:
+            # When a deep namespace is removed, it also removes the root. So check here to see if these still exist.
+            if utils.cmds.namespace(exists=namespace) is True:
+                utils.cmds.namespace(removeNamespace=namespace, mergeNamespaceWithRoot=True)
+
+
 def ensure_group_exists(group_path, messenger=None):
     if not messenger:
         messenger = print_message
