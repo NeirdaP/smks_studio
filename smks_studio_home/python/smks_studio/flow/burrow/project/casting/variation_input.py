@@ -28,4 +28,4 @@ class VariationInput(AssetInput):
         if not work:
             return ""
 
-        return work.file.path()
+        return work.file.get_direct_read_path()
