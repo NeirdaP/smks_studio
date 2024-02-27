@@ -1940,10 +1940,16 @@ def remove_invalid_references():
     """
     Removes all references that point of a file that does not exist.
     """
+    messenger = print_message
     for ref in cmds.ls(type="reference"):
-        file_path = cmds.referenceQuery(ref, filename=True)
-        if not os.path.exists(file_path):
-            remove_reference(file_path)
+        try:
+            file_path = cmds.referenceQuery(ref, filename=True)
+        except RuntimeError as e:
+            messenger("Skipped removing ref {} due to error: {}".format(ref, e))
+        else:
+            if not os.path.exists(file_path):
+                remove_reference(file_path)
+
 
 
 def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload=False, messager=None):
