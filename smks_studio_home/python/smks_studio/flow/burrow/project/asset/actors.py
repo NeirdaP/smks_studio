@@ -335,6 +335,7 @@ class MayaActor(MayaProduct):
         from third_party.smks_core.utils.maya.animation import remove_all_anim_curves
         super(MayaActor, self)._apply_open_hooks()
 
+        utils.remove_invalid_references()
         utils.remove_smooth_preview()
         if self.should_reap_references():
             self.reap_references(worker)
