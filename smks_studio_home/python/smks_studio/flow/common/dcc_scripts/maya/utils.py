@@ -1936,6 +1936,16 @@ def get_all_references():
     return cmds.ls(type="reference")
 
 
+def remove_invalid_references():
+    """
+    Removes all references that point of a file that does not exist.
+    """
+    for ref in cmds.ls(type="reference"):
+        file_path = cmds.referenceQuery(ref, filename=True)
+        if not os.path.exists(file_path):
+            remove_reference(file_path)
+
+
 def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload=False, messager=None):
     messager = messager or print_message
 
