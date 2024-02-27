@@ -629,6 +629,7 @@ class MayaActor(MayaProduct):
                 self._asset.get_posing_output_set_name())
             )
 
+        utils.reap_references()
         utils.remove_all_namespaces()
         super(MayaActor, self).post_configure_scene(job, worker)
 
