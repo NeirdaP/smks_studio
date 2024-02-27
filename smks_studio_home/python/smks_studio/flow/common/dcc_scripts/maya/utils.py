@@ -1929,7 +1929,7 @@ def remove_invalid_references():
             messenger("Skipped removing ref {} due to error: {}".format(ref, e))
         else:
             if not os.path.exists(file_path):
-                remove_reference(file_path)
+                cmds.file(file_path, removeReference=True)
 
 
 
