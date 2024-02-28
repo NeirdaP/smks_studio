@@ -317,6 +317,7 @@ class SmksNukeSession(KabaretSession):
     def tick(self):
         super().tick()
         self.main_window_manager.show_messages()
+        self.main_window_manager.show_finished_jobs()
 
     def start(self):
         global _SESSION
