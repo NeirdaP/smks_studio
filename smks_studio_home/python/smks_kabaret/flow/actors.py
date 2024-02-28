@@ -1283,10 +1283,6 @@ class MessageHandlerActor(Actor):
                 return
 
         user = data['user']
-        try:
-            current_user = self.session().cmds.Flow.current_user()
-        except AttributeError:
-            current_user = None
 
         namespace = data.get('namespace')
         if namespace:
@@ -1305,27 +1301,6 @@ class MessageHandlerActor(Actor):
 
         elif data.get('type', 'info').startswith('warn'):
             log = logger.warning
-
-        # Sound
-        # TODO: should be a logging handler ?
-        run_sound = (
-            JobStatusSoundPlayer
-            and data.get('user') == current_user.get('name')
-            and "python" in sys.executable
-            and not self.get_is_sound_muted()
-        )
-        if run_sound:
-            media = JobStatusSoundPlayer(
-                parent=QCoreApplication.instance(), toolbar=self.session().tool_bar
-            )
-            if data.get('type', 'info').lower() == 'error':
-                media.play_error()
-
-            elif data.get('type', 'info').startswith('warn'):
-                media.play_warning()
-
-            elif 'DONE' in data.get('content'):
-                media.play_valid()
 
         for dst in user.split(';'):
             if current_user and ':' in dst:
