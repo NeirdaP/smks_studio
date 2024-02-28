@@ -17,7 +17,7 @@ from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClien
     CreateTexturePreviewAction
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.file.versioning import PublishAll
-
+from smks_studio.flow.burrow.project.asset.actors import ActorsJson
 
 class AnimSupaSave(MayaSupaSaveClientAction):
     """
