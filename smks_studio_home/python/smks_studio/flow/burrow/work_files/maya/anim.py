@@ -1,6 +1,5 @@
 import logging
 import os
-from qtpy import QtWidgets
 from kabaret import flow
 from smks_kabaret.flow import indexed_relation, SmksRelative, SmksAction
 from smks_kabaret.utils import copy_child
@@ -410,7 +409,8 @@ class BaseMayaAnimWork(MayaWork):
     
     def initialize(self, force=False, **kwargs):
         from smks_studio.flow.burrow.project.asset import CameraAsset
-
+        from qtpy import QtWidgets
+        
         camera_in_casting = False
         for item in self._shot.casting.mapped_items():
             if isinstance(item.casted.get(), CameraAsset):
