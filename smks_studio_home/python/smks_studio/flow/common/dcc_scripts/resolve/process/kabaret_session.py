@@ -103,7 +103,6 @@ class SmksResolveSession(KabaretSession):
     def tick(self):
         super(SmksResolveSession, self).tick()
         self.main_window_manager.show_messages()
-        self.main_window_manager.show_finished_jobs()
 
     def _create_actors(self):
         '''

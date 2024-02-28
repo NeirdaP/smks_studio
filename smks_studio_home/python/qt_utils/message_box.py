@@ -231,6 +231,7 @@ class SmksMessageBox(QtWidgets.QDialog):
     def setDetailedText(self, text):
         self.detail.setText(text)
         self.detail.adjustSize()
+        # self._detail_scroll_area.setVisible(len(text) > 0)
         self.auto_size()
 
     def addDetailedText(self, message):
