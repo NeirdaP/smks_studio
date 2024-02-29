@@ -1,6 +1,5 @@
 import logging
 import os
-
 from kabaret import flow
 from smks_kabaret.flow import indexed_relation, SmksRelative, SmksAction
 from smks_kabaret.utils import copy_child
@@ -18,7 +17,6 @@ from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClien
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.file.versioning import PublishAll
 from smks_studio.flow.burrow.project.asset.actors import ActorsJson
-
 
 class AnimSupaSave(MayaSupaSaveClientAction):
     """
@@ -407,6 +405,27 @@ class BaseMayaContextTools(MayaWorkContext):
 class BaseMayaAnimWork(MayaWork):
     _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
     _maya_context = flow.Child(BaseMayaContextTools)
+    
+    def initialize(self, force=False, **kwargs):
+        from smks_studio.flow.burrow.project.asset import CameraAsset
+        from qt_utils.message_box import show_confirm_dialogue
+        from qtpy import QtWidgets
+
+        camera_in_casting = False
+        for item in self._shot.casting.mapped_items():
+            if isinstance(item.casted.get(), CameraAsset):
+                camera_in_casting = True
+                break
+        if not camera_in_casting:
+            button = show_confirm_dialogue(
+                "No camera found in casting",
+                "Are you sure to continue?",
+                window_title="Initialize",
+                window_icon="build"
+            )
+            if not button or button == QtWidgets.QMessageBox.No:
+                return
+        super().initialize(force, **kwargs)
 
     actors_json = flow.Child(ActorsJson)
 
@@ -449,6 +468,7 @@ class BaseMayaAnimWork(MayaWork):
             input.actor.set_actor_type(MayaAnimActor)
 
     def build(self, job, worker):
+
         super(BaseMayaAnimWork, self).build(job, worker)
         self.touch()
 

@@ -130,6 +130,11 @@ class PluginEnvironment(flow.Object):
             os.environ[key] = value
 
     @staticmethod
+    def add_environment_paths(key, values):
+        for value in values:
+            PluginEnvironment.add_environment_path(key, value)
+
+    @staticmethod
     def load_plugin(plugin_file):
         import maya.utils
 

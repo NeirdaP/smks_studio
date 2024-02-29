@@ -248,6 +248,7 @@ class Asset(EntityWithMontage):
     status = flow.Param("").ui(hidden=True)
     pack = flow.Param("").ui(hidden=True)
     role = flow.Param("", AssetRoleValue)  # type: AssetRoleValue
+    tags = flow.Param("").ui(tooltip="Comma separated list of tags")
 
     sources = flow.Child(AssetSourcesFolder)
     montage = flow.Child(AssetMontage).ui(hidden=True)
@@ -292,7 +293,10 @@ class Asset(EntityWithMontage):
 
     def get_casting(self):
         return self.casting
-
+    
+    def get_tags(self):
+        return [tag.strip() for tag in self.tags.get().lower().split(",")]
+    
     def change_pack(self, pack_name):
         project = self.root().project()
         self.pack.set(pack_name)
@@ -863,6 +867,7 @@ class IngestAssets(SmksAction):
 class AddAsset(AddTask):
     _asset = flow.Parent()
     task_name = flow.Param("", TaskName)
+    tags = flow.Param("").ui(tooltip="Comma separated list of tags to apply to this asset")
     pack = flow.Param("", PackValue).ui(tooltip="Define specific pack for this asset, \n"
                                                 "for now, existing packs corresponds to movies,\n"
                                                 "set it to the name of the project if you don't want "
@@ -881,6 +886,7 @@ class AddAsset(AddTask):
         asset = super(AddAsset, self)._add_task(connect_to_prod_tracker)
         if asset is not None:
             asset.role.set(self.role.get())
+            asset.tags.set(self.tags.get())
         return asset
 
     def _connect_task_to_prod_tracker(self, asset):
@@ -905,7 +911,7 @@ class Assets(Tasks):
     def columns(self):
         columns = super(Assets, self).columns()
         columns.insert(2, "Role")
-        columns.extend(["Pack", "Connected", "Has Variation"])
+        columns.extend(["Pack", "Connected", "Tags", "Has Variation"])
         return columns
 
     def _fill_row_cells(self, row, task):
@@ -920,6 +926,7 @@ class Assets(Tasks):
         row["Connected"] = message
         row["Role"] = task.role.get()
         row["Has Variation"] = task.has_variation()
+        row["Tags"] = task.tags.get()
 
     def _fill_row_style(self, style, task, row):
 
