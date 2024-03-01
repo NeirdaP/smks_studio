@@ -83,7 +83,8 @@
       "description": "Check that the root group exists, is unique and contains at least one element.",
       "set_name": "",
       "mandatory": true,
-      "initial_state": true
+      "initial_state": true,
+      "exclude_contexts": [{"project": "jobs", "tags": ["shopping"]}]
     },
     {
       "name": "Triangles",
@@ -195,7 +196,8 @@
       "description": "Check if all controllers are contained in a selection set that is not the task's set output.",
       "set_name": "controllers_containment",
       "mandatory": true,
-      "initial_state": true
+      "initial_state": true,
+      "exclude_contexts": [{"project": "jobs", "tags": ["shopping"]}]
     },
     {
       "name": "Rotate Order",
@@ -209,7 +211,8 @@
       "description": "Check that all controllers are not keyable or locked but visible in the channel box.\nControllers are curves that contains the '_anim' suffix in their names.",
       "set_name": "rotate_order",
       "mandatory": true,
-      "initial_state": true
+      "initial_state": true,
+      "exclude_contexts": [{"project": "jobs", "tags": ["shopping"]}]
     },
     {
       "name": "References Mod",
@@ -223,7 +226,8 @@
       "description": "Check for any input references that do not have parent.",
       "set_name": "references_mod",
       "mandatory": true,
-      "initial_state": true
+      "initial_state": true,
+      "exclude_contexts": [{"project": "jobs", "tags": ["shopping"]}]
     },
     {
       "name": "Rendering Meshes",
@@ -281,7 +285,8 @@
       "set_name": "",
       "selection_tool": false,
       "mandatory": false,
-      "initial_state": true
+      "initial_state": true,
+      "exclude_contexts": [{"project": "jobs", "tags": ["shopping"]}]
     },
 	{
       "name": "GPU Controller Content",
@@ -296,7 +301,8 @@
       "set_name": "",
       "selection_tool": false,
       "mandatory": false,
-      "initial_state": true
+      "initial_state": true,
+      "exclude_contexts": [{"project": "jobs", "tags": ["shopping"]}]
     },
 	{
       "name": "Reference Edits Coordinates",

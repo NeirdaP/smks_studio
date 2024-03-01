@@ -9,7 +9,7 @@ import os
 from functools import partial
 from kabaret.app import resources
 
-from smks_studio.flow.burrow.project.casting import CastingManagerWidget
+from qt_utils.casting_manager import CastingManagerWidget
 
 try:
     from qtpy import QtGui, QtWidgets
@@ -118,13 +118,23 @@ def add_assets_to_shot(layout, shot, objects):
 def set_assets_to_shot(layout, shot, objects):
     shot_infos = shot.shot_infos
     casting = dict()
-    for object in objects:
-        asset_namespace = object.split(':')[0]
+
+    cam = layout.root().project().assets.get_default_cam()
+    cam_namespace = cam.name()
+    cam_oid = cam.oid()
+
+    for obj in objects:
+        asset_namespace = obj.split(':')[0]
         if asset_namespace in casting:
             continue
         try:
-            casted_item = layout.get_casting().get_mapped(asset_namespace)
-            info = casted_item.get_casting_info()
+            if asset_namespace == cam_namespace:
+                info = {'asset_oid': cam_oid, 'ref_id': 1, 'namespace': asset_namespace}
+
+            else:
+                casted_item = layout.get_casting().get_mapped(asset_namespace)
+                info = casted_item.get_casting_info()
+
         except Exception as e:
             print(e)
             continue
@@ -2096,6 +2106,16 @@ class LayoutPanel(QtWidgets.QWidget):
         self.casting_tree.clear()
         if not self._casting_info:
             self._casting_info = self.layout_task.get_casting_info()
+
+            cam = self.layout_task.root().project().assets.get_default_cam()
+            cam_namespace = cam.name()
+            cam_oid = cam.oid()
+
+            if cam_namespace + '_id1' not in self._casting_info:
+                self._casting_info[cam_namespace] = {
+                    'asset_oid': cam_oid, 'ref_id': 1, 'namespace': cam_namespace
+                }
+
         self.casting_tree.set_casting(self._casting_info)
 
     def update_shots(self):
