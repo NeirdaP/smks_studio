@@ -9,7 +9,7 @@ import os
 from functools import partial
 from kabaret.app import resources
 
-from smks_studio.flow.burrow.project.casting import CastingManagerWidget
+from qt_utils.casting_manager import CastingManagerWidget
 
 try:
     from qtpy import QtGui, QtWidgets
