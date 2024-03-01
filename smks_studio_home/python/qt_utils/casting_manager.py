@@ -100,10 +100,11 @@ class CastingLists(QtWidgets.QWidget):
 
     def __init__(self, casting_manager):
         super(CastingLists, self).__init__(casting_manager)
-        self.setStyleSheet("QWidget {"
+        self.setStyleSheet("QListWidget, QLineEdit {"
                            "    background: rgb(30, 30, 50);"
                            "    color: rgb(255, 255, 224);"
                            "}"
+                           
                            
                            "QToolTip {"
                            "   background-color: rgb(255, 255, 255"
