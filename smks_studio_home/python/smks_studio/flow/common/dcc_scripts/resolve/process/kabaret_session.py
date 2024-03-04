@@ -125,7 +125,7 @@ def install_kabaret_client():
     print('Installing Kabaret Embedded Session')
     logging.getLogger('kabaret.smks_studio.resolve').debug('Installing Kabaret Embedded Session')
     SESSION = SmksResolveSession(session_name="SmksResolve")
-    SESSION.cmds.Cluster.connect_from_env()
+    SESSION.cmds.Cluster.smks_connect_from_env()
 
     return SESSION
 
