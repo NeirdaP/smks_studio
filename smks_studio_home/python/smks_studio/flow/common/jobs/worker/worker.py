@@ -76,7 +76,7 @@ class WorkerSession(KabaretSession):
                 logger.removeHandler(handler)
 
         self.debug_mode = True
-        self.cmds.Cluster.connect_from_env()
+        self.cmds.Cluster.smks_connect_from_env()
 
         self._orig_stdout = None
         self._stdout = None

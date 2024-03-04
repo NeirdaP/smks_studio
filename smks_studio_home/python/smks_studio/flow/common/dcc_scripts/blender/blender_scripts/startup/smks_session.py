@@ -288,7 +288,7 @@ def install_kabaret_client():
 
     logging.getLogger('kabaret.smks_studio.blender').debug('Installing Kabaret Embedded Session')
     _SESSION = SmksBlenderSession(session_name="SmksBlender")
-    _SESSION.cmds.Cluster.connect_from_env()
+    _SESSION.cmds.Cluster.smks_connect_from_env()
 
     _SESSION.start()
 

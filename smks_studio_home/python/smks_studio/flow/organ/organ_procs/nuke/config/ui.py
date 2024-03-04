@@ -239,7 +239,7 @@ def _init_session():
     i = 0
     while i < 3:
         try:
-            _SESSION.cmds.Cluster.connect_from_env()
+            _SESSION.cmds.Cluster.smks_connect_from_env()
         except Exception as e:
             logging.getLogger('kabaret.smks_studio.client').debug('Error while connecting Kabaret: %r' % e)
             time.sleep(1)

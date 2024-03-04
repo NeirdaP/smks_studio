@@ -915,6 +915,53 @@ class SettingsRoot(Root):
         if self.use_custom_page:
             ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
 
+
+@ClusterCmds.cmd
+class Smks_Connect_From_Env(Cmd):
+    '''
+    Will connect using the env var values.
+    '''
+
+    def _decode(self):
+        pass
+
+    def _execute(self):
+        actor = self.actor()
+        actor.log('Connecting From Env...')
+        try:
+            host = os.environ["KABARET_HOST"]
+            port = os.environ["KABARET_PORT"]
+            cluster_name = os.environ["KABARET_CLUSTER_NAME"]
+            db_index = os.environ["KABARET_DB"]
+            username = os.environ["KABARET_USERNAME"]
+            password = os.environ.get("KABARET_PASS", None) or None
+
+        except (KeyError, ValueError) as err:
+            raise Exception(
+                'Could not auto_connect the session (env value error): %s' % (err,))
+        else:
+            actor.log(' => Env Connection: %s port:%r, index:%r' %
+                      (host, port, db_index))
+
+        actor.host = host
+        actor.port = port
+        actor.db_index = db_index
+        actor.password = password
+
+        # NOTE: decode_responses is needed with python 3 who wont accept bytes as string.
+        actor.set_db(
+            redis.StrictRedis(
+                host=host,
+                port=port,
+                db=db_index,
+                username=username,
+                password=password,
+                decode_responses=True,
+            ),
+            cluster_name
+        )
+
+
 @ClusterCmds.cmd
 class SmksConnect(Connect):
 

@@ -48,7 +48,7 @@ if __name__ == '__main__':
 
 
     session = BashKabaretSession()
-    session.cmds.Cluster.connect_from_env()
+    session.cmds.Cluster.smks_connect_from_env()
 
     oid, method = oid.rsplit('/', 1)
 

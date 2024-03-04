@@ -371,7 +371,7 @@ def install_kabaret_ui_client():
     print('Installing Kabaret Embedded Session')
     logging.getLogger('kabaret.smks_studio.maya').debug('Installing Kabaret Embedded Session')
     _SESSION = SmksMayaSession(session_name="SmksMaya")
-    _SESSION.cmds.Cluster.connect_from_env()
+    _SESSION.cmds.Cluster.smks_connect_from_env()
 
     try:
         current_user = _SESSION.cmds.Flow.current_user()
@@ -407,7 +407,7 @@ def install_kabaret_batch_client():
     print('Installing Kabaret Embedded Session')
     logging.getLogger('kabaret.smks_studio.maya').debug('Installing Kabaret Embedded Session')
     _SESSION = SmksMayaSession(session_name="SmksMaya")
-    _SESSION.cmds.Cluster.connect_from_env()
+    _SESSION.cmds.Cluster.smks_connect_from_env()
     utils.clean_maya_covid()
 
 

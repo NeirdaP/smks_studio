@@ -13,7 +13,7 @@ class WorkerSession(KabaretSession):
     def __init__(self, job_oid, name):
         super(WorkerSession, self).__init__(name, debug=False)
         self.debug_mode = True
-        self.cmds.Cluster.connect_from_env()
+        self.cmds.Cluster.smks_connect_from_env()
         self.job = None
         self.action = None
         self.job_oid = job_oid
