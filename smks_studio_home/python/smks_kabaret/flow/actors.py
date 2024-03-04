@@ -940,8 +940,9 @@ class Smks_Connect_From_Env(Cmd):
             raise Exception(
                 'Could not auto_connect the session (env value error): %s' % (err,))
         else:
-            actor.log(' => Env Connection: %s port:%r, index:%r' %
-                      (host, port, db_index))
+            actor.log(" => Env Connection: {} port: {}, index: {}, username: {}, password: {}".format(
+                host, port, db_index, username, password
+            ))
 
         actor.host = host
         actor.port = port
