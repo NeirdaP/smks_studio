@@ -25,6 +25,7 @@ from smks_studio.flow.burrow.work_files.blender.shading import BlenderShadingWor
 from smks_studio.flow.burrow.work_files.maya.shading import MayaShadingWork
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.burrow.project.asset.actors import MayaSmoothedUSD
+from smks_kabaret.flow import SmksAction
 
 
 class ShadingBlenderProduct(BlenderProduct):
@@ -98,6 +99,22 @@ class MayaShadingRenderProduct(RenderProduct):
     send_to_prod_tracker = flow.Child(SendShadingToProdTracker)
 
 
+class GenerateShadingAction(SmksAction):
+    ICON = "factory"
+    _task = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        work = self._task.get_default_work(create=True)
+        work.initialize(
+            force=True, do_publish=True, do_validate=True
+        )
+
+
 class MayaShadingTask(AssetDispatcherTask):
     ICON = "shading"
     TYPENAME = "Shading"
@@ -106,6 +123,7 @@ class MayaShadingTask(AssetDispatcherTask):
 
     _asset = flow.Parent(2)
     task_tracker = indexed_relation(flow.Child(ShadingTaskTracker), 1)
+    generate_shading_action = flow.Child(GenerateShadingAction).ui(label="Generate Shading")
 
     maya_camera_names = flow.Param([]).ui(editable=False).ui(hidden=True)
     maya_render_layers = flow.Param(dict()).ui(editable=False).ui(hidden=True)
