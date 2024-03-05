@@ -17,6 +17,7 @@ import nukescripts.panels  # @UnresolvedImport
 from kabaret.app.ui.gui.widgets.flow.flow_view import FlowPage
 from kabaret.app.ui.gui.embedded import KabaretSession
 from smks_kabaret.flow.actors import SmksFlow
+from smks_kabaret.flow.cluster import SupaCluster
 from kabaret.app.ui.gui.widgets.main_window import MainWindowManager
 from kabaret.app.ui.view import ViewMixin
 
@@ -185,6 +186,7 @@ class SmksNukeSession(KabaretSession):
         replace default ones.
         '''
         SmksFlow(self)
+        SupaCluster(self)
 
     def _on_cluster_connected(self):
         '''
@@ -239,7 +241,7 @@ def _init_session():
     i = 0
     while i < 3:
         try:
-            _SESSION.cmds.Cluster.smks_connect_from_env()
+            _SESSION.cmds.Cluster.supa_connect_from_env()
         except Exception as e:
             logging.getLogger('kabaret.smks_studio.client').debug('Error while connecting Kabaret: %r' % e)
             time.sleep(1)
