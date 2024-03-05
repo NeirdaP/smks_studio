@@ -932,8 +932,8 @@ class Supa_Connect_From_Env(Cmd):
             port = os.environ["KABARET_PORT"]
             cluster_name = os.environ["KABARET_CLUSTER_NAME"]
             db_index = os.environ["KABARET_DB"]
-            username = os.environ.get("KABARET_USERNAME") or ""
-            password = os.environ.get("KABARET_PASS", None) or None
+            username = os.environ.get("KABARET_USERNAME")
+            password = os.environ.get("KABARET_PASS")
 
         except (KeyError, ValueError) as err:
             raise Exception(
