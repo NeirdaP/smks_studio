@@ -1,9 +1,10 @@
 from functools import wraps
-
+import pymel.core as pm
 from smks_studio.flow.burrow.sanity_check.Script.functions_output import get_set_output_content
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
 from smks_studio.flow.common.dcc_scripts.maya.utils import list_set_content
+from smks_studio.flow.common.dcc_scripts.maya.process.startup import _SESSION
 
 try:
     import maya.cmds as cmds
@@ -74,6 +75,53 @@ def homonyms_fnc(set_list):
                 result.append(item)
         message = "List of objects with the same name {} :\n".format(set_output_name)
         return SanityCheckResult(State.BLOCKING, message, result)
+
+
+def check_transform_prefix_fnc(set_list):
+    """
+    TODO: Faire la doc de cette fonction
+    """
+
+    def get_current_asset_fullname():
+        work = _SESSION.kabaret_context._mng.parent
+        task = work.get_task()
+        asset = task.get_asset()
+        asset_name = asset.name()
+        asset_short_type = asset.ASSET_SHORT_TYPE
+        asset_fullname = f"{asset_short_type}_{asset_name}"
+        return asset_fullname
+
+    def get_transform_nodes():
+        def is_valid(obj):
+            shapes = obj.getShapes()
+            if shapes:
+                for shape in shapes:
+                    if not isinstance(shape, pm.nt.Camera):
+                        return obj
+            else:
+                if not isinstance(obj, (pm.nt.Joint, pm.nt.Constraint)):
+                    return obj
+            
+        selection = []
+        for transform_node in pm.ls(type='transform'):
+            if is_valid(transform_node):
+                selection.append(transform_node)
+            transform_node_children = pm.listRelatives(transform_node, children=True, type='transform')
+            for child in transform_node_children:
+                if is_valid(child):
+                    selection.append(child)
+        return selection
+
+    badly_prefixed_nodes = []
+    asset_name = get_current_asset_fullname()
+    for node in get_transform_nodes():
+        if not node.startswith(asset_name):
+            badly_prefixed_nodes.append(node)
+    
+    if badly_prefixed_nodes:
+        return SanityCheckResult(State.BLOCKING, f"The following node(s) doesn't start(s) with : '{asset_name}'", badly_prefixed_nodes)
+    else:
+        return SanityCheckResult(State.VALID, f"All transform nodes start with : '{asset_name}'", [])
 
 
 @decorator
