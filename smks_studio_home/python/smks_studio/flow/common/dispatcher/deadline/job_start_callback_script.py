@@ -37,7 +37,8 @@ def __main__(job_plugin, *args):
         KABARET_PORT=cluster_args[1],
         KABARET_CLUSTER_NAME=cluster_args[2],
         KABARET_DB=cluster_args[3],
-        KABARET_PASS=cluster_args[4] if len(cluster_args) > 4 else "",
+        KABARET_USERNAME=args[4] if len(cluster_args) > 4 else "",
+        KABARET_PASS=cluster_args[5] if len(cluster_args) > 5 else "",
     ))
 
     python_dir = os.getenv("PYTHON3DIR", "C:/software/Python3KBR")
