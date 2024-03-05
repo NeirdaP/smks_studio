@@ -19,7 +19,6 @@ from kabaret.app.actors.flow.generic_home_flow import AbstractHomeRoot
 from kabaret.app.actors.flow.generic_home_flow import ProjectsMap, CreateProjectAction, \
     ProjectStatusChoiceValue
 from kabaret.app.actors.cluster import ClusterCmds
-
 from kabaret.app.actors.flow.utils import import_object
 from kabaret.flow import MemoryValueStore
 from kabaret.flow.object import Root
@@ -917,7 +916,7 @@ class SettingsRoot(Root):
 
 
 @ClusterCmds.cmd
-class Smks_Connect_From_Env(Cmd):
+class Supa_Connect_From_Env(Cmd):
     '''
     Will connect using the env var values.
     '''
@@ -962,7 +961,6 @@ class Smks_Connect_From_Env(Cmd):
             cluster_name
         )
 
-
 @ClusterCmds.cmd
 class SmksConnect(Connect):
 
@@ -978,7 +976,8 @@ class SmksConnect(Connect):
         actor.host = self.host
         actor.port = self.port
         actor.db_index = self.db_index
-        actor.password = self.password
+        actor.username = self.username or ""
+        actor.password = self.password or ""
 
         # We add those to environment so that subprocesses' session can use connect_from_env():
         os.environ.update(dict(

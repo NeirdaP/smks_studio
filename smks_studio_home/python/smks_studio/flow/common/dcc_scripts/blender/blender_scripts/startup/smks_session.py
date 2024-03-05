@@ -130,7 +130,7 @@ def install_kabaret_client():
     from blender_session.session.flow_view import FlowView, KABARET_PT_flow_page
 
     from smks_kabaret.flow.actors import SmksFlow  # ugly should have its own package
-
+    from smks_kabaret.flow.cluster import SupaCluster
     global _SESSION
 
     class SmksFlowView(FlowView):
@@ -285,10 +285,11 @@ def install_kabaret_client():
             replace default ones.
             '''
             SmksFlow(self)
+            SupaCluster(self)
 
     logging.getLogger('kabaret.smks_studio.blender').debug('Installing Kabaret Embedded Session')
     _SESSION = SmksBlenderSession(session_name="SmksBlender")
-    _SESSION.cmds.Cluster.smks_connect_from_env()
+    _SESSION.cmds.Cluster.supa_connect_from_env()
 
     _SESSION.start()
 

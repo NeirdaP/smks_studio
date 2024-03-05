@@ -10,6 +10,7 @@ from kabaret.app.session import KabaretSession
 from six import text_type as unicode
 
 from smks_kabaret.flow.actors import SmksFlow
+from smks_kabaret.flow.cluster import SupaCluster
 from smks_studio.flow.common.jobs.local_job import AbortedError
 
 
@@ -76,7 +77,7 @@ class WorkerSession(KabaretSession):
                 logger.removeHandler(handler)
 
         self.debug_mode = True
-        self.cmds.Cluster.smks_connect_from_env()
+        self.cmds.Cluster.supa_connect_from_env()
 
         self._orig_stdout = None
         self._stdout = None
@@ -108,6 +109,7 @@ class WorkerSession(KabaretSession):
         replace default ones.
         '''
         SmksFlow(self)
+        SupaCluster(self)
 
     def wait_for_threads(self):
         """

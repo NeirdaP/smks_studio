@@ -359,8 +359,10 @@ def install_kabaret_ui_client():
             replace default ones.
             '''
             from smks_kabaret.flow.actors import MessageHandlerActor
+            from smks_kabaret.flow.cluster import SupaCluster
 
             SmksFlow(self)
+            SupaCluster(self)
             MessageHandlerActor(self)
 
         def log(self, context, *words):
@@ -371,7 +373,7 @@ def install_kabaret_ui_client():
     print('Installing Kabaret Embedded Session')
     logging.getLogger('kabaret.smks_studio.maya').debug('Installing Kabaret Embedded Session')
     _SESSION = SmksMayaSession(session_name="SmksMaya")
-    _SESSION.cmds.Cluster.smks_connect_from_env()
+    _SESSION.cmds.Cluster.supa_connect_from_env()
 
     try:
         current_user = _SESSION.cmds.Flow.current_user()
@@ -387,6 +389,7 @@ def install_kabaret_ui_client():
 def install_kabaret_batch_client():
     from kabaret.app.session import KabaretSession
     from smks_kabaret.flow.actors import SmksFlow  # ugly should have its own package
+    from smks_kabaret.flow.cluster import SupaCluster
     from smks_studio.flow.common.dcc_scripts.maya import utils
 
     global _SESSION
@@ -400,6 +403,7 @@ def install_kabaret_batch_client():
             replace default ones.
             '''
             SmksFlow(self)
+            SupaCluster(self)
 
         def log(self, context, *words):
             return
@@ -407,7 +411,7 @@ def install_kabaret_batch_client():
     print('Installing Kabaret Embedded Session')
     logging.getLogger('kabaret.smks_studio.maya').debug('Installing Kabaret Embedded Session')
     _SESSION = SmksMayaSession(session_name="SmksMaya")
-    _SESSION.cmds.Cluster.smks_connect_from_env()
+    _SESSION.cmds.Cluster.supa_connect_from_env()
     utils.clean_maya_covid()
 
 
