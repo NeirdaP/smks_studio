@@ -16,7 +16,6 @@ from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClien
     CreateTexturePreviewAction
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.file.versioning import PublishAll
-from qt_utils.message_box import show_confirm_dialogue
 
 
 class AnimSupaSave(MayaSupaSaveClientAction):
@@ -409,6 +408,7 @@ class BaseMayaAnimWork(MayaWork):
     
     def initialize(self, force=False, **kwargs):
         from smks_studio.flow.burrow.project.asset import CameraAsset
+        from qt_utils.message_box import show_confirm_dialogue
         from qtpy import QtWidgets
         
         camera_in_casting = False
