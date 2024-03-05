@@ -113,15 +113,15 @@ def check_transform_prefix_fnc(set_list):
         return selection
 
     badly_prefixed_nodes = []
-    asset_name = get_current_asset_fullname()
-    for node in get_transform_nodes():
-        if not node.startswith(asset_name):
+    asset_fullname = get_current_asset_fullname()
+    for node in get_transform_nodes(): #TODO for Veena : we should check if the result of get_transform_nodes() is a str
+        if not node.startswith(asset_fullname):
             badly_prefixed_nodes.append(node)
     
     if badly_prefixed_nodes:
-        return SanityCheckResult(State.BLOCKING, f"The following node(s) doesn't start(s) with : '{asset_name}'", badly_prefixed_nodes)
+        return SanityCheckResult(State.BLOCKING, f"The following node(s) doesn't start(s) with : '{asset_fullname}'", badly_prefixed_nodes)
     else:
-        return SanityCheckResult(State.VALID, f"All transform nodes start with : '{asset_name}'", [])
+        return SanityCheckResult(State.VALID, f"All transform nodes start with : '{asset_fullname}'", [])
 
 
 @decorator
