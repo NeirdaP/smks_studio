@@ -31,7 +31,8 @@ def __main__(job_plugin, *args):
         "KabaretClusterArgs", '["", "", "", ""]'
     )
     cluster_args = json.loads(cluster_args)
-
+    print("AAAAAAAAAAAAAAA")
+    print(cluster_args)
     python_env.update(dict(
         KABARET_HOST=cluster_args[0],
         KABARET_PORT=cluster_args[1],
