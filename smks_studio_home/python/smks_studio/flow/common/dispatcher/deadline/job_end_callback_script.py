@@ -32,14 +32,12 @@ def __main__(job_plugin, *args):
         "KabaretClusterArgs", '["", "", "", "", "", ""]'
     )
     cluster_args = json.loads(cluster_args)
-    print("AAAAAAAAAAAAAAA")
-    print(cluster_args)
     python_env.update(dict(
         KABARET_HOST=cluster_args[0],
         KABARET_PORT=cluster_args[1],
         KABARET_CLUSTER_NAME=cluster_args[2],
         KABARET_DB=cluster_args[3],
-        KABARET_USERNAME=args[4] if len(cluster_args) > 4 else "",
+        KABARET_USERNAME=cluster_args[4] if len(cluster_args) > 4 else "",
         KABARET_PASS=cluster_args[5] if len(cluster_args) > 5 else "",
     ))
 
