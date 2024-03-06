@@ -44,10 +44,10 @@ if __name__ == '__main__':
 
         def _create_actors(self):
             from smks_kabaret.flow.actors import SmksFlow
-            from smks_kabaret.flow.cluster import SupaCluster
+            from smks_kabaret.flow.cluster import ClusterWithCredentials
 
             SmksFlow(self)
-            SupaCluster(self)
+            ClusterWithCredentials(self)
 
 
     session = BashKabaretSession()

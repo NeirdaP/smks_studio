@@ -3,7 +3,7 @@ import os
 
 from kabaret.app.session import KabaretSession
 from smks_kabaret.flow.actors import SmksFlow
-from smks_kabaret.flow.cluster import SupaCluster
+from smks_kabaret.flow.cluster import ClusterWithCredentials
 
 from ..utils import install_resolve_api
 
@@ -113,7 +113,7 @@ class SmksResolveSession(KabaretSession):
         replace default ones.
         '''
         SmksFlow(self)
-        SupaCluster(self)
+        ClusterWithCredentials(self)
 
     def log(self, context, *words):
         if 'cluster' in context.lower():

@@ -36,7 +36,7 @@ from kabaret.app.ui import gui
 
 from smks_kabaret.app.ui.gui.widgets.main_window import SmksWindowManager
 from smks_kabaret.flow.actors import SmksFlow, MessageHandlerActor, JobHandlerActor
-from smks_kabaret.flow.cluster import SupaCluster
+from smks_kabaret.flow.cluster import ClusterWithCredentials
 
 from .style import SmksStyle
 from .toolbar import SmksSessionToolBar
@@ -506,7 +506,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         except NameError:  # compatibility
             pass
         SmksFlow(self)
-        SupaCluster(self)
+        ClusterWithCredentials(self)
         SmksNewsFeed.Actor(self)
         MessageHandlerActor(self)
         JobHandlerActor(self)

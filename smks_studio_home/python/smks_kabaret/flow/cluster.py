@@ -1,7 +1,7 @@
 from kabaret.app.actors.cluster import Cluster
 
 
-class SupaCluster(Cluster):
+class ClusterWithCredentials(Cluster):
 
     def __init__(self, session):
         super().__init__(session)

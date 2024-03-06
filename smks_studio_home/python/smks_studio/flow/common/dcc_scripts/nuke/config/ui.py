@@ -20,7 +20,7 @@ from kabaret.app.ui.gui.embedded import KabaretSession
 from kabaret.app.ui.view import ViewMixin
 
 from smks_kabaret.flow.actors import SmksFlow
-from smks_kabaret.flow.cluster import SupaCluster
+from smks_kabaret.flow.cluster import ClusterWithCredentials
 from smks_kabaret.app.ui.gui.widgets.main_window import SmksWindowManager
 from smks_kabaret.app.ui.gui.widgets.flow.flow_view import SmksFlowPage
 from smks_kabaret.flow.user import UserType
@@ -223,7 +223,7 @@ class SmksNukeSession(KabaretSession):
         replace default ones.
         '''
         SmksFlow(self)
-        SupaCluster(self)
+        ClusterWithCredentials(self)
 
     def _on_cluster_connected(self):
         '''
