@@ -10,7 +10,7 @@ from kabaret.app.session import KabaretSession
 from six import text_type as unicode
 
 from smks_kabaret.flow.actors import SmksFlow
-from smks_kabaret.flow.cluster import SupaCluster
+from smks_kabaret.flow.cluster import ClusterWithCredentials
 from smks_studio.flow.common.jobs.local_job import AbortedError
 
 
@@ -109,7 +109,7 @@ class WorkerSession(KabaretSession):
         replace default ones.
         '''
         SmksFlow(self)
-        SupaCluster(self)
+        ClusterWithCredentials(self)
 
     def wait_for_threads(self):
         """

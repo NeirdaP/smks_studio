@@ -6,7 +6,7 @@ logging.debug("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
 install_python_environment()
 from kabaret.app.session import KabaretSession
 from smks_kabaret.flow.actors import SmksFlow
-from smks_kabaret.flow.cluster import SupaCluster
+from smks_kabaret.flow.cluster import ClusterWithCredentials
 
 
 class WorkerSession(KabaretSession):
@@ -26,7 +26,7 @@ class WorkerSession(KabaretSession):
         replace default ones.
         '''
         SmksFlow(self)
-        SupaCluster(self)
+        ClusterWithCredentials(self)
 
     def execute_job(self):
         import sys

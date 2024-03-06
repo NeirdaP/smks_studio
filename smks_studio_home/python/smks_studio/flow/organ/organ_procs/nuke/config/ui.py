@@ -17,7 +17,7 @@ import nukescripts.panels  # @UnresolvedImport
 from kabaret.app.ui.gui.widgets.flow.flow_view import FlowPage
 from kabaret.app.ui.gui.embedded import KabaretSession
 from smks_kabaret.flow.actors import SmksFlow
-from smks_kabaret.flow.cluster import SupaCluster
+from smks_kabaret.flow.cluster import ClusterWithCredentials
 from kabaret.app.ui.gui.widgets.main_window import MainWindowManager
 from kabaret.app.ui.view import ViewMixin
 
@@ -186,7 +186,7 @@ class SmksNukeSession(KabaretSession):
         replace default ones.
         '''
         SmksFlow(self)
-        SupaCluster(self)
+        ClusterWithCredentials(self)
 
     def _on_cluster_connected(self):
         '''
