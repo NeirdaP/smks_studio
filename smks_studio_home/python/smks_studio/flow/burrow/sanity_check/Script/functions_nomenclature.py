@@ -79,7 +79,9 @@ def homonyms_fnc(set_list):
 
 def check_transform_prefix_fnc(set_list):
     """
-    TODO: Faire la doc de cette fonction
+    Check that all transform nodes in scene are prefixed with asset name and type
+    param: set_list list[maya xform] Unusued, only for SC conformance
+    return: SanityCheckResult Blocking if prefixes missing else Valid
     """
 
     def get_current_asset_fullname():
@@ -92,6 +94,10 @@ def check_transform_prefix_fnc(set_list):
         return asset_fullname
 
     def get_transform_nodes():
+        """
+        Use pymel to list and store all unique valid transform nodes
+        return: set(pymel.core.nodeTypes.Transform)
+        """
         def is_valid(obj):
             shapes = obj.getShapes()
             if shapes:
@@ -102,20 +108,22 @@ def check_transform_prefix_fnc(set_list):
                 if not isinstance(obj, (pm.nt.Joint, pm.nt.Constraint)):
                     return obj
             
-        selection = []
+        selection = set()
         for transform_node in pm.ls(type='transform'):
             if is_valid(transform_node):
-                selection.append(transform_node)
+                selection.add(transform_node)
             transform_node_children = pm.listRelatives(transform_node, children=True, type='transform')
             for child in transform_node_children:
                 if is_valid(child):
-                    selection.append(child)
+                    selection.add(child)
         return selection
 
     badly_prefixed_nodes = []
     asset_fullname = get_current_asset_fullname()
-    for node in get_transform_nodes(): #TODO for Veena : we should check if the result of get_transform_nodes() is a str
-        if not node.startswith(asset_fullname):
+    for node in get_transform_nodes():
+        # Node name stripped of namespace and lowercase
+        node_name = node.split(":")[-1].lower()
+        if not node_name.startswith(asset_fullname.lower()):
             badly_prefixed_nodes.append(node)
     
     if badly_prefixed_nodes:
