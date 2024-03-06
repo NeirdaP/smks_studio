@@ -505,7 +505,6 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             User(self)
         except NameError:  # compatibility
             pass
-        print("PATATE")
         SmksFlow(self)
         SupaCluster(self)
         SmksNewsFeed.Actor(self)
