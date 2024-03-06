@@ -57,6 +57,20 @@
       "initial_state": true
     },
     {
+      "name": "Textures Names",
+      "tasks": ["Shading"],
+      "category": "Nomenclature",
+      "parent": "",
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.textures_names",
+        "fix":""
+      },
+      "description": "Check if textures are correctly named.",
+      "set_name": "textures_names",
+      "mandatory": true,
+      "initial_state": true
+    },
+    {
       "name": "Shape Names",
       "tasks": ["Mod", "Rig"],
       "category": "Nomenclature",
