@@ -1,8 +1,4 @@
-from kabaret.app.actors.cluster import Cluster, ClusterCmds
-
-
-class SupaClusterCmds(ClusterCmds):
-    pass
+from kabaret.app.actors.cluster import Cluster
 
 
 class SupaCluster(Cluster):
