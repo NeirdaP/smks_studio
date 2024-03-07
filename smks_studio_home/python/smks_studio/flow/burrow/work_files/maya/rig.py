@@ -103,13 +103,14 @@ class MayaRigWork(MayaWork):
         super(MayaRigWork, self).post_configure_scene(worker, is_update)
 
         meshes = generate_alembic.list_all_msh()
-        maya_utils.add_objects_to_set(meshes, self.asset.get_bake_output_set_name(),
-                                      worker.message)
+        if not is_update:
+            maya_utils.add_objects_to_set(meshes, self.asset.get_bake_output_set_name(),
+                                          worker.message)
 
     def make_parent_object_from_actor_input(self, ipt):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         asset = ipt.asset.get()
-        group = ("rig_compound_grp", asset.name())
+        group = (self.root_group(), "rig_compound_grp", asset.name())
 
         return maya_utils.make_transforms("|".join(group))
 
