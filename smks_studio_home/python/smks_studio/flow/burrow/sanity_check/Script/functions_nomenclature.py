@@ -38,7 +38,7 @@ def textures_names(set_list):
     work = _SESSION.kabaret_context._mng.parent
     task = work.get_task()
     asset = task.get_asset()
-    prefix = "{}_{}".format(asset.ASSET_SHORT_TYPE, asset.name())
+    prefix = "{}_{}".format(asset.ASSET_SHORT_TYPE.lower(), asset.name())
 
     shaders_groups = cmds.ls(type="shadingEngine")
     message = "All textures are correctly named"
@@ -52,7 +52,7 @@ def textures_names(set_list):
             else:
                 surface_shader_base_name = surface_shader.split("_")[0]
 
-            texture_prefix = "{}_{}".format(prefix, surface_shader_base_name)
+            assumed_texture_prefix = "{}_{}".format(prefix, surface_shader_base_name)
             source_textures = utils.get_connected_nodes_recursively(
                 shader_group,
                 node_type="file",
@@ -60,11 +60,19 @@ def textures_names(set_list):
                 destination=False
             )
             for source_texture in source_textures:
-                if not source_texture.startswith(texture_prefix):
+                texture_file_path = utils.cmds.getAttr("{}.fileTextureName".format(source_texture))
+                texture_base_name = texture_file_path.split("/")[-1]
+
+                texture_base_name_elements = texture_base_name.split("_")
+                lowered_type_texture_base_name = "{}_{}".format(
+                    texture_base_name_elements[0].lower(),
+                    "_".join(texture_base_name_elements[1:])
+                )
+                if not lowered_type_texture_base_name.startswith(assumed_texture_prefix):
                     result.add(source_texture)
 
     if result:
-        message = "These textures are not correctly named"
+        message = "These node have incorrect textures files paths"
         state = State.BLOCKING
 
     return SanityCheckResult(state, message, list(result))
