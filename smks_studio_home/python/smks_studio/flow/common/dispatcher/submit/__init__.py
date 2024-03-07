@@ -869,7 +869,6 @@ class DispatcherSubmitGroup(SmksObject, Dispatcher_MIXIN):
 
         job_start_callback_oid = self.get_on_render_start_callback_oid()
         job_end_callback_oid = self.get_on_render_end_callback_oid()
-
         job_ids = self._submit_job(
             dispatcher, project_name, project_tools_path, dept,
             scene_object, render_folders, settings, environment,

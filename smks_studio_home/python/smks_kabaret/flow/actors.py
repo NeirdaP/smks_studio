@@ -19,7 +19,6 @@ from kabaret.app.actors.flow.generic_home_flow import AbstractHomeRoot
 from kabaret.app.actors.flow.generic_home_flow import ProjectsMap, CreateProjectAction, \
     ProjectStatusChoiceValue
 from kabaret.app.actors.cluster import ClusterCmds
-
 from kabaret.app.actors.flow.utils import import_object
 from kabaret.flow import MemoryValueStore
 from kabaret.flow.object import Root
@@ -915,6 +914,53 @@ class SettingsRoot(Root):
         if self.use_custom_page:
             ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
 
+
+@ClusterCmds.cmd
+class Supa_Connect_From_Env(Cmd):
+    '''
+    Will connect using the env var values.
+    '''
+
+    def _decode(self):
+        pass
+
+    def _execute(self):
+        actor = self.actor()
+        actor.log('Connecting From Env...')
+        try:
+            host = os.environ["KABARET_HOST"]
+            port = os.environ["KABARET_PORT"]
+            cluster_name = os.environ["KABARET_CLUSTER_NAME"]
+            db_index = os.environ["KABARET_DB"]
+            username = os.environ.get("KABARET_USERNAME")
+            password = os.environ.get("KABARET_PASS")
+
+        except (KeyError, ValueError) as err:
+            raise Exception(
+                'Could not auto_connect the session (env value error): %s' % (err,))
+        else:
+            actor.log(" => Env Connection: {} port: {}, index: {}, username: {}, password: {}".format(
+                host, port, db_index, username, password
+            ))
+
+        actor.host = host
+        actor.port = port
+        actor.db_index = db_index
+        actor.password = password
+
+        # NOTE: decode_responses is needed with python 3 who wont accept bytes as string.
+        actor.set_db(
+            redis.StrictRedis(
+                host=host,
+                port=port,
+                db=db_index,
+                username=username,
+                password=password,
+                decode_responses=True,
+            ),
+            cluster_name
+        )
+
 @ClusterCmds.cmd
 class SmksConnect(Connect):
 
@@ -930,7 +976,8 @@ class SmksConnect(Connect):
         actor.host = self.host
         actor.port = self.port
         actor.db_index = self.db_index
-        actor.password = self.password
+        actor.username = self.username or ""
+        actor.password = self.password or ""
 
         # We add those to environment so that subprocesses' session can use connect_from_env():
         os.environ.update(dict(
