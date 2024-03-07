@@ -48,7 +48,7 @@ def textures_names(set_list):
         surface_shaders = cmds.listConnections("{}.surfaceShader".format(shader_group))
         for surface_shader in surface_shaders:
             if surface_shader.startswith(prefix):
-                surface_shader_base_name = surface_shader[:len(prefix)].split("_")[0]
+                surface_shader_base_name = surface_shader[len(prefix):].split("_")[0]
             else:
                 surface_shader_base_name = surface_shader.split("_")[0]
 
