@@ -47,16 +47,22 @@ def textures_names(set_list):
     for shader_group in shaders_groups:
         surface_shaders = cmds.listConnections("{}.surfaceShader".format(shader_group))
         for surface_shader in surface_shaders:
-            if surface_shader.startswith(prefix):
-                try:
+            surface_shader_elements = surface_shader.split("_")
+            try:
+                lowered_type_surface_shader = "{}_{}".format(
+                    surface_shader_elements[0].lower(),
+                    "_".join(surface_shader_elements[1:])
+                )
+
+                if lowered_type_surface_shader.startswith(prefix):
                     surface_shader_base_name = surface_shader[len(prefix)+1:].split("_")[0]
-                except IndexError:
-                    result.add(surface_shader)
-                    continue
-            else:
-                surface_shader_base_name = surface_shader.split("_")[0]
-            print("IIIIIIIIIIIIII")
-            print(surface_shader_base_name)
+
+                else:
+                    surface_shader_base_name = surface_shader.split("_")[0]
+
+            except IndexError:
+                result.add(surface_shader)
+                continue
             assumed_texture_prefix = "{}_{}".format(prefix, surface_shader_base_name)
             source_textures = utils.get_connected_nodes_recursively(
                 shader_group,
@@ -73,10 +79,13 @@ def textures_names(set_list):
                     texture_base_name_elements[0].lower(),
                     "_".join(texture_base_name_elements[1:])
                 )
-                print("AAAAAAAAAAAAAA")
-                print(lowered_type_texture_base_name)
-                print(assumed_texture_prefix)
-                if not lowered_type_texture_base_name.startswith(assumed_texture_prefix):
+                try:
+                    if (lowered_type_texture_base_name.startswith(assumed_texture_prefix)
+                            and lowered_type_texture_base_name[len(assumed_texture_prefix)] == "_"):
+                        continue
+                    else:
+                        result.add(source_texture)
+                except IndexError:
                     result.add(source_texture)
 
     if result:
