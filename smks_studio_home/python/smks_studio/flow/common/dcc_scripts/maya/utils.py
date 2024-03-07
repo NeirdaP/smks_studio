@@ -2280,7 +2280,7 @@ def get_connected_nodes_recursively(
         else:
             node_list.append(node)
         skip_node_list.append(node)
-        return get_connected_nodes_recursively(
+        node_list = get_connected_nodes_recursively(
             node,
             node_type,
             source,
