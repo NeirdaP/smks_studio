@@ -48,10 +48,15 @@ def textures_names(set_list):
         surface_shaders = cmds.listConnections("{}.surfaceShader".format(shader_group))
         for surface_shader in surface_shaders:
             if surface_shader.startswith(prefix):
-                surface_shader_base_name = surface_shader[len(prefix):].split("_")[0]
+                try:
+                    surface_shader_base_name = surface_shader[len(prefix)+1:].split("_")[0]
+                except IndexError:
+                    result.add(surface_shader)
+                    continue
             else:
                 surface_shader_base_name = surface_shader.split("_")[0]
-
+            print("IIIIIIIIIIIIII")
+            print(surface_shader_base_name)
             assumed_texture_prefix = "{}_{}".format(prefix, surface_shader_base_name)
             source_textures = utils.get_connected_nodes_recursively(
                 shader_group,
@@ -68,6 +73,9 @@ def textures_names(set_list):
                     texture_base_name_elements[0].lower(),
                     "_".join(texture_base_name_elements[1:])
                 )
+                print("AAAAAAAAAAAAAA")
+                print(lowered_type_texture_base_name)
+                print(assumed_texture_prefix)
                 if not lowered_type_texture_base_name.startswith(assumed_texture_prefix):
                     result.add(source_texture)
 
