@@ -24,7 +24,7 @@ from smks_studio.flow.common.task import UpdateFromProdTracker
 from smks_studio.flow.common.task.tasks import AddTask, TaskName
 from smks_studio.flow.common.task.tasks import Tasks, CopyAssetsAction
 from smks_studio.flow.common.entity import Entity, EntityWithMontage
-
+from smks_studio.utils import color
 from smks_studio.utils.flow_utils import ActionMirror
 from .actors import ActorizationTask
 from .asset_task import AssetProductTask
@@ -559,6 +559,9 @@ class Asset(EntityWithMontage):
         shading_task = self.get_task_of_type(task_type=MayaShadingTask, create=True)
         shading_task.unit_test()
 
+    def has_variation(self):
+        return any([item.is_variation() for item in self.casting.mapped_items()])
+
 
 class LibraryTask(Asset):
     ICON = "prop"
@@ -908,7 +911,7 @@ class Assets(Tasks):
     def columns(self):
         columns = super(Assets, self).columns()
         columns.insert(2, "Role")
-        columns.extend(["Pack", "Connected", "Tags"])
+        columns.extend(["Pack", "Connected", "Tags", "Has Variation"])
         return columns
 
     def _fill_row_cells(self, row, task):
@@ -922,10 +925,16 @@ class Assets(Tasks):
         row["Pack"] = task.pack.get()
         row["Connected"] = message
         row["Role"] = task.role.get()
+        row["Has Variation"] = task.has_variation()
         row["Tags"] = task.tags.get()
 
-    def mapped_type(cls):
-        return Asset
+    def _fill_row_style(self, style, task, row):
+
+        style["Title_icon"] = ("icons.flow", task.ICON)
+        if task.casting.mapped_names():
+            style["foreground-color"] = color.INFO_COLOR
+        if task.has_variation():
+            style["foreground-color"] = color.FOREST_GREEN
 
     def _filter_item(self, item_name, filters, extra_filters):
         for filter in filters:
@@ -939,9 +948,8 @@ class Assets(Tasks):
                     return None
         return super(Assets, self)._filter_item(item_name, filters, extra_filters)
 
-    def _fill_row_style(self, style, task, row):
-
-        style["Title_icon"] = ("icons.flow", task.ICON)
+    def mapped_type(cls):
+        return Asset
 
     def available_task_types(self):
         return {

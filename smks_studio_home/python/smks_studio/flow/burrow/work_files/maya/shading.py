@@ -12,6 +12,7 @@ from smks_studio.flow.common.action.maya_client_actions import (
 from smks_studio.flow.common.dispatcher.submit.maya_submit import MayaRenderSubmitGroup
 from .render import MayaRenderContext
 from ...project.asset.turn.turn import CreateTurnAction
+from smks_studio.flow.burrow.project.casting.variation_input import VariationInput
 
 
 class MayaShadingContext(MayaRenderContext):
@@ -85,7 +86,7 @@ class MayaShadingRenderSubmitGroup(MayaRenderSubmitGroup):
 
 class MayaShadingWork(MayaWork):
     asset = flow.Parent(4)
-    _maya_context = flow.Child(MayaShadingContext) # type: MayaShadingContext
+    _maya_context = flow.Child(MayaShadingContext)  # type: MayaShadingContext
     dispatcher = flow.Child(MayaShadingRenderSubmitGroup)
     submit = SmksRelative(default_type=flow.Action)
 
@@ -104,11 +105,9 @@ class MayaShadingWork(MayaWork):
         return "{}{}".format(asset_name, MayaRenderActor.SET_SUFFIX)
 
     def pre_build_work(self):
+        # Get the outputs from other task of this asset
         self.add_inputs_from_asset(self._asset, self._asset.name())
-        # Also add inputs from asset's kit
-        for asset in self._asset.casting.mapped_items():
-            casted = asset.casted.get()
-            self.add_inputs_from_asset(asset=casted, namespace=asset.namespace.get())
+        super().pre_build_work()
 
     def post_configure_scene(self, worker, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -140,6 +139,24 @@ class MayaShadingWork(MayaWork):
             path = render_settings.get_direct_read_path()
             if os.path.isfile(path):
                 maya_utils.import_render_settings(path)
+
+        meshes = set()
+        for item in self.get_task().inputs.mapped_items():
+            if not isinstance(item, VariationInput):
+                continue
+            asset = item.asset.get()
+            if not asset:
+                continue
+            namespace = item.namespace.get()
+            selection_sets = maya_utils.cmds.ls("{}:{}".format(namespace, asset.get_render_actor_set_name()), type="objectSet")
+            for selection_set in selection_sets:
+                meshes.update(maya_utils.list_set_content(selection_set))
+
+        maya_utils.add_objects_to_set(
+            list(meshes),
+            self.asset.get_render_actor_set_name(),
+            worker.message
+        )
 
     def add_inputs_from_asset(self, asset, namespace=""):
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
@@ -186,9 +203,9 @@ class MayaShadingWork(MayaWork):
             additional_input = self.get_task().inputs.add_input_from_product(additional_output)
             additional_input.namespace.set(additional_output.TYPENAME)
 
-    def make_parent_object_from_actor_input(self, ipt):
+    def make_parent_object_from_asset_input(self, ipt):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        asset = ipt.asset_from.get()
+        asset = ipt.asset.get()
         group = ["shad_root_grp", "shad_compound_grp", asset.name()]
 
         return maya_utils.make_transforms("|".join(group))
