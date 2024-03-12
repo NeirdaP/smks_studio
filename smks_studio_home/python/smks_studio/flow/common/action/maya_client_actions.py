@@ -2178,6 +2178,62 @@ class ShowPlayBlastManager(flow.Action):
         playblast_gui.show()
 
 
+class ImportAssignMayaDisplayShader(SmksAction):
+    """
+    """
+    work = flow.Parent(2)
+
+    def run(self, button):
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.burrow.project.asset.rig import RigTask
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask, MayaDisplayShader
+
+        # TODO confirm if the anim actor ought to already exist or not. if so, can use that to access the 
+        # existing shader retrieval code. if not, keep logic localized here
+        #rig = self.work._asset.get_task_of_type(RigTask, create=False)
+        #if not rig:
+        #    return 
+    
+        shading = self.work._asset.get_task_of_type(MayaShadingTask, create=False)
+        if not shading:
+            cmds.confirmDialog(title='Warning', message="No shading task found for current asset", button=['Ok'],
+                    defaultButton='Ok', icon='warning')
+            return
+
+        display_shader_product = shading.get_product_of_type(MayaDisplayShader, create=False)
+        if not display_shader_product:  #DisplayShader product of shading taks
+            cmds.confirmDialog(title='Warning', message="No MayaDisplayShader product found in shading task", button=['Ok'],
+                    defaultButton='Ok', icon='warning')
+            return
+
+        file_path = display_shader_product.get_direct_read_path()
+        if not os.path.exists(file_path):
+            return
+
+        print("Importing", file_path)
+        utils.import_file(file_path, namespace = 'MayaDisplayShader')
+
+        list_shader = cmds.ls(type = "shadingEngine")
+        for shading_engine in list_shader:
+            shader = cmds.listConnections(shading_engine+".surfaceShader", source = True)
+
+            if not shader:
+                continue
+            if not cmds.attributeQuery("shader_assignation", node=shader[0], exists=True):
+                continue
+
+            assignation = cmds.getAttr(shader[0]+".shader_assignation")
+            casting = list(self.work._asset.casting.get_casting_info().keys())
+            for obj in assignation.split(";"):
+                shapes = cmds.ls("*" + obj.split(":")[-1], recursive = True)
+
+                for shape in shapes:
+                    if shape.split(":")[0] not in casting:  # exclude shapes from casting
+                        relative = cmds.listRelatives(shape, parent = True, fullPath = True)
+                        cmds.sets(relative, e = True, forceElement = shading_engine)
+
+
 class CreateTexturePreviewAction(SmksAction):
     """
     #-----------------------------------------------------------------------
