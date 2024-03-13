@@ -115,14 +115,19 @@ class ActorProductChoice(flow.values.ChoiceValue):
                 return
 
 
-class AssetActorInput(BaseInput):
+class AssetInput(BaseInput):
+    _asset = flow.Parent(4)
+
+    asset = SmksConnection(flow.Object)
+    cast_id = flow.Param()
+
+
+class AssetActorInput(AssetInput):
 
     ICON = "asset"
 
     _asset = flow.Parent(4)
 
-    asset = SmksConnection(flow.Object)
-    cast_id = flow.Param()
     actor = flow.Param("", ActorProductChoice)  # type: ActorProductChoice
     version = flow.Param("VALID")
     overridable = flow.BoolParam(False)

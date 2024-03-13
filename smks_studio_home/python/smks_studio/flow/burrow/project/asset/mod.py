@@ -469,17 +469,26 @@ class MayaModWork(MayaWork):
     def get_context_node(self):
         return self._maya_context
 
-    def pre_configure_scene(self, job, worker):
-        for casted in self.asset.casting.mapped_items():
-            asset = casted.casted.get()
+    def pre_build_work(self):
+        # Add Mod output of asset that are in casting
+        for item in self.asset.casting.mapped_items():
+            # Skip if item is a variation, update_from_casting will handle it
+            if item.is_variation():
+                continue
+
+            asset = item.casted.get()
             mod_output = asset.get_mod_output()
             if not mod_output:
-                worker.warning("Asset '{}' has no mod output, skipping this asset".format(asset.name()))
+                logging.getLogger("kabaret.smks_studio").debug(
+                    "Asset '{}' has no mod output, skipping this asset".format(asset.name())
+                )
                 continue
-            mod_output_input = self.get_task().inputs.add_input_from_product(mod_output, casted.reference_id.get())
-            mod_output_input.namespace.set(casted.reference_id.get())
+            mod_output_input = self.get_task().inputs.add_input_from_product(mod_output, item.reference_id.get())
+            mod_output_input.namespace.set(item.reference_id.get())
 
-    def make_parent_object_from_actor_input(self, ipt):
+        super().pre_build_work()
+
+    def make_parent_object_from_asset_input(self, ipt):
         import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
         asset = ipt.asset_from.get()
         group = ("modeling_compound_grp", asset.name())

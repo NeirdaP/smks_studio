@@ -467,7 +467,7 @@ class MayaWork(Work):
 
         self._task.inputs.update_from_casting()
 
-    def make_parent_object_from_actor_input(self, ipt):
+    def make_parent_object_from_asset_input(self, ipt):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.asset import CameraAsset
         asset = ipt.asset.get()
@@ -478,11 +478,11 @@ class MayaWork(Work):
 
     def make_parent_object_from_input(self, ipt):
 
-        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetInput
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
-        if isinstance(ipt, AssetActorInput):
-            return self.make_parent_object_from_actor_input(ipt)
+        if isinstance(ipt, AssetInput):
+            return self.make_parent_object_from_asset_input(ipt)
 
         elif isinstance(ipt, ProductRefInput):
             return self.make_parent_object_from_product_input(ipt)
@@ -502,7 +502,7 @@ class MayaWork(Work):
                 group = (
                 "ASSETS", set_asset.ASSET_SHORT_TYPE, set_asset.name(), "{}_grp".format(set_baked.namespace.get()))
             elif isinstance(product, AssetRef):
-                return self.make_parent_object_from_actor_input(product.ref.get())
+                return self.make_parent_object_from_asset_input(product.ref.get())
             else:
                 asset = product.asset_from.get()
                 group = ("ASSETS", asset.ASSET_SHORT_TYPE, asset.name())
@@ -515,6 +515,34 @@ class MayaWork(Work):
             group = ("ASSETS", product.get_asset().ASSET_SHORT_TYPE)
         return maya_utils.make_transforms("|".join(group))
 
+    def ingest_variation_input(self, variation_input):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        asset = variation_input.asset.get()
+        path = variation_input.get_direct_read_path()
+        parent_object = self.make_parent_object_from_input(variation_input)
+        maya_utils.import_file(path, namespace=variation_input.namespace.get(), parent=parent_object)
+
+        # Rename sets if related to casted asset
+        old_selection_sets = maya_utils.cmds.ls("{}*".format(asset.name()), type="objectSet")
+        for selection_set in old_selection_sets:
+            new_name = selection_set.replace(asset.name(), self.get_task().get_entity().name())
+            maya_utils.cmds.rename(selection_set, new_name)
+
+        # Remove asset references in scene not found in casting of compound input
+
+        item_content = set(variation_input.casting.mapped_names())
+        asset_content = set(variation_input.asset.get().casting.mapped_names())
+        ref_to_remove = asset_content.difference(item_content)
+
+        for ref in list(ref_to_remove):
+            ref_node = "{}:{}RN".format(variation_input.namespace.get(), ref)
+            try:
+                maya_utils.remove_reference(ref_node)
+            except RuntimeError as e:
+                logging.getLogger("kabaret.smks_studio").debug(
+                    "Error when trying to delete reference {}: {}".format(ref_node, e)
+                )
+
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
         from smks_studio.flow.supa_nexus.dpa.file.product import Product
@@ -522,6 +550,7 @@ class MayaWork(Work):
         from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
         from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        from smks_studio.flow.burrow.project.casting.variation_input import VariationInput
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import shading
@@ -537,7 +566,12 @@ class MayaWork(Work):
         reference = ''
         enabled = input.enabled.get()
         parent = self.make_parent_object_from_input(input)
-        if isinstance(input, AssetActorInput):
+
+        if isinstance(input, VariationInput):
+            self.ingest_variation_input(input)
+            return
+
+        elif isinstance(input, AssetActorInput):
             input = input.actor.get_actor()
 
         elif isinstance(input, ProductRefInput):
@@ -584,9 +618,17 @@ class MayaWork(Work):
                 self.file.dependencies.list.add_item_from(input_path, input)
 
     def pre_configure_scene(self, job, worker):
+        """
+        Pre configure scene is called inside the building job, (we are in the dcc)
+        It is called at the very beginning of the scene opening, just after opening the scene
+        """
         pass
 
     def post_configure_scene(self, worker, is_update):
+        """
+        Post configure scene is called inside the building job, (we are in the dcc)
+        It is called at the very end, just before saving the scene
+        """
         from smks_studio.flow.common.dcc_scripts.maya import utils
         utils.remove_smooth_preview()
 

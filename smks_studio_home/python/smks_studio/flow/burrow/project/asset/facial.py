@@ -79,29 +79,12 @@ class MayaFacialWork(MayaRigWork):
     TYPENAME = 'Facial'
     _maya_context = flow.Child(MayaFacialContext)
 
-    def pre_configure_scene(self, job, worker):
-        pass
-
     @classmethod
     def get_main_output_set_name_from_asset(cls, asset_name):
         return ""
 
     def pre_build_work(self):
-        # Get mod product
         pass
-        # from smks_studio.flow.burrow.project.asset import ModTask
-        # from smks_studio.flow.burrow.project.asset.mod import MayaModAlembicFacial
-        #
-        # mod_task = self._asset.get_task_of_type(ModTask)
-        # if not mod_task:
-        #     return
-        #
-        # alembic_facial = mod_task.get_product_of_type(MayaModAlembicFacial)
-        # if not alembic_facial:
-        #     return
-        #
-        # pre_lighting_input = self._task.inputs.add_input_from_work(alembic_facial)
-        # pre_lighting_input.namespace.set(mod_task.TYPENAME.lower())
 
     def get_sanity_checks(self):
         """
