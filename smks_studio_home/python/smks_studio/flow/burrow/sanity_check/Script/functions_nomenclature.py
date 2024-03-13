@@ -84,14 +84,13 @@ def check_transform_prefix_fnc(set_list):
     return: SanityCheckResult Blocking if prefixes missing else Valid
     """
 
-    def get_current_asset_fullname():
+    def get_current_asset_type_and_name():
         work = _SESSION.kabaret_context._mng.parent
         task = work.get_task()
         asset = task.get_asset()
         asset_name = asset.name()
         asset_short_type = asset.ASSET_SHORT_TYPE
-        asset_fullname = f"{asset_short_type}_{asset_name}"
-        return asset_fullname
+        return asset_short_type, asset_name
 
     def get_transform_nodes():
         """
@@ -119,17 +118,25 @@ def check_transform_prefix_fnc(set_list):
         return selection
 
     badly_prefixed_nodes = []
-    asset_fullname = get_current_asset_fullname()
+    asset_type_prefix, asset_name_prefix = (result + "_" for result in get_current_asset_type_and_name())
+
     for node in get_transform_nodes():
-        # Node name stripped of namespace and lowercase
-        node_name = node.split(":")[-1].lower()
-        if not node_name.startswith(asset_fullname.lower()):
+        # Node name stripped of namespace
+        node_name = node.split(":")[-1]
+        
+        # Check asset type case insensitive
+        if not node_name.lower().startswith(asset_type_prefix.lower()):
             badly_prefixed_nodes.append(node)
+        else:
+            node_name = node_name[len(asset_type_prefix):]
+            # Check asset name case sensitive
+            if not node_name.startswith(asset_name_prefix):
+                badly_prefixed_nodes.append(node)
     
     if badly_prefixed_nodes:
-        return SanityCheckResult(State.BLOCKING, f"The following node(s) doesn't start(s) with : '{asset_fullname}'", badly_prefixed_nodes)
+        return SanityCheckResult(State.BLOCKING, f"The following node(s) doesn't start(s) with : '{asset_type_prefix}{asset_name_prefix}'", badly_prefixed_nodes)
     else:
-        return SanityCheckResult(State.VALID, f"All transform nodes start with : '{asset_fullname}'", [])
+        return SanityCheckResult(State.VALID, f"All transform nodes start with : '{asset_type_prefix}{asset_name_prefix}'", [])
 
 
 @decorator
