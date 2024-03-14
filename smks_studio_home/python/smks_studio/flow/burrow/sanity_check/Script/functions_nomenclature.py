@@ -124,8 +124,8 @@ def check_transform_prefix_fnc(set_list):
         # Node name stripped of namespace
         node_name = node.split(":")[-1]
         
-        # Check asset type case insensitive
-        if not node_name.lower().startswith(asset_type_prefix.lower()):
+        # Check asset type must be lowercase
+        if not node_name.startswith(asset_type_prefix.lower()):
             badly_prefixed_nodes.append(node)
         else:
             node_name = node_name[len(asset_type_prefix):]
@@ -134,9 +134,9 @@ def check_transform_prefix_fnc(set_list):
                 badly_prefixed_nodes.append(node)
     
     if badly_prefixed_nodes:
-        return SanityCheckResult(State.BLOCKING, f"The following node(s) doesn't start(s) with : '{asset_type_prefix}{asset_name_prefix}'", badly_prefixed_nodes)
+        return SanityCheckResult(State.BLOCKING, f"The following node(s) doesn't start(s) with : '{asset_type_prefix.lower()}{asset_name_prefix}'", badly_prefixed_nodes)
     else:
-        return SanityCheckResult(State.VALID, f"All transform nodes start with : '{asset_type_prefix}{asset_name_prefix}'", [])
+        return SanityCheckResult(State.VALID, f"All transform nodes start with : '{asset_type_prefix.lower()}{asset_name_prefix}'", [])
 
 
 @decorator
