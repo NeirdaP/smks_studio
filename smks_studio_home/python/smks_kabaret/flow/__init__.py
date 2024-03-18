@@ -3,10 +3,13 @@ Kabaret Flow override
 
 This module contains some Relations, basic Action/Object, and an override of flow.Object
 """
-
+import json
 import logging
 import os
 import re
+import tempfile
+
+import time
 from typing import TypeVar
 
 import six
@@ -169,19 +172,36 @@ class SmksObjectType(flow.object.ObjectType):
                 relations_by_type[type].append(o)
 
         for type, rels in relations_by_type.items():
-            relations_doc.append("\n{}s:".format(type))
+            documented_relations = []
             for rel in rels:
+                doc = ""
                 try:
-                    rel.__doc__ = '{}\n:py:class:`{}.{}`'.format(rel.__doc__ or "",
-                                                                 rel.related_type.__module__,
-                                                                 rel.related_type.__name__)
+                    doc = rel._ui.get("tooltip") or ""
                 except AttributeError:
                     pass
-                # relations_doc.append("\t- {}: Yolo".format(rel.name))
+                try:
+                    doc = ':py:class:`{}.{}`\n\n{}'.format(
+                        rel.related_type.__module__, rel.related_type.__name__, doc
+                    )
+                except AttributeError:
+                    pass
+                if doc and rel.name:
+                    rel.__doc__ = "type: :py:class:`{}`".format(rel.related_type.__name__)
+                    rel_full_name = "{}.{}.{}".format(
+                        class_dict.get("__module__", ""), class_name, rel.name
+                    )
+                    documented_relations.append(
+                        ":py:attr:`{} <{}>`".format(rel.name, rel_full_name)
+                    )
+            if documented_relations:
+                relations_doc.append(
+                    "\n\t**{}s** {}".format(type, ", ".join(documented_relations))
+                )
 
-        doc = class_dict.get("__doc__", '').strip()
+        doc = class_dict.get("__doc__", '')
         if relations_doc:
-            doc = "{}\nRelations:\n-----------\n{}".format(doc, "\n".join(relations_doc))
+            doc = "Relations\n---------\n{}\n\n" \
+                  "Docs\n-----\n{}\n".format("\n".join(relations_doc), doc)
         class_dict["__doc__"] = doc
 
         instance = super(SmksObjectType, cls).__new__(cls, class_name, bases, class_dict)
@@ -339,6 +359,9 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
     """
     USER_RESTRICTION = None
 
+    _BACKUP = dict(LAST_SAVE=0.0)  # type: dict[str, float|str]
+    """dict to backup deleted data in case of..."""
+
     # not used for now
     # with flow.group("Tech"):
     #     monkey_patch = indexed_relation(flow.Child(EditMonkeyPatch), 50).ui(label="Monkey Patch...")
@@ -350,6 +373,25 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         super(SmksObject, self).__init__(parent, name)
         self._logger = None
         # self._execute_monkey_patch()
+        if len(SmksObject._BACKUP) > 5 and time.time() - SmksObject._BACKUP["LAST_SAVE"] > 60:
+            self._save_backup()
+
+    def __del__(self):
+        if len(SmksObject._BACKUP) > 5 and time.time() - SmksObject._BACKUP["LAST_SAVE"] > 60:
+            self._save_backup()
+
+    @classmethod
+    def backup(cls, key, value):
+        SmksObject._BACKUP[key] = repr(value)
+
+    @classmethod
+    def _save_backup(cls):
+        backup_file = os.path.join(
+            tempfile.gettempdir(), "backup_kabaret_{}_.json".format(time.time())
+        )
+        with open(backup_file, 'w') as fp:
+            json.dump(dict(SmksObject._BACKUP), fp)
+        SmksObject._BACKUP["LAST_SAVE"] = time.time()
 
     @classmethod
     def with_default_values(cls, class_suffix=None, **values):
@@ -398,13 +440,21 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
 
     def _destroy(self):
         for rel in self._mng.relations():
-            if not isinstance(rel, flow.Child) and not isinstance(rel, flow.Param):
+            if isinstance(rel, flow.Parent):
                 continue
-            logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
-            child = getattr(self, rel.name)
+            try:
+                child = getattr(self, rel.name)
+            except Exception:
+                continue
             if isinstance(child, SmksObject) or isinstance(child, SmksAction) or isinstance(child, SmksMap):
+                logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
                 child._destroy()
             elif isinstance(child, flow.values.Value):
+                logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
+                try:
+                    SmksObject.backup(child.oid(), child.get())
+                except Exception as e:
+                    self.logger.debug(str(e))
                 child._mng.value_store.delete(child.oid())
 
     def __repr__(self):
@@ -443,7 +493,11 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         """
         Should be implemented in subclasses to check the efficiency of the object
         """
-        raise NotImplementedError()
+        logger = logging.getLogger("kabaret.smks_studio.project")
+        logger.info("Creation new asset\nprogress:70")
+        self.assets.unit_test()
+        logger.info("Creation new film\nprogress:80")
+        self.films.unit_test()
 
     def find_closest_parent_of_type(self, parent_type):
         """
@@ -535,6 +589,14 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         setattr(self, name, types.MethodType(function, self))
 
     def get_child_relative_oid(self, relation):
+        """
+        Used in combination with :py:class:`smks_kabaret.flow.SmksRelative`, it allows to
+        reference another existing flow object as a child of this one
+
+        :param relation: the relation which will reference to the object
+        :return: the oid of the referenced object
+        :rtype: None|str
+        """
         raise NotImplementedError()
 
     def get_report(self):
@@ -734,13 +796,21 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         remove from the database the keys of this object
         """
         for rel in self._mng.relations():
-            if not isinstance(rel, flow.Child) and not isinstance(rel, flow.Param):
+            if isinstance(rel, flow.Parent):
                 continue
-            logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
-            child = getattr(self, rel.name)
+            try:
+                child = getattr(self, rel.name)
+            except Exception:
+                continue
             if isinstance(child, SmksObject) or isinstance(child, SmksAction) or isinstance(child, SmksMap):
+                logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
                 child._destroy()
             elif isinstance(child, flow.values.Value):
+                logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
+                try:
+                    SmksObject.backup(child.oid(), child.get())
+                except Exception as e:
+                    self.logger.debug(str(e))
                 child._mng.value_store.delete(child.oid())
 
     def needs_dialog(self):
@@ -796,7 +866,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         docstring
         """
         if self.__class__.__doc__:
-            return self.__class__.__doc__.split('\nRelations:')[0]
+            return self.__class__.__doc__.split('Relations\n')[0]
         return ""
 
     def set_error_message(self, message):
@@ -804,7 +874,6 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         set a formatted string to the `message` param
         """
         from smks_studio.utils.html_parse import error_message
-        print(message)
         self._post_action_message.set(error_message(message) if message else "")
         return self.get_result(close=False)
 
@@ -814,7 +883,6 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         you can set a second parameter to indicate how to tackle the warning
         """
         from smks_studio.utils.html_parse import warning_message
-        print(message)
         if message:
             message = "%s<br/><b>%s</b>" % (warning_message(message), solution)
         self._post_action_message.set(message)
@@ -825,7 +893,6 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         you can set a second parameter to indicate how to tackle the warning
         """
         from smks_studio.utils.html_parse import success_message
-        print(message)
         if message:
             message = "%s<br/><b>%s</b>" % (success_message(message), solution)
         self._post_action_message.set(message)
@@ -935,14 +1002,23 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
 
     def _destroy(self):
         self.clear()
+
         for rel in self._mng.relations():
-            if not isinstance(rel, flow.Child) and not isinstance(rel, flow.Param):
+            if isinstance(rel, flow.Parent):
                 continue
-            logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
-            child = getattr(self, rel.name)
+            try:
+                child = getattr(self, rel.name)
+            except Exception:
+                continue
             if isinstance(child, SmksObject) or isinstance(child, SmksAction) or isinstance(child, SmksMap):
+                logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
                 child._destroy()
             elif isinstance(child, flow.values.Value):
+                logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
+                try:
+                    SmksObject.backup(child.oid(), child.get())
+                except Exception as e:
+                    self.logger.debug(str(e))
                 child._mng.value_store.delete(child.oid())
 
     def remove(self, name):
@@ -958,8 +1034,17 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         """
         Remove all elements but do not destroy them
         """
-        self._mapped_names.revert_to_default()
-        self._mapped_types.set({})
+
+        try:
+            SmksObject.backup(self._mapped_names.oid(), self._mapped_names.get())
+        except Exception as e:
+            self.logger.debug(str(e))
+        self._mapped_names._mng.value_store.delete(self._mapped_names.oid())
+        try:
+            SmksObject.backup(self._mapped_types.oid(), self._mapped_types.get())
+        except Exception as e:
+            self.logger.debug(str(e))
+        self._mapped_types._mng.value_store.delete(self._mapped_types.oid())
 
     def clear(self):
         '''
@@ -1053,7 +1138,11 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         """
         mapped_name = mapped_name.replace(".", "_").replace(" ", "_")
 
-        object_qualified_type_name = self._mapped_types.get_key(mapped_name)
+        try:
+            object_qualified_type_name = self._mapped_types.get_key(mapped_name)
+        except KeyError:
+            self.logger.debug("Cannot find {} type".format(mapped_name))
+            object_qualified_type_name = None
         if not object_qualified_type_name:
             return self.mapped_type()
         try:
@@ -1165,7 +1254,11 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
                 pass  # not yet instanced
             else:
                 continue
-            object_type = self._get_mapped_item_type(name)
+            try:
+                object_type = self._get_mapped_item_type(name)
+            except KeyError:
+                self.logger.debug("Cannot find {} type".format(name))
+                continue
             ret.append(self._create_child(name, object_type))
         return ret
 

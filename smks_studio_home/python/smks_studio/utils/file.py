@@ -25,7 +25,7 @@ PATH_MATCHER = None  # type: None|re.Pattern
 FFMPEG_PATTERN_MATCHER = None  # type: None|re.Pattern
 
 DRIVE_TO_SERVER = {
-    "M:": "fs04.supamonks.lan",
+    "M:": "win_versa",
     "P:": "supafileserver.supamonks.lan",
     "L:": "fs04.supamonks.lan",
     "I:": "supafileserver.supamonks.lan"
@@ -640,7 +640,7 @@ def find_program_folder(sub_folder):
     """
     Seek the sub_folder into some folder intended for softwares.
     For now at supamonks it should into one of these:
-    C:/software, C:/, D:/, Windows program folders, I:/bin
+    C:/software, C:/, D:/, Windows program folders, R:/third_party
 
     :param sub_folder:
     :return: if a folder is found, return its path, empty string otherwise
@@ -651,7 +651,8 @@ def find_program_folder(sub_folder):
     if 'win' in system:
         folders = [
             "C:\\software", "D:\\", "C:\\", os.environ["PROGRAMFILES"],
-            os.environ["PROGRAMDATA"], os.environ["PROGRAMFILES(X86)"], "I:\\bin"
+            os.environ["PROGRAMDATA"], os.environ["PROGRAMFILES(X86)"], "I:\\bin",
+            "R:\\third_party"
         ]
     else:
         raise NotImplementedError("Not implemented this OS")
@@ -691,8 +692,8 @@ def make_smart_path(path, environ=None, path_key_suffix="_PATH"):
     Replaces some parts of the path with matching environment variables (with $)
 
     Example:
-    path = "P:/all_projects/YoloProject/my_asset.ma"
-    env = {"PROJECTS_ROOT_PATH": "P:/all_projects", "PROJECT_BASENAME_PATH": "YoloProject"}
+    path = "M:/all_projects/YoloProject/my_asset.ma"
+    env = {"PROJECTS_ROOT_PATH": "M:/all_projects", "PROJECT_BASENAME_PATH": "YoloProject"}
     smart_path = make_smart_path(path, env)
     print(smart_path)  >>> "$PROJECT_ROOT_PATH/$PROJECT_BASENAME_PATH/my_asset.ma"
 
@@ -702,18 +703,20 @@ def make_smart_path(path, environ=None, path_key_suffix="_PATH"):
     :return: Reformatted path
     :rtype: str
     """
-    return path
-    # Disable for now
+    import logging
     if environ is None:
         environ = os.environ
     path = path.replace('\\', '/')
-    env_paths = []
-    for key, value in environ.items():
-        if key.endswith(path_key_suffix) and os.path.isdir(value):
-            env_paths.append((key, value))
+    # if we need relatif path with variables :
+    # env_paths = []
+    # for key, value in environ.items():
+    #     if key.endswith(path_key_suffix) and os.path.isdir(value):
+    #         env_paths.append((key, value))
 
-    for key, value in sorted(env_paths, key=lambda x: -len(x[1])):
-        path = path.replace(value.replace('\\', '/') + '/', "$%s/" % key)
+    # for key, value in sorted(env_paths, key=lambda x: -len(x[1])):
+    # path = path.replace(value.replace('\\', '/') + '/', "$%s/" % key)
+    logging.getLogger("kabaret.smks_studio.file").debug(
+        "WARNING: obsolete call of make_smart_path")
     return path
 
 
@@ -723,9 +726,9 @@ def resolve_smart_path(path, environ=None, path_key_suffix="_PATH"):
 
     Example:
     path = "$PROJECTS_ROOT_PATH/$PROJECT_BASENAME_PATH/my_asset.ma"
-    env = {"PROJECTS_ROOT_PATH": "P:/all_projects", "PROJECT_BASENAME_PATH": "YoloProject"}
+    env = {"PROJECTS_ROOT_PATH": "M:/all_projects", "PROJECT_BASENAME_PATH": "YoloProject"}
     real_path = resolve_smart_path(path, env)
-    print(smart_path)  >>> "P:/all_projects/YoloProject/my_asset.ma"
+    print(smart_path)  >>> "M:/all_projects/YoloProject/my_asset.ma"
 
     :param path:
     :param environ: Environment dict if None it will use current system environment (os.environ)
@@ -801,8 +804,8 @@ def find_common_dirs(files, depth_lower_limit=3):
 
     :param files:
     :param depth_lower_limit: find common dirs which depth is at least depth_limit
-        (ex: depth_lower_limit=3, P:/KABARET_PROJECTS/TED will not be returned but
-        P:/KABARET_PROJECTS/TED/banks will be)
+        (ex: depth_lower_limit=3, M:/KABARET_PROJECTS/TED will not be returned but
+        M:/KABARET_PROJECTS/TED/banks will be)
     :return:
     """
     import os

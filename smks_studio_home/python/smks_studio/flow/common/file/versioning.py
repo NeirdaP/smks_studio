@@ -601,7 +601,9 @@ class ValidateAction(smks_flow.SmksAction):
 
         self._history._file.touch()  # update parent summary
         self._history.touch()
-        return self._history._file.trigger_on_validate()
+        result = self._history._file.trigger_on_validate() or dict()
+        result["refresh"] = True
+        return result
 
 
 class UseThisVersionAsWorkAction(smks_flow.SmksAction):
@@ -650,7 +652,7 @@ class UseThisVersionAsWorkAction(smks_flow.SmksAction):
                 message = "Reset to %s" % time.strftime("%d %b %H:%M", time.localtime(timestamp))
             file.do_publish(message, False)
         file.touch()
-        return self.get_result(goto=file.oid(), goto_target="Versa")
+        return self.get_result(goto=file.oid(), refresh=True)
 
 
 class AddVersionAction(smks_flow.SmksAction):
@@ -794,12 +796,6 @@ class FileHistory(flow.DynamicMap):
             if "VALID" in versions:
                 return i
 
-    def clear_cache(self):
-        '''
-        Remove all Objects from the Map.
-        '''
-        self._entries = OrderedDict()
-
     def refresh_cache(self):
         if not self._vs_system.is_versioned(self._file):
             return
@@ -811,8 +807,13 @@ class FileHistory(flow.DynamicMap):
             entry_name = 'H_%04d' % index
             self._entries[entry_name] = row
 
+        for child in self._mng.children.values():
+            if isinstance(child, self.mapped_type()):
+                self._configure_child(child)
+
     def ensure_cache_is_updated(self):
-        if self._entries is None:
+        # worked with caches, but we do not need anymore since Versa give History faster
+        if not self._entries:
             self.refresh_cache()
 
     def has_mapped_name(self, name):
@@ -824,17 +825,15 @@ class FileHistory(flow.DynamicMap):
         return self._entries.keys()
 
     def _configure_child(self, child):
-        if not child._id:
-            entry = self._entries[child.name()]
-            child.set_id(entry[0])
-            child.timestamp.set(entry[1])
-            child.owner.set(entry[2])
-            child.message.set(entry[3])
-            child.versions.set(entry[4])
+        entry = self._entries[child.name()]
+        child.set_id(entry[0])
+        child.timestamp.set(entry[1])
+        child.owner.set(entry[2])
+        child.message.set(entry[3])
+        child.versions.set(entry[4])
 
     def get_mapped(self, name):
-        if not self._entries:
-            self.refresh_cache()
+        self.ensure_cache_is_updated()
         return super(FileHistory, self).get_mapped(name)
 
     def _get_mapped_item_type(self, mapped_name):
@@ -866,6 +865,10 @@ class FileHistory(flow.DynamicMap):
         else:
             style['icon'] = 'rvs_ver'
 
+    def rows(self):
+        self.refresh_cache()
+        return super().rows()
+
 
 class HistoryGroup(flow.Object):
     _file = flow.Parent()
@@ -874,9 +877,6 @@ class HistoryGroup(flow.Object):
 
     def columns(self):
         return self.versions.columns()
-
-    def clear_cache(self):
-        self.versions.clear_cache()
 
     def has_mapped_name(self, name):
         return self.versions.has_mapped_name(name)
@@ -1073,6 +1073,40 @@ class OpenHistoryAction(VersioningAction):
         return self.get_result()
 
 
+class ValidateValue(flow.values.BoolValue):
+    _publish_action = flow.Parent()  # type: PublishWorkAction
+
+    def _fill_ui(self, ui):
+        can_validate, why = self._publish_action.can_validate_and_why()
+        ui["editable"] = ui.get("editable", True) and can_validate
+        if not can_validate:
+            ui["tooltip"] = "{}<br/>" \
+                            "<font color=\"red\">{}</font>".format(ui.get("tooltip", ""), why)
+
+    def get(self):
+        if not self._publish_action.can_validate_and_why()[0]:
+            return False
+        return super(ValidateValue, self).get()
+
+
+class ExtraMessageValue(flow.values.ComputedValue):
+
+    _publish_action = flow.Parent()  # type: PublishWorkAction
+
+    def get(self):
+        try:
+            value = self._publish_action.get_additional_publish_message()
+        except Exception as e:
+            print(e)
+            value = ""
+        return value
+
+    def _fill_ui(self, ui):
+        ui["editor"] = "label"
+        if not self.get():
+            ui["hidden"] = True
+
+
 class PublishWorkAction(VersioningAction):
     """
     Release the lock and Make your work available for everyone
@@ -1081,7 +1115,18 @@ class PublishWorkAction(VersioningAction):
     _file = flow.Parent()
 
     publish_message = flow.Param('')
-    validate = flow.Param(True).ui(editor='bool', icon="ok", tooltip="Validate")
+
+    thumbnail = flow.Param("").ui(hidden=True)
+    extra_message = flow.Computed(computed_value_type=ExtraMessageValue).ui(
+        tooltip="Automatic extra comment from pipe", editor="label", format="markdown",
+        label="Extra Comment", icon="message"
+    )
+    validate = flow.Param(True, ValidateValue).ui(
+        editor='bool', icon="validate",
+        tooltip="Add special flag which make the published version usable in the "
+                "following steps"
+    )
+
     on_validate_options = smks_flow.SmksRelative(cached=True).ui(hidden=True)
 
     _PUBLISH_BUTTON = 'Publish'
@@ -1092,11 +1137,6 @@ class PublishWorkAction(VersioningAction):
 
     def _file_object(self):
         return self._file
-
-    def allow_context(self, context):
-        if not super(PublishWorkAction, self).allow_context(context):
-            return False
-        return self._file_object().is_versioned()
 
     def get_child_relative_oid(self, relation):
         """
@@ -1113,6 +1153,40 @@ class PublishWorkAction(VersioningAction):
                     relative = options_getter()
             return relative.oid() if relative else None
         return None
+
+    def get_additional_publish_message(self):
+        """
+        some info which can add in a publishing message given the state of the work.
+        Can especially be used to give the last sanity check result.
+        """
+        parent = self._file
+        while parent:
+            try:
+                message = parent.get_additional_publish_message()
+            except NotImplementedError:
+                message = ""
+            if message:
+                return message
+            parent = parent._mng.parent
+        return ""
+
+    def can_validate_and_why(self):
+        """
+        :return: a tuple (bool, str) which tell if we can validate the work. First value
+        is True if it is possible otherwise False. The second one tell why.
+        For example if a sanity check returns some errors, it can return (False, "The sanity check
+        failed !")
+        """
+        parent = self._file
+        while parent:
+            try:
+                can_validate = parent.can_validate_and_why()
+            except (NotImplementedError, AttributeError):
+                can_validate = None
+            if can_validate is not None:
+                return can_validate
+            parent = parent._mng.parent
+        return True, ""
 
     def get_buttons(self):
         file = self._file_object()
@@ -1267,16 +1341,32 @@ class PublishAll(smks_flow.SmksAction):
 
     _parent = flow.Parent()
 
-    publish_message = flow.Param("").ui(editor="textarea",
-                                        wrap=True,
-                                        editable=True,
-                                        icon="message",
-                                        label="Comment",
-                                        tooltip="Comment added to your publish"
-                                        )
+    publish_message = flow.Param("").ui(
+        editor="textarea",
+        wrap=True,
+        editable=True,
+        icon="message",
+        label="Comment",
+        tooltip="Comment added to your publish"
+    )
+    extra_message = flow.Computed(computed_value_type=ExtraMessageValue).ui(
+        tooltip="Automatic extra comment from pipe", editor="label", format="markdown",
+        label="Extra Comment", icon="message"
+    )
+
     status = flow.Param("", PublishTrackedTask)
-    validate = flow.BoolParam(False).ui(tooltip="Validates your work and sends it to next task")
+    validate = flow.BoolParam(False, ValidateValue).ui(
+        editor='bool', icon="validate",
+        tooltip="Add special flag which make the published version usable in the "
+                "following steps"
+    )
     on_validate_options = smks_flow.SmksRelative("")
+
+    thumbnail = flow.SessionParam("").ui(hidden=True)
+    """can be filled programmatically to update pipe and prod tracker thumbnail"""
+    additional_message = flow.SessionParam("").ui(hidden=True)
+    """can be filled programmatically to add some additional message in versioning
+     and prod tracker"""
 
     _PUBLISH_BUTTON = 'Publish'
     _CANCEL_BUTTON = 'Cancel'
@@ -1315,7 +1405,50 @@ class PublishAll(smks_flow.SmksAction):
                     if issubclass(child.related_type, Versionable):
                         self._files_to_publish.append(getattr(self._parent, child.name))
 
+    def get_additional_publish_message(self):
+        """
+        some info which can add in a publishing message given the state of the work.
+        Can especially be used to give the last sanity check result.
+        """
+        messages = []
+        for file in self._files_to_publish:
+            parent = file
+            while parent:
+                try:
+                    message = parent.get_additional_publish_message()
+                except (NotImplementedError, AttributeError):
+                    message = ""
+                if message:
+                    messages.append(message)
+                    break
+                parent = parent._mng.parent
+        return "\n\n".join(messages)
+
+    def can_validate_and_why(self):
+        """
+        :return: a tuple (bool, str) which tell if we can validate the work. First value
+        is True if it is possible otherwise False. The second one tell why.
+        For example if a sanity check returns some errors, it can return (False, "The sanity check
+        failed !")
+        """
+        can_validates = []
+        for file in self._files_to_publish:
+            parent = file
+            while parent:
+                try:
+                    can_validate = parent.can_validate_and_why()
+                except (NotImplementedError, AttributeError):
+                    can_validate = None
+                if can_validate is not None:
+                    can_validates.append(can_validate)
+                    break
+                parent = parent._mng.parent
+        return all(cv[0] for cv in can_validates), "\n".join(cv[1] for cv in can_validates if cv[1])
+
     def allow_context(self, context):
+        self.thumbnail.set("")
+        self.additional_message.set("")
+
         if not super(PublishAll, self).allow_context(context):
             return False
         self.update_targets()
@@ -1348,38 +1481,76 @@ class PublishAll(smks_flow.SmksAction):
         self.message.set("Publish:")
         return [PublishWorkAction.CANCEL, PublishWorkAction.OK]
 
+    def get_task(self):
+        return self._parent.get_task()
+
+    def apply_status(self):
+        task = self._parent.get_task()
+        task_status = task.task_tracker.get_tracked_tasks()[0]
+        task_status.set(self.status.get())
+
+    def update_prod_tracker(self, message, attachments=None):
+        prod_tracker = self.root().project().production_tracker_client()
+        # type: smks_studio.flow.common.prod_trackers.kitsu.KitsuClient
+        task = self._parent.get_task()
+
+        task_status = task.task_tracker.get_tracked_tasks()[0]
+        self.apply_status()
+        task_id = task_status.get_prod_tracker_id()
+
+        if not task_id:
+            self.logger.debug(
+                "Can't find task {} from prod tracker, "
+                "skipping status send".format(self.oid())
+            )
+            return
+        prod_tracker.post_task_comment(
+            task_id, message, status=task_status.get_status(),
+            attachments=attachments
+        )
+
     def run(self, button):
         if button == self.CANCEL:
             return
         self.update_targets()
 
         result = self.get_result(refresh=True)
+
+        also_validate = self.validate.get()
+        message = self.publish_message.get()
+        additional_message = self.additional_message.get()
+        if additional_message:
+            message = "{}\n\n{}".format(message, additional_message)
+
+        try:
+            task_info = self._parent.get_additional_publish_message()
+        except AttributeError as e:
+            print(e)
+        else:
+            if task_info:
+                message = "{}\n\n---\n\n{}".format(message, task_info.replace("\n", "\n> "))
+
         for file in self._files_to_publish:
             if not file.can_publish()[0]:
                 continue
             try:
-                sub_result = file.do_publish(self.publish_message.get(), self.validate.get(), allow_hooks=True)
+                sub_result = file.do_publish(message, also_validate, allow_hooks=True)
             except TypeError as e:
-                if "argument" not in str(e):  # handle case where allow_hooks is not a valid arguments
+                # handle case where allow_hooks is not a valid arguments
+                if "argument" not in str(e):
                     raise
-                sub_result = file.do_publish(self.publish_message.get(), self.validate.get())
+                sub_result = file.do_publish(message, also_validate)
             if sub_result:
                 for key, value in sub_result.items():
                     if value is not None:
                         result[key] = value
             file.touch()
 
-        self.apply_status()
+        attachments = [self.thumbnail.get()]
+        self.update_prod_tracker(
+            message, attachments if attachments[0] and os.path.isfile(attachments[0]) else []
+        )
         return result
-
-    def get_task(self):
-        return self._parent.get_task()
-
-    def apply_status(self):
-
-        task = self._parent.get_task()
-        task_status = task.task_tracker.get_tracked_tasks()[0]
-        task_status.publish_status(self.status.get(), self.publish_message.get())
 
 
 class VersionChoice(flow.values.ChoiceValue):
@@ -1423,7 +1594,7 @@ class VersionChoice(flow.values.ChoiceValue):
     def choices(self):
         """
         get work file versions and return it with an additional option for sending a new version.
-        It store the choices in a cache (because getting versions is slow),
+        It stores the choices in a cache (because getting versions is slow),
         but if the work file has changed between the last cache and now,
         it will refresh the choices.
         """
@@ -1606,6 +1777,17 @@ class Versionable(smks_flow.SmksObject):
         if not vs_system.is_versioned(self):
             return True, ""
         return vs_system.can_publish(self)
+
+    def on_before_publish(self):
+        """
+        callback which should be called before published, it can be used to store information
+        or run sanity checks. If this callback raise an exception (except NotImplementedError),
+        the publishing should not be run.
+
+        NOTE: in practice, we use this callback before opening the publish dialog rather
+        than just before publishing
+        """
+        raise NotImplementedError()
 
     def do_publish(self, publish_message, also_validate=False, trigger_on_validate=True):
         """

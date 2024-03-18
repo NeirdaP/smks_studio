@@ -74,6 +74,7 @@ class SmksWindowManager(MainWindowManager):
         from .editors.smks_bool_editor import SmksBoolEditor
         from .editors.smks_python_value_editor import SmksPythonValueEditor
         from .editors.select_editor import SelectEditor
+        from .editors.smks_label import SmksLabel
 
         super(SmksWindowManager, self).__init__(session, main_window, embed_mode)
         self._tbs = []
@@ -98,6 +99,7 @@ class SmksWindowManager(MainWindowManager):
         editor_factory().register_editor_type(SmksMultiChoiceEditor)
         editor_factory().register_editor_type(SmksBoolEditor)
         editor_factory().register_editor_type(SelectEditor)
+        editor_factory().register_editor_type(SmksLabel)
 
     def create_docked_view_dock(self, view, hidden=False, area=None):
         dock = super(SmksWindowManager, self).create_docked_view_dock(view, hidden, area)
@@ -125,8 +127,6 @@ class SmksWindowManager(MainWindowManager):
 
         self.progress_dialog.set_progress(id, int(progress))
         self.progress_dialog.set_label_text(id, msg)
-
-        QtWidgets.QApplication.instance().processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
 
     def message_box(self, msg, detail=None, progress=None, info_level=None, id="0", action_oids=None):
         action_oids = [] if action_oids is None else action_oids
@@ -176,9 +176,9 @@ class SmksWindowManager(MainWindowManager):
                 action.triggered.connect(functools.partial(target_view.flow_page.show_action_dialog, oid))
                 dialog.addAction(action)
                 dialog.update_buttons()
-
-        if self.progress_dialog and self.dialogs:
-            self.progress_dialog.move(self.progress_dialog.x(), self.main_window.y()+50)
+        #
+        # if self.progress_dialog and self.dialogs:
+        #     self.progress_dialog.move(self.progress_dialog.x(), self.main_window.y()+50)
 
         dialog.show()
         if self.main_window:

@@ -14,7 +14,7 @@ from smks_studio.flow.common.action.environment import (
 
 
 class CustomPluginEnvironment(PluginEnvironment):
-    plugin_root = flow.Param('T:/TOOLZ/SCRIPT/Maya/PLUGINS/')  # type: flow.values.Value
+    plugin_root = flow.Param('M:/fabLibrary/TD/Maya/PLUGINS/')  # type: flow.values.Value
     plugin_version = flow.Param('')  # type: flow.values.Value
     plugin_module = flow.Param('module.mll')  # type: flow.values.Value
 
@@ -100,7 +100,7 @@ class CustomPluginEnvironment(PluginEnvironment):
 
 
 class VrayEnvironment(PluginEnvironment):
-    vray_root = flow.Param('I:/bin/_OFFICIALVRAY')  # type: flow.values.Value
+    vray_root = flow.Param('')  # type: flow.values.Value
     local_vray_root = flow.Param('C:/software/_OFFICIALVRAY')  # type: flow.values.Value
     vray_version = CustomizableParam("43000")  # type: CustomizableValue
     custom_plugins_path = flow.Param('T:/TOOLZ/vray/custom_plugins')  # type: flow.values.Value
@@ -224,6 +224,13 @@ class ArnoldEnvironment(PluginEnvironment):
             )
 
         arnold_dir = self.get_arnold_dir(maya_version)
+
+        if not arnold_dir or not os.path.isdir(arnold_dir):
+            maya.utils.executeDeferred(
+                "import maya.cmds as cmds\n"
+                "cmds.confirmDialog(title='Confirm', icon='warning',"
+                "message='/!\\\\ Arnold is not available at {}/!\\\\')".format(arnold_dir)
+            )
 
         def get_arnold_path(arnold_filename):
             path = os.path.join(arnold_dir, arnold_filename)
@@ -434,7 +441,7 @@ class RenderManEnvironment(PluginEnvironment):
     """
 
     renderman_version = CustomizableParam('24.4')  # type: CustomizableValue
-    license_path = CustomizableParam(r"I:\bin\Renderman\pixar.license")
+    license_path = CustomizableParam(r"")
 
     # custom_plugins_path = flow.Param('T:/TOOLZ/vray/custom_plugins')
 
@@ -597,7 +604,7 @@ class VrayNextEnvironment(VrayEnvironment):
 
 
 class BCSEnvironment(PluginEnvironment):
-    bcs_root = flow.Param('T:/TOOLZ/SCRIPT/Maya/PLUGINS/DPK_BCS')
+    bcs_root = flow.Param('M:/fabLibrary/TD/Maya/PLUGINS/DPK_BCS')
     bcs_version = CustomizableParam('1.3.3')
 
     def _install_plugin(self, maya_version):
@@ -644,7 +651,7 @@ class BCSEnvironment(PluginEnvironment):
 
 
 class SOuPEnvironment(PluginEnvironment):
-    soup_root = CustomizableParam('T:/TOOLZ/SCRIPT/Maya/PLUGINS/SOuP')
+    soup_root = CustomizableParam('M:/fabLibrary/TD/Maya/PLUGINS/SOuP')
     soup_version = CustomizableParam("2016")
 
     def _install_plugin(self, maya_version):
@@ -737,8 +744,8 @@ class StickerFaceEnvironment(PluginEnvironment):
 
 class GolaemEnvironment(PluginEnvironment):
     golaem_version = CustomizableParam('7.3.11')
-    golaem_root = CustomizableParam('I:/bin/Golaem/')
-    license_server = CustomizableParam('4101@SUPAFARM01')
+    golaem_root = CustomizableParam("R:/third_party/Golaem/")
+    license_server = CustomizableParam('4101@win-srv01')
 
     def get_golaem_dir(self, maya_version):
         return os.path.join(self.golaem_root.get(), self.golaem_version.get(), "Maya%s" % maya_version)
@@ -794,9 +801,9 @@ class GolaemEnvironment(PluginEnvironment):
 
 
 class YetiEnvironment(PluginEnvironment):
-    yeti_root = CustomizableParam('I:/bin/Yeti')
+    yeti_root = CustomizableParam(r"R:\third_party\Yeti")
     yeti_version = CustomizableParam("2.0.25")
-    license_server = CustomizableParam('4101@SUPAFARM01')
+    license_server = CustomizableParam('4101@win-srv01')
 
     def _install_plugin(self, maya_version):
         import tempfile

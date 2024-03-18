@@ -99,7 +99,7 @@ class BurrowProject(SmksProject):
     with flow.group('Admin'):
         batches = flow.Child(Batches).ordered(100)  # type: Batches
         conversion_presets = flow.Child(ConversionPresets).ordered(100)  # type: ConversionPresets
-        settings = flow.Child(Settings).ui(label="Movie Settings").ordered(100) # type: Settings
+        settings = flow.Child(Settings).ui(label="Film Settings").ordered(100) # type: Settings
         admin = flow.Child(Admin) .ui(label="Project Administration").ordered(100) # type: Admin
 
     def __init__(self, parent, name):
@@ -162,10 +162,11 @@ class BurrowProject(SmksProject):
         if self._prod_tracker_attempt < 1 and auto_connect and not client.is_connected():
             try:
                 client.connect()
-            except Exception:
+            except Exception as e:
                 self._prod_tracker_attempt += 1
-                traceback.print_exc()
-                logging.getLogger('kabaret.smks_studio').error("Cannot connect Prod Tracker Client")
+                logging.getLogger('kabaret.smks_studio').error(
+                    "Cannot connect Prod Tracker Client", exc_info=e
+                )
             else:
                 statuses = self.admin.task_statuses
                 relations = statuses._mng.relations()

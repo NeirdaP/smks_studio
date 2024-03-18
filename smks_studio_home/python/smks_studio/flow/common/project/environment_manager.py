@@ -192,7 +192,7 @@ class EnvironmentManager(SmksObject):
 
     ICON = 'settings'
 
-    add_custom_environment = flow.Child(AddCustomEnvironment)
+    add_custom_environment = flow.Child(AddCustomEnvironment).ui(hidden=True)
     remove_custom_environment = flow.Child(RemoveCustomEnvironment).ui(hidden=True)
     environments = flow.Child(EnvironmentsMap).ui(expanded=True)
 

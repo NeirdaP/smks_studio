@@ -12,8 +12,8 @@ class HoudiniEnvironment(Environment):
     """
     _environments = flow.Parent(2)
 
-    DEFAULT_VERSION = "17.5.460"
-    DEFAULT_INSTALL_PATH = r"C:\software\SideEffectsSoftware\houdini\17.5.460"
+    DEFAULT_VERSION = "19.5.569"
+    DEFAULT_INSTALL_PATH = r"C:\software\SideEffectsSoftware\houdini\19.5.569"
 
     version = flow.Param("", value_type=Environment.version.related_type).watched()
     smks_core_path = CustomizableParam(None)

@@ -821,14 +821,18 @@ class KitsuClient(ProdTrackerClient):
         return task
 
     @handle_route_error
-    def post_task_comment(self, task, comment, status=None, attachments=[]):
+    def post_task_comment(self, task, comment, status=None, attachments=None):
+        if attachments is None:
+            attachments = []
         if not isinstance(task, dict):
             task = gazu.task.get_task(task)
         task_status = self.get_status_by_name(status) if status else None
         if not task_status:
             task_status = task['task_status_id']
         try:
-            gazu.task.add_comment(task, task_status, comment, self._current_user, attachments=attachments)
+            gazu.task.add_comment(
+                task, task_status, comment, self._current_user, attachments=attachments
+            )
         except Exception as e:
             import traceback
             self.logger.debug(traceback.format_exc())
