@@ -1450,10 +1450,13 @@ class MayaContext(SmksObject):
         # clean the scene from useless plugin
         for plugin in (cmds.unknownPlugin(q=True, l=True) or []):
             print(plugin, cmds.unknownPlugin(plugin, q=True, nodeTypes=True))
-            cmds.unknownPlugin(plugin, remove=True)
+            try:
+                cmds.unknownPlugin(plugin, remove=True)
+            except RuntimeError:
+                pass
 
-        for object in cmds.ls(type="unknown"):
-            print("Unknown Object", object, cmds.unknownNode(object, q=True, plugin=True))
+        for obj in cmds.ls(type="unknown"):
+            print("Unknown Object", obj, cmds.unknownNode(object, q=True, plugin=True))
 
         try:
             self._parent.on_maya_save()
