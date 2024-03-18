@@ -405,6 +405,20 @@
       "set_name": "",
       "mandatory": true,
       "initial_state": true
+    },
+    {
+      "name": "Asset Name in Prefix",
+      "tasks": ["Mod"],
+      "category": "Nomenclature",
+      "parent": "",
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.check_transform_prefix_fnc",
+        "fix":""
+      },
+      "description": "Check that every transform node starts with the name of the asset.",
+      "set_name": "",
+      "mandatory": true,
+      "initial_state": true
     }
   ],
   "category": [
