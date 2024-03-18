@@ -1456,7 +1456,7 @@ class MayaContext(SmksObject):
                 pass
 
         for obj in cmds.ls(type="unknown"):
-            print("Unknown Object", obj, cmds.unknownNode(object, q=True, plugin=True))
+            print("Unknown Object", obj, cmds.unknownNode(obj, q=True, plugin=True))
 
         try:
             self._parent.on_maya_save()
