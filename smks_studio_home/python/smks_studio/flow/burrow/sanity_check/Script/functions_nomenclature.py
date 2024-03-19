@@ -1,10 +1,8 @@
 from functools import wraps
-import pymel.core as pm
 from smks_studio.flow.burrow.sanity_check.Script.functions_output import get_set_output_content
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
 from smks_studio.flow.common.dcc_scripts.maya.utils import list_set_content
-from smks_studio.flow.common.dcc_scripts.maya.process.startup import _SESSION
 
 try:
     import maya.cmds as cmds
@@ -85,8 +83,7 @@ def check_transform_prefix_fnc(set_list):
     """
 
     def get_current_asset_type_and_name():
-        work = _SESSION.kabaret_context._mng.parent
-        task = work.get_task()
+        task = set_list.task
         asset = task.get_asset()
         asset_name = asset.name()
         asset_short_type = asset.ASSET_SHORT_TYPE

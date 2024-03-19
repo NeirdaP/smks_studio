@@ -4,10 +4,14 @@ Asset Module
 import getpass
 import logging
 import os
+import datetime
+import json
 
 from kabaret import flow
+from kabaret.app import resources
 
 from smks_kabaret import flow as smks_flow
+from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob
 from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection, indexed_relation
 from smks_kabaret.flow.user import UserType
 from smks_kabaret.utils import copy_child
@@ -208,6 +212,169 @@ class AssetMontage(Montage):
         return 1, 250
 
 
+class SanityCheckJob(MayaLocalJob):
+
+    asset = flow.Parent(2)
+
+    def __init__(self, name, parent):
+        super().__init__(name, parent)
+        self.sanity_checks_messages = {}
+
+    def run_job(self, worker):
+        worker.set_log_filename(self.get_log_filename())
+        worker.set_progress(1, 10, "Executing Mod Sanity Checks")
+        self.execute_mod_sanity_checks()
+        worker.set_progress(5, 10, "Executing Shading Sanity Checks")
+        # self.execute_shading_sanity_checks()
+        worker.set_progress(10, 10, "Done")
+        for sanity_check_name, value in self.sanity_checks_messages.items():
+            worker.log_debug(sanity_check_name)
+            items = value.get("items")
+            for item in items:
+                worker.log_debug(item)
+
+    def execute_mod_sanity_checks(self):
+        from smks_studio.flow.burrow.project.asset.mod import ModTask
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
+
+        logger = logging.getLogger("kabaret.smks_studio")
+        mod_task = self.asset.get_task_of_type(ModTask)
+        if not mod_task:
+            logger.error("No Modeling task found")
+            return
+        mod_work = mod_task.get_default_work()
+        if not mod_work:
+            logger.error("No Modeling work found")
+            return
+
+        maya_utils.open_scene(mod_work.get_direct_read_path())
+        self.execute_sanity_checks(mod_work, mod_task, ["Homonyms", "Asset Name in Prefix"])
+
+    def execute_shading_sanity_checks(self):
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
+        logger = logging.getLogger("kabaret.smks_studio")
+
+        shading_task = self.asset.get_task_of_type(MayaShadingTask)
+        if not shading_task:
+            logger.error("No Shading task found")
+            return
+
+        shading_work = self.asset.get_default_work()
+        if not shading_work:
+            logger.error("No Shading work found")
+            return
+
+        maya_utils.open_scene(shading_work.get_direct_read_path())
+        self.execute_sanity_checks(shading_work, shading_task, [""])
+
+    def execute_sanity_checks(self, work, task, sanity_check_names):
+        from smks_studio.flow.burrow.project.asset.mod import ModTask
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckModel, SetList
+
+        sanity_check_data = resources.get("json", "sanity_check")
+
+        sanity_check_model = SanityCheckModel(work=work, task=task)
+        set_list = SetList(work=work, task=task)
+        sanity_check_model.load(sanity_check_data)
+
+        for sanity_check_name in sanity_check_names:
+            sanity_check = sanity_check_model.get_a_sanity_check(sanity_check_name)
+            sanity_check.run_function(set_list)
+            sanity_check_result = sanity_check.result
+            found_items = sanity_check_result.found_items
+            if found_items:
+                item_names = ""
+                for item in found_items:
+                    item_names += item + "<br>"
+                message = (
+                    "These objects did not pass sanity check: <br>{}"
+                ).format(
+                    item_names
+                )
+
+                self.sanity_checks_messages[sanity_check_name] = {
+                    "task": task.TYPENAME,
+                    "message": message,
+                    "items": found_items
+                }
+
+    def get_log_filename(self, new_log=False):
+
+        if not new_log and self.log_filename.get():
+            return self.log_filename.get()
+
+        parent_path = self.asset.path()
+        # use leading '.' to avoid versioning
+        log_path = os.path.abspath(parent_path + "/.log_files/." + self.name() + ".log")
+        i = 0
+        while os.path.isfile(log_path):
+            # use leading '.' to avoid versioning
+            log_path = os.path.abspath(parent_path + "/.log_files/." + self.name() + "__%d.log" % i)
+            i = i + 1
+        self.log_filename.set(log_path)
+        return log_path
+
+    def final(self):
+        date = datetime.datetime.fromtimestamp(self.timestamp.get()).strftime('%Hh%M')
+
+        status_type = "error"
+        status_label = "<b><font color={}>ERROR</font></b>".format(color.ERROR_COLOR)
+
+        for sanity_check_name, value in self.sanity_checks_messages.items():
+            message = value.get("message")
+            task = value.get("task")
+            section_title_label = (
+                "<h3>"
+                "<font color={}>{}</font> "
+                "<font color = {}>{}</font>"
+                "</h3>"
+            ).format(
+                color.INFO_COLOR,
+                self.asset.name(),
+                color.WARNING_COLOR,
+                task
+            )
+
+            job_title_label = sanity_check_name
+            self.root().session().publish(job=json.dumps(dict(
+                user=getpass.getuser(),
+                type=status_type,
+                namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
+                section=section_title_label,
+                title=job_title_label,
+                status=status_label,
+                message=message,
+                date=date,
+                details="See {} for more information".format(self.get_log_filename()),
+                origin_pid=self.origin_pid.get()
+            )))
+
+        self._parent.touch()
+
+
+class SanityCheckJobs(SingleRunningJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return SanityCheckJob
+
+
+class SanityChecksBatchAssetAction(SmksAction):
+
+    ICON = "report"
+    asset = flow.Parent()
+
+    def run(self, button):
+
+        if button == self.CANCEL:
+            return
+
+        job = self.asset.sanity_check_jobs.create_job()
+        job.submit()
+
+
 class Asset(EntityWithMontage):
     """
     Asset Object
@@ -261,6 +428,9 @@ class Asset(EntityWithMontage):
     open_texturing = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Texturing")
     open_shading = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Shading")
     open_rig = smks_flow.SmksRelative(default_type=flow.Action).ui(hidden=True, label="Open Rig")
+
+    sanity_checks_batch = flow.Child(SanityChecksBatchAssetAction)
+    sanity_check_jobs = flow.Child(SanityCheckJobs)
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenAssetProdTracker)
@@ -894,6 +1064,19 @@ class AddAsset(AddTask):
         asset.change_pack(self.pack.get())
 
 
+class SanityChecksBatchAssetsAction(SmksAction):
+    ICON = "report"
+    assets = flow.Parent()
+
+    def run(self, button):
+
+        if button == self.CANCEL:
+            return
+
+        for asset in self.assets.mapped_items():
+            asset.sanity_check_jobs.create_job().submit()
+
+
 class Assets(Tasks):
     ICON = 'bank'
     TYPENAME = "Bank Production"
@@ -905,7 +1088,7 @@ class Assets(Tasks):
     add_task = flow.Child(AddAsset).ui(label="Add Asset")
     edit_settings = flow.Child(GoToSettings)
     sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(label="Synchronize From Prod Tracker")
-
+    sanity_check_batch = flow.Child(SanityChecksBatchAssetsAction)
     _prod_tracker_id = flow.Param()
 
     def columns(self):
