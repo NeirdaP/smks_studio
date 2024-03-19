@@ -485,7 +485,6 @@ class Deadline(Dispatcher):
         else:
             job_path = ["{} {}".format(self.root().project().name(), dept)]
         kabaret_args = json.dumps(self.root().session().cmds.Cluster.get_connection_info())
-
         i = 0
         render_count = len(render_node_names)
         render_images = dict()

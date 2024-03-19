@@ -6,9 +6,10 @@ reload(smks_studio.flow.common.dcc_scripts.maya.layout_gui)
 '''
 
 import os
-import math
 from functools import partial
 from kabaret.app import resources
+
+from qt_utils.casting_manager import CastingManagerWidget
 
 try:
     from qtpy import QtGui, QtWidgets
@@ -33,7 +34,6 @@ COGWHEEL_ICON = resources.get_icon(("icons.flow", "cogwheel"))
 CANCEL_ICON = resources.get_icon(("icons.flow", "cancel"))
 OK_ICON = resources.get_icon(("icons.flow", "ok"))
 HELP_ICON = resources.get_icon(("icons.flow", "question_mark"))
-ARROW_ICON = resources.get_icon(("icons.flow", "arrow"))
 MONTAGE_ICON = resources.get_icon(("icons.flow", "clapperboard"))
 
 LOCK_PIXMAP = resources.get_pixmap("icons.flow", "lock")
@@ -48,7 +48,6 @@ COGWHEEL_PIXMAP = resources.get_pixmap("icons.flow", "cogwheel")
 CANCEL_PIXMAP = resources.get_pixmap("icons.flow", "cancel")
 OK_PIXMAP = resources.get_pixmap("icons.flow", "ok")
 HELP_PIXMAP = resources.get_pixmap("icons.flow", "question_mark")
-ARROW_PIXMAP = resources.get_pixmap("icons.flow", "arrow")
 
 
 def visible_assets_in_cameras(maya, camera):
@@ -1997,212 +1996,6 @@ class CastingTree(QtWidgets.QTreeWidget):
             cmds.select(list(selected_contents))
 
 
-class CastingList(QtWidgets.QListWidget):
-
-    def __init__(self, parent=None):
-        super(CastingList, self).__init__(parent)
-        self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
-        self._item_context_menu_callback = None
-
-    def set_item_context_callback(self, callback):
-        self._item_context_menu_callback = callback
-
-    def contextMenuEvent(self, event):
-        pos = event.pos()
-        item_widget = self.itemAt(pos)
-        if item_widget and self._item_context_menu_callback:
-            self._item_context_menu_callback(item_widget)
-
-    def selectionChanged(self, selected, deselected):
-        super(CastingList, self).selectionChanged(selected, deselected)
-
-        try:
-            import maya.cmds as cmds
-            len(cmds.fileInfo(query=True))  # handle completion kit
-        except (ImportError, TypeError):
-            pass
-        else:
-            from ..utils import list_objects_in_namespace
-            selected_contents = []
-            for selected in self.selectedItems():
-                meshes = []
-                for mesh in cmds.ls(cmds.namespaceInfo(selected.text(), ls=True), visible=True):
-                    shape = cmds.listRelatives(mesh, shapes=True, fullPath=True)
-                    if shape:
-                        shape = shape[-1]
-                        shape_type = cmds.nodeType(shape) or ''
-                        try:
-                            if 'mesh' in (cmds.nodeType(shape) or ''):
-                                meshes.append(mesh)
-                            if 'gpu' in shape_type:
-                                meshes.append(mesh)
-                                meshes += cmds.listRelatives(mesh, p=True)
-                        except RuntimeError:
-                            pass
-                        else:
-                            if len(meshes) > 10:
-                                break
-                selected_contents += meshes
-            cmds.select(list(selected_contents))
-
-
-class CastingLists(QtWidgets.QWidget):
-
-    def __init__(self, layout_panel):
-        super(CastingLists, self).__init__(layout_panel)
-        self.setStyleSheet("QWidget {"
-                           "    background: rgb(30, 30, 50);"
-                           "    color: rgb(255, 255, 224);"
-                           "}"
-                           
-                           "QToolTip {"
-                           "   background-color: rgb(255, 255, 255"
-                           "   color: rgb(255, 255, 224);"
-                           "}"
-                           )
-        self._items = []
-        self._layout_panel = layout_panel
-
-        layout = QtWidgets.QHBoxLayout()
-        self.setLayout(layout)
-        self._uncasted_list = CastingList()
-        self._casted_list = CastingList()
-        self._add_button = QtWidgets.QPushButton()
-        self._add_button.setToolTip("Add to casting")
-        self._add_button.setIcon(ARROW_ICON)
-        self._remove_button = QtWidgets.QPushButton()
-        self._remove_button.setToolTip("Remove from casting")
-        t = QtGui.QTransform()
-        t.rotate(180)
-        _image = QtGui.QPixmap(ARROW_PIXMAP)
-        _transformed_image = _image.transformed(t)
-        self._remove_button.setIcon(_transformed_image)
-
-        buttons = QtWidgets.QWidget()
-        buttons.setStyleSheet("QAbstractButton {"
-                              "     background: rgb(50, 50, 80);"
-                              "}"
-                              "QAbstractButton::checked {"
-                              "     background: rgb(20, 20, 50);"
-                              )
-
-        buttons_layout = QtWidgets.QVBoxLayout()
-        buttons.setLayout(buttons_layout)
-
-        casted_group = QtWidgets.QGroupBox("Casted")
-        casted_group.setLayout(QtWidgets.QVBoxLayout())
-        casted_group.layout().addWidget(self._casted_list)
-
-        uncasted_group = QtWidgets.QGroupBox("Uncasted")
-        uncasted_group.setLayout(QtWidgets.QVBoxLayout())
-        uncasted_group.layout().addWidget(self._uncasted_list)
-
-        buttons_layout.addStretch()
-        buttons_layout.addWidget(self._add_button)
-        buttons_layout.addWidget(self._remove_button)
-        buttons_layout.addStretch()
-
-        layout.addWidget(uncasted_group, 40)
-        layout.addWidget(buttons, 10)
-        layout.addWidget(casted_group, 40)
-
-        self.configure_widgets()
-
-    def configure_widgets(self):
-        for list in (self._uncasted_list, self._casted_list):
-            list.setSortingEnabled(True)
-            list.setSelectionMode(list.ExtendedSelection)
-        self._add_button.clicked.connect(self.cast_selected)
-        self._remove_button.clicked.connect(self.uncast_selected)
-        # self._uncasted_list.customContextMenuRequested.connect(self._on_casting_tree_context_menu)
-
-    def cast_selected(self):
-        casted = dict()
-        for selected in self._uncasted_list.selectedItems():
-            self._uncasted_list.takeItem(self._uncasted_list.row(selected))
-            self._casted_list.addItem(selected)
-            casted[selected._namespace] = selected._casting_info
-        for shot in self._layout_panel.selected_shots:
-            shot.add_casting(casted)
-            shot.apply_edits()
-
-    def uncast_selected(self):
-        casted = dict()
-        for selected in self._casted_list.selectedItems():
-            self._casted_list.takeItem(self._casted_list.row(selected))
-            self._uncasted_list.addItem(selected)
-            casted[selected._namespace] = selected._casting_info
-        for shot in self._layout_panel.selected_shots:
-            shot.remove_casting(casted)
-            shot.apply_edits()
-
-    def apply_filter(self, filter):
-        filter = filter.lower()
-        if not filter:
-            for item in self._items:
-                item.setHidden(False)
-        else:
-            for item in self._items:
-                if filter in item.text().lower():
-                    item.setHidden(False)
-                else:
-                    item.setHidden(True)
-
-    def clear(self):
-        self._uncasted_list.clear()
-        self._casted_list.clear()
-
-    def set_casting(self, casting):
-        self._items = []
-
-        for namespace, info in casting.items():
-            item = QtWidgets.QListWidgetItem()
-            self._uncasted_list.addItem(item)
-            item.setText(namespace)
-            item._casting_info = info
-            item._namespace = namespace
-            self._items.append(item)
-
-    def enable(self):
-        self._add_button.setEnabled(True)
-        self._remove_button.setEnabled(True)
-
-    def disable(self):
-        self._add_button.setEnabled(False)
-        self._remove_button.setEnabled(False)
-
-    def update_casted(self, casting):
-        to_cast = []
-        to_uncast = []
-
-        count = self._casted_list.count()
-        row = 0
-        while row < count:
-            item = self._casted_list.item(row)
-            if item.text() not in casting:
-                item = self._casted_list.takeItem(row)
-                count -= 1
-                to_uncast.append(item)
-            else:
-                row += 1
-
-        count = self._uncasted_list.count()
-        row = 0
-        while row < count:
-            item = self._uncasted_list.item(row)
-            if item.text() in casting:
-                item = self._uncasted_list.takeItem(row)
-                count -= 1
-                to_cast.append(item)
-            else:
-                row += 1
-
-        for item in to_cast:
-            self._casted_list.addItem(item)
-        for item in to_uncast:
-            self._uncasted_list.addItem(item)
-
-
 class LayoutPanel(QtWidgets.QWidget):
 
     def __init__(self, parent, layout):
@@ -2245,19 +2038,16 @@ class LayoutPanel(QtWidgets.QWidget):
 
         self.title_lb = QtWidgets.QLabel(self)
 
-        self.filter_field = QtWidgets.QLineEdit(self)
-        self.filter_field.setPlaceholderText("Filter...")
-        self.filter_field.editingFinished.connect(self._filter_casting)
-        self.filter_field.setShortcutEnabled(QtGui.QKeySequence.Undo, False)
         self.help_btn = QtWidgets.QPushButton()
         self.help_btn.setIcon(HELP_ICON)
         self.help_btn.clicked.connect(self._open_help)
-        self.casting_tree = CastingLists(self)
+
+        self.casting_manager_widget = EditShotCastingManagerWidget(self)
+        self.casting_tree = self.casting_manager_widget.casting_lists
         self.casting_tree.disable()
 
         self.shot_line = ShotLine(self)
         self.shot_line.selection_changed.connect(self._on_shot_selection_changed)
-        # self.shot_line.selection_changed.connect(self.select_casted_items)
 
         self.undo_shortcut.activated.connect(self.shot_line.undo)
         self.redo_shortcut.activated.connect(self.shot_line.redo)
@@ -2275,10 +2065,10 @@ class LayoutPanel(QtWidgets.QWidget):
 
         layout = QtWidgets.QVBoxLayout()
         v_layout.addLayout(layout)
-        layout.addWidget(self.filter_field, 10)
 
-        layout.addWidget(self.casting_tree, 30)
+        layout.addWidget(self.casting_manager_widget)
         layout.addWidget(shot_line_ctrls, 10)
+
         layout.addWidget(self.shot_line, 20)
 
         scene_path = self.get_layout_scene()
@@ -2306,12 +2096,6 @@ class LayoutPanel(QtWidgets.QWidget):
             except:
                 pass
         return self._layout_scene
-
-    def _filter_casting(self):
-        self.apply_filter(self.filter_field.text())
-
-    def apply_filter(self, filter):
-        self.casting_tree.apply_filter(filter)
 
     def set_title(self, text):
         self.title_lb.setText(
@@ -2447,13 +2231,32 @@ class LayoutPanel(QtWidgets.QWidget):
         casting = set_assets_to_shot(self.layout_task, shot, objects)
         self._update_casting_display(casting.keys())
 
-
     def auto_casting(self):
         shots = sorted([(shot.shot_name, shot) for shot in self.shot_line.shots() if shot.is_selected()])
         if not shots:
             QtWidgets.QMessageBox.critical(self, "Error", "No selected shots !", QtWidgets.QMessageBox.Ok)
         for _, shot in shots:
             self._auto_casting_shot(shot)
+
+
+class EditShotCastingManagerWidget(CastingManagerWidget):
+    
+    def __init__(self, layout_panel):
+        super().__init__(None, None)
+        self._layout_panel = layout_panel
+
+    def cast(self, casted):
+        for shot in self._layout_panel.selected_shots:
+            shot.add_casting(casted)
+            shot.apply_edits()
+
+    def uncast(self, casted):
+        for shot in self._layout_panel.selected_shots:
+            shot.remove_casting(casted)
+            shot.apply_edits()
+
+    def init_casting(self):
+        return
 
 
 def create_panel(layout):

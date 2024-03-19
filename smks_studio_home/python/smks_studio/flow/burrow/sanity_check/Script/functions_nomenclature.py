@@ -1,9 +1,10 @@
 from functools import wraps
-
+import pymel.core as pm
 from smks_studio.flow.burrow.sanity_check.Script.functions_output import get_set_output_content
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
 from smks_studio.flow.common.dcc_scripts.maya import utils
+from smks_studio.flow.common.dcc_scripts.maya.process.startup import _SESSION
 
 try:
     import maya.cmds as cmds
@@ -139,6 +140,68 @@ def homonyms_fnc(set_list):
                 result.append(item)
         message = "List of objects with the same name {} :\n".format(set_output_name)
         return SanityCheckResult(State.BLOCKING, message, result)
+
+
+def check_transform_prefix_fnc(set_list):
+    """
+    Check that all transform nodes in scene are prefixed with asset name and type
+    param: set_list list[maya xform] Unusued, only for SC conformance
+    return: SanityCheckResult Blocking if prefixes missing else Valid
+    """
+
+    def get_current_asset_type_and_name():
+        work = _SESSION.kabaret_context._mng.parent
+        task = work.get_task()
+        asset = task.get_asset()
+        asset_name = asset.name()
+        asset_short_type = asset.ASSET_SHORT_TYPE
+        return asset_short_type, asset_name
+
+    def get_transform_nodes():
+        """
+        Use pymel to list and store all unique valid transform nodes
+        return: set(pymel.core.nodeTypes.Transform)
+        """
+        def is_valid(obj):
+            shapes = obj.getShapes()
+            if shapes:
+                for shape in shapes:
+                    if not isinstance(shape, pm.nt.Camera):
+                        return obj
+            else:
+                if not isinstance(obj, (pm.nt.Joint, pm.nt.Constraint)):
+                    return obj
+            
+        selection = set()
+        for transform_node in pm.ls(type='transform'):
+            if is_valid(transform_node):
+                selection.add(transform_node)
+            transform_node_children = pm.listRelatives(transform_node, children=True, type='transform')
+            for child in transform_node_children:
+                if is_valid(child):
+                    selection.add(child)
+        return selection
+
+    badly_prefixed_nodes = []
+    asset_type_prefix, asset_name_prefix = (result + "_" for result in get_current_asset_type_and_name())
+
+    for node in get_transform_nodes():
+        # Node name stripped of namespace
+        node_name = node.split(":")[-1]
+        
+        # Check asset type must be lowercase
+        if not node_name.startswith(asset_type_prefix.lower()):
+            badly_prefixed_nodes.append(node)
+        else:
+            node_name = node_name[len(asset_type_prefix):]
+            # Check asset name case sensitive
+            if not node_name.startswith(asset_name_prefix):
+                badly_prefixed_nodes.append(node)
+    
+    if badly_prefixed_nodes:
+        return SanityCheckResult(State.BLOCKING, f"The following node(s) doesn't start(s) with : '{asset_type_prefix.lower()}{asset_name_prefix}'", badly_prefixed_nodes)
+    else:
+        return SanityCheckResult(State.VALID, f"All transform nodes start with : '{asset_type_prefix.lower()}{asset_name_prefix}'", [])
 
 
 @decorator
