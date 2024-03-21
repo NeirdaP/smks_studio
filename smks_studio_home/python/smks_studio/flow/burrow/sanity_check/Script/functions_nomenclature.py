@@ -90,7 +90,7 @@ def textures_names(set_list):
                     result.add(source_texture)
 
     if result:
-        message = "These node have incorrect textures files paths"
+        message = "These nodes have incorrects textures files paths"
         state = State.BLOCKING
 
     return SanityCheckResult(state, message, list(result))
