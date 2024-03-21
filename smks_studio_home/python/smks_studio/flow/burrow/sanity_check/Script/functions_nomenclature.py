@@ -33,8 +33,7 @@ def check_textures_names(set_list):
     """
     Check if textures are correctly named after their shader
     """
-    from smks_studio.flow.common.dcc_scripts.maya.process.startup import _SESSION
-    work = _SESSION.kabaret_context._mng.parent
+    work = set_list.work
     task = work.get_task()
     asset = task.get_asset()
     prefix = "{}_{}".format(asset.ASSET_SHORT_TYPE.lower(), asset.name())
@@ -45,6 +44,8 @@ def check_textures_names(set_list):
     result = set()
     for shader_group in shaders_groups:
         surface_shaders = cmds.listConnections("{}.surfaceShader".format(shader_group))
+        if not surface_shaders:
+            continue
         for surface_shader in surface_shaders:
             surface_shader_elements = surface_shader.split("_")
             try:

@@ -232,13 +232,31 @@ class MultiSanityChecksJob(MayaLocalJob):
         total_steps = len(assets) + 1
 
         for i, asset in enumerate(self.project.assets.mapped_items()):
+            sanity_checks_results = {}
+            message = "Executing <font color={}>{}</font> sanity checks for asset <font color={}>{}</font>"
             worker.set_progress(
                 i+1,
                 total_steps,
-                "Executing sanity checks for asset <font color={}>{}</font>".format(color.INFO_COLOR, asset.name())
+                message.format(
+                    color.WARNING_COLOR,
+                    ModTask.TYPENAME,
+                    color.INFO_COLOR,
+                    asset.name()
+                )
             )
-            mod_result = asset.execute_mod_sanity_checks()
-            self.sanity_checks_results[asset.name()] = mod_result
+            sanity_checks_results.update(asset.execute_mod_sanity_checks())
+            worker.set_progress(
+                i + 1,
+                total_steps,
+                message.format(
+                    color.WARNING_COLOR,
+                    MayaShadingTask.TYPENAME,
+                    color.INFO_COLOR,
+                    asset.name()
+                )
+            )
+            sanity_checks_results.update(asset.execute_shading_sanity_checks())
+            self.sanity_checks_results[asset.name()] = sanity_checks_results
 
         sanity_checks_results_file = self.project.sanity_checks_results
         sanity_checks_results_file.add_to_versioning()
@@ -329,7 +347,7 @@ class SanityChecksJob(MayaLocalJob):
 
         self.sanity_checks_results.append(self.asset.execute_mod_sanity_checks())
         worker.set_progress(5, 10, "Executing Shading Sanity Checks")
-        # self.asset.execute_shading_sanity_checks()
+        self.sanity_checks_results.append(asset.execute_shading_sanity_checks())
         worker.set_progress(10, 10, "Done")
         for sanity_check_result in self.sanity_checks_results:
             for sanity_check_name, value in sanity_check_result.items():
@@ -791,25 +809,86 @@ class Asset(EntityWithMontage):
         import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
 
         logger = logging.getLogger("kabaret.smks_studio")
+        task_name = ModTask.TYPENAME
         sanity_check_names = ["Homonyms", "Asset Name in Prefix"]
         mod_task = self.get_task_of_type(ModTask)
-        sanity_checks_results = {}
         if not mod_task:
             message = "No Modeling task found"
             logger.error(message)
 
-            return
+            return Asset.generate_sanity_check_results(task_name, sanity_check_names, message, [])
         mod_work = mod_task.get_default_work()
         if not mod_work:
+            message = "No Modeling work found"
             logger.error("No Modeling work found")
-            return
+            return Asset.generate_sanity_check_results(task_name, sanity_check_names, message, [])
 
         try:
             maya_utils.open_scene(mod_work.get_direct_read_path())
         except RuntimeError as e:
-            return
+            return Asset.generate_sanity_check_results(task_name, sanity_check_names, e, [])
 
         return self.execute_sanity_checks(mod_work, mod_task, sanity_check_names)
+
+    def execute_shading_sanity_checks(self):
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
+        logger = logging.getLogger("kabaret.smks_studio")
+
+        sanity_check_names = ["Textures Names"]
+        task_name = MayaShadingTask.TYPENAME
+        shading_task = self.get_task_of_type(MayaShadingTask)
+        if not shading_task:
+            message = "No Shading task found"
+            logger.error(message)
+            return Asset.generate_sanity_check_results(task_name, sanity_check_names, message, [])
+
+        shading_work = shading_task.get_default_work()
+        if not shading_work:
+            message = "No Shading work found"
+            logger.error("No Shading work found")
+            return Asset.generate_sanity_check_results(task_name, sanity_check_names, message, [])
+        try:
+            maya_utils.open_scene(shading_work.get_direct_read_path())
+        except RuntimeError as e:
+            return Asset.generate_sanity_check_results(task_name, sanity_check_names, e, [])
+
+        return self.execute_sanity_checks(shading_work, shading_task, sanity_check_names)
+
+    @staticmethod
+    def execute_sanity_checks(work, task, sanity_check_names):
+        from smks_studio.flow.burrow.project.asset.mod import ModTask
+        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
+        from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckModel, SetList
+
+        sanity_checks_results = {}
+        sanity_check_data = resources.get("json", "sanity_check")
+        sanity_check_model = SanityCheckModel(work=work, task=task)
+        set_list = SetList(work=work, task=task)
+        sanity_check_model.load(sanity_check_data)
+
+        for sanity_check_name in sanity_check_names:
+            sanity_check = sanity_check_model.get_a_sanity_check(sanity_check_name)
+            sanity_check.run_function(set_list)
+            sanity_check_result = sanity_check.result
+            found_items = sanity_check_result.found_items
+            if found_items:
+                item_names = ""
+                for item in found_items:
+                    item_names += item + "<br>"
+                message = (
+                    "These objects did not pass sanity check: <br>{}"
+                ).format(
+                    item_names
+                )
+                sanity_checks_results.update(Asset.generate_sanity_check_results(
+                    task.TYPENAME,
+                    [sanity_check_name],
+                    message,
+                    found_items
+                ))
+
+        return sanity_checks_results
 
     @staticmethod
     def generate_sanity_check_results(task_name, sanity_check_names, message, items):
@@ -846,66 +925,6 @@ class Asset(EntityWithMontage):
                 "items": items
             }
         return sanity_check_results
-
-    def execute_shading_sanity_checks(self):
-        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
-        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
-        logger = logging.getLogger("kabaret.smks_studio")
-
-        sanity_check_names = []
-        task_name = MayaShadingTask.TYPENAME
-        shading_task = self.get_task_of_type(MayaShadingTask)
-        if not shading_task:
-            message = "No Shading task found"
-            logger.error(message)
-            return Asset.generate_sanity_check_results(task_name, sanity_check_names, message, [])
-
-        shading_work = shading_task.get_default_work()
-        if not shading_work:
-            message = "No Shading work found"
-            logger.error("No Shading work found")
-            return Asset.generate_sanity_check_results(task_name, sanity_check_names, message, [])
-        try:
-            maya_utils.open_scene(shading_work.get_direct_read_path())
-        except RuntimeError as e:
-            return Asset.generate_sanity_check_results(task_name, sanity_check_names, e, [])
-
-        return self.execute_sanity_checks(shading_work, shading_task, [""])
-
-    @staticmethod
-    def execute_sanity_checks(work, task, sanity_check_names):
-        from smks_studio.flow.burrow.project.asset.mod import ModTask
-        from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask
-        from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckModel, SetList
-
-        sanity_checks_results = {}
-        sanity_check_data = resources.get("json", "sanity_check")
-        sanity_check_model = SanityCheckModel(work=work, task=task)
-        set_list = SetList(work=work, task=task)
-        sanity_check_model.load(sanity_check_data)
-
-        for sanity_check_name in sanity_check_names:
-            sanity_check = sanity_check_model.get_a_sanity_check(sanity_check_name)
-            sanity_check.run_function(set_list)
-            sanity_check_result = sanity_check.result
-            found_items = sanity_check_result.found_items
-            if found_items:
-                item_names = ""
-                for item in found_items:
-                    item_names += item + "<br>"
-                message = (
-                    "These objects did not pass sanity check: <br>{}"
-                ).format(
-                    item_names
-                )
-                sanity_checks_results.update(Asset.generate_sanity_check_results(
-                    task.TYPENAME,
-                    [sanity_check_name],
-                    message,
-                    found_items
-                ))
-
-        return sanity_checks_results
 
 
 class LibraryTask(Asset):
