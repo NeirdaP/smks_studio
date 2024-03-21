@@ -62,7 +62,7 @@
       "category": "Nomenclature",
       "parent": "",
       "functions": {
-        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.textures_names",
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_nomenclature.check_textures_names",
         "fix":""
       },
       "description": "Check if textures are correctly named.",
