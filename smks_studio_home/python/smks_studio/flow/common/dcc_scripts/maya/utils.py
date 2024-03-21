@@ -2249,6 +2249,49 @@ def import_file(file_path, namespace='', preserve_references=True, parent=None, 
     return new_nodes
 
 
+def get_connected_nodes_recursively(
+        current_node,
+        node_type=None,
+        source=True,
+        destination=True,
+        node_list=None,
+        skip_node_list=None
+):
+    if node_list is None:
+        node_list = []
+    if skip_node_list is None:
+        skip_node_list = []
+
+    connected_nodes = cmds.listConnections(
+        current_node,
+        source=source,
+        destination=destination,
+        skipConversionNodes=True
+    )
+    if not connected_nodes:
+        return node_list
+
+    for node in connected_nodes:
+        if node in skip_node_list:
+            continue
+        if node_type:
+            if cmds.objectType(node) == node_type:
+                node_list.append(node)
+        else:
+            node_list.append(node)
+        skip_node_list.append(node)
+        node_list = get_connected_nodes_recursively(
+            node,
+            node_type,
+            source,
+            destination,
+            node_list,
+            skip_node_list
+        )
+
+    return node_list
+
+
 def handle_baked_assignations(messager):
     from smks_core.utils.maya.surfacing.shading import assign_from_baked_assignations
     assign_from_baked_assignations(None)
