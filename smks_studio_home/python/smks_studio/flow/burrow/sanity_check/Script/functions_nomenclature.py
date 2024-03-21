@@ -31,7 +31,7 @@ def decorator(function):
     return check_input
 
 
-def textures_names(set_list):
+def check_textures_names(set_list):
     """
     Check if textures are correctly named after their shader
     """
