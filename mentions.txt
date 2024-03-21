@@ -5,6 +5,7 @@ Artists:
 - dinosoftlabs
 - Warning icons created by Creatype
 - Kiranshastry
+- bqlqn
 
 Websites:
 - flaticon.com

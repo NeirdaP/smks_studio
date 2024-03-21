@@ -10,7 +10,7 @@ import functools
 from threading import Thread
 
 from smks_studio.utils.file import copy_folder, UPDATE_IF_EXISTS
-
+from smks_studio.flow.common.action.edit_action import TextEditorsAction
 try:
     from queue import Queue, Empty
 except ImportError:
@@ -1728,6 +1728,14 @@ class File(Versionable, FileMixin):
 
     def set_thumbnail(self, thumbnail_file):
         self._thumbnail_path.set(thumbnail_file)
+
+
+class TextFile(File):
+    ICON = "text_file"
+    edit = flow.Child(TextEditorsAction)
+
+    def path_extension(self):
+        return "txt"
 
 
 class CreateFolderAction(SmksAction):
