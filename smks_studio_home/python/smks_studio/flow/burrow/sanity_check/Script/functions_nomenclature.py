@@ -2,7 +2,7 @@ from functools import wraps
 from smks_studio.flow.burrow.sanity_check.Script.functions_output import get_set_output_content
 from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import *
 from smks_studio.flow.burrow.sanity_check.sanity_check_model import SanityCheckResult
-from smks_studio.flow.common.dcc_scripts.maya.utils import list_set_content
+from smks_studio.flow.common.dcc_scripts.maya import utils
 
 try:
     import maya.cmds as cmds
@@ -29,6 +29,71 @@ def decorator(function):
     return check_input
 
 
+def check_textures_names(set_list):
+    """
+    Check if textures are correctly named after their shader
+    """
+    from smks_studio.flow.common.dcc_scripts.maya.process.startup import _SESSION
+    work = _SESSION.kabaret_context._mng.parent
+    task = work.get_task()
+    asset = task.get_asset()
+    prefix = "{}_{}".format(asset.ASSET_SHORT_TYPE.lower(), asset.name())
+
+    shaders_groups = cmds.ls(type="shadingEngine")
+    message = "All textures are correctly named"
+    state = State.VALID
+    result = set()
+    for shader_group in shaders_groups:
+        surface_shaders = cmds.listConnections("{}.surfaceShader".format(shader_group))
+        for surface_shader in surface_shaders:
+            surface_shader_elements = surface_shader.split("_")
+            try:
+                lowered_type_surface_shader = "{}_{}".format(
+                    surface_shader_elements[0].lower(),
+                    "_".join(surface_shader_elements[1:])
+                )
+
+                if lowered_type_surface_shader.startswith(prefix):
+                    surface_shader_base_name = surface_shader[len(prefix)+1:].split("_")[0]
+
+                else:
+                    surface_shader_base_name = surface_shader.split("_")[0]
+
+            except IndexError:
+                result.add(surface_shader)
+                continue
+            assumed_texture_prefix = "{}_{}".format(prefix, surface_shader_base_name)
+            source_textures = utils.get_connected_nodes_recursively(
+                shader_group,
+                node_type="file",
+                source=True,
+                destination=False
+            )
+            for source_texture in source_textures:
+                texture_file_path = utils.cmds.getAttr("{}.fileTextureName".format(source_texture))
+                texture_base_name = texture_file_path.split("/")[-1]
+
+                texture_base_name_elements = texture_base_name.split("_")
+                lowered_type_texture_base_name = "{}_{}".format(
+                    texture_base_name_elements[0].lower(),
+                    "_".join(texture_base_name_elements[1:])
+                )
+                try:
+                    if (lowered_type_texture_base_name.startswith(assumed_texture_prefix)
+                            and lowered_type_texture_base_name[len(assumed_texture_prefix)] == "_"):
+                        continue
+                    else:
+                        result.add(source_texture)
+                except IndexError:
+                    result.add(source_texture)
+
+    if result:
+        message = "These nodes have incorrects textures files paths"
+        state = State.BLOCKING
+
+    return SanityCheckResult(state, message, list(result))
+
+
 def homonyms_fnc(set_list):
     """
     Check for identically named objects.
@@ -42,7 +107,7 @@ def homonyms_fnc(set_list):
             return output_content
         else:
             set_output_name = "in the set output '{}'".format(set_list.mandatory_sets[0])
-            children = list_set_content(set_list.mandatory_sets, True)
+            children = utils.list_set_content(set_list.mandatory_sets, True)
 
     # Create a dict of all transforms key: full path value: name
     all_transforms = dict()
