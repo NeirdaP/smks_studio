@@ -131,6 +131,10 @@ class PacketSizeValue(SettingValue):
     pass
 
 
+class ErrorLimitValue(SettingValue):
+    pass
+
+
 class PausedValue(SettingValue):
     DEFAULT_EDITOR = "bool"
 
@@ -454,6 +458,7 @@ class JobSettingsGroup(DispatcherSettingsGroup):
     pool = flow.Param(["ARNOLD"], PoolValue)
     priority = flow.Param(1, PriorityValue)
     packet_size = flow.Param(5, PacketSizeValue)
+    error_limit = flow.Param(40, ErrorLimitValue)
     paused = flow.Param(True, PausedValue).ui(editor="bool")
 
     def default_namespace(self):
@@ -464,6 +469,7 @@ class JobSettingsGroup(DispatcherSettingsGroup):
             (self.pool.name(), self.pool),
             (self.priority.name(), self.priority),
             (self.packet_size.name(), self.packet_size),
+            (self.error_limit.name(), self.error_limit),
             (self.paused.name(), self.paused)
         ])
 
@@ -477,11 +483,13 @@ class RenderJobSettingsGroup(JobSettingsGroup):
     )
 
     def parameters(self):
+        print('PARAMETERS')
         return dict([
             (self.pool.name(), self.pool),
             (self.priority.name(), self.priority),
             (self.packet_size.name(), self.packet_size),
             (self.paused.name(), self.paused),
+            (self.error_limit.name(), self.error_limit),
             (self.check_frames_job.name(), self.check_frames_job)
         ])
 
