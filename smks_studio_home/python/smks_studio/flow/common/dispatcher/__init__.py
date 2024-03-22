@@ -246,7 +246,7 @@ class Dispatcher(SmksObject):
             dept, project_tools_path,
             script_object, render_folders, version, render_node_names,
             first, last, step, image_extension,
-            environment, width, height, job_error_limit, color_space="",
+            environment, width, height, override_job_error_limit, job_error_limit, color_space="",
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True, all_in_one=False,
             job_folder_path=None, job_name_prefix="", job_name_suffix="",
             job_start_callback_oid="", job_end_callback_oid="",
@@ -278,6 +278,7 @@ class Dispatcher(SmksObject):
         :param job_path_method:
         :param job_end_callback_oid:
         :param job_start_callback_oid:
+        :param override_job_error_limit:
         :param job_error_limit:
         :return: list of jobs ids
         """
@@ -385,7 +386,7 @@ class Dispatcher(SmksObject):
     def submit_maya_render_job(
         self, renderer, dept, scene_object, render_folders, render_basename,
         version, cam_name, layers, frames, frame_rate, image_width, image_height,
-        file_format, environment, pools, priority, packet_size, paused, job_error_limit,
+        file_format, environment, pools, priority, packet_size, paused, override_job_error_limit, job_error_limit,
         job_folder_path=None, job_name_prefix="", job_name_suffix="",
         inherit_previous_render=False, job_start_callback_oid="", job_end_callback_oid=""
     ):
@@ -412,6 +413,7 @@ class Dispatcher(SmksObject):
         will be stored
         :param packet_size:
         :param paused:
+        :param override_job_error_limit:
         :param job_error_limit:
         :param job_name_prefix:
         :param job_name_suffix:

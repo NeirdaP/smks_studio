@@ -120,7 +120,7 @@ class Deadline(Dispatcher):
             self, plugin_name, job_name, source_file, destination_path, destination_oid,
             frames, pool, group, job_path, department, priority, packet_size, job_env,
             job_specific_params, job_start_callback_oid, job_end_callback_oid,
-            paused=True, comment="", job_error_limit=40
+            paused=True, comment="", override_job_error_limit=True, job_error_limit=40
     ):
         """
         To submit jobs with deadlinecommand, we can use some configuration files to describe the
@@ -179,7 +179,7 @@ class Deadline(Dispatcher):
             "ExtraInfoKeyValue0=smks_folder_oid={}\n".format(destination_oid),
             "ExtraInfoKeyValue1=output_folder={}\n".format(destination_path),
             "Comment={}\n".format(comment),
-            "OverrideJobFailureDetection=true\n",
+            "OverrideJobFailureDetection={}\n".format("true" if override_job_error_limit else "false"),
             "FailureDetectionJobErrors={}\n".format(job_error_limit)
         ]
 
@@ -437,7 +437,7 @@ class Deadline(Dispatcher):
         dept, project_tools_path,
         script_object, render_folders, version, render_node_names,
         first, last, step, image_extension,
-        environment, width, height, job_error_limit, color_space="",
+        environment, width, height, override_job_error_limit, job_error_limit, color_space="",
         pools='SUPA_ALL', priority=1, packet_size=5, paused=True, all_in_one=False,
         job_folder_path=None, job_name_prefix="", job_name_suffix="",
         job_start_callback_oid="", job_end_callback_oid=""
@@ -554,6 +554,7 @@ class Deadline(Dispatcher):
                 job_end_callback_oid,
                 paused,
                 comment=scene_version_entry[3],
+                override_job_error_limit=override_job_error_limit,
                 job_error_limit=job_error_limit
             )
             jobs.append(job)
@@ -588,6 +589,7 @@ class Deadline(Dispatcher):
                     job_end_callback_oid,
                     paused,
                     comment=scene_version_entry[3],
+                    override_job_error_limit=override_job_error_limit,
                     job_error_limit=job_error_limit
                 )
                 jobs.append(job)
@@ -683,7 +685,7 @@ class Deadline(Dispatcher):
     def submit_maya_render_job(
         self, renderer, dept, scene_object, render_folders, render_basename, version,
         cam_name, layers, frames, frame_rate, image_width, image_height,
-        file_format, environment, pools, priority, packet_size, paused, job_error_limit,
+        file_format, environment, pools, priority, packet_size, paused, override_job_error_limit, job_error_limit,
         job_folder_path=None, job_name_prefix="", job_name_suffix="",
         inherit_previous_render=False, job_start_callback_oid="", job_end_callback_oid=""
     ):
@@ -801,6 +803,7 @@ class Deadline(Dispatcher):
                 ),
                 job_start_callback_oid, job_end_callback_oid, paused,
                 comment=scene_version_entry[3],
+                override_job_error_limit=override_job_error_limit,
                 job_error_limit=job_error_limit
             )
             jobs.append(job)

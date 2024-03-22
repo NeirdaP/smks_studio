@@ -345,6 +345,7 @@ class CompDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
         priority = settings_dict['job.priority']
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
+        override_job_error_limit = settings_dict['job.override_error_limit']
         job_error_limit = settings_dict['job.error_limit']
 
         job_prefix = self.get_job_prefix()
@@ -362,6 +363,7 @@ class CompDispatcherGroup(dispatcher_submit.DispatcherSubmitGroup):
             job_name_prefix=job_prefix, job_name_suffix="",
             job_start_callback_oid=job_start_callback_oid,
             job_end_callback_oid=job_end_callback_oid,
+            override_job_error_limit=override_job_error_limit,
             job_error_limit=job_error_limit
         )
         self._task.inputs.touch()
