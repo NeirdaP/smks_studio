@@ -346,3 +346,6 @@ class MayaEnvironment(Environment):
                 self_plugin.copy(plugin)
             except Exception as e:
                 print("Copy", plugin, "failed:", e)
+
+    def get_version(self):
+        return self.version.get()

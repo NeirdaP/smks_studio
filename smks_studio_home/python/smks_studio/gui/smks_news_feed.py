@@ -52,7 +52,7 @@ class SmksNewsFeedActor(Actor):
 
     def on_session_connected(self):
         super(SmksNewsFeedActor, self).on_session_connected()
-        cluster = self.session().get_actor('Cluster')
+        cluster = self.session().get_actor('ClusterWithCredentials')
         db = cluster.get_db()
         cluster_name = cluster.get_cluster_name()
         self._news_list_value_store = RedisValueStore(db, cluster_name, self.NAMESPACE)

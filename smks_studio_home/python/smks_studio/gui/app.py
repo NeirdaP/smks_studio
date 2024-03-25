@@ -35,7 +35,8 @@ from kabaret.app.ui import gui
 
 
 from smks_kabaret.app.ui.gui.widgets.main_window import SmksWindowManager
-from smks_kabaret.flow.actors import SmksFlow, MessageHandlerActor
+from smks_kabaret.flow.actors import SmksFlow, MessageHandlerActor, JobHandlerActor
+from smks_kabaret.flow.cluster import ClusterWithCredentials
 
 from .style import SmksStyle
 from .toolbar import SmksSessionToolBar
@@ -382,6 +383,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
     def tick(self):
         super(SmksGuiSession, self).tick()
         self.main_window_manager.show_messages()
+        self.main_window_manager.show_finished_jobs()
 
     def watch_focus(self, old, new):
         from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
@@ -504,8 +506,10 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         except NameError:  # compatibility
             pass
         SmksFlow(self)
+        ClusterWithCredentials(self)
         SmksNewsFeed.Actor(self)
         MessageHandlerActor(self)
+        JobHandlerActor(self)
 
     def _on_cluster_connected(self):
         super(SmksGuiSession, self)._on_cluster_connected()

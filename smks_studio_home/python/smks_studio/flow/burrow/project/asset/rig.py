@@ -522,6 +522,11 @@ class MayaAnimActor(MayaActor):
         utils.freeze_vertices_transforms(objects)
         utils.apply_transforms(objects)
 
+        if main_source:
+            rig_root_grp = utils.cmds.ls("rig_root_grp")
+            if rig_root_grp:
+                utils.cmds.lockNode("rig_root_grp", lock=False)
+            self.retrieve_shader()
 
 class MayaGPUActor(MayaActor):
     """
