@@ -86,7 +86,7 @@ class CheckItem:
 
         :param bool state: The wanted checkbox state
         """
-        self.check_item_widget.checkbox_item.setDisabled(state)
+        self.check_item_widget.setDisabled(state)
 
 
 class CheckItemWidget(QtWidgets.QWidget):
@@ -166,13 +166,6 @@ class CheckItemWidget(QtWidgets.QWidget):
         :rtype: bool
         """
         return self.checkbox_item.isEnabled()
-
-    def set_disabled(self, state):
-        """Set the checkbox widget state.
-
-        :param bool state: The wanted checkbox state
-        """
-        self.checkbox_item.setDisabled(state)
 
     def set_check(self, check_state):
         """Set the checkbox widget check state.

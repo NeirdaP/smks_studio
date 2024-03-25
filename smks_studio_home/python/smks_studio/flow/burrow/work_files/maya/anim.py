@@ -1,6 +1,5 @@
 import logging
 import os
-
 from kabaret import flow
 from smks_kabaret.flow import indexed_relation, SmksRelative, SmksAction
 from smks_kabaret.utils import copy_child
@@ -422,6 +421,27 @@ class BaseMayaAnimWork(MayaWork):
 
     def on_maya_save(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
+    
+    def initialize(self, force=False, **kwargs):
+        from smks_studio.flow.burrow.project.asset import CameraAsset
+        from qt_utils.message_box import show_confirm_dialogue
+        from qtpy import QtWidgets
+        
+        camera_in_casting = False
+        for item in self._shot.casting.mapped_items():
+            if isinstance(item.casted.get(), CameraAsset):
+                camera_in_casting = True
+                break
+        if not camera_in_casting:
+            button = show_confirm_dialogue(
+                "No camera found in casting",
+                "Are you sure to continue?",
+                window_title="Initialize",
+                window_icon="build"
+            )
+            if not button or button == QtWidgets.QMessageBox.No:
+                return
+        super().initialize(force, **kwargs)
 
         for ref in utils.cmds.ls(rf=True):
             asset_input = self.get_input_from_ref(ref)
@@ -480,12 +500,9 @@ class BaseMayaAnimWork(MayaWork):
 
     def pre_build_work(self):
         self._task.inputs.update_from_casting()
-        if self._shot.get_settings().global_settings.use_one_cam_per_sequence.get():
-            cam = self.root().project().assets.get_default_cam()
-            input = self._task.inputs.add_input_from_asset(cam)
-            input.actor.set_actor_type(MayaAnimActor)
 
     def build(self, job, worker):
+
         super(BaseMayaAnimWork, self).build(job, worker)
         self.touch()
 
@@ -542,7 +559,6 @@ class BaseMayaAnimWork(MayaWork):
 
             self.file.dependencies.lock.set(True)
             self.post_configure_scene(worker, True)
-            logger.info('Update Ended')
 
     def get_casting_info(self, base_casting=None):
         return self._shot.get_casting_info(base_casting)
@@ -579,9 +595,6 @@ class BaseMayaAnimWork(MayaWork):
         ext = os.path.splitext(input_path)[1]
         namespace = input.namespace.get()
         enabled = input.enabled.get()
-        print("AAAAAAAAAAAA")
-        print(input)
-        print(enabled)
 
         handled = False
         reference = ''
@@ -767,7 +780,6 @@ class BaseMayaAnimWork(MayaWork):
             camera_parent = camera_parent[0]
 
         if not self._shot.is_sequence():  # If Anim Shot and not cam per shot
-            self.load_shot_sounds()
             sequence_cam = self._shot.get_settings().global_settings.use_one_cam_per_sequence.get()
             if not sequence_cam:
                 self.load_shot_camera(self._shot, camera_parent, worker.message)
@@ -835,11 +847,11 @@ class AnimPublishAction(PublishAll):
     """
     task = indexed_relation(flow.Param("", AnimTaskTypeChoice).ui(tooltip="Task to change the status"), 4)
 
-    def apply_status(self):
+    def apply_status(self, comment="", attachments=None):
         task_name = self.task.get()
         task_tracker = self._parent.get_task().task_tracker
         task_obj = task_tracker.get_tracked_task(task_name)
-        task_obj.set(self.status.get())
+        task_obj.publish_status(self.status.get(), comment=self.publish_message.get(), attachments=attachments)
 
 
 class MayaAnimWork(BaseMayaAnimWork):

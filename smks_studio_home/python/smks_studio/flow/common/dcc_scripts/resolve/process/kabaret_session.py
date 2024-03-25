@@ -3,6 +3,7 @@ import os
 
 from kabaret.app.session import KabaretSession
 from smks_kabaret.flow.actors import SmksFlow
+from smks_kabaret.flow.cluster import ClusterWithCredentials
 
 from ..utils import install_resolve_api
 
@@ -103,6 +104,7 @@ class SmksResolveSession(KabaretSession):
     def tick(self):
         super(SmksResolveSession, self).tick()
         self.main_window_manager.show_messages()
+        self.main_window_manager.show_finished_jobs()
 
     def _create_actors(self):
         '''
@@ -111,6 +113,7 @@ class SmksResolveSession(KabaretSession):
         replace default ones.
         '''
         SmksFlow(self)
+        ClusterWithCredentials(self)
 
     def log(self, context, *words):
         if 'cluster' in context.lower():
@@ -124,7 +127,7 @@ def install_kabaret_client():
     print('Installing Kabaret Embedded Session')
     logging.getLogger('kabaret.smks_studio.resolve').debug('Installing Kabaret Embedded Session')
     SESSION = SmksResolveSession(session_name="SmksResolve")
-    SESSION.cmds.Cluster.connect_from_env()
+    SESSION.cmds.Cluster.supa_connect_from_env()
 
     return SESSION
 
