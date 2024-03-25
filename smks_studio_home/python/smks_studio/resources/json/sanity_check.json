@@ -153,7 +153,7 @@
       "description": "Check for meshes that does not have UV mapping coordinates.",
       "set_name": "uvs_presence",
       "mandatory": true,
-      "initial_state": true
+      "initial_state": false
     },
     {
       "name": "UVs Cross UDIM",
@@ -167,7 +167,7 @@
       "description": "Check for objects with UV mapping coordinates that are not in UDIM bounds.",
       "set_name": "uvs_cross_udim",
       "mandatory": false,
-      "initial_state": true
+      "initial_state": false
     },
     {
       "name": "Overlapping UVs",

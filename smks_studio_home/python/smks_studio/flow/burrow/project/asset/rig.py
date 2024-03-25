@@ -517,12 +517,10 @@ class MayaAnimActor(MayaActor):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         main_source = self.main_source.get()
 
-        job.set_progress(0, 100, "Initialize")
-
-        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
-
         if main_source:
-            utils.import_file(main_source.get_direct_read_path())
+            rig_root_grp = utils.cmds.ls("rig_root_grp")
+            if rig_root_grp:
+                utils.cmds.lockNode("rig_root_grp", lock=False)
             self.retrieve_shader()
 
         super(MayaAnimActor, self).pre_configure_scene(job, worker)
