@@ -310,7 +310,8 @@ class Asset(EntityWithMontage):
             PropTask.TYPENAME: asset_types.prop.get(),
             MattePaintingTask.TYPENAME: asset_types.matte_painting.get(),
             CharTask.TYPENAME: asset_types.character.get(),
-                                   CameraAsset.TYPENAME: asset_types.camera.get()}
+            CameraAsset.TYPENAME: asset_types.camera.get(),
+            FXAssetTask.TYPENAME: asset_types.fx.get()}
 
         asset_type_name = self.TYPENAME
         prod_tracker_asset_type_name = prod_tracker_task_types[asset_type_name]
@@ -365,15 +366,15 @@ class Asset(EntityWithMontage):
 
     def get_bifrost_actor_set_name(self):
         from smks_studio.flow.burrow.project.asset.shading import MayaBifrostActor
-        return "{}{}".format(self.name(), MayaBifrostActor.SET_SUFFIX)
+        return MayaBifrostActor.SET_NAME
 
     def get_render_actor_set_name(self):
         from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor
-        return "{}{}".format(self.name(), MayaRenderActor.SET_SUFFIX)
+        return MayaRenderActor.SET_NAME
 
     def get_bake_output_set_name(self):
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
-        return "{}{}".format(self.name(), MayaAlembicBaked.SET_SUFFIX)
+        return MayaAlembicBaked.SET_NAME
 
     def get_mod_facial_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.mod import MayaModAlembicFacial
@@ -381,26 +382,30 @@ class Asset(EntityWithMontage):
 
     def get_gpu_controller_set_name(self):
         from smks_studio.flow.burrow.project.asset.rig import MayaGPUActor
-        return "{}{}".format(self.name(), MayaGPUActor.CONTROLLER_SET_SUFFIX)
+        return MayaGPUActor.CONTROLLER_SET_NAME
 
     def get_bksn_set_name(self):
-        return "{}_BKSN".format(self.name())
+        return "BKSN"
 
     def get_mod_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
-        return "{}{}".format(self.name(), MayaModAlembic.SET_SUFFIX)
+        return MayaModAlembic.SET_NAME
+
+    def get_mod_facial_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembicFacial
+        return MayaModAlembicFacial.SET_NAME
 
     def get_substance_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.mod import MayaSmoothedModFBX
-        return "{}{}".format(self.name(), MayaSmoothedModFBX.SET_SUFFIX)
+        return MayaSmoothedModFBX.SET_NAME
 
     def get_posing_output_set_name(self):
         from .shared import MayaPosingOutputAlembic
-        return "{}{}".format(self.name(), MayaPosingOutputAlembic.SET_SUFFIX)
+        return MayaPosingOutputAlembic.SET_NAME
 
     def get_additional_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic
-        return "{}{}".format(self.name(), MayaAdditionalOutputAlembic.SET_SUFFIX)
+        return MayaAdditionalOutputAlembic.SET_NAME
 
     def casting_modified(self, items, type):
         """
@@ -941,6 +946,7 @@ class Assets(Tasks):
             MattePaintingTask.TYPENAME: MattePaintingTask,
             CharTask.TYPENAME: CharTask,
             CameraAsset.TYPENAME: CameraAsset,
+            FXAssetTask.TYPENAME: FXAssetTask
         }
 
     def get_default_cam(self, create=True):
