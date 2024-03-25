@@ -113,15 +113,12 @@ class MayaRigWork(MayaWork):
     def make_parent_object_from_actor_input(self, ipt):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         asset = ipt.asset.get()
-        group = ("rig_root_grp", "rig_compound_grp", asset.name())
+        group = ("rig_compound_grp", asset.name())
 
         return maya_utils.make_transforms("|".join(group))
 
     def make_parent_object_from_product_input(self, ipt):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        group = ("rig_root_grp", "msh_grp")
-        return maya_utils.make_transforms("|".join(group))
+        pass
 
     def mandatory_sets(self):
         """

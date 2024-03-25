@@ -310,7 +310,8 @@ class Asset(EntityWithMontage):
             PropTask.TYPENAME: asset_types.prop.get(),
             MattePaintingTask.TYPENAME: asset_types.matte_painting.get(),
             CharTask.TYPENAME: asset_types.character.get(),
-                                   CameraAsset.TYPENAME: asset_types.camera.get()}
+            CameraAsset.TYPENAME: asset_types.camera.get(),
+            FXAssetTask.TYPENAME: asset_types.fx.get()}
 
         asset_type_name = self.TYPENAME
         prod_tracker_asset_type_name = prod_tracker_task_types[asset_type_name]
@@ -953,6 +954,7 @@ class Assets(Tasks):
             MattePaintingTask.TYPENAME: MattePaintingTask,
             CharTask.TYPENAME: CharTask,
             CameraAsset.TYPENAME: CameraAsset,
+            FXAssetTask.TYPENAME: FXAssetTask
         }
 
     def get_default_cam(self, create=True):

@@ -99,7 +99,7 @@ class BurrowProject(SmksProject):
     with flow.group('Admin'):
         batches = flow.Child(Batches).ordered(100)  # type: Batches
         conversion_presets = flow.Child(ConversionPresets).ordered(100)  # type: ConversionPresets
-        settings = flow.Child(Settings).ui(label="Movie Settings").ordered(100) # type: Settings
+        settings = flow.Child(Settings).ui(label="Film Settings").ordered(100) # type: Settings
         admin = flow.Child(Admin) .ui(label="Project Administration").ordered(100) # type: Admin
 
     def __init__(self, parent, name):

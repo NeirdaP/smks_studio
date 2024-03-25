@@ -205,6 +205,10 @@ class SplitJob(MayaLocalJob):
 
             worker.message("Casting of {}: {}".format(shot_name, shot_casting.keys()))
             for namespace in reference_namespaces:
+                if not namespace[0:-1].endswith('_id'):
+                    shot_references[namespace] = namespace + '_id1' in shot_casting
+                    continue
+
                 # Get the sequence camera if unique camera option activated otherwise get the shot camera
                 shot_references[namespace] = namespace in shot_casting or\
                                              shot_name in namespace or \
