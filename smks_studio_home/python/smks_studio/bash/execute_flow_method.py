@@ -44,11 +44,14 @@ if __name__ == '__main__':
 
         def _create_actors(self):
             from smks_kabaret.flow.actors import SmksFlow
+            from smks_kabaret.flow.cluster import ClusterWithCredentials
+
             SmksFlow(self)
+            ClusterWithCredentials(self)
 
 
     session = BashKabaretSession()
-    session.cmds.Cluster.connect_from_env()
+    session.cmds.Cluster.supa_connect_from_env()
 
     oid, method = oid.rsplit('/', 1)
 

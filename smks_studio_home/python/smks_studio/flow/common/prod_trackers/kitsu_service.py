@@ -11,6 +11,7 @@ from kabaret.app.session import KabaretSession
 from kabaret.flow.exceptions import MappedNameError, MissingRelationError
 
 from smks_kabaret.flow.actors import SmksFlow
+from smks_kabaret.flow.cluster import ClusterWithCredentials
 from smks_studio.flow.common.prod_trackers.exceptions import \
     TaskNotFoundError, AssetNotFoundError, ShotNotFoundError, SequenceNotFoundError
 
@@ -76,7 +77,7 @@ class KitsuService(KabaretSession):
     def connect_to_kitsu(self):
         args = self.parse_command_line_args(sys.argv[1:])
 
-        self.cmds.Cluster.connect(*args[1:6])
+        self.cmds.Cluster.smksconnect(*args[1:6])
 
         kitsu_url = "https://supamonks.cg-wire.com"
         gazu.set_host("{}/api".format(kitsu_url))
@@ -91,6 +92,7 @@ class KitsuService(KabaretSession):
 
     def _create_actors(self):
         SmksFlow(self)
+        ClusterWithCredentials(self)
 
     def log_user_from_event(self, event):
         person_id = event["person_id"]

@@ -8,6 +8,7 @@ import logging
 import os
 import sys
 import threading
+import redis
 import time
 
 from kabaret import flow
@@ -17,11 +18,13 @@ from kabaret.app.actors.flow.actor import ProjectRoot
 from kabaret.app.actors.flow.generic_home_flow import AbstractHomeRoot
 from kabaret.app.actors.flow.generic_home_flow import ProjectsMap, CreateProjectAction, \
     ProjectStatusChoiceValue
+from kabaret.app.actors.cluster import ClusterCmds
 from kabaret.app.actors.flow.utils import import_object
 from kabaret.flow import MemoryValueStore
 from kabaret.flow.object import Root
 from kabaret.flow_button_pages import button_home
 from kabaret.flow_button_pages.button_home import HomeSettings
+from kabaret.app.actors.cluster import Connect
 from six import text_type as unicode
 
 from .user import Users, User
@@ -912,6 +915,94 @@ class SettingsRoot(Root):
             ui['custom_page'] = SmksButtonHomePage.__module__ + '.' + SmksButtonHomePage.__name__
 
 
+@ClusterCmds.cmd
+class Supa_Connect_From_Env(Cmd):
+    '''
+    Will connect using the env var values.
+    '''
+
+    def _decode(self):
+        pass
+
+    def _execute(self):
+        actor = self.actor()
+        actor.log('Connecting From Env...')
+        try:
+            host = os.environ["KABARET_HOST"]
+            port = os.environ["KABARET_PORT"]
+            cluster_name = os.environ["KABARET_CLUSTER_NAME"]
+            db_index = os.environ["KABARET_DB"]
+            username = os.environ.get("KABARET_USERNAME")
+            password = os.environ.get("KABARET_PASS")
+
+        except (KeyError, ValueError) as err:
+            raise Exception(
+                'Could not auto_connect the session (env value error): %s' % (err,))
+        else:
+            actor.log(" => Env Connection: {} port: {}, index: {}, username: {}, password: {}".format(
+                host, port, db_index, username, password
+            ))
+
+        actor.host = host
+        actor.port = port
+        actor.db_index = db_index
+        actor.password = password
+
+        # NOTE: decode_responses is needed with python 3 who wont accept bytes as string.
+        actor.set_db(
+            redis.StrictRedis(
+                host=host,
+                port=port,
+                db=db_index,
+                username=username,
+                password=password,
+                decode_responses=True,
+            ),
+            cluster_name
+        )
+
+@ClusterCmds.cmd
+class SmksConnect(Connect):
+
+    def _decode(self, host, port, cluster_name, db_index, username=None, password=None):
+        super()._decode(host, port, cluster_name, db_index, password)
+        self.username = username
+
+    def _execute(self):
+        actor = self.actor()
+        actor.log('Connecting to %s port:%r, index:%r' %
+                  (self.host, self.port, self.db_index))
+
+        actor.host = self.host
+        actor.port = self.port
+        actor.db_index = self.db_index
+        actor.username = self.username or ""
+        actor.password = self.password or ""
+
+        # We add those to environment so that subprocesses' session can use connect_from_env():
+        os.environ.update(dict(
+            KABARET_HOST=self.host,
+            KABARET_PORT=self.port,
+            KABARET_CLUSTER_NAME=self.cluster_name,
+            KABARET_DB=self.db_index,
+            KABARET_USERNAME=self.username or "",
+            KABARET_PASS=self.password or "",
+        ))
+
+        # NOTE: decode_responses is needed with python 3 who wont accept bytes as string.
+        actor.set_db(
+            redis.StrictRedis(
+                host=self.host,
+                port=self.port,
+                db=self.db_index,
+                username=self.username,
+                password=self.password,
+                decode_responses=True,
+            ),
+            self.cluster_name
+        )
+
+
 class SmksFlow(Flow):
     """
     Override of Flow actor. This object is a controller which give essential information
@@ -1239,10 +1330,6 @@ class MessageHandlerActor(Actor):
                 return
 
         user = data['user']
-        try:
-            current_user = self.session().cmds.Flow.current_user()
-        except AttributeError:
-            current_user = None
 
         namespace = data.get('namespace')
         if namespace:
@@ -1261,27 +1348,6 @@ class MessageHandlerActor(Actor):
 
         elif data.get('type', 'info').startswith('warn'):
             log = logger.warning
-
-        # Sound
-        # TODO: should be a logging handler ?
-        run_sound = (
-            JobStatusSoundPlayer
-            and data.get('user') == current_user.get('name')
-            and "python" in sys.executable
-            and not self.get_is_sound_muted()
-        )
-        if run_sound:
-            media = JobStatusSoundPlayer(
-                parent=QCoreApplication.instance(), toolbar=self.session().tool_bar
-            )
-            if data.get('type', 'info').lower() == 'error':
-                media.play_error()
-
-            elif data.get('type', 'info').startswith('warn'):
-                media.play_warning()
-
-            elif 'DONE' in data.get('content'):
-                media.play_valid()
 
         for dst in user.split(';'):
             if current_user and ':' in dst:
@@ -1313,6 +1379,140 @@ class MessageHandlerActor(Actor):
         self.log('Subcribing to flow_touched messages.')
         self.touch_unsubscribe = self.session().channels_subscribe(
             message=self._on_message
+        )
+
+    def die(self):
+        if self.touch_unsubscribe is not None:
+            self.touch_unsubscribe()
+
+
+class JobHandlerActor(Actor):
+
+    """
+    Actor handling jobs
+    """
+    def __init__(self, session):
+
+        try:
+            from qtpy.QtCore import QCoreApplication
+            from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
+        except ImportError:
+            QCoreApplication = None
+            JobStatusSoundPlayer = None
+
+        super(JobHandlerActor, self).__init__(session)
+        self.touch_unsubscribe = None
+        self.logger = logging.getLogger('kabaret.smks_studio.messenger')
+        self.is_sound_muted = False
+        self.sound_volume = 25
+
+        # Initialize QMediaPlayer when kabaret starts, to avoid lag when first sound is played
+
+        if JobStatusSoundPlayer:
+            startup_sound = JobStatusSoundPlayer(
+                parent=QCoreApplication.instance()
+            )
+            startup_sound.initialize_sound()
+
+    def _create_cmds(self):
+        pass
+
+    def _on_job_finished(self, packet):
+        import json
+        import getpass
+        import re
+        try:
+            from qtpy.QtCore import QCoreApplication
+            from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
+        except ImportError:
+            QCoreApplication = None
+            JobStatusSoundPlayer = None
+        main_window = self.session().main_window_manager
+        data = json.loads(packet['data'])
+        if 'user' not in data:
+            self.logger.debug("Cannot handle data %r" % data)
+            return
+
+        origin_pid = data.get("origin_pid", 0)
+        if origin_pid and "python" not in sys.executable:
+            # handle message in DCC only if this is the original process
+            if origin_pid != os.getpid():  # or not pid_exists(origin_pid)
+                return
+
+        user = data['user']
+
+        namespace = data.get('namespace')
+        if namespace:
+            logger = logging.getLogger(namespace)
+        else:
+            logger = logging.getLogger('kabaret.smks_studio.messenger')
+
+        current_user = self.session().cmds.Flow.current_user()
+
+        # Logs
+        if data.get('type', 'info').lower() == 'error':
+            log = logger.critical
+
+        elif data.get('type', 'info').startswith('warn'):
+            log = logger.warning
+
+        # Sound
+        # TODO: should be a logging handler ?
+        # format user names as kabaret user names and windows user names have different formats
+        # when separating first name from last name, so we get get only letters and make them lower case
+        # to compare them
+
+        origin_user = re.sub("[\W_]+", "", data.get("user")).lower()
+        current_user = re.sub("[\W_]+", "", current_user.get("name")).lower()
+        run_sound = (
+            JobStatusSoundPlayer
+            and origin_user == current_user
+            and "python" in sys.executable
+            and not self.get_is_sound_muted()
+        )
+        if run_sound:
+            media = JobStatusSoundPlayer(
+                parent=QCoreApplication.instance(), toolbar=self.session().tool_bar
+            )
+            if data.get("type", "info").lower() == "error":
+                media.play_error()
+
+            elif data.get("type", "info").startswith("warn"):
+                media.play_warning()
+
+            elif "DONE" in data.get("message"):
+                media.play_valid()
+
+        for dst in user.split(';'):
+            if current_user and ':' in dst:
+                key, value = dst.split(':', 1)
+                if current_user.get(key) == value:
+                    main_window.display_job(data)
+            elif dst == '*' or getpass.getuser() == dst:
+                main_window.display_job(data)
+
+    def mute_sound(self):
+        self.is_sound_muted = True
+
+    def unmute_sound(self):
+        self.is_sound_muted = False
+
+    def get_is_sound_muted(self):
+        return self.is_sound_muted
+
+    def get_volume(self):
+        return self.sound_volume
+
+    def set_volume(self, volume):
+        self.sound_volume = volume
+
+    def set_mute_value(self, bool_value):
+        self.is_sound_muted = bool_value
+
+    def on_session_connected(self):
+        self.log('Subcribing to jobs messages.')
+        self.touch_unsubscribe = self.session().channels_subscribe(
+            job=self._on_job_finished
         )
 
     def die(self):
