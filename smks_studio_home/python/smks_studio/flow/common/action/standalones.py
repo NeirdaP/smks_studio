@@ -22,7 +22,7 @@ from smks_studio.flow.common.action.after_effects import AfterEffectsEdit
 from smks_studio.flow.common.action.vrak import VrakEdit
 from smks_studio.flow.common.action.nuke import NukeEdit, NukeXEdit
 from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
-from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer
+from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, RVPlayer, MrViewer
 from smks_studio.flow.common.action.video import ConvertVideoAction
 from smks_studio.flow.common.file.image import ColorSpaceConvertAction, MakeTXAction, MakeTXUIAction, ConvertImageAction
 from smks_studio.utils.file import is_image
@@ -130,6 +130,19 @@ class OpenEmptyPDPlayer(PDPlayer):
     def _get_edited_path(self, button):
         return ''
 
+
+class OpenEmptyRV(RVPlayer):
+
+    def _get_command_args(self, button):
+        """Overridden to not use any filename"""
+        executable = self._get_executable(button)
+        return [executable]
+
+    def _get_edited_object(self):
+        return None
+
+    def _get_edited_path(self, button):
+        return ""
 
 class OpenMrViewer(MrViewer):
 

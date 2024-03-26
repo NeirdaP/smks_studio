@@ -98,9 +98,9 @@ class NukeEnvironment(Environment):
     td_tools_script_path = CustomizableParam()
     additionnal_python_path = CustomizableParam([])
     project_tools_path = flow.Computed()
-    license_server = flow.Param('4101@supafarm01.supamonks.lan')
-    neat_license_server = flow.Param('25053@supafarm01.supamonks.lan')
-    rsmb_license_server = flow.Param('supafarm01')
+    license_server = flow.Param("4101@win-srv01")
+    neat_license_server = flow.Param("25053@win-srv01")
+    rsmb_license_server = flow.Param("win-srv01")
     customs_servers = flow.Child(CustomLicenceServers)
     user_away_path = flow.Computed()
 
@@ -248,7 +248,7 @@ class MariEnvironments(EditorEnvironments):
 
 class MariEnvironment(Environment):
     DEFAULT_VERSION = "4.0v1"
-    license_server = flow.Param('4101@supafarm01')
+    license_server = flow.Param("4101@win-srv01")
 
     def __init__(self, parent, name):
         super(MariEnvironment, self).__init__(parent, name)

@@ -192,17 +192,15 @@ class CastingInputs(Inputs):
         input.asset.set(asset)
 
         if input_type is SetActorInput:
-            try:
-                set_actor = asset.get_task_of_type(SetDressTask).get_product_of_type(MayaSetActor)
-            except Exception:
+            set_actor = asset.get_task_of_type(SetDressTask, create=True).get_product_of_type(MayaSetActor)
+            if not set_actor:
                 raise RuntimeError("No MayaSetActor found for set '{}'".format(asset.name()))
-            else:
-                for actor in set_actor.actors.mapped_items():
-                    actor_ref_input = input.actors.add(actor.name(), AssetActorInput)
-                    actor_ref_input.namespace.set(actor.namespace.get())
-                    actor_ref_input.cast_id.set(actor.cast_id.get())
-                    actor_ref_input.asset.set(actor.asset.get())
-                    actor_ref_input.actor.set(actor.actor.get())
+            for actor in set_actor.actors.mapped_items():
+                actor_ref_input = input.actors.add(actor.name(), AssetActorInput)
+                actor_ref_input.namespace.set(actor.namespace.get())
+                actor_ref_input.cast_id.set(actor.cast_id.get())
+                actor_ref_input.asset.set(actor.asset.get())
+                actor_ref_input.actor.set(actor.actor.get())
         else:
             if not isinstance(asset, CharTask):
                 input.actor.set_actor_type(MayaGPUActor)
