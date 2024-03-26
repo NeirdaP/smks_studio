@@ -512,15 +512,17 @@ class MayaLayoutActor(MayaActor):
 class MayaAnimActor(MayaActor):
     TYPENAME = "ActorAnim"
 
-    def post_configure_scene(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_core.naming_conventions import DEFAULT_NAMING_CONVENTION
-        from smks_core.rigging.elements import RigElements
+    def pre_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        main_source = self.main_source.get()
 
-        super(MayaAnimActor, self).post_configure_scene(job, worker)
+        if main_source:
+            rig_root_grp = utils.cmds.ls("rig_root_grp")
+            if rig_root_grp:
+                utils.cmds.lockNode("rig_root_grp", lock=False)
+            self.retrieve_shader()
 
-        naming_convention = DEFAULT_NAMING_CONVENTION
-        core_name = naming_convention.get_first_controller_name()
+        super(MayaAnimActor, self).pre_configure_scene(job, worker)
         main_source = self.main_source.get()
 
         first_controller_name = naming_convention.get_name(core_name=core_name, item_type=RigElements.CONTROLLER,
@@ -579,32 +581,6 @@ class MayaGPUActor(MayaActor):
         if gpu_cache:
             self.main_source.set(gpu_cache)
             return
-
-    def post_configure_scene(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_core.naming_conventions import DEFAULT_NAMING_CONVENTION
-        from smks_core.rigging.elements import RigElements
-
-        naming_convention = DEFAULT_NAMING_CONVENTION
-        core_name = naming_convention.get_first_controller_name()
-
-        first_controller_name = naming_convention.get_name(core_name=core_name, item_type=RigElements.CONTROLLER,
-                                                           side=None, extra_part='')
-        try:
-            maya_utils.cmds.addAttr(
-                first_controller_name,
-                ln="version",
-                dataType="string",
-            )
-            maya_utils.cmds.setAttr(
-                "{}.version".format(first_controller_name),
-                self.file.compute_new_version(),
-                type="string",
-                lock=True
-            )
-
-        except Exception as e:
-            print("Add version attribute failed: {}".format(e))
 
     def process_actor_dimension(self, source_path, worker):
         import maya.cmds as cmds

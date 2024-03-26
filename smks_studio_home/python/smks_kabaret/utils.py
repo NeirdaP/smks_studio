@@ -214,7 +214,7 @@ class OnValidateOptions(flow.Object):
 def get_current_kabaret_environment():
     """
     When instancing a Kabaret session, some environment variables are set
-    to store connexion info (see kabaret.app.actors.cluster.Connect)
+    to store connexion info (see kabaret.app.actors.Cluster.smksconnect)
     This function return all variables set by Kabaret
     :return: dict of environments variables with their values
     :rtype: dict[str, str]

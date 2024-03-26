@@ -86,11 +86,6 @@ class BaseAnimTask(ShotProductTask):
     def allow_bab(self):
         return True
 
-    def on_validate(self, product):
-        super().on_validate(product)
-        if isinstance(product, MayaWork):
-            self.get_default_work().actors_json.build()
-
 
 class AnimTaskTracker(TaskTracker):
 

@@ -1117,17 +1117,18 @@ class KitsuClient(ProdTrackerClient):
             self.add_task_status(short_name)
 
     @handle_route_error
-    def set_task_status(self, task_id, status_short_name, comment=""):
+    def set_task_status(self, task_id, status_short_name, comment="", attachments=None):
         """
         Set a task's status and add a comment with the current user.
         :param task_id: ID of the task
         :param status_short_name: Status short name
         :param comment: comment to add to status change
+        :param attachments: List of attachments
         """
         status_dict = gazu.task.get_task_status_by_short_name(status_short_name)
         if not status_dict:
             raise InvalidIDError("Status {} not found in task {} in Kitsu".format(status_short_name, task_id))
-        gazu.task.add_comment(task_id, status_dict, comment, self._current_user)
+        gazu.task.add_comment(task_id, status_dict, comment, self._current_user, attachments)
 
     def set_shot_task_status(self, sequence_name, shot_name, task_name, status, comment=None):
         shot_id = self.find_shot_id(sequence_name, shot_name)

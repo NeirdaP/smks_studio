@@ -19,6 +19,7 @@ from smks_studio.flow.burrow.project.set import Set
 from smks_studio.flow.burrow.project.shot import Shot
 from smks_studio.flow.burrow.project.shot.film import Film
 from smks_studio.flow.burrow.project.shot.sequence import Sequence
+from smks_kabaret.flow.cluster import ClusterWithCredentials
 
 
 class KabaretUnitTestSession(KabaretSession):
@@ -27,6 +28,7 @@ class KabaretUnitTestSession(KabaretSession):
 
     def _create_actors(self):
         SmksFlow(self)
+        ClusterWithCredentials(self)
 
 
 def create_project(

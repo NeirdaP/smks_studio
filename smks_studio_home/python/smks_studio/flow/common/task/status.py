@@ -146,7 +146,7 @@ class TrackedTask(SmksChoiceValue):
 
         return self.choices_dict.get(self.get())
 
-    def send_task_status_to_prod_tracker(self, comment=""):
+    def send_task_status_to_prod_tracker(self, comment="", attachments=None):
         """
         Sends task status to prod tracker with the given status and comment
         If task does not exist, does nothing
@@ -156,15 +156,20 @@ class TrackedTask(SmksChoiceValue):
         task_id = self.get_prod_tracker_id()
 
         if not task_id:
-            logger.debug("Can't find task {} from prod tracker, skipping status send".format(
+            logger.debug("Prod tracker id of {} is not set, sending to prod tracker was skipped"
+                         "Consider reconnecting the task to prod tracker to fix this".format(
                 self.oid()))
             return
 
         try:
-            prod_tracker.set_task_status(task_id, self.get_status(), comment)
+            prod_tracker.set_task_status(task_id, self.get_status(), comment, attachments)
 
         except InvalidIDError:
-            logger.debug("Can't find task {} from prod tracker, skipping status send".format(self.oid()))
+            logger.debug("Can't find task id {} for status {} in prod tracker, "
+                         "sending to prod tracker was skipped. "
+                         "Consider reconnecting the task to prod tracker to fix this".format(
+                self.get_prod_tracker_id(), self.oid())
+            )
 
     def filter_statuses(self, statuses):
         """
@@ -174,15 +179,16 @@ class TrackedTask(SmksChoiceValue):
         """
         return statuses
 
-    def publish_status(self, status, comment=""):
+    def publish_status(self, status, comment="", attachments=None):
         """
         Set the smks status with given status
         If a prod tracker is connected, sends the status with the given comment
         :param status: str
         :param comment: str
+        :param attachments: list(str)
         """
         self.set(status)
-        self.send_task_status_to_prod_tracker(comment)
+        self.send_task_status_to_prod_tracker(comment, attachments)
 
     def set_prod_tracker_id(self, id):
         self._prod_tracker_id.set(id)

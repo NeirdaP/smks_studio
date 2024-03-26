@@ -16,7 +16,6 @@ from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClien
     CreateTexturePreviewAction
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.file.versioning import PublishAll
-from smks_studio.flow.burrow.project.asset.actors import ActorsJson
 
 class AnimSupaSave(MayaSupaSaveClientAction):
     """
@@ -410,7 +409,7 @@ class BaseMayaAnimWork(MayaWork):
         from smks_studio.flow.burrow.project.asset import CameraAsset
         from qt_utils.message_box import show_confirm_dialogue
         from qtpy import QtWidgets
-
+        
         camera_in_casting = False
         for item in self._shot.casting.mapped_items():
             if isinstance(item.casted.get(), CameraAsset):
@@ -426,8 +425,6 @@ class BaseMayaAnimWork(MayaWork):
             if not button or button == QtWidgets.QMessageBox.No:
                 return
         super().initialize(force, **kwargs)
-
-    actors_json = flow.Child(ActorsJson)
 
     def on_maya_load(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -452,20 +449,7 @@ class BaseMayaAnimWork(MayaWork):
         return settings
 
     def pre_build_work(self):
-        from smks_studio.flow.burrow.project.set.set_dress import SetActorInput
-
         self._task.inputs.update_from_casting()
-        for i in self.get_task().inputs.mapped_items():
-            if isinstance(i, AssetActorInput):
-                i.actor.set_actor_type(MayaAnimActor)
-            if isinstance(i, SetActorInput):
-                for j in i.actors.mapped_items():
-                    j.actor.set_actor_type(MayaAnimActor)
-
-        if self._shot.get_settings().global_settings.use_one_cam_per_sequence.get():
-            cam = self.root().project().assets.get_default_cam()
-            input = self._task.inputs.add_input_from_asset(cam)
-            input.actor.set_actor_type(MayaAnimActor)
 
     def build(self, job, worker):
 
@@ -829,11 +813,11 @@ class AnimPublishAction(PublishAll):
     """
     task = indexed_relation(flow.Param("", AnimTaskTypeChoice).ui(tooltip="Task to change the status"), 4)
 
-    def apply_status(self):
+    def apply_status(self, comment="", attachments=None):
         task_name = self.task.get()
         task_tracker = self._parent.get_task().task_tracker
         task_obj = task_tracker.get_tracked_task(task_name)
-        task_obj.set(self.status.get())
+        task_obj.publish_status(self.status.get(), comment=self.publish_message.get(), attachments=attachments)
 
 
 class MayaAnimWork(BaseMayaAnimWork):

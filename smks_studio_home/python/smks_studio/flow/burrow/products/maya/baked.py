@@ -111,21 +111,11 @@ class MayaAlembicBaked(MayaProduct):
 
         objects = self.get_objects_to_export()
         product_file = self.file.path()
-        attributes_list = self.get_attributes_to_export()
 
         if objects:
             generate_alembic.export_alembic(
-                product_file, objects_list=objects, attributes_list=attributes_list,
-                root=self.get_export_objects_as_root()
+                product_file, objects_list=objects, root=self.get_export_objects_as_root()
             )
-
-    def get_attributes_to_export(self):
-        """
-        Specify the attributes to export within the alembic
-
-        :rtype list[str]: all the attributes to export
-        """
-        return []
 
     def get_export_objects_as_root(self):
         """
@@ -143,7 +133,7 @@ class MayaAlembicBaked(MayaProduct):
         """
         return True
 
-    def get_objects_to_export(self, all_descendants=False):
+    def get_objects_to_export(self):
         """
         :return: list of objects to be exported
         :rtype: list()
