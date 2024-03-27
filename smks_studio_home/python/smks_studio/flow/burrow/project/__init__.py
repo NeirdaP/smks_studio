@@ -97,7 +97,7 @@ class BurrowProject(SmksProject):
     common_resources = flow.Child(CommonResources)  # type: CommonResources
 
     with flow.group('Admin'):
-        batches = flow.Child(Batches).ordered(100)  # type: Batches
+        batches = flow.Child(Batches).ui(hidden=True).ordered(100)  # type: Batches
         conversion_presets = flow.Child(ConversionPresets).ordered(100)  # type: ConversionPresets
         settings = flow.Child(Settings).ui(label="Film Settings").ordered(100) # type: Settings
         admin = flow.Child(Admin) .ui(label="Project Administration").ordered(100) # type: Admin
