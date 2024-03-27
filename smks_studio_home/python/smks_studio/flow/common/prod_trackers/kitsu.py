@@ -1129,6 +1129,8 @@ class KitsuClient(ProdTrackerClient):
         if not status_dict:
             raise InvalidIDError("Status {} not found in task {} in Kitsu".format(status_short_name, task_id))
 
+        if not attachments:
+            attachments = []
         gazu.task.add_comment(task_id, status_dict, comment, self._current_user, attachments=attachments)
 
     def set_shot_task_status(self, sequence_name, shot_name, task_name, status, comment=None):
