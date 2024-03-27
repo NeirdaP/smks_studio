@@ -1128,7 +1128,8 @@ class KitsuClient(ProdTrackerClient):
         status_dict = gazu.task.get_task_status_by_short_name(status_short_name)
         if not status_dict:
             raise InvalidIDError("Status {} not found in task {} in Kitsu".format(status_short_name, task_id))
-        gazu.task.add_comment(task_id, status_dict, comment, self._current_user, attachments)
+
+        gazu.task.add_comment(task_id, status_dict, comment, self._current_user, attachments=attachments)
 
     def set_shot_task_status(self, sequence_name, shot_name, task_name, status, comment=None):
         shot_id = self.find_shot_id(sequence_name, shot_name)
