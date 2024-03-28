@@ -523,6 +523,45 @@ class MayaAnimActor(MayaActor):
             self.retrieve_shader()
 
         super(MayaAnimActor, self).pre_configure_scene(job, worker)
+        main_source = self.main_source.get()
+
+        first_controller_name = naming_convention.get_name(core_name=core_name, item_type=RigElements.CONTROLLER,
+                                                           side=None, extra_part='')
+        # Add version attribute
+        try:
+            maya_utils.cmds.addAttr(
+                first_controller_name,
+                ln="version",
+                dataType="string",
+            )
+
+        except Exception as e:
+            print("Add version attribute failed: {}".format(e))
+
+        # Set version attribute
+        for controller in maya_utils.cmds.ls(first_controller_name, recursive=True):
+            try:
+                maya_utils.cmds.setAttr(
+                    "{}.version".format(controller),
+                    lock=False
+                )
+                maya_utils.cmds.setAttr(
+                    "{}.version".format(controller),
+                    self.file.compute_new_version(),
+                    type="string",
+                    lock=True
+                )
+            except Exception as e:
+                print("Set verstion attribute failed: {}".format(e))
+
+        if main_source:
+            # Unlock rig_root_grp
+            rig_root_grp = maya_utils.cmds.ls("rig_root_grp")
+            if rig_root_grp:
+                maya_utils.cmds.lockNode("rig_root_grp", lock=False)
+
+            # Retrieve shaders
+            self.retrieve_shader()
 
 
 class MayaGPUActor(MayaActor):

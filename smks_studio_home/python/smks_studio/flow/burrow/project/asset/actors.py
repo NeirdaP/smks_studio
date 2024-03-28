@@ -342,7 +342,7 @@ class MayaActor(MayaProduct):
 
     def reap_references(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetInput
         if not self.get_task().inputs.mapped_items():
             # In case work was injected
             utils.reap_references(rmv_namespace=True, messager=worker.message)
@@ -351,7 +351,7 @@ class MayaActor(MayaProduct):
             # Remove namespaces coming from this asset
 
             for ipt in self.get_task().inputs.mapped_items():
-                if isinstance(ipt, AssetActorInput):
+                if isinstance(ipt, AssetInput):
                     asset = ipt.asset.get()
                 else:
                     product = ipt.product.get()

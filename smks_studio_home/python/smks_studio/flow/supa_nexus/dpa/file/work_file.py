@@ -638,9 +638,10 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     def pre_build_work(self):
         """
         Called before running building job (subprocess)
-        :return:
+        Typical use is to update the inputs here
+        You can override this method if you need specific inputs for your work
         """
-        pass
+        self.get_task().inputs.update_from_casting()
 
     def initialize(self, force=False, **kwargs):
         """

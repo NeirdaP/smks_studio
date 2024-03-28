@@ -17,7 +17,6 @@ from smks_studio.flow.common.action.maya_client_actions import MayaSupaSaveClien
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from smks_studio.flow.common.file.versioning import PublishAll
 
-
 class AnimSupaSave(MayaSupaSaveClientAction):
     """
     We override supa save as we need to specify what status task to change as Anim has multiple task trackers
@@ -565,7 +564,7 @@ class BaseMayaAnimWork(MayaWork):
             return
 
         if isinstance(input, AssetActorInput):
-            parent = self.make_parent_object_from_actor_input(input)
+            parent = self.make_parent_object_from_asset_input(input)
 
             anim_input = input.actor.get_actor()
             try:
