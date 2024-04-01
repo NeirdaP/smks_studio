@@ -356,7 +356,7 @@ class MayaUSD(MayaProduct):
 
         worker.set_progress(30, 100, "Pre Configure")
         self.pre_configure_scene(job, worker)
-
+        
         self.export()
 
         worker.set_progress(90, 100, "Save")
@@ -394,12 +394,18 @@ class MayaUSD(MayaProduct):
         """
         return None
 
+    def pre_configure_scene(self, job, worker):
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
+        maya_utils.remove_all_namespaces()
+
 
 class MayaSmoothedUSD(MayaUSD):
 
     def pre_configure_scene(self, job, worker):
         import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
         from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
+        super().pre_configure_scene(job, worker)
+
         for obj in maya_utils.filter_objects(self.get_export_content(), all_descendants=True):
             try:
                 divisions = maya_utils.cmds.getAttr("{}.{}".format(obj, MayaModAlembic.SMOOTH_ATTR))
@@ -430,6 +436,7 @@ class MayaActor(MayaProduct):
         from third_party.smks_core.utils.maya.animation import remove_all_anim_curves
         super(MayaActor, self)._apply_open_hooks()
 
+        utils.remove_invalid_references()
         utils.remove_smooth_preview()
         if self.should_reap_references():
             self.reap_references(worker)
@@ -622,6 +629,9 @@ class MayaActor(MayaProduct):
             utils.cmds.delete(utils.list_set_content(
                 self._asset.get_posing_output_set_name())
             )
+
+        utils.reap_references()
+        utils.remove_all_namespaces()
         super(MayaActor, self).post_configure_scene(job, worker)
 
     def get_export_content(self):
