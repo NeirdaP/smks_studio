@@ -290,14 +290,31 @@ class RigTaskTracker(TaskTracker):
         return [rig]
 
 
+class GenerateRigAction(SmksAction):
+    ICON = "factory"
+    _task = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        work = self._task.get_default_work(create=True)
+        work.initialize(
+            force=True, do_publish=True, do_validate=True
+        )
+
+
 class RigTask(AssetProductTask):
     TYPENAME = 'Rig'
     TASK_SHORT_TYPE = "RIG"
     DEFAULT_ENV = "Anim"
     ICON = 'rig'
     task_tracker = indexed_relation(flow.Child(RigTaskTracker), 1)
-
     inputs = copy_child(AssetProductTask.inputs, RigInputs)
+
+    generate_rig_action = flow.Child(GenerateRigAction).ui(label="Generate Rig")
 
     def __init__(self, parent, name):
         super(RigTask, self).__init__(parent, name)
