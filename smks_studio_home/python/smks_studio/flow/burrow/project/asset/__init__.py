@@ -751,7 +751,7 @@ class SyncFromProdTracker(ProdTrackerAction):
 
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.prod_tracker')
-        self._running.set(getpass.getuser())
+        self._running.set(self.root().session().cmds.Flow.current_user()["account_name"])
 
         prod_tracker_assets = prod_tracker.get_assets()
 

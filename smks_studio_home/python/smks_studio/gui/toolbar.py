@@ -102,15 +102,6 @@ class SmksSessionToolBar(SessionToolBar):
         self.icon_lbl.setProperty("image", True)
         self.insertWidget(actions[0], self.icon_lbl)
         self.update_user_picture()
-        label = '<h3>%s</h3>' % getpass.getuser()
-        self.user_label.setText(label)
-
-        # Session information
-        label = '<h5>%s [%s]</h5>' % (
-            self.session.session_name(),
-            self.session.cmds.Cluster.get_cluster_name(),
-        )
-        self.session_id_label.setText(label)
 
         sep_action = self.insertSeparator(actions[4])
         for button in self.buttons:
@@ -131,6 +122,19 @@ class SmksSessionToolBar(SessionToolBar):
         if message_handler_actor and type(self.volume_slider) != QtWidgets.QSlider:
             message_handler_actor.set_volume(self.volume_slider.value())
             message_handler_actor.set_mute_value(self.mute_btn.is_sound_muted)
+
+    def update_user_label(self):
+        current_user = self.session.cmds.Flow.current_user()
+        user_name = current_user.get("full_name")
+        label = "<h3>{}</h3>".format(user_name)
+        self.user_label.setText(label)
+
+        # Session information
+        label = '<h5>%s [%s]</h5>' % (
+            self.session.session_name(),
+            self.session.cmds.Cluster.get_cluster_name(),
+        )
+        self.session_id_label.setText(label)
 
     def resizeEvent(self, event):
         size = event.size().height() * 0.8
@@ -229,7 +233,7 @@ class SmksSessionToolBar(SessionToolBar):
         self.load_settings_action.setText("Load Settings...")
         self.reset_settings_action.setText("Reset Settings")
 
-        if getpass.getuser() in ("firegreen", "steev", "abouchafra", "rbandet"):
+        if self.session.cmds.Flow.current_user()["account_name"] in ("raphael.bandet"):
             self.menu.addAction(self.show_color_dialog_action)
             self.menu.addAction(self.change_profile_action)
             self.menu.addAction(self.change_style_action)
@@ -454,7 +458,7 @@ class SmksSessionToolBar(SessionToolBar):
             return
         self.session.publish(message=json.dumps(dict(
             user=destination_line_edit.text(),
-            content="%s send:\n\n%s" % (getpass.getuser(), message_text.toPlainText())
+            content="%s send:\n\n%s" % (self.session.cmds.Flow.current_user()["account_name"], message_text.toPlainText())
         )))
 
     def open_launcher(self):

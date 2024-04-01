@@ -316,7 +316,7 @@ def install_kabaret_ui_client():
 
             self._end_callback_id = OpenMaya.MEventMessage.addEventCallback("quitApplication", self.maya_quit_callback)
 
-            current_user = getpass.getuser()
+            current_user = self.cmds.Flow.current_user()["account_name"]
             if current_user not in self.REMINDER_BLACK_LIST:
                 print("SAVE REMINDER ACTIVE")
                 self.call_save_reminder(0)
