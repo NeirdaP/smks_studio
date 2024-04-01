@@ -1938,7 +1938,7 @@ def get_all_references():
 
 def remove_invalid_references():
     """
-    Removes all references that point of a file that does not exist.
+    Removes all references that point on a file that does not exist.
     """
     messenger = print_message
     for ref in cmds.ls(type="reference"):
