@@ -284,41 +284,17 @@ class MayaModAlembic(MayaAlembicBaked):
     SET_SUFFIX = "_mod_output"
     SMOOTH_ATTR = "subdivision_level"
 
-    def get_objects_to_export(self, all_descendants=False):
+    def get_objects_to_export(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         bksn_set_name = self._asset.get_bksn_set_name()
         mod_output_set_name = self.get_export_set_name()
-        objects = maya_utils.list_set_content(bksn_set_name, all_descendants) + \
-                  maya_utils.list_set_content(mod_output_set_name, all_descendants)
+        objects = maya_utils.list_set_content(bksn_set_name) + \
+                  maya_utils.list_set_content(mod_output_set_name)
         return objects
 
     def get_export_set_name(self):
         return self.get_asset().get_mod_output_set_name()
-
-    def get_attributes_to_export(self):
-        return [self.SMOOTH_ATTR]
-    
-    def pre_configure_scene(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        super().pre_configure_scene(job, worker)
-
-        selection = self.get_objects_to_export(True)
-        maya_utils.cmds.select(selection, replace=True)
-
-        for node in selection:
-            if maya_utils.cmds.nodeType(node) == "mesh":
-                for attribute in self.get_attributes_to_export():
-                    attr_exists = maya_utils.cmds.attributeQuery(attribute, node=node, exists=True)
-                    smooth_attr = maya_utils.cmds.getAttr("{}.smoothLevel".format(node))
-                    if not maya_utils.cmds.getAttr("{}.displaySmoothMesh".format(node)):
-                        smooth_attr = 0
-
-                    if not attr_exists:
-                        maya_utils.cmds.addAttr(node, longName=attribute, defaultValue=smooth_attr)
-                        maya_utils.cmds.setAttr("{}.{}".format(node, attribute), channelBox=True)
-                    else:
-                        maya_utils.cmds.setAttr("{}.{}".format(node, attribute), smooth_attr, channelBox=True)
 
 
 class MayaSmoothedModFBX(MayaModAlembic):
@@ -469,26 +445,17 @@ class MayaModWork(MayaWork):
     def get_context_node(self):
         return self._maya_context
 
-    def pre_build_work(self):
-        # Add Mod output of asset that are in casting
-        for item in self.asset.casting.mapped_items():
-            # Skip if item is a variation, update_from_casting will handle it
-            if item.is_variation():
-                continue
-
-            asset = item.casted.get()
+    def pre_configure_scene(self, job, worker):
+        for casted in self.asset.casting.mapped_items():
+            asset = casted.casted.get()
             mod_output = asset.get_mod_output()
             if not mod_output:
-                logging.getLogger("kabaret.smks_studio").debug(
-                    "Asset '{}' has no mod output, skipping this asset".format(asset.name())
-                )
+                worker.warning("Asset '{}' has no mod output, skipping this asset".format(asset.name()))
                 continue
-            mod_output_input = self.get_task().inputs.add_input_from_product(mod_output, item.reference_id.get())
-            mod_output_input.namespace.set(item.reference_id.get())
+            mod_output_input = self.get_task().inputs.add_input_from_product(mod_output, casted.reference_id.get())
+            mod_output_input.namespace.set(casted.reference_id.get())
 
-        super().pre_build_work()
-
-    def make_parent_object_from_asset_input(self, ipt):
+    def make_parent_object_from_actor_input(self, ipt):
         import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
         asset = ipt.asset_from.get()
         group = ("modeling_compound_grp", asset.name())
