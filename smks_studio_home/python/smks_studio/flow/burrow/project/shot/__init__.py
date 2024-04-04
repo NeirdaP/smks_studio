@@ -1098,6 +1098,7 @@ class ShotsSettings(Settings):
 class ImportTimelineFile(SmksAction):
     _shots = flow.Parent()
 
+    ICON = "timeline"
     timeline_file = flow.Param("").ui(editor='path', mode='r', filters="*.otio; *.edl; *.xml")
     update_prod_tracker = flow.BoolParam(True)
 
@@ -2818,79 +2819,50 @@ class Shots(Tasks):
 
         from smks_studio.utils.time import frames_to_timecode
 
-        tl = otio.adapters.read_from_file(file)
+        timeline = otio.adapters.read_from_file(
+            filepath=file,
+            adapter_name="cmx_3600"
+        )
 
         prod_tracker = None
         if update_prod_tracker:
             prod_tracker = self.root().project().production_tracker_client()
 
-        seq_id = 0
-        seq_name = tl.name.lower()
-        if '_seq' not in seq_name.lower():
-            seq_name = os.path.basename(os.path.dirname(os.path.dirname(file)))
-            if '_seq' not in seq_name.lower():
-                return
-        seq_name = seq_name.upper()
-        film, seq_name = seq_name.split('_')[:2]
-        name = '%s_%s' % (film, seq_name)
-        try:
-            seq = self.get_mapped(name)
-        except flow.MappedNameError:
-            seq = self.add(name)
-
-        if update_prod_tracker:
-            duration = tl.duration()
-            timecode = frames_to_timecode(duration.value, duration.rate, milliseconds=False)
-            seq_id = prod_tracker.add_shot(film, seq_name,
-                                           tasks=["Shot Status", "Ingest S", "Reference S"],
-                                           frame_in=0, frame_out=duration.value,
-                                           duration="%02dmin %02ds %02df" % timecode[1:],
-                                           frames=duration.value)
-            seq.montage.last.set(duration.value)
-            seq._prod_tracker_id.set(seq_id)
-            # seq.update_from_prod_tracker()
+        seq = self._sequence
+        seq_id = seq.get_prod_tracker_id()
+        seq_name = seq.name()
 
         shot_count = 0
-        for track in tl.video_tracks():
+        for track in timeline.video_tracks():
             for i, item in enumerate(track):
                 if isinstance(item, otio.schema.Clip):
-                    name = item.name.rsplit('.', 1)[0]
-                    names = name.split('_')
-                    act_name, seq_name = names[0], names[1]
-                    shot_name = ''
-
-                    if len(names) >= 3:
-                        seq_name = '%s_%s' % (act_name, seq_name)
-                        shot_name = '_'.join(names[2:])
-
+                    shot_name = item.name.split(".")[0]
+                    if not shot_name:
+                        continue
                     try:
-                        shot = self.get_mapped(name)
+                        shot = self.get_mapped(shot_name)
                     except flow.MappedNameError:
-                        shot = self.add(name)
+                        shot = self.add(shot_name)
 
-                    range = tl.range_of_child(item)
-                    range = (range.start_time.value, range.end_time_inclusive().value)
-                    shot.montage.first.set(range[0])
-                    shot.montage.last.set(range[1])
+                    shot_time_range = timeline.range_of_child(item)
+                    shot_range = (shot_time_range.start_time.value, shot_time_range.end_time_inclusive().value)
+                    shot.montage.first.set(shot_range[0])
+                    shot.montage.last.set(shot_range[1])
                     if prod_tracker:
-                        if not shot_name:
-                            shot_name = seq_name
-                            seq_name = act_name
                         duration = item.duration()
                         timecode = frames_to_timecode(duration.value, duration.rate, milliseconds=False)
                         data = dict(
-                            seq_in=range[0],
-                            seq_out=range[1],
-                            frame_in=range[0],
-                            frame_out=range[1],
+                            seq_in=shot_range[0],
+                            seq_out=shot_range[1],
+                            frame_in=shot_range[0],
+                            frame_out=shot_range[1],
                             shot_in=shot.montage.get_scene_range()[0],
                             shot_out=shot.montage.get_scene_range()[1],
                             duration="%02dmin %02ds %02df" % timecode[1:],
                             frames=duration.value
                         )
                         data["1-edit-order"] = i + 1
-                        shot._prod_tracker_id.set(prod_tracker.add_shot(seq_name, shot_name, **data))
-                        # shot.update_from_prod_tracker()
+                        shot.set_prod_tracker_id(prod_tracker.add_shot(seq_name, shot_name, **data))
                         shot.touch()
                         shot_count += 1
             if prod_tracker and seq_id:

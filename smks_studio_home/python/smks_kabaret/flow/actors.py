@@ -989,8 +989,6 @@ class SmksConnect(Connect):
             KABARET_USERNAME=self.username or "",
             KABARET_PASS=self.password or "",
         ))
-        print(type(self.username))
-        print(self.password)
         # NOTE: decode_responses is needed with python 3 who wont accept bytes as string.
         actor.set_db(
             redis.StrictRedis(
