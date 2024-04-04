@@ -245,7 +245,8 @@ def reference_edits_uvs_fnc(set_list):
     [result.append(path) for path in intermediate_result if path not in result]
 
     if len(result) > 0:
-        message = "The following reference{} have UVs edits :".format("s" if len(result) > 1 else "")
+        letter = "s" if len(result) > 1 else ""
+        message = "The following reference{} have UVs edits :".format(letter)
         return SanityCheckResult(State.WARNING, message, result)
     else:
         message = "No UVs edits have been found on references."

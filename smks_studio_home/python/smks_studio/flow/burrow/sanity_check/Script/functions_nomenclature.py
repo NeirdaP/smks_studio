@@ -263,9 +263,9 @@ def root_group_fnc(set_list):
                 if set_list.task_name == "Rig":
                     if len(roots) != 1:
                         message = "Root group '{}' is not the only root group.".format(
-                            root_group_name
-                        )
-                        return SanityCheckResult(State.WARNING, message, [])
+                                        root_group_name
+                                    )
+                        return SanityCheckResult(State.WARNING, message, roots)
                     else:
                         return SanityCheckResult(State.VALID, message, [])
                 else:
