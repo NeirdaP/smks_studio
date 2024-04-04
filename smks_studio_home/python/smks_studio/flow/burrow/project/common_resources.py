@@ -12,6 +12,7 @@ from smks_studio.flow.common.file.maya import MayaBinaryScene, MayaScene
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.substance import SubstanceCommonProject
 
+
 class TexturesLib(Folder):
     """
     Textures folders

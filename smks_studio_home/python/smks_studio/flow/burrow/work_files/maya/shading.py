@@ -101,7 +101,7 @@ class MayaShadingWork(MayaWork):
     @classmethod
     def get_main_output_set_name_from_asset(cls, asset_name):
         from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor
-        return "{}{}".format(asset_name, MayaRenderActor.SET_SUFFIX)
+        return "{}{}".format(asset_name, MayaRenderActor.SET_NAME)
 
     def pre_build_work(self):
         self.add_inputs_from_asset(self._asset, self._asset.name())
