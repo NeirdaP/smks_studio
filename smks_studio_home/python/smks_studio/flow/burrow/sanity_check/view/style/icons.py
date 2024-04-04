@@ -16,7 +16,6 @@ class IconGUI:
     _expand_all = None
     _collapse_all = None
     _reset_all = None
-    _reset_initial_state = None
     _select_all = None
     _run_check = None
     _auto_fix = None
@@ -100,14 +99,6 @@ class IconGUI:
                                                   "reset_all")
 
         return cls._reset_all
-
-    @classmethod
-    def reset_initial_state(cls):
-        if not cls._reset_initial_state:
-            cls._reset_initial_state = resources.get_pixmap("icons.gui",
-                                                            "reset_initial_state")
-
-        return cls._reset_initial_state
 
     @classmethod
     def run_check(cls):

@@ -123,11 +123,11 @@ QPushButton:disabled {
     border: 2px solid #313334;
 }
 
-QPushButton#reset_button:hover, #reset_initial_state:hover {
+QPushButton#reset_button:hover {
     background-color: #DF5441;
     border: 2px solid #DF5441;
 }
-QPushButton#reset_button:pressed, #reset_initial_state:pressed {
+QPushButton#reset_button:pressed {
     background-color: #444444;
 }
 

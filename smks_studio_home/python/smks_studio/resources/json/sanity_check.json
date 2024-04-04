@@ -244,6 +244,20 @@
       "exclude_contexts": [{"project": "jobs", "tags": ["shopping"]}]
     },
     {
+      "name": "Rendering Meshes",
+      "tasks": ["Rig"],
+      "category": "Output",
+      "parent": "Homonyms",
+      "functions": {
+        "default":"smks_studio.flow.burrow.sanity_check.Script.functions_output.rendering_mesh_fnc",
+        "fix":""
+      },
+      "description": "Check for any rendering meshes that are not contained in the bake output set.\nRendering meshes are object of type 'mesh' that are intended for rendering, which the name contains the '_msh' suffix and, by extension, their shapes name contains the '_mshShape' suffix.",
+      "set_name": "rendering_meshes",
+      "mandatory": false,
+      "initial_state": true
+    },
+    {
       "name": "Geometry Meshes",
       "tasks": ["Rig"],
       "category": "Output",

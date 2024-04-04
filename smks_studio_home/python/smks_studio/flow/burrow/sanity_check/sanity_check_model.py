@@ -2,8 +2,7 @@ import json
 import logging
 
 from typing import Optional
-from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State, \
-    that_is_only_in_list1
+from smks_studio.flow.burrow.sanity_check.Script.mutual_ressources import State
 
 try:
     import maya.cmds as cmds
@@ -335,7 +334,7 @@ class SanityCheck:
 
             return
 
-        if len(self.result.found_items) > 0 and self.set_name != "":
+        if self.set_name != "":
             try:
                 set_list.add_a_set(self.set_name, self.result.found_items)
             except Exception as e:
@@ -350,7 +349,6 @@ class SanityCheck:
         self.launch_function("fix", self.result)
         set_list.remove_a_set(self.set_name)
         self.result = SanityCheckResult(State.FIX, self.name + " has been fixed!", [])
-        self.run_function(set_list)
 
     def reset_result(self):
         self.result = SanityCheckResult(State.INIT, "", [])
@@ -415,15 +413,8 @@ class SetList:
                 cmds.delete(name)
 
             self.create_root()
-            list_error = []
-            for item in elem_list:
-                attr = item + ".intermediateObject"
-                if pm.getAttr(attr):
-                    list_error.append(item)
-            list_to_save = that_is_only_in_list1(elem_list, list_error)
-            if len(list_to_save) > 0:
-                cmds.sets(list_to_save, name=name)
-                pm.sets(self.root_set_name, add=name)
+            neo_set = pm.sets(elem_list, name=name)
+            pm.sets(self.root_set_name, add=name)
 
             return True
         else:
