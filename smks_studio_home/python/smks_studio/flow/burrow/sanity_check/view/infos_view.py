@@ -174,7 +174,7 @@ class Link(QtWidgets.QLabel):
     def __init__(self, when_clicked, text, parent=None):
         super().__init__("", parent)
 
-        self.name = str(text)
+        self.name = text
         self._when_clicked = when_clicked
 
         self._build_ui()
