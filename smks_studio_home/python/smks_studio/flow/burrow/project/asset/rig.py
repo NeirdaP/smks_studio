@@ -769,11 +769,9 @@ class MayaGPUCacheActor(MayaActor):
         objects = utils.filter_set_content(self._asset.get_bake_output_set_name())
         objects = utils.ls(objects, visible=True)
 
-        utils.delete_others(objects)
-
         bake.export_gpu_cache(
             self.file.local_path(),
-            objects=utils.ls("|::*", transforms=True),
+            objects=objects,
             start=1, end=1, messager=worker.message
         )
 
