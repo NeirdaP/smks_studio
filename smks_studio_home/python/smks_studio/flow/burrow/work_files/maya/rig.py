@@ -102,10 +102,27 @@ class MayaRigWork(MayaWork):
 
         super(MayaRigWork, self).post_configure_scene(worker, is_update)
 
-        meshes = generate_alembic.list_all_msh()
-        if not is_update:
-            maya_utils.add_objects_to_set(meshes, self.asset.get_bake_output_set_name(),
-                                          worker.message)
+        if is_update:
+            return
+
+        if self.asset.has_variation():
+            set_content = []
+            for item in self.asset.casting.mapped_items():
+                if item.is_variation():
+                    set_content.extend(maya_utils.list_set_content(
+                        "{}:{}".format(
+                            item.reference_id.get(),
+                            item.casted.get().get_bake_output_set_name()
+                        )
+                    ),
+
+                    )
+
+        else:
+            set_content = generate_alembic.list_all_msh()
+
+        maya_utils.add_objects_to_set(set_content, self.asset.get_bake_output_set_name(),
+                                      worker.message)
 
     def make_parent_object_from_asset_input(self, ipt):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
