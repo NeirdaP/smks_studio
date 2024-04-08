@@ -128,6 +128,10 @@ class MayaShadingTask(AssetDispatcherTask):
     maya_camera_names = flow.Param([]).ui(editable=False).ui(hidden=True)
     maya_render_layers = flow.Param(dict()).ui(editable=False).ui(hidden=True)
 
+    @classmethod
+    def enabled_casting_actor_types(cls):
+        return [MayaRenderActor]
+
     def available_work_types(self):
         return [MayaShadingWork]
 
