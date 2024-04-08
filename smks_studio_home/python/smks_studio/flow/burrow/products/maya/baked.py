@@ -52,7 +52,7 @@ class MayaAlembicGPUCache(MayaProduct):
 
 class MayaAlembicBaked(MayaProduct):
     TYPENAME = "Bake"
-    SET_SUFFIX = "_bake_output"
+    SET_NAME = "bake_output"
     # Scale maya scene to transform dm into meter,
     # see https://www.fevrierdorian.com/blog/post/2020/05/16/La-ferme-de-rendu-seconde-partie-Les-jobs
     # also see https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
@@ -77,6 +77,7 @@ class MayaAlembicBaked(MayaProduct):
         except AttributeError:
             pass
         else:
+            bake_output = utils.find_backward_compatible_set(bake_output)
             meshes_group = utils.cmds.ls("msh_grp", l=True)
             if meshes_group and meshes_group[0] not in utils.list_set_content(bake_output):
                 utils.add_objects_to_set(meshes_group, bake_output)
@@ -125,7 +126,8 @@ class MayaAlembicBaked(MayaProduct):
         return True
 
     def get_export_set_name(self):
-        return self._asset.get_bksn_set_name()
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        return maya_utils.find_backward_compatible_set(self._asset.get_bake_output_set_name())
 
     def get_descendants(self):
         """
@@ -452,8 +454,16 @@ class MayaActorAnimBaked(MayaAnimBaked):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         namespace = self.namespace.get()
         asset = self.asset_from.get()
-        meshes = maya_utils.filter_set_content("{}:{}".format(namespace, asset.get_bksn_set_name())) + \
-                 maya_utils.filter_set_content("{}:{}".format(namespace, asset.get_bake_output_set_name()))
+        bksn_set_name = maya_utils.find_backward_compatible_set(
+            asset.get_bksn_set_name(),
+            namespace=namespace
+        )
+        bake_output_set_name = maya_utils.find_backward_compatible_set(
+            asset.get_bake_output_set_name(),
+            namespace=namespace
+        )
+        meshes = maya_utils.filter_set_content(bksn_set_name) + \
+                 maya_utils.filter_set_content(bake_output_set_name)
         return meshes
 
     def export(self):
