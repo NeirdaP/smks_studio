@@ -355,14 +355,15 @@ class MayaProxyActor(MayaActor):
 
 
 class MayaRenderActor(MayaActor):
-    SET_SUFFIX = "_render_actor"
+    SET_NAME = "render_actor"
     TYPENAME = "ActorRender"
 
     def get_environment_namespace(self):
         return "Lighting"
 
     def export_set_name(self):
-        return self.get_asset().get_render_actor_set_name()
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        return utils.find_backward_compatible_set(self.get_asset().get_render_actor_set_name())
 
     def change_textures_to_tx(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -397,9 +398,8 @@ class MayaRenderActor(MayaActor):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         super().build(job, worker)
 
-        self.get_asset().get_bifrost_actor_set_name()
-        bifrost_export_content = utils.list_set_content(
-            self.get_asset().get_bifrost_actor_set_name())
+        bifrost_actor_set_name = utils.find_backward_compatible_set(self.get_asset().get_bifrost_actor_set_name())
+        bifrost_export_content = utils.list_set_content(bifrost_actor_set_name)
         if not bifrost_export_content:
             return
         maya_bifrost_actor = self.get_task().get_product_of_type(MayaBifrostActor)
@@ -414,7 +414,7 @@ class MayaRenderActor(MayaActor):
 
 
 class MayaDisplayShader(MayaProduct):
-    SET_SUFFIX = "_display_shader"
+    SET_NAME = "display_shader"
     TYPENAME = "DisplayShader"
 
     def get_environment_namespace(self):
@@ -435,7 +435,7 @@ class MayaDisplayShader(MayaProduct):
 
         casting = self._asset.casting.mapped_items()
 
-        output_set = self.get_asset().get_render_actor_set_name()
+        output_set = utils.find_backward_compatible_set(self.get_asset().get_render_actor_set_name())
         maya_objects = utils.filter_set_content(output_set)
 
         # exclude casting obj from research
@@ -524,14 +524,15 @@ class MayaDisplayShader(MayaProduct):
         self.update_rig_actors()
 
 class MayaBifrostActor(MayaActor):
-    SET_SUFFIX = "_bifrost_output"
+    SET_NAME = "bifrost_output"
     TYPENAME = "ActorBifrost"
 
     def get_environment_namespace(self):
         return "Lighting"
 
     def export_set_name(self):
-        return self.get_asset().get_bifrost_actor_set_name()
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        return utils.find_backward_compatible_set(self.get_asset().get_bifrost_actor_set_name())
 
     def export_all_when_no_content(self):
         return False
