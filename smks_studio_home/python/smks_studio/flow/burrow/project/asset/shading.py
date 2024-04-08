@@ -24,6 +24,8 @@ from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
 from smks_studio.flow.burrow.work_files.blender.shading import BlenderShadingWork
 from smks_studio.flow.burrow.work_files.maya.shading import MayaShadingWork
 from smks_studio.flow.common.task.status import TaskTracker
+from smks_studio.flow.common.file.maya import AssFile
+from smks_studio.flow.supa_nexus.dpa.file.product import Product
 
 
 class ShadingBlenderProduct(BlenderProduct):
@@ -127,15 +129,24 @@ class MayaShadingTask(AssetDispatcherTask):
 
     def available_product_types(self):
         return [
-            MayaRenderActor, MayaBifrostActor, MayaDisplayShader, MayaShadingRenderProduct
+            MayaRenderActor,
+            MayaAssActor,
+            MayaProxyActor,
+            MayaBifrostActor,
+            MayaShadingRenderProduct,
+            MayaDisplayShader
         ]
 
     def on_validate(self, validated):
         super(MayaShadingTask, self).on_validate(validated)
         if isinstance(validated, MayaShadingWork):
             self.ensure_product_from_work(validated, MayaRenderActor)
+            self.ensure_product_from_work(validated, MayaAssActor)
             self.ensure_product_from_work(validated, MayaBifrostActor)
             self.ensure_product_from_work(validated, MayaDisplayShader)
+
+        if isinstance(validated, MayaAssActor):
+            self.ensure_product_from_work(validated, MayaProxyActor)
 
 
 class BlenderShadingTask(AssetDispatcherTask):
@@ -225,6 +236,122 @@ class BlenderShadingTask(AssetDispatcherTask):
         output_file = job.attributeGetString("BLENDEROUTPUTFILE")
         basename = os.path.splitext(output_file)[0]
         return basename
+
+
+class MayaAssActor(MayaActor):
+    TYPENAME = "Maya Ass Actor"
+
+    @classmethod
+    def type_name(cls):
+        return "Maya Ass Actor"
+
+    def get_environment_namespace(self):
+        return "Lighting"
+
+    def _injection_provider(self, slot_name, default_type):
+        return AssFile
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils, arnold
+
+        self.file.add_to_versioning()
+        with open(self.file.path(), 'w'):
+            pass
+
+        source = self.main_source.get()
+        self.file.pull_empty()
+
+        worker.set_progress(0.5, 2, "Opening Scene")
+        utils.open_scene('', self.get_maya_settings(), worker.message)
+        utils.import_file(source.get_direct_read_path())
+
+        arnold.load_mtoa()
+
+        self.retrieve_shader()
+        self.pre_configure_scene(job, worker)
+        self.post_configure_scene(job, worker)
+        worker.set_progress(1, 2, "Exporting Ass")
+
+        objects = utils.filter_set_content(self._asset.get_bake_output_set_name())
+        objects = utils.ls(objects, visible=True)
+
+        utils.delete_others(objects)
+
+        arnold.export_ass_file(
+            self.file.local_path(),
+            objects=utils.ls("|::*", transforms=True)
+        )
+
+        self.file.push_to_remote(True)
+
+        worker.set_progress(2, 2, "Publishing Ass")
+        if job.do_publish.get():
+            try:
+                message = job.publish_message.get()
+            except AttributeError:
+                message = ""
+            if not message:
+                message = "Initialize Product From %s:%s" % (source, source.get_valid_versions())
+            self.file.do_publish(message, job.do_validate.get())
+            self.file.touch()
+
+        self.send_to_actorize_task()
+
+
+class MayaProxyActor(MayaActor):
+    """
+    Maya Actor which contains aiStandin node with an ass file loaded
+    """
+    TYPENAME = "ActorProxy"
+    products = flow.Parent()
+    asset = flow.Parent(4)
+
+    @classmethod
+    def type_name(cls):
+        return "Maya Proxy Actor"
+
+    def get_environment_namespace(self):
+        return "Lighting"
+
+    def pre_make_product(self):
+        ass_actor = self.products.get_product_of_type(MayaAssActor)
+        if ass_actor:
+            self.main_source.set(ass_actor)
+            return
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import arnold
+
+        super(MayaProduct, self).build(job, worker)
+        main_source = self.main_source.get()
+        source_path = main_source.get_direct_read_path()
+        self.file.trash_local()
+        export_path = self.file.path()
+
+        if not isinstance(main_source, Product):
+            raise RuntimeError("Expected a ass product as main source")
+
+        worker.set_progress(1, 5, "Init scene")
+
+        utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
+
+        arnold.load_mtoa()
+
+        worker.set_progress(2, 5, "Import Cache {}".format(main_source))
+        transform = arnold.import_ass_file(source_path, node_name="{}_proxy".format(self.asset.name()))
+
+        worker.set_progress(3, 5, "Make Hierarchy")
+        utils.cmds.group(n="shad_root_grp", em=True, w=True)
+        utils.cmds.parent(transform)
+
+        worker.set_progress(4, 5, "Cleanup")
+
+        self.post_configure_scene(job, worker)
+
+        worker.set_progress(5, 5, "Saving")
+        self.save_and_publish(worker, job)
+        self.send_to_actorize_task()
 
 
 class MayaRenderActor(MayaActor):
