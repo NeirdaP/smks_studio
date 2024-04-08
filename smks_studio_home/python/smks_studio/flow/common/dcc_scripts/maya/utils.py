@@ -2512,6 +2512,10 @@ def remove_smooth_preview():
         cmds.displaySmoothness(object, polygonObject=0)
 
 
+def remove_foster_parents():
+    cmds.delete(cmds.ls(type="fosterParent"))
+
+
 def make_transforms(transform_path):
     current = ""
     for part in transform_path.split('|'):
