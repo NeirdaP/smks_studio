@@ -28,6 +28,7 @@ class ActorProductChoice(flow.values.ChoiceValue):
         from ..set import Set
         from ..set.set_dress import SetDressTask
         from ..asset.rig import RigTask
+        from ..asset.shading import MayaShadingTask
 
         asset = self._input.asset.get()
         if not asset:
@@ -35,11 +36,13 @@ class ActorProductChoice(flow.values.ChoiceValue):
         if isinstance(asset, Set):
             task = asset.get_task_of_type(SetDressTask, create=True)
         else:
-            task = asset.get_task_of_type(RigTask, create=True)
+            if isinstance(self._task, MayaShadingTask):
+                task = asset.get_task_of_type(MayaShadingTask, create=True)
+            else:
+                task = asset.get_task_of_type(RigTask, create=True)
         available = set(output.type_name() for output in task.outputs.mapped_items())
         choices = [(type.type_name(), type) for type in self._task.enabled_casting_actor_types()]
         choices = [type for type in choices if type[0] in available]
-
         self._choices = dict(choices)
         if choices:
             value = super(ActorProductChoice, self).get()
@@ -56,6 +59,7 @@ class ActorProductChoice(flow.values.ChoiceValue):
 
     def get_actor(self, actor_type=None):
         from ..asset.rig import RigTask
+        from ..asset.shading import MayaShadingTask
         from ..set.set_dress import SetDressTask
         from ..set import Set
         if actor_type and actor_type in self._choices:
@@ -68,7 +72,10 @@ class ActorProductChoice(flow.values.ChoiceValue):
         if isinstance(asset, Set):
             task = asset.get_task_of_type(SetDressTask, create=True)
         else:
-            task = asset.get_task_of_type(RigTask, create=True)
+            if isinstance(self._task, MayaShadingTask):
+                task = asset.get_task_of_type(MayaShadingTask, create=True)
+            else:
+                task = asset.get_task_of_type(RigTask, create=True)
         return task.get_product_of_type(self._choices[value])
 
     def get_actor_type(self):
@@ -83,7 +90,6 @@ class ActorProductChoice(flow.values.ChoiceValue):
         """
         self.compute_choices()
         for name, existing_type in self._choices.items():
-            print(name, existing_type)
             if existing_type is actor_type:
                 self.set(name)
                 return
