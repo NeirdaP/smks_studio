@@ -57,7 +57,7 @@ class MayaLightingContext(MayaRenderContext):
     import_bifrost = flow.Child(ImportBifrostAction)
 
 
-class MayaPreLightingWork(MayaWork):
+class MayaConfoRenderWork(MayaWork):
     """
     This Work will be referenced in the Lighting work
     We use it to be able to reinitialize the lighting without losing the lighting artist's work
@@ -368,7 +368,7 @@ class MayaLightingRenderSubmitGroup(MayaRenderSubmitGroup):
         ]
 
 
-class MayaLightingWork(MayaPreLightingWork):
+class MayaLightingWork(MayaConfoRenderWork):
     _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
     _task = flow.Parent(2)
 
@@ -418,7 +418,7 @@ class MayaLightingWork(MayaPreLightingWork):
         if not pre_lighting_task:
             return
 
-        pre_lighting_work = pre_lighting_task.get_work_of_type(MayaPreLightingWork)
+        pre_lighting_work = pre_lighting_task.get_work_of_type(MayaConfoRenderWork)
         if not pre_lighting_work:
             return
 

@@ -24,7 +24,7 @@ from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttribut
 from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
 from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
 from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
-from smks_studio.flow.burrow.work_files.maya.lighting import MayaLightingWork, MayaPreLightingWork
+from smks_studio.flow.burrow.work_files.maya.lighting import MayaLightingWork, MayaConfoRenderWork
 from smks_studio.flow.common.task.input import CastingInputs
 from smks_studio.flow.common.task.status import TaskTracker
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
@@ -229,16 +229,16 @@ class ReinitRenderProductsAction(SmksAction):
 
 
 class MayaPreLightingTask(BaseLightingTask):
-    TASK_SHORT_TYPE = "PLT"
+    TASK_SHORT_TYPE = "CR"
 
-    TYPENAME = "PreLighting"
+    TYPENAME = "ConfoRender"
     ICON = "lighting"
 
     def available_work_types(self):
-        return [MayaPreLightingWork]
+        return [MayaConfoRenderWork]
 
     def get_default_work_type(self, for_basename=''):
-        return MayaPreLightingWork
+        return MayaConfoRenderWork
 
     def available_product_types(self):
         return []

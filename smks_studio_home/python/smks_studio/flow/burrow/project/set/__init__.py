@@ -86,7 +86,7 @@ class Set(EntityWithMontage):
         # Must define task_types as an attribute
         self.task_types = {
             "SetDress": SetDressTask,
-            "PreLighting": MayaPreLightingSetTask,
+            "ConfoRender": MayaPreLightingSetTask,
             "Lighting": self.root().project().settings.get_lighting_task_type(),
         }
 

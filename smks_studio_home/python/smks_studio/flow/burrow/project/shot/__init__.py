@@ -463,9 +463,9 @@ class Shot(EntityWithMontage):
             # "Confo_Layout": ConfoLayoutTask, Also the same for this one
             "Camera": CameraTask,
             "Animation": AnimTask,
-            "Confo_Anim": ConfoAnimTask,
+            "Confo Anim": ConfoAnimTask,
             "Groom": GroomShotTask,
-            "PreLighting": MayaPreLightingTask,
+            "ConfoRender": MayaPreLightingTask,
             "Lighting": lighting_task_type,
             "Compositing": CompTask,
             "Polish": PolishTask,
