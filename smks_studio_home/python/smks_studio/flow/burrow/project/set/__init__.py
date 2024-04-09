@@ -113,14 +113,14 @@ class Set(EntityWithMontage):
 
     def get_bake_output_set_name(self):
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
-        return "{}{}".format(self.name(), MayaAlembicBaked.SET_SUFFIX)
+        return MayaAlembicBaked.SET_NAME
 
     def get_gpu_controller_set_name(self):
         from smks_studio.flow.burrow.project.asset.rig import MayaGPUActor
-        return "{}{}".format(self.name(), MayaGPUActor.CONTROLLER_SET_SUFFIX)
+        return MayaGPUActor.CONTROLLER_SET_NAME
 
     def get_bksn_set_name(self):
-        return "{}_BKSN".format(self.name())
+        return "BKSN"
 
     def reset_tasks_types(self):
         for name in self.tasks.mapped_names():

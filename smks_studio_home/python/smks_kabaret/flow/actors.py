@@ -943,6 +943,7 @@ class Supa_Connect_From_Env(Cmd):
         actor.host = host
         actor.port = port
         actor.db_index = db_index
+        actor.username = username
         actor.password = password
 
         # NOTE: decode_responses is needed with python 3 who wont accept bytes as string.
@@ -963,7 +964,7 @@ class SmksConnect(Connect):
 
     def _decode(self, host, port, cluster_name, db_index, username=None, password=None):
         super()._decode(host, port, cluster_name, db_index, password)
-        self.username = username
+        self.username = username or ""
 
     def _execute(self):
         actor = self.actor()
@@ -985,7 +986,8 @@ class SmksConnect(Connect):
             KABARET_USERNAME=self.username or "",
             KABARET_PASS=self.password or "",
         ))
-
+        print(type(self.username))
+        print(self.password)
         # NOTE: decode_responses is needed with python 3 who wont accept bytes as string.
         actor.set_db(
             redis.StrictRedis(

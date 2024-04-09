@@ -73,3 +73,31 @@ def remove_drivers():
     Removes all drivers in scene
     """
     cmds.delete(cmds.ls(type="aiAOVDriver"))
+
+
+def export_ass_file(file_path, objects):
+    from arnold import ai_node_entry
+    cmds.select(objects, r=True)
+    cmds.arnoldExportAss(
+        f=file_path,
+        s=True,
+        boundingBox=True,
+        mask=ai_node_entry.AI_NODE_ALL,
+        lightLinks=1,
+        shadowLinks=1,
+        asciiAss=True,
+    )
+
+
+def import_ass_file(file_path, node_name):
+    node = cmds.createNode("aiStandIn", n=node_name + "Shape")
+    transform = cmds.listRelatives(node, parent=True)
+    if transform:
+        cmds.rename(transform[0], node_name)
+    cmds.setAttr("{}.dso".format(node), file_path, type="string")
+    cmds.setAttr("{}.mode".format(node), 6)
+    return transform
+
+
+def load_mtoa():
+    cmds.loadPlugin("mtoa.mll")

@@ -658,7 +658,6 @@ class SwitchGpuCacheChoiceValue(flow.values.ChoiceValue):
     CHOICES = {DEFAULT: "alembic",
                SHAD_RENDER: "shad_render"}
 
-
     def choices(self):
         return self.CHOICES.keys()
 
