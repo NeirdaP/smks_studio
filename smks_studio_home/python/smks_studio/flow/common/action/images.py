@@ -148,47 +148,6 @@ class RVPlayer(EditAction):
     def _get_edited_object(self):
         return self._item
 
-    def get_img_seqs_from_dir(self, path):
-        # Given a directory of images, parse out the image sequences and return as list
-        import re
-        if not os.path.isdir(path):
-            return
-        frame_ranges = {}
-        extensions = ["exr", "png", "jpg", "jpeg", "tiff", "tga", "hdr", "sgi", "dpx"]
-        
-        # Get all the files matching name.frame.ext
-        pattern = ".*\.([0-9]+)\.({0})$".format("|".join(extensions))    
-        frames = [f for f in os.listdir(path) if re.search(pattern, f)]
-        for frame in frames:
-            basename = ".".join(frame.split(".")[:-2])
-            # Add unique img sequences to dict
-            if basename not in frame_ranges:
-                frame_ranges[basename] = os.path.join(path, re.sub("\.([0-9]+)\.", ".#.", frame))
-        return frame_ranges.values()
-    
-    def _get_command_args(self, button):
-        '''
-        Override command args to get image sequences in 
-        '''
-        filename = os.path.normpath(self._get_edited_path(button))
-        if os.path.isdir(filename):
-            filenames = self.get_img_seqs_from_dir(filename)
-        else:
-            filenames = [filename]
-
-        executable = self._get_executable(button)
-        if not executable:
-            raise RuntimeError("Cannot find executable for %s" % self.name())        
-        if not os.path.exists(filename):
-            raise RuntimeError("The file/folder %r does not exist!"
-                               % filename)
-        if not filenames:
-            raise RuntimeError("Could not find any image sequences in the following folder: %r. \
-                               Check output products" % filename)
-        res = [executable]
-        res.extend(filenames)
-        return res
-
 
 class BABPDPlayer(PDPlayer):
 
@@ -400,6 +359,47 @@ class RVPlayerVersions(RVPlayer):
         if self.version.get_default_value() and self.version.get():
             return folder.get_version_path(version=self.version.get(), in_repo=True)
         return ''
+    
+    def get_img_seqs_from_dir(self, path):
+        # Given a directory of images, parse out the image sequences and return as list
+        import re
+        if not os.path.isdir(path):
+            return
+        frame_ranges = {}
+        extensions = ["exr", "png", "jpg", "jpeg", "tiff", "tga", "hdr", "sgi", "dpx"]
+        
+        # Get all the files matching name.frame.ext
+        pattern = ".*\.([0-9]+)\.({0})$".format("|".join(extensions))    
+        frames = [f for f in os.listdir(path) if re.search(pattern, f)]
+        for frame in frames:
+            basename = ".".join(frame.split(".")[:-2])
+            # Add unique img sequences to dict
+            if basename not in frame_ranges:
+                frame_ranges[basename] = os.path.join(path, re.sub("\.([0-9]+)\.", ".#.", frame))
+        return frame_ranges.values()
+    
+    def _get_command_args(self, button):
+        '''
+        Override command args to get image sequences in 
+        '''
+        filename = os.path.normpath(self._get_edited_path(button))
+        if os.path.isdir(filename):
+            filenames = self.get_img_seqs_from_dir(filename)
+        else:
+            filenames = [filename]
+
+        executable = self._get_executable(button)
+        if not executable:
+            raise RuntimeError("Cannot find executable for %s" % self.name())        
+        if not os.path.exists(filename):
+            raise RuntimeError("The file/folder %r does not exist!"
+                               % filename)
+        if not filenames:
+            raise RuntimeError("Could not find any image sequences in the following folder: %r. \
+                               Check output products" % filename)
+        res = [executable]
+        res.extend(filenames)
+        return res
 
 
 class MrViewer(EditAction):
