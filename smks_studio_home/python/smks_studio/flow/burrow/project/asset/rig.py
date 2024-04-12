@@ -573,7 +573,8 @@ class MayaAnimActor(MayaActor):
             # Unlock rig_root_grp
             rig_root_grp = maya_utils.cmds.ls("rig_root_grp")
             if rig_root_grp:
-                maya_utils.cmds.lockNode("rig_root_grp", lock=False)
+                for rig_root_grp in maya_utils.cmds.ls("rig_root_grp"):
+                    maya_utils.cmds.lockNode(rig_root_grp, lock=False)
 
             # Retrieve shaders
             self.retrieve_shader()
