@@ -233,15 +233,14 @@ class SmksSessionToolBar(SessionToolBar):
         self.load_settings_action.setText("Load Settings...")
         self.reset_settings_action.setText("Reset Settings")
 
-        if self.session.cmds.Flow.current_user()["account_name"] in ("raphael.bandet"):
-            self.menu.addAction(self.show_color_dialog_action)
-            self.menu.addAction(self.change_profile_action)
-            self.menu.addAction(self.change_style_action)
-            self.menu.addAction(self.change_css_action)
-            self.menu.addAction(self.change_font_action)
-            self.menu.addAction(self.save_settings_action)
-            self.menu.addAction(self.load_settings_action)
-            self.menu.addAction(self.reset_settings_action)
+        self.menu.addAction(self.show_color_dialog_action)
+        self.menu.addAction(self.change_profile_action)
+        self.menu.addAction(self.change_style_action)
+        self.menu.addAction(self.change_css_action)
+        self.menu.addAction(self.change_font_action)
+        self.menu.addAction(self.save_settings_action)
+        self.menu.addAction(self.load_settings_action)
+        self.menu.addAction(self.reset_settings_action)
 
         self.show_color_dialog_action.triggered.connect(self.show_color_dialog)
         self.change_profile_action.triggered.connect(self.change_profile)
