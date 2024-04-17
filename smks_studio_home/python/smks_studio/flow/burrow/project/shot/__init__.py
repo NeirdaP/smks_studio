@@ -3,6 +3,7 @@ Shot Module
 """
 import logging
 import os
+import re
 
 from kabaret import flow
 
@@ -22,6 +23,7 @@ from smks_studio.flow.common.action.video import ConversionPreset
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.settings.montage import Montage
+from smks_studio.flow.common.settings.timeline import ImportTimelineFileAction
 from smks_studio.flow.common.settings.project_settings import Settings
 from smks_studio.flow.common.task import OpenProdTracker, SetTaskStatusAction
 from smks_studio.flow.common.task import SetCancelledAction, SetDoneAction, SetTodoAction, SetInProgressAction
@@ -30,7 +32,7 @@ from smks_studio.flow.common.task import UpdateFromProdTracker, STATUS_DONE
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.common.task.tasks import CopyAssetsAction
 from smks_studio.flow.common.task.tasks import Tasks, AddTask, TaskTypes
-from smks_studio.flow.common.entity import Entity, EntityWithMontage
+from smks_studio.flow.common.entity import EntityWithMontage
 from smks_studio.flow.burrow.project.shot.groom import GroomShotTask
 
 from .anim import AnimTask
@@ -968,11 +970,30 @@ class Shot(EntityWithMontage):
                 return keyshot
 
     def connect_to_prod_tracker(self):
+        from smks_studio.utils.time import frames_to_timecode
         prod_tracker = self.root().project().production_tracker_client()
 
         film_name = self.get_film().name()
         sequence_name = self.get_sequence().name()
-        shot = prod_tracker.ensure_shot_exists(film_name, sequence_name, self.name())
+
+        # Add metadata
+        frame_count = self.montage.nb_frames.get()
+        start_frame = self.montage.first.get()
+        last_frame = self.montage.last.get()
+        frame_rate = self.get_settings().image.frame_rate.get()
+        timecode = frames_to_timecode(frame_count, frame_rate, milliseconds=False)
+        metadata = dict(
+            seq_in=start_frame,
+            seq_out=last_frame,
+            frame_in=start_frame,
+            frame_out=last_frame,
+            shot_in=self.montage.get_scene_range()[0],
+            shot_out=self.montage.get_scene_range()[1],
+            duration="%02dmin %02ds %02df" % timecode[1:],
+            fps=frame_rate
+        )
+
+        shot = prod_tracker.ensure_shot_exists(film_name, sequence_name, self.name(), **metadata)
         self.set_prod_tracker_id(shot["id"])
 
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
@@ -1093,23 +1114,6 @@ class ShotsSettings(Settings):
         # result_dict.update(self.lighting_render.as_dict())
         # result_dict.update(self.compo_render.as_dict())
         return result_dict
-
-
-class ImportTimelineFile(SmksAction):
-    _shots = flow.Parent()
-
-    ICON = "timeline"
-    timeline_file = flow.Param("").ui(editor='path', mode='r', filters="*.otio; *.edl; *.xml")
-    update_prod_tracker = flow.BoolParam(True)
-
-    DEFAULT_MESSAGE = "Reset settings with new timeline file (*.otio, *.edl, *.xml)"
-    OK = "Import"
-
-    def run(self, button):
-        if button is self.CANCEL:
-            return
-
-        self._shots.import_timeline_file(self.timeline_file.get(), self.update_prod_tracker.get())
 
 
 class IngestUbisoftAction(SmksAction):
@@ -2119,7 +2123,7 @@ class Shots(Tasks):
     settings = flow.Child(ShotsSettings)
     edit_settings = flow.Child(GoToSettings)
     connect_to_prod_tracker_action = flow.Child(ConnectShotsToProdTracker).ui(label="Connect Shots to Prod Tracker")
-    import_timeline_action = flow.Child(ImportTimelineFile).ui(label="Import Timeline File...")
+    import_timeline_action = flow.Child(ImportTimelineFileAction).ui(label="Import Timeline File...")
 
     _clone_shot = flow.Child(CloneShotConnectAction)
     add_task = flow.Child(AddShot).ui(label="Add Shot")  # Override of AddTask to use the proper adding action
@@ -2814,11 +2818,9 @@ class Shots(Tasks):
         logger.info("Ingest ended\nprogress: 100")
         logger.info("Ingest ended")
 
-    def import_timeline_file(self, file, update_prod_tracker=False):
+    def import_timeline_file(self, file, nomenclature_template, update_prod_tracker=False):
         import opentimelineio as otio
-
-        from smks_studio.utils.time import frames_to_timecode
-
+        from smks_studio.flow.common.settings.timeline import parse_clip_nomenclature
         timeline = otio.adapters.read_from_file(
             filepath=file,
             adapter_name="cmx_3600"
@@ -2828,45 +2830,24 @@ class Shots(Tasks):
         if update_prod_tracker:
             prod_tracker = self.root().project().production_tracker_client()
 
-        seq = self._sequence
-        seq_id = seq.get_prod_tracker_id()
-        seq_name = seq.name()
+        sequence = self._sequence
+        sequence_id = sequence.get_prod_tracker_id()
 
         shot_count = 0
         for track in timeline.video_tracks():
-            for i, item in enumerate(track):
-                if isinstance(item, otio.schema.Clip):
-                    shot_name = item.name.split(".")[0]
-                    if not shot_name:
-                        continue
-                    try:
-                        shot = self.get_mapped(shot_name)
-                    except flow.MappedNameError:
-                        shot = self.add(shot_name)
-
-                    shot_time_range = timeline.range_of_child(item)
-                    shot_range = (shot_time_range.start_time.value, shot_time_range.end_time_inclusive().value)
-                    shot.montage.first.set(shot_range[0])
-                    shot.montage.last.set(shot_range[1])
-                    if prod_tracker:
-                        duration = item.duration()
-                        timecode = frames_to_timecode(duration.value, duration.rate, milliseconds=False)
-                        data = dict(
-                            seq_in=shot_range[0],
-                            seq_out=shot_range[1],
-                            frame_in=shot_range[0],
-                            frame_out=shot_range[1],
-                            shot_in=shot.montage.get_scene_range()[0],
-                            shot_out=shot.montage.get_scene_range()[1],
-                            duration="%02dmin %02ds %02df" % timecode[1:],
-                            frames=duration.value
-                        )
-                        data["1-edit-order"] = i + 1
-                        shot.set_prod_tracker_id(prod_tracker.add_shot(seq_name, shot_name, **data))
-                        shot.touch()
+            for i, clip in enumerate(track):
+                if isinstance(clip, otio.schema.Clip):
+                    shot = self.get_sequence().ingest_clip(
+                        timeline,
+                        clip,
+                        parse_clip_nomenclature(nomenclature_template, clip.name.split(".")[0]),
+                        update_prod_tracker
+                    )
+                    if shot:
                         shot_count += 1
-            if prod_tracker and seq_id:
-                prod_tracker.update_shot_metadata(seq_id, **{"2-shot-count": shot_count})
+
+            if prod_tracker and sequence_id:
+                prod_tracker.update_shot_metadata(sequence_id, **{"2-shot-count": shot_count})
             self.touch()
 
     def get_sequence(self):
