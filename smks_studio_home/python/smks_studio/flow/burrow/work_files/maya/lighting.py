@@ -101,7 +101,9 @@ class MayaConfoRenderWork(MayaWork):
         input_task = self._task._tasks.get_task_of_type(input_task_type)
 
         if not input_task:
-            raise Exception("Can't build ConfoRender because task of type {} does not exist".format(input_task_type))
+            raise Exception("Can't build Confo Render because task of type {} does not exist".format(
+                input_task_type.TYPENAME
+            ))
 
         input_task_outputs = input_task.outputs
 

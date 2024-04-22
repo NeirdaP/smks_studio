@@ -465,7 +465,7 @@ class Shot(EntityWithMontage):
             "Animation": AnimTask,
             "Confo Anim": ConfoAnimTask,
             "Groom": GroomShotTask,
-            "ConfoRender": MayaConfoRenderTask,
+            "Confo Render": MayaConfoRenderTask,
             "Lighting": lighting_task_type,
             "Compositing": CompTask,
             "Polish": PolishTask,
