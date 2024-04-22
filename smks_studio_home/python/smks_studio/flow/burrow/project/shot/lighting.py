@@ -228,10 +228,10 @@ class ReinitRenderProductsAction(SmksAction):
         self._task.outputs.touch()
 
 
-class MayaPreLightingTask(BaseLightingTask):
+class MayaConfoRenderTask(BaseLightingTask):
     TASK_SHORT_TYPE = "CR"
 
-    TYPENAME = "ConfoRender"
+    TYPENAME = "Confo Render"
     ICON = "lighting"
 
     def available_work_types(self):

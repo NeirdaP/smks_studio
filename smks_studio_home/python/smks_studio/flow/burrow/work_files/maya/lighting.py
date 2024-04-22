@@ -101,7 +101,7 @@ class MayaConfoRenderWork(MayaWork):
         input_task = self._task._tasks.get_task_of_type(input_task_type)
 
         if not input_task:
-            raise Exception("Can't build PreLighting because task of type {} does not exist".format(input_task_type))
+            raise Exception("Can't build ConfoRender because task of type {} does not exist".format(input_task_type))
 
         input_task_outputs = input_task.outputs
 
@@ -398,7 +398,7 @@ class MayaLightingWork(MayaConfoRenderWork):
         return self.file.get_valid_versions()
 
     def pre_build_work(self):
-        from smks_studio.flow.burrow.project.shot.lighting import MayaPreLightingTask
+        from smks_studio.flow.burrow.project.shot.lighting import MayaConfoRenderTask
         from smks_studio.flow.burrow.project.asset.shading import MayaShadingTask, MayaBifrostActor
         for item in self._shot.get_casting().mapped_items():
             casted = item.casted.get()
@@ -414,7 +414,7 @@ class MayaLightingWork(MayaConfoRenderWork):
             bifrost_input.namespace.set(item.reference_id.get())
 
         # Get pre lighting work
-        pre_lighting_task = self._shot.get_task_of_type(MayaPreLightingTask)
+        pre_lighting_task = self._shot.get_task_of_type(MayaConfoRenderTask)
         if not pre_lighting_task:
             return
 
@@ -423,7 +423,7 @@ class MayaLightingWork(MayaConfoRenderWork):
             return
 
         pre_lighting_input = self._task.inputs.add_input_from_work(pre_lighting_work)
-        pre_lighting_input.namespace.set(MayaPreLightingTask.TASK_SHORT_TYPE)
+        pre_lighting_input.namespace.set(MayaConfoRenderTask.TASK_SHORT_TYPE)
 
 
     def build(self, job, worker):
