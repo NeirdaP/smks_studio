@@ -733,6 +733,7 @@ class Users(flow.Map):
             SUBTREE,
             attributes=["displayName", "mail", "memberOf", "role"]
         )
+
         display_name = ""
         mail = ""
         member_of = []
@@ -754,24 +755,44 @@ class Users(flow.Map):
 
         try:
             self.current_user = self.get_mapped(self.current_user)
-        except:
+        except flow.MappedNameError:
             self.current_user = self.add(self.current_user)
 
         self.current_user.set_account_name(account_name)
         self.current_user.set_full_name(display_name)
         self.current_user.set_email(mail)
-        if role == "bonchour":
-            role = "Tech"
 
         self.current_user.type.set(role)
         self.current_user.working_projects.clear()
-        projects = []
+
+        # Add projects contained in member_of to available projects in Kabaret
+        # Also add common projects contained in the Domain User group, in the parameter accessibleFromAll
+
+        available_projects = []
+        result = connection.search(
+            "CN=Users,DC=supamonks,DC=lan",
+            "(&(objectClass=group)(sAMAccountName=Domain Users))",
+            SUBTREE,
+            attributes=["accessibleFromAll"]
+        )
+        if result:
+            entry = connection.entries[0]
+            entry_json = entry.entry_to_json()
+            entry_dict = json.loads(entry_json).get("attributes")
+            common_projects = entry_dict.get("accessibleFromAll") or []
+            if common_projects:
+                common_projects = common_projects[0]
+
+            common_projects = common_projects.split(",")
+            if common_projects:
+                member_of.extend(common_projects)
+
         for project in member_of:
             project_name = project.split(",")[0].split("=")[-1].split("-")[0]
             if project_name in self.root().available_project_names():
-                projects.append(project_name)
+                available_projects.append(project_name)
 
-        self.current_user.working_projects.set_projects(projects)
+        self.current_user.working_projects.set_projects(available_projects)
 
 
 class AssignmentUserChoices(flow.values.ChoiceValue):
