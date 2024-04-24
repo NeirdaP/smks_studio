@@ -348,7 +348,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     file = indexed_relation(flow.Child(Versionable), 50).injectable(inherit_default=False).ui(
         expanded=True)
     initialize_action = flow.Child(InitializeWorkAction).ui(label="Initialize...")  # type: InitializeWorkAction
-    update_inputs_action = flow.Child(UpdateInputsAction).ui(label="Update Inputs")  # type: UpdateInputsAction
+    update_inputs_action = flow.Child(UpdateInputsAction).ui(label="Update Inputs...")  # type: UpdateInputsAction
     edit = smks_flow.SmksRelative(default_type=flow.Action)  # Hidden for non-contextual menu
 
     last_sanity_check_result = flow.Param(None).ui(hidden=True)  # type: flow.values.Value
