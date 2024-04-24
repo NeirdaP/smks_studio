@@ -141,6 +141,32 @@ class InitializeWorkAction(SmksAction):
         )
 
 
+class UpdateInputsAction(InitializeWorkAction):
+
+    DEFAULT_MESSAGE = "Update Inputs"
+    OK = "Update"
+    ICON = "update"
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        if button != self.STOP_N_RERUN and self._work.build_is_running():
+            self._rerun_warn = True
+            return self.get_result(close=False, refresh=True)
+        self._work.initialize(
+            force=True,
+            do_publish=self.publish.get(),
+            do_validate=self.validate.get(),
+            udpate=True
+        )
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
+
+    def _fill_ui(self, ui):
+        return
+
+
 class InitWorkJob(PythonLocalJob):
     _work = flow.Parent(2)  # type: BaseWork
 
@@ -322,6 +348,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     file = indexed_relation(flow.Child(Versionable), 50).injectable(inherit_default=False).ui(
         expanded=True)
     initialize_action = flow.Child(InitializeWorkAction).ui(label="Initialize...")  # type: InitializeWorkAction
+    update_inputs_action = flow.Child(UpdateInputsAction).ui(label="Update Inputs")  # type: UpdateInputsAction
     edit = smks_flow.SmksRelative(default_type=flow.Action)  # Hidden for non-contextual menu
 
     last_sanity_check_result = flow.Param(None).ui(hidden=True)  # type: flow.values.Value
