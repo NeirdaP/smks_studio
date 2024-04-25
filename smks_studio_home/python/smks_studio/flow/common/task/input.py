@@ -190,6 +190,8 @@ class CastingInputs(Inputs):
         :rtype: AssetActorInput or SetActorInput
         """
         from smks_studio.flow.burrow.project.set.set_dress import SetActorInput, SetDressTask, MayaSetActor
+        from smks_studio.flow.burrow.project.asset.rig import MayaGPUActor
+        from smks_studio.flow.burrow.project.asset import CharTask
         from smks_studio.flow.burrow.project.set import Set
         input_type = AssetActorInput
         if isinstance(asset, Set):
@@ -203,6 +205,7 @@ class CastingInputs(Inputs):
         input.namespace.set(input_name)
         input.cast_id.set(cast_id)
         input.asset.set(asset)
+
         if input_type is SetActorInput:
             set_actor = asset.get_task_of_type(SetDressTask, create=True).get_product_of_type(MayaSetActor)
             if not set_actor:
@@ -213,4 +216,8 @@ class CastingInputs(Inputs):
                 actor_ref_input.cast_id.set(actor.cast_id.get())
                 actor_ref_input.asset.set(actor.asset.get())
                 actor_ref_input.actor.set(actor.actor.get())
+        else:
+            if not isinstance(asset, CharTask):
+                input.actor.set_actor_type(MayaGPUActor)
+
         return input
