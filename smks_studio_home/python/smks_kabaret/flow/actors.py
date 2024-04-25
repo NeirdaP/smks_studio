@@ -1348,12 +1348,12 @@ class MessageHandlerActor(Actor):
         elif data.get('type', 'info').startswith('warn'):
             log = logger.warning
 
-        for dst in user.split(';'):
-            if current_user and ':' in dst:
-                key, value = dst.split(':', 1)
+        for destination_user in user.split(';'):
+            if current_user and ':' in destination_user:
+                key, value = destination_user.split(':', 1)
                 if current_user.get(key) == value:
                     log(data['content'], extra=dict(details=details))
-            elif dst == '*' or current_user["account_name"] == dst:
+            elif destination_user == '*' or current_user["account_name"] == destination_user:
                 log(data['content'], extra=dict(details=details))
 
     def mute_sound(self):
@@ -1476,12 +1476,12 @@ class JobHandlerActor(Actor):
             elif "DONE" in data.get("message"):
                 media.play_valid()
 
-        for dst in user.split(';'):
-            if current_user and ':' in dst:
-                key, value = dst.split(':', 1)
+        for destination_user in user.split(';'):
+            if current_user and ':' in destination_user:
+                key, value = destination_user.split(':', 1)
                 if current_user.get(key) == value:
                     main_window.display_job(data)
-            elif dst == '*' or current_user["account_name"] == dst:
+            elif destination_user == '*' or current_user["account_name"] == destination_user:
                 main_window.display_job(data)
 
     def mute_sound(self):
