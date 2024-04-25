@@ -1283,7 +1283,7 @@ class MayaCheckAndPublish(SmksAction):
         from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
         from smks_studio.flow.burrow.sanity_check.view.main_window import MainWindow
 
-        self.sanity_ui = MainWindow(self.sanity_check_model)
+        self.sanity_ui = MainWindow(self.sanity_check_model, True)
         self.sanity_ui.show(dockable=True)
 
         self._validate_btn = self.sanity_ui.add_extra_button(

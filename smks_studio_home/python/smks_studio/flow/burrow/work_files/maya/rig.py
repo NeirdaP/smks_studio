@@ -81,11 +81,11 @@ class MayaRigWork(MayaWork):
     @classmethod
     def get_main_output_set_name_from_asset(cls, asset_name):
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
-        return "{}{}".format(asset_name, MayaAlembicBaked.SET_SUFFIX)
+        return MayaAlembicBaked.SET_NAME
 
     def get_additional_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic
-        return "{}{}".format(self._task.get_entity().name(), MayaAdditionalOutputAlembic.SET_SUFFIX)
+        return MayaAdditionalOutputAlembic.SET_NAME
 
     def pre_configure_scene(self, job, worker):
         from smks_studio.flow.burrow.project.asset.mod import ModTask, MayaModAlembic
@@ -103,7 +103,8 @@ class MayaRigWork(MayaWork):
         super(MayaRigWork, self).post_configure_scene(worker, is_update)
 
         meshes = generate_alembic.list_all_msh()
-        maya_utils.add_objects_to_set(meshes, self.asset.get_bake_output_set_name(),
+        bake_output_set_name = maya_utils.find_backward_compatible_set(self.asset.get_bake_output_set_name())
+        maya_utils.add_objects_to_set(meshes, bake_output_set_name,
                                       worker.message)
 
         # Actorize and add gpu set output for default gpu actor

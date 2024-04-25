@@ -30,7 +30,7 @@ from .actors import ActorizationTask
 from .asset_task import AssetProductTask
 from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .ingest import IngestTask
-from .shading import BlenderShadingTask, MayaShadingTask, MayaRenderActor
+from .shading import BlenderShadingTask, MayaShadingTask, MayaRenderActor, MayaProxyActor
 from .mod import ModTask
 from .role import AssetRoleValue
 from .rig import RigTask, MayaLayoutActor, MayaAnimActor, MayaGPUActor
@@ -366,15 +366,15 @@ class Asset(EntityWithMontage):
 
     def get_bifrost_actor_set_name(self):
         from smks_studio.flow.burrow.project.asset.shading import MayaBifrostActor
-        return "{}{}".format(self.name(), MayaBifrostActor.SET_SUFFIX)
+        return MayaBifrostActor.SET_NAME
 
     def get_render_actor_set_name(self):
         from smks_studio.flow.burrow.project.asset.shading import MayaRenderActor
-        return "{}{}".format(self.name(), MayaRenderActor.SET_SUFFIX)
+        return MayaRenderActor.SET_NAME
 
     def get_bake_output_set_name(self):
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
-        return "{}{}".format(self.name(), MayaAlembicBaked.SET_SUFFIX)
+        return MayaAlembicBaked.SET_NAME
 
     def get_mod_facial_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.mod import MayaModAlembicFacial
@@ -382,26 +382,30 @@ class Asset(EntityWithMontage):
 
     def get_gpu_controller_set_name(self):
         from smks_studio.flow.burrow.project.asset.rig import MayaGPUActor
-        return "{}{}".format(self.name(), MayaGPUActor.CONTROLLER_SET_SUFFIX)
+        return MayaGPUActor.CONTROLLER_SET_NAME
 
     def get_bksn_set_name(self):
-        return "{}_BKSN".format(self.name())
+        return "BKSN"
 
     def get_mod_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.mod import MayaModAlembic
-        return "{}{}".format(self.name(), MayaModAlembic.SET_SUFFIX)
+        return MayaModAlembic.SET_NAME
+
+    def get_mod_facial_output_set_name(self):
+        from smks_studio.flow.burrow.project.asset.mod import MayaModAlembicFacial
+        return MayaModAlembicFacial.SET_NAME
 
     def get_substance_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.mod import MayaSmoothedModFBX
-        return "{}{}".format(self.name(), MayaSmoothedModFBX.SET_SUFFIX)
+        return MayaSmoothedModFBX.SET_NAME
 
     def get_posing_output_set_name(self):
         from .shared import MayaPosingOutputAlembic
-        return "{}{}".format(self.name(), MayaPosingOutputAlembic.SET_SUFFIX)
+        return MayaPosingOutputAlembic.SET_NAME
 
     def get_additional_output_set_name(self):
         from smks_studio.flow.burrow.project.asset.rig import MayaAdditionalOutputAlembic
-        return "{}{}".format(self.name(), MayaAdditionalOutputAlembic.SET_SUFFIX)
+        return MayaAdditionalOutputAlembic.SET_NAME
 
     def casting_modified(self, items, type):
         """
@@ -533,6 +537,10 @@ class Asset(EntityWithMontage):
     def get_render_actor(self):
         shading_task = self.get_task_of_type(MayaShadingTask, create=True)
         return shading_task.get_product_of_type(MayaRenderActor, create=True)
+
+    def get_proxy_actor(self):
+        shading_task = self.get_task_of_type(MayaShadingTask, create=True)
+        return shading_task.get_product_of_type(MayaProxyActor, create=True)
 
     def get_anim_actor(self):
         rig_task = self.get_task_of_type(RigTask)

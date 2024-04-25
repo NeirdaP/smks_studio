@@ -223,13 +223,13 @@ class RemoveTask(SmksAction):
     _task = flow.Parent()
 
     DEFAULT_MESSAGE = "Are you sure you want to remove this task ?"
-    OK = "Don't ask ! Just remove !!"
+    OK = "Yes, remove it!"
 
     def allow_context(self, context):
         return isinstance(self._tasks, flow.Map)
 
     def needs_dialog(self):
-        return False
+        return True
 
     def _fill_ui(self, ui):
         super(RemoveTask, self)._fill_ui(ui)
