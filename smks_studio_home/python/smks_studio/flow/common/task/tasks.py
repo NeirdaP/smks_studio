@@ -495,7 +495,7 @@ class Tasks(SmksMap, FolderMixin):
     def __init__(self, parent, name):
         super(Tasks, self).__init__(parent, name)
         self._show_done = True
-        self._show_assigned = True
+        self._show_assigned = False
         self._show_omit = True
 
     @classmethod
@@ -557,7 +557,7 @@ class Tasks(SmksMap, FolderMixin):
         return item
 
     def columns(self):
-        columns = ['Title', 'Type', 'Status']
+        columns = ["Title", "Type"]
         if self._show_assigned:
             columns.append("Assigned")
         return columns
