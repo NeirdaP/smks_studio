@@ -222,19 +222,25 @@ class MayaEnvironment(Environment):
 
     def install_supa_tools(self, tools=None):
         from smks_studio.flow.common.dcc_scripts.maya.gui.shelf import add_shelf_button
+        import maya.cmds as cmds
+        import maya.mel as mel
+        from supa_tools_install import tool_view, install
 
-        add_shelf_button(
-            "SupaToolsShelf", "OpenSupaTools",
-            "from supa_tools_install import tool_view, install;"
-            "tool_view.show() if tool_view else install(None, '{}', '{}');".format(
-                self.oid(), os.environ.get("KABARET_CONTEXT_OID")
-            )
-        )
+        gMainWindow = mel.eval('$_=$gMainWindow')
+        kMenu = gMainWindow + "|KabaretMenu"
+        if not cmds.menu('KabaretMenu', query=True, exists=True):
+            kMenu = cmds.menu("KabaretMenu", parent=gMainWindow, label="-[ K ]-")
+
+        def install_tool(*args):
+            tool_view.show() if tool_view else install(None, self.oid(), os.environ.get("KABARET_CONTEXT_OID"))
+
+        cmds.menuItem("OpenSupaTools", parent=kMenu,
+                      label="Open SupaTools", command=install_tool)
 
         import supa_tools_install  # @UnresolvedImport
         logger = logging.getLogger('kabaret.smks_studio.maya')
         logger.info('Install %r' % supa_tools_install.__file__)
-        supa_tools_install.install(self.root().session(), self.oid(),
+        install(self.root().session(), self.oid(),
                                    os.environ.get("KABARET_CONTEXT_OID"))
         logger.info('%r successfully installed' % supa_tools_install.__file__)
 
@@ -346,3 +352,6 @@ class MayaEnvironment(Environment):
                 self_plugin.copy(plugin)
             except Exception as e:
                 print("Copy", plugin, "failed:", e)
+
+    def get_version(self):
+        return self.version.get()

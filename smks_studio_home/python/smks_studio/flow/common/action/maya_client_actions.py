@@ -1282,7 +1282,7 @@ class MayaCheckAndPublish(SmksAction):
         from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
         from smks_studio.flow.burrow.sanity_check.view.main_window import MainWindow
 
-        self.sanity_ui = MainWindow(self.sanity_check_model)
+        self.sanity_ui = MainWindow(self.sanity_check_model, True)
         self.sanity_ui.show(dockable=True)
 
         self._validate_btn = self.sanity_ui.add_extra_button(
@@ -1546,7 +1546,7 @@ class AddToModOutputAction(AddToSelectionSetAction):
         try:
             utils.cmds.addAttr(
                 self.get_selection_set_name(), ln="smooth", at="long",
-                min=1, max=4, dv=1, k=1
+                min=0, max=4, dv=1, k=1
             )
         except RuntimeError:
             # Attribute already exists
@@ -1581,7 +1581,7 @@ class AddSubstanceOutputAction(AddToSelectionSetAction):
         try:
             utils.cmds.addAttr(
                 self.get_selection_set_name(), ln="smooth", at="long",
-                min=1, max=4, dv=1, k=1
+                min=0, max=4, dv=1, k=1
             )
         except RuntimeError:
             # Attribute already exists

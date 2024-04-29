@@ -697,6 +697,12 @@ class SmksFlowView(FlowView):
         self.flow_page.form.resizeColumnToContents(1)
         self.flow_page.form.resizeColumnToContents(0)
 
+    def refresh(self):
+        try:
+            self.flow_page.refresh()
+        except AttributeError:
+            pass
+
     def add_header_tool(self, tool_id, label, tooltip, f):
         pass
 
