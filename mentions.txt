@@ -3,7 +3,8 @@ Artists:
 - Paul J.
 - Google
 - dinosoftlabs
-- Warning icons created by Creatype
+- Hilmy Abiyyu A. : Gpu icon
+- Creatype : Warning icons
 - Kiranshastry
 
 Websites:
