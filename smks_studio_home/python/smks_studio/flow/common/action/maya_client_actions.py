@@ -1475,10 +1475,7 @@ class MayaContext(SmksObject):
             except AttributeError:
                 file_path = work.path()
 
-            if self.__class__.PARTIAL_LOAD:
-                maya_utils.open_scene(file_path, loadReferenceDepth="topOnly")
-            else:
-                maya_utils.open_scene(file_path)
+            maya_utils.open_scene(file_path)
 
         try:
             self._parent.on_maya_load()

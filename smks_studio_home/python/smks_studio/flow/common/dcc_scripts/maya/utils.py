@@ -1341,6 +1341,25 @@ def filter_objects(content, all_descendants=True, object_types=None):
     return result
 
 
+def remove_all_namespaces():
+    from smks_studio.flow.common.dcc_scripts.maya import utils
+
+    # Set root namespace
+    utils.cmds.namespace(setNamespace=':')
+
+    # Collect all namespaces except for the Maya built ins.
+    all_namespaces = [x for x in utils.cmds.namespaceInfo(
+        listOnlyNamespaces=True, recurse=True) if x != "UI" and x != "shared"]
+
+    if all_namespaces:
+        # Sort by hierarchy, deepest first.
+        all_namespaces.sort(key=len, reverse=True)
+        for namespace in all_namespaces:
+            # When a deep namespace is removed, it also removes the root. So check here to see if these still exist.
+            if utils.cmds.namespace(exists=namespace) is True:
+                utils.cmds.namespace(removeNamespace=namespace, mergeNamespaceWithRoot=True)
+
+
 def ensure_group_exists(group_path, messenger=None):
     if not messenger:
         messenger = print_message
@@ -1942,6 +1961,22 @@ def get_all_references():
     get all references in the scene
     """
     return cmds.ls(type="reference")
+
+
+def remove_invalid_references():
+    """
+    Removes all references that point of a file that does not exist.
+    """
+    messenger = print_message
+    for ref in cmds.ls(type="reference"):
+        try:
+            file_path = cmds.referenceQuery(ref, filename=True)
+        except RuntimeError as e:
+            messenger("Skipped removing ref {} due to error: {}".format(ref, e))
+        else:
+            if not os.path.exists(file_path):
+                cmds.file(file_path, removeReference=True)
+
 
 
 def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload=False, messager=None):
