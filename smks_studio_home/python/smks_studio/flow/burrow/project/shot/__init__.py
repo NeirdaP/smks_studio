@@ -4,6 +4,7 @@ Shot Module
 import logging
 import os
 
+import gazu.shot
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksAction, SmksDynamicMap
@@ -967,22 +968,35 @@ class Shot(EntityWithMontage):
             else:
                 return keyshot
 
-    def connect_to_prod_tracker(self):
+    def connect_to_prod_tracker(self, update_children=True):
+        """
+        Connects the shot to prod tracker
+        :param bool update_children: If True, also updates the tasks of the shot
+        """
         prod_tracker = self.root().project().production_tracker_client()
 
         film_name = self.get_film().name()
         sequence_name = self.get_sequence().name()
-        shot = prod_tracker.ensure_shot_exists(film_name, sequence_name, self.name())
+        shot = prod_tracker.ensure_shot_exists(
+            film_name,
+            sequence_name,
+            self.name(),
+            frame_in=self.montage.first.get(),
+            frame_out=self.montage.last.get()
+        )
+
         self.set_prod_tracker_id(shot["id"])
 
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         logger.debug(f"Successfully connected shot '{self.name()}' to prod tracker")
-        # Also connect all tasks of asset
-        for task in self.tasks.mapped_items():
-            try:
-                task.connect_to_prod_tracker()
-            except Exception as e:
-                self.logger.debug(f"Cannot connect {task.name()} to prod tracker: {str(e)}")
+
+        if update_children:
+            # Also connect all tasks of asset
+            for task in self.tasks.mapped_items():
+                try:
+                    task.connect_to_prod_tracker()
+                except NotImplementedError as e:
+                    self.logger.debug("Cannot connect {} to prod tracker: {}".format(task.name(), str(e)))
 
         casting_dict = {}  # group id with number of occurrences
         for item in self.casting.mapped_items():
