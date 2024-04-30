@@ -708,7 +708,7 @@ class MayaActorLayoutBaked(MayaAnimBaked):
         from smks_studio.flow.burrow.project.asset import MayaGPUActor
         from smks_studio.flow.burrow.project.asset import MayaLayoutActor
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_core.naming_conventions import get_convention
+        from smks_core.api.smks_studio import get_convention
 
         # Get all the namespace of Actor GPU/Layout
         namespaces = [task_input.namespace.get() for task_input in self._task.inputs.mapped_items()

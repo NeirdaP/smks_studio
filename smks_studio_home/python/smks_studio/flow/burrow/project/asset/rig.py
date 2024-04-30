@@ -405,7 +405,7 @@ class MayaLayoutActor(MayaActor):
 
         from third_party.smks_core.api.smks_studio import actorize
         try:
-            from smks_core.naming_conventions import get_convention
+            from smks_core.api.smks_studio import get_convention
         except ImportError as e:
             print(e)
             from smks_core.naming import get_convention
@@ -569,7 +569,7 @@ class MayaGPUActor(MayaActor):
 
         from third_party.smks_core.api.smks_studio import actorize
         try:
-            from smks_core.naming_conventions import get_convention
+            from smks_core.api.smks_studio import get_convention
         except ImportError as e:
             print(e)
             from smks_core.naming import get_convention
