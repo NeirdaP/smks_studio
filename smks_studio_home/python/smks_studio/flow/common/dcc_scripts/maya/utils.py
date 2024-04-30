@@ -2328,7 +2328,7 @@ def get_connected_nodes_recursively(
 
 
 def handle_baked_assignations(messager):
-    from smks_core.utils.maya.surfacing.shading import assign_from_baked_assignations
+    from third_party.smks_core.api.smks_studio import assign_from_baked_assignations
     assign_from_baked_assignations(None)
 
 
@@ -3126,7 +3126,7 @@ def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame
 def fix_broken_shader(messager=None):
     import maya.cmds as cmds
 
-    from smks_core.utils.maya.surfacing import shading
+    from third_party.smks_core.api.smks_studio import get_shaders_from_objects, assign_shader
 
     if not messager:
         messager = print_message
@@ -3140,11 +3140,11 @@ def fix_broken_shader(messager=None):
         material = cmds.shadingNode('lambert', name="default_lambert", asShader=True)
 
     for my_referenced_object in cmds.ls(type='mesh'):
-        shadingGrps = shading.get_shaders_from_objects([my_referenced_object])
+        shadingGrps = get_shaders_from_objects([my_referenced_object])
         if not shadingGrps:
             messager("Fix %s shader" % my_referenced_object)
             try:
-                shading.assign_shader(material, [my_referenced_object])
+                assign_shader(material, [my_referenced_object])
             except Exception as e:
                 messager("\tCannot fix it ! %r" % e)
 
