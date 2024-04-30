@@ -333,7 +333,7 @@ class MayaDisplayShader(MayaProduct):
         Assignation is also saved in an Extra Attribute for each shader listing the objects for which the material
         is assigned.
         """
-        from smks_core.utils.maya.surfacing import shading
+        from third_party.smks_core.api.smks_studio import get_shaders_assignations
         from smks_studio.flow.common.dcc_scripts.maya import utils
         import maya.cmds as cmds
         import logging
@@ -351,7 +351,7 @@ class MayaDisplayShader(MayaProduct):
             maya_objects = [o for o in maya_objects if namespace not in o]
 
         # dict() with shader as key, and list of object with shader as assigned material
-        assignation = shading.get_shaders_assignations(maya_objects)[0]
+        assignation = get_shaders_assignations(maya_objects)[0]
 
         # assignation.keys() contains shader only (not SG)
         shader_list = list(assignation.keys())
